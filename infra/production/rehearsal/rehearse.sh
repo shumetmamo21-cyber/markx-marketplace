@@ -422,6 +422,24 @@ status="$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary
 [[ "$status" != 413 && "$status" =~ ^4 ]] && pass "a 5 MB upload reaches the API, which decides ($status)" || fail "5 MB upload: $status"
 [[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/25mb" "$upload")" == 413 ]] \
   && pass "a 25 MB upload is refused at the proxy (413)" || fail "25 MB upload"
+# R17-1 (D-111): a shop's logo and a buyer's gate photo, the two upload routes
+# the pre-launch review found missing, now pass the proxy like the other five.
+# The answer must be the API's own JSON error (nobody is signed in), which
+# proves the 5 MB body went through nginx; before the fix nginx answered 413
+# with its own page. 25 MB stays refused at the proxy.
+for route in seller/00000000-0000-0000-0000-000000000000/store/logo \
+             me/addresses/00000000-0000-0000-0000-000000000000/gate-photo; do
+  status="$(https -o "$work/upload-answer.json" -w '%{http_code}' -X POST \
+    -H 'Content-Type: application/octet-stream' --data-binary @"$work/5mb" "$url/api/v1/$route")"
+  api_code="$(sed -n 's/^{"error":{"code":"\([a-z_]*\)".*/\1/p' "$work/upload-answer.json")"
+  if [[ "$status" =~ ^4 && "$status" != 413 && -n "$api_code" ]]; then
+    pass "a 5 MB upload to /api/v1/$route reaches the API, which decides ($status $api_code)"
+  else
+    fail "5 MB upload to /api/v1/$route: $status $(head -c 200 "$work/upload-answer.json")"
+  fi
+  [[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/25mb" "$url/api/v1/$route")" == 413 ]] \
+    && pass "a 25 MB upload to /api/v1/$route is refused at the proxy (413)" || fail "25 MB upload to /api/v1/$route"
+done
 
 # The visitor's address. The proxy SETS X-Forwarded-For; the API trusts only
 # the frontend network; the web server passes the address on (D-091).

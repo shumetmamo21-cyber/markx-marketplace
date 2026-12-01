@@ -233,7 +233,12 @@ certificate; **Real world** with a real certificate):
   security headers (SEC-5, D-084) pass through unchanged.
 - `/api/` to the API, everything else to the web app. `/api/v1/dev/`,
   `/api/v1/docs` and `/api/v1/openapi.json` answer 404.
-- Bodies: 1 MB for every API call, 21 MB for the five upload routes only.
+- Bodies: 1 MB for every API call, 21 MB for the seven upload routes only
+  (the largest file MarkX stores, 20 MB, plus the form's own bytes). A
+  shop's logo and a buyer's gate photo were missing until D-111 (R17-1);
+  `tests/deployment/test_proxy_upload_routes.py` now fails when an upload
+  route of the API is not in that location, and the rehearsal sends 5 MB
+  and 25 MB to both.
 - Edge limits per address: 20 requests a second (burst 80) everywhere, 60
   a minute (burst 30) under `/api/v1/auth/`, 64 connections. Generous on
   purpose: many Ethiopian mobile users share one carrier address; the API's
