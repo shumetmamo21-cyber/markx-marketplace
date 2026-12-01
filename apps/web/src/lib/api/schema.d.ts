@@ -4898,12 +4898,16 @@ export interface components {
         };
         /**
          * OpsStatusOut
-         * @description Open alerts (critical first), every scheduled job, and the outbox
-         *     messages that are not done, by topic and status.
+         * @description Open alerts (critical first), every scheduled job, the outbox messages
+         *     that are not done, by topic and status, and what this server is set to
+         *     do that staff must always see (D-111): `bot_check_off` while the "are
+         *     you a person" check is switched off.
          */
         OpsStatusOut: {
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+            /** Notices */
+            notices: string[];
             /** Open Alerts */
             open_alerts: components["schemas"]["AlertOut"][];
             /** Outbox */

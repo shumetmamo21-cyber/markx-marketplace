@@ -122,7 +122,16 @@ class Config(BaseSettings):
     # The bot check before any SMS (blueprint D.2, H.3; D-085). "fake" is for a
     # laptop and the tests only and is refused on staging and production;
     # "turnstile" is Cloudflare Turnstile, verified on the server.
-    bot_check_provider: Literal["fake", "turnstile"] = "fake"
+    # "off" (D-111): NO check at all, on purpose. PROVISIONAL (P-111-1): the
+    # founder decided to launch with it off; a real server starts with it,
+    # says so loudly at start-up and on the staff status screen, and every
+    # sign-in code and guest order is then let through without a check (the
+    # rate limits and the guests' limits still apply). On a real server it is
+    # set ONCE, in compose.env: the Compose file gives the same value to the
+    # API, the worker and the web app (so the web app shows no widget), and
+    # a value in api.env is then not used. Switching the check back on means
+    # "turnstile" with the site's own widget; the fake stays refused.
+    bot_check_provider: Literal["fake", "turnstile", "off"] = "fake"
     # The Turnstile secret key: from the host's secret store only, never a
     # file in the repository. SecretStr keeps it out of logs, reprs and
     # validation errors.
@@ -468,6 +477,12 @@ class Config(BaseSettings):
         return self.sms_provider != "off"
 
     @property
+    def bot_check_off(self) -> bool:
+        """The "are you a person" check is switched off on purpose (D-111,
+        PROVISIONAL P-111-1): said at start-up and on the status screen."""
+        return self.bot_check_provider == "off"
+
+    @property
     def is_real_environment(self) -> bool:
         return self.env in ("staging", "production")
 
@@ -564,6 +579,8 @@ class Config(BaseSettings):
         if not self.is_real_environment:
             return []
         warnings: list[str] = []
+        if self.bot_check_off:
+            warnings.append(BOT_CHECK_OFF_WARNING)
         if not (self.telegram_bot_token and self.alert_telegram_chat_id):
             warnings.append(
                 "alerts reach only the log: set MARKX_TELEGRAM_BOT_TOKEN and "
@@ -584,6 +601,20 @@ class Config(BaseSettings):
 
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+# D-111 (PROVISIONAL P-111-1): what a real server says at every start while
+# the bot check is off, in English and in Amharic. The staff status screen
+# says the same in the page's language (apps/web/messages, admin.notices).
+BOT_CHECK_OFF_WARNING = (
+    "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF on this server "
+    "(MARKX_BOT_CHECK_PROVIDER=off, the founder's launch decision, PROVISIONAL P-111-1): "
+    "sign-in codes and guest orders are let through without it; only the rate limits "
+    "stop a robot. Switch it on with the site's own Turnstile widget as soon as possible. "
+    "/ ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) በዚህ ሰርቨር ላይ ጠፍቷል "
+    "(MARKX_BOT_CHECK_PROVIDER=off፣ የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)፦ "
+    "የመግቢያ ኮዶችና የእንግዳ ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ፤ ሮቦትን የሚያቆመው የጥያቄ ገደቡ ብቻ ነው። "
+    "በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት።"
+)
 
 
 def _is_fernet_key(value: str) -> bool:

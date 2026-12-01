@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { webEnvironmentProblems } from "../../deploy/check-env.mjs";
+import { BOT_CHECK_OFF_WARNING, webEnvironmentProblems, webEnvironmentWarnings } from "../../deploy/check-env.mjs";
 
 const production = {
   MARKX_ENV: "production",
@@ -50,5 +50,49 @@ describe("webEnvironmentProblems (D-091)", () => {
   it("never repeats a value in a refusal", () => {
     const problems = webEnvironmentProblems({ ...production, MARKX_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" });
     expect(problems.join(" ")).not.toContain("1x00000000000000000000AA");
+  });
+});
+
+describe("the bot check switched off on a real server (D-111, PROVISIONAL P-111-1)", () => {
+  const off = { ...production, MARKX_BOT_CHECK_PROVIDER: "off", MARKX_TURNSTILE_SITE_KEY: undefined };
+
+  it("starts without a site key when MARKX_BOT_CHECK_PROVIDER is off", () => {
+    expect(webEnvironmentProblems(off)).toEqual([]);
+    expect(webEnvironmentProblems({ ...off, MARKX_ENV: "staging" })).toEqual([]);
+  });
+
+  it("says so loudly at start-up, in English and in Amharic", () => {
+    const warnings = webEnvironmentWarnings(off);
+    expect(warnings).toEqual(BOT_CHECK_OFF_WARNING);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain("THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF");
+    expect(warnings[0]).toContain("PROVISIONAL P-111-1");
+    expect(warnings[1]).toContain("ጠፍቷል");
+    expect(warnings[1]).toContain("P-111-1");
+  });
+
+  it("stays silent while the check is on, and on a laptop", () => {
+    expect(webEnvironmentWarnings(production)).toEqual([]);
+    expect(webEnvironmentWarnings({ ...production, MARKX_BOT_CHECK_PROVIDER: "turnstile" })).toEqual([]);
+    expect(webEnvironmentWarnings({ MARKX_ENV: "local", MARKX_BOT_CHECK_PROVIDER: "off" })).toEqual([]);
+  });
+
+  it("needs the site key exactly when the check is not off, and refuses a test key then", () => {
+    expect(webEnvironmentProblems(off)).toEqual([]);
+    expect(webEnvironmentProblems({ ...off, MARKX_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" })).toEqual([]);
+    for (const provider of [undefined, "turnstile", "fake", "of"]) {
+      const env = { ...production, MARKX_BOT_CHECK_PROVIDER: provider };
+      expect(webEnvironmentProblems({ ...env, MARKX_TURNSTILE_SITE_KEY: undefined })).toEqual([
+        "MARKX_TURNSTILE_SITE_KEY must be set (the public site key of the site's own widget)",
+      ]);
+      expect(webEnvironmentProblems({ ...env, MARKX_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" })).toEqual([
+        "MARKX_TURNSTILE_SITE_KEY must be a real site key, not a Cloudflare test key",
+      ]);
+    }
+  });
+
+  it("keeps every other production rule while the check is off", () => {
+    const problems = webEnvironmentProblems({ ...off, MARKX_MEDIA_ORIGIN: "https://markx.example" });
+    expect(problems).toEqual(["MARKX_MEDIA_ORIGIN must be on its own domain, not the site's"]);
   });
 });

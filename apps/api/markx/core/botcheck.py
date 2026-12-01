@@ -14,6 +14,11 @@ Outside services sit behind adapters with a fake for tests (blueprint F.0).
   refuses to hand it out there.
 * `RefusingBotCheck` refuses everyone; a real server without a configured
   real check gets it, as a second barrier.
+* `OffBotCheck` (D-111) lets everyone through, and is handed out only for
+  MARKX_BOT_CHECK_PROVIDER=off: the founder's decision to launch without
+  the check (PROVISIONAL P-111-1), which a real server announces at every
+  start (`Config.startup_warnings`) and on the staff status screen. It is
+  never what a missing or unknown setting gets: that is still the refusal.
 
 The secret key is read from MARKX_TURNSTILE_SECRET_KEY, sent only to
 Cloudflare, and never logged. Tokens are never logged either.
@@ -67,6 +72,15 @@ class RefusingBotCheck:
 
     def verify(self, token: str | None, ip: str | None) -> bool:
         return False
+
+
+class OffBotCheck:
+    """The check switched off on purpose (D-111, PROVISIONAL P-111-1): every
+    caller passes, whatever token it sends or does not send. Only the
+    explicit setting MARKX_BOT_CHECK_PROVIDER=off gets it."""
+
+    def verify(self, token: str | None, ip: str | None) -> bool:
+        return True
 
 
 def urllib_transport(url: str, fields: dict[str, str], timeout: float) -> tuple[int, bytes]:
@@ -181,6 +195,9 @@ def get_bot_check(action: str = SIGN_IN_ACTION) -> BotCheck:
             action=action,
             transport=urllib_transport,  # looked up per call, so tests can stand in
         )
+    if config.bot_check_provider == "off":
+        # D-111: switched off by the founder's decision, said at start-up.
+        return OffBotCheck()
     if config.is_real_environment:
         logger.error("no real bot-check adapter is configured; sign-in codes are refused")
         return RefusingBotCheck()

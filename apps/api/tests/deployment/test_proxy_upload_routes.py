@@ -60,12 +60,15 @@ def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> No
     assert missing == [], f"upload routes nginx would refuse above 1 MB: {missing}"
 
 
-def test_the_upload_location_takes_the_largest_file_markx_stores_and_nothing_else_does() -> None:
+def test_a_logo_and_a_gate_photo_may_be_as_large_as_the_largest_file_markx_stores() -> None:
     pattern, limit = _upload_location()
     largest = Config.model_fields["storage_max_object_bytes"].default
     assert isinstance(largest, int)
     # The form's own bytes (boundaries, headers) on top of the largest object.
     assert int(limit.removesuffix("m")) * 1_000_000 > largest
+    # The same limit as every other upload (R17-1): "the same size limit MarkX allows".
+    for route in (f"seller/{SAMPLE_ID}/store/logo", f"me/addresses/{SAMPLE_ID}/gate-photo"):
+        assert re.fullmatch(pattern, f"/api/v1/{route}"), route
     # Every other request keeps the 1 MB limit.
     assert re.search(r"client_max_body_size 1m;", NGINX_CONF.read_text())
     for json_path in ("/api/v1/auth/otp/request", f"/api/v1/me/addresses/{SAMPLE_ID}",

@@ -1001,6 +1001,7 @@
     "opsTitle": "Operations",
     "openAlerts": "Open alerts",
     "noAlerts": "No alert is open.",
+    "noticesTitle": "Server notices",
     "alertSeen": "First seen {first}, last seen {last}, {count} times",
     "resolvedAt": "Resolved {time}",
     "recentAlerts": "Recent alerts",
@@ -1246,6 +1247,9 @@
     "alertSeverity": {
       "warning": "Warning",
       "critical": "Critical"
+    },
+    "serverNotice": {
+      "bot_check_off": "THE “ARE YOU A PERSON” CHECK (TURNSTILE) IS OFF on this server: sign-in codes and guest orders are let through without it, and only the rate limits stop a robot. This is the founder's launch decision and PROVISIONAL (P-111-1). Switch it on with the site's own Turnstile widget as soon as possible (MARKX_BOT_CHECK_PROVIDER in compose.env)."
     },
     "outboxStatus": {
       "pending": "Waiting",

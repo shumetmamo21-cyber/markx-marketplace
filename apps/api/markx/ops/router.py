@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 
 from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
+from markx.core.config import get_config
 from markx.core.http import Db
 from markx.notifications.models import Outbox
 from markx.ops import service
@@ -78,7 +79,18 @@ def ops_status(staff: OpsReader, db: Db) -> OpsStatusOut:
         open_alerts=[AlertOut.model_validate(a) for a in service.open_alerts(db)],
         jobs=jobs,
         outbox=outbox,
+        notices=server_notices(),
     )
+
+
+def server_notices() -> list[str]:
+    """What this server is set to do that the status screen must say every
+    time, as codes the web app words in the page's language (D-111)."""
+    notices: list[str] = []
+    if get_config().bot_check_off:
+        # PROVISIONAL (P-111-1): the founder's launch without the bot check.
+        notices.append("bot_check_off")
+    return notices
 
 
 @admin_router.get("/alerts", response_model=list[AlertOut])
