@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from markx.core.gcs import GOOGLE_METADATA_SERVER, GOOGLE_STORAGE_API, GCSSettings
+
 Environment = Literal["local", "test", "staging", "production"]
 
 # Values that are acceptable on a laptop and must never reach a real server.
@@ -70,12 +72,21 @@ class Config(BaseSettings):
     #   minio  a MinIO server; a laptop, Compose and the tests only
     #   s3     Amazon S3 (or another S3 endpoint given in MARKX_STORAGE_ENDPOINT_URL)
     #   r2     Cloudflare R2 (MARKX_STORAGE_ENDPOINT_URL is the account's endpoint)
+    #   gcs    Google Cloud Storage (D-111), as the Google Cloud server's OWN
+    #          service account, through the metadata server: no access key is
+    #          set or accepted (markx/core/gcs.py). Still two buckets.
     # Staging and production refuse local and minio. Which provider holds the
     # documents for real is the founder's decision F-01; nothing here makes it.
-    file_storage_provider: Literal["local", "minio", "s3", "r2"] = "local"
+    file_storage_provider: Literal["local", "minio", "s3", "r2", "gcs"] = "local"
     # The S3 API endpoint. Required for minio and r2; for s3 leave it empty to
-    # use AWS's own endpoint for the region.
+    # use AWS's own endpoint for the region. For gcs leave it empty (Google's
+    # https://storage.googleapis.com, the only one a real server accepts); a
+    # laptop and the tests point it at a stand-in.
     storage_endpoint_url: str | None = None
+    # gcs only (D-111): where the machine's own service account gets its
+    # access token. Google's metadata server, by its fixed address; a real
+    # server refuses any other. A laptop and the tests use a stand-in.
+    gcs_metadata_url: str = "http://169.254.169.254"
     # minio: any (default us-east-1); s3: the buckets' region (required); r2: auto.
     storage_region: str | None = None
     # One access key for both buckets, scoped to them alone. From the host's
@@ -436,7 +447,14 @@ class Config(BaseSettings):
             ("MARKX_STORAGE_ACCESS_KEY_ID", self.storage_access_key_id),
             ("MARKX_STORAGE_SECRET_ACCESS_KEY", self.storage_secret_access_key),
         ):
-            if secret is None or not secret.get_secret_value().strip():
+            given = secret is not None and bool(secret.get_secret_value().strip())
+            if provider == "gcs" and given:
+                # D-111: the server's own service account, never a key.
+                problems.append(
+                    f"{name} must not be set for gcs: it signs in as the server's own "
+                    "service account and never uses a key"
+                )
+            elif provider != "gcs" and not given:
                 problems.append(f"{name} must be set")
         endpoint = self.storage_endpoint_url
         if provider in ("minio", "r2") and not endpoint:
@@ -450,9 +468,40 @@ class Config(BaseSettings):
                 )
         if provider == "s3" and not (self.storage_region or "").strip():
             problems.append("MARKX_STORAGE_REGION must be set for s3, e.g. eu-central-1")
+        if provider == "gcs" and self.is_real_environment:
+            # D-111: on a real server only Google's own addresses, so neither
+            # the files nor the machine's token can be sent anywhere else.
+            if endpoint not in (None, GOOGLE_STORAGE_API):
+                problems.append(
+                    f"MARKX_STORAGE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                )
+            if self.gcs_metadata_url != GOOGLE_METADATA_SERVER:
+                problems.append(
+                    "MARKX_GCS_METADATA_URL must be left empty: the server's own metadata "
+                    f"server ({GOOGLE_METADATA_SERVER})"
+                )
         if problems:
             raise ValueError("File storage: " + "; ".join(problems))
         return self
+
+    @field_validator("gcs_metadata_url")
+    @classmethod
+    def _metadata_url_is_a_bare_origin(cls, value: str) -> str:
+        value = value.strip().rstrip("/") or GOOGLE_METADATA_SERVER
+        problem = _endpoint_problem(value)
+        if problem is not None:
+            raise ValueError(f"MARKX_GCS_METADATA_URL {problem}")
+        return value
+
+    @property
+    def gcs_settings(self) -> GCSSettings:
+        """Where the storage API and the token come from (gcs only, D-111)."""
+        return GCSSettings(
+            api_url=self.storage_endpoint_url or GOOGLE_STORAGE_API,
+            metadata_url=self.gcs_metadata_url,
+            connect_timeout=self.storage_connect_timeout_seconds,
+            read_timeout=self.storage_read_timeout_seconds,
+        )
 
     @property
     def storage_region_name(self) -> str:
@@ -552,7 +601,7 @@ class Config(BaseSettings):
         # stand-in. Which real provider holds the documents is F-01.
         if self.file_storage_provider in ("local", "minio"):
             problems.append(
-                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3 or r2), "
+                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3, r2 or gcs), "
                 f"not {self.file_storage_provider}"
             )
         elif self.storage_endpoint_url and not self.storage_endpoint_url.startswith("https://"):

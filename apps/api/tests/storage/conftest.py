@@ -32,6 +32,9 @@ from markx.core.storage import (
     make_s3_client,
     reset_cached_stores,
 )
+from tests.standins.gcs import ADD as GCS_ADD
+from tests.standins.gcs import READ as GCS_READ
+from tests.standins.gcs import GCSStandIn
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -163,3 +166,57 @@ def on_minio(minio: ObjectStorageSettings, switch: SwitchStorage) -> ObjectStora
     """The API and the worker keep their files in this run's MinIO buckets."""
     switch.to(minio)
     return minio
+
+
+# -- Google Cloud Storage (D-111): the stand-in in tests/standins/gcs.py ---------------------
+
+GCS_PRIVATE = "markx-files-test"
+GCS_PUBLIC = "markx-pictures-test"
+GCS_BACKUPS = "markx-backups-test"
+
+
+@pytest.fixture
+def gcs() -> Iterator[GCSStandIn]:
+    """A fresh Google stand-in (storage API and metadata server) for one test:
+    the files bucket and a public pictures bucket the server's account may
+    read and write, and a backup bucket it may only add to and read, with a
+    44-day retention policy, as on the real server."""
+    standin = GCSStandIn()
+    standin.add_bucket(GCS_PRIVATE)
+    standin.add_bucket(GCS_PUBLIC, public=True)
+    standin.add_bucket(GCS_BACKUPS, permissions=GCS_ADD | GCS_READ, retention_days=44)
+    standin.start()
+    try:
+        yield standin
+    finally:
+        standin.stop()
+
+
+def gcs_environment(standin: GCSStandIn) -> dict[str, str]:
+    return {
+        "MARKX_FILE_STORAGE_PROVIDER": "gcs",
+        "MARKX_STORAGE_ENDPOINT_URL": standin.base_url,
+        "MARKX_GCS_METADATA_URL": standin.base_url,
+        "MARKX_STORAGE_PRIVATE_BUCKET": GCS_PRIVATE,
+        "MARKX_STORAGE_PUBLIC_BUCKET": GCS_PUBLIC,
+        "MARKX_STORAGE_CONNECT_TIMEOUT_SECONDS": "2",
+        "MARKX_STORAGE_READ_TIMEOUT_SECONDS": "5",
+    }
+
+
+@pytest.fixture
+def on_gcs(gcs: GCSStandIn, monkeypatch: pytest.MonkeyPatch) -> Iterator[GCSStandIn]:
+    """The API and the worker keep their files in the Google stand-in, set
+    through their own configuration, with no key anywhere."""
+    for name in ("MARKX_STORAGE_ACCESS_KEY_ID", "MARKX_STORAGE_SECRET_ACCESS_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in gcs_environment(gcs).items():
+        monkeypatch.setenv(name, value)
+    get_config.cache_clear()
+    reset_cached_stores()
+    try:
+        yield gcs
+    finally:
+        monkeypatch.undo()
+        get_config.cache_clear()
+        reset_cached_stores()

@@ -966,6 +966,7 @@ dependencies = [
     { name = "pyotp" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
+    { name = "urllib3" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -993,6 +994,7 @@ requires-dist = [
     { name = "pyotp" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
+    { name = "urllib3", specifier = ">=2.8.0" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 
