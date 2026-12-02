@@ -143,7 +143,15 @@ services:
       - markx.main:app
       - --host=0.0.0.0
       - --port=8000
-      - --workers=${MARKX_API_WORKERS:-2}
+      # D-112: one process unless compose.env says more (launch.sh writes 1
+      # below 4 GB of memory, 2 above). With more than one, uvicorn's parent
+      # pings each process and kills one that does not answer in time; its
+      # default, 5 seconds, is shorter than importing the app on one
+      # processor (about 7 seconds on markx-server), so every process was
+      # killed while it started. 60 seconds is the time a process has to
+      # answer, starting or not (PROVISIONAL, P-112-1).
+      - --workers=${MARKX_API_WORKERS:-1}
+      - --timeout-worker-healthcheck=${MARKX_API_WORKER_HEALTHCHECK_SECONDS:-60}
       - --no-proxy-headers
       - --no-server-header
       - --timeout-graceful-shutdown=20

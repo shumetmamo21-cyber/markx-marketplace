@@ -158,6 +158,15 @@ key** in `/root/markx-recovery/` (below).
   read-only and no-delete keys of the S3 design do not exist on Google.
 - Untried on the real server: everything above. The facts above are the
   founder's; whatever the launch's summary says is the truth on the day.
+- **The first launch, 2 December 2026 (D-112).** Three workarounds were
+  needed on markx-server and are fixed in the code: certbot refused the
+  deploy hook (it now starts with `env`); two API processes were killed
+  while starting (one process below 4 GB of memory, and 60 seconds for
+  uvicorn's health check); the code, cloned with a strict umask, was
+  unreadable to the containers (the images and the launch now make it
+  readable). After the fix is on `main`, remove the temporary certbot
+  wrapper and `MARKX_CERTBOT_COMMAND` from the server before running the
+  launch again: the launch refuses that setting.
 
 ## The four kinds of status used here
 
@@ -277,7 +286,8 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_IMAGE_PREFIX` | all, deploy.sh | default `markx` | the images' name prefix (D-103) |
 | `MARKX_BACKUP_HOST_DIR` | backup | default `/var/backups/markx` | where dumps are written (owner 999) |
 | `MARKX_FRONTEND_SUBNET` | api, networks | default `172.30.10.0/24` | the proxy network; becomes `MARKX_TRUSTED_PROXIES` |
-| `MARKX_API_WORKERS` | api | default 2 | uvicorn processes |
+| `MARKX_API_WORKERS` | api | default 1 | uvicorn processes (D-112). The launch script writes 1 on a server with less than 4 GB of memory (MemTotal below 4 GiB) and 2 from 4 GB; a value already in `compose.env` is kept |
+| `MARKX_API_WORKER_HEALTHCHECK_SECONDS` | api | default 60 | with more than one process, how long each has to answer uvicorn's health check before it is killed and replaced (D-112, PROVISIONAL P-112-1; uvicorn's own default, 5, killed every process on markx-server while the app was still loading) |
 | `MARKX_PUBLIC_BIND`, `MARKX_HTTP_PORT`, `MARKX_HTTPS_PORT` | proxy | defaults `0.0.0.0`, 80, 443 | where the proxy listens |
 | `MARKX_*_MEMORY`, `MARKX_*_CPUS`, `MARKX_*_PIDS` | each service | defaults in the file | memory, CPU and process limits (D-103; PROVISIONAL, P-103-2: set them with the server's real size; a CPU limit above the server's CPU count stops that service from starting) |
 | `MARKX_RELEASE` | all | set by `deploy.sh` | the image tag (the Git commit) |

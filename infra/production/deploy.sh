@@ -610,9 +610,14 @@ cert_check() {
   say "certificate: $days day(s) left, until $end (renewal: $tls_renewal)"
 }
 
-# The deploy hook certbot runs for each renewed certificate.
+# The deploy hook certbot runs for each renewed certificate. It starts with
+# `env`, a program on the PATH: certbot checks that a hook's first word is a
+# program before it runs anything, and refused the old form, which began with
+# the assignment MARKX_COMPOSE_ENV=... (D-112: on markx-server, 2 December
+# 2026, the first certificate needed --disable-hook-validation). The same
+# hook is given when a certificate is issued and when it is renewed.
 deploy_hook() {
-  printf 'MARKX_COMPOSE_ENV=%q %q certificate install-renewed' "$compose_env" "$here/deploy.sh"
+  printf 'env MARKX_COMPOSE_ENV=%q %q certificate install-renewed' "$compose_env" "$here/deploy.sh"
 }
 
 cert_renew() {

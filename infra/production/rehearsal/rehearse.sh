@@ -1093,6 +1093,14 @@ prints_no_secret() { # file...
   done < <(launch_secrets)
 }
 
+# D-112: the code cloned by the one-line launch command where root's umask
+# is 077, as on markx-server on 2 December 2026: every file readable by root
+# only. The launch must still start every container, whose users read it.
+(umask 077; git clone -q --branch main "$source_repo" "$launch/opt-markx")
+[[ "$(stat -c %a "$launch/opt-markx/apps/api/markx/main.py")" == 600 ]] \
+  && pass "the launch's checkout is cloned with umask 077 (files readable by root only)" \
+  || fail "the strict checkout: $(stat -c %a "$launch/opt-markx/apps/api/markx/main.py")"
+
 if run_launch "$work/launch-1.txt"; then
   pass "the launch script's first run: code from main, settings and secrets, deploy, certificate, Telegram, checks"
 else
@@ -1107,6 +1115,11 @@ grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ
   && pass "it prints a short summary, and every step, in English and Amharic" \
   || fail "summary: $(tail -5 "$work/launch-1.txt")"
 check "the first run printed no secret, nor did its log" prints_no_secret "$work/launch-1.txt" "$launch"/log/*.log
+code_is_readable() {
+  [[ "$(stat -c %a "$launch/opt-markx/apps/api/markx/main.py")" == 644 ]] \
+    && [[ -z "$(find "$launch/opt-markx" ! -type l \( ! -perm -o=r -o -perm /go=w \) -print -quit)" ]]
+}
+check "D-112: the launch made the strict checkout readable by all, writable by none but its owner" code_is_readable
 # The summary as the architect sees it (checked above to hold no secret).
 sed -n '/^MarkX launch: DONE/,$p' "$work/launch-1.txt" | sed 's/^/      | /'
 grep -q "address       https://$launch_host" "$work/launch-1.txt" \

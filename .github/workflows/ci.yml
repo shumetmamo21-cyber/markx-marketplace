@@ -401,6 +401,14 @@ jobs:
           docker compose -f infra/compose/compose.yaml config --quiet
           MARKX_UID=1001 MARKX_GID=1001 MARKX_HOST_STORAGE=/tmp/storage \
             docker compose -f infra/compose/compose.yaml -f infra/compose/compose.ci.yaml config --quiet
+      # D-112: on markx-server the code was cloned with a strict umask (077),
+      # and the API could not read its own files. The images here are built
+      # from a checkout made the same way: readable by its owner only.
+      - name: The checkout is readable by its owner only, as with umask 077
+        run: |
+          chmod -R go-rwx apps/api apps/web
+          test "$(stat -c %a apps/api/markx/main.py)" = 600
+          test "$(stat -c %a apps/web/deploy/start.mjs)" = 600
       - name: The API and worker image builds
         run: docker build -t markx-api:ci apps/api
       - name: The image runs as an unprivileged user and holds no dev tools
@@ -419,6 +427,10 @@ jobs:
         run: |
           docker run --rm markx-api:ci python -c "import markx.worker.runner, markx.main"
           docker run --rm markx-api:ci alembic --help > /dev/null
+      - name: The API image's own user reads all of its code, and writes none of it (D-112)
+        run: |
+          docker run --rm markx-api:ci sh -c '! find /app ! -perm -o=r | grep . && ! find /app -perm /go=w | grep .'
+          docker run --rm markx-api:ci python -c "import markx.backup, markx.ops.notify, scripts.export_openapi"
       # D-094: the backup service's image: the API's code plus PostgreSQL 17's
       # client tools, unprivileged, its commands loading.
       - name: The backup image builds, runs unprivileged and holds PostgreSQL 17's tools
@@ -444,6 +456,9 @@ jobs:
           test "$(docker run --rm --entrypoint id markx-web:ci -un)" = node
           test "$(docker image inspect markx-web:ci --format '{{.Config.User}}')" = 1000:1000
           docker run --rm --entrypoint sh markx-web:ci -c 'test ! -e /app/src && test ! -e /app/node_modules/vitest && test -f /app/server.js'
+      - name: The web image's own user reads all of its files, and writes none of them (D-112)
+        run: |
+          docker run --rm --entrypoint sh markx-web:ci -c '! find /app -path /app/.next/cache -prune -o ! -perm -o=r -print | grep . && ! find /app -path /app/.next/cache -prune -o -perm /go=w -print | grep .'
       - name: The web image refuses to start as production without its settings
         run: |
           set +e

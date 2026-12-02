@@ -1,11 +1,11 @@
 # Development status
 
-**Last updated:** 2 December 2026, by the **Google Cloud launch session**
-(D-111) on branch `claude/inspiring-hopper-lypzhp`, from `main` at
-`9ce3c8d` (the merge of pull request #18, D-110) with the complete history;
-the final documentation lines of `4ed72c4` merged in first. This work's own
-pull request, its runs and its merge are in the section below and in "Tests
-executed", 2 December 2026. **Main's recent merge commits:** `9ce3c8d`, pull
+**Last updated:** 2 December 2026, by the **launch fixes session** (D-112)
+on branch `claude/markx-launch-fixes-yzooxx`, from `main` at `a6c8e07` (the
+merge of pull request #19, D-111) with the complete history. This work's own
+pull request, its runs and its merge are in "Tests executed", 2 December
+2026 (D-112). **Main's recent merge commits:** `a6c8e07`, pull request #19
+(D-111); `9ce3c8d`, pull
 request #18 (D-110); `b6f0429`, pull request #17 (D-109); `e06bd83`, pull
 request #16 (D-108); `5794234`, pull request #15 (D-107); `e1849be`, pull
 request #14 (D-106). Before them: pull request #13 (D-105)
@@ -17,6 +17,44 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The first launch on markx-server, and three fixes from it (2 December 2026, D-112)
+
+**The first launch (as the founder reported it; this session did not reach
+the server):** on 2 December 2026 MarkX was launched on markx-server with
+`launch.sh`. Three problems appeared and were worked around by hand: certbot
+refused the certificate's deploy hook, so the real certificate was obtained
+through a temporary wrapper that turns certbot's hook check off
+(`MARKX_CERTBOT_COMMAND=/usr/local/sbin/markx-certbot`);
+two API processes were killed while they started, so the server runs one
+(`MARKX_API_WORKERS=1`); and the code, cloned with a strict umask, could not
+be read by the API's container. Anything else about the server's state is
+UNKNOWN here.
+
+**The fixes:** one pull request into `main` (its number and runs: "Tests
+executed", 2 December 2026, D-112); the founder approved its merge in
+advance, a normal merge pinned to its last commit, once every check on that
+commit passes. **No migration. Nothing deployed; no server, account,
+certificate or paid resource.** Details and one PROVISIONAL value (P-112-1):
+`docs/DECISIONS.md`, D-112.
+
+| Problem | The fix | Proof |
+| --- | --- | --- |
+| 1. certbot refused the deploy hook ("Unable to find deploy-hook command MARKX_COMPOSE_ENV=... in the PATH") | The hook starts with `env`, a program; the same hook for issuing and renewing | The real certbot, run by `deploy.sh certificate issue` and `certificate renew` with its check on, accepts it (and refused the old one with the server's message); certbot's own runner runs it and the certificate is installed (3 tests) |
+| 2. two API processes killed while starting (uvicorn's 5-second health check, a 7-second import) | One process by default; `launch.sh` writes 1 below 4 GB of memory, 2 from 4 GB; with more than one, 60 seconds to answer (PROVISIONAL P-112-1) | The Compose file's own API command, two processes, an app that takes 12 seconds to import: both start, none killed (on the old file, every one "died", again and again); the memory rule (7 tests) |
+| 3. the API could not read its own files (a checkout made with umask 077) | Both images make their code readable by all and writable by root only; `launch.sh` does the same to the checkout, whose files are also bind-mounted | A checkout cloned with umask 077 is made readable (1 test); the old API image from such a checkout cannot import itself, the old web image cannot read its start script, the new ones can; CI's Containers job now builds both from such a checkout; the rehearsal's launch starts from one |
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): remove the temporary certbot wrapper and the
+`MARKX_CERTBOT_COMMAND` setting wherever it was put (UNKNOWN here;
+`launch.sh` refuses it on a real run). `MARKX_API_WORKERS=1` stays.
+**On the old code** every new test but one fails, and that one fails too
+once it checks certbot's acceptance first (details in "Tests executed").
+**No existing test or check was changed or weakened.**
+
+**Pull request #19's final runs** (D-111, from GitHub): on its last commit
+`c617bf6`, CI #199 and Browser journeys #75 passed; merged as `a6c8e07`;
+`main` passed CI #200 and Browser journeys #76.
 
 ## Ready to launch on the Google Cloud server (2 December 2026, D-111)
 
@@ -2219,6 +2257,44 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Three fixes from the first launch on markx-server** (D-112), on 2 December
+2026, branch `claude/markx-launch-fixes-yzooxx` from `main` at `a6c8e07`
+(complete history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`, the
+least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI. Docker was
+started by hand here, with the registry mirror `mirror.gcr.io` (Docker Hub
+answered 429); the images were built with the session proxy's certificate
+(`MARKX_BUILD_CA`). Nothing reached markx-server, Google, Telegram or Let's
+Encrypt: certbot asked a closed local port.
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch, 5e12fcf)  ->  2360 passed, 0 failed, in 24 min 02 s
+                                                                (= 2347 + the 13 new tests; run as root here)
+  tests/deployment/test_d112_launch_fixes.py              ->  13 passed (one needs root: skipped in CI's API job)
+the new tests on the old code (deploy.sh, launch.sh, compose.yaml from a6c8e07)
+                                                          ->  13 of 13 fail: certbot prints "Unable to find
+                                                              deploy-hook command MARKX_COMPOSE_ENV=... in the
+                                                              PATH" for issue and renew; the API command's two
+                                                              processes "died" again and again; no memory rule;
+                                                              the strict checkout stays 600
+ruff check / ruff format --check / mypy markx             ->  passed / 297 files already formatted / no issues in 164 files
+alembic upgrade head / alembic check / check_openapi_copy ->  at 0024 / no new upgrade operations / matches exactly
+pip-audit (certbot 5.10.0 and its dependencies added)     ->  no known vulnerabilities
+infra/check-image-pins.sh; production Compose config      ->  every image pinned; --workers=1, --timeout-worker-healthcheck=60
+images built from a copy readable by root only (umask 077):
+  old API image (a6c8e07)                                 ->  python -c "import markx.main": PermissionError on
+                                                              /app/markx/__init__.py
+  old web image (a6c8e07)                                 ->  stops: EACCES on /app/deploy/start.mjs
+  new API and web images                                  ->  the app imports; the web image refuses production
+                                                              without its settings (status 2, as before); CI's
+                                                              new checks (every file readable, none writable but
+                                                              by root) pass; on the old images they fail
+production rehearsal (infra/production/rehearsal/rehearse.sh, as root, on 5e12fcf)
+                                                          ->  163 passed, 0 failed (161 + 2 new: the launch's
+                                                              checkout cloned with umask 077, and the launch made
+                                                              it readable); the launch ran twice from it
+```
+
 **Ready to launch on the Google Cloud server** (D-111), on 1 and 2 December
 2026, branch `claude/inspiring-hopper-lypzhp` from `main` at `9ce3c8d`
 (complete history). PostgreSQL 17.12 and MinIO in containers, with
@@ -2310,8 +2386,14 @@ the fix (dd0952b): cross-spawn 7.0.6 -> 7.1.2 in apps/web/package-lock.json only
   the gate's note "GHSA-fc5q-39xc-vjpf is allowed but no longer found" (picomatch): no fixed picomatch exists
   (4.0.7, the newest, is installed); why npm no longer reports it is UNKNOWN. The reviewed entry was left as it is;
   it expires on 31 December 2026, when CI makes someone look again
-the runs on this pull request's last commit, its merge and main's runs come after this commit: they are in the
-  founder's report as sent, and belong in this entry next time
+the runs on this pull request's last commit, its merge and main's runs (recorded on 2 December 2026 by D-112's
+  session, from GitHub's list of runs):
+  CI #198 and Browser journeys #74 on 5b67dbf            ->  ended "cancelled": the next push replaced them (CI #198's
+                                                              npm audit had failed, above)
+  CI #199 on c617bf6, the last commit                     ->  passed, every job
+  Browser journeys #75 on c617bf6                         ->  passed
+  merged as a6c8e07 (a normal merge; parents 9ce3c8d and c617bf6) ->  2 December 2026, 08:38 UTC
+  CI #200 and Browser journeys #76 on main, a6c8e07       ->  passed, both
 ```
 
 **Pre-launch review and C-27** (D-110), on 26 November 2026, branch

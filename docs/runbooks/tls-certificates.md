@@ -59,8 +59,10 @@ Then, as root on the server:
 3. `infra/production/deploy.sh certificate issue`: certbot answers the
    challenge from `MARKX_ACME_DIR` (the proxy already serves
    `/.well-known/acme-challenge/` on port 80) and its **deploy hook** is
-   `deploy.sh certificate install-renewed`, which installs the certificate
-   as above. Certbot remembers the hook for every renewal.
+   `env MARKX_COMPOSE_ENV=... deploy.sh certificate install-renewed`, which
+   installs the certificate as above. Certbot remembers the hook for every
+   renewal. The hook starts with `env` because certbot refuses a hook whose
+   first word is not a program (D-112); never add `--disable-hook-validation`.
 4. `infra/production/deploy.sh certificate install-timer`: a systemd timer
    (`infra/production/systemd/`) runs `deploy.sh certificate renew` twice a
    day at a random minute; certbot renews only a certificate within 30

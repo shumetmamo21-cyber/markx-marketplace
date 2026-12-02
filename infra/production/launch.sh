@@ -54,7 +54,7 @@ if [[ "$rehearsal" != 1 ]]; then
               MARKX_LAUNCH_INSIDE_URL MARKX_LAUNCH_TELEGRAM_API_URL MARKX_LAUNCH_HTTP_PORT MARKX_LAUNCH_HTTPS_PORT \
               MARKX_LAUNCH_BIND MARKX_LAUNCH_SKIP_APT MARKX_LAUNCH_SKIP_DNS_CHECK \
               MARKX_LAUNCH_CACERT MARKX_LAUNCH_IMAGE_PREFIX MARKX_COMPOSE_OVERRIDE \
-              MARKX_CERTBOT_COMMAND MARKX_SYSTEMD_DIR MARKX_DEPLOY_REHEARSAL; do
+              MARKX_CERTBOT_COMMAND MARKX_SYSTEMD_DIR MARKX_DEPLOY_REHEARSAL MARKX_LAUNCH_MEMINFO; do
     [[ -z "${!knob:-}" ]] || fail "$knob is for the rehearsal only; unset it" \
       "$knob ለልምምዱ ብቻ ነው፤ ያንሱት።"
   done
@@ -84,6 +84,18 @@ created=()   # what this run made, for the summary (names only)
 
 # The code is public and goes into images whose programs run as other
 # users: it is written readable by all (umask 022), unlike the secrets.
+# D-112: a copy cloned before this script ran, with a strict umask (077, as
+# on markx-server on 2 December 2026), stays unreadable to those users
+# whatever umask later commands use, so every run also gives the code's
+# files the modes the containers need: readable by all, folders and
+# programs open to all, nothing writable but by its owner. Bind-mounted
+# files (PostgreSQL's first-start script, nginx's configuration, the
+# backup's bootstrap.sh) are read by the containers' own users too.
+code_readable_by_all() {
+  chmod -R u+rwX,go+rX,go-w "$launch_dir" \
+    || fail "could not make the code in $launch_dir readable" "በ$launch_dir ያለውን ኮድ ተነባቢ ማድረግ አልተቻለም።"
+}
+
 take_the_code() {
   if [[ ! -d "$launch_dir/.git" ]]; then
     (umask 022; git clone --quiet --branch "$launch_branch" "$launch_repo" "$launch_dir") \
@@ -95,6 +107,7 @@ take_the_code() {
   if [[ "$(git -C "$launch_dir" rev-parse HEAD)" != "$target" ]]; then
     (umask 022; git -C "$launch_dir" -c advice.detachedHead=false checkout --quiet --force --detach "$target")
   fi
+  code_readable_by_all
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
 }
@@ -256,6 +269,20 @@ raw_keypair() { # algorithm, private label, public label, private file, public f
   rm -f "$der"
 }
 
+# D-112: how many API processes this server runs. Below 4 GB of memory
+# (MemTotal under 4 GiB; a machine sold as 4 GB usually reports a little
+# less, and so gets one): one, which uvicorn runs without a parent process
+# or health check. From 4 GB: two, each given the Compose file's health
+# check time. On 2 December 2026, two on markx-server (2 GB, one
+# processor) were killed while they started.
+api_workers() {
+  local meminfo="${MARKX_LAUNCH_MEMINFO:-/proc/meminfo}" kb
+  kb="$(awk '$1 == "MemTotal:" {print $2}' "$meminfo" 2>/dev/null || true)"
+  [[ "$kb" =~ ^[0-9]+$ ]] || fail "the server's memory could not be read from $meminfo" \
+    "የሰርቨሩ ማህደረ ትውስታ መጠን ከ$meminfo ሊነበብ አልቻለም።"
+  if (( kb < 4 * 1024 * 1024 )); then echo 1; else echo 2; fi
+}
+
 make_the_settings() {
   install -d -o 0 -g 0 -m 700 "$config_dir"
   install -d -o 0 -g 0 -m 755 "$tls_dir" "$acme_dir" "$acme_dir/.well-known" "$acme_dir/.well-known/acme-challenge"
@@ -335,7 +362,8 @@ make_the_settings() {
   ensure_line "$compose_env" MARKX_BOT_CHECK_PROVIDER off 644
   # Memory for an e2-small (2 GB, with 4 GB of swap): the long-running
   # services' limits add up to 1.9 GB; swap takes a peak (P-111-4).
-  ensure_line "$compose_env" MARKX_API_WORKERS 2 644
+  # D-112: one API process below 4 GB of memory, two from 4 GB.
+  ensure_line "$compose_env" MARKX_API_WORKERS "$(api_workers)" 644
   ensure_line "$compose_env" MARKX_POSTGRES_MEMORY 512m 644
   ensure_line "$compose_env" MARKX_API_MEMORY 512m 644
   ensure_line "$compose_env" MARKX_WORKER_MEMORY 352m 644
