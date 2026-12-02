@@ -6343,7 +6343,8 @@ bot check off (3), the launch without a domain (4), one launch script (5).
   30 days, at most every 14 days). Under Google the blob's name carries the
   period it was made in (`crypto.blob_id(..., salt)`), equal files still
   share one copy within a period, and a name taken by an upload the server
-  never proved is passed over. The S3 path is unchanged.
+  never proved, or by a copy no longer kept long enough (a policy shortened
+  since), is passed over. The S3 path is unchanged.
 - **Restoring from Google** uses the same token: a recovery machine on
   Google Cloud with read access to the bucket works; one outside Google
   does not yet (NOT BUILT; F-32).
@@ -6440,6 +6441,16 @@ for the long-running services; the migration step 384 MB. With 4 GB of
 swap a peak swaps instead of failing. Measured idle in the rehearsal (the
 numbers are in DEVELOPMENT_STATUS); under real load: UNKNOWN.
 
+**Every new message is in English and Amharic** (the founder's rule): the
+launch's steps, stops and summary (every line of the summary is said again
+in Amharic); the settings checks' new refusals (the English, then " / " and
+the Amharic, as the bot check's warning); the Telegram setup's results;
+`deploy.sh`'s banner and its changed ACME email refusal; the API's and the
+web server's start-up warning; the staff page's notice. Tests check each.
+Two kinds of line stay in English, as before: log lines for engineers (the
+Google store logs the S3 store's own texts) and the rehearsal's PASS and
+FAIL lines (test output).
+
 ### 6. What this changes in earlier decisions, said plainly
 
 - D-085, D-091: a real server may now run without a bot check, by the one
@@ -6477,8 +6488,28 @@ numbers are in DEVELOPMENT_STATUS); under real load: UNKNOWN.
 
 ### 9. Tests
 
-To be completed with the runs' results (DEVELOPMENT_STATUS, "Tests
-executed", 2 December 2026).
+Full results: DEVELOPMENT_STATUS, "Tests executed", 2 December 2026.
+
+- **98 new API tests in eight files, 9 new web tests:** Google's files (30)
+  and backups (32: a whole set made and restored, every refusal) against a
+  stand-in for Google's JSON API and metadata server
+  (`tests/standins/gcs.py`); the bot check's switch (8, and 9 in the web
+  app); `deploy.sh` (2); the Telegram setup (8) against a stand-in for the
+  Bot API; the launch script piece by piece (12); the launch's address (4);
+  the proxy's upload routes (2). **Every one fails, or cannot load, on the
+  old code.** No existing test or check was changed or weakened.
+- **The whole suite** on this branch: 2,347 passed, 0 failed, 0 skipped
+  (on `main` before any change: 2,249 passed; the difference is the 98 new
+  tests).
+- **The production rehearsal:** 161 passed, 0 failed, among them R17-1's
+  uploads (4) and the launch script run twice with stand-ins (19).
+- **Pull request #19:** its first runs (CI #197, Browser journeys #73)
+  passed every job but the secret scan, which rightly found a made-up
+  webhook secret in `test_sslip_launch.py` not labelled as such in the value
+  itself (D-097). The value was relabelled in the commit that brought it and
+  this branch's own five commits were rewritten once, before any review;
+  no scan rule was changed (DEVELOPMENT_STATUS has the old and new commit
+  names). The runs on the last commit and the merge: the founder's report.
 
 ## Decisions that need the founder
 

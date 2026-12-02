@@ -34,7 +34,9 @@ same day by the same session, which merged pull request #16 on the
 founder's written approval and built the founder's decisions F-27 and
 F-28 (D-109), and Part A.0000000000000000000000000 on 26 November 2026
 by the session that reviewed pull requests #14 to #17 from outside and
-built C-27, the notice before ordering (D-110).
+built C-27, the notice before ordering (D-110), and Part
+A.00000000000000000000000000 on 2 December 2026 by the session that made
+MarkX ready to launch on the founder's Google Cloud server (D-111).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -43,6 +45,75 @@ built C-27, the notice before ordering (D-110).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.00000000000000000000000000 — Ready to launch on the Google Cloud server (2 December 2026, D-111)
+
+Branch `claude/inspiring-hopper-lypzhp`, from `main` at `9ce3c8d` with the
+complete history; the final documentation lines of `4ed72c4` merged in
+first. One pull request into `main`; the founder approved its merge in
+advance, a normal merge pinned to its last commit, once every check on that
+commit passes (its number, runs and merge commit: `docs/DEVELOPMENT_STATUS.md`,
+"Tests executed", 2 December 2026). **No migration. Nothing deployed: no
+server was reached; no account, bucket, certificate or paid resource was
+made.** Details: `docs/DECISIONS.md`, D-111.
+
+**For the founder, in plain words:**
+
+1. **One command launches MarkX on markx-server** (in
+   `docs/DEPLOYMENT.md`, "Launching on the Google Cloud server"). The
+   architect runs it after placing the Telegram bot token in a root-only
+   file. It takes the code from main, makes MarkX's own passwords and keys
+   once, sets the address `https://35-234-81-91.sslip.io`, gets a real
+   certificate, starts MarkX, connects Telegram, checks everything and
+   prints a short summary in English and Amharic. Running it again is
+   safe, and it never shows a secret. It was run twice in the rehearsal,
+   with stand-ins for Google, Telegram and Let's Encrypt.
+2. **Files and backups go to Google Cloud Storage with no key**: MarkX uses
+   the server's own Google account. For backups, the bucket's 44-day
+   retention is accepted in place of Amazon's object lock, and a bucket
+   without such a rule would be refused. MarkX also asks Google before
+   every backup that the server cannot delete a backup.
+3. **One thing is missing on the server: a bucket for pictures.** MarkX
+   keeps public product pictures apart from private documents (blueprint
+   F.6), so it needs a third bucket beside the two that exist. The launch
+   stops before changing anything and prints the three commands that make
+   it (F-31; a small storage cost; your approval).
+4. **Shop logos and gate photos** now pass the web server up to the same
+   size as every other upload (R17-1).
+5. **The "are you a person" check is off**, as you decided, by one setting;
+   MarkX says so at every start and on the staff Operations page
+   (PROVISIONAL P-111-1).
+6. **After the launch:** move the backup recovery key off the server
+   (F-19, F-32; every summary reminds you), create the first staff account,
+   and decide F-33 (on a shared sslip.io address another site could plant
+   cookies; a real domain ends that and the certificate limit).
+
+**What needs you:** F-31 (the pictures bucket), F-19 and F-32 (where the
+recovery key lives and where a restore runs), F-33, and the PROVISIONAL
+values P-111-1 to P-111-5.
+
+**Tests** (`docs/DEVELOPMENT_STATUS.md`, "Tests executed", 2 December
+2026): the whole API suite 2,347 passed, 0 failed; 98 new API tests and 9 new web
+tests, each failing or unable to load on the old code; the production
+rehearsal 161 passed, 0 failed, with the launch script run twice against
+stand-ins. Every new message is in English and Amharic. **Pull request
+#19:** the first CI run's secret scan found one made-up test secret without
+its "not real" label; it was relabelled in the commit that brought it, and
+the branch's own last five commits were rewritten once (old and new names in
+DEVELOPMENT_STATUS). The final runs, the merge commit and main's runs are in
+the founder's report as sent; add them to "Tests executed" next time.
+
+**For the next engineer:** read D-111 first. Google is reached only through
+`markx/core/gcs.py` (the metadata server's token, never a key, no
+fallback); `tests/standins/gcs.py` and `telegram.py` stand in for Google
+and Telegram (the open-source Google emulator cannot keep retention or
+permissions). On Google a backup blob cannot be kept longer, so the runner
+uploads a reused file again under a new name (`runner._blob_name`); the S3
+path is unchanged. `MARKX_BOT_CHECK_PROVIDER` lives in `compose.env` now.
+`launch.sh` is sourceable for tests; its rehearsal-only settings are
+refused on a real run.
 
 ---
 
