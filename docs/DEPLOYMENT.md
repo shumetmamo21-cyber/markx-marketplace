@@ -1,13 +1,163 @@
 # Deploying MarkX
 
-**Status on 18 November 2026: NOTHING IS DEPLOYED.** No server, domain,
-certificate, bucket, SMS account, Turnstile production widget or Telegram
-alert group exists for MarkX. This document describes the deployment
-foundation that is in the repository (D-091) and what it still needs. MarkX
-is **not production-ready**: see "What is not done" at the end.
+**Status on 2 December 2026: NOTHING IS DEPLOYED YET.** The founder's Google
+Cloud server, markx-server, exists, with two of the three buckets MarkX
+needs; MarkX has never run on it. Everything below is built and tested with
+stand-ins only (D-111). **To launch it, read "Launching on the Google Cloud
+server" next: one command, run by the architect.** The rest of this document
+describes the deployment foundation (D-091) and what it still needs; see
+"What is not done" at the end.
 
 Read with: `docs/runbooks/` (the procedures), `infra/production/` (the
 files), `docs/DECISIONS.md` D-091 (why it is built this way).
+
+## Launching on the Google Cloud server (D-111)
+
+**What exists** (the founder's facts; nothing in a Claude session can reach
+it): Google Cloud project `project-4a51597a-225e-4707-8f3`, zone
+`europe-west3-a`, server `markx-server` (e2-small: 2 GB of memory and 4 GB of
+swap, Ubuntu 24.04, Docker 29 with Compose, the Google Cloud command-line
+tools), fixed address 35.234.81.91, ports 80 and 443 open. Its own service
+account can read and write `gs://markx-files-284929371615` and can only add
+to and read `gs://markx-backups-284929371615`, which keeps every file for 44
+days. The architect works on it as the `ubuntu` user, with sudo.
+
+**The decisions it follows** (D-111): no domain, the address
+**35-234-81-91.sslip.io** with a real Let's Encrypt certificate; the "are you
+a person" check (Turnstile) **off** (PROVISIONAL P-111-1); files and backups
+in **Google Cloud Storage** as the server's own account, **no key**; sign-in
+with **Telegram**, SMS off (SI-1, D-101).
+
+### Before the first run (once)
+
+1. **The Telegram bot token**, in a root-only file. On the server:
+
+   ```bash
+   sudo install -d -m 700 /etc/markx /etc/markx/secrets
+   ```
+
+   ```bash
+   sudo bash -c 'umask 077; read -rsp "Telegram bot token: " t; printf "%s\n" "$t" > /etc/markx/secrets/telegram-bot-token; echo'
+   ```
+
+   then paste the token (it is not shown) and press Enter. Never in chat, a
+   command line or Git.
+2. **A bucket for pictures.** MarkX keeps public product pictures apart from
+   private documents (blueprint F.6; the settings refuse one bucket for
+   both), so it needs a third bucket, public, beside the two that exist.
+   **It does not exist yet** (the founder's decision and a small storage
+   cost; the name below follows the other two). On the server:
+
+   ```bash
+   gcloud storage buckets create gs://markx-pictures-284929371615 --location=europe-west3 --uniform-bucket-level-access
+   ```
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member="serviceAccount:$(curl -s -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/email)" --role=roles/storage.objectAdmin
+   ```
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member=allUsers --role=roles/storage.objectViewer
+   ```
+
+   (These need an account allowed to create buckets, for example the
+   architect's own after `gcloud auth login`; the server's own account may
+   not be. If the project forbids public buckets, the last command fails:
+   UNKNOWN until tried; then pictures need another way, F-15.)
+3. **Writing to storage.** The launch stops, saying so, if the server's
+   access scopes allow only reading Cloud Storage (Google's default for a
+   new machine): then stop the machine, set "Allow full access to all Cloud
+   APIs" (or Storage: Read Write), and start it again.
+
+### The command
+
+On markx-server, as the ubuntu user:
+
+```bash
+sudo bash -c 'test -d /opt/markx/.git || git clone --quiet --branch main https://github.com/shumetmamo21-cyber/markx-marketplace.git /opt/markx; /opt/markx/infra/production/launch.sh'
+```
+
+`infra/production/launch.sh` then, in about 15 to 30 minutes on the first
+run (building the images on an e2-small is the slow part):
+
+1. takes the code from `main` into `/opt/markx`, and runs that copy of itself;
+2. checks the server: root, Docker and Compose, the tools, the token file
+   (owner root, mode 600, folder 700, a token's shape), the address (from
+   Google's metadata server: 35.234.81.91 becomes `35-234-81-91.sslip.io`,
+   which must resolve to it), that the machine may write to Cloud Storage,
+   and that all three buckets answer its account;
+3. makes MarkX's own secrets **once** (four database passwords, the session
+   and encryption keys, the Telegram webhook secret, the backup keys) and
+   every settings file in `/etc/markx`, never overwriting a value that is
+   there; only the bot token follows its file;
+4. installs certbot from Ubuntu when missing, starts with a temporary
+   certificate, deploys (`deploy.sh deploy`: build, check, a verified
+   backup, migrate, start), then gets the real certificate from Let's
+   Encrypt (`deploy.sh certificate issue`, without an email address,
+   `MARKX_ACME_EMAIL=none`) and installs the renewal and watch timers;
+5. asks Telegram for the bot's username before the start and registers its
+   webhook after it (`python -m markx.ops.telegram_setup`, inside the API's
+   container, so the token stays there);
+6. runs the checks (`deploy.sh check`, readiness over HTTPS, a verified
+   backup set, the secrets copy) and prints a short summary in English and
+   Amharic. The whole log is in `/var/log/markx/launch-<time>.log` (root
+   only).
+
+**Safe to run again**, for example after a change on `main`: nothing made
+once is made again, nothing set is overwritten, a certificate that is not
+due is never ordered again (`--keep-until-expiring`), and a deployment of
+the same release changes nothing. **It never prints a secret**: the summary
+and the log name settings and files, never their values.
+
+What it writes (all on the server, none in Git): `/etc/markx/compose.env`
+(not secret; the address, `MARKX_BOT_CHECK_PROVIDER=off`, the memory limits
+for an e2-small: PostgreSQL 512 MB, API 512 MB, worker 352 MB, web 288 MB,
+proxy 64 MB, backup 256 MB, migration 384 MB, PROVISIONAL P-111-4),
+`api.env`, `migrate.env`, `postgres.env`, `web.env`, `backup.env` (secret,
+root, 600), the backup keys' public and signing halves, and the **recovery
+key** in `/root/markx-recovery/` (below).
+
+### After the launch
+
+- **The backup recovery key** is in `/root/markx-recovery/recovery-<time>.key`.
+  Without it no backup can ever be opened; while it is on the server, whoever
+  takes the server can open them. Copy it to the founder's safe place
+  (F-19), then delete it from the server (`shred -u`). Every summary reminds
+  you while it is there.
+- **The first staff account** is made by hand, once: there is no command for
+  it on a real server yet. The Python snippet in `docs/SETUP.md` ("Become a
+  seller by hand") works inside the API's container
+  (`docker compose ... run --rm -T api python -`), with the founder's own
+  phone number and a long password; it prints the authenticator secret once.
+- **Alerts** reach only the log until the staff Telegram group exists:
+  set `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
+  again, then `deploy.sh alert-test`.
+- **Turnstile** stays off until the founder switches it on:
+  `MARKX_BOT_CHECK_PROVIDER=turnstile` in `compose.env`, the widget's keys in
+  `api.env` and `web.env`, then run the launch again.
+- Day to day, `deploy.sh status` (it repeats that the check is off),
+  `deploy.sh check`, `deploy.sh backup`; with
+  `MARKX_COMPOSE_ENV=/etc/markx/compose.env` and the script at
+  `/opt/markx/infra/production/deploy.sh`.
+
+### Risks of this launch, said plainly
+
+- **sslip.io is shared.** Let's Encrypt counts every sslip.io name against
+  one weekly limit (sslip.io is not on the Public Suffix List; sslip.io says
+  Let's Encrypt raised its limit). If the limit is reached the launch keeps
+  the temporary certificate, says so, and a later run tries again. For the
+  same reason another sslip.io site could set cookies that browsers send to
+  MarkX's address: MarkX's cookies do not use the `__Host-` prefix that would
+  refuse them (recorded in D-111; a real domain ends both).
+- **No "are you a person" check**: only the rate limits stop a robot
+  (P-111-1).
+- **One account for everything on Google**: the API, the worker and the
+  backup share the server's service account. The backup bucket's retention
+  (44 days) and the account's rights (add and read only, checked by Google
+  before every backup) keep the backups safe from the server; the separate
+  read-only and no-delete keys of the S3 design do not exist on Google.
+- Untried on the real server: everything above. The facts above are the
+  founder's; whatever the launch's summary says is the truth on the day.
 
 ## The four kinds of status used here
 

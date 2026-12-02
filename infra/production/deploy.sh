@@ -630,9 +630,17 @@ cert_issue() {
   [[ "$tls_renewal" == certbot ]] \
     || fail "set MARKX_TLS_RENEWAL=certbot in $compose_env first (the founder's choice, F-17)"
   [[ -n "$acme_email" && "$acme_email" != *example.invalid ]] \
-    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there)"
+    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there), or 'none'"
+  # D-111: "none" is a choice, never a default: register with Let's Encrypt
+  # without an email address. MarkX's own watch and `certificate check` warn
+  # MARKX_TLS_WARN_DAYS before the certificate expires, whoever renews it.
+  local contact=(-m "$acme_email")
+  [[ "$acme_email" == none ]] && contact=(--register-unsafely-without-email)
   proxy_running || fail "the proxy must be running to answer the challenge: deploy first, with a temporary certificate"
-  "$certbot" certonly --non-interactive --agree-tos -m "$acme_email" \
+  # --keep-until-expiring (D-111): asked again, certbot keeps a certificate that
+  # is not yet due instead of ordering a duplicate (Let's Encrypt allows five
+  # of the same names a week), so issuing is safe to repeat.
+  "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
     --webroot -w "$acme_dir" -d "$site_host" --deploy-hook "$(deploy_hook)" \
     || fail "certbot could not get a certificate for $site_host"
   cert_check

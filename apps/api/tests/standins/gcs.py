@@ -127,6 +127,8 @@ class GCSStandIn:
         self.corrupt_downloads = False
         self.metadata_header_required = True
         self.unknown_tokens = 0  # requests whose token the metadata server never issued
+        self.external_ip = "127.0.0.1"
+        self.project_number = "123456789012"
         self._generation = 1_700_000_000_000_000
         self._server: ThreadingHTTPServer | None = None
         self.base_url = ""
@@ -362,6 +364,17 @@ class _Handler(BaseHTTPRequestHandler):
         state = self.state
         if state.metadata_header_required and self.headers.get("Metadata-Flavor") != "Google":
             return self._send(403, b"Missing Metadata-Flavor:Google header.", "text/html")
+        simple = {
+            # What the launch script asks the metadata server (D-111).
+            "/computeMetadata/v1/instance/service-accounts/default/scopes":
+                "https://www.googleapis.com/auth/cloud-platform\n",
+            "/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip":
+                state.external_ip,
+            "/computeMetadata/v1/project/numeric-project-id": state.project_number,
+        }  # fmt: skip
+        if path in simple:
+            return self._send(200, simple[path].encode(), "application/text",
+                              headers={"Metadata-Flavor": "Google"})  # fmt: skip
         if path != "/computeMetadata/v1/instance/service-accounts/default/token":
             return self._send(404, b"not found", "text/html")
         token = state.token_for(state.metadata_identity)
@@ -592,8 +605,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--listen", default="127.0.0.1:8080")
     parser.add_argument("--public-url", default=None, help="how other containers reach it")
     parser.add_argument("--bucket", action="append", default=[], help=_bucket_spec.__doc__)
+    parser.add_argument("--external-ip", default="127.0.0.1")
+    parser.add_argument("--project-number", default="123456789012")
     arguments = parser.parse_args(argv)
     standin = GCSStandIn()
+    standin.external_ip = arguments.external_ip
+    standin.project_number = arguments.project_number
     for spec in arguments.bucket:
         _bucket_spec(standin, spec)
     host, _, port = arguments.listen.rpartition(":")

@@ -91,6 +91,20 @@ describe("the bot check switched off on a real server (D-111, PROVISIONAL P-111-
     }
   });
 
+  it("starts at the launch address, 35-234-81-91.sslip.io, with Google serving the pictures (D-111)", () => {
+    const launch = {
+      MARKX_ENV: "production",
+      NODE_ENV: "production",
+      MARKX_API_ORIGIN: "http://api:8000",
+      MARKX_PUBLIC_ORIGIN: "https://35-234-81-91.sslip.io",
+      MARKX_MEDIA_ORIGIN: "https://markx-pictures-284929371615.storage.googleapis.com",
+      MARKX_BOT_CHECK_PROVIDER: "off",
+      MARKX_TURNSTILE_SITE_KEY: "",
+    };
+    expect(webEnvironmentProblems(launch)).toEqual([]);
+    expect(webEnvironmentWarnings(launch)).toEqual(BOT_CHECK_OFF_WARNING);
+  });
+
   it("keeps every other production rule while the check is off", () => {
     const problems = webEnvironmentProblems({ ...off, MARKX_MEDIA_ORIGIN: "https://markx.example" });
     expect(problems).toEqual(["MARKX_MEDIA_ORIGIN must be on its own domain, not the site's"]);
