@@ -2257,6 +2257,44 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Three fixes from the first launch on markx-server** (D-112), on 2 December
+2026, branch `claude/markx-launch-fixes-yzooxx` from `main` at `a6c8e07`
+(complete history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`, the
+least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI. Docker was
+started by hand here, with the registry mirror `mirror.gcr.io` (Docker Hub
+answered 429); the images were built with the session proxy's certificate
+(`MARKX_BUILD_CA`). Nothing reached markx-server, Google, Telegram or Let's
+Encrypt: certbot asked a closed local port.
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch, 5e12fcf)  ->  2360 passed, 0 failed, in 24 min 02 s
+                                                                (= 2347 + the 13 new tests; run as root here)
+  tests/deployment/test_d112_launch_fixes.py              ->  13 passed (one needs root: skipped in CI's API job)
+the new tests on the old code (deploy.sh, launch.sh, compose.yaml from a6c8e07)
+                                                          ->  13 of 13 fail: certbot prints "Unable to find
+                                                              deploy-hook command MARKX_COMPOSE_ENV=... in the
+                                                              PATH" for issue and renew; the API command's two
+                                                              processes "died" again and again; no memory rule;
+                                                              the strict checkout stays 600
+ruff check / ruff format --check / mypy markx             ->  passed / 297 files already formatted / no issues in 164 files
+alembic upgrade head / alembic check / check_openapi_copy ->  at 0024 / no new upgrade operations / matches exactly
+pip-audit (certbot 5.10.0 and its dependencies added)     ->  no known vulnerabilities
+infra/check-image-pins.sh; production Compose config      ->  every image pinned; --workers=1, --timeout-worker-healthcheck=60
+images built from a copy readable by root only (umask 077):
+  old API image (a6c8e07)                                 ->  python -c "import markx.main": PermissionError on
+                                                              /app/markx/__init__.py
+  old web image (a6c8e07)                                 ->  stops: EACCES on /app/deploy/start.mjs
+  new API and web images                                  ->  the app imports; the web image refuses production
+                                                              without its settings (status 2, as before); CI's
+                                                              new checks (every file readable, none writable but
+                                                              by root) pass; on the old images they fail
+production rehearsal (infra/production/rehearsal/rehearse.sh, as root, on 5e12fcf)
+                                                          ->  163 passed, 0 failed (161 + 2 new: the launch's
+                                                              checkout cloned with umask 077, and the launch made
+                                                              it readable); the launch ran twice from it
+```
+
 **Ready to launch on the Google Cloud server** (D-111), on 1 and 2 December
 2026, branch `claude/inspiring-hopper-lypzhp` from `main` at `9ce3c8d`
 (complete history). PostgreSQL 17.12 and MinIO in containers, with
