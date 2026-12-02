@@ -36,7 +36,9 @@ F-28 (D-109), and Part A.0000000000000000000000000 on 26 November 2026
 by the session that reviewed pull requests #14 to #17 from outside and
 built C-27, the notice before ordering (D-110), and Part
 A.00000000000000000000000000 on 2 December 2026 by the session that made
-MarkX ready to launch on the founder's Google Cloud server (D-111).
+MarkX ready to launch on the founder's Google Cloud server (D-111), and
+Part A.000000000000000000000000000 the same day by the session that fixed
+the three problems of the first launch on markx-server (D-112).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -45,6 +47,57 @@ MarkX ready to launch on the founder's Google Cloud server (D-111).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.000000000000000000000000000 — Three fixes from the first launch on markx-server (2 December 2026, D-112)
+
+Branch `claude/markx-launch-fixes-yzooxx`, from `main` at `a6c8e07` (the
+merge of pull request #19) with the complete history. One pull request into
+`main`; the founder approved its merge in advance, a normal merge pinned to
+its last commit, once every check on that commit passes (its number, runs
+and merge commit: `docs/DEVELOPMENT_STATUS.md`, "Tests executed", 2 December
+2026, D-112). **No migration. Nothing deployed: no server was reached; no
+account, certificate or paid resource was made.** Details:
+`docs/DECISIONS.md`, D-112.
+
+**Pull request #19 (D-111), finished:** its last commit `c617bf6` passed CI
+#199 and Browser journeys #75; it was merged as `a6c8e07`; `main` passed CI
+#200 and Browser journeys #76.
+
+**For the founder, in plain words:**
+
+1. **The first launch happened on 2 December 2026**, and three things had
+   to be worked around by hand on the server. All three are now fixed in
+   the code, so the next run of the launch needs no workaround.
+2. **The certificate.** The program that gets the certificate (certbot)
+   checks the follow-up command it is given before it starts, and refused
+   MarkX's because of how it began. The command now begins with a word
+   certbot accepts; it does exactly the same thing. A test runs the real
+   certbot to prove it, both for getting and for renewing a certificate.
+3. **The API's start.** On a small server, starting two copies of the API
+   at once took longer than the 5 seconds the web server allows before it
+   gives up on a copy, so every copy was stopped. Now a server with less
+   than 4 GB of memory runs one copy, and if two are ever run, each gets 60
+   seconds (a draft value, P-112-1). A test starts two copies of a
+   deliberately slow app: on the old settings they were stopped over and
+   over; on the new ones both start.
+4. **File permissions.** When the code was downloaded with strict
+   permissions, MarkX's own programs could not read it. The images and the
+   launch script now make the code readable whatever the permissions it
+   was downloaded with. Tested by building from such a download.
+5. **One step on the server after the merge:** remove the temporary
+   certbot wrapper (`/usr/local/sbin/markx-certbot`) and its setting
+   `MARKX_CERTBOT_COMMAND`; the launch script refuses that setting. Where it
+   was set on the server is not known here. Keep `MARKX_API_WORKERS=1`.
+
+**What needs you:** P-112-1 (60 seconds), and the step in point 5.
+
+**For the next engineer:** read D-112. certbot is a development dependency
+now (tests only; never in the image). `deploy_hook` in deploy.sh is the one
+place the hook is built. `launch.sh`'s `api_workers` reads
+`MARKX_LAUNCH_MEMINFO` (rehearsal-only) in tests. CI's Containers job makes
+the checkout owner-only before it builds the images, on purpose.
 
 ---
 
@@ -107,9 +160,10 @@ in a development tool (`cross-spawn`, GHSA-ghv9-86vm-4v8m, Windows only):
 fixed by `cross-spawn` 7.1.2 in the web app's lock file. The `picomatch`
 exception in `.github/security/npm-audit-allowlist.json` is reported "no
 longer found" (reason UNKNOWN; no fixed version exists); it was left, and
-expires on 31 December 2026. The final runs, the merge commit and main's
-runs are in the founder's report as sent; add them to "Tests executed" next
-time.
+expires on 31 December 2026. The final runs (added by D-112's session, now
+also in "Tests executed"): CI #199 and Browser journeys #75 passed on
+`c617bf6`; merged as `a6c8e07`; `main` passed CI #200 and Browser journeys
+#76.
 
 **For the next engineer:** read D-111 first. Google is reached only through
 `markx/core/gcs.py` (the metadata server's token, never a key, no

@@ -6517,8 +6517,136 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 2 December 2026.
   code read first); the audit gate passes. The gate's note that the
   `picomatch` exception is no longer found was left alone: no fixed
   version exists and the reason is UNKNOWN; the entry expires on 31
-  December 2026. The runs on the last commit and the merge: the founder's
-  report.
+  December 2026. **The final runs (recorded by D-112's session, from
+  GitHub):** on the pull request's last commit `c617bf6`, CI #199 and
+  Browser journeys #75 passed; it was merged as `a6c8e07` (a normal merge,
+  2 December 2026); `main` passed CI #200 and Browser journeys #76 on it.
+  CI #198 (whose npm audit had failed) and Browser journeys #74, on
+  `5b67dbf`, ended "cancelled": the push of `dd0952b` and `c617bf6`
+  replaced them (both workflows cancel a pull request's older run).
+
+## D-112 Three fixes from the first launch on markx-server: the certificate's deploy hook, the API's start-up on a small server, the code's file permissions
+
+**Fills a gap in** blueprint F.13 and P1 (the deployment). **Accepted.**
+2 December 2026, branch `claude/markx-launch-fixes-yzooxx`, from `main` at
+`a6c8e07` (the merge of pull request #19, D-111) with the complete history.
+**No migration. Nothing deployed: no server was reached; no account,
+certificate or paid resource was made.**
+
+### 1. What happened on markx-server on 2 December 2026
+
+As reported to this session by the founder (this session did not see the
+server; anything not listed here is UNKNOWN to it):
+
+- **The certificate.** certbot refused `deploy.sh`'s deploy hook when it
+  checked its arguments: "Unable to find deploy-hook command
+  MARKX_COMPOSE_ENV=... in the PATH". The real certificate was obtained only
+  through a temporary wrapper that adds `--disable-hook-validation`
+  (`MARKX_CERTBOT_COMMAND=/usr/local/sbin/markx-certbot`).
+- **The API's start-up.** With `--workers=2`, uvicorn 0.54's worker health
+  check (5 seconds) killed every worker, because importing the app takes
+  about 7 seconds on the server's one processor. The server now runs
+  `MARKX_API_WORKERS=1`.
+- **File permissions.** The code had been cloned with a strict umask, and
+  the API's container could not read its own files.
+
+### 2. The deploy hook starts with `env`
+
+certbot (`certbot/_internal/hooks.py`, `validate_hook`) takes a hook's first
+word and refuses the hook unless that word is a program on the PATH. The
+hook began with an assignment, `MARKX_COMPOSE_ENV=/etc/markx/compose.env
+/opt/markx/infra/production/deploy.sh certificate install-renewed`, which
+a shell runs but certbot does not accept. It is now
+`env MARKX_COMPOSE_ENV=... .../deploy.sh certificate install-renewed`:
+`env` is a program on every PATH, and it sets the variable for deploy.sh
+exactly as before. The one function, `deploy_hook`, gives the same hook to
+`certificate issue` (`certbot certonly`) and `certificate renew`
+(`certbot renew`). certbot checks a hook only when it is given on the
+command line; a renewal that certbot starts by itself reads the hook saved
+with the certificate and runs it through a shell, where both forms work.
+
+**After this is merged, on the server:** the wrapper and
+`MARKX_CERTBOT_COMMAND` are no longer needed. Where that setting was put on
+the server is UNKNOWN to this session; `launch.sh` refuses it on a real run,
+so the next launch run stops until it is unset.
+
+### 3. One API process below 4 GB; 60 seconds for the health check
+
+- The production Compose file runs **one** API process unless
+  `compose.env` says otherwise (`--workers=${MARKX_API_WORKERS:-1}`, was 2).
+  One uvicorn process has no parent process and no health check at all.
+- `launch.sh` writes `MARKX_API_WORKERS` from the server's memory
+  (`api_workers`, from `MemTotal` in `/proc/meminfo`): **1 below 4 GiB, 2
+  from 4 GiB**. A machine sold as 4 GB usually reports a little less, and so
+  gets one; that is the safe side. A value already in `compose.env` is kept
+  (it is "made once, never overwritten", as every setting); markx-server's
+  `1` stays.
+- With more than one process, each now has **60 seconds** to answer
+  uvicorn's health check (`--timeout-worker-healthcheck=${MARKX_API_WORKER_HEALTHCHECK_SECONDS:-60}`,
+  PROVISIONAL P-112-1). uvicorn 0.54 (`supervisors/multiprocess.py`) pings
+  each process every half second; one that does not answer in time is
+  killed and started again, and a restart (SIGHUP) waits the same time for
+  the new process. The cost of 60: a process that hangs is replaced after
+  a minute instead of 5 seconds. The Compose healthcheck (`/healthz/ready`
+  every 15 seconds) is unchanged.
+
+**Why the processes were killed** (from uvicorn's code): the thread in each
+process that answers the ping needs the interpreter lock, which an import
+holds for long stretches when the processor is busy. The exact share of
+each cause on markx-server (one processor, two processes importing at
+once) is UNKNOWN; the slow-start test reproduces the effect with an app
+whose import holds the lock for 12 seconds.
+
+### 4. The code is readable whatever the umask
+
+- **The API image** (`apps/api/Dockerfile`): after the code is copied in,
+  `chmod -R u=rwX,go=rX /app` in the build stage. `COPY` keeps each file's
+  mode from the checkout, so with umask 077 the files were 600 and owned by
+  root, and the app runs as uid 999.
+- **The web image** (`apps/web/Dockerfile`): the same problem (checked: the
+  old image built from such a checkout stops with `EACCES` on
+  `/app/deploy/start.mjs`). After the build, `chmod -R u=rwX,go=rX` on
+  what the runtime takes (`.next/standalone`, `.next/static`, `deploy`), in
+  the build stage so the image gains no layer; the two start scripts now
+  come from the build stage. Next's own output was group-writable (664);
+  now it is not.
+- **`launch.sh`** (`code_readable_by_all`, in `take_the_code`): every run
+  gives the checkout `u+rwX,go+rX,go-w`. The images are not the only
+  readers: PostgreSQL's first-start script, nginx's configuration and the
+  backup's `bootstrap.sh` are bind-mounted from the checkout and read by
+  the containers' own users. The script already cloned with umask 022, but
+  the documented one-line command clones *before* the script runs, with
+  whatever umask root has.
+
+### 5. A development dependency: certbot
+
+`certbot` (5.10.0 in `uv.lock`) joins the API's development tools so that a
+test runs certbot's own argument checks and its own hook runner, never a
+stand-in. It is not in the image (`--no-dev`); `pip-audit` found no known
+vulnerability. Which certbot version markx-server runs is UNKNOWN; the
+check that refused the hook (`validate_hook`) is the same in the installed
+version.
+
+### 6. PROVISIONAL value (THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-112-1 | 60 seconds for uvicorn's worker health check (`MARKX_API_WORKER_HEALTHCHECK_SECONDS`) | Several times the measured 7-second import on one processor; a hung process is replaced after a minute |
+
+### 7. Tests
+
+Full results: DEVELOPMENT_STATUS, "Tests executed", 2 December 2026 (D-112).
+`tests/deployment/test_d112_launch_fixes.py`, 13 tests (one needs root),
+**each failing on the old code**: the real certbot accepts deploy.sh's hook
+for `certificate issue` and `certificate renew` and refused the old one with
+the server's own message; certbot's own runner runs the hook and the
+certificate is installed, with `MARKX_COMPOSE_ENV` carried by the hook
+alone; the Compose file's own API command, with two processes, survives a
+12-second import (on the old file every process "died", again and again);
+the memory rule; a checkout cloned with umask 077 is made readable. CI's
+Containers job now builds both images from a checkout readable by its
+owner only and checks that their users read every file and write none; the
+rehearsal's launch now starts from a checkout cloned with umask 077.
 
 ## Decisions that need the founder
 
@@ -6539,7 +6667,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given).** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
