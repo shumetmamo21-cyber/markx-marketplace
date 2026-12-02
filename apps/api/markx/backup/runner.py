@@ -377,7 +377,12 @@ def _blob_name(
     )
     for attempt in range(64):
         name = blob_id(ctx.signing, ctx.recipient, plaintext_sha256, salt=f"{period}.{attempt}")
-        if name not in remote or _reusable(name, remote, ledger):
+        if name not in remote:
+            return name
+        # Taken: usable only as the very copy this server proved, kept long
+        # enough still (a policy shortened since, or a record from before the
+        # rule, would not be); otherwise the next name.
+        if _reusable(name, remote, ledger) and _locked_long_enough(ctx, name, ledger[name], now):
             return name
     raise VerificationFailed("no_free_blob_name")
 

@@ -21,6 +21,7 @@ Against the stand-in in tests/standins/gcs.py and a real PostgreSQL 17:
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -309,6 +310,28 @@ def test_a_name_taken_by_an_upload_this_server_never_proved_is_passed_over(
     second = run_backup(google.ctx)
     assert second.status == "succeeded", second.error_code
     assert second.manifest["files"]["new_blobs"] == len(blobs)
+    assert len(_blobs(google.gcs)) == 2 * len(blobs)
+    assert all(len(gens) == 1 for gens in _backup_objects(google.gcs).values())
+
+
+def test_a_copy_kept_too_briefly_is_never_reused_nor_written_over_even_in_its_period(
+    google: GoogleSetup, db: DbSession
+) -> None:
+    _marketplace(db)
+    first = run_backup(google.ctx)
+    assert first.status == "succeeded", first.error_code
+    blobs = _blobs(google.gcs)
+    # As if the bucket's (unlocked) policy had been shortened since: every
+    # proved copy is now kept only one more day.
+    soon = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    for path in google.ctx.config.work_dir.rglob("blob-ledger-*.json"):
+        rows = json.loads(path.read_text())
+        for row in rows.values():
+            row["locked_until"] = soon
+        path.write_text(json.dumps(rows))
+    second = run_backup(google.ctx)
+    assert second.status == "succeeded", second.error_code
+    assert second.manifest["files"]["new_blobs"] == first.manifest["files"]["new_blobs"]
     assert len(_blobs(google.gcs)) == 2 * len(blobs)
     assert all(len(gens) == 1 for gens in _backup_objects(google.gcs).values())
 
