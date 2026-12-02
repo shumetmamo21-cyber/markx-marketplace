@@ -4,6 +4,9 @@
   S3, Cloudflare R2; MinIO for tests), with its own credentials, never the
   machine's. Everything lives under one prefix. No object is ever made
   public and no link to one is ever made.
+- `GCSDestination` (D-111): a dedicated Google Cloud Storage bucket, reached
+  as the Google Cloud server's own service account, never with a key; its
+  RETENTION POLICY stands in for S3's object lock (below).
 - `LocalDestination`: a folder, for a laptop and the tests. It is never
   off-server, and staging and production refuse it (`config.py`).
 
@@ -56,6 +59,13 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
+from markx.core.gcs import (
+    UPLOAD_CHUNK_BYTES,
+    GCSClient,
+    GCSError,
+    GCSNotFound,
+    parse_time,
+)
 from markx.core.storage import ObjectStorageSettings, make_s3_client
 
 if TYPE_CHECKING:
@@ -140,6 +150,9 @@ def checked(key: str) -> str:
 class Destination(Protocol):
     identity: str
     offsite: bool
+    # Whether one object's lock can be lengthened (S3's object lock can; a
+    # Google bucket's retention policy cannot, D-111).
+    extends_locks: bool
 
     # The lock the bucket was found to have by `check_access`, when one is required.
     lock: LockRule | None
@@ -190,6 +203,7 @@ def _local_etag(info: os.stat_result) -> str:
 class LocalDestination:
     offsite = False
     lock: LockRule | None = None  # a folder has no object lock
+    extends_locks = True  # nothing to lengthen
 
     def __init__(self, root: Path, *, prefix: str) -> None:
         self._root = root.resolve()
@@ -356,6 +370,7 @@ _LOCKED_CODES = frozenset({"AccessDenied", "InvalidRequest", "ObjectLocked"})
 
 class S3Destination:
     offsite: bool
+    extends_locks = True  # COMPLIANCE allows lengthening, never shortening
 
     def __init__(
         self,
@@ -626,6 +641,288 @@ class S3Destination:
         self._client.close()
 
 
+# -- a Google Cloud Storage bucket, as the server's own service account (D-111) ---------
+
+# Rights that would let this server destroy a backup in a bucket with a
+# retention policy. Deleting is refused outright (D-096: the server is never
+# given the right). Changing the bucket or who may use it would let it lift a
+# retention policy that is not locked first; a locked one nobody can lift.
+_DELETE_RIGHT = "storage.objects.delete"
+_LIFT_RIGHTS = ("storage.buckets.update", "storage.buckets.setIamPolicy")
+_NEEDED_RIGHTS = ("storage.objects.create", "storage.objects.get", "storage.objects.list")
+
+
+def _from_google(exc: GCSError) -> DestinationError:
+    if isinstance(exc, GCSNotFound):
+        return ObjectMissing("missing")
+    if exc.retryable:
+        return DestinationUnavailable(f"provider:{exc.reason}")
+    return DestinationError(f"provider:{exc.reason}")
+
+
+@contextmanager
+def _google() -> Iterator[None]:
+    try:
+        yield
+    except GCSError as exc:
+        raise _from_google(exc) from None
+
+
+class GCSDestination:
+    """A dedicated bucket in Google Cloud Storage, reached as the Google Cloud
+    server's own service account (D-111): no key. Everything lives under one
+    prefix. The server only adds, reads and lists, and every upload asks
+    Google never to replace an object (`ifGenerationMatch=0`).
+
+    **In place of S3's object lock**, the bucket's RETENTION POLICY (the
+    founder's decision: Google has no S3 object lock). When a lock is required
+    (always on staging and production), `check_access` refuses a bucket
+    without a retention policy of at least the required days, a bucket that
+    answers without credentials, and an account that could delete from it or
+    lift an unlocked policy. Google keeps each object for the bucket's period
+    from the moment it was written and cannot lengthen one object's
+    retention: `extends_locks` is False, and the runner uploads a reused file
+    again under a new name when its copy would be kept too briefly."""
+
+    extends_locks = False
+
+    def __init__(
+        self,
+        client: GCSClient,
+        bucket: str,
+        *,
+        prefix: str,
+        offsite: bool,
+        identity: str,
+        lock_min_days: int | None = None,
+        chunk_bytes: int = UPLOAD_CHUNK_BYTES,
+    ) -> None:
+        self._client = client
+        self._bucket = bucket
+        self._prefix = prefix
+        self._chunk = chunk_bytes
+        self.offsite = offsite
+        self.identity = identity
+        self._lock_min_days = lock_min_days
+        self.lock: LockRule | None = None
+
+    def _full(self, key: str) -> str:
+        return f"{self._prefix}/{checked(key)}"
+
+    def _remote(self, key: str, found: dict[str, object]) -> RemoteObject:
+        modified = parse_time(found.get("updated")) or parse_time(found.get("timeCreated"))
+        # The fingerprint of the stored bytes: their MD5, as S3's ETag is (so
+        # the same bytes written twice are not an overwrite, RN-1); a new
+        # generation's when Google has no MD5 (a composed object, never ours).
+        md5 = found.get("md5Hash")
+        fingerprint = md5 if isinstance(md5, str) and md5 else f"g{found.get('generation')}"
+        return RemoteObject(key, int(str(found.get("size") or 0)),
+                            modified or datetime.fromtimestamp(0, UTC), fingerprint,
+                            parse_time(found.get("retentionExpirationTime")))  # fmt: skip
+
+    def check_access(self) -> None:
+        """The bucket answers this machine's account, and NOT anyone without
+        credentials; with a lock required, its retention policy and this
+        account's rights are what they must be."""
+        try:
+            with _google():
+                next(iter(self._client.list_objects(self._bucket, prefix=self._prefix + "/",
+                                                    max_results=1, first_page_only=True)), None)  # fmt: skip
+        except ObjectMissing:
+            raise DestinationError("provider:NoSuchBucket") from None
+        with _google():
+            public = self._client.anonymous_can(self._bucket)
+        if public:
+            raise DestinationError("bucket_is_public")
+        if self._lock_min_days is not None:
+            self.lock = self._checked_retention(self._lock_min_days)
+            self._check_rights(self.lock)
+
+    def lock_rule(self) -> LockRule | None:
+        """The bucket's retention policy as a lock: its period in whole days,
+        and LOCKED when nobody can shorten or remove it, UNLOCKED when it can
+        be, UNKNOWN when this account may not read the bucket's settings. Then
+        an object Google keeps says the same thing from below: its
+        `retentionExpirationTime` less its `timeCreated` is the period."""
+        try:
+            with _google():
+                bucket = self._client.get_bucket(self._bucket, fields="retentionPolicy")
+        except DestinationError as exc:
+            if exc.reason != "provider:forbidden":
+                raise
+            return self._retention_from_an_object()
+        policy = bucket.get("retentionPolicy")
+        if not isinstance(policy, dict):
+            return None
+        seconds = int(str(policy.get("retentionPeriod") or 0))
+        if seconds <= 0:
+            return None
+        return LockRule(
+            "LOCKED" if policy.get("isLocked") is True else "UNLOCKED", seconds // 86400
+        )
+
+    def _retention_from_an_object(self) -> LockRule | None:
+        with _google():
+            sample = next(iter(self._client.list_objects(self._bucket, prefix=self._prefix + "/",
+                                                         max_results=1, first_page_only=True)), None)  # fmt: skip
+            if sample is None:
+                # Nothing kept yet: keep a few bytes, as the bucket keeps a backup.
+                name = self._full(f"checks/retention-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.txt")
+                sample = self._client.insert(self._bucket, name, b"MarkX retention check (D-111)\n",
+                                             content_type="text/plain", cache_control="no-store",
+                                             if_generation_match=0)  # fmt: skip
+        created = parse_time(sample.get("timeCreated"))
+        until = parse_time(sample.get("retentionExpirationTime"))
+        if created is None or until is None:
+            return None
+        return LockRule("UNKNOWN", int((until - created).total_seconds()) // 86400)
+
+    def _checked_retention(self, min_days: int) -> LockRule:
+        """Refuse a bucket whose backups anyone could delete (BK-1), or keep
+        for less than `min_days`. PROVISIONAL (D-096, D-111): requiring it and
+        the minimum period are for the founder to confirm with F-16."""
+        rule = self.lock_rule()
+        if rule is None:
+            raise DestinationError("retention_policy_missing")
+        if rule.days < min_days:
+            raise DestinationError(f"retention_policy_too_short:{rule.days}<{min_days}")
+        return rule
+
+    def _check_rights(self, rule: LockRule) -> None:
+        """What Google says this machine's account may do with the bucket: add,
+        read and list, and never delete; while the policy may be unlocked, not
+        change the bucket or its access either (either could lift it)."""
+        asked = [*_NEEDED_RIGHTS, _DELETE_RIGHT, *_LIFT_RIGHTS]
+        with _google():
+            held = self._client.test_permissions(self._bucket, asked)
+        if _DELETE_RIGHT in held:
+            raise DestinationError("server_can_delete_backups")
+        if rule.mode != "LOCKED" and held.intersection(_LIFT_RIGHTS):
+            raise DestinationError("server_can_lift_the_retention")
+        missing = [right.rsplit(".", 1)[-1] for right in _NEEDED_RIGHTS if right not in held]
+        if missing:
+            raise DestinationError("missing_rights:" + ",".join(missing))
+
+    def anonymous_can_read(self, key: str) -> bool:
+        with _google():
+            return self._client.anonymous_can(self._bucket, self._full(key))
+
+    def put_file(self, key: str, path: Path, sha256: str) -> RemoteObject:
+        try:
+            with _google():
+                made, md5 = self._client.upload_file(
+                    self._bucket, self._full(key), path,
+                    content_type="application/octet-stream", cache_control="no-store",
+                    metadata={SHA256_METADATA: sha256}, if_generation_match=0,
+                    chunk_bytes=self._chunk,
+                )  # fmt: skip
+        except DestinationError as exc:
+            if exc.reason == "provider:conditionNotMet":
+                # Something is already stored under this name; it is never replaced.
+                raise VerificationFailed("object_exists", key) from None
+            raise
+        size = path.stat().st_size
+        if int(str(made.get("size") or -1)) != size:
+            raise VerificationFailed("size_mismatch", key)
+        if made.get("md5Hash") != md5:
+            raise VerificationFailed("readback_mismatch", key)
+        # Read back in full, as on S3 (BK-3).
+        with self.reader(key) as stream:
+            got_sha, got_size = _hash_stream(stream)
+        if got_size != size or got_sha != sha256:
+            raise VerificationFailed("readback_mismatch", key)
+        remote = self._remote(key, made)
+        if self.lock is not None and self._lock_min_days is not None:
+            needed = datetime.now(UTC) + timedelta(days=self._lock_min_days, minutes=-1)
+            if remote.locked_until is None or remote.locked_until < needed:
+                # The bucket's policy did not reach this object.
+                raise VerificationFailed("object_not_locked", key)
+        return remote
+
+    def head(self, key: str) -> RemoteObject | None:
+        try:
+            with _google():
+                found = self._client.get_object(self._bucket, self._full(key))
+        except ObjectMissing:
+            return None
+        return self._remote(key, found)
+
+    @contextmanager
+    def reader(self, key: str, version_id: str | None = None) -> Iterator[IO[bytes]]:
+        """The object's current bytes, or one older generation's (RN-1)."""
+        with _google():
+            response = self._client.open_media(self._bucket, self._full(key), generation=version_id)
+        try:
+            with _google():
+                yield cast("IO[bytes]", response)
+        finally:
+            response.release_conn()
+
+    def read_bytes(self, key: str, *, limit: int, version_id: str | None = None) -> bytes:
+        with self.reader(key, version_id) as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise DestinationError("object_too_large")
+        return data
+
+    def list(self, prefix: str) -> Iterator[RemoteObject]:
+        with _google():
+            for found in self._client.list_objects(self._bucket, prefix=f"{self._prefix}/{prefix}"):
+                yield self._remote(str(found["name"])[len(self._prefix) + 1 :], found)
+
+    def delete(self, key: str) -> None:
+        with _google():
+            self._client.delete(self._bucket, self._full(key))
+
+    def list_versions(self, prefix: str) -> Iterator[ObjectVersion]:
+        """Every stored generation under `prefix` (a bucket without versioning
+        keeps one per object). Google has no delete markers."""
+        with _google():
+            for found in self._client.list_objects(self._bucket, prefix=f"{self._prefix}/{prefix}",
+                                                   versions=True):  # fmt: skip
+                remote = self._remote(str(found["name"])[len(self._prefix) + 1 :], found)
+                yield ObjectVersion(remote.key, str(found.get("generation")), remote.last_modified,
+                                    "timeDeleted" not in found, False, remote.size, remote.etag)  # fmt: skip
+
+    def versions(self, key: str) -> Sequence[ObjectVersion]:
+        found = [v for v in self.list_versions(key) if v.key == key]
+        return sorted(found, key=lambda v: (v.is_latest, v.last_modified), reverse=True)
+
+    def purge(self, key: str) -> bool:
+        """Remove every generation of one object (retention only, run away
+        from the server). False when the bucket's retention still keeps one:
+        it stays, and a later run removes it once the period has passed."""
+        held = False
+        for version in [v for v in self.list_versions(key) if v.key == key]:
+            try:
+                with _google():
+                    self._client.delete(
+                        self._bucket, self._full(key), generation=version.version_id
+                    )
+            except DestinationError as exc:
+                if exc.reason == "provider:retentionPolicyNotMet":
+                    held = True
+                    continue
+                if isinstance(exc, ObjectMissing):
+                    continue
+                raise
+        return not held
+
+    def extend_lock(self, key: str, until: datetime) -> datetime | None:
+        """Google cannot lengthen one object's retention: the date it already
+        has, unchanged (the runner does not ask, `extends_locks` is False)."""
+        head = self.head(key)
+        return head.locked_until if head else None
+
+    def abort_stale_uploads(self, older_than: timedelta) -> int:
+        """An unfinished resumable upload is never an object, and Google ends
+        its session by itself after a week: nothing to abort."""
+        return 0
+
+    def close(self) -> None:
+        self._client.close()
+
+
 def make_destination(config: object) -> Destination:
     """The destination a `BackupConfig` names."""
     from markx.backup.config import BackupConfig
@@ -633,6 +930,16 @@ def make_destination(config: object) -> Destination:
     assert isinstance(config, BackupConfig)
     if config.destination == "local":
         return LocalDestination(config.destination_dir, prefix=config.destination_prefix)
+    if config.destination == "gcs":
+        assert config.destination_bucket is not None
+        return GCSDestination(
+            GCSClient(config.gcs_settings(config.destination_endpoint_url)),
+            config.destination_bucket,
+            prefix=config.destination_prefix,
+            offsite=config.offsite,
+            identity=config.destination_identity,
+            lock_min_days=config.object_lock_min_days if config.object_lock_required else None,
+        )
     return S3Destination(
         config.destination_settings(),
         prefix=config.destination_prefix,

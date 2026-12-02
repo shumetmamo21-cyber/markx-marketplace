@@ -12,6 +12,7 @@ the storage key pattern, so nothing outside the stores can be named.
 
 from __future__ import annotations
 
+import base64
 import os
 import stat
 from collections.abc import Iterator
@@ -19,11 +20,12 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Protocol
+from typing import IO, TYPE_CHECKING, Protocol, cast
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from markx.backup.destination import DestinationUnavailable, _translate
+from markx.core.gcs import GCSClient, GCSError, GCSNotFound, parse_time
 from markx.core.storage import (
     ObjectStorageSettings,
     StoredFileRefused,
@@ -171,10 +173,73 @@ class BucketSource:
             body.close()
 
 
+class GCSBucketSource:
+    """The two file buckets in Google Cloud Storage, read as the Google Cloud
+    server's own service account (D-111). Read-only by construction, like
+    the others: `list()` and `open()` only."""
+
+    def __init__(self, client: GCSClient, *, private_bucket: str, public_bucket: str) -> None:
+        self._client = client
+        self._buckets: dict[StoreName, str] = {"private": private_bucket, "public": public_bucket}
+
+    def list(self, store: StoreName) -> Iterator[SourceObject | Skipped]:
+        try:
+            for found in self._client.list_objects(self._buckets[store]):
+                key = str(found.get("name"))
+                try:
+                    checked_key(key)
+                except StoredFileRefused:
+                    yield Skipped(store, "unsafe_key")
+                    continue
+                size = int(str(found.get("size") or 0))
+                md5 = _hex_md5(found.get("md5Hash"))
+                yield SourceObject(
+                    store=store, key=key, size=size,
+                    # A new generation whenever the object is written again.
+                    fingerprint=f"{size}:{found.get('generation')}:{md5 or ''}",
+                    last_modified=parse_time(found.get("updated")) or datetime.fromtimestamp(0, UTC),
+                    expected_md5=md5,
+                )  # fmt: skip
+        except GCSError as exc:
+            raise DestinationUnavailable(f"source:provider:{exc.reason}") from None
+
+    @contextmanager
+    def open(self, item: SourceObject) -> Iterator[IO[bytes]]:
+        try:
+            response = self._client.open_media(self._buckets[item.store], item.key)
+        except GCSNotFound:
+            raise SourceMissing(item.key) from None
+        except GCSError as exc:
+            raise DestinationUnavailable(f"source:provider:{exc.reason}") from None
+        try:
+            yield cast("IO[bytes]", response)
+        finally:
+            response.release_conn()
+
+
+def _hex_md5(value: object) -> str | None:
+    """Google's base64 MD5 as the hex the backup compares with."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except ValueError:
+        return None
+    return raw.hex() if len(raw) == 16 else None
+
+
 def make_source(config: object) -> Source:
     from markx.backup.config import BackupConfig
 
     assert isinstance(config, BackupConfig)
     if config.source_provider == "local":
         return FolderSource(config.source_dir)
+    if config.source_provider == "gcs":
+        assert config.source_private_bucket is not None
+        assert config.source_public_bucket is not None
+        return GCSBucketSource(
+            GCSClient(config.gcs_settings(config.source_endpoint_url)),
+            private_bucket=config.source_private_bucket,
+            public_bucket=config.source_public_bucket,
+        )
     return BucketSource(config.source_settings())

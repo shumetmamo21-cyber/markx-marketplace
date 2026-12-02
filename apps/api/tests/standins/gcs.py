@@ -126,6 +126,7 @@ class GCSStandIn:
         self.fail_next_piece: list[int] = []  # the same, for pieces of a resumable upload
         self.corrupt_downloads = False
         self.metadata_header_required = True
+        self.unknown_tokens = 0  # requests whose token the metadata server never issued
         self._generation = 1_700_000_000_000_000
         self._server: ThreadingHTTPServer | None = None
         self.base_url = ""
@@ -321,6 +322,7 @@ class _Handler(BaseHTTPRequestHandler):
         token = header.removeprefix("Bearer ").strip()
         identity = self.state.tokens.get(token)
         if identity is None:
+            self.state.unknown_tokens += 1
             raise GCSError(401, "authError", "Invalid Credentials")
         return identity
 

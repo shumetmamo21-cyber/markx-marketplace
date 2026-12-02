@@ -601,7 +601,8 @@ class Config(BaseSettings):
         # stand-in. Which real provider holds the documents is F-01.
         if self.file_storage_provider in ("local", "minio"):
             problems.append(
-                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3, r2 or gcs), "
+                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3 or r2, or gcs on "
+                "Google), "
                 f"not {self.file_storage_provider}"
             )
         elif self.storage_endpoint_url and not self.storage_endpoint_url.startswith("https://"):
