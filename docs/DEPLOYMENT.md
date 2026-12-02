@@ -1,13 +1,163 @@
 # Deploying MarkX
 
-**Status on 18 November 2026: NOTHING IS DEPLOYED.** No server, domain,
-certificate, bucket, SMS account, Turnstile production widget or Telegram
-alert group exists for MarkX. This document describes the deployment
-foundation that is in the repository (D-091) and what it still needs. MarkX
-is **not production-ready**: see "What is not done" at the end.
+**Status on 2 December 2026: NOTHING IS DEPLOYED YET.** The founder's Google
+Cloud server, markx-server, exists, with two of the three buckets MarkX
+needs; MarkX has never run on it. Everything below is built and tested with
+stand-ins only (D-111). **To launch it, read "Launching on the Google Cloud
+server" next: one command, run by the architect.** The rest of this document
+describes the deployment foundation (D-091) and what it still needs; see
+"What is not done" at the end.
 
 Read with: `docs/runbooks/` (the procedures), `infra/production/` (the
 files), `docs/DECISIONS.md` D-091 (why it is built this way).
+
+## Launching on the Google Cloud server (D-111)
+
+**What exists** (the founder's facts; nothing in a Claude session can reach
+it): Google Cloud project `project-4a51597a-225e-4707-8f3`, zone
+`europe-west3-a`, server `markx-server` (e2-small: 2 GB of memory and 4 GB of
+swap, Ubuntu 24.04, Docker 29 with Compose, the Google Cloud command-line
+tools), fixed address 35.234.81.91, ports 80 and 443 open. Its own service
+account can read and write `gs://markx-files-284929371615` and can only add
+to and read `gs://markx-backups-284929371615`, which keeps every file for 44
+days. The architect works on it as the `ubuntu` user, with sudo.
+
+**The decisions it follows** (D-111): no domain, the address
+**35-234-81-91.sslip.io** with a real Let's Encrypt certificate; the "are you
+a person" check (Turnstile) **off** (PROVISIONAL P-111-1); files and backups
+in **Google Cloud Storage** as the server's own account, **no key**; sign-in
+with **Telegram**, SMS off (SI-1, D-101).
+
+### Before the first run (once)
+
+1. **The Telegram bot token**, in a root-only file. On the server:
+
+   ```bash
+   sudo install -d -m 700 /etc/markx /etc/markx/secrets
+   ```
+
+   ```bash
+   sudo bash -c 'umask 077; read -rsp "Telegram bot token: " t; printf "%s\n" "$t" > /etc/markx/secrets/telegram-bot-token; echo'
+   ```
+
+   then paste the token (it is not shown) and press Enter. Never in chat, a
+   command line or Git.
+2. **A bucket for pictures.** MarkX keeps public product pictures apart from
+   private documents (blueprint F.6; the settings refuse one bucket for
+   both), so it needs a third bucket, public, beside the two that exist.
+   **It does not exist yet** (the founder's decision and a small storage
+   cost; the name below follows the other two). On the server:
+
+   ```bash
+   gcloud storage buckets create gs://markx-pictures-284929371615 --location=europe-west3 --uniform-bucket-level-access
+   ```
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member="serviceAccount:$(curl -s -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/email)" --role=roles/storage.objectAdmin
+   ```
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member=allUsers --role=roles/storage.objectViewer
+   ```
+
+   (These need an account allowed to create buckets, for example the
+   architect's own after `gcloud auth login`; the server's own account may
+   not be. If the project forbids public buckets, the last command fails:
+   UNKNOWN until tried; then pictures need another way, F-15.)
+3. **Writing to storage.** The launch stops, saying so, if the server's
+   access scopes allow only reading Cloud Storage (Google's default for a
+   new machine): then stop the machine, set "Allow full access to all Cloud
+   APIs" (or Storage: Read Write), and start it again.
+
+### The command
+
+On markx-server, as the ubuntu user:
+
+```bash
+sudo bash -c 'test -d /opt/markx/.git || git clone --quiet --branch main https://github.com/shumetmamo21-cyber/markx-marketplace.git /opt/markx; /opt/markx/infra/production/launch.sh'
+```
+
+`infra/production/launch.sh` then, in about 15 to 30 minutes on the first
+run (building the images on an e2-small is the slow part):
+
+1. takes the code from `main` into `/opt/markx`, and runs that copy of itself;
+2. checks the server: root, Docker and Compose, the tools, the token file
+   (owner root, mode 600, folder 700, a token's shape), the address (from
+   Google's metadata server: 35.234.81.91 becomes `35-234-81-91.sslip.io`,
+   which must resolve to it), that the machine may write to Cloud Storage,
+   and that all three buckets answer its account;
+3. makes MarkX's own secrets **once** (four database passwords, the session
+   and encryption keys, the Telegram webhook secret, the backup keys) and
+   every settings file in `/etc/markx`, never overwriting a value that is
+   there; only the bot token follows its file;
+4. installs certbot from Ubuntu when missing, starts with a temporary
+   certificate, deploys (`deploy.sh deploy`: build, check, a verified
+   backup, migrate, start), then gets the real certificate from Let's
+   Encrypt (`deploy.sh certificate issue`, without an email address,
+   `MARKX_ACME_EMAIL=none`) and installs the renewal and watch timers;
+5. asks Telegram for the bot's username before the start and registers its
+   webhook after it (`python -m markx.ops.telegram_setup`, inside the API's
+   container, so the token stays there);
+6. runs the checks (`deploy.sh check`, readiness over HTTPS, a verified
+   backup set, the secrets copy) and prints a short summary in English and
+   Amharic. The whole log is in `/var/log/markx/launch-<time>.log` (root
+   only).
+
+**Safe to run again**, for example after a change on `main`: nothing made
+once is made again, nothing set is overwritten, a certificate that is not
+due is never ordered again (`--keep-until-expiring`), and a deployment of
+the same release changes nothing. **It never prints a secret**: the summary
+and the log name settings and files, never their values.
+
+What it writes (all on the server, none in Git): `/etc/markx/compose.env`
+(not secret; the address, `MARKX_BOT_CHECK_PROVIDER=off`, the memory limits
+for an e2-small: PostgreSQL 512 MB, API 512 MB, worker 352 MB, web 288 MB,
+proxy 64 MB, backup 256 MB, migration 384 MB, PROVISIONAL P-111-4),
+`api.env`, `migrate.env`, `postgres.env`, `web.env`, `backup.env` (secret,
+root, 600), the backup keys' public and signing halves, and the **recovery
+key** in `/root/markx-recovery/` (below).
+
+### After the launch
+
+- **The backup recovery key** is in `/root/markx-recovery/recovery-<time>.key`.
+  Without it no backup can ever be opened; while it is on the server, whoever
+  takes the server can open them. Copy it to the founder's safe place
+  (F-19), then delete it from the server (`shred -u`). Every summary reminds
+  you while it is there.
+- **The first staff account** is made by hand, once: there is no command for
+  it on a real server yet. The Python snippet in `docs/SETUP.md` ("Become a
+  seller by hand") works inside the API's container
+  (`docker compose ... run --rm -T api python -`), with the founder's own
+  phone number and a long password; it prints the authenticator secret once.
+- **Alerts** reach only the log until the staff Telegram group exists:
+  set `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
+  again, then `deploy.sh alert-test`.
+- **Turnstile** stays off until the founder switches it on:
+  `MARKX_BOT_CHECK_PROVIDER=turnstile` in `compose.env`, the widget's keys in
+  `api.env` and `web.env`, then run the launch again.
+- Day to day, `deploy.sh status` (it repeats that the check is off),
+  `deploy.sh check`, `deploy.sh backup`; with
+  `MARKX_COMPOSE_ENV=/etc/markx/compose.env` and the script at
+  `/opt/markx/infra/production/deploy.sh`.
+
+### Risks of this launch, said plainly
+
+- **sslip.io is shared.** Let's Encrypt counts every sslip.io name against
+  one weekly limit (sslip.io is not on the Public Suffix List; sslip.io says
+  Let's Encrypt raised its limit). If the limit is reached the launch keeps
+  the temporary certificate, says so, and a later run tries again. For the
+  same reason another sslip.io site could set cookies that browsers send to
+  MarkX's address: MarkX's cookies do not use the `__Host-` prefix that would
+  refuse them (recorded in D-111; a real domain ends both).
+- **No "are you a person" check**: only the rate limits stop a robot
+  (P-111-1).
+- **One account for everything on Google**: the API, the worker and the
+  backup share the server's service account. The backup bucket's retention
+  (44 days) and the account's rights (add and read only, checked by Google
+  before every backup) keep the backups safe from the server; the separate
+  read-only and no-delete keys of the S3 design do not exist on Google.
+- Untried on the real server: everything above. The facts above are the
+  founder's; whatever the launch's summary says is the truth on the day.
 
 ## The four kinds of status used here
 
@@ -120,8 +270,9 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_HSTS_MAX_AGE` | proxy | default 31536000 | HTTPS-only memory in browsers |
 | `MARKX_TLS_DIR` | proxy, worker | default `/etc/markx/tls` | `fullchain.pem` (644), `privkey.pem` (owner 101, 400); the worker reads the certificate's expiry |
 | `MARKX_ACME_DIR` | proxy | default `/var/lib/markx/acme` | certificate challenges |
-| `MARKX_TLS_RENEWAL` | deploy.sh | default `none` | `none`: certificates are installed by hand (`deploy.sh certificate install`); `certbot`: Let's Encrypt, renewed by the timer (D-103). **Founder** (F-17): no domain yet |
-| `MARKX_ACME_EMAIL` | deploy.sh | with `certbot` | Let's Encrypt's account address. **Founder** |
+| `MARKX_TLS_RENEWAL` | deploy.sh | default `none` | `none`: certificates are installed by hand (`deploy.sh certificate install`); `certbot`: Let's Encrypt, renewed by the timer (D-103). The launch at 35-234-81-91.sslip.io sets `certbot` (D-111) |
+| `MARKX_ACME_EMAIL` | deploy.sh | with `certbot` | Let's Encrypt's account address, or `none` to register without one (D-111; an empty or example value is refused). `certificate issue` keeps a certificate that is not yet due (`--keep-until-expiring`) |
+| `MARKX_BOT_CHECK_PROVIDER` | api, worker, migrate, web | yes | D-111: the one setting for the "are you a person" check, given to every service that reads it. `turnstile`, or `off` (the founder's launch decision, PROVISIONAL P-111-1: no check; said at every start, by `deploy.sh status` and on the staff Operations page). Left out, the API refuses to start (it would be the fake). A value in `api.env` is not used |
 | `MARKX_TLS_WARN_DAYS` | worker, deploy.sh | default 21 (8 to 90) | days before expiry the watch alerts and `certificate check` fails (PROVISIONAL, P-103-1) |
 | `MARKX_IMAGE_PREFIX` | all, deploy.sh | default `markx` | the images' name prefix (D-103) |
 | `MARKX_BACKUP_HOST_DIR` | backup | default `/var/backups/markx` | where dumps are written (owner 999) |
@@ -145,9 +296,10 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_COOKIE_SECURE` | no | `true` |
 | `MARKX_TRUSTED_PROXIES` | no | must be set explicitly (new); `*` and `0.0.0.0/0` are always refused |
 | `MARKX_LOG_LEVEL` | no | a real level everywhere (new); not `DEBUG` on a real server (new) |
-| `MARKX_BOT_CHECK_PROVIDER`, `MARKX_TURNSTILE_SECRET_KEY`, `MARKX_TURNSTILE_SITE_KEY`, `MARKX_TURNSTILE_ALLOWED_HOSTNAMES` | the secret key | `turnstile` with both keys; not Cloudflare's test keys; not `localhost` (D-084, D-085). **Prepared**: no production widget |
+| `MARKX_TURNSTILE_SECRET_KEY`, `MARKX_TURNSTILE_SITE_KEY`, `MARKX_TURNSTILE_ALLOWED_HOSTNAMES` | the secret key | with `MARKX_BOT_CHECK_PROVIDER=turnstile` (now in `compose.env`, D-111): both keys; not Cloudflare's test keys; not `localhost` (D-084, D-085); the fake is refused. With `off`: not needed. **Prepared**: no production widget |
 | `MARKX_SMS_PROVIDER`, `MARKX_SMS_API_URL`, `MARKX_SMS_API_KEY`, `MARKX_SMS_SENDER_ID` | the key | `http` with all three (D-089). **Founder** (F-11): no provider, so a real server cannot start today |
-| `MARKX_FILE_STORAGE_PROVIDER` and `MARKX_STORAGE_*` | the access keys | `s3` or `r2`, two different buckets, `https://` endpoint (D-090). **Founder** (F-01): no bucket |
+| `MARKX_FILE_STORAGE_PROVIDER` and `MARKX_STORAGE_*` | the access keys | `s3` or `r2`, two different buckets, `https://` endpoint (D-090). Or `gcs` (D-111): Google Cloud Storage as the server's own service account, **no key** (a key is refused), Google's own address only, still two different buckets |
+| `MARKX_GCS_METADATA_URL` | no | `gcs` only: where the machine's token comes from; must be left empty on a real server (Google's metadata server, `http://169.254.169.254`). The backup service reads the same setting |
 | `MARKX_PUBLIC_MEDIA_BASE_URL` | no | `https://` on a host other than the site's (F.6). **Founder** (F-15) |
 | `MARKX_TELEGRAM_BOT_TOKEN`, `MARKX_ALERT_TELEGRAM_CHAT_ID` | the token | optional; without both, alerts reach only the log and the API and worker say so at start-up (new). **Founder** |
 | `MARKX_TELEGRAM_PUSH_PROVIDER`, `MARKX_TELEGRAM_PUSH_TIMEOUT_SECONDS` | no (the token above is) | unset or `none` today: no bot exists, every Telegram delivery is recorded `unavailable` and a start-up warning says so; `fake` is refused; `bot_api` needs `MARKX_TELEGRAM_BOT_TOKEN` (D-092). **Founder** (N-1) |
@@ -172,7 +324,8 @@ The web container refuses to start on staging or production without these
 | `MARKX_API_ORIGIN` | Compose | `http://api:8000` (the internal address) |
 | `MARKX_PUBLIC_ORIGIN` | Compose | `https://` origin |
 | `MARKX_MEDIA_ORIGIN` | Compose, also a build argument | `https://` origin on another host |
-| `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key |
+| `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key; not needed while `MARKX_BOT_CHECK_PROVIDER=off` (D-111), when the pages show no widget |
+| `MARKX_BOT_CHECK_PROVIDER` | Compose (from `compose.env`) | `off`: no site key needed, and the web server says at every start that the check is off |
 | `MARKX_HSTS_MAX_AGE` | — | must NOT be set at run time; the proxy sends HSTS |
 
 ### Database (`postgres.env`)
@@ -192,14 +345,14 @@ Procedures: `docs/runbooks/backup-and-restore.md`.
 | Setting | Purpose |
 | --- | --- |
 | `PGPASSWORD` | the `markx_migrator` password (the schema owner reads every table) |
-| `MARKX_BACKUP_DESTINATION` | `s3` or `r2`; staging and production refuse `local` and `minio` |
+| `MARKX_BACKUP_DESTINATION` | `s3` or `r2`; staging and production refuse `local` and `minio`. Or `gcs` (D-111): Google Cloud Storage as the server's own service account, no key; Google's own address only |
 | `MARKX_BACKUP_DESTINATION_ENDPOINT_URL`, `_REGION`, `_BUCKET`, `_PREFIX` | the dedicated backup bucket, never a file bucket; `https://` only |
 | `MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | **its own key**, scoped to that bucket; never the file stores' key, never the machine's credentials. It may add, read and list only, **never delete** (D-096; the rights are listed in the runbook, "Activating") |
 | `MARKX_BACKUP_SOURCE_PROVIDER`, `_ENDPOINT_URL`, `_REGION`, `_PRIVATE_BUCKET`, `_PUBLIC_BUCKET` | the two file buckets to copy |
 | `MARKX_BACKUP_SOURCE_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | a **read-only** key for the two file buckets |
 | `MARKX_BACKUP_HOUR_UTC` | the nightly set (default 23, 02:00 in Addis Ababa) |
 | `MARKX_BACKUP_RETENTION_DAYS`, `MARKX_BACKUP_RETENTION_MIN_SETS` | **required** on a real server; the founder's decision (F-20); 0 days keeps everything. The server does not apply them (D-096): retention (`prune`) runs on a separate machine with its own key, which needs them too |
-| `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` | optional, default **30** (PROVISIONAL, D-096, F-16): the backup bucket's COMPLIANCE object lock must be at least this long on staging and production, or the service does not start |
+| `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` | optional, default **30** (PROVISIONAL, D-096, F-16): the backup bucket's COMPLIANCE object lock must be at least this long on staging and production, or the service does not start. **On Google (D-111)** the bucket's RETENTION POLICY stands in for the lock (the founder's decision): at least this long, or refused; and Google is asked before every set that the server's account cannot delete from the bucket nor lift an unlocked policy. A file reused by a later set goes up again once Google would keep its copy less than this long |
 | `MARKX_BACKUP_REQUIRE_OBJECT_LOCK` | a laptop and the tests only (`1` asks for the same lock check); always on for staging and production |
 | `MARKX_BACKUP_RETRY_ATTEMPTS`, `_RETRY_DELAY_SECONDS`, `_MAX_AGE_HOURS`, `_LOCAL_KEEP_SETS`, `_BLOB_GRACE_HOURS` | optional: 3 attempts, 600 s, 26 h, 2 local copies, 48 h |
 | `/etc/markx/backup-public.key` | the recovery key's PUBLIC half: the server encrypts, never decrypts |
@@ -233,7 +386,12 @@ certificate; **Real world** with a real certificate):
   security headers (SEC-5, D-084) pass through unchanged.
 - `/api/` to the API, everything else to the web app. `/api/v1/dev/`,
   `/api/v1/docs` and `/api/v1/openapi.json` answer 404.
-- Bodies: 1 MB for every API call, 21 MB for the five upload routes only.
+- Bodies: 1 MB for every API call, 21 MB for the seven upload routes only
+  (the largest file MarkX stores, 20 MB, plus the form's own bytes). A
+  shop's logo and a buyer's gate photo were missing until D-111 (R17-1);
+  `tests/deployment/test_proxy_upload_routes.py` now fails when an upload
+  route of the API is not in that location, and the rehearsal sends 5 MB
+  and 25 MB to both.
 - Edge limits per address: 20 requests a second (burst 80) everywhere, 60
   a minute (burst 30) under `/api/v1/auth/`, 64 connections. Generous on
   purpose: many Ethiopian mobile users share one carrier address; the API's
@@ -299,15 +457,21 @@ simultaneous runs). The API, the web app and the worker never migrate. See
 
 **Prepared, not connected** (the account or the thing does not exist):
 
-- Any server. `deploy.sh` has run only in the local rehearsal.
+- **MarkX has never run on markx-server** (D-111): `launch.sh` and
+  `deploy.sh` have run only in the rehearsal, with stand-ins for Google,
+  Telegram and Let's Encrypt. The pictures bucket does not exist yet, and the
+  recovery key has no off-server home yet (F-19).
 - The site's domain and a real TLS certificate (F-17). The install step,
   automatic renewal (certbot, on a systemd timer) and the expiry alert are
   built and rehearsed (D-103); renewal stays **off**
   (`MARKX_TLS_RENEWAL=none`) until the founder has a domain and chooses
   Let's Encrypt or a Cloudflare origin certificate
   (`docs/runbooks/tls-certificates.md`).
-- Turnstile's production widget; an SMS provider (F-11); the buckets (F-01)
-  and the picture CDN and its domain (F-15); the Telegram alert group.
+- Turnstile's production widget (the launch runs with the check off, the
+  founder's decision, PROVISIONAL P-111-1); an SMS provider (F-11; SMS is
+  off, SI-1); the pictures bucket on Google (the documents and backup
+  buckets exist); a CDN and a domain for pictures (F-15; at launch Google
+  serves them from the bucket's own host); the Telegram alert group.
 - **The backup destination (F-16), the recovery key (F-19) and the
   retention (F-20).** The backup service (D-094) is built and tested
   against MinIO; on a real server it refuses to start until they exist.

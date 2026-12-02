@@ -4397,13 +4397,20 @@
         "type": "object"
       },
       "OpsStatusOut": {
-        "description": "Open alerts (critical first), every scheduled job, and the outbox\nmessages that are not done, by topic and status.",
+        "description": "Open alerts (critical first), every scheduled job, the outbox messages\nthat are not done, by topic and status, and what this server is set to\ndo that staff must always see (D-111): `bot_check_off` while the \"are\nyou a person\" check is switched off.",
         "properties": {
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/JobOut"
             },
             "title": "Jobs",
+            "type": "array"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
             "type": "array"
           },
           "open_alerts": {
@@ -4424,7 +4431,8 @@
         "required": [
           "open_alerts",
           "jobs",
-          "outbox"
+          "outbox",
+          "notices"
         ],
         "title": "OpsStatusOut",
         "type": "object"

@@ -166,6 +166,19 @@ newer_schema_setting_in() { # file
 
 newer_schema_setting_on() { newer_schema_setting_in "$config_dir/api.env"; }
 
+# D-111: the "are you a person" check switched off on purpose (the founder's
+# launch decision, PROVISIONAL P-111-1), said by `status` and `check` every
+# time, in English and in Amharic. compose.env holds the one setting.
+bot_check_off_banner() {
+  [[ "$(setting MARKX_BOT_CHECK_PROVIDER)" == off ]] || return 0
+  say "!! THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF (MARKX_BOT_CHECK_PROVIDER=off in $compose_env):"
+  say "   the founder's launch decision, PROVISIONAL P-111-1. Sign-in codes and guest orders pass without"
+  say "   it. Switch it on with the site's own Turnstile widget as soon as possible."
+  say "!! ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል (MARKX_BOT_CHECK_PROVIDER=off በ$compose_env)፦"
+  say "   የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1። የመግቢያ ኮዶችና የእንግዳ ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ።"
+  say "   በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት።"
+}
+
 # -- check ------------------------------------------------------------------------------
 
 check_file() { # path, owner, the strictest mode allowed (octal), what it is
@@ -283,6 +296,7 @@ cmd_check() {
     say "  WARNING  MARKX_ALLOW_NEWER_SCHEMA is on in $config_dir/api.env (a compatible rollback):"
     say "           remove the line before the next deploy; deploy refuses to start while it is on"
   fi
+  bot_check_off_banner
   (( bad == 0 )) || fail "the server is not ready; fix the lines above"
   say "check: PASSED"
 }
@@ -519,6 +533,7 @@ cmd_rollback() {
 }
 
 cmd_status() {
+  bot_check_off_banner
   if [[ -f "$halt_file" ]]; then
     say "!! THE LAST DEPLOYMENT HALTED ($halt_file):"
     sed 's/^/   /' "$halt_file"
@@ -616,9 +631,18 @@ cert_issue() {
   [[ "$tls_renewal" == certbot ]] \
     || fail "set MARKX_TLS_RENEWAL=certbot in $compose_env first (the founder's choice, F-17)"
   [[ -n "$acme_email" && "$acme_email" != *example.invalid ]] \
-    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there)"
+    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there), or 'none'" \
+            "/ MARKX_ACME_EMAIL በ$compose_env ውስጥ ያስቀምጡ (የLet's Encrypt የማብቂያ ማሳሰቢያዎች ወደዚያ ይሄዳሉ)፣ ወይም 'none'"
+  # D-111: "none" is a choice, never a default: register with Let's Encrypt
+  # without an email address. MarkX's own watch and `certificate check` warn
+  # MARKX_TLS_WARN_DAYS before the certificate expires, whoever renews it.
+  local contact=(-m "$acme_email")
+  [[ "$acme_email" == none ]] && contact=(--register-unsafely-without-email)
   proxy_running || fail "the proxy must be running to answer the challenge: deploy first, with a temporary certificate"
-  "$certbot" certonly --non-interactive --agree-tos -m "$acme_email" \
+  # --keep-until-expiring (D-111): asked again, certbot keeps a certificate that
+  # is not yet due instead of ordering a duplicate (Let's Encrypt allows five
+  # of the same names a week), so issuing is safe to repeat.
+  "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
     --webroot -w "$acme_dir" -d "$site_host" --deploy-hook "$(deploy_hook)" \
     || fail "certbot could not get a certificate for $site_host"
   cert_check

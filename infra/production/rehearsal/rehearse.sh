@@ -57,6 +57,13 @@
 #                  the old release with the setting forced off and refuses;
 #                  then a roll forward, and the run ends with the setting off
 #   shutdown       every service stops on SIGTERM within its grace period
+#   the launch     (D-111) infra/production/launch.sh, run twice as on
+#                  markx-server, with stand-ins for Google (storage and the
+#                  metadata server), Telegram and Let's Encrypt: the sslip.io
+#                  address, Google with no key, the bot check off, a verified
+#                  backup under the 44-day retention, the real certificate,
+#                  the webhook; the second run makes and changes nothing, and
+#                  neither prints a secret
 #
 # Everything is local: no account, domain, certificate authority or bucket
 # is contacted. It removes its containers, networks, volumes and files at
@@ -114,6 +121,11 @@ cleanup() {
   fi
   export MARKX_RELEASE=rehearsal-1
   compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+  # D-111: the launch's stand-ins, their network and the images it built.
+  docker rm -f markx-rehearsal-google markx-rehearsal-telegram >/dev/null 2>&1 || true
+  docker network rm markx-rehearsal-standins >/dev/null 2>&1 || true
+  docker image ls --format '{{.Repository}}:{{.Tag}}' "$prefix/*" 2>/dev/null \
+    | grep -v ':rehearsal-' | xargs -r docker image rm -f >/dev/null 2>&1 || true
   local r i
   for r in 1 2 3 4 5 6 7; do
     for i in api web backup; do docker image rm -f "$prefix/$i:rehearsal-$r" >/dev/null 2>&1 || true; done
@@ -422,6 +434,24 @@ status="$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary
 [[ "$status" != 413 && "$status" =~ ^4 ]] && pass "a 5 MB upload reaches the API, which decides ($status)" || fail "5 MB upload: $status"
 [[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/25mb" "$upload")" == 413 ]] \
   && pass "a 25 MB upload is refused at the proxy (413)" || fail "25 MB upload"
+# R17-1 (D-111): a shop's logo and a buyer's gate photo, the two upload routes
+# the pre-launch review found missing, now pass the proxy like the other five.
+# The answer must be the API's own JSON error (nobody is signed in), which
+# proves the 5 MB body went through nginx; before the fix nginx answered 413
+# with its own page. 25 MB stays refused at the proxy.
+for route in seller/00000000-0000-0000-0000-000000000000/store/logo \
+             me/addresses/00000000-0000-0000-0000-000000000000/gate-photo; do
+  status="$(https -o "$work/upload-answer.json" -w '%{http_code}' -X POST \
+    -H 'Content-Type: application/octet-stream' --data-binary @"$work/5mb" "$url/api/v1/$route")"
+  api_code="$(sed -n 's/^{"error":{"code":"\([a-z_]*\)".*/\1/p' "$work/upload-answer.json")"
+  if [[ "$status" =~ ^4 && "$status" != 413 && -n "$api_code" ]]; then
+    pass "a 5 MB upload to /api/v1/$route reaches the API, which decides ($status $api_code)"
+  else
+    fail "5 MB upload to /api/v1/$route: $status $(head -c 200 "$work/upload-answer.json")"
+  fi
+  [[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/25mb" "$url/api/v1/$route")" == 413 ]] \
+    && pass "a 25 MB upload to /api/v1/$route is refused at the proxy (413)" || fail "25 MB upload to /api/v1/$route"
+done
 
 # The visitor's address. The proxy SETS X-Forwarded-For; the API trusts only
 # the frontend network; the web server passes the address on (D-091).
@@ -936,6 +966,229 @@ for s in proxy web api worker backup postgres; do
   # 137 is SIGKILL: the grace period ran out.
   if [[ "$exit_code" != 137 ]]; then pass "$s stops on SIGTERM in ${took}s (exit $exit_code)"; else fail "$s was killed after ${took}s"; fi
 done
+
+# -- 11. the launch on the Google Cloud server (D-111) ----------------------------------
+# infra/production/launch.sh, run twice as on markx-server, against this
+# machine's Docker, with stand-ins for Google (its storage API and metadata
+# server: apps/api/tests/standins/gcs.py), Telegram (telegram.py) and Let's
+# Encrypt (a certificate authority made here; certbot's challenge is really
+# fetched through the proxy over HTTP). MARKX_ENV stays local (the stand-ins'
+# addresses are refused on a real server); everything else is what the
+# script does there: Google with no key, the bot check off, the backup's
+# retention check, the real launch's memory limits.
+
+echo "== the launch script (D-111), twice, with stand-ins for Google, Telegram and Let's Encrypt"
+compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+launch="$work/launch"; mkdir -p "$launch"
+launch_etc="$launch/etc"; launch_recovery="$launch/recovery"
+launch_host="127-0-0-1.sslip.io"
+project_number=123456789012
+python_image="$(sed -n 's/^ARG PYTHON_IMAGE=//p' "$repo/apps/api/Dockerfile")"
+standins_net=markx-rehearsal-standins
+launch_token="7000000001:REHEARSAL-$(random)"
+printf '%s\n' "$launch_token" > "$launch/telegram-token"; chmod 644 "$launch/telegram-token"
+install -d -m 700 "$launch_etc" "$launch_etc/secrets"
+install -m 600 "$launch/telegram-token" "$launch_etc/secrets/telegram-bot-token"
+docker network create "$standins_net" >/dev/null
+docker run -d --rm --name markx-rehearsal-google --network "$standins_net" -p 127.0.0.1:18090:8080 \
+  -v "$repo/apps/api/tests/standins:/standins:ro" "$python_image" python /standins/gcs.py \
+  --listen 0.0.0.0:8080 --public-url http://markx-rehearsal-google:8080 \
+  --bucket "markx-files-$project_number:read-write" --bucket "markx-pictures-$project_number:read-write:public" \
+  --bucket "markx-backups-$project_number:add-read:retention=44d" \
+  --external-ip 127.0.0.1 --project-number "$project_number" >/dev/null
+docker run -d --rm --name markx-rehearsal-telegram --network "$standins_net" \
+  -v "$repo/apps/api/tests/standins:/standins:ro" -v "$launch/telegram-token:/run/token:ro" \
+  "$python_image" python /standins/telegram.py --listen 0.0.0.0:8081 --token-file /run/token \
+  --username markx_rehearsal_bot >/dev/null
+for _ in $(seq 1 30); do curl -fsS --noproxy '*' -o /dev/null -H 'Metadata-Flavor: Google' \
+  http://127.0.0.1:18090/computeMetadata/v1/project/numeric-project-id 2>/dev/null && break; sleep 1; done
+
+# Let's Encrypt's stand-in: a certificate authority of this run, and a
+# certbot that asks the proxy for the challenge over HTTP first, as Let's
+# Encrypt does, and keeps a certificate that is not yet due.
+ca="$launch/ca"; mkdir -p "$ca"
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=MarkX rehearsal CA" \
+  -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -keyout "$ca/ca.key" -out "$ca/ca.crt" 2>/dev/null
+cat > "$launch/certbot" <<STANDIN
+#!/usr/bin/env bash
+set -euo pipefail
+echo "\$*" >> "$launch/certbot.calls"
+hook=""; webroot=""; domain=""; keep=0
+while (( \$# )); do
+  case "\$1" in
+    --deploy-hook) hook="\$2"; shift 2 ;; -w) webroot="\$2"; shift 2 ;; -d) domain="\$2"; shift 2 ;;
+    --keep-until-expiring) keep=1; shift ;; *) shift ;;
+  esac
+done
+lineage="$launch/letsencrypt/live/\$domain"
+if (( keep )) && [[ -f "\$lineage/fullchain.pem" ]] && openssl x509 -in "\$lineage/fullchain.pem" -noout -checkend \$((30 * 86400)) >/dev/null; then
+  echo "certbot stand-in: not yet due"; exit 0
+fi
+challenge="rehearsal-\$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+mkdir -p "\$webroot/.well-known/acme-challenge"
+echo "\$challenge" > "\$webroot/.well-known/acme-challenge/\$challenge"
+chmod -R a+rX "\$webroot"
+got="\$(curl -fsS --noproxy '*' -H "Host: \$domain" "http://127.0.0.1:$http_port/.well-known/acme-challenge/\$challenge")"
+rm -f "\$webroot/.well-known/acme-challenge/\$challenge"
+[[ "\$got" == "\$challenge" ]] || { echo "certbot stand-in: the challenge was not served" >&2; exit 1; }
+mkdir -p "\$lineage"
+openssl req -newkey rsa:2048 -nodes -subj "/CN=\$domain" -keyout "\$lineage/privkey.pem" -out "\$lineage/req.csr" 2>/dev/null
+printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "\$domain" > "\$lineage/ext"
+openssl x509 -req -in "\$lineage/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
+  -days 90 -extfile "\$lineage/ext" -out "\$lineage/fullchain.pem" 2>/dev/null
+RENEWED_LINEAGE="\$lineage" sh -c "\$hook"
+STANDIN
+chmod 700 "$launch/certbot"
+
+# The code "from main": this checkout's tracked files, as a repository of
+# the rehearsal's own (git refuses another user's checkout to root).
+source_repo="$launch/source"; mkdir -p "$source_repo"
+tar -C "$repo" --exclude=.git --exclude=node_modules --exclude=.venv --exclude=.next \
+  --exclude=__pycache__ --exclude=.mypy_cache --exclude=.ruff_cache --exclude=.pytest_cache \
+  --exclude=var -cf - . | tar -C "$source_repo" -xf -
+git -C "$source_repo" init -q -b main
+git -C "$source_repo" add -A
+git -C "$source_repo" -c user.name=rehearsal -c user.email=rehearsal@markx.invalid commit -q -m "the code from main"
+
+# The production file and the stand-ins' network only (no MinIO here); the
+# build's certificate authority where the builder needs one.
+launch_overrides="$here/compose.standins.yaml"
+[[ -n "${MARKX_BUILD_CA:-}" ]] && launch_overrides+=":$here/compose.build-ca.yaml"
+launch_env=(
+  MARKX_LAUNCH_REHEARSAL=1 MARKX_LAUNCH_ENV=local MARKX_DEPLOY_REHEARSAL=1
+  MARKX_LAUNCH_REPOSITORY="$source_repo" MARKX_LAUNCH_BRANCH=main MARKX_LAUNCH_DIR="$launch/opt-markx"
+  MARKX_LAUNCH_CONFIG_DIR="$launch_etc" MARKX_LAUNCH_RECOVERY_DIR="$launch_recovery"
+  MARKX_LAUNCH_LOG_DIR="$launch/log" MARKX_LAUNCH_ACME_DIR="$launch/acme" MARKX_LAUNCH_BACKUP_DIR="$launch/backups"
+  MARKX_LAUNCH_SKIP_DNS_CHECK=1 MARKX_LAUNCH_SKIP_APT=1
+  MARKX_LAUNCH_METADATA_URL=http://127.0.0.1:18090 MARKX_LAUNCH_STORAGE_URL=http://127.0.0.1:18090
+  MARKX_LAUNCH_INSIDE_URL=http://markx-rehearsal-google:8080
+  MARKX_LAUNCH_TELEGRAM_API_URL=http://markx-rehearsal-telegram:8081
+  MARKX_LAUNCH_HTTP_PORT="$http_port" MARKX_LAUNCH_HTTPS_PORT="$https_port" MARKX_LAUNCH_BIND=127.0.0.1
+  MARKX_LAUNCH_IMAGE_PREFIX="$prefix" MARKX_LAUNCH_CACERT="$ca/ca.crt"
+  MARKX_CERTBOT_COMMAND="$launch/certbot" MARKX_SYSTEMD_DIR="$launch/systemd"
+  MARKX_COMPOSE_OVERRIDE="$launch_overrides"
+  MARKX_DEPENDENCY_SERVICES=postgres MARKX_COMPOSE_ENV= MARKX_RELEASE=
+)
+run_launch() { # output file
+  env "${launch_env[@]}" bash "$source_repo/infra/production/launch.sh" > "$1" 2>&1
+}
+launch_compose() {
+  local files=(-f "$launch/opt-markx/infra/production/compose.yaml" -f "$here/compose.standins.yaml")
+  [[ -n "${MARKX_BUILD_CA:-}" ]] && files+=(-f "$here/compose.build-ca.yaml")
+  MARKX_RELEASE="$(git -C "$launch/opt-markx" rev-parse --short=12 HEAD)" \
+    docker compose "${files[@]}" --env-file "$launch_etc/compose.env" "$@"
+}
+launch_secrets() { # every secret the launch made, and the token: none may be printed
+  printf '%s\n' "$launch_token"
+  sed -n -E 's/^(POSTGRES_PASSWORD|MARKX_DB_[A-Z]+_PASSWORD|MARKX_SECRET_KEY|MARKX_ENCRYPTION_KEY|MARKX_TELEGRAM_WEBHOOK_SECRET|PGPASSWORD)=//p' \
+    "$launch_etc"/*.env | sort -u
+  cut -d: -f2 "$launch_etc/backup-signing.key" "$launch_recovery"/*.key 2>/dev/null
+}
+prints_no_secret() { # file...
+  local secret
+  while IFS= read -r secret; do
+    [[ -z "$secret" ]] && continue
+    if grep -qF -- "$secret" "$@"; then return 1; fi
+  done < <(launch_secrets)
+}
+
+if run_launch "$work/launch-1.txt"; then
+  pass "the launch script's first run: code from main, settings and secrets, deploy, certificate, Telegram, checks"
+else
+  fail "the launch script's first run"; tail -40 "$work/launch-1.txt"; tail -60 "$launch"/log/*.log 2>/dev/null
+fi
+grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል" "$work/launch-1.txt" \
+  && grep -q "አድራሻ          https://$launch_host" "$work/launch-1.txt" \
+  && grep -q "ጣቢያው           በHTTPS ዝግጁ ነው" "$work/launch-1.txt" \
+  && grep -q "ሰርተፊኬት         አሁን ተሰጥቷል" "$work/launch-1.txt" \
+  && grep -q "ቴሌግራም          ዌብሁኩ ለ@markx_rehearsal_bot ተዘጋጅቷል" "$work/launch-1.txt" \
+  && grep -q "^== the code from main  /  ኮዱ ከmain" "$work/launch-1.txt" \
+  && pass "it prints a short summary, and every step, in English and Amharic" \
+  || fail "summary: $(tail -5 "$work/launch-1.txt")"
+check "the first run printed no secret, nor did its log" prints_no_secret "$work/launch-1.txt" "$launch"/log/*.log
+# The summary as the architect sees it (checked above to hold no secret).
+sed -n '/^MarkX launch: DONE/,$p' "$work/launch-1.txt" | sed 's/^/      | /'
+grep -q "address       https://$launch_host" "$work/launch-1.txt" \
+  && pass "the address is the sslip.io name of the server's IP ($launch_host)" || fail "address in the summary"
+grep -q "site          ready over HTTPS" "$work/launch-1.txt" \
+  && pass "the site is ready over HTTPS at that name, through the proxy" || fail "site in the summary"
+https_launch() { curl -sS --noproxy '*' --cacert "$ca/ca.crt" --resolve "$launch_host:$https_port:127.0.0.1" "$@"; }
+[[ "$(https_launch "https://$launch_host:$https_port/api/v1/healthz/ready")" == *'"storage":"up"'* ]] \
+  && pass "readiness through the proxy: the files are in Google (the stand-in), storage up" \
+  || fail "readiness: $(https_launch "https://$launch_host:$https_port/api/v1/healthz/ready")"
+issuer="$(openssl s_client -connect "127.0.0.1:$https_port" -servername "$launch_host" </dev/null 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)"
+[[ "$issuer" == *"MarkX rehearsal CA"* ]] && grep -q "certificate   issued now" "$work/launch-1.txt" \
+  && pass "the real certificate replaced the temporary one, after the challenge was served over HTTP" \
+  || fail "certificate: $issuer"
+grep -q -- "--register-unsafely-without-email --keep-until-expiring" "$launch/certbot.calls" \
+  && pass "Let's Encrypt is asked without an email address, never for a certificate not yet due" \
+  || fail "certbot calls: $(cat "$launch/certbot.calls")"
+webhook="$(docker logs markx-rehearsal-telegram 2>&1 | tail -1)"
+secret_now="$(sed -n 's/^MARKX_TELEGRAM_WEBHOOK_SECRET=//p' "$launch_etc/api.env")"
+if grep -q "telegram      webhook set for @markx_rehearsal_bot at https://$launch_host/api/v1/telegram/webhook" "$work/launch-1.txt" \
+   && [[ "$(sed -n 's/^MARKX_TELEGRAM_BOT_USERNAME=//p' "$launch_etc/api.env")" == markx_rehearsal_bot ]] \
+   && [[ ${#secret_now} -eq 48 ]]; then
+  pass "Telegram: the bot's name asked of Telegram, the webhook registered at the sslip.io address"
+else
+  fail "Telegram setup: $(grep telegram "$work/launch-1.txt") $webhook"
+fi
+grep -q "bot check     OFF (the founder's launch decision, PROVISIONAL P-111-1)" "$work/launch-1.txt" \
+  && [[ "$(launch_compose exec -T api printenv MARKX_BOT_CHECK_PROVIDER 2>/dev/null)" == off ]] \
+  && [[ "$(launch_compose exec -T web printenv MARKX_BOT_CHECK_PROVIDER 2>/dev/null)" == off ]] \
+  && pass "the bot check is off for the API and the web app alike, from compose.env, and said so" \
+  || fail "the bot check setting"
+if grep -q "backups       a verified set in gs://markx-backups-$project_number" "$work/launch-1.txt" \
+   && grep -q "MARKX_BACKUP_REQUIRE_OBJECT_LOCK=1" "$launch_etc/backup.env" \
+   && grep -q "MARKX_BACKUP_DESTINATION=gcs" "$launch_etc/backup.env" \
+   && ! grep -q "ACCESS_KEY" "$launch_etc/backup.env" "$launch_etc/api.env"; then
+  pass "a verified backup set in the Google backup bucket, its 44-day retention accepted, no key anywhere"
+else
+  fail "backups: $(grep backups "$work/launch-1.txt")"
+fi
+[[ "$(stat -c '%u %a' "$launch_etc/api.env")" == "0 600" && "$(stat -c '%u %a' "$launch_etc/backup-signing.key")" == "999 400" ]] \
+  && compgen -G "$launch_recovery/recovery-*.key" >/dev/null \
+  && ! grep -rlq "MARKX-BACKUP-RECOVERY-KEY" "$launch_etc" \
+  && grep -q "ACTION        the backup RECOVERY key is still on this server" "$work/launch-1.txt" \
+  && pass "secrets root's alone; the recovery key outside /etc/markx, and the summary asks for it to leave" \
+  || fail "secret files and the recovery key"
+total=0; counted=0
+for s in postgres api worker web proxy backup; do
+  id="$(launch_compose ps -q "$s" 2>/dev/null)"
+  [[ -n "$id" ]] || { echo "      memory  $s: no container"; continue; }
+  limit="$(docker inspect "$id" --format '{{.HostConfig.Memory}}')"
+  used="$(docker stats --no-stream --format '{{.MemUsage}}' "$id" 2>/dev/null | cut -d/ -f1)"
+  echo "      memory  $s: limit $((limit / 1048576)) MiB, using ${used:-?}"
+  total=$(( total + limit )); counted=$(( counted + 1 ))
+done
+(( counted == 6 && total > 0 && total <= 2000 * 1048576 )) \
+  && pass "the long-running services' memory limits add up to $((total / 1048576)) MiB (an e2-small has 2 GB and 4 GB of swap)" \
+  || fail "memory limits: $counted of 6 services running, $((total / 1048576)) MiB in all"
+
+# Twice: nothing made again, nothing overwritten, the same certificate.
+before="$(sha256sum "$launch_etc"/*.env "$launch_etc"/backup-*.key | sort)"
+certificate_before="$(openssl x509 -in "$launch_etc/tls/fullchain.pem" -noout -serial)"
+recovery_before="$(ls "$launch_recovery")"
+if run_launch "$work/launch-2.txt"; then
+  pass "the launch script's second run succeeds"
+else
+  fail "the launch script's second run"; tail -40 "$work/launch-2.txt"
+fi
+grep -q "made now      nothing: every setting and secret was already there" "$work/launch-2.txt" \
+  && [[ "$(sha256sum "$launch_etc"/*.env "$launch_etc"/backup-*.key | sort)" == "$before" ]] \
+  && [[ "$(ls "$launch_recovery")" == "$recovery_before" ]] \
+  && pass "run twice: no setting, secret or key is made again or changed" || fail "the second run changed settings"
+[[ "$(openssl x509 -in "$launch_etc/tls/fullchain.pem" -noout -serial)" == "$certificate_before" ]] \
+  && grep -q "certificate   kept (not yet due)" "$work/launch-2.txt" \
+  && pass "run twice: the certificate is kept, not ordered again" || fail "the certificate after the second run"
+grep -q "site          ready over HTTPS" "$work/launch-2.txt" && pass "run twice: the site is still ready" \
+  || fail "site after the second run"
+check "the second run printed no secret, nor did its log" prints_no_secret "$work/launch-2.txt" "$launch"/log/*.log
+env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" "$launch/opt-markx/infra/production/deploy.sh" status \
+  > "$work/launch-status.txt" 2>&1 || true
+grep -q "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF" "$work/launch-status.txt" \
+  && grep -q "«ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል" "$work/launch-status.txt" \
+  && pass "deploy.sh status says the check is off, in English and Amharic" || fail "deploy.sh status banner"
 
 echo
 echo "rehearsal: $passed passed, $failed failed"

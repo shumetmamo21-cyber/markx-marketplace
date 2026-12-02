@@ -20,12 +20,24 @@ export default async function OpsPage({ params }: PageProps<"/[lang]/admin/ops">
   const a = t.admin;
   if (status.response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   if (!status.data) return <p role="alert" className="font-semibold text-clay">{t.apiErrors.unknown}</p>;
-  const { open_alerts: open, jobs, outbox } = status.data;
+  const { open_alerts: open, jobs, outbox, notices } = status.data;
   const resolved = (recent.data ?? []).filter((alert) => alert.resolved_at);
   const when = (iso: string) => formatDateTime(iso, lang);
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.opsTitle}</h1>
+      {/* D-111: what this server runs without on purpose (the bot check
+          switched off, PROVISIONAL P-111-1), above everything else. */}
+      {notices.length > 0 ? (
+        <section aria-labelledby="server-notices" className="space-y-2">
+          <h2 id="server-notices" className="text-lg font-bold">{a.noticesTitle}</h2>
+          {notices.map((code) => (
+            <p key={code} role="alert" className="rounded-card border-2 border-clay bg-white p-4 font-bold text-clay">
+              {codeLabel(t, "serverNotice", code)}
+            </p>
+          ))}
+        </section>
+      ) : null}
       <section className="space-y-2">
         <h2 className="text-lg font-bold">{a.openAlerts}</h2>
         {open.length === 0 ? <p className="text-slate">{a.noAlerts}</p> : null}

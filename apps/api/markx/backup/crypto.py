@@ -497,11 +497,19 @@ def peek_key_id(data: bytes) -> str:
 # -- names and signatures -------------------------------------------------------------
 
 
-def blob_id(signing: SigningKey, recipient: RecipientKey, plaintext_sha256: str) -> str:
+def blob_id(
+    signing: SigningKey, recipient: RecipientKey, plaintext_sha256: str, salt: str | None = None
+) -> str:
     """The name of a file's blob. Equal files share one blob while the recipient
-    key stays the same; the name says nothing about the file without the key."""
-    message = f"{recipient.key_id}:{plaintext_sha256}".encode("ascii")
-    return hmac.new(signing.blob_key(), message, hashlib.sha256).hexdigest()
+    key stays the same; the name says nothing about the file without the key.
+    `salt` (D-111) gives the same file another name: on a bucket that keeps
+    each object for a fixed period from when it was written and never lets it
+    be written again (a Google retention policy), a file goes up again under
+    a later period's name once its copy would be kept too briefly."""
+    message = f"{recipient.key_id}:{plaintext_sha256}"
+    if salt is not None:
+        message += f":{salt}"
+    return hmac.new(signing.blob_key(), message.encode("ascii"), hashlib.sha256).hexdigest()
 
 
 def canonical(document: dict[str, Any]) -> bytes:

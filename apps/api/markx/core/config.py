@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from markx.core.gcs import GOOGLE_METADATA_SERVER, GOOGLE_STORAGE_API, GCSSettings
+
 Environment = Literal["local", "test", "staging", "production"]
 
 # Values that are acceptable on a laptop and must never reach a real server.
@@ -70,12 +72,21 @@ class Config(BaseSettings):
     #   minio  a MinIO server; a laptop, Compose and the tests only
     #   s3     Amazon S3 (or another S3 endpoint given in MARKX_STORAGE_ENDPOINT_URL)
     #   r2     Cloudflare R2 (MARKX_STORAGE_ENDPOINT_URL is the account's endpoint)
+    #   gcs    Google Cloud Storage (D-111), as the Google Cloud server's OWN
+    #          service account, through the metadata server: no access key is
+    #          set or accepted (markx/core/gcs.py). Still two buckets.
     # Staging and production refuse local and minio. Which provider holds the
     # documents for real is the founder's decision F-01; nothing here makes it.
-    file_storage_provider: Literal["local", "minio", "s3", "r2"] = "local"
+    file_storage_provider: Literal["local", "minio", "s3", "r2", "gcs"] = "local"
     # The S3 API endpoint. Required for minio and r2; for s3 leave it empty to
-    # use AWS's own endpoint for the region.
+    # use AWS's own endpoint for the region. For gcs leave it empty (Google's
+    # https://storage.googleapis.com, the only one a real server accepts); a
+    # laptop and the tests point it at a stand-in.
     storage_endpoint_url: str | None = None
+    # gcs only (D-111): where the machine's own service account gets its
+    # access token. Google's metadata server, by its fixed address; a real
+    # server refuses any other. A laptop and the tests use a stand-in.
+    gcs_metadata_url: str = "http://169.254.169.254"
     # minio: any (default us-east-1); s3: the buckets' region (required); r2: auto.
     storage_region: str | None = None
     # One access key for both buckets, scoped to them alone. From the host's
@@ -122,7 +133,16 @@ class Config(BaseSettings):
     # The bot check before any SMS (blueprint D.2, H.3; D-085). "fake" is for a
     # laptop and the tests only and is refused on staging and production;
     # "turnstile" is Cloudflare Turnstile, verified on the server.
-    bot_check_provider: Literal["fake", "turnstile"] = "fake"
+    # "off" (D-111): NO check at all, on purpose. PROVISIONAL (P-111-1): the
+    # founder decided to launch with it off; a real server starts with it,
+    # says so loudly at start-up and on the staff status screen, and every
+    # sign-in code and guest order is then let through without a check (the
+    # rate limits and the guests' limits still apply). On a real server it is
+    # set ONCE, in compose.env: the Compose file gives the same value to the
+    # API, the worker and the web app (so the web app shows no widget), and
+    # a value in api.env is then not used. Switching the check back on means
+    # "turnstile" with the site's own widget; the fake stays refused.
+    bot_check_provider: Literal["fake", "turnstile", "off"] = "fake"
     # The Turnstile secret key: from the host's secret store only, never a
     # file in the repository. SecretStr keeps it out of logs, reprs and
     # validation errors.
@@ -427,7 +447,15 @@ class Config(BaseSettings):
             ("MARKX_STORAGE_ACCESS_KEY_ID", self.storage_access_key_id),
             ("MARKX_STORAGE_SECRET_ACCESS_KEY", self.storage_secret_access_key),
         ):
-            if secret is None or not secret.get_secret_value().strip():
+            given = secret is not None and bool(secret.get_secret_value().strip())
+            if provider == "gcs" and given:
+                # D-111: the server's own service account, never a key.
+                problems.append(
+                    f"{name} must not be set for gcs: it signs in as the server's own "
+                    f"service account and never uses a key / {name} ለgcs መቀመጥ የለበትም፦ "
+                    "በሰርቨሩ የራሱ የአገልግሎት መለያ ይገባል፤ ቁልፍ በጭራሽ አይጠቀምም"
+                )
+            elif provider != "gcs" and not given:
                 problems.append(f"{name} must be set")
         endpoint = self.storage_endpoint_url
         if provider in ("minio", "r2") and not endpoint:
@@ -441,9 +469,45 @@ class Config(BaseSettings):
                 )
         if provider == "s3" and not (self.storage_region or "").strip():
             problems.append("MARKX_STORAGE_REGION must be set for s3, e.g. eu-central-1")
+        if provider == "gcs" and self.is_real_environment:
+            # D-111: on a real server only Google's own addresses, so neither
+            # the files nor the machine's token can be sent anywhere else.
+            if endpoint not in (None, GOOGLE_STORAGE_API):
+                problems.append(
+                    f"MARKX_STORAGE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API}) "
+                    f"/ ለgcs MARKX_STORAGE_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
+                )
+            if self.gcs_metadata_url != GOOGLE_METADATA_SERVER:
+                problems.append(
+                    "MARKX_GCS_METADATA_URL must be left empty: the server's own metadata "
+                    f"server ({GOOGLE_METADATA_SERVER}) / MARKX_GCS_METADATA_URL ባዶ መቅረት "
+                    f"አለበት፦ የሰርቨሩ የራሱ የሜታዳታ ሰርቨር ({GOOGLE_METADATA_SERVER}) ብቻ"
+                )
         if problems:
             raise ValueError("File storage: " + "; ".join(problems))
         return self
+
+    @field_validator("gcs_metadata_url")
+    @classmethod
+    def _metadata_url_is_a_bare_origin(cls, value: str) -> str:
+        value = value.strip().rstrip("/") or GOOGLE_METADATA_SERVER
+        problem = _endpoint_problem(value)
+        if problem is not None:
+            raise ValueError(
+                f"MARKX_GCS_METADATA_URL {problem} / MARKX_GCS_METADATA_URL እንደ "
+                f"{GOOGLE_METADATA_SERVER} ያለ የhttp(s) አድራሻ ብቻ መሆን አለበት"
+            )
+        return value
+
+    @property
+    def gcs_settings(self) -> GCSSettings:
+        """Where the storage API and the token come from (gcs only, D-111)."""
+        return GCSSettings(
+            api_url=self.storage_endpoint_url or GOOGLE_STORAGE_API,
+            metadata_url=self.gcs_metadata_url,
+            connect_timeout=self.storage_connect_timeout_seconds,
+            read_timeout=self.storage_read_timeout_seconds,
+        )
 
     @property
     def storage_region_name(self) -> str:
@@ -466,6 +530,12 @@ class Config(BaseSettings):
     def sms_on(self) -> bool:
         """Whether MarkX sends SMS at all (D-101): login codes and notifications."""
         return self.sms_provider != "off"
+
+    @property
+    def bot_check_off(self) -> bool:
+        """The "are you a person" check is switched off on purpose (D-111,
+        PROVISIONAL P-111-1): said at start-up and on the status screen."""
+        return self.bot_check_provider == "off"
 
     @property
     def is_real_environment(self) -> bool:
@@ -537,8 +607,11 @@ class Config(BaseSettings):
         # stand-in. Which real provider holds the documents is F-01.
         if self.file_storage_provider in ("local", "minio"):
             problems.append(
-                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3 or r2), "
-                f"not {self.file_storage_provider}"
+                "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3 or r2, or gcs on "
+                "Google), "
+                f"not {self.file_storage_provider} / MARKX_FILE_STORAGE_PROVIDER እውነተኛ የፋይል "
+                f"ማከማቻ (s3 ወይም r2፣ ወይም በGoogle ላይ gcs) መሆን አለበት፣ {self.file_storage_provider} "
+                "አይደለም"
             )
         elif self.storage_endpoint_url and not self.storage_endpoint_url.startswith("https://"):
             problems.append("MARKX_STORAGE_ENDPOINT_URL must be an https:// endpoint")
@@ -564,6 +637,8 @@ class Config(BaseSettings):
         if not self.is_real_environment:
             return []
         warnings: list[str] = []
+        if self.bot_check_off:
+            warnings.append(BOT_CHECK_OFF_WARNING)
         if not (self.telegram_bot_token and self.alert_telegram_chat_id):
             warnings.append(
                 "alerts reach only the log: set MARKX_TELEGRAM_BOT_TOKEN and "
@@ -584,6 +659,20 @@ class Config(BaseSettings):
 
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+# D-111 (PROVISIONAL P-111-1): what a real server says at every start while
+# the bot check is off, in English and in Amharic. The staff status screen
+# says the same in the page's language (apps/web/messages, admin.notices).
+BOT_CHECK_OFF_WARNING = (
+    "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF on this server "
+    "(MARKX_BOT_CHECK_PROVIDER=off, the founder's launch decision, PROVISIONAL P-111-1): "
+    "sign-in codes and guest orders are let through without it; only the rate limits "
+    "stop a robot. Switch it on with the site's own Turnstile widget as soon as possible. "
+    "/ ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) በዚህ ሰርቨር ላይ ጠፍቷል "
+    "(MARKX_BOT_CHECK_PROVIDER=off፣ የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)፦ "
+    "የመግቢያ ኮዶችና የእንግዳ ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ፤ ሮቦትን የሚያቆመው የጥያቄ ገደቡ ብቻ ነው። "
+    "በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት።"
+)
 
 
 def _is_fernet_key(value: str) -> bool:

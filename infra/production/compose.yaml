@@ -46,6 +46,13 @@ x-api-environment: &api-environment
   # only; nothing else may set the visitor's address (SEC-3, D-084).
   MARKX_TRUSTED_PROXIES: ${MARKX_FRONTEND_SUBNET:-172.30.10.0/24}
   MARKX_STORAGE_DIR: /tmp/markx-storage
+  # D-111: the bot check ("turnstile", or "off", the founder's PROVISIONAL
+  # launch decision P-111-1) is ONE setting, in compose.env, given to the API,
+  # the worker, the migration step and the web app alike, so the pages and
+  # the API never disagree. Left out of compose.env it is not passed at all,
+  # and a value in api.env is NOT used: the API then falls back to the fake,
+  # which staging and production refuse to start with, naming the setting.
+  MARKX_BOT_CHECK_PROVIDER:
 
 x-hardening: &hardening
   init: true
@@ -235,6 +242,9 @@ services:
       MARKX_API_ORIGIN: http://api:8000
       MARKX_PUBLIC_ORIGIN: ${MARKX_PUBLIC_ORIGIN:?set MARKX_PUBLIC_ORIGIN to https://<the site hostname>}
       MARKX_MEDIA_ORIGIN: ${MARKX_MEDIA_ORIGIN}
+      # D-111: the same bot check setting as the API's (see x-api-environment):
+      # "off" shows no Turnstile widget and needs no site key.
+      MARKX_BOT_CHECK_PROVIDER:
     networks:
       - frontend
     tmpfs:

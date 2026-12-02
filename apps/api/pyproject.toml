@@ -17,6 +17,9 @@ dependencies = [
     "pillow",
     "python-multipart",
     "boto3>=1.44.5",
+    # D-111: Google Cloud Storage over its JSON API (markx/core/gcs.py); already
+    # installed for boto3, now imported directly.
+    "urllib3>=2.8.0",
 ]
 
 [dependency-groups]

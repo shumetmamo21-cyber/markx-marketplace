@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { GuestCheckout } from "@/components/GuestCheckout";
 import { serverApi } from "@/lib/api/server";
+import { turnstileSiteKey } from "@/lib/bot-check";
 import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -44,8 +45,9 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
         t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors }}
         zones={(zones ?? []).filter((z) => z.is_active)}
         terms={terms}
-        // The public Turnstile site key, read when the page is served (D-085).
-        siteKey={process.env.MARKX_TURNSTILE_SITE_KEY || undefined}
+        // The public Turnstile site key, read when the page is served (D-085);
+        // none while the check is switched off (D-111).
+        siteKey={turnstileSiteKey()}
       />
     </div>
   );

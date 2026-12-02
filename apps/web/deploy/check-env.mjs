@@ -28,6 +28,34 @@ function isTurnstileTestKey(key) {
   return /^[123]x000000/.test(key);
 }
 
+/**
+ * D-111: the "are you a person" check is switched off on purpose
+ * (MARKX_BOT_CHECK_PROVIDER=off, the one setting in compose.env that the API
+ * reads too; the founder's launch decision, PROVISIONAL P-111-1). Pages then
+ * show no Turnstile widget, and no site key is needed.
+ */
+export function botCheckOff(env) {
+  return (env.MARKX_BOT_CHECK_PROVIDER ?? "").trim() === "off";
+}
+
+// What the web server says at every start while the check is off on a real
+// server, in English and in Amharic (the API says the same).
+export const BOT_CHECK_OFF_WARNING = [
+  "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF on this server (MARKX_BOT_CHECK_PROVIDER=off, " +
+    "the founder's launch decision, PROVISIONAL P-111-1): pages show no check; only the API's rate " +
+    "limits stop a robot. Switch it on with the site's own Turnstile widget as soon as possible.",
+  "ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) በዚህ ሰርቨር ላይ ጠፍቷል (MARKX_BOT_CHECK_PROVIDER=off፣ " +
+    "የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)፦ ገጾቹ ምንም ማረጋገጫ አያሳዩም፤ ሮቦትን የሚያቆመው የሰርቨሩ የጥያቄ ገደብ ብቻ ነው። " +
+    "በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት።",
+];
+
+/** What the web server must say at start-up, in words; never a value. */
+export function webEnvironmentWarnings(env) {
+  const stage = (env.MARKX_ENV ?? "").trim();
+  if (!REAL.has(stage)) return [];
+  return botCheckOff(env) ? BOT_CHECK_OFF_WARNING : [];
+}
+
 /** Every problem with the web server's environment, in words. */
 export function webEnvironmentProblems(env) {
   const stage = (env.MARKX_ENV ?? "").trim();
@@ -54,9 +82,13 @@ export function webEnvironmentProblems(env) {
     problems.push("MARKX_MEDIA_ORIGIN must be on its own domain, not the site's");
   }
 
-  const siteKey = (env.MARKX_TURNSTILE_SITE_KEY ?? "").trim();
-  if (!siteKey) problems.push("MARKX_TURNSTILE_SITE_KEY must be set (the public site key of the site's own widget)");
-  else if (isTurnstileTestKey(siteKey)) problems.push("MARKX_TURNSTILE_SITE_KEY must be a real site key, not a Cloudflare test key");
+  // While the bot check is on, its widget needs the site's own real key. Off
+  // (D-111), no widget is shown, so no key is needed or used.
+  if (!botCheckOff(env)) {
+    const siteKey = (env.MARKX_TURNSTILE_SITE_KEY ?? "").trim();
+    if (!siteKey) problems.push("MARKX_TURNSTILE_SITE_KEY must be set (the public site key of the site's own widget)");
+    else if (isTurnstileTestKey(siteKey)) problems.push("MARKX_TURNSTILE_SITE_KEY must be a real site key, not a Cloudflare test key");
+  }
 
   if (env.MARKX_HSTS_MAX_AGE) problems.push("MARKX_HSTS_MAX_AGE is not used at run time; the reverse proxy sends HSTS (D-091)");
   return problems;

@@ -169,6 +169,19 @@ restart (the webhook answers 404; Telegram will report errors until
 disconnected; to stop all Telegram messages, set the push provider to
 `none`.
 
+### On the Google Cloud server (D-111)
+
+`infra/production/launch.sh` does steps 3 to 6 above: the bot token comes
+from `/etc/markx/secrets/telegram-bot-token` (root only); the webhook secret
+is made once on the server; `python -m markx.ops.telegram_setup whoami`
+(inside the API's container, where the token is) gives the bot's username
+before the start; after it, `python -m markx.ops.telegram_setup webhook`
+calls `setWebhook` at `https://35-234-81-91.sslip.io/api/v1/telegram/webhook`
+with the secret and `allowed_updates=["message","callback_query"]`, then
+reads `getWebhookInfo` back. Nothing is sent to anyone. Steps 7 to 10 (a
+phone, a test order) remain by hand. The Bot API calls were written without
+reaching Telegram's documentation from here (UNKNOWN until tried).
+
 ## Signing in with Telegram (D-101, decision SI-1)
 
 Everyone signs in on the website with this bot. The browser asks

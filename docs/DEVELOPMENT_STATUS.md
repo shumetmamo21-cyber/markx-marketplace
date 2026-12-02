@@ -1,14 +1,14 @@
 # Development status
 
-**Last updated:** 26 November 2026, by the **pre-launch review and C-27
-session** (D-110) on branch `claude/markx-prelaunch-review-c27-x5sizp`, from
-`main` at `b6f0429` with the complete history. **Main's recent merge
-commits:** `b6f0429`, the merge of pull request #17 (D-109); `e06bd83`,
-pull request #16 (D-108); `5794234`, pull request #15 (D-107); `e1849be`,
-pull request #14 (D-106); all four merged without an independent review
-(the founder's decision), reviewed from outside by this session (below).
-This work's own pull request and its merge are in the section below and in
-"Tests executed", 26 November 2026. Before them: pull request #13 (D-105)
+**Last updated:** 2 December 2026, by the **Google Cloud launch session**
+(D-111) on branch `claude/inspiring-hopper-lypzhp`, from `main` at
+`9ce3c8d` (the merge of pull request #18, D-110) with the complete history;
+the final documentation lines of `4ed72c4` merged in first. This work's own
+pull request, its runs and its merge are in the section below and in "Tests
+executed", 2 December 2026. **Main's recent merge commits:** `9ce3c8d`, pull
+request #18 (D-110); `b6f0429`, pull request #17 (D-109); `e06bd83`, pull
+request #16 (D-108); `5794234`, pull request #15 (D-107); `e1849be`, pull
+request #14 (D-106). Before them: pull request #13 (D-105)
 as `6378764`; pull request #12 (D-104)
 as `9daaf57`; pull request #11 as `7093e6c`; pull request #10 (D-102) as
 `9b3658f`; pull request #9 (D-101) as `fe4546f`; the frontend resilience
@@ -17,6 +17,31 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Ready to launch on the Google Cloud server (2 December 2026, D-111)
+
+One pull request into `main`, **#19**
+(https://github.com/shumetmamo21-cyber/markx-marketplace/pull/19; its runs:
+"Tests executed", 2 December 2026); the founder approved its merge in advance, a normal merge
+pinned to its last commit, once every check on that commit passes. **No
+migration. Nothing deployed: no server was reached; no account, bucket,
+certificate or paid resource was made; everything was tested with
+stand-ins.** Details and five PROVISIONAL values (P-111-1 to P-111-5):
+`docs/DECISIONS.md`, D-111; the founder's questions: F-31 to F-33.
+
+| Item | What changes | Proof |
+| --- | --- | --- |
+| 1. Google Cloud Storage, no key | Files (`MARKX_FILE_STORAGE_PROVIDER=gcs`) and backups (`MARKX_BACKUP_DESTINATION=gcs`) in Google, as the server's own service account (the metadata server's token; a key is refused). For backups the bucket's retention policy of at least 30 days stands in for S3's object lock and a bucket without one is refused; Google is asked before every set that the server cannot delete or lift the policy; nothing is ever written over | `tests/storage/test_gcs_files.py` (30), `tests/storage/test_backup_gcs.py` (32: a set made and restored whole, every refusal, in English and Amharic); the rehearsal's launch section (a verified set under the 44-day retention) |
+| 2. R17-1 | A shop's logo and a buyer's gate photo pass nginx with the same 21 MB limit as every upload | `tests/deployment/test_proxy_upload_routes.py` (2); the rehearsal sends 5 MB (the API answers) and 25 MB (413) to both |
+| 3. The bot check off (PROVISIONAL P-111-1) | `MARKX_BOT_CHECK_PROVIDER=off`, one setting in `compose.env` for the API, the worker and the web app; said at every start, on the staff Operations page and by `deploy.sh status`, in English and Amharic; the fake and test keys still refused when it is on | `test_bot_check_switch.py` (8), `test_d111_deploy_sh.py` (2), `deploy-env.test.ts`, `bot-check.test.ts`; the rehearsal |
+| 4. 35-234-81-91.sslip.io | No settings check, certificate step, picture address or Telegram setup refuses it; `MARKX_ACME_EMAIL=none`; `--keep-until-expiring` | `test_sslip_launch.py` (4), `test_telegram_setup.py` (8), `deploy-env.test.ts`; the rehearsal at 127-0-0-1.sslip.io |
+| 5. One launch script | `infra/production/launch.sh` and its one command (docs/DEPLOYMENT.md): code from main, secrets made once, the token from its root-only file, the address, the certificate, start, checks, a bilingual summary; safe twice, never prints a secret | `test_launch_script.py` (12: every step, stop and summary line in English and Amharic among them); the rehearsal runs it twice (19 checks) |
+
+**Needs the founder before the launch:** the pictures bucket (F-31: the
+launch prints how), the recovery key's home (F-19, F-32), and the choices
+in F-33 (cookies on a shared domain). **On the old code** every new test
+fails (details in "Tests executed"). **No existing test or check was
+changed or weakened.**
 
 ## Pre-launch review of pull requests #14 to #17, and C-27, the notice before ordering (26 November 2026, D-110)
 
@@ -2194,6 +2219,101 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Ready to launch on the Google Cloud server** (D-111), on 1 and 2 December
+2026, branch `claude/inspiring-hopper-lypzhp` from `main` at `9ce3c8d`
+(complete history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`, the
+least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI; a second
+PostgreSQL for the runs made beside the whole suite. Docker was started by
+hand on this machine (with a registry mirror: Docker Hub limited its pulls),
+and the images were built with the session proxy's certificate
+(`MARKX_BUILD_CA`). **Nothing reached Google, Telegram or Let's Encrypt:
+stand-ins played them** (`apps/api/tests/standins/`, the rehearsal's own).
+One run of the whole suite was stopped and thrown away: a run of a few test
+files was started by mistake on the same test database and collided with it;
+the run below is a fresh one. **Commit names:** the local runs were made
+before this branch's own last five commits were rewritten once (below, for
+the secret scan); each is named here as it is now, the old name after it.
+The rewrite changed one test value and nothing else.
+
+```text
+uv run pytest -q -p no:cacheprovider (53f3407: main 9ce3c8d with 4ed72c4's documents, before any change)
+                                                          ->  2249 passed, 0 failed, 0 skipped, in 31 min 35 s
+uv run pytest -q -p no:cacheprovider (this branch, d02386b; then 9a77d4b)
+                                                          ->  2347 passed, 0 failed, 0 skipped, in 22 min 58 s
+                                                              (= 2249 + the 98 new tests; run as root here)
+  the new test files: test_gcs_files.py (30), test_backup_gcs.py (32), test_bot_check_switch.py (8),
+  test_d111_deploy_sh.py (2), test_telegram_setup.py (8), test_launch_script.py (12, two need root: skipped
+  where the tests do not run as root, as in CI, whose rehearsal runs the script as root), test_sslip_launch.py (4),
+  test_proxy_upload_routes.py (2)                         ->  98 new tests
+the new tests on the old code (53f3407, the new files and the stand-ins copied in):
+  test_proxy_upload_routes.py                             ->  2 of 2 fail (the logo and gate-photo routes are missing)
+  test_d111_deploy_sh.py                                  ->  2 of 2 fail
+  test_launch_script.py                                   ->  12 of 12 fail (launch.sh does not exist)
+  test_gcs_files.py, test_backup_gcs.py, test_bot_check_switch.py, test_telegram_setup.py, test_sslip_launch.py
+                                                          ->  cannot load (markx.core.gcs, markx.ops.telegram_setup
+                                                              and the "off" bot check do not exist there)
+the checks added on 2 December, on the branch just before them (9c3c0fa; then e6e3df2; code and documents):
+                                                          ->  18 fail: the backup set stops with
+                                                              destination:object_exists (a taken name whose copy
+                                                              is kept too briefly); the new refusals, the Telegram
+                                                              reasons, the launch's steps and summary lack Amharic
+ruff check / ruff format --check / mypy markx             ->  passed / 296 files already formatted / no issues in 164 files
+alembic upgrade head / alembic check                      ->  at 0024 / no new upgrade operations (no migration)
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly (the status's new notices)
+apps/web: npm run lint / typecheck / test / build         ->  passed / passed / 240 passed in 25 files (main: 231 in 24) / built
+  the new web tests on the old code                       ->  the 6 new deploy-env cases fail; bot-check.test.ts
+                                                              cannot load (./bot-check is new)
+production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, on d02386b; then 9a77d4b)
+                                                          ->  161 passed, 0 failed, in 10 min 39 s
+  R17-1: 5 MB to the logo route and to the gate-photo route reaches the API, which answers itself (403
+  csrf_header_missing); 25 MB to each is refused at the proxy (413)
+  the launch script, twice, with stand-ins for Google, Telegram and Let's Encrypt (19 checks): the code from
+  main; settings and secrets made once (53), none made again or changed by the second run; the certificate
+  issued after the HTTP challenge, asked without an email address, kept on the second run; the webhook
+  registered at 127-0-0-1.sslip.io; the bot check off for the API and the web app alike; a verified backup
+  set in the Google bucket under its 44-day retention, no key anywhere; the recovery key outside /etc/markx;
+  every step and the whole summary in English and Amharic; no secret printed by either run or in its log
+  memory, idle (limit / in use): postgres 512 / 49.8 MiB, api 512 / 237.1, worker 352 / 77.2, web 288 / 44.6,
+  proxy 64 / 6.7, backup 256 / 73.7: the limits add up to 1,984 MiB
+GitHub, pull request #19 (https://github.com/shumetmamo21-cyber/markx-marketplace/pull/19), on e9916c5, before
+  the rewrite:
+  CI #197                                                 ->  every job passed but one: the API with the whole suite,
+                                                              the web app, the containers, the production stack
+                                                              rehearsal passed; the secret scan (Gitleaks) FAILED on
+                                                              one value in test_sslip_launch.py, a made-up webhook
+                                                              secret that did not say in the value itself that it is
+                                                              not real, as .gitleaks.toml requires (D-097)
+  Browser journeys #73                                    ->  passed
+the fix: the value now reads "not-a-real-secret-for-the-sslip-io-launch-test" (the scan's own label, which MarkX's
+  production check accepts, unlike "test-only"), changed in the commit that brought it, since the scan reads every
+  commit; this branch's own five commits from there were rewritten once, before any review, and pushed again:
+  c38656f -> 66b14dd, e6e3df2 -> 9c3c0fa, f00ecf2 -> 4917376, 9a77d4b -> d02386b, and e9916c5 -> this documents
+  commit. No scan rule or allow-list was changed. Gitleaks 8.28.0 with .gitleaks.toml over the new history
+                                                          ->  no leaks found (205 commits)
+  tests/deployment on the new code (test_sslip_launch.py among them)
+                                                          ->  169 passed
+  CI #198 on 5b67dbf, the rewritten head                  ->  the secret scan passed (no leaks, 210 commits); the
+                                                              web app and the containers passed; the npm audit
+                                                              FAILED on an advisory published since CI #197:
+                                                              GHSA-ghv9-86vm-4v8m, critical, cross-spawn >=7.0.0
+                                                              <7.1.0 (commands injected on Windows when it spawns
+                                                              batch files), reached only through eslint, a
+                                                              development tool; production dependencies: none.
+                                                              The run was superseded by the fix below
+  Browser journeys #74 on 5b67dbf                         ->  superseded by the same push
+the fix (dd0952b): cross-spawn 7.0.6 -> 7.1.2 in apps/web/package-lock.json only, inside eslint's own ^7.0.6
+  (package.json unchanged), after reading 7.1.2's published code against 7.0.6: the same maintainer and the same
+  three dependencies, no install script, a Windows-only escaping fix. Here: npm ci, then the audit gate
+                                                          ->  passed (no known advisories, production or development)
+  apps/web: gen:api / lint / typecheck / test / build     ->  unchanged / passed / passed / 240 passed / built
+  the gate's note "GHSA-fc5q-39xc-vjpf is allowed but no longer found" (picomatch): no fixed picomatch exists
+  (4.0.7, the newest, is installed); why npm no longer reports it is UNKNOWN. The reviewed entry was left as it is;
+  it expires on 31 December 2026, when CI makes someone look again
+the runs on this pull request's last commit, its merge and main's runs come after this commit: they are in the
+  founder's report as sent, and belong in this entry next time
+```
+
 **Pre-launch review and C-27** (D-110), on 26 November 2026, branch
 `claude/markx-prelaunch-review-c27-x5sizp` from `main` at `b6f0429`
 (complete history). PostgreSQL 17 in a container on this machine (the
@@ -2217,6 +2337,12 @@ check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API
 apps/web: npm run lint / typecheck / test / build         ->  passed / passed / 231 passed in 24 files / built
   src/lib/order-notice.test.ts on b6f0429                 ->  cannot load (./order-notice is new)
 browser journeys                                          ->  not run here; CI's Browser journeys on the pull request
+GitHub, pull request #18 (https://github.com/shumetmamo21-cyber/markx-marketplace/pull/18), on dafbdd9:
+  CI #195                                                 ->  every job passed (API with the whole suite, web app,
+                                                              containers, security, production stack rehearsal)
+  Browser journeys #71                                    ->  passed (the buyer and guest journeys check the notice)
+merged as 9ce3c8d (a normal merge pinned to dafbdd9, the branch kept), on the founder's approval given in the task
+main at 9ce3c8d: CI #196 -> passed; Browser journeys #72 -> passed
 ```
 
 **F-27 and F-28** (D-109), on 25 November 2026, branch
@@ -3671,6 +3797,14 @@ These are written reminders; nothing in the code fires them.
 ## Next task
 
 **Next task: waiting for the founder's choice.**
+
+**Ready to launch (D-111), by the founder's architect, not by an AI
+session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the
+Google Cloud server") on markx-server, once the founder has approved the
+pictures bucket (F-31) and the bot token is in its root-only file. After
+the launch: the backup recovery key leaves the server (F-19, F-32), and the
+first staff account is created. Nothing was run on the server by this
+repository's sessions.
 
 ### Open work for the founder to choose from
 

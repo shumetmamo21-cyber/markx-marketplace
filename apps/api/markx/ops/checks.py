@@ -28,6 +28,7 @@ from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.storage import (
+    GCSObjectStore,
     S3ObjectStore,
     StorageUnavailable,
     get_private_storage,
@@ -727,7 +728,7 @@ def file_storage(db: Session, now: datetime) -> list[Finding]:
     private, public = get_private_storage(), get_public_storage()
     reachable: dict[str, bool] = {}
     for store in (private, public):
-        assert isinstance(store, S3ObjectStore)
+        assert isinstance(store, S3ObjectStore | GCSObjectStore)
         try:
             store.check_reachable()
             reachable[store.name] = True
@@ -735,7 +736,7 @@ def file_storage(db: Session, now: datetime) -> list[Finding]:
             reachable[store.name] = False
             findings.append(_unreachable(store.name, exc.reason))
     if reachable["private"]:
-        assert isinstance(private, S3ObjectStore)
+        assert isinstance(private, S3ObjectStore | GCSObjectStore)
         try:
             private.put(PRIVACY_CANARY_KEY, PRIVACY_CANARY, "image/png")
             exposed = private.readable_without_credentials(PRIVACY_CANARY_KEY)

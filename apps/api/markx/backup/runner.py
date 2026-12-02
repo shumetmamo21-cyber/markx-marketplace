@@ -340,6 +340,53 @@ def _keep_locked(ctx: BackupContext, blob: str, record: LedgerEntry, now: dateti
     record.locked_until = until.isoformat()
 
 
+def _locked_long_enough(ctx: BackupContext, blob: str, record: LedgerEntry, now: datetime) -> bool:
+    """With an object lock, a reused blob must stay locked as long as a new
+    object would (BK-1). S3 lengthens a lock that would end too soon. A Google
+    bucket's retention policy cannot be lengthened for one object (D-111):
+    such a blob is not reused, and the file goes up again under a new name."""
+    if ctx.destination.lock is None:
+        return True
+    if ctx.destination.extends_locks:
+        _keep_locked(ctx, blob, record, now)
+        return True
+    needed = now + timedelta(days=ctx.config.object_lock_min_days)
+    return record.locked_until is not None and datetime.fromisoformat(record.locked_until) >= needed
+
+
+def _blob_name(
+    ctx: BackupContext, plaintext_sha256: str, remote: dict[str, RemoteObject],
+    ledger: dict[str, LedgerEntry], now: datetime,
+) -> str:  # fmt: skip
+    """The name a file's blob is stored under. One name per file for ever,
+    where a lock can be lengthened (S3) or there is none. Under a Google
+    retention policy (D-111), which keeps each object for its period from
+    when it was written and never lets the server write it again, the name
+    also carries the period it is made in: a copy is reused within its
+    period, every one of which ends at least the minimum before the copy's
+    retention does, and a name taken by an object this server never proved
+    (an upload cut short) is passed over."""
+    lock = ctx.destination.lock
+    if lock is None or ctx.destination.extends_locks:
+        return blob_id(ctx.signing, ctx.recipient, plaintext_sha256)
+    window = lock.days - ctx.config.object_lock_min_days
+    period = (
+        str(int(now.timestamp()) // 86400 // window)
+        if window > 0
+        else now.strftime("%Y%m%dT%H%M%S%f")  # no room to reuse: a name per run
+    )
+    for attempt in range(64):
+        name = blob_id(ctx.signing, ctx.recipient, plaintext_sha256, salt=f"{period}.{attempt}")
+        if name not in remote:
+            return name
+        # Taken: usable only as the very copy this server proved, kept long
+        # enough still (a policy shortened since, or a record from before the
+        # rule, would not be); otherwise the next name.
+        if _reusable(name, remote, ledger) and _locked_long_enough(ctx, name, ledger[name], now):
+            return name
+    raise VerificationFailed("no_free_blob_name")
+
+
 def backup_files(
     ctx: BackupContext, refs: list[FileReference], work_dir: Path, scratch: Path
 ) -> FilesResult:
@@ -366,7 +413,8 @@ def backup_files(
             return None
         record = ledger[blob]
         if blob not in proved:
-            _keep_locked(ctx, blob, record, now)
+            if not _locked_long_enough(ctx, blob, record, now):
+                return None
             proved.add(blob)
         return record
 
@@ -400,7 +448,7 @@ def backup_files(
                     )
                     skipped["corrupt"] = skipped.get("corrupt", 0) + 1
                     continue
-                blob = blob_id(ctx.signing, ctx.recipient, digest.plaintext_sha256)
+                blob = _blob_name(ctx, digest.plaintext_sha256, remote, ledger, now)
                 record = reuse(blob)
                 if record is not None and record.bytes == digest.ciphertext_bytes:
                     reused += 1

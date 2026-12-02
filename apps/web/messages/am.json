@@ -1001,6 +1001,7 @@
     "opsTitle": "ኦፕሬሽንስ",
     "openAlerts": "ክፍት ማንቂያዎች",
     "noAlerts": "ክፍት ማንቂያ የለም።",
+    "noticesTitle": "የሰርቨሩ ማሳሰቢያዎች",
     "alertSeen": "መጀመሪያ የታየው {first}፣ መጨረሻ የታየው {last}፣ {count} ጊዜ",
     "resolvedAt": "የተፈታው {time}",
     "recentAlerts": "የቅርብ ጊዜ ማንቂያዎች",
@@ -1246,6 +1247,9 @@
     "alertSeverity": {
       "warning": "ማስጠንቀቂያ",
       "critical": "አስቸኳይ"
+    },
+    "serverNotice": {
+      "bot_check_off": "«ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) በዚህ ሰርቨር ላይ ጠፍቷል፦ የመግቢያ ኮዶችና የእንግዳ ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ፤ ሮቦትን የሚያቆመው የጥያቄ ገደቡ ብቻ ነው። ይህ የመሥራቹ የማስጀመሪያ ውሳኔ ሲሆን ጊዜያዊ ነው (P-111-1)። በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት (MARKX_BOT_CHECK_PROVIDER በ compose.env ውስጥ)።"
     },
     "outboxStatus": {
       "pending": "በመጠባበቅ ላይ",

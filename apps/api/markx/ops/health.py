@@ -38,6 +38,7 @@ from sqlalchemy import Engine, text
 from markx.core.config import get_config
 from markx.core.db import get_engine
 from markx.core.storage import (
+    GCSObjectStore,
     S3ObjectStore,
     StorageUnavailable,
     get_private_storage,
@@ -161,7 +162,7 @@ class _StorageProbe:
 
 def _probe_storage() -> StorageState:
     for store in (get_private_storage(), get_public_storage()):
-        if not isinstance(store, S3ObjectStore):
+        if not isinstance(store, S3ObjectStore | GCSObjectStore):
             continue
         try:
             store.check_reachable()

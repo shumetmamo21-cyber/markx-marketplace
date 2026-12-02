@@ -1,0 +1,25 @@
+# The rehearsal's stand-ins for Google and Telegram (D-111), added on top of
+# ../compose.yaml by rehearse.sh for the launch script's runs only.
+#
+# The stand-ins themselves (apps/api/tests/standins/gcs.py and telegram.py)
+# run outside this project: rehearse.sh starts them before the launch script
+# writes a single setting, because the script asks Google's metadata server
+# and the buckets first. They are on a network of their own, which this file
+# connects the API, the worker and the backup service to, as a real server's
+# containers reach Google and Telegram through the internet. Everything else
+# is the production file unchanged. Never for a real server.
+services:
+  api:
+    networks:
+      standins: {}
+  worker:
+    networks:
+      standins: {}
+  backup:
+    networks:
+      standins: {}
+
+networks:
+  standins:
+    external: true
+    name: markx-rehearsal-standins

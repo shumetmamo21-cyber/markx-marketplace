@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
+import { turnstileSiteKey } from "@/lib/bot-check";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
@@ -52,9 +53,10 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
                 t={t.auth}
                 next={next}
                 dev={process.env.NODE_ENV !== "production"}
-                // The public Turnstile site key, read when the page is served (D-085).
+                // The public Turnstile site key, read when the page is served (D-085);
+        // none while the check is switched off (D-111).
                 // The secret key is never here: only the API holds it.
-                siteKey={process.env.MARKX_TURNSTILE_SITE_KEY || undefined}
+                siteKey={turnstileSiteKey()}
               />
             </section>
           ) : null}

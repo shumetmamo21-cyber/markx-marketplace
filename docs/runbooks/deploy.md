@@ -49,6 +49,14 @@ the founder.
    twice a day once the founder turns it on; the check every day already).
 6. `infra/production/deploy.sh check` until it says `check: PASSED`.
 
+## The Google Cloud server: one command (D-111)
+
+On markx-server everything in "Once: preparing a new server" and "The first
+deploy" is done by `infra/production/launch.sh`, run with the one command in
+`docs/DEPLOYMENT.md`, "Launching on the Google Cloud server". It is safe to
+run again after every change on `main`: it deploys the new release with
+`deploy.sh deploy` and changes no setting or secret.
+
 ## Every release
 
 As root on the server, after the pre-deployment checklist:

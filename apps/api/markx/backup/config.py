@@ -27,6 +27,16 @@ period once a real bucket exists, and the period itself is the founder's to
 confirm with F-16 and F-20 (docs/DECISIONS.md, D-096). A laptop and the tests
 ask for it with MARKX_BACKUP_REQUIRE_OBJECT_LOCK=1.
 
+**Google Cloud Storage (D-111).** `gcs` signs in as the Google Cloud server's
+own service account (the metadata server's token, `markx/core/gcs.py`): no
+key is set or accepted, for the backup bucket or the file buckets. In place
+of S3's object lock the backup bucket must have a RETENTION POLICY of at
+least `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` (the founder's decision: Google has
+no S3 object lock); a bucket without one is refused, as before. With one
+account for everything there is no "own key" to compare, so the destination
+asks Google instead that this account cannot delete from the backup bucket
+or lift its retention (`destination.py`, `GCSDestination`).
+
 A laptop and the tests may use a folder or MinIO; a folder on the same
 machine is reported as NOT off-server in every record and manifest.
 """
@@ -38,9 +48,10 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from markx.core.gcs import GOOGLE_METADATA_SERVER, GOOGLE_STORAGE_API, GCSSettings
 from markx.core.storage import ObjectStorageSettings
 
 _BUCKET_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
@@ -83,8 +94,9 @@ class BackupConfig(BaseSettings):
     #   minio  a MinIO server; a laptop, Compose and tests only
     #   s3     Amazon S3 or another S3-compatible endpoint, over https
     #   r2     Cloudflare R2, over https
-    # Which provider and where is the founder's decision (F-16); none is chosen.
-    destination: Literal["local", "minio", "s3", "r2"] = "local"
+    #   gcs    Google Cloud Storage, as the server's own service account (D-111)
+    # Which provider and where is the founder's decision (F-16).
+    destination: Literal["local", "minio", "s3", "r2", "gcs"] = "local"
     destination_dir: Path = Path("./var/backup-destination")
     destination_endpoint_url: str | None = None
     destination_region: str | None = None
@@ -96,9 +108,15 @@ class BackupConfig(BaseSettings):
     destination_connect_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     destination_read_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     destination_retries: int = Field(default=3, ge=0, le=10)
+    # gcs only (D-111): the metadata server that gives the machine's own
+    # account its token; Google's, the only one a real server accepts. The
+    # same setting as the API's.
+    gcs_metadata_url: str = Field(
+        default=GOOGLE_METADATA_SERVER, validation_alias=AliasChoices("MARKX_GCS_METADATA_URL")
+    )
 
     # -- where the stored files are read from (read-only) ----------------------
-    source_provider: Literal["local", "minio", "s3", "r2"] = "local"
+    source_provider: Literal["local", "minio", "s3", "r2", "gcs"] = "local"
     source_dir: Path = Path("./var/storage")
     source_endpoint_url: str | None = None
     source_region: str | None = None
@@ -133,8 +151,9 @@ class BackupConfig(BaseSettings):
     # -- object lock (BK-1): PROVISIONAL, the founder confirms with F-16 ----------------
     # Always required on staging and production; this asks for it anywhere else.
     require_object_lock: bool = False
-    # The bucket's default COMPLIANCE retention must be at least this many days,
-    # and every object of the newest set stays locked at least this long.
+    # The bucket's default COMPLIANCE retention (S3), or its retention policy
+    # (Google, D-111), must be at least this many days, and every object of
+    # the newest set stays locked at least this long.
     # PROVISIONAL: 30 days, the blueprint's backup period (H.2); F-16 and F-20.
     object_lock_min_days: int = Field(default=30, ge=1, le=3650)
 
@@ -161,7 +180,7 @@ class BackupConfig(BaseSettings):
     def offsite(self) -> bool:
         """Whether the destination is away from this server. A folder never is,
         and neither is MinIO here: it is a laptop and test stand-in."""
-        return self.destination in ("s3", "r2")
+        return self.destination in ("s3", "r2", "gcs")
 
     @property
     def effective_retention_days(self) -> int:
@@ -180,11 +199,23 @@ class BackupConfig(BaseSettings):
         """Names the destination without any secret: provider, host, bucket, prefix."""
         if self.destination == "local":
             return f"local:{self.destination_dir.resolve()}"
-        host = urlsplit(self.destination_endpoint_url or "").hostname or "aws"
+        default = "storage.googleapis.com" if self.destination == "gcs" else "aws"
+        host = urlsplit(self.destination_endpoint_url or "").hostname or default
         return f"{self.destination}:{host}/{self.destination_bucket}/{self.destination_prefix}"
 
+    def gcs_settings(self, endpoint_url: str | None) -> GCSSettings:
+        """Google's API (or a laptop's stand-in) and the machine's own token
+        (D-111). The retries cover reads and pieces of an upload."""
+        return GCSSettings(
+            api_url=endpoint_url or GOOGLE_STORAGE_API,
+            metadata_url=self.gcs_metadata_url,
+            connect_timeout=self.destination_connect_timeout_seconds,
+            read_timeout=self.destination_read_timeout_seconds,
+            retries=self.destination_retries,
+        )
+
     def destination_settings(self) -> ObjectStorageSettings:
-        assert self.destination != "local"
+        assert self.destination == "minio" or self.destination == "s3" or self.destination == "r2"
         assert self.destination_access_key_id
         assert self.destination_secret_access_key
         assert self.destination_bucket
@@ -205,7 +236,11 @@ class BackupConfig(BaseSettings):
         )
 
     def source_settings(self) -> ObjectStorageSettings:
-        assert self.source_provider != "local"
+        assert (
+            self.source_provider == "minio"
+            or self.source_provider == "s3"
+            or self.source_provider == "r2"
+        )
         assert self.source_access_key_id
         assert self.source_secret_access_key
         assert self.source_private_bucket
@@ -220,6 +255,17 @@ class BackupConfig(BaseSettings):
             public_bucket=self.source_public_bucket,
             read_timeout=self.destination_read_timeout_seconds,
         )
+
+    @field_validator("gcs_metadata_url")
+    @classmethod
+    def _metadata_url_is_a_bare_origin(cls, value: str) -> str:
+        value = value.strip().rstrip("/") or GOOGLE_METADATA_SERVER
+        if not _bare_origin(value):
+            raise ValueError(
+                "MARKX_GCS_METADATA_URL must be a bare http(s) origin / MARKX_GCS_METADATA_URL "
+                f"እንደ {GOOGLE_METADATA_SERVER} ያለ የhttp(s) አድራሻ ብቻ መሆን አለበት"
+            )
+        return value
 
     @model_validator(mode="after")
     def _check(self) -> BackupConfig:
@@ -241,7 +287,18 @@ class BackupConfig(BaseSettings):
         if self.destination != "local":
             if not self.destination_bucket or not _bucket_ok(self.destination_bucket):
                 problems.append("MARKX_BACKUP_DESTINATION_BUCKET must be a valid bucket name")
-            if not (self.destination_access_key_id and self.destination_secret_access_key):
+            keys = self.destination_access_key_id or self.destination_secret_access_key
+            if self.destination == "gcs" and keys:
+                problems.append(
+                    "MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must not be "
+                    "set for gcs: the backup signs in as the server's own service account, "
+                    "never with a key / ለgcs MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID እና "
+                    "_SECRET_ACCESS_KEY መቀመጥ የለባቸውም፦ ምትኬው በሰርቨሩ የራሱ የአገልግሎት መለያ "
+                    "ይገባል፤ በቁልፍ በጭራሽ አይገባም"
+                )
+            elif self.destination != "gcs" and not (
+                self.destination_access_key_id and self.destination_secret_access_key
+            ):
                 problems.append(
                     "MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must be set: "
                     "the backup never falls back to the machine's own credentials"
@@ -263,7 +320,17 @@ class BackupConfig(BaseSettings):
             ):
                 if not value or not _bucket_ok(value):
                     problems.append(f"{name} must be a valid bucket name")
-            if not (self.source_access_key_id and self.source_secret_access_key):
+            source_keys = self.source_access_key_id or self.source_secret_access_key
+            if self.source_provider == "gcs" and source_keys:
+                problems.append(
+                    "MARKX_BACKUP_SOURCE_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must not be set "
+                    "for gcs: the files are read as the server's own service account / ለgcs "
+                    "MARKX_BACKUP_SOURCE_ACCESS_KEY_ID እና _SECRET_ACCESS_KEY መቀመጥ የለባቸውም፦ "
+                    "ፋይሎቹ የሚነበቡት በሰርቨሩ የራሱ የአገልግሎት መለያ ነው"
+                )
+            elif self.source_provider != "gcs" and not (
+                self.source_access_key_id and self.source_secret_access_key
+            ):
                 problems.append(
                     "MARKX_BACKUP_SOURCE_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must be set"
                 )
@@ -296,11 +363,37 @@ class BackupConfig(BaseSettings):
         problems: list[str] = []
         if self.destination in ("local", "minio"):
             problems.append(
-                "MARKX_BACKUP_DESTINATION must be off-server object storage (s3 or r2), not "
-                f"{self.destination}: a backup on the same server is lost with the server"
+                "MARKX_BACKUP_DESTINATION must be off-server object storage (s3 or r2, or gcs "
+                "on Google), not "
+                f"{self.destination}: a backup on the same server is lost with the server / "
+                "MARKX_BACKUP_DESTINATION ከሰርቨሩ ውጭ ያለ የፋይል ማከማቻ (s3 ወይም r2፣ ወይም በGoogle "
+                f"ላይ gcs) መሆን አለበት፣ {self.destination} አይደለም፦ በዚያው ሰርቨር ላይ ያለ ምትኬ "
+                "ከሰርቨሩ ጋር አብሮ ይጠፋል"
             )
         elif not (self.destination_endpoint_url or "https://").startswith("https://"):
             problems.append("MARKX_BACKUP_DESTINATION_ENDPOINT_URL must be https://")
+        # D-111: on a real server, Google's own addresses only, so neither the
+        # backups nor the machine's token can be sent anywhere else.
+        if self.destination == "gcs" and (self.destination_endpoint_url or GOOGLE_STORAGE_API) \
+                != GOOGLE_STORAGE_API:  # fmt: skip
+            problems.append(
+                f"MARKX_BACKUP_DESTINATION_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                f" / ለgcs MARKX_BACKUP_DESTINATION_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
+            )
+        if self.source_provider == "gcs" and (self.source_endpoint_url or GOOGLE_STORAGE_API) \
+                != GOOGLE_STORAGE_API:  # fmt: skip
+            problems.append(
+                f"MARKX_BACKUP_SOURCE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                f" / ለgcs MARKX_BACKUP_SOURCE_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
+            )
+        if "gcs" in (self.destination, self.source_provider) and (
+            self.gcs_metadata_url.rstrip("/") != GOOGLE_METADATA_SERVER
+        ):
+            problems.append(
+                "MARKX_GCS_METADATA_URL must be left empty: the server's own metadata server "
+                f"({GOOGLE_METADATA_SERVER}) / MARKX_GCS_METADATA_URL ባዶ መቅረት አለበት፦ የሰርቨሩ "
+                f"የራሱ የሜታዳታ ሰርቨር ({GOOGLE_METADATA_SERVER}) ብቻ"
+            )
         if self.heartbeat is not None and not self.heartbeat.startswith("https://"):
             problems.append("MARKX_BACKUP_HEARTBEAT_URL must be https://")
         if problems:
@@ -316,7 +409,11 @@ class BackupConfig(BaseSettings):
             return []
         problems: list[str] = []
         if self.source_provider in ("local", "minio"):
-            problems.append("MARKX_BACKUP_SOURCE_PROVIDER must be s3 or r2 on a real server")
+            problems.append(
+                "MARKX_BACKUP_SOURCE_PROVIDER must be s3 or r2 (or gcs on Google, D-111) "
+                "on a real server / በእውነተኛ ሰርቨር ላይ MARKX_BACKUP_SOURCE_PROVIDER s3 ወይም r2 "
+                "(ወይም በGoogle ላይ gcs) መሆን አለበት"
+            )
         elif not (self.source_endpoint_url or "https://").startswith("https://"):
             problems.append("MARKX_BACKUP_SOURCE_ENDPOINT_URL must be https://")
         if (
@@ -328,6 +425,10 @@ class BackupConfig(BaseSettings):
             problems.append(
                 "the backup destination needs its own access key, not the file stores' key"
             )
+        # On Google (D-111) there is no key: one account, the server's own,
+        # reads the files and adds to the backup bucket. What the separate key
+        # guaranteed (the server cannot delete a backup) is asked of Google
+        # itself before every run: GCSDestination.check_access.
         if self.retention_days is None or self.retention_min_sets is None:
             problems.append(
                 "MARKX_BACKUP_RETENTION_DAYS and MARKX_BACKUP_RETENTION_MIN_SETS must be set "
