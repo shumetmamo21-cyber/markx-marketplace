@@ -102,8 +102,14 @@ stand-ins. Every new message is in English and Amharic. **Pull request
 #19:** the first CI run's secret scan found one made-up test secret without
 its "not real" label; it was relabelled in the commit that brought it, and
 the branch's own last five commits were rewritten once (old and new names in
-DEVELOPMENT_STATUS). The final runs, the merge commit and main's runs are in
-the founder's report as sent; add them to "Tests executed" next time.
+DEVELOPMENT_STATUS). The next run's npm audit then failed on a new advisory
+in a development tool (`cross-spawn`, GHSA-ghv9-86vm-4v8m, Windows only):
+fixed by `cross-spawn` 7.1.2 in the web app's lock file. The `picomatch`
+exception in `.github/security/npm-audit-allowlist.json` is reported "no
+longer found" (reason UNKNOWN; no fixed version exists); it was left, and
+expires on 31 December 2026. The final runs, the merge commit and main's
+runs are in the founder's report as sent; add them to "Tests executed" next
+time.
 
 **For the next engineer:** read D-111 first. Google is reached only through
 `markx/core/gcs.py` (the metadata server's token, never a key, no

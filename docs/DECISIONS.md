@@ -6509,7 +6509,16 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 2 December 2026.
   itself (D-097). The value was relabelled in the commit that brought it and
   this branch's own five commits were rewritten once, before any review;
   no scan rule was changed (DEVELOPMENT_STATUS has the old and new commit
-  names). The runs on the last commit and the merge: the founder's report.
+  names). On the rewritten head, CI #198's secret scan passed, and the npm
+  audit failed on an advisory published in between: GHSA-ghv9-86vm-4v8m,
+  critical, `cross-spawn` before 7.1.0 (Windows only), reached only
+  through eslint, a development tool. **Fixed by `cross-spawn` 7.1.2 in
+  `apps/web/package-lock.json`** (inside eslint's own range; its published
+  code read first); the audit gate passes. The gate's note that the
+  `picomatch` exception is no longer found was left alone: no fixed
+  version exists and the reason is UNKNOWN; the entry expires on 31
+  December 2026. The runs on the last commit and the merge: the founder's
+  report.
 
 ## Decisions that need the founder
 

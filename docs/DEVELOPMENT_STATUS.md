@@ -2293,6 +2293,23 @@ the fix: the value now reads "not-a-real-secret-for-the-sslip-io-launch-test" (t
                                                           ->  no leaks found (205 commits)
   tests/deployment on the new code (test_sslip_launch.py among them)
                                                           ->  169 passed
+  CI #198 on 5b67dbf, the rewritten head                  ->  the secret scan passed (no leaks, 210 commits); the
+                                                              web app and the containers passed; the npm audit
+                                                              FAILED on an advisory published since CI #197:
+                                                              GHSA-ghv9-86vm-4v8m, critical, cross-spawn >=7.0.0
+                                                              <7.1.0 (commands injected on Windows when it spawns
+                                                              batch files), reached only through eslint, a
+                                                              development tool; production dependencies: none.
+                                                              The run was superseded by the fix below
+  Browser journeys #74 on 5b67dbf                         ->  superseded by the same push
+the fix (dd0952b): cross-spawn 7.0.6 -> 7.1.2 in apps/web/package-lock.json only, inside eslint's own ^7.0.6
+  (package.json unchanged), after reading 7.1.2's published code against 7.0.6: the same maintainer and the same
+  three dependencies, no install script, a Windows-only escaping fix. Here: npm ci, then the audit gate
+                                                          ->  passed (no known advisories, production or development)
+  apps/web: gen:api / lint / typecheck / test / build     ->  unchanged / passed / passed / 240 passed / built
+  the gate's note "GHSA-fc5q-39xc-vjpf is allowed but no longer found" (picomatch): no fixed picomatch exists
+  (4.0.7, the newest, is installed); why npm no longer reports it is UNKNOWN. The reviewed entry was left as it is;
+  it expires on 31 December 2026, when CI makes someone look again
 the runs on this pull request's last commit, its merge and main's runs come after this commit: they are in the
   founder's report as sent, and belong in this entry next time
 ```

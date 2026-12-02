@@ -99,9 +99,12 @@ the secret scan. The scan was right: a made-up password in one test did not
 say "not a real secret" in the value itself, as this project's rule asks. I
 relabelled it in the change that first brought it and rewrote this branch's
 own last five commits once (the code is otherwise identical; no scan rule
-was changed). The runs on the pull request's last commit, the merge and
-main's checks come after this document was written: they are in the copy of
-this report sent to you.
+was changed). The next run then found a new security warning, published in
+between, about a small tool that only developers' computers use (a Windows
+problem in `cross-spawn`, reached through the code checker eslint). A fixed
+version existed; I read its code before taking it, and it is in. The runs on
+the pull request's last commit, the merge and main's checks come after this
+document was written: they are in the copy of this report sent to you.
 
 ## What needs you
 
