@@ -48,8 +48,14 @@ ENV NODE_ENV=production \
     MARKX_API_ORIGIN=${MARKX_API_ORIGIN}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# D-112: COPY keeps each file's mode from the checkout, and a checkout made
+# with a strict umask (077) has files only root can read; the server runs as
+# uid 1000 and could not read its start scripts. Whatever the checkout's
+# modes, what the runtime takes from here is readable by all and writable by
+# nobody but root (the build's own output is group-writable otherwise).
 RUN npm run build \
-    && test -f .next/standalone/server.js
+    && test -f .next/standalone/server.js \
+    && chmod -R u=rwX,go=rX .next/standalone .next/static deploy
 
 FROM ${NODE_IMAGE} AS runtime
 ARG MARKX_WEB_UID
@@ -62,7 +68,7 @@ WORKDIR /app
 # Root-owned and read-only to the server; only Next's cache folder is its own.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
-COPY deploy/check-env.mjs deploy/start.mjs ./deploy/
+COPY --from=build /app/deploy/check-env.mjs /app/deploy/start.mjs ./deploy/
 RUN test "$(id -u node):$(id -g node)" = "${MARKX_WEB_UID}:${MARKX_WEB_GID}" \
     && mkdir -p .next/cache && chown node:node .next/cache
 USER ${MARKX_WEB_UID}:${MARKX_WEB_GID}

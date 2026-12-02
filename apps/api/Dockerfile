@@ -55,6 +55,12 @@ COPY search_eval ./search_eval
 RUN --mount=type=secret,id=build_ca,required=false \
     if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi \
     && uv sync --locked --no-dev
+# D-112: COPY keeps each file's mode from the checkout. A checkout made with
+# a strict umask (077, as on markx-server on 2 December 2026) has files only
+# root can read, and the app runs as uid 999: it could not import itself.
+# Whatever the checkout's modes, the code is readable by all, its folders and
+# programs open to all, and writable by nobody but root.
+RUN chmod -R u=rwX,go=rX /app
 
 FROM ${POSTGRES_IMAGE} AS pgclient
 # pg_dump, pg_restore and psql with the libraries they need that a slim

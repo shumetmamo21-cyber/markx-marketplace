@@ -30,6 +30,7 @@ dev = [
     "mypy",
     "pip-audit",
     "boto3-stubs[s3]>=1.44.5",
+    "certbot>=5.10.0",
 ]
 
 [tool.pytest.ini_options]
