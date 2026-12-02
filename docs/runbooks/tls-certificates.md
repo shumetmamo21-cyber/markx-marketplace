@@ -74,6 +74,22 @@ hook installs the renewed certificate and the proxy serves it; the timer's
 units are written with the server's paths and `systemd-analyze verify`
 accepts them. **Real world:** a real certificate authority, a real domain.
 
+### The launch at 35-234-81-91.sslip.io (D-111)
+
+The founder decided to launch without a domain, at the sslip.io name of the
+server's address (sslip.io's name servers answer `35-234-81-91.sslip.io`
+with 35.234.81.91). `infra/production/launch.sh` does Option A for that name:
+`MARKX_TLS_RENEWAL=certbot`, `MARKX_ACME_EMAIL=none` (Let's Encrypt without
+an email address; an empty value is still refused), a temporary certificate
+until the proxy runs, then `deploy.sh certificate issue` and the renewal
+timer. Issuing again is safe: `--keep-until-expiring` keeps a certificate
+that is not yet due, so Let's Encrypt's limit of five identical
+certificates a week is never spent by a re-run. **sslip.io is not on the
+Public Suffix List**, so Let's Encrypt counts every sslip.io name against one
+weekly limit (sslip.io says Let's Encrypt raised it); if it is reached, the
+launch keeps the temporary certificate, says so, and a later run tries
+again. Untried on the real server.
+
 ## Option B: Cloudflare in front, an origin certificate
 
 Cloudflare's dashboard issues an origin certificate (valid for years) for

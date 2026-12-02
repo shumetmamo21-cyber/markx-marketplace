@@ -270,8 +270,9 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_HSTS_MAX_AGE` | proxy | default 31536000 | HTTPS-only memory in browsers |
 | `MARKX_TLS_DIR` | proxy, worker | default `/etc/markx/tls` | `fullchain.pem` (644), `privkey.pem` (owner 101, 400); the worker reads the certificate's expiry |
 | `MARKX_ACME_DIR` | proxy | default `/var/lib/markx/acme` | certificate challenges |
-| `MARKX_TLS_RENEWAL` | deploy.sh | default `none` | `none`: certificates are installed by hand (`deploy.sh certificate install`); `certbot`: Let's Encrypt, renewed by the timer (D-103). **Founder** (F-17): no domain yet |
-| `MARKX_ACME_EMAIL` | deploy.sh | with `certbot` | Let's Encrypt's account address. **Founder** |
+| `MARKX_TLS_RENEWAL` | deploy.sh | default `none` | `none`: certificates are installed by hand (`deploy.sh certificate install`); `certbot`: Let's Encrypt, renewed by the timer (D-103). The launch at 35-234-81-91.sslip.io sets `certbot` (D-111) |
+| `MARKX_ACME_EMAIL` | deploy.sh | with `certbot` | Let's Encrypt's account address, or `none` to register without one (D-111; an empty or example value is refused). `certificate issue` keeps a certificate that is not yet due (`--keep-until-expiring`) |
+| `MARKX_BOT_CHECK_PROVIDER` | api, worker, migrate, web | yes | D-111: the one setting for the "are you a person" check, given to every service that reads it. `turnstile`, or `off` (the founder's launch decision, PROVISIONAL P-111-1: no check; said at every start, by `deploy.sh status` and on the staff Operations page). Left out, the API refuses to start (it would be the fake). A value in `api.env` is not used |
 | `MARKX_TLS_WARN_DAYS` | worker, deploy.sh | default 21 (8 to 90) | days before expiry the watch alerts and `certificate check` fails (PROVISIONAL, P-103-1) |
 | `MARKX_IMAGE_PREFIX` | all, deploy.sh | default `markx` | the images' name prefix (D-103) |
 | `MARKX_BACKUP_HOST_DIR` | backup | default `/var/backups/markx` | where dumps are written (owner 999) |
@@ -295,9 +296,10 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_COOKIE_SECURE` | no | `true` |
 | `MARKX_TRUSTED_PROXIES` | no | must be set explicitly (new); `*` and `0.0.0.0/0` are always refused |
 | `MARKX_LOG_LEVEL` | no | a real level everywhere (new); not `DEBUG` on a real server (new) |
-| `MARKX_BOT_CHECK_PROVIDER`, `MARKX_TURNSTILE_SECRET_KEY`, `MARKX_TURNSTILE_SITE_KEY`, `MARKX_TURNSTILE_ALLOWED_HOSTNAMES` | the secret key | `turnstile` with both keys; not Cloudflare's test keys; not `localhost` (D-084, D-085). **Prepared**: no production widget |
+| `MARKX_TURNSTILE_SECRET_KEY`, `MARKX_TURNSTILE_SITE_KEY`, `MARKX_TURNSTILE_ALLOWED_HOSTNAMES` | the secret key | with `MARKX_BOT_CHECK_PROVIDER=turnstile` (now in `compose.env`, D-111): both keys; not Cloudflare's test keys; not `localhost` (D-084, D-085); the fake is refused. With `off`: not needed. **Prepared**: no production widget |
 | `MARKX_SMS_PROVIDER`, `MARKX_SMS_API_URL`, `MARKX_SMS_API_KEY`, `MARKX_SMS_SENDER_ID` | the key | `http` with all three (D-089). **Founder** (F-11): no provider, so a real server cannot start today |
-| `MARKX_FILE_STORAGE_PROVIDER` and `MARKX_STORAGE_*` | the access keys | `s3` or `r2`, two different buckets, `https://` endpoint (D-090). **Founder** (F-01): no bucket |
+| `MARKX_FILE_STORAGE_PROVIDER` and `MARKX_STORAGE_*` | the access keys | `s3` or `r2`, two different buckets, `https://` endpoint (D-090). Or `gcs` (D-111): Google Cloud Storage as the server's own service account, **no key** (a key is refused), Google's own address only, still two different buckets |
+| `MARKX_GCS_METADATA_URL` | no | `gcs` only: where the machine's token comes from; must be left empty on a real server (Google's metadata server, `http://169.254.169.254`). The backup service reads the same setting |
 | `MARKX_PUBLIC_MEDIA_BASE_URL` | no | `https://` on a host other than the site's (F.6). **Founder** (F-15) |
 | `MARKX_TELEGRAM_BOT_TOKEN`, `MARKX_ALERT_TELEGRAM_CHAT_ID` | the token | optional; without both, alerts reach only the log and the API and worker say so at start-up (new). **Founder** |
 | `MARKX_TELEGRAM_PUSH_PROVIDER`, `MARKX_TELEGRAM_PUSH_TIMEOUT_SECONDS` | no (the token above is) | unset or `none` today: no bot exists, every Telegram delivery is recorded `unavailable` and a start-up warning says so; `fake` is refused; `bot_api` needs `MARKX_TELEGRAM_BOT_TOKEN` (D-092). **Founder** (N-1) |
@@ -322,7 +324,8 @@ The web container refuses to start on staging or production without these
 | `MARKX_API_ORIGIN` | Compose | `http://api:8000` (the internal address) |
 | `MARKX_PUBLIC_ORIGIN` | Compose | `https://` origin |
 | `MARKX_MEDIA_ORIGIN` | Compose, also a build argument | `https://` origin on another host |
-| `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key |
+| `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key; not needed while `MARKX_BOT_CHECK_PROVIDER=off` (D-111), when the pages show no widget |
+| `MARKX_BOT_CHECK_PROVIDER` | Compose (from `compose.env`) | `off`: no site key needed, and the web server says at every start that the check is off |
 | `MARKX_HSTS_MAX_AGE` | — | must NOT be set at run time; the proxy sends HSTS |
 
 ### Database (`postgres.env`)
@@ -342,14 +345,14 @@ Procedures: `docs/runbooks/backup-and-restore.md`.
 | Setting | Purpose |
 | --- | --- |
 | `PGPASSWORD` | the `markx_migrator` password (the schema owner reads every table) |
-| `MARKX_BACKUP_DESTINATION` | `s3` or `r2`; staging and production refuse `local` and `minio` |
+| `MARKX_BACKUP_DESTINATION` | `s3` or `r2`; staging and production refuse `local` and `minio`. Or `gcs` (D-111): Google Cloud Storage as the server's own service account, no key; Google's own address only |
 | `MARKX_BACKUP_DESTINATION_ENDPOINT_URL`, `_REGION`, `_BUCKET`, `_PREFIX` | the dedicated backup bucket, never a file bucket; `https://` only |
 | `MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | **its own key**, scoped to that bucket; never the file stores' key, never the machine's credentials. It may add, read and list only, **never delete** (D-096; the rights are listed in the runbook, "Activating") |
 | `MARKX_BACKUP_SOURCE_PROVIDER`, `_ENDPOINT_URL`, `_REGION`, `_PRIVATE_BUCKET`, `_PUBLIC_BUCKET` | the two file buckets to copy |
 | `MARKX_BACKUP_SOURCE_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | a **read-only** key for the two file buckets |
 | `MARKX_BACKUP_HOUR_UTC` | the nightly set (default 23, 02:00 in Addis Ababa) |
 | `MARKX_BACKUP_RETENTION_DAYS`, `MARKX_BACKUP_RETENTION_MIN_SETS` | **required** on a real server; the founder's decision (F-20); 0 days keeps everything. The server does not apply them (D-096): retention (`prune`) runs on a separate machine with its own key, which needs them too |
-| `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` | optional, default **30** (PROVISIONAL, D-096, F-16): the backup bucket's COMPLIANCE object lock must be at least this long on staging and production, or the service does not start |
+| `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` | optional, default **30** (PROVISIONAL, D-096, F-16): the backup bucket's COMPLIANCE object lock must be at least this long on staging and production, or the service does not start. **On Google (D-111)** the bucket's RETENTION POLICY stands in for the lock (the founder's decision): at least this long, or refused; and Google is asked before every set that the server's account cannot delete from the bucket nor lift an unlocked policy. A file reused by a later set goes up again once Google would keep its copy less than this long |
 | `MARKX_BACKUP_REQUIRE_OBJECT_LOCK` | a laptop and the tests only (`1` asks for the same lock check); always on for staging and production |
 | `MARKX_BACKUP_RETRY_ATTEMPTS`, `_RETRY_DELAY_SECONDS`, `_MAX_AGE_HOURS`, `_LOCAL_KEEP_SETS`, `_BLOB_GRACE_HOURS` | optional: 3 attempts, 600 s, 26 h, 2 local copies, 48 h |
 | `/etc/markx/backup-public.key` | the recovery key's PUBLIC half: the server encrypts, never decrypts |
@@ -454,15 +457,21 @@ simultaneous runs). The API, the web app and the worker never migrate. See
 
 **Prepared, not connected** (the account or the thing does not exist):
 
-- Any server. `deploy.sh` has run only in the local rehearsal.
+- **MarkX has never run on markx-server** (D-111): `launch.sh` and
+  `deploy.sh` have run only in the rehearsal, with stand-ins for Google,
+  Telegram and Let's Encrypt. The pictures bucket does not exist yet, and the
+  recovery key has no off-server home yet (F-19).
 - The site's domain and a real TLS certificate (F-17). The install step,
   automatic renewal (certbot, on a systemd timer) and the expiry alert are
   built and rehearsed (D-103); renewal stays **off**
   (`MARKX_TLS_RENEWAL=none`) until the founder has a domain and chooses
   Let's Encrypt or a Cloudflare origin certificate
   (`docs/runbooks/tls-certificates.md`).
-- Turnstile's production widget; an SMS provider (F-11); the buckets (F-01)
-  and the picture CDN and its domain (F-15); the Telegram alert group.
+- Turnstile's production widget (the launch runs with the check off, the
+  founder's decision, PROVISIONAL P-111-1); an SMS provider (F-11; SMS is
+  off, SI-1); the pictures bucket on Google (the documents and backup
+  buckets exist); a CDN and a domain for pictures (F-15; at launch Google
+  serves them from the bucket's own host); the Telegram alert group.
 - **The backup destination (F-16), the recovery key (F-19) and the
   retention (F-20).** The backup service (D-094) is built and tested
   against MinIO; on a real server it refuses to start until they exist.

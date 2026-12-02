@@ -49,7 +49,7 @@ rehearsal="${MARKX_LAUNCH_REHEARSAL:-}"
 if [[ "$rehearsal" != 1 ]]; then
   # The settings that exist for the rehearsal's stand-ins only.
   for knob in MARKX_LAUNCH_ENV MARKX_LAUNCH_METADATA_URL MARKX_LAUNCH_STORAGE_URL \
-              MARKX_LAUNCH_TELEGRAM_API_URL MARKX_LAUNCH_HTTP_PORT MARKX_LAUNCH_HTTPS_PORT \
+              MARKX_LAUNCH_INSIDE_URL MARKX_LAUNCH_TELEGRAM_API_URL MARKX_LAUNCH_HTTP_PORT MARKX_LAUNCH_HTTPS_PORT \
               MARKX_LAUNCH_BIND MARKX_LAUNCH_SKIP_APT MARKX_LAUNCH_SKIP_DNS_CHECK \
               MARKX_LAUNCH_CACERT MARKX_LAUNCH_IMAGE_PREFIX MARKX_COMPOSE_OVERRIDE \
               MARKX_CERTBOT_COMMAND MARKX_SYSTEMD_DIR MARKX_DEPLOY_REHEARSAL; do
@@ -70,6 +70,9 @@ acme_dir="${MARKX_LAUNCH_ACME_DIR:-/var/lib/markx/acme}"
 backup_dir="${MARKX_LAUNCH_BACKUP_DIR:-/var/backups/markx}"
 metadata_url="${MARKX_LAUNCH_METADATA_URL:-http://169.254.169.254}"
 storage_url="${MARKX_LAUNCH_STORAGE_URL:-https://storage.googleapis.com}"
+# The rehearsal's stand-in, as the containers reach it (this script reaches
+# it at storage_url from the host). On a real server: Google, as above.
+inside_url="${MARKX_LAUNCH_INSIDE_URL:-$storage_url}"
 stage="${MARKX_LAUNCH_ENV:-production}"
 https_port="${MARKX_LAUNCH_HTTPS_PORT:-443}"
 compose_env="$config_dir/compose.env"
@@ -77,16 +80,18 @@ created=()   # what this run made, for the summary (names only)
 
 # -- 1. the code from main ------------------------------------------------------------------
 
+# The code is public and goes into images whose programs run as other
+# users: it is written readable by all (umask 022), unlike the secrets.
 take_the_code() {
   if [[ ! -d "$launch_dir/.git" ]]; then
-    git clone --quiet --branch "$launch_branch" "$launch_repo" "$launch_dir" \
+    (umask 022; git clone --quiet --branch "$launch_branch" "$launch_repo" "$launch_dir") \
       || fail "could not clone $launch_repo" "ኮዱን ማውረድ አልተቻለም።"
   fi
-  git -C "$launch_dir" fetch --quiet "$launch_repo" "$launch_branch" \
+  (umask 022; git -C "$launch_dir" fetch --quiet "$launch_repo" "$launch_branch") \
     || fail "could not fetch $launch_branch from $launch_repo" "ኮዱን ማዘመን አልተቻለም።"
   local target; target="$(git -C "$launch_dir" rev-parse FETCH_HEAD)"
   if [[ "$(git -C "$launch_dir" rev-parse HEAD)" != "$target" ]]; then
-    git -C "$launch_dir" -c advice.detachedHead=false checkout --quiet --force --detach "$target"
+    (umask 022; git -C "$launch_dir" -c advice.detachedHead=false checkout --quiet --force --detach "$target")
   fi
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
@@ -279,8 +284,8 @@ make_the_settings() {
   ensure_line "$api" MARKX_TELEGRAM_PUSH_PROVIDER bot_api
   ensure_line "$api" MARKX_TELEGRAM_WEBHOOK_SECRET "$(random_secret)"
   if [[ "$rehearsal" == 1 ]]; then
-    set_line "$api" MARKX_STORAGE_ENDPOINT_URL "$storage_url"
-    set_line "$api" MARKX_GCS_METADATA_URL "$metadata_url"
+    set_line "$api" MARKX_STORAGE_ENDPOINT_URL "$inside_url"
+    set_line "$api" MARKX_GCS_METADATA_URL "$inside_url"
     set_line "$api" MARKX_TELEGRAM_API_URL "${MARKX_LAUNCH_TELEGRAM_API_URL:-}"
   fi
 
@@ -303,9 +308,9 @@ make_the_settings() {
   ensure_line "$backup" MARKX_BACKUP_RETENTION_MIN_SETS 30
   ensure_line "$backup" MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS 30
   if [[ "$rehearsal" == 1 ]]; then
-    set_line "$backup" MARKX_BACKUP_DESTINATION_ENDPOINT_URL "$storage_url"
-    set_line "$backup" MARKX_BACKUP_SOURCE_ENDPOINT_URL "$storage_url"
-    set_line "$backup" MARKX_GCS_METADATA_URL "$metadata_url"
+    set_line "$backup" MARKX_BACKUP_DESTINATION_ENDPOINT_URL "$inside_url"
+    set_line "$backup" MARKX_BACKUP_SOURCE_ENDPOINT_URL "$inside_url"
+    set_line "$backup" MARKX_GCS_METADATA_URL "$inside_url"
     set_line "$backup" MARKX_BACKUP_REQUIRE_OBJECT_LOCK 1
   fi
 
@@ -383,7 +388,8 @@ get_the_bot_username() {
   local out
   compose build api >> "$log_file" 2>&1 || fail "the API image did not build (see the log)" "የኤፒአይ ምስሉ አልተገነባም።"
   out="$(compose run --rm --no-deps -T api python -m markx.ops.telegram_setup whoami 2>>"$log_file")" \
-    || fail "Telegram refused the bot token: $(tail -1 <<< "$out")" "ቴሌግራም የቦቱን ቶከን አልተቀበለም።"
+    || fail "asking Telegram for the bot's name failed: ${out:-the container did not run (see the log)}" \
+            "የቦቱን ስም ከቴሌግራም መጠየቅ አልተሳካም።"
   bot_username="$(sed -n 's/^username=//p' <<< "$out" | tail -1)"
   [[ "$bot_username" =~ ^[A-Za-z][A-Za-z0-9_]{3,31}$ ]] || fail "Telegram did not give the bot's username" \
     "ቴሌግራም የቦቱን የተጠቃሚ ስም አልሰጠም።"

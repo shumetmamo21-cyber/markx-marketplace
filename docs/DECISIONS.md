@@ -6263,6 +6263,223 @@ journeys #72. This paragraph was added on the branch after the merge.
 | P-110-1 | The notice's words (section 3), in English and Amharic | The founder has not written C-27; a plain draft keeps checkout honest until then |
 | P-110-2 | The notice is shown, not recorded: the order does not store which `VERSION` the buyer saw | Recording it needs a migration and the founder's view on whether it is needed legally (F-30) |
 
+## D-111 Ready to launch on the Google Cloud server: Google Cloud Storage without keys, R17-1, the bot check off, 35-234-81-91.sslip.io, one launch script
+
+2 December 2026. Branch `claude/inspiring-hopper-lypzhp`, from `main` at
+`9ce3c8d` (the merge of pull request #18) with the complete history; the
+final documentation lines of `4ed72c4` (and `b13edd4`, which it builds on)
+merged in first. **No migration. Nothing deployed: no server was reached,
+no account, bucket, certificate or paid resource was made; everything was
+tested with stand-ins.**
+
+### 0. The task, and the server it is for
+
+The founder's Google Cloud server exists: project
+`project-4a51597a-225e-4707-8f3`, zone `europe-west3-a`, `markx-server`
+(e2-small: 2 GB of memory and 4 GB of swap, Ubuntu 24.04, Docker 29 with
+Compose, the Google Cloud command-line tools), fixed address 35.234.81.91,
+ports 80 and 443 open. Its own service account can read and write
+`gs://markx-files-284929371615` and can only add to and read
+`gs://markx-backups-284929371615`, which keeps every file for 44 days. These
+are the founder's facts; nothing in this session could reach the server.
+Five items: Google Cloud Storage for files and backups (1), R17-1 (2), the
+bot check off (3), the launch without a domain (4), one launch script (5).
+
+### 1. Google Cloud Storage, as the server's own account, with no key
+
+- **`markx/core/gcs.py`**: Google's documented JSON API over urllib3
+  (installed for boto3 already, now declared), not Google's own library:
+  the access token comes ONLY from the Compute Engine metadata server
+  (`http://169.254.169.254`, answered only with `Metadata-Flavor: Google`,
+  which is checked), kept until five minutes before it runs out and renewed
+  once on a 401. No fallback to Google's credential search (key files,
+  gcloud's), as for S3 (AGENTS.md 2). Uploads carry their MD5 (Google
+  checks it); downloads are checked against `x-goog-hash`; files on disk go
+  up in resumable pieces (a lost piece is sent again from where Google got
+  to). Errors carry the HTTP status and Google's reason word only, never a
+  token, an upload session's address, a bucket or an object name.
+- **Files** (`MARKX_FILE_STORAGE_PROVIDER=gcs`, `GCSObjectStore`): the same
+  rules as the S3 store (checked keys, pictures only, the size limit, the
+  MD5). A key is refused for `gcs`; on staging and production only Google's
+  own storage and metadata addresses are accepted. Readiness and the watch
+  (the private bucket must refuse anonymous readers) ask the Google stores
+  as they ask S3 ones. Provider links (`signed_url`) are not made: they
+  need a key, and no MarkX feature gives one to a browser.
+- **Still two buckets (blueprint F.6), so the server needs a third.** The
+  settings refuse one bucket for documents and public pictures, and the
+  founder ruled out weakening any other check. The server has one files
+  bucket. **Decision (engineering, for the founder to confirm, P-111-2):**
+  documents in `markx-files-284929371615`; pictures in a NEW public bucket,
+  `markx-pictures-284929371615` by default, served by Google itself from
+  `https://markx-pictures-284929371615.storage.googleapis.com`: a cookieless
+  host of its own, which the picture-address check accepts, with no CDN,
+  no media route and no second certificate name. The launch script stops
+  before changing anything if it does not answer, printing the three
+  commands that make it (docs/DEPLOYMENT.md). Whether the project allows a
+  public bucket is UNKNOWN until tried (an organisation policy can forbid
+  it; then F-15 needs another way).
+- **Backups** (`MARKX_BACKUP_DESTINATION=gcs`, `MARKX_BACKUP_SOURCE_PROVIDER=gcs`,
+  `GCSDestination`, `GCSBucketSource`): no key either; Google counts as
+  off-server. **The founder's rule: the bucket's retention policy of at
+  least `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` (30) stands in for S3's object
+  lock, and a bucket without one is still refused.** The policy is read
+  from the bucket's settings when the account may read them (LOCKED or
+  UNLOCKED), otherwise from an object Google keeps (its
+  `retentionExpirationTime` less its `timeCreated`; an empty bucket gets a
+  few bytes under `checks/`, kept like a backup, which retention never
+  touches). Also refused, as on S3: a public bucket, a policy shorter than
+  the minimum. **New for Google, because one account does everything and
+  the separate-key rule cannot apply:** before every set Google is asked
+  (`iam/testPermissions`) that the account cannot delete from the bucket
+  (D-096: the server never holds that right) and, while the policy may be
+  unlocked, cannot change the bucket or its access rules (either could lift
+  the policy first); and that it can add, read and list. The facts say the
+  account can only add and read, which passes.
+- **Nothing is ever written over.** Every upload asks Google never to
+  replace an object (`ifGenerationMatch=0`). Google keeps each object for
+  the policy's period from when it was written and cannot keep one longer,
+  so S3's "lengthen a reused blob's lock" cannot exist: a file whose copy
+  would be kept less than the minimum from now goes up again (with 44 and
+  30 days, at most every 14 days). Under Google the blob's name carries the
+  period it was made in (`crypto.blob_id(..., salt)`), equal files still
+  share one copy within a period, and a name taken by an upload the server
+  never proved is passed over. The S3 path is unchanged.
+- **Restoring from Google** uses the same token: a recovery machine on
+  Google Cloud with read access to the bucket works; one outside Google
+  does not yet (NOT BUILT; F-32).
+
+### 2. R17-1: a shop's logo and a buyer's gate photo through nginx
+
+The site template's upload location (the only one above 1 MB: 21 MB, the
+largest file MarkX stores, 20 MB, plus the form's bytes) now lists all
+seven upload routes, with `seller/{id}/store/logo` and
+`me/addresses/{id}/gate-photo`: "the same size limit MarkX allows" as every
+other upload. `tests/deployment/test_proxy_upload_routes.py` reads every
+upload route from the API's own description and fails if one is missing
+there (on the old template it names exactly these two). The rehearsal sends
+5 MB to both through nginx (the API's own JSON error answers, not nginx's
+413) and 25 MB (refused at the proxy).
+
+### 3. The bot check off, one setting (PROVISIONAL P-111-1)
+
+- `MARKX_BOT_CHECK_PROVIDER=off`, set once in `compose.env`, which the
+  production Compose file gives to the API, the worker, the migration step
+  and the web app: the pages and the API can never disagree. **A value in
+  `api.env` is no longer used** (the example moved); left out of
+  `compose.env`, the API falls back to the fake, which a real server refuses
+  to start with, naming the setting.
+- Off: a real server starts without Turnstile's keys; every sign-in code and
+  guest order passes (`OffBotCheck`; the rate limits and the guests' limits
+  still apply); the web app shows no widget and needs no site key. **Said
+  loudly, in English and Amharic:** at every start of the API, the worker,
+  preflight and the web server; on the staff Operations page (a new
+  `notices` list in `/admin/ops/status`, `bot_check_off`; both copies of the
+  API description regenerated with the web app's change, D-061); and by
+  `deploy.sh status` and `check`.
+- **When it is not off, nothing changed:** the fake and Cloudflare's test
+  keys are refused on staging and production, and a typing mistake is
+  refused, never read as off.
+
+### 4. No domain: 35-234-81-91.sslip.io, with a real certificate
+
+- sslip.io's name servers answer `<a-b-c-d>.sslip.io` with the address in
+  the name (checked in sslip.io's own source code; this session cannot
+  resolve outside names). The launch script derives the name from the
+  server's IP (Google's metadata server) and checks that it resolves there
+  before asking Let's Encrypt.
+- Nothing refused it, and tests now prove it: the API's production settings
+  exactly as the launch writes them; the web app's start-up check;
+  `deploy.sh`'s certificate checks for the name (and refusal of another
+  sslip.io name); the Telegram webhook at the name; the picture address on
+  Google's host.
+- **The certificate step:** `MARKX_ACME_EMAIL=none` registers with Let's
+  Encrypt without an email address (P-111-5; MarkX's own watch and
+  `certificate check` warn before expiry; an empty or example value is still
+  refused). `certificate issue` now passes `--keep-until-expiring`: a
+  re-run never orders a certificate that is not due (Let's Encrypt allows
+  five identical certificates a week).
+- **Risks, said plainly:** sslip.io is not on the Public Suffix List
+  (checked in the list's repository), so (a) Let's Encrypt counts every
+  sslip.io name against one weekly limit (sslip.io's README thanks Let's
+  Encrypt for raising its limits; whether a certificate is issued on the day
+  is UNKNOWN: if not, the launch keeps the temporary certificate, says so,
+  and a later run tries again), and (b) another sslip.io site can set
+  cookies, scoped to `sslip.io`, that browsers send to MarkX's address.
+  MarkX's cookies do not use the `__Host-` prefix that would make browsers
+  refuse such cookies; session fixation through a planted cookie is
+  possible in principle. Not changed here (it is not one of the five items
+  and touches every sign-in path); F-33 asks the founder.
+
+### 5. One launch script: `infra/production/launch.sh`
+
+The command (docs/DEPLOYMENT.md, "Launching on the Google Cloud server"):
+`sudo bash -c 'test -d /opt/markx/.git || git clone --quiet --branch main https://github.com/shumetmamo21-cyber/markx-marketplace.git /opt/markx; /opt/markx/infra/production/launch.sh'`
+(the repository is public: no credential). It takes the code from main and
+runs that copy of itself; checks the server, the root-only token file
+(`/etc/markx/secrets/telegram-bot-token`: owner root, mode 600, folder 700,
+a token's shape; never printed), the address, that the machine's access
+scopes allow writing to Cloud Storage (Google's default for a new machine
+is read-only), and that all three buckets answer its account; makes MarkX's
+own secrets and every settings file once, never overwriting a value (only
+the bot token follows its file); makes the backup keys, keeping the
+RECOVERY key in `/root/markx-recovery/` (never in `/etc/markx`) and
+reminding in every summary until it is moved off the server (F-19);
+installs certbot when missing; deploys with a temporary certificate
+(`deploy.sh deploy`), gets the real one and installs the renewal and watch
+timers; asks Telegram for the bot's username before the start and
+registers the webhook after it (`python -m markx.ops.telegram_setup`, in
+the API's container, so the token stays there; Telegram sign-in on, SMS
+off, as SI-1); runs the checks; prints a short summary in English and
+Amharic. The log is `/var/log/markx/launch-<time>.log` (root only).
+**Safe to run again; it never prints a secret.** Settings that exist only
+for the rehearsal's stand-ins are refused on a real run.
+
+**Memory for an e2-small (P-111-4):** PostgreSQL 512 MB, API 512 MB (two
+processes), worker 352 MB, web 288 MB, proxy 64 MB, backup 256 MB: 1,984 MB
+for the long-running services; the migration step 384 MB. With 4 GB of
+swap a peak swaps instead of failing. Measured idle in the rehearsal (the
+numbers are in DEVELOPMENT_STATUS); under real load: UNKNOWN.
+
+### 6. What this changes in earlier decisions, said plainly
+
+- D-085, D-091: a real server may now run without a bot check, by the one
+  explicit setting; the fake is still refused.
+- D-090, D-094, D-096: a third provider, `gcs`, for files and backups. On
+  Google the "own key" rules cannot apply (no key exists); D-096's purpose
+  (the server cannot destroy a backup) is checked with Google instead, and
+  the retention policy stands in for the object lock, as the founder decided.
+- D-103: `certificate issue` keeps a certificate that is not due, and takes
+  `MARKX_ACME_EMAIL=none`.
+- `MARKX_BOT_CHECK_PROVIDER` moved from `api.env` to `compose.env`.
+
+### 7. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-111-1 | The bot check OFF at launch (`MARKX_BOT_CHECK_PROVIDER=off`) | The founder's decision, marked PROVISIONAL as asked; robots meet only the rate limits |
+| P-111-2 | A third, public bucket for pictures, `markx-pictures-284929371615`, served by Google | Keeps documents and public pictures apart (F.6) without weakening the check; needs the founder's approval and a small storage cost |
+| P-111-3 | On the server, `MARKX_BACKUP_RETENTION_DAYS=0` (keep every set) and `_MIN_SETS=30` | The server cannot delete anyway; the most cautious value until F-20 |
+| P-111-4 | The memory limits above, for an e2-small | Measured idle only |
+| P-111-5 | `MARKX_ACME_EMAIL=none` | No address was given; MarkX warns before expiry itself |
+
+### 8. Not built, and what remains risky
+
+- Nothing ran on the real server. Google's real API, the real metadata
+  server, Let's Encrypt and Telegram were played by stand-ins
+  (`apps/api/tests/standins/`), written from their documentation; the
+  open-source Google emulator was tried first and cannot keep a retention
+  policy or permissions, so it could not test the founder's rule.
+- A restore from Google on a machine outside Google (F-32). No command for
+  the first staff account on a real server (the SETUP.md snippet works in
+  the API's container). The `__Host-` cookie prefix (F-33).
+- The Bot API calls (`getMe`, `setWebhook`, `getWebhookInfo`) were written
+  without reaching Telegram's documentation from here.
+
+### 9. Tests
+
+To be completed with the runs' results (DEVELOPMENT_STATUS, "Tests
+executed", 2 December 2026).
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -6282,7 +6499,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given).** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -6808,9 +7025,49 @@ deciding, but product pages are shared by every seller."
   handover (UNKNOWN today: none is in the code, so the draft offers none);
   and whether each order should record which version of the notice the
   buyer saw (P-110-2, a small migration).
-- **Also from the review (D-110 section 5):** when to fix R17-1, the
-  production upload limit for logos and gate photos.
+- **Also from the review (D-110 section 5):** R17-1, the production upload
+  limit for logos and gate photos, was fixed by D-111 on the founder's
+  instruction.
 - **Founder's approval required: yes.**
+
+### F-31 The bucket for pictures on Google (D-111, P-111-2)
+
+- **Today:** MarkX keeps public product pictures apart from private
+  documents (blueprint F.6; the settings refuse one bucket for both). The
+  server has one files bucket. The launch script expects a third bucket,
+  `markx-pictures-284929371615`, public, and stops before changing anything
+  until it answers, printing the three commands that make it.
+- **Recommendation:** make it as printed (europe-west3, uniform access, the
+  server's account as object admin, everyone as object viewer). If the
+  project forbids public buckets (UNKNOWN), pictures need to be served
+  another way (through MarkX itself at a second sslip.io name; not built).
+- **Founder's approval required: yes** (a resource and a small cost).
+
+### F-32 Where a restore from Google runs (D-111, with F-19)
+
+- **Today:** a restore and the monthly drill read the Google backup bucket
+  with the token of the machine they run on. A recovery machine on Google
+  Cloud with read access works; one outside Google cannot, because MarkX
+  uses no key anywhere. The recovery key itself is in
+  `/root/markx-recovery/` on the server after the launch, and must leave it.
+- **Recommendation:** decide F-19 (who holds the recovery key) first; then
+  either a small recovery machine on Google, made only for drills, or a
+  read-only key for one off-Google machine (a key the founder approves).
+- **Founder's approval required: yes.**
+
+### F-33 Cookies on a shared domain (D-111)
+
+- **Today:** at 35-234-81-91.sslip.io, any other sslip.io site can set
+  cookies for `sslip.io` that browsers send to MarkX (sslip.io is not on the
+  Public Suffix List). MarkX's cookies do not use the `__Host-` prefix,
+  which browsers refuse to accept from another site; a planted session
+  cookie (session fixation) is possible in principle.
+- **Recommendation:** a real domain, which ends this and the certificate
+  limit (F-17); or, before real customers on sslip.io, `__Host-` names for
+  the session and CSRF cookies (an engineering change of the API and the
+  web app together).
+- **Founder's approval required: yes** (the domain), or an instruction to
+  make the change.
 
 ## Open questions carried over from session 1
 

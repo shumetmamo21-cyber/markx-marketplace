@@ -709,6 +709,38 @@ off-server backups, on the chosen provider, with the founder's approval:
 9. (D-105) The outside monitor receives the heartbeat call and alerts when
    it stops (let one day pass without a set, on staging).
 
+## Google Cloud Storage (D-111)
+
+On the Google Cloud server the backup reads the two file buckets and writes
+its sets to `gs://markx-backups-284929371615` as the server's own service
+account: no key anywhere (`MARKX_BACKUP_DESTINATION=gcs`,
+`MARKX_BACKUP_SOURCE_PROVIDER=gcs`; written by `launch.sh`).
+
+- **The retention policy stands in for object lock** (the founder's
+  decision; Google has no S3 object lock). Before every set the service
+  asks Google: the bucket keeps objects for at least
+  `MARKX_BACKUP_OBJECT_LOCK_MIN_DAYS` (30; the bucket keeps 44); it is not
+  readable without credentials; and the server's account can add, read and
+  list, but not delete, nor (while the policy may be unlocked) change the
+  bucket or its access. Otherwise it refuses to start, as with S3. Where the
+  account may not read the bucket's own settings, the policy is read from an
+  object's retention date (an empty bucket gets a few bytes under
+  `checks/`, which retention never touches).
+- **Nothing is ever written over**: every upload asks Google never to
+  replace an object. Google keeps each object for the policy's period from
+  when it was written and cannot keep one longer, so a file a later set
+  reuses goes up again under a new name once its copy would be kept less
+  than the minimum (with 44 and 30 days: every 14 days at most).
+- **One account for everything**: on one Google machine the API, the worker
+  and the backup share the server's account. The separate read-only and
+  no-delete keys of the S3 design do not exist; the bucket's rights and its
+  retention do that work.
+- **Restoring from Google** reads the bucket with read access as an account
+  of the machine it runs on (the metadata server's token): a recovery
+  machine on Google Cloud with read access to the bucket. **A recovery
+  machine outside Google is not supported yet** (no key is used anywhere):
+  NOT BUILT, the founder's choice with F-19.
+
 ## Legacy dumps (D-063)
 
 Before D-094 the backup wrote `markx-<db>-<time>.dump.enc` with `openssl
