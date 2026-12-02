@@ -174,7 +174,8 @@ bot_check_off_banner() {
   say "!! THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF (MARKX_BOT_CHECK_PROVIDER=off in $compose_env):"
   say "   the founder's launch decision, PROVISIONAL P-111-1. Sign-in codes and guest orders pass without"
   say "   it. Switch it on with the site's own Turnstile widget as soon as possible."
-  say "!! ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል (የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)።"
+  say "!! ማስጠንቀቂያ፦ «ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል (MARKX_BOT_CHECK_PROVIDER=off በ$compose_env)፦"
+  say "   የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1። የመግቢያ ኮዶችና የእንግዳ ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ።"
   say "   በተቻለ ፍጥነት በጣቢያው የራሱ የTurnstile ማረጋገጫ ያብሩት።"
 }
 
@@ -630,7 +631,8 @@ cert_issue() {
   [[ "$tls_renewal" == certbot ]] \
     || fail "set MARKX_TLS_RENEWAL=certbot in $compose_env first (the founder's choice, F-17)"
   [[ -n "$acme_email" && "$acme_email" != *example.invalid ]] \
-    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there), or 'none'"
+    || fail "set MARKX_ACME_EMAIL in $compose_env (Let's Encrypt's expiry notices go there), or 'none'" \
+            "/ MARKX_ACME_EMAIL በ$compose_env ውስጥ ያስቀምጡ (የLet's Encrypt የማብቂያ ማሳሰቢያዎች ወደዚያ ይሄዳሉ)፣ ወይም 'none'"
   # D-111: "none" is a choice, never a default: register with Let's Encrypt
   # without an email address. MarkX's own watch and `certificate check` warn
   # MARKX_TLS_WARN_DAYS before the certificate expires, whoever renews it.

@@ -261,7 +261,10 @@ class BackupConfig(BaseSettings):
     def _metadata_url_is_a_bare_origin(cls, value: str) -> str:
         value = value.strip().rstrip("/") or GOOGLE_METADATA_SERVER
         if not _bare_origin(value):
-            raise ValueError("MARKX_GCS_METADATA_URL must be a bare http(s) origin")
+            raise ValueError(
+                "MARKX_GCS_METADATA_URL must be a bare http(s) origin / MARKX_GCS_METADATA_URL "
+                f"እንደ {GOOGLE_METADATA_SERVER} ያለ የhttp(s) አድራሻ ብቻ መሆን አለበት"
+            )
         return value
 
     @model_validator(mode="after")
@@ -289,7 +292,9 @@ class BackupConfig(BaseSettings):
                 problems.append(
                     "MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must not be "
                     "set for gcs: the backup signs in as the server's own service account, "
-                    "never with a key"
+                    "never with a key / ለgcs MARKX_BACKUP_DESTINATION_ACCESS_KEY_ID እና "
+                    "_SECRET_ACCESS_KEY መቀመጥ የለባቸውም፦ ምትኬው በሰርቨሩ የራሱ የአገልግሎት መለያ "
+                    "ይገባል፤ በቁልፍ በጭራሽ አይገባም"
                 )
             elif self.destination != "gcs" and not (
                 self.destination_access_key_id and self.destination_secret_access_key
@@ -319,7 +324,9 @@ class BackupConfig(BaseSettings):
             if self.source_provider == "gcs" and source_keys:
                 problems.append(
                     "MARKX_BACKUP_SOURCE_ACCESS_KEY_ID and _SECRET_ACCESS_KEY must not be set "
-                    "for gcs: the files are read as the server's own service account"
+                    "for gcs: the files are read as the server's own service account / ለgcs "
+                    "MARKX_BACKUP_SOURCE_ACCESS_KEY_ID እና _SECRET_ACCESS_KEY መቀመጥ የለባቸውም፦ "
+                    "ፋይሎቹ የሚነበቡት በሰርቨሩ የራሱ የአገልግሎት መለያ ነው"
                 )
             elif self.source_provider != "gcs" and not (
                 self.source_access_key_id and self.source_secret_access_key
@@ -358,7 +365,10 @@ class BackupConfig(BaseSettings):
             problems.append(
                 "MARKX_BACKUP_DESTINATION must be off-server object storage (s3 or r2, or gcs "
                 "on Google), not "
-                f"{self.destination}: a backup on the same server is lost with the server"
+                f"{self.destination}: a backup on the same server is lost with the server / "
+                "MARKX_BACKUP_DESTINATION ከሰርቨሩ ውጭ ያለ የፋይል ማከማቻ (s3 ወይም r2፣ ወይም በGoogle "
+                f"ላይ gcs) መሆን አለበት፣ {self.destination} አይደለም፦ በዚያው ሰርቨር ላይ ያለ ምትኬ "
+                "ከሰርቨሩ ጋር አብሮ ይጠፋል"
             )
         elif not (self.destination_endpoint_url or "https://").startswith("https://"):
             problems.append("MARKX_BACKUP_DESTINATION_ENDPOINT_URL must be https://")
@@ -368,18 +378,21 @@ class BackupConfig(BaseSettings):
                 != GOOGLE_STORAGE_API:  # fmt: skip
             problems.append(
                 f"MARKX_BACKUP_DESTINATION_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                f" / ለgcs MARKX_BACKUP_DESTINATION_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
             )
         if self.source_provider == "gcs" and (self.source_endpoint_url or GOOGLE_STORAGE_API) \
                 != GOOGLE_STORAGE_API:  # fmt: skip
             problems.append(
                 f"MARKX_BACKUP_SOURCE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                f" / ለgcs MARKX_BACKUP_SOURCE_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
             )
         if "gcs" in (self.destination, self.source_provider) and (
             self.gcs_metadata_url.rstrip("/") != GOOGLE_METADATA_SERVER
         ):
             problems.append(
                 "MARKX_GCS_METADATA_URL must be left empty: the server's own metadata server "
-                f"({GOOGLE_METADATA_SERVER})"
+                f"({GOOGLE_METADATA_SERVER}) / MARKX_GCS_METADATA_URL ባዶ መቅረት አለበት፦ የሰርቨሩ "
+                f"የራሱ የሜታዳታ ሰርቨር ({GOOGLE_METADATA_SERVER}) ብቻ"
             )
         if self.heartbeat is not None and not self.heartbeat.startswith("https://"):
             problems.append("MARKX_BACKUP_HEARTBEAT_URL must be https://")
@@ -398,7 +411,8 @@ class BackupConfig(BaseSettings):
         if self.source_provider in ("local", "minio"):
             problems.append(
                 "MARKX_BACKUP_SOURCE_PROVIDER must be s3 or r2 (or gcs on Google, D-111) "
-                "on a real server"
+                "on a real server / በእውነተኛ ሰርቨር ላይ MARKX_BACKUP_SOURCE_PROVIDER s3 ወይም r2 "
+                "(ወይም በGoogle ላይ gcs) መሆን አለበት"
             )
         elif not (self.source_endpoint_url or "https://").startswith("https://"):
             problems.append("MARKX_BACKUP_SOURCE_ENDPOINT_URL must be https://")

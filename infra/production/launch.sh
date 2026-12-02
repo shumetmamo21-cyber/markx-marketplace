@@ -40,10 +40,12 @@ say() { printf '%s\n' "$*"; }
 fail() {
   printf 'launch: STOPPED: %s\n' "$1" >&2
   printf 'ማስጀመሪያ፦ ቆሟል፦ %s\n' "${2:-ከላይ ያለውን ይመልከቱ።}" >&2
-  [[ -n "${log_file:-}" ]] && printf 'launch: the full log: %s\n' "$log_file" >&2
+  [[ -n "${log_file:-}" ]] && printf 'launch: the full log: %s\nማስጀመሪያ፦ ሙሉ መዝገቡ፦ %s\n' "$log_file" "$log_file" >&2
   exit 1
 }
-step() { printf '== %s\n' "$*" | tee -a "${log_file:-/dev/null}"; }
+step() { # English, Amharic
+  printf '== %s  /  %s\n' "$1" "$2" | tee -a "${log_file:-/dev/null}"
+}
 
 rehearsal="${MARKX_LAUNCH_REHEARSAL:-}"
 if [[ "$rehearsal" != 1 ]]; then
@@ -174,10 +176,12 @@ check_google() {
   grep -qE '/auth/(cloud-platform|devstorage\.read_write|devstorage\.full_control)$' <<< "$scopes" \
     || fail "this server's access scopes do not let it write to Cloud Storage. Stop the VM, set its access scopes to 'Allow full access to all Cloud APIs' (or Storage: Read Write), start it, and run this again" \
             "የዚህ ሰርቨር የመዳረሻ ወሰን ወደ Cloud Storage መጻፍ አይፈቅድም።"
-  local bucket what status
+  local bucket what what_am status
   for bucket in "$files_bucket" "$pictures_bucket" "$backups_bucket"; do
     case "$bucket" in
-      "$files_bucket") what="documents" ;; "$pictures_bucket") what="pictures" ;; *) what="backups" ;;
+      "$files_bucket") what="documents"; what_am="የሰነዶቹ" ;;
+      "$pictures_bucket") what="pictures"; what_am="የሥዕሎቹ" ;;
+      *) what="backups"; what_am="የምትኬዎቹ" ;;
     esac
     status="$(storage_get "$storage_url/storage/v1/b/$bucket/o?maxResults=1&fields=kind" 2>>"$log_file")" || true
     [[ "$status" =~ ^[0-9]{3}$ ]] || status=000
@@ -189,9 +193,11 @@ check_google() {
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=serviceAccount:\$(curl -s -H 'Metadata-Flavor: Google' $metadata_url/computeMetadata/v1/instance/service-accounts/default/email) --role=roles/storage.objectAdmin"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=allUsers --role=roles/storage.objectViewer"
         say "(docs/DEPLOYMENT.md, 'Launching on the Google Cloud server'). Then run this again."
+        say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። ማርክኤክስ የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
+        say "(blueprint F.6)። ከላይ ባሉት ሦስት ትዕዛዞች አንድ ጊዜ ይፍጠሩት (የማከማቻ ወጪ ብቻ ነው)፤ ከዚያ ይህን እንደገና ያስኪዱት።"
       fi
       fail "the $what bucket gs://$bucket does not answer this server's account (HTTP $status)" \
-           "የ$what ባልዲ gs://$bucket ለዚህ ሰርቨር መለያ መልስ አይሰጥም።"
+           "$what_am ባልዲ gs://$bucket ለዚህ ሰርቨር መለያ መልስ አይሰጥም (HTTP $status)።"
     fi
   done
   rm -f "$answer_file"
@@ -400,32 +406,37 @@ get_the_bot_username() {
 
 deploy_and_certify() {
   if [[ -z "${MARKX_LAUNCH_SKIP_APT:-}" ]] && ! command -v certbot >/dev/null 2>&1; then
-    step "certbot (Let's Encrypt's client), from Ubuntu"
+    step "certbot (Let's Encrypt's client), from Ubuntu" "certbot (የLet's Encrypt ደንበኛ)፣ ከUbuntu"
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot >> "$log_file" 2>&1 \
       || fail "certbot could not be installed" "certbot ሊጫን አልቻለም።"
   fi
   if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]]; then
-    step "a temporary certificate, so the web server can start"
+    step "a temporary certificate, so the web server can start" "ጊዜያዊ ሰርተፊኬት፣ የድር ሰርቨሩ እንዲጀምር"
     run_deploy_sh certificate temporary || fail "the temporary certificate failed (see the log)" \
       "ጊዜያዊ ሰርተፊኬቱ አልተሳካም።"
   fi
-  step "deploy release $release (build, check, a verified backup, migrate, start; several minutes)"
+  step "deploy release $release (build, check, a verified backup, migrate, start; several minutes)" \
+       "ስሪት $release ማሰማራት (መገንባት፣ መፈተሽ፣ የተረጋገጠ ምትኬ፣ ማዛወር፣ ማስጀመር፤ ብዙ ደቂቃዎች)"
   run_deploy_sh deploy "$release" || fail "the deployment failed: $(grep -E 'deploy\.sh:|FAILED|UNSAFE|MISSING' "$log_file" | tail -3 | tr '\n' ' ')" \
     "ማሰማራቱ አልተሳካም።"
   if certificate_is_real; then
     certificate_note="kept (not yet due)"
+    certificate_am="ተይዟል (የሚታደስበት ጊዜ ገና አልደረሰም)"
   else
-    step "the real certificate from Let's Encrypt for $host"
+    step "the real certificate from Let's Encrypt for $host" "እውነተኛው ሰርተፊኬት ከLet's Encrypt ለ$host"
     if run_deploy_sh certificate issue; then
       certificate_note="issued now"
+      certificate_am="አሁን ተሰጥቷል"
     elif [[ -f "/etc/letsencrypt/live/$host/fullchain.pem" ]] \
          && run_deploy_sh certificate install "/etc/letsencrypt/live/$host"; then
       certificate_note="installed from Let's Encrypt's copy"
+      certificate_am="ከLet's Encrypt ቅጂ ተጭኗል"
     else
       certificate_note="NOT OBTAINED: browsers warn until it is (see the log; Let's Encrypt may limit sslip.io names: run this again later)"
+      certificate_am="አልተገኘም፦ እስኪገኝ ድረስ አሳሾች ያስጠነቅቃሉ (መዝገቡን ይመልከቱ፤ Let's Encrypt የsslip.io ስሞችን ሊገድብ ይችላል፤ ቆይተው እንደገና ያስኪዱት)"
     fi
   fi
-  step "the renewal and container-watch timers"
+  step "the renewal and container-watch timers" "የእድሳትና የኮንቴይነር ክትትል ጊዜ ቆጣሪዎች"
   run_deploy_sh certificate install-timer || fail "the renewal timer could not be installed" "የእድሳት ጊዜ ቆጣሪው አልተጫነም።"
   run_deploy_sh watch install-timer || fail "the watch timer could not be installed" "የክትትል ጊዜ ቆጣሪው አልተጫነም።"
 }
@@ -433,28 +444,41 @@ deploy_and_certify() {
 # -- 6. Telegram, the checks and the summary ------------------------------------------------------
 
 check_everything() {
-  step "Telegram's webhook"
+  step "Telegram's webhook" "የቴሌግራም ዌብሁክ"
+  # The setup prints its line in English, then in Amharic.
   if telegram_out="$(compose exec -T api python -m markx.ops.telegram_setup webhook 2>>"$log_file")"; then
     telegram_note="$(head -1 <<< "$telegram_out" | sed 's/^telegram: //')"
+    telegram_am="$(sed -n 2p <<< "$telegram_out" | sed 's/^ቴሌግራም፦ //')"
   else
     telegram_note="NOT SET: $(head -1 <<< "$telegram_out" | sed 's/^telegram: //')"
+    telegram_am="አልተዘጋጀም፦ $(sed -n 2p <<< "$telegram_out" | sed 's/^ቴሌግራም፦ //')"
   fi
+  [[ -n "$telegram_am" ]] || telegram_am="$telegram_note"
   printf '%s\n' "$telegram_out" >> "$log_file"
-  step "the checks"
-  check_note="PASSED"
-  run_deploy_sh check || check_note="FAILED (see the log)"
+  step "the checks" "ፍተሻዎቹ"
+  check_note="PASSED"; check_am="አልፏል"
+  run_deploy_sh check || { check_note="FAILED (see the log)"; check_am="አልተሳካም (መዝገቡን ይመልከቱ)"; }
   local cacert=() ready
   [[ -n "${MARKX_LAUNCH_CACERT:-}" ]] && cacert=(--cacert "$MARKX_LAUNCH_CACERT")
   ready="$(curl -sS --max-time 20 --noproxy '*' "${cacert[@]}" --resolve "$host:$https_port:127.0.0.1" \
             "https://$host:$https_port/api/v1/healthz/ready" 2>>"$log_file" || true)"
-  if [[ "$ready" == *'"status":"ready"'* ]]; then site_note="ready over HTTPS"; else site_note="NOT READY: $ready"; fi
+  if [[ "$ready" == *'"status":"ready"'* ]]; then
+    site_note="ready over HTTPS"; site_am="በHTTPS ዝግጁ ነው"
+  else
+    site_note="NOT READY: $ready"; site_am="ዝግጁ አይደለም (መዝገቡን ይመልከቱ)"
+  fi
   backup_note="no verified set yet (see deploy.sh status)"
+  backup_am="እስካሁን የተረጋገጠ ምትኬ የለም (deploy.sh status ይመልከቱ)"
   if compose run --rm --no-deps -T backup python -m markx.backup check >> "$log_file" 2>&1; then
     backup_note="a verified set in gs://$backups_bucket"
+    backup_am="የተረጋገጠ ምትኬ በgs://$backups_bucket ውስጥ አለ"
   fi
   # BK-5: an encrypted copy of this server's secrets, after any was made.
   if (( ${#created[@]} > 0 )) || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
-    run_deploy_sh escrow-secrets || backup_note+="; the secrets copy FAILED (see the log)"
+    run_deploy_sh escrow-secrets || {
+      backup_note+="; the secrets copy FAILED (see the log)"
+      backup_am+="፤ የሚስጥሮቹ ቅጂ አልተሳካም (መዝገቡን ይመልከቱ)"
+    }
   fi
 }
 
@@ -491,13 +515,35 @@ summary() {
   say "  next          create the first staff account (docs/DEPLOYMENT.md, 'After the launch')"
   say "  log           $log_file"
   say ""
+  # The same, in Amharic.
+  say "  አድራሻ          $origin"
+  say "  ስሪት            $release (ከ$launch_branch)"
+  say "  ጣቢያው           $site_am"
+  say "  ሰርተፊኬት         $certificate_am፤ በቀን ሁለት ጊዜ ይታደሳል"
+  say "  ፍተሻዎች          deploy.sh check፦ $check_am"
   if [[ "$(get_line "$compose_env" MARKX_BOT_CHECK_PROVIDER)" == off ]]; then
-    say "  አድራሻ፦ $origin  ·  «ሰው ነዎት?» ማረጋገጫ፦ ጠፍቷል (ጊዜያዊ P-111-1)"
+    say "  «ሰው ነዎት?»      ጠፍቷል (የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)፦ የመግቢያ ኮዶችና የእንግዳ"
+    say "                 ትዕዛዞች ያለዚህ ማረጋገጫ ያልፋሉ"
   else
-    say "  አድራሻ፦ $origin"
+    say "  «ሰው ነዎት?»      $(get_line "$compose_env" MARKX_BOT_CHECK_PROVIDER)"
   fi
-  say "  ፋይሎችና ምትኬዎች፦ በGoogle Cloud Storage፣ ያለ ቁልፍ  ·  ቴሌግራም፦ $( [[ "$telegram_note" == NOT* ]] && echo 'አልተዘጋጀም' || echo 'ተዘጋጅቷል')"
-  [[ -n "$recovery_keys" ]] && say "  ማሳሰቢያ፦ የምትኬ መክፈቻ ቁልፉ አሁንም በዚህ ሰርቨር ላይ ነው፤ ወደ መሥራቹ ደህንነቱ የተጠበቀ ቦታ ይቅዱትና እዚህ ያጥፉት (F-19)።"
+  say "  ፋይሎች           Google Cloud Storage፣ በዚህ ሰርቨር የራሱ መለያ፣ ያለ ቁልፍ፦ gs://$files_bucket"
+  say "                 (ሰነዶች) እና gs://$pictures_bucket (ሥዕሎች፣ በ$media_origin)"
+  say "  ምትኬዎች          $backup_am፤ ይህ ሰርቨር ምንም ምትኬ አያጠፋም"
+  say "  ቴሌግራም          $telegram_am"
+  say "  ማንቂያዎች         የሠራተኞች የማንቂያ ቡድን እስኪኖር ድረስ ወደ መዝገቡ ብቻ (MARKX_ALERT_TELEGRAM_CHAT_ID)"
+  if (( ${#created[@]} > 0 )); then
+    say "  አሁን የተሠሩ       ${#created[@]} ቅንብሮችና ሚስጥሮች፣ በ$config_dir (አይታተሙም)"
+  else
+    say "  አሁን የተሠሩ       ምንም፦ ሁሉም ቅንብሮችና ሚስጥሮች ቀድመው ነበሩ"
+  fi
+  if [[ -n "$recovery_keys" ]]; then
+    say "  እርምጃ           የምትኬ መክፈቻ (RECOVERY) ቁልፉ አሁንም በዚህ ሰርቨር ላይ ነው፦ $recovery_keys"
+    say "                 ወደ መሥራቹ ደህንነቱ የተጠበቀ ቦታ ይቅዱትና (F-19) እዚህ ያጥፉት፤ ያለ እሱ ምንም ምትኬ"
+    say "                 ሊከፈት አይችልም፤ በሰርቨሩ ላይ ካለ ደግሞ ሌባ ሊከፍታቸው ይችላል"
+  fi
+  say "  ቀጣይ            የመጀመሪያውን የሠራተኛ መለያ ይፍጠሩ (docs/DEPLOYMENT.md፣ 'After the launch')"
+  say "  መዝገብ           $log_file"
   return 0
 }
 
@@ -508,21 +554,22 @@ main() {
   install -d -o 0 -g 0 -m 700 "$log_dir"
   log_file="$log_dir/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
   : > "$log_file"; chmod 600 "$log_file"
-  step "the code from $launch_branch"
+  step "the code from $launch_branch" "ኮዱ ከ$launch_branch"
   take_the_code
   # Run the newest copy of this script: the one just taken from main.
   if [[ -z "${MARKX_LAUNCH_FRESH:-}" && "$own" != "$(sha256sum < "$launch_dir/infra/production/launch.sh")" ]]; then
-    step "main has a newer copy of this script: running it"
+    step "main has a newer copy of this script: running it" "main የዚህ ስክሪፕት አዲስ ቅጂ አለው፦ እሱ ይሠራል"
     export MARKX_LAUNCH_FRESH=1
     exec bash "$launch_dir/infra/production/launch.sh" "$@"
   fi
-  step "this server, its address and its buckets"
+  step "this server, its address and its buckets" "ይህ ሰርቨር፣ አድራሻውና ባልዲዎቹ"
   read_the_token
   find_the_address
   check_google
-  step "settings and secrets in $config_dir (made once, never overwritten, never printed)"
+  step "settings and secrets in $config_dir (made once, never overwritten, never printed)" \
+       "ቅንብሮችና ሚስጥሮች በ$config_dir (አንድ ጊዜ ይሠራሉ፤ በጭራሽ አይተኩም፣ አይታተሙም)"
   make_the_settings
-  step "the bot's name, from Telegram"
+  step "the bot's name, from Telegram" "የቦቱ ስም፣ ከቴሌግራም"
   get_the_bot_username
   deploy_and_certify
   check_everything

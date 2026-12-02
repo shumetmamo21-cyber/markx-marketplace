@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import threading
 from collections.abc import Iterator
 from datetime import timedelta
@@ -402,6 +403,23 @@ def test_a_real_server_refuses_a_key_or_any_address_but_googles(
     assert refusal in str(refused.value)
     assert "test-only-secret" not in str(refused.value)
     assert "test-only-key" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"storage_access_key_id": "test-only-key"},
+        {"storage_endpoint_url": "https://storage.example"},
+        {"gcs_metadata_url": "http://metadata.example"},
+        {"gcs_metadata_url": "ftp://metadata.example"},
+        {"file_storage_provider": "local"},
+    ],
+)
+def test_each_new_refusal_is_said_in_english_and_amharic(overrides: dict[str, Any]) -> None:
+    """The founder's rule for D-111: every new message in English and Amharic."""
+    with pytest.raises(ValidationError) as refused:
+        Config(**_google(**overrides))
+    assert re.search(r" / [^;]*[\u1200-\u137f]", str(refused.value))
 
 
 def test_a_laptop_may_point_google_at_a_stand_in() -> None:

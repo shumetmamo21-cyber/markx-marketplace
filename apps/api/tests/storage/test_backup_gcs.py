@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -399,6 +400,31 @@ def test_a_real_server_refuses_a_key_or_any_address_but_googles(
         BackupConfig(**_real(**overrides))
     assert refusal in str(refused.value)
     assert "test-only-secret" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"destination_access_key_id": "test-only-key-id"},
+        {"source_secret_access_key": "test-only-secret"},
+        {"destination_endpoint_url": "https://storage.example"},
+        {"source_endpoint_url": "https://storage.example"},
+        {"gcs_metadata_url": "http://metadata.example"},
+        {"gcs_metadata_url": "ftp://metadata.example"},
+        {"destination": "local"},
+    ],
+)
+def test_each_new_refusal_is_said_in_english_and_amharic(overrides: dict[str, Any]) -> None:
+    """The founder's rule for D-111: every new message in English and Amharic."""
+    with pytest.raises(ValidationError) as refused:
+        BackupConfig(**_real(**overrides))
+    assert re.search(r" / [^;]*[\u1200-\u137f]", str(refused.value))
+
+
+def test_a_real_server_reading_files_from_a_laptop_is_told_in_amharic_too() -> None:
+    problems = BackupConfig(**_real(source_provider="local")).service_problems()
+    assert any("SOURCE_PROVIDER must be s3 or r2" in p and re.search("[\u1200-\u137f]", p)
+               for p in problems)  # fmt: skip
 
 
 def test_the_founders_retention_is_still_required_on_google() -> None:

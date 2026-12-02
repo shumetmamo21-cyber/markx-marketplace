@@ -17,6 +17,7 @@ runs the script as root.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
 from collections.abc import Iterator
@@ -32,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[4]
 LAUNCH = ROOT / "infra" / "production" / "launch.sh"
 DEPLOYMENT_MD = ROOT / "docs" / "DEPLOYMENT.md"
 TOKEN = "7000000001:TEST-ONLY-AAbbCCddEEffGGhhIIjjKKllMM"
+ETHIOPIC = re.compile("[\u1200-\u137f]")
 as_root = pytest.mark.skipif(
     os.geteuid() != 0, reason="sets file owners, as root does on the server"
 )
@@ -269,3 +271,56 @@ def test_the_documented_launch_command_is_the_one_in_the_script() -> None:
         in command
     )
     assert command.endswith("/opt/markx/infra/production/launch.sh'")
+
+
+def test_every_step_and_every_stop_is_said_in_english_and_amharic() -> None:
+    """The founder's rule for D-111: every new message in English and Amharic."""
+    joined = LAUNCH.read_text().replace("\\\n", " ").splitlines()
+    steps = [line for line in joined if re.match(r"\s*step \"", line)]
+    stops = [line[line.index("fail \"") :] for line in joined
+             if "fail \"" in line and not line.lstrip().startswith("#")]  # fmt: skip
+    assert len(steps) >= 12
+    assert len(stops) >= 20
+    for call in steps:
+        english, amharic = shlex.split(call.strip())[1:]
+        assert not ETHIOPIC.search(english), call
+        assert ETHIOPIC.search(amharic), call
+    for call in stops:
+        assert ETHIOPIC.search(call), call  # the Amharic follows the English
+    # Every note the summary prints has its Amharic twin, set in the same place.
+    text = LAUNCH.read_text()
+    for note in ("site", "certificate", "check", "backup", "telegram"):
+        english = len(re.findall(rf"\b{note}_note\+?=", text))
+        assert english, note
+        assert len(re.findall(rf"\b{note}_am\+?=", text)) >= english, note
+
+
+def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> None:
+    (tmp_path / "compose.env").write_text("MARKX_BOT_CHECK_PROVIDER=off\n")
+    recovery = tmp_path / "recovery"
+    recovery.mkdir()
+    (recovery / "recovery-test.key").write_text("not a key\n")
+    script = f"""
+      compose_env={tmp_path}/compose.env recovery_dir={recovery} config_dir={tmp_path}
+      log_file={tmp_path}/launch.log origin=https://35-234-81-91.sslip.io release=0123456789ab
+      launch_branch=main created=(a b) files_bucket=markx-files-1 pictures_bucket=markx-pictures-1
+      media_origin=https://markx-pictures-1.storage.googleapis.com
+      site_note="ready over HTTPS" site_am="በHTTPS ዝግጁ ነው"
+      certificate_note="issued now" certificate_am="አሁን ተሰጥቷል"
+      check_note=PASSED check_am=አልፏል
+      backup_note="a verified set in gs://b" backup_am="የተረጋገጠ ምትኬ በgs://b ውስጥ አለ"
+      telegram_note="webhook set for @markx_bot" telegram_am="ዌብሁኩ ለ@markx_bot ተዘጋጅቷል"
+      summary
+    """
+    done = _bash(script)
+    assert done.returncode == 0, done.stderr
+    english, amharic = done.stdout.split("MarkX launch: DONE", 1)[1].split("\n\n", 1)
+    english_items = [line for line in english.splitlines()[1:] if line[2:3].strip()]
+    amharic_items = [line for line in amharic.splitlines() if line[2:3].strip()]
+    assert len(english_items) == len(amharic_items) == 14
+    assert all(ETHIOPIC.search(line.split()[0]) for line in amharic_items), amharic_items
+    for said in ("https://35-234-81-91.sslip.io", "በHTTPS ዝግጁ ነው", "አሁን ተሰጥቷል", "አልፏል",
+                 "ጠፍቷል (የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)", "gs://markx-files-1",
+                 "የተረጋገጠ ምትኬ በgs://b ውስጥ አለ", "ዌብሁኩ ለ@markx_bot ተዘጋጅቷል",
+                 "2 ቅንብሮችና ሚስጥሮች", "recovery-test.key", "የመጀመሪያውን የሠራተኛ መለያ"):  # fmt: skip
+        assert said in amharic, said

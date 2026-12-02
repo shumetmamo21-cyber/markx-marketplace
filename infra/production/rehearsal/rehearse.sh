@@ -1099,7 +1099,13 @@ else
   fail "the launch script's first run"; tail -40 "$work/launch-1.txt"; tail -60 "$launch"/log/*.log 2>/dev/null
 fi
 grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል" "$work/launch-1.txt" \
-  && pass "it prints a short summary in English and Amharic" || fail "summary: $(tail -5 "$work/launch-1.txt")"
+  && grep -q "አድራሻ          https://$launch_host" "$work/launch-1.txt" \
+  && grep -q "ጣቢያው           በHTTPS ዝግጁ ነው" "$work/launch-1.txt" \
+  && grep -q "ሰርተፊኬት         አሁን ተሰጥቷል" "$work/launch-1.txt" \
+  && grep -q "ቴሌግራም          ዌብሁኩ ለ@markx_rehearsal_bot ተዘጋጅቷል" "$work/launch-1.txt" \
+  && grep -q "^== the code from main  /  ኮዱ ከmain" "$work/launch-1.txt" \
+  && pass "it prints a short summary, and every step, in English and Amharic" \
+  || fail "summary: $(tail -5 "$work/launch-1.txt")"
 check "the first run printed no secret, nor did its log" prints_no_secret "$work/launch-1.txt" "$launch"/log/*.log
 # The summary as the architect sees it (checked above to hold no secret).
 sed -n '/^MarkX launch: DONE/,$p' "$work/launch-1.txt" | sed 's/^/      | /'
@@ -1181,6 +1187,7 @@ check "the second run printed no secret, nor did its log" prints_no_secret "$wor
 env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" "$launch/opt-markx/infra/production/deploy.sh" status \
   > "$work/launch-status.txt" 2>&1 || true
 grep -q "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF" "$work/launch-status.txt" \
+  && grep -q "«ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል" "$work/launch-status.txt" \
   && pass "deploy.sh status says the check is off, in English and Amharic" || fail "deploy.sh status banner"
 
 echo

@@ -452,7 +452,8 @@ class Config(BaseSettings):
                 # D-111: the server's own service account, never a key.
                 problems.append(
                     f"{name} must not be set for gcs: it signs in as the server's own "
-                    "service account and never uses a key"
+                    f"service account and never uses a key / {name} ለgcs መቀመጥ የለበትም፦ "
+                    "በሰርቨሩ የራሱ የአገልግሎት መለያ ይገባል፤ ቁልፍ በጭራሽ አይጠቀምም"
                 )
             elif provider != "gcs" and not given:
                 problems.append(f"{name} must be set")
@@ -473,12 +474,14 @@ class Config(BaseSettings):
             # the files nor the machine's token can be sent anywhere else.
             if endpoint not in (None, GOOGLE_STORAGE_API):
                 problems.append(
-                    f"MARKX_STORAGE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API})"
+                    f"MARKX_STORAGE_ENDPOINT_URL for gcs must be left empty ({GOOGLE_STORAGE_API}) "
+                    f"/ ለgcs MARKX_STORAGE_ENDPOINT_URL ባዶ መቅረት አለበት ({GOOGLE_STORAGE_API})"
                 )
             if self.gcs_metadata_url != GOOGLE_METADATA_SERVER:
                 problems.append(
                     "MARKX_GCS_METADATA_URL must be left empty: the server's own metadata "
-                    f"server ({GOOGLE_METADATA_SERVER})"
+                    f"server ({GOOGLE_METADATA_SERVER}) / MARKX_GCS_METADATA_URL ባዶ መቅረት "
+                    f"አለበት፦ የሰርቨሩ የራሱ የሜታዳታ ሰርቨር ({GOOGLE_METADATA_SERVER}) ብቻ"
                 )
         if problems:
             raise ValueError("File storage: " + "; ".join(problems))
@@ -490,7 +493,10 @@ class Config(BaseSettings):
         value = value.strip().rstrip("/") or GOOGLE_METADATA_SERVER
         problem = _endpoint_problem(value)
         if problem is not None:
-            raise ValueError(f"MARKX_GCS_METADATA_URL {problem}")
+            raise ValueError(
+                f"MARKX_GCS_METADATA_URL {problem} / MARKX_GCS_METADATA_URL እንደ "
+                f"{GOOGLE_METADATA_SERVER} ያለ የhttp(s) አድራሻ ብቻ መሆን አለበት"
+            )
         return value
 
     @property
@@ -603,7 +609,9 @@ class Config(BaseSettings):
             problems.append(
                 "MARKX_FILE_STORAGE_PROVIDER must be real object storage (s3 or r2, or gcs on "
                 "Google), "
-                f"not {self.file_storage_provider}"
+                f"not {self.file_storage_provider} / MARKX_FILE_STORAGE_PROVIDER እውነተኛ የፋይል "
+                f"ማከማቻ (s3 ወይም r2፣ ወይም በGoogle ላይ gcs) መሆን አለበት፣ {self.file_storage_provider} "
+                "አይደለም"
             )
         elif self.storage_endpoint_url and not self.storage_endpoint_url.startswith("https://"):
             problems.append("MARKX_STORAGE_ENDPOINT_URL must be an https:// endpoint")

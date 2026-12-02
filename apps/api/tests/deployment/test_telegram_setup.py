@@ -88,6 +88,10 @@ def test_a_token_of_another_bot_is_refused(telegram: TelegramStandIn) -> None:
     done = _run("webhook", telegram, MARKX_TELEGRAM_BOT_USERNAME="another_markx_bot")
     assert done.returncode == 1
     assert "belongs to @markx_test_bot" in done.stdout
+    assert (
+        "ቴሌግራም፦ አልተሳካም፦ ቶከኑ የ@markx_test_bot ነው እንጂ የMARKX_TELEGRAM_BOT_USERNAME አይደለም"
+        in done.stdout
+    )
     assert telegram.webhook == {}
 
 
@@ -107,8 +111,9 @@ def test_without_linking_set_up_nothing_is_sent(telegram: TelegramStandIn) -> No
 
 def test_a_real_server_talks_to_telegram_only() -> None:
     assert api_base({"MARKX_ENV": "production"}) == "https://api.telegram.org"
-    with pytest.raises(SetupFailed, match="must be left empty on a real server"):
+    with pytest.raises(SetupFailed, match="must be left empty on a real server") as refused:
         api_base({"MARKX_ENV": "production", "MARKX_TELEGRAM_API_URL": "http://stand-in"})
+    assert refused.value.amharic == "በእውነተኛ ሰርቨር ላይ MARKX_TELEGRAM_API_URL ባዶ መቅረት አለበት"
     assert api_base({"MARKX_ENV": "test", "MARKX_TELEGRAM_API_URL": "http://x:1/"}) == "http://x:1"
 
 

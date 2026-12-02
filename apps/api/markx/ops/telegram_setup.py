@@ -46,11 +46,14 @@ _REAL = ("staging", "production")
 
 
 class SetupFailed(Exception):
-    """Telegram refused, or could not be reached. `reason` is safe to print."""
+    """Telegram refused, or could not be reached. `reason` (English, or a
+    fixed word) and `amharic` (the same in Amharic; a fixed word stays as it
+    is) are safe to print."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, amharic: str | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.amharic = amharic or reason
 
 
 def _say(line: str) -> None:
@@ -65,7 +68,8 @@ def api_base(environ: dict[str, str] | os._Environ[str] = os.environ) -> str:
     if not base:
         return TELEGRAM_API
     if (environ.get("MARKX_ENV") or "local").strip() in _REAL and base != TELEGRAM_API:
-        raise SetupFailed("MARKX_TELEGRAM_API_URL must be left empty on a real server")
+        raise SetupFailed("MARKX_TELEGRAM_API_URL must be left empty on a real server",
+                          "በእውነተኛ ሰርቨር ላይ MARKX_TELEGRAM_API_URL ባዶ መቅረት አለበት")  # fmt: skip
     return base
 
 
@@ -74,7 +78,8 @@ class BotApi:
 
     def __init__(self, token: str, *, base: str = TELEGRAM_API, timeout: float = 15.0) -> None:
         if not token.strip():
-            raise SetupFailed("MARKX_TELEGRAM_BOT_TOKEN is not set")
+            raise SetupFailed("MARKX_TELEGRAM_BOT_TOKEN is not set",
+                              "MARKX_TELEGRAM_BOT_TOKEN አልተቀመጠም")  # fmt: skip
         self._token = token.strip()
         self._base = base
         self._http = urllib3.PoolManager(retries=False)
@@ -120,7 +125,7 @@ def whoami(bot: BotApi) -> str:
     if not isinstance(username, str) or not _USERNAME.fullmatch(username):
         raise SetupFailed("telegram_answer_unreadable:getMe")
     if me.get("is_bot") is not True:
-        raise SetupFailed("the token does not belong to a bot")
+        raise SetupFailed("the token does not belong to a bot", "ቶከኑ የቦት አይደለም")
     return username
 
 
@@ -130,10 +135,12 @@ def register_webhook(
     """Point Telegram at this site's webhook and read it back."""
     actual = whoami(bot)
     if actual.lower() != username.lower():
-        raise SetupFailed(f"the token belongs to @{actual}, not MARKX_TELEGRAM_BOT_USERNAME")
+        raise SetupFailed(f"the token belongs to @{actual}, not MARKX_TELEGRAM_BOT_USERNAME",
+                          f"ቶከኑ የ@{actual} ነው እንጂ የMARKX_TELEGRAM_BOT_USERNAME አይደለም")  # fmt: skip
     url = public_origin.rstrip("/") + WEBHOOK_PATH
     if not url.startswith("https://"):
-        raise SetupFailed("Telegram sends updates to an https:// address only")
+        raise SetupFailed("Telegram sends updates to an https:// address only",
+                          "ቴሌግራም መልዕክቶችን የሚልከው ወደ https:// አድራሻ ብቻ ነው")  # fmt: skip
     accepted = bot.call("setWebhook", {"url": url, "secret_token": secret,
                                        "allowed_updates": ALLOWED_UPDATES,
                                        "drop_pending_updates": False})  # fmt: skip
@@ -141,7 +148,8 @@ def register_webhook(
         raise SetupFailed("telegram_refused:setWebhook")
     info = bot.call("getWebhookInfo")
     if not isinstance(info, dict) or info.get("url") != url:
-        raise SetupFailed("Telegram does not report the webhook that was set")
+        raise SetupFailed("Telegram does not report the webhook that was set",
+                          "ቴሌግራም የተዘጋጀውን ዌብሁክ አያሳይም")  # fmt: skip
     return info
 
 
@@ -176,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         )  # fmt: skip
     except SetupFailed as failed:
         _say(f"telegram: FAILED: {failed.reason}")
-        _say(f"ቴሌግራም፦ አልተሳካም፦ {failed.reason}")
+        _say(f"ቴሌግራም፦ አልተሳካም፦ {failed.amharic}")
         return 1
     pending = info.get("pending_update_count", 0)
     error = _safe_text(info.get("last_error_message"), config.telegram_bot_token)
