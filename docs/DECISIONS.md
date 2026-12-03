@@ -7329,8 +7329,9 @@ digital items.
    "Download" ("Open the shop's download link" for a link) button. It asks
    for a download link (`POST /me/orders/{order}/items/{item}/download-link`)
    that works for 10 minutes, only for this signed-in buyer: it is signed
-   for the buyer's account, and anyone else, a link that expired and a
-   forged one get `403 download_link_invalid`. Up to 60 links per buyer per
+   for the buyer's account. A visitor who is not signed in is refused
+   (401); anyone else signed in, a link that expired and a forged one get
+   `403 download_link_invalid`. Up to 60 links per buyer per
    hour, and no limit on how long after the purchase (PROVISIONAL P-115-4).
    A file comes back as an attachment (`Cache-Control: private, no-store`,
    `nosniff`), a link as a redirect, both with no referrer; each download is

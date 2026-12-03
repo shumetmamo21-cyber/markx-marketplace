@@ -2342,14 +2342,19 @@ server.**
 
 ```text
 uv run pytest -q -p no:cacheprovider (this branch, its final code)
-                                                          ->  run here beside CI's own run; its result is
-                                                              recorded in this pull request's next commit
+                                                          ->  2443 passed in 35 min 46 s
                                                               (main's 2391, the 46 new tests, 4 new cases of
                                                               test_notification_delivery's check that no text sent
                                                               outside MarkX carries personal data, one per new message
                                                               and language, and 2 new cases of test_seller_isolation's
                                                               check that every route of a shop refuses a non-member,
-                                                              one per new route; 2443 collected, none removed)
+                                                              one per new route; 2443 collected, none removed).
+                                                              That run read test_d115_digital.py with its first
+                                                              made-up licence key, which the secret scan took for a
+                                                              real one; the key was then labelled TEST-ONLY in its
+                                                              own value (.gitleaks.toml, D-097), nothing else in
+                                                              the API changed, and the file was run again: 11 passed
+  CI on pull request 23 (495a96f)                         ->  CI #209 and Browser journeys #85: every check passed
   tests/api/test_d115_digital.py                          ->  11 passed
   tests/storage/test_d115_digital_files.py                ->  22 passed
   tests/unit/test_d115_texts.py                           ->  13 passed
