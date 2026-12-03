@@ -6648,6 +6648,261 @@ Containers job now builds both images from a checkout readable by its
 owner only and checks that their users read every file and write none; the
 rehearsal's launch now starts from a checkout cloned with umask 077.
 
+## D-113 White and green, a photo for every product, no empty sub-city (the founder's request, part 1 of 4)
+
+**Replaces** blueprint I.3's colour table and its colour rule, and answers
+blueprint question 42 ("Does the founder approve the visual identity in
+section I.3?") for colour: the founder's colours are white and green. The
+rest of I.3 (the wordmark, type, card shape, the tibeb line, voice) is
+unchanged. The blueprint file itself is left as it was, as AGENTS.md
+requires; this entry is the record. Also **supersedes**, for colour only,
+the design-token line of an earlier entry ("Ink, Paper, Adey, Highland
+(verified and protected only) ..."). **Fills a gap in** C.4 (the catalogue)
+and D.13 (delivery areas). **Accepted.** 3 December 2026, branch
+`claude/pensive-feynman-mpckin`, from `main` at `eeef545` (the merge of pull
+request #20, D-112) with the complete history. **One migration, 0025,
+forward-only: it adds a check and changes or deletes no data. Nothing
+deployed: no server was reached; no account or paid resource was made.**
+
+### 1. What the founder asked (3 December 2026)
+
+1. "The founder's colours are white and green. Make the whole website white
+   and green instead of the current yellow and dark accents. Every positive
+   action button must be green ... and every success message too. Keep red
+   only for danger and errors. The accessibility check must still pass on
+   every page, in English and Amharic."
+2. "A buyer must always see a photo." A product is approved and shown only
+   with at least one photo; staff add, reorder and remove photos from the
+   admin product page on a phone; a seller's suggestion includes at least
+   one photo; photos in search, the product page, the cart, checkout,
+   orders, and Telegram messages where a picture fits; products already
+   approved without a photo stay approved but are hidden, and staff see a
+   list of them.
+3. "A sub-city with no neighbourhoods must not appear as an empty heading
+   in any area list."
+
+### 2. White and green
+
+The palette, defined once in `apps/web/src/app/globals.css` (the Tailwind
+theme) and once in `apps/web/src/lib/theme.ts` for code that draws (share
+cards, the price-history chart, the browser bar's colour); a test keeps the
+two equal. The exact shades are PROVISIONAL (P-113-1).
+
+| Name | Code | Use | Contrast (WCAG 2) |
+| --- | --- | --- | --- |
+| Ink | `#10251C` | Words: a green-black | 16.1 to 1 on white, 14.3 on Mint |
+| Paper and Card | `#FFFFFF` | The page, cards and fields | |
+| Highland | `#11694E` | **Every positive action**, links, chosen chips, every success message | White on Highland 6.7 to 1; Highland on white 6.7, on Mint 5.9 |
+| Pine | `#0B4F3A` | Darker green: hover, the focus ring, the footer, the shop's and staff's bars | White on Pine 9.6 to 1; Pine on Mint 8.5 |
+| Mint | `#E7F4EE` | Light green: notes, badges, highlighted panels | |
+| Clay | `#B93A26` | **Danger and errors only** | White on Clay 5.7 to 1; Clay on white 5.7, on Mint 5.0 |
+| Slate | `#4F5F57` | Quieter words | 6.8 to 1 on white, 6.0 on Mint |
+| Line | `#D3E3DA` | Borders and dividers | |
+
+- **Adey yellow (`#F5B700`) is gone**, and so are the dark (Ink) buttons,
+  chips and bars. The tibeb line is now drawn in the two greens and white.
+- **Every positive action is a solid green button with white words**:
+  Place order, Order again, Add to cart, Accept, Approve, Confirm, Save,
+  Continue, Send, Sign in and every other "go" button, on the shop, the
+  seller pages and the staff desk. Secondary buttons are white with a green
+  border. Every success message is green.
+- **Red (Clay) is kept for danger and errors only**: error messages, and
+  the buttons that take something away or say something went wrong. Which
+  actions count as danger is PROVISIONAL (P-113-2).
+- **The blueprint's colour rule no longer holds.** "Highland green means
+  protected or verified and nothing else" cannot stand when green is every
+  positive action. A shop's verification is still said in words ("Level 2")
+  next to its name, never by colour alone (I.2), so nothing is lost. "Green,
+  yellow and red are never used together as a flag" can no longer happen:
+  there is no yellow.
+
+### 3. A buyer always sees a photo
+
+**The rule** (one module, `markx/catalog/visibility.py`): a product is
+**approved** only with at least one catalogue picture that is being
+prepared or ready, and it is **shown to buyers** only when it is approved
+**and** has at least one catalogue picture that is ready (rendered by the
+worker, D-062). Approving counts a picture still being prepared, so staff
+can upload and approve at once; the product appears a few seconds later,
+when the worker has rendered it (PROVISIONAL P-113-3).
+
+- **Refused twice.** The service refuses an approval without a photo
+  (`409 product_photo_required`, "A product is approved only with at least
+  one photo. Add a photo first."), and so does the database: migration
+  **0025** adds the trigger `trg_products_approved_with_photo` (constraint
+  name `products_approved_with_photo`, "a product is approved only with a
+  photo"). It checks only the moment a product *becomes* approved, so a
+  product approved earlier is never refused or changed. A new product has
+  no photo, so staff now always create a product as a draft, add its
+  photos, then approve it; asking to create one already approved is refused
+  with the same code.
+- **Hidden everywhere a buyer looks** while it has no ready photo, through
+  the one rule: the product page, its offers, pictures, reviews and price
+  history (404 `product_not_found`), search, categories and the search
+  index, a store's price list, the cart (the line shows the problem
+  `product_not_available`), adding to the cart (404 `offer_not_found`),
+  checkout, "order again", reports against it (404
+  `report_target_not_found`) and the staff dashboard's count of live
+  listings.
+- **Products approved before this rule** keep their status: nothing is
+  changed or deleted. They are hidden until a photo is ready. Staff see
+  them in a list: `GET /admin/catalog/products?missing_photo=true`, the
+  "Approved, no photo" tab on the staff's product list, and a red notice on
+  the product's own page ("Approved, but hidden from buyers: it has no
+  ready photo. Add one to show it again."). Taking down the last photo of
+  an approved product hides it the same way; adding one shows it again.
+- **Staff product data** now carries `photo_count` (ready catalogue
+  pictures) and `shown_to_buyers`, on the list and on each product.
+
+### 4. Staff manage a product's photos on a phone
+
+On the staff product page (`/admin/products/{id}`), first of all:
+
+- **Add** a photo (shrunk on the phone first, S-06). Without a position it
+  now goes after the others (it used to go first by default).
+- **Move** each photo up or down. `PUT /admin/catalog/products/{id}/images/order`
+  takes every catalogue picture not removed, each once, in the new order
+  (else `422 image_order_invalid`), and is written to the audit log
+  (`product_image.reorder`, before and after). The first photo is the one
+  buyers see on cards, in the cart and in orders.
+- **Take one down**, with a reason (the existing AD-03 action).
+- **Approve** on the same page, with "Add at least one photo before
+  approving." until there is one.
+
+Only catalogue curators may reorder (the same people who add pictures); a
+seller cannot. The staff "new product" form now saves a draft and leads to
+this page ("It is saved as a draft. Add its photos on the next page, then
+approve it."). The proposals queue shows each suggestion's photo count with
+a link to its page.
+
+### 5. A seller's suggestion brings at least one photo
+
+`POST /seller/{seller_id}/product-proposals` now takes a form with two
+parts: `product`, the same fields as before as JSON, and `photos`, one file
+each. At least one photo (`422 photo_required`, "Add at least one photo of
+the product to your suggestion."), at most as many as a product may have
+(`images.max_catalogue_per_product`, 12 today; `409 too_many_images`). Each
+photo is checked and cleaned like any other upload (D-062); a refusal
+creates nothing. The photos become the product's catalogue pictures in the
+order sent, which staff may reorder, replace or remove before approving.
+The seller's phone shrinks every photo before sending (`withShrunkPhotos`).
+
+The production proxy lets a file through only on the routes that take one:
+`product-proposals` joins that list (nginx `client_max_body_size 21m`), the
+rehearsal sends a file to it, and `tests/deployment/test_proxy_upload_routes.py`
+now finds eight upload routes.
+
+### 6. Photos wherever a buyer looks
+
+The product's first ready photo is now shown in search results and
+categories (as before), on the product page (as before, in staff's order),
+**beside each line of a store's price list, in the cart, at checkout, on
+the buyer's order page, the tracking page and the shop's order page**. The
+API gives it as `thumb_url` (the small rendition, within 320 px and 30 KB)
+on `PriceListItemOut`, `CartItemOut` and `OrderItemOut`. An old order's
+product with no photo today simply shows none. In lite mode (C-12, D-107)
+the small pictures beside list lines are left out, as lite mode leaves out
+card pictures, and the product page still shows one small picture
+(PROVISIONAL P-113-4).
+
+### 7. Telegram: the product's photo where it fits
+
+A Telegram message about one order (every template beginning `order.`
+whose details name a seller order) carries the first ordered product's
+main photo. The Bot API sender sends it as `sendPhoto` with the message's
+words as the caption, only when the photo is an `https://` link Telegram
+can fetch and the words fit a caption (1,024 characters); otherwise, and
+once more if Telegram refuses the photo request (400, certainly not sent),
+the same words go as plain text (`sendMessage`). The buttons are the same
+either way. Rules: PROVISIONAL P-113-5. **Whether Telegram accepts
+MarkX's WebP pictures by link is UNKNOWN** until it is tried with the
+founder's bot; the fallback keeps the message either way. As before, this
+has only been run against stand-ins: no bot exists and nothing was sent to
+Telegram.
+
+### 8. No empty sub-city
+
+- The public list of areas (`GET /delivery/zones`) leaves out a sub-city
+  with no active neighbourhood: no address can be in it.
+- Every area list on the site goes through one function, `zonesWithAreas`
+  (`apps/web/src/lib/zones.ts`): checkout, guest checkout, the account's
+  addresses, search's "delivers to" filter and the product page's delivery
+  estimate. It keeps only active sub-cities with at least one active
+  neighbourhood, so a picker is right whatever list it is given.
+- Staff still see every sub-city on the delivery page; one with no active
+  neighbourhood says so in red: "No neighbourhoods yet: buyers do not see
+  this sub-city until one is added."
+
+### 9. Demo data
+
+`scripts/seed_demo.py` draws a simple picture of each demo phone (a white
+square with the phone in its colour), creates each product as a draft,
+uploads its picture through the staff API and then approves it, and runs
+the worker so the pictures are ready. Every demo product is therefore shown,
+and the browser journeys and the backup drill see real pictures.
+
+### 10. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-113-1 | The exact shades in the table in section 2 (green `#11694E`, darker green `#0B4F3A`, light green `#E7F4EE`, green-black words `#10251C`, red `#B93A26`) | The founder said "white and green" and named no shade. The green is the blueprint's own Highland; every pairing used for words passes WCAG AA (4.5 to 1) |
+| P-113-2 | Red (danger) buttons: reject a shop's application, archive a product, revoke an invitation, take a listing down, take a picture down, suspend a shop, switch a staff member off, decline an order, report a failed delivery, report a problem with an order, cancel an order (as a guest), disconnect Telegram. Every other action is green | "Keep red only for danger and errors": these take something away or say something went wrong |
+| P-113-3 | A photo still being prepared counts for approval; buyers see the product when the photo is ready | Staff can upload and approve in one visit; a buyer still never sees a product without a photo |
+| P-113-4 | Lite mode leaves out the small pictures beside list lines (cart, checkout, orders, a store's price list); the product page still shows one small picture | Lite mode is the buyer's own choice to save data (C-12, D-107) |
+| P-113-5 | Telegram: a photo only for messages about one order, only by an `https://` link, only when the words fit a 1,024-character caption; text alone otherwise or if Telegram refuses | Telegram's own limits; the message must never be lost for a picture |
+| P-113-6 | A new photo goes after the others; positions 0 to 100; a suggestion brings at most as many photos as a product may have (12 today) within the proxy's 21 MB per request (each photo is shrunk on the phone first) | Staff choose the first photo by moving it; the proxy limit already existed |
+
+### 11. Tests
+
+Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-113).
+
+- **New, each failing on the old code (`eeef545`) and passing on the new:**
+  `tests/api/test_d113_photos_and_areas.py`, 9 tests: approval needs a
+  photo and buyers see the product only once it is ready; the database
+  refuses an approval without a photo and keeps older approvals; an
+  approved product without a ready photo is hidden from the product page,
+  its offers, pictures, price history and reviews, search, categories, a
+  store, the cart, adding to the cart and reports, is listed for staff, and
+  comes back with a photo; staff reorder photos (the first is the card's,
+  wrong lists refused, logged, sellers refused); a suggestion needs a photo
+  (none, JSON alone or too many refused, nothing created); the cart, orders
+  and a store's price list carry the first photo; a Telegram order message
+  carries the product's photo; the Bot API sends a photo and falls back to
+  text; a sub-city with no neighbourhood is never in the public list. Web
+  unit tests: `src/lib/theme.test.ts` (4: the palette, contrast, no yellow
+  or dark accent anywhere, every solid button green or red),
+  `src/lib/zones.test.ts` (1) and `src/lib/photo-order.test.ts` (2).
+- **A new browser journey**, `e2e/every-page-a11y.mjs` (in
+  `.github/workflows/journeys.yml`): every page of the site in English and
+  Amharic, as a visitor, a buyer, a shop and staff (128 page views), each
+  checked with axe (WCAG 2.1 A and AA, contrast included) and for the
+  colours: no yellow anywhere, and every visible button green, white or red.
+- **Two journeys follow the new rule**: `setup-and-account.mjs` (staff
+  create a product as a draft, see "Add at least one photo before
+  approving.", upload a photo, approve, and the product page shows it; the
+  shop's suggestion is sent with a photo) and `admin-queues.mjs` (the
+  suggestion it reviews is sent with a photo).
+- **Tests changed because the rule changed, none weakened:**
+  `tests/factories.py` (`make_product` gives a product a ready photo before
+  approving it; new helpers to add a photo, send a suggestion with a photo
+  and render pictures); `test_catalog.py` (approval without a photo is now
+  refused, then succeeds with one; products created "approved" in passing
+  are created as drafts; the audit test finds the right product's approval);
+  `test_pictures.py` (the photo a product was approved with is set aside
+  where a test counts its own pictures; the limit test allows one more for
+  it; the card test now also checks that the card shows that photo, that
+  each take-down moves the card to the next, and that with no photo left
+  the product leaves search); `test_offers.py` and `test_staff_conflict.py`
+  (suggestions are sent with a photo; the offer is shown only once the
+  photo is ready); `test_search.py` (the card's `thumb_url` is the product's
+  photo, no longer `None`); `tests/deployment/test_proxy_upload_routes.py`
+  (eight upload routes, `product-proposals` among them);
+  `tests/storage/test_backup_recovery.py` (the test's product now has the
+  photo it was approved with, so one more picture source and its two
+  renditions are backed up: 15 files, was 12, every one still checked) and
+  `tests/storage/test_storage_on_minio.py` (the same photo makes two
+  catalogue pictures; the test picks the one it uploaded by its id).
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -6667,7 +6922,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

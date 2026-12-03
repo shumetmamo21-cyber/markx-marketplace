@@ -1,11 +1,13 @@
 # Development status
 
-**Last updated:** 2 December 2026, by the **launch fixes session** (D-112)
-on branch `claude/markx-launch-fixes-yzooxx`, from `main` at `a6c8e07` (the
-merge of pull request #19, D-111) with the complete history. This work's own
-pull request, its runs and its merge are in "Tests executed", 2 December
-2026 (D-112). **Main's recent merge commits:** `a6c8e07`, pull request #19
-(D-111); `9ce3c8d`, pull
+**Last updated:** 3 December 2026, by the session carrying out the
+**founder's four-part request of 3 December 2026**, part 1 (D-113), on
+branch `claude/pensive-feynman-mpckin`, from `main` at `eeef545` (the merge
+of pull request #20, D-112) with the complete history. This part's own pull
+request is recorded with its runs and merge commit in the next part's entry
+(D-114) and in the session's report. **Main's recent merge commits:**
+`eeef545`, pull request #20 (D-112); `a6c8e07`, pull request #19 (D-111);
+`9ce3c8d`, pull
 request #18 (D-110); `b6f0429`, pull request #17 (D-109); `e06bd83`, pull
 request #16 (D-108); `5794234`, pull request #15 (D-107); `e1849be`, pull
 request #14 (D-106). Before them: pull request #13 (D-105)
@@ -17,6 +19,29 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## White and green, a photo for every product, no empty sub-city (3 December 2026, D-113)
+
+**The founder's request of 3 December 2026** has four parts, done in order,
+each its own branch and pull request from the latest `main`, merged (a
+normal merge pinned to its last commit, the branch kept) only when every
+check on that commit passes, the browser journeys and the production
+rehearsal included: the founder's written approval, given in the request.
+**Part 1 is this one.** Parts 2 to 4 (sellers' own listings for anything
+legal; digital products; a 3% commission billed monthly) follow: see "Next
+task". **One migration, `0025`: a check; no data changed or deleted.
+Nothing deployed; no server, account or paid resource.** Details and six
+PROVISIONAL values (P-113-1 to P-113-6): `docs/DECISIONS.md`, D-113.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The whole website white and green; every positive action button and every success message green; red only for danger and errors; the accessibility check passing on every page in English and Amharic | One white and green palette (green-black words, a white page, three greens, red for danger), defined once for class names and once for drawing code; every solid button green, or red for danger; no yellow and no dark accent left | `theme.test.ts` (4 tests: the palette, every word colour at WCAG AA, no yellow or dark accent in any source file, every solid button green or red; each fails on the old code). A new journey, `every-page-a11y.mjs`: 128 page views (every page, both languages, as a visitor, a buyer, a shop and staff), axe on each and the colours checked: no violation, no yellow, 374 green buttons |
+| 2. A buyer always sees a photo | A product is approved only with a photo (the service and a database trigger) and shown only with a ready one, by one rule used everywhere a buyer looks; products approved earlier without a photo stay approved, are hidden and are listed for staff; staff add, move and take down photos on the product page from a phone; a seller's suggestion needs a photo; photos beside a store's price list, in the cart, at checkout, in orders and in Telegram order messages | 8 new API tests, each failing on the old code; two journeys changed to the new rule (staff add a photo before approving; suggestions carry a photo) |
+| 3. No sub-city as an empty heading in any area list | The public area list leaves such a sub-city out; every area picker uses one filter; staff see it marked | 1 new API test (fails on the old code), 1 web test |
+
+**Pull request #20's final runs** (D-112, from GitHub): on its last commit
+`fd2fce8`, CI #201 and Browser journeys #77 passed; merged as `eeef545`;
+`main` passed CI #202 and Browser journeys #78.
 
 ## The first launch on markx-server, and three fixes from it (2 December 2026, D-112)
 
@@ -2257,6 +2282,60 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**White and green, a photo for every product, no empty sub-city** (D-113,
+part 1 of the founder's request of 3 December 2026), on 2 and 3 December
+2026, branch `claude/pensive-feynman-mpckin` from `main` at `eeef545`
+(complete history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1` and PostgreSQL
+17.12's tools, as in CI; a second PostgreSQL for the journeys and for the
+runs made beside the whole suite. Docker was started by hand on this
+machine (twice: the session's machine was restarted once, and the work in
+progress was pushed first). The journeys ran against the production build
+of the web app and the API with demo data, as in CI's workflow, with a
+local stand-in for its Compose stack (in network-recovery, the API was
+stopped with `pkill` where CI uses `docker compose stop api`). **Nothing
+reached Telegram, Google or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch)       ->  (still running when this line was written; the result follows in the next commit)
+  tests/api/test_d113_photos_and_areas.py                 ->  9 passed
+the new API tests on the old code (eeef545, with the new test file and tests/factories.py copied in)
+                                                          ->  9 of 9 fail (no photo rule: approvals, hiding and
+                                                              the database check are missing; no reorder route;
+                                                              a suggestion without a photo is accepted, error code
+                                                              validation_failed instead of photo_required; no
+                                                              thumb_url on cart, order or price-list lines; no
+                                                              photo in Telegram; an empty sub-city is listed)
+an earlier whole-suite run on this branch, before 4 tests were brought to the new rule
+                                                          ->  4 failed, 2356 passed: test_proxy_upload_routes
+                                                              (7 routes, now 8), test_backup_recovery (12 files,
+                                                              now 15) and two MinIO tests (one catalogue picture,
+                                                              now two); each changed as D-113 section 11 says
+ruff check / ruff format --check / mypy markx             ->  passed / 299 files already formatted / no issues in 165 files
+alembic upgrade head / alembic check                      ->  0024 -> 0025 / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run lint / typecheck / vitest / build       ->  passed / passed / 247 passed in 28 files (main: 240 in 25) / built
+the new web tests on the old code (eeef545)               ->  theme.test.ts, zones.test.ts, photo-order.test.ts cannot
+                                                              load (theme.ts, zones.ts, photo-order.ts do not exist);
+                                                              with the new theme.ts copied in, 3 of theme.test.ts's
+                                                              4 fail: the palette (#0e1b2a, Adey), 72 source files
+                                                              with yellow or dark accents, 50 solid buttons not green
+                                                              or red (the 4th checks the new palette's contrast)
+every journey in journeys.yml's order, on a fresh demo database (seed_demo with its photos)
+                                                          ->  page weight: every page within budget (home 196.7 KB,
+                                                              product 206.8 KB); seller-dashboard, buyer-journey,
+                                                              staff-journey, admin-queues, shop-screens,
+                                                              setup-and-account, network-recovery, sign-in cooldown,
+                                                              telegram off, telegram on, telegram sign-in,
+                                                              release1-d107, guest-checkout: all passed, no console
+                                                              error; every-page-a11y (new): "128 pages: no
+                                                              accessibility violation, no old yellow, every filled
+                                                              button in the founder's colours (374 green)"
+the rehearsal's new upload route, by hand against the local API (5 MB, nobody signed in)
+                                                          ->  403 csrf_header_missing: the API's own JSON answer, as
+                                                              the rehearsal expects behind nginx
+```
+
 **Three fixes from the first launch on markx-server** (D-112), on 2 December
 2026, branch `claude/markx-launch-fixes-yzooxx` from `main` at `a6c8e07`
 (complete history). PostgreSQL 17.12 and MinIO in containers, with
@@ -3853,6 +3932,7 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0020` | `20261121_0900_telegram_sign_in.py` | `telegram_sign_ins`: each website sign-in with Telegram (keyed hashes of the link's token and of the browser's secret, the Telegram account that opened it, the account it reached, expiry, status and refusal reason; CHECKs tie each status to its fields) and `telegram_init_data_uses`: keyed hashes of Mini App start-up data already used to sign in (M4). Two new tables only (D-101) |
 | `0023` | `20261122_1227_gate_photos.py` | `gate_photos` (append-only for every role, the application role has no UPDATE or DELETE; size, dimension and private-key CHECKs) and `addresses.gate_photo_id` with a foreign key on (photo, owner): an address holds only its own buyer's photo (D-107). A new table and a new empty column |
 | `0024` | `20261124_1000_guest_checkout.py` | Guest orders (C-07, D-108): `orders.buyer_user_id` may be empty; `orders.guest_phone` (the number the guest typed, not confirmed), `guest_network_hash` (a keyed hash of the network address) and `guest_browser_hash` (the SHA-256 of the cart's secret), 32 bytes each; CHECKs: an account or a guest, never both or neither; a guest pays at the door (a direct order); the guest's number in international form; the hashes with the guest only. A unique index per browser and idempotency key, and two partial indexes for counting. Three new empty columns; every existing row is an account's order, so nothing is changed or deleted |
+| `0025` | `20261202_2100_approved_only_with_a_photo.py` | A product is approved only with a photo (D-113): the function `markx_check_product_approved_with_photo` and the trigger `trg_products_approved_with_photo` refuse a product that becomes approved (a new row arriving approved, or its status changing to approved) without a catalogue picture being prepared or ready (`check_violation`, constraint name `products_approved_with_photo`). A product approved earlier is never refused or changed; no table, column or row is added, changed or deleted |
 
 The schema has 78 tables (79 with `alembic_version`; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
@@ -3878,7 +3958,42 @@ These are written reminders; nothing in the code fires them.
 
 ## Next task
 
-**Next task: waiting for the founder's choice.**
+**Next task: parts 2, 3 and 4 of the founder's request of 3 December 2026,
+in order** (part 1 is D-113). The founder's words for them, as given, so
+that a later session can carry on exactly:
+
+> HOW TO WORK
+> - Do the parts in order. Each part is one branch and one pull request, started from the latest main.
+> - In every part: do not weaken or remove any test or check; new tests must fail on the old code and pass on the new; every new message in English and Amharic; business choices use safe defaults marked PROVISIONAL; update docs/DEVELOPMENT_STATUS.md, docs/DECISIONS.md (the next D- number) and docs/HANDOFF.md.
+> - Merge a part only if every check on its latest commit passes, including the browser journeys and the production rehearsal, and the pull request has not changed since: merge approved, with a normal merge (not a squash), pinned to that commit, keeping the branch. Confirm that main passes its checks, then start the next part from the new main.
+> - If a part's checks fail and you cannot fix them, do not merge it. Stop and report what is done.
+>
+> PART 2 — SELLERS SELL ANYTHING LEGAL
+> Keep the shared catalogue for standard products, where one page compares every shop's price. Add a second way: a seller creates their own listing for anything legal, including used, handmade and made-to-order (custom) items.
+> 1. From a phone, in a few steps: title, category, condition, description, price, stock or "made to order" with the days needed, at least one photo, and delivery options. English is enough; Amharic is optional. Buyers see the seller's own photos, the listing appears in search and categories, and it can be ordered, cancelled, reviewed and reported exactly like an offer today, with the same rules, limits and permissions, including the not-your-own-shop rule.
+> 2. Made-to-order: the buyer adds a short note saying what they want (size, colour, text), and the seller confirms the order and the ready date, using the existing order flow.
+> 3. Categories: a broad marketplace tree that staff can edit (for example electronics, fashion, home, beauty, and vehicles and parts), keeping the existing phone categories and products.
+> 4. Banned items: a clear list of things that may never be sold (for example weapons, drugs, counterfeit or stolen goods, pirated software, adult content, protected wildlife), shown to sellers before they list. Add a check that refuses obviously banned listings and a "report this listing" button, and keep the staff take-down. New listings go live at once and are moderated afterwards (PROVISIONAL).
+> Add a browser journey on a phone-sized screen: a seller lists a made-to-order item with a photo, a guest finds it and orders it with a note, and the seller confirms it.
+>
+> PART 3 — DIGITAL PRODUCTS
+> 1. A seller can list a digital product delivered as one of: a file MarkX keeps (photos, documents, music, e-books and similar, with safe file types and size limits), a licence key or code, or a download link the seller provides. Software is sold as a key or the seller's own link; MarkX does not store program files (PROVISIONAL).
+> 2. There is no online payment yet, so: the buyer orders, the seller confirms, the buyer pays the seller directly (for example by Telebirr), the seller records the payment, and MarkX immediately releases the file, key or link to the buyer on their order page and in Telegram. For digital orders only, recording payment before release replaces the "from handover on" rule of D-087 (PROVISIONAL). Download links expire and work only for that buyer.
+> 3. Digital orders need no delivery address or area. Before ordering, the buyer sees exactly how payment and delivery work for digital items. Reviews, reports, disputes, limits and the not-your-own-shop rule work as for other orders, and the Part 2 banned list applies.
+> Add a browser journey: a seller lists a digital photo, a buyer orders it, the seller records payment, and the buyer downloads it.
+>
+> PART 4 — 3% COMMISSION, BILLED MONTHLY (founder decision; this replaces zero fees for the first year in D-088)
+> 1. Create the founder's fee rule: 3% of every completed sale, in every category, digital included, with a maximum fee per order (PROVISIONAL), using the existing fee rules and cap. Staff can change the rate and the cap later through a versioned rule that never changes past bills.
+> 2. Before a shop accepts an order, it sees the fee in birr. Cancelled, declined, refunded or returned orders cost nothing, and any fee already counted for them is reversed.
+> 3. At the end of each month, MarkX prepares one bill per shop: its completed sales, the fees and the total. Bills start as drafts; staff review and send them. The shop sees its bills, and pays by Telebirr or bank transfer to MarkX's details, shown from a setting that stays empty until the founder fills it. Staff mark a bill paid.
+> 4. An unpaid bill gets a reminder, then a pause on new orders after a set time (PROVISIONAL), lifted when it is paid.
+> 5. Check every item D-088 lists as needed before any fee, and say which ones this covers.
+> Add tests for: the fee shown before accepting, a reversal, a monthly bill built from completed sales only, and paying a bill.
+
+The request also said: "No money, no accounts, no real server. Never
+guess: write UNKNOWN if unsure. Report in plain English, and also as one
+Markdown file to download." When all four parts are done, the next task is
+again: waiting for the founder's choice.
 
 **Ready to launch (D-111), by the founder's architect, not by an AI
 session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the

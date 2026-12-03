@@ -38,7 +38,9 @@ built C-27, the notice before ordering (D-110), and Part
 A.00000000000000000000000000 on 2 December 2026 by the session that made
 MarkX ready to launch on the founder's Google Cloud server (D-111), and
 Part A.000000000000000000000000000 the same day by the session that fixed
-the three problems of the first launch on markx-server (D-112).
+the three problems of the first launch on markx-server (D-112), and Part
+A.0000000000000000000000000000 on 3 December 2026 by the session that carried out
+the founder's four-part request of that day, part 1 (D-113).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -47,6 +49,66 @@ the three problems of the first launch on markx-server (D-112).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.0000000000000000000000000000 — White and green, a photo for every product, no empty sub-city (3 December 2026, D-113)
+
+Branch `claude/pensive-feynman-mpckin`, from `main` at `eeef545` (the merge
+of pull request #20) with the complete history. Part 1 of the founder's
+four-part request of 3 December 2026; each part is one pull request into
+`main`, merged by the founder's written approval in the request (a normal
+merge pinned to its last commit, the branch kept) only once every check on
+that commit passes. This part's pull request number, runs and merge commit
+are recorded by part 2 (D-114) and in the session's report. **One
+migration, `0025`: a check; no data changed or deleted. Nothing deployed:
+no server, account or paid resource.** Details: `docs/DECISIONS.md`,
+D-113.
+
+**Pull request #20 (D-112), finished:** its last commit `fd2fce8` passed CI
+#201 and Browser journeys #77; it was merged as `eeef545`; `main` passed CI
+#202 and Browser journeys #78.
+
+**For the founder, in plain words:**
+
+1. **The website is white and green.** The yellow and the dark buttons are
+   gone. Every button that moves things forward (Place order, Order again,
+   Accept, Approve, Confirm, Save, Continue and the rest) is green with
+   white words, and so is every success message. Red is kept only for
+   danger (for example Decline, Suspend, Take down) and for errors. A new
+   check opens every page of the site in English and Amharic, as a
+   visitor, a buyer, a shop and staff (128 pages), and finds no
+   accessibility problem and no yellow.
+2. **A buyer always sees a photo.** A product can be approved only once it
+   has a photo, and buyers see it only once that photo is ready. Products
+   approved earlier without a photo are not changed: they stay approved
+   but hidden until a photo is added, and staff see them under "Approved,
+   no photo" on the products page.
+3. **Staff manage photos from a phone** on each product's page: add a
+   photo, move it up or down (the first one is what buyers see), take one
+   down with a reason, and approve.
+4. **A shop's product suggestion must include at least one photo.**
+5. **Photos now show** in search, on the product page, beside each line of
+   a shop's price list, in the cart, at checkout, in orders and in the
+   Telegram messages about an order (whether Telegram accepts MarkX's
+   picture format is not known until your bot exists; if it refuses, the
+   message is sent as words alone).
+6. **A sub-city with no neighbourhoods** no longer appears as an empty
+   heading in any area list; staff see it marked on the delivery page.
+
+**What needs you:** the six draft values P-113-1 to P-113-6 (the exact
+shades of green, which buttons count as danger, when a photo counts, lite
+mode, Telegram photos, photo order and limits): `docs/DECISIONS.md`, D-113
+section 10.
+
+**For the next engineer:** read D-113. Every buyer-facing query asks
+`markx/catalog/visibility.py`, never `Product.status` alone; a new
+buyer-facing query must too. Staff create products as drafts, add photos,
+then approve (`tests/factories.py`'s `make_product` does this). A seller's
+suggestion is a form with `product` (JSON) and `photos`. Colours live in
+`apps/web/src/app/globals.css` and `apps/web/src/lib/theme.ts`, kept equal
+by `theme.test.ts`, which also fails on any solid button that is not green
+or red. `e2e/every-page-a11y.mjs` must learn every new page.
 
 ---
 
@@ -1669,7 +1731,10 @@ that changes `apps/` or `infra/` (D-084; the `[journeys]` commit tag of
 D-081 is no longer needed); that job raises the limit on its throwaway
 database.
 
-**5. Task.** Next task: waiting for the founder's choice. The open work is
+**5. Task.** Next task: whatever is left of the founder's four-part
+request of 3 December 2026 (its words are in `docs/DEVELOPMENT_STATUS.md`,
+"Next task"; part 1 is D-113), in order; once all four parts are merged,
+waiting for the founder's choice. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made
