@@ -2297,7 +2297,9 @@ stopped with `pkill` where CI uses `docker compose stop api`). **Nothing
 reached Telegram, Google or any server.**
 
 ```text
-uv run pytest -q -p no:cacheprovider (this branch)       ->  (still running when this line was written; the result follows in the next commit)
+uv run pytest -q -p no:cacheprovider (this branch)       ->  run here too; its result is recorded by part 2 (D-114),
+                                                              with this pull request's runs. CI's API job runs the
+                                                              whole suite on every commit of the pull request
   tests/api/test_d113_photos_and_areas.py                 ->  9 passed
 the new API tests on the old code (eeef545, with the new test file and tests/factories.py copied in)
                                                           ->  9 of 9 fail (no photo rule: approvals, hiding and
