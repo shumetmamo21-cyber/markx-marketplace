@@ -25,12 +25,12 @@ const CAPABILITIES: Record<string, string[]> = {
 const EXPECTED: Record<string, string[]> = {
   super_admin: [
     "problems", "orders", "dispatch", "dashboard", "sellers", "invitations", "catalog", "products", "setup", "listings",
-    "pictures", "reviews", "reports", "search", "audit", "exports", "ops", "delivery", "settings", "staff",
+    "pictures", "reviews", "reports", "search", "audit", "exports", "bills", "fees", "ops", "delivery", "settings", "staff",
   ],
   operations: ["problems", "orders", "dispatch", "dashboard", "sellers", "invitations", "listings", "pictures", "reviews", "reports", "ops", "delivery", "settings"],
   support: ["problems", "orders", "dashboard", "reviews", "reports", "ops"],
   catalogue: ["catalog", "products", "setup", "listings", "pictures", "reviews", "reports", "search"],
-  finance: ["orders", "dashboard", "audit", "exports", "ops"],
+  finance: ["orders", "dashboard", "audit", "exports", "bills", "fees", "ops"],
 };
 
 describe("the admin menu", () => {

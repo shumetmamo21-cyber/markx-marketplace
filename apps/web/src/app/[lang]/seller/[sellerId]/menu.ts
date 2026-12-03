@@ -25,6 +25,8 @@ export function sellerMenu(
     ["reply_to_reviews", "/reviews", s.navReviews, true],
     ["see_buyer_contact", "/customers", s.navCustomers, false],
     ["see_performance", "/performance", s.navPerformance, false],
+    // MarkX's monthly fee bills (D-116): the owner and finance.
+    ["see_statements", "/bills", s.navBills, false],
     ["edit_store", "/store", s.navStoreSettings, false],
     ["manage_staff", "/team", s.navTeam, false],
     ["change_legal_details", "/documents", s.navDocuments, false],

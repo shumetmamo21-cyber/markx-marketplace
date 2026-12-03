@@ -155,7 +155,7 @@ function expect(condition, message) {
   watch(staff, 'staff');
   await staffSignIn(staff, '0911000900', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1', SECRET, /\/en\/admin\/problems$/);
   const items = await menu(staff);
-  expect(items.join('|') === 'Problems|Orders desk|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
+  expect(items.join('|') === 'Problems|Orders desk|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
   console.log('1 super administrator: lands on problems; menu', items.length, 'queues; role in words');
   const asStaff = caller(staff);

@@ -977,6 +977,353 @@
         "title": "AuditEntryOut",
         "type": "object"
       },
+      "BillDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bill": {
+            "$ref": "#/components/schemas/BillOut"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "bill"
+        ],
+        "title": "BillDetailOut",
+        "type": "object"
+      },
+      "BillLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "from_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Month"
+          },
+          "happened_at": {
+            "format": "date-time",
+            "title": "Happened At",
+            "type": "string"
+          },
+          "item_value_santim": {
+            "title": "Item Value Santim",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "fee",
+              "reversal",
+              "credit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "seller_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Order Id"
+          }
+        },
+        "required": [
+          "kind",
+          "seller_order_id",
+          "order_code",
+          "from_month",
+          "happened_at",
+          "item_value_santim",
+          "amount_santim"
+        ],
+        "title": "BillLineOut",
+        "type": "object"
+      },
+      "BillOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "credit_santim": {
+            "title": "Credit Santim",
+            "type": "integer"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "fees_santim": {
+            "title": "Fees Santim",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BillLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "paid_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Method"
+          },
+          "paid_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Reference"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "reminded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminded At"
+          },
+          "reversals_santim": {
+            "title": "Reversals Santim",
+            "type": "integer"
+          },
+          "sales_santim": {
+            "title": "Sales Santim",
+            "type": "integer"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "shop_name": {
+            "title": "Shop Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sent",
+              "paid"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_santim": {
+            "title": "Total Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seller_id",
+          "shop_name",
+          "month",
+          "status",
+          "sales_santim",
+          "fees_santim",
+          "reversals_santim",
+          "credit_santim",
+          "total_santim",
+          "created_at",
+          "sent_at",
+          "due_at",
+          "reminded_at",
+          "paused_at",
+          "paid_at",
+          "paid_method",
+          "paid_reference",
+          "lines"
+        ],
+        "title": "BillOut",
+        "type": "object"
+      },
+      "BillPaidIn": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "enum": [
+              "telebirr",
+              "bank_transfer"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "BillPaidIn",
+        "type": "object"
+      },
+      "BillsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "bills"
+        ],
+        "title": "BillsOut",
+        "type": "object"
+      },
       "Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post": {
         "properties": {
           "file": {
@@ -3083,6 +3430,198 @@
           "individual_enabled"
         ],
         "title": "EligibilityOut",
+        "type": "object"
+      },
+      "FeeReversalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "refunded",
+              "returned"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "note"
+        ],
+        "title": "FeeReversalIn",
+        "type": "object"
+      },
+      "FeeReversalOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reversed_at": {
+            "format": "date-time",
+            "title": "Reversed At",
+            "type": "string"
+          },
+          "seller_order_id": {
+            "format": "uuid",
+            "title": "Seller Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_order_id",
+          "amount_santim",
+          "reversed_at",
+          "reason"
+        ],
+        "title": "FeeReversalOut",
+        "type": "object"
+      },
+      "FeeRuleIn": {
+        "additionalProperties": false,
+        "description": "Basis points (300 is 3%); the cap in santim per shop's part of an\norder, or null for none; the start with its time zone, or null for now.",
+        "properties": {
+          "cap_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Santim"
+          },
+          "rate_bps": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          }
+        },
+        "required": [
+          "rate_bps"
+        ],
+        "title": "FeeRuleIn",
+        "type": "object"
+      },
+      "FeeRuleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Santim"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_force": {
+            "title": "In Force",
+            "type": "boolean"
+          },
+          "payment_kind": {
+            "title": "Payment Kind",
+            "type": "string"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "upcoming": {
+            "title": "Upcoming",
+            "type": "boolean"
+          },
+          "valid_from": {
+            "format": "date-time",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "payment_kind",
+          "rate_bps",
+          "cap_santim",
+          "valid_from",
+          "valid_to",
+          "created_at",
+          "in_force",
+          "upcoming"
+        ],
+        "title": "FeeRuleOut",
+        "type": "object"
+      },
+      "FeeRulesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/FeeRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "FeeRulesOut",
         "type": "object"
       },
       "FunnelOut": {
@@ -9181,6 +9720,22 @@
             "title": "Events",
             "type": "array"
           },
+          "fee_cap_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Cap Santim"
+          },
+          "fee_rate_bps": {
+            "default": 0,
+            "title": "Fee Rate Bps",
+            "type": "integer"
+          },
           "fee_santim": {
             "anyOf": [
               {
@@ -9191,6 +9746,17 @@
               }
             ],
             "title": "Fee Santim"
+          },
+          "fee_status": {
+            "default": "estimate",
+            "enum": [
+              "estimate",
+              "charged",
+              "reversed",
+              "none"
+            ],
+            "title": "Fee Status",
+            "type": "string"
           },
           "handover_attempts_left": {
             "title": "Handover Attempts Left",
@@ -9714,6 +10280,58 @@
           "events"
         ],
         "title": "ShipmentOut",
+        "type": "object"
+      },
+      "ShopBillsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "orders_paused_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders Paused Since"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "bills",
+          "orders_paused_since"
+        ],
+        "title": "ShopBillsOut",
         "type": "object"
       },
       "SignInMethodsOut": {
@@ -11660,6 +12278,219 @@
         ]
       }
     },
+    "/api/v1/admin/bills": {
+      "get": {
+        "description": "The newest months first; a draft waits for staff to review and send it.",
+        "operationId": "bills_api_v1_admin_bills_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "sent",
+                    "paid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bills",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/{bill_id}": {
+      "get": {
+        "operationId": "bill_api_v1_admin_bills__bill_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bill",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/{bill_id}/paid": {
+      "post": {
+        "description": "The shop paid MarkX: recorded with the server's time, never from a\nscreenshot alone. A pause on the shop's new orders is lifted.",
+        "operationId": "bill_paid_api_v1_admin_bills__bill_id__paid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillPaidIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bill Paid",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/{bill_id}/send": {
+      "post": {
+        "description": "The shop sees the bill from now on, with its due day, and is told.",
+        "operationId": "send_bill_api_v1_admin_bills__bill_id__send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Bill",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
     "/api/v1/admin/catalog/attributes": {
       "get": {
         "operationId": "all_attributes_api_v1_admin_catalog_attributes_get",
@@ -13359,6 +14190,68 @@
         ]
       }
     },
+    "/api/v1/admin/fees/rules": {
+      "get": {
+        "description": "Every rule, newest first: the one in force now, and any still to come.",
+        "operationId": "fee_rules_api_v1_admin_fees_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fee Rules",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      },
+      "post": {
+        "description": "A new version of the marketplace-wide rule. It applies to orders placed\nfrom its start on; a rule is never changed, and never starts in the past.",
+        "operationId": "new_fee_rule_api_v1_admin_fees_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeRuleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Fee Rule",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
     "/api/v1/admin/offers/held": {
       "get": {
         "description": "Listings under a staff takedown, newest first, with the reason given.",
@@ -14513,6 +15406,60 @@
         "summary": "Zero Results",
         "tags": [
           "admin: search"
+        ]
+      }
+    },
+    "/api/v1/admin/seller-orders/{seller_order_id}/fee-reversal": {
+      "post": {
+        "description": "A completed sale the shop refunded or took back: its fee is taken back,\nin the ledger and on the shop's next bill.",
+        "operationId": "reverse_fee_api_v1_admin_seller_orders__seller_order_id__fee_reversal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeReversalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeReversalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reverse Fee",
+        "tags": [
+          "admin: fees and bills"
         ]
       }
     },
@@ -19428,6 +20375,103 @@
         "summary": "Read Seller",
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/bills": {
+      "get": {
+        "description": "The shop's bills once sent, newest first, with where to pay MarkX.",
+        "operationId": "my_bills_api_v1_seller__seller_id__bills_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopBillsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Bills",
+        "tags": [
+          "seller: bills"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/bills/{bill_id}": {
+      "get": {
+        "operationId": "my_bill_api_v1_seller__seller_id__bills__bill_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Bill",
+        "tags": [
+          "seller: bills"
         ]
       }
     },

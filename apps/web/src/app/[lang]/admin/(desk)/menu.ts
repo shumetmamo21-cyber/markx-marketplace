@@ -25,6 +25,9 @@ export function adminMenu(lang: string, capabilities: readonly string[], t: Pick
     ["tune_search", "search", a.navSearch],
     ["read_audit_log", "audit", a.navAudit],
     ["export_data", "exports", a.navExports],
+    // MarkX's fee and the shops' monthly bills (D-116).
+    ["approve_money", "bills", a.navBills],
+    ["change_fees", "fees", a.navFees],
     ["find_orders", "ops", a.navOps],
     // The super administrator changes any setting; operations the risk limits.
     ["change_delivery_and_risk", "delivery", a.navDelivery],

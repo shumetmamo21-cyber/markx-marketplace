@@ -11,6 +11,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: s
   const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
+  // MarkX's monthly fee bill (D-116) opens the bill itself.
+  if (typeof p.seller_id === "string" && typeof p.bill_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/bills/${p.bill_id}` };
   if (typeof p.order_id === "string") return { text, href: `/${lang}/orders/${p.order_id}` };
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };

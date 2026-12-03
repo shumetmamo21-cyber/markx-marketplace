@@ -178,6 +178,7 @@ async function checkColours(page, label) {
   const shopOrders = (await asShop('GET', `/api/v1/seller/${sellerId}/orders`)).body;
   // D-114: the shop's own listings, and one of them when the shop has any.
   const listings = (await asShop('GET', `/api/v1/seller/${sellerId}/listings`)).body;
+  const shopBills = (await asShop('GET', `/api/v1/seller/${sellerId}/bills`)).body.bills;
   const base = `/seller/${sellerId}`;
   await sweep(shop, 'shop', [
     '/seller', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
@@ -185,6 +186,8 @@ async function checkColours(page, label) {
     `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),
     `${base}/listings`, `${base}/listings/new`, ...(listings.length ? [`${base}/listings/${listings[0].product_id}`] : []),
+    // D-116: MarkX's monthly fee bills, and one when the shop has any.
+    `${base}/bills`, ...(shopBills.length ? [`${base}/bills/${shopBills[0].id}`] : []),
   ]);
   console.log(`3 shop pages checked in English and Amharic${shopOrders.length ? ', an order page included' : ''}`);
 
@@ -195,12 +198,15 @@ async function checkColours(page, label) {
   const sellers = (await asStaff('GET', '/api/v1/admin/sellers?limit=5')).body;
   const sellerRows = Array.isArray(sellers) ? sellers : (sellers?.items ?? []);
   const staffProducts = (await asStaff('GET', '/api/v1/admin/catalog/products?status=approved&limit=5&lang=en')).body;
+  const staffBills = (await asStaff('GET', '/api/v1/admin/bills')).body.bills;
   await sweep(staff, 'staff', [
     '/admin', '/admin/problems', '/admin/orders', '/admin/dispatch', '/admin/dashboard', '/admin/sellers',
     '/admin/invitations', '/admin/catalog', '/admin/products', '/admin/products?missing_photo=1', '/admin/products/new',
     '/admin/products/new?category=phones', '/admin/setup', '/admin/listings', '/admin/listings?product=xiaomi-redmi-13c',
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff',
+    // D-116: the shops' monthly bills and MarkX's fee.
+    '/admin/bills', '/admin/bills?status=draft', '/admin/fees', ...(staffBills.length ? [`/admin/bills/${staffBills[0].id}`] : []),
     ...(staffProducts.length ? [`/admin/products/${staffProducts[0].id}`] : []),
     ...(sellerRows.length ? [`/admin/sellers/${sellerRows[0].id}`] : []),
   ]);

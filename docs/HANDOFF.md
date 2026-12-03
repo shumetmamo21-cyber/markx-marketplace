@@ -42,7 +42,8 @@ the three problems of the first launch on markx-server (D-112), and Part
 A.0000000000000000000000000000 on 3 December 2026 by the session that carried out
 the founder's four-part request of that day, part 1 (D-113), and Part
 A.00000000000000000000000000000 the same day by the same session, part 2 (D-114),
-and Part A.000000000000000000000000000000 the same day by the same session, part 3 (D-115).
+and Part A.000000000000000000000000000000 the same day by the same session, part 3 (D-115),
+and Part A.0000000000000000000000000000000 the same day by the same session, part 4 (D-116).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -51,6 +52,87 @@ and Part A.000000000000000000000000000000 the same day by the same session, part
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.0000000000000000000000000000000 — MarkX's fee: 3% of every completed sale, capped per order, billed monthly (3 December 2026, D-116)
+
+Branch `claude/pensive-feynman-mpckin-part4`, from `main` at `41c16ac` (the
+merge of pull request #23) with the complete history. Part 4, the last of
+the founder's four-part request of 3 December 2026, merged on the same terms
+as parts 1 to 3. This part's pull request number, runs and merge commit are
+in the session's report. **One migration, `0028`: two new tables, new
+columns, checks and triggers, and one row, the founder's fee rule (added
+only if no marketplace-wide rule exists); no data changed or deleted.
+MarkX moves no customer's money. Nothing deployed: no server, account or
+paid resource.** Details: `docs/DECISIONS.md`, D-116.
+
+**Pull request #23 (D-115), finished:** its last commit `e7a8303` passed CI
+#210 and Browser journeys #86; it was merged as `41c16ac`; `main` passed CI
+#211 and Browser journeys #87.
+
+**For the founder, in plain words:**
+
+1. **MarkX's fee is 3% of every completed sale**, in every category, digital
+   items included, and never more than ETB 1,500 for one shop's part of an
+   order (the ETB 1,500 is a draft for you to confirm). It is worked out on
+   the items, never on the delivery fee, and charged only when the sale
+   completes. Orders placed before this change keep 0%.
+2. **Before a shop accepts an order**, its order page says, in birr, what
+   MarkX's fee will be if the sale completes, and what the shop receives.
+3. **A sale that does not stand costs nothing:** a declined, unanswered or
+   cancelled order is never charged. If a completed sale is later refunded
+   or returned (outside MarkX, which never holds the money), finance staff
+   take the fee back with a reason and a note, and it comes off the next
+   bill.
+4. **Once a month**, after the month ends, MarkX prepares one draft bill per
+   shop that has something to bill: each completed sale and its fee, any
+   fee taken back, and the total. Staff check a draft and send it; the
+   shop's owner and finance then see it on the shop's new Bills page and
+   are told in the app, and on Telegram when they linked it. A shop pays
+   MarkX by telebirr or bank transfer to MarkX's own details, which you
+   type once under Settings (`billing.markx_payment_details`; until you do,
+   the bill says that MarkX staff will tell the shop how to pay). Staff
+   record the payment.
+5. **An unpaid bill** gets a reminder on its due day (14 days after it was
+   sent); 7 days later, still unpaid, the shop's new orders pause: buyers no
+   longer see its items, and orders already placed carry on. Recording the
+   payment lifts the pause at once. Both numbers are in Settings.
+6. **Staff can change the fee later** ("MarkX fee" in the staff menu): a
+   new version with its rate and cap, from now or a later day, never in the
+   past. A version is never edited or deleted, so a past order or bill
+   never changes.
+7. **D-088's list of what must exist before any fee:** items 1 to 5 are
+   covered; item 6 is covered in part (a bill is the shop's statement of
+   its fees; full statements, payouts and settlement come with Protected
+   checkout, and are not needed while MarkX moves no money); item 7, the
+   rate, is your 3%, with the cap a draft (D-116, section 7).
+
+**What needs you:** the eight draft values P-116-1 to P-116-8 (the ETB
+1,500 cap; the limits on a new version; bills by calendar month in Addis
+Ababa time; 14 days to pay, the reminder and the pause 7 days later; what
+the pause does; telebirr or bank transfer, and the length of MarkX's
+details and of a payment's reference; who may take a fee back; no
+exemption for founding sellers): `docs/DECISIONS.md`, D-116 section 8.
+**F-34:** whether founding sellers pay the fee in their first six months;
+blueprint K.2 says they should not, and today they do. **MarkX's payment
+details** (your telebirr number or bank account) go in Settings before the
+first bill is sent. Whether a bill must be a VAT or other tax invoice, with
+a TIN or a receipt number, is UNKNOWN until an accountant or lawyer reads
+it.
+
+**For the next engineer:** read D-116. The fee rule is a `commission_rules`
+row (append-only since migration 0028). `markx/billing/service.py` holds
+the staff's new version (`create_rule`), the reversal (`reverse_fee`), the
+monthly bills (`prepare_monthly_bills`, `prepare_bill`), sending
+(`send_bill`), paying (`mark_paid`) and the overdue job
+(`remind_and_pause`); the worker runs `billing.prepare_monthly` and
+`billing.remind_and_pause` hourly. A bill is a draft until staff send it,
+and its amounts never change (triggers): a correction is a reversal that
+the next bill credits. A paused shop has `sellers.bill_paused_at`; every
+buyer-facing query of offers and listings, the cart and checkout check it.
+The daily reconciliation also checks reversals and paid bills against the
+ledger.
 
 ---
 
@@ -1860,11 +1942,9 @@ that changes `apps/` or `infra/` (D-084; the `[journeys]` commit tag of
 D-081 is no longer needed); that job raises the limit on its throwaway
 database.
 
-**5. Task.** Next task: whatever is left of the founder's four-part
-request of 3 December 2026 (its words are in `docs/DEVELOPMENT_STATUS.md`,
-"Next task"; part 1 is D-113, part 2 is D-114, part 3 is D-115), in order; once all four
-parts are merged,
-waiting for the founder's choice. The open work is
+**5. Task.** Next task: waiting for the founder's choice. The founder's
+four-part request of 3 December 2026 is done (part 1 is D-113, part 2 is
+D-114, part 3 is D-115, part 4 is D-116). The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

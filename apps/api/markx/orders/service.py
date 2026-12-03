@@ -253,6 +253,7 @@ def set_cart_item(
             Offer.id == offer_id,
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),  # D-116: new orders paused
             Seller.verification_level >= _min_level(db),
             ProductVariant.is_active,
             visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
@@ -496,6 +497,10 @@ def line_problem(line: Line, min_level: int) -> str | None:
     if line.offer.status != OfferStatus.ACTIVE:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
+        return "seller_not_available"
+    if line.seller.bill_paused_at is not None:
+        # New orders paused while a monthly bill is overdue (D-116,
+        # PROVISIONAL P-116-5).
         return "seller_not_available"
     if not line.shown or not line.variant.is_active:
         return "product_not_available"

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Countdown } from "@/components/Countdown";
 import { serverApi } from "@/lib/api/server";
 import type { components, operations } from "@/lib/api/schema";
+import { feeLine } from "@/lib/bills";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { apiErrorText, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
@@ -71,7 +72,9 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                 {order.items.map((item) => `${item.quantity} × ${item.title}`).join(", ")}
               </p>
               <p className="flex flex-wrap gap-x-4 text-sm text-slate">
-                <span className="price text-ink">{fill(s.payout, { amount: formatPrice(order.total_santim - order.estimated_fee_santim, lang) })}</span>
+                {/* What the shop keeps after MarkX's fee (D-116); a sale that did not complete costs nothing. */}
+                <span className="price text-ink">{fill(s.payout, { amount: formatPrice(order.total_santim - (["estimate", "charged"].includes(feeLine(order).kind) ? feeLine(order).amount : 0), lang) })}</span>
+                {order.status === "placed" && feeLine(order).kind === "estimate" ? <span>{fill(s.fee, { amount: formatPrice(feeLine(order).amount, lang) })}</span> : null}
                 {order.delivery_method === "digital" ? (
                   // A digital order (D-115) has no area: nothing is carried.
                   <span>{t.digital.badge}</span>

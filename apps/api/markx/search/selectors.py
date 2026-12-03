@@ -186,6 +186,7 @@ def _delivered(db: Session, zone_id: uuid.UUID, max_hours: int | None) -> Any:
         .where(
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),  # D-116: new orders paused
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
             ProductVariant.is_active,
             # In stock, or made to order (D-114).

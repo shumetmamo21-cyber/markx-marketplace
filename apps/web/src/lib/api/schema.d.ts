@@ -25,6 +25,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bills
+         * @description The newest months first; a draft waits for staff to review and send it.
+         */
+        get: operations["bills_api_v1_admin_bills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bills/{bill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill */
+        get: operations["bill_api_v1_admin_bills__bill_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bills/{bill_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bill Paid
+         * @description The shop paid MarkX: recorded with the server's time, never from a
+         *     screenshot alone. A pause on the shop's new orders is lifted.
+         */
+        post: operations["bill_paid_api_v1_admin_bills__bill_id__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bills/{bill_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Bill
+         * @description The shop sees the bill from now on, with its due day, and is told.
+         */
+        post: operations["send_bill_api_v1_admin_bills__bill_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/catalog/attributes": {
         parameters: {
             query?: never;
@@ -534,6 +612,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/fees/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fee Rules
+         * @description Every rule, newest first: the one in force now, and any still to come.
+         */
+        get: operations["fee_rules_api_v1_admin_fees_rules_get"];
+        put?: never;
+        /**
+         * New Fee Rule
+         * @description A new version of the marketplace-wide rule. It applies to orders placed
+         *     from its start on; a rule is never changed, and never starts in the past.
+         */
+        post: operations["new_fee_rule_api_v1_admin_fees_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/offers/held": {
         parameters: {
             query?: never;
@@ -899,6 +1002,27 @@ export interface paths {
         get: operations["zero_results_api_v1_admin_search_zero_results_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/seller-orders/{seller_order_id}/fee-reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse Fee
+         * @description A completed sale the shop refunded or took back: its fee is taken back,
+         *     in the ledger and on the shop's next bill.
+         */
+        post: operations["reverse_fee_api_v1_admin_seller_orders__seller_order_id__fee_reversal_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2605,6 +2729,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Bills
+         * @description The shop's bills once sent, newest first, with where to pay MarkX.
+         */
+        get: operations["my_bills_api_v1_seller__seller_id__bills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/bills/{bill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Bill */
+        get: operations["my_bill_api_v1_seller__seller_id__bills__bill_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/close": {
         parameters: {
             query?: never;
@@ -3922,6 +4083,116 @@ export interface components {
             /** Target Type */
             target_type: string;
         };
+        /** BillDetailOut */
+        BillDetailOut: {
+            bill: components["schemas"]["BillOut"];
+            /** Due Days */
+            due_days: number;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
+        };
+        /** BillLineOut */
+        BillLineOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /** From Month */
+            from_month: string | null;
+            /**
+             * Happened At
+             * Format: date-time
+             */
+            happened_at: string;
+            /** Item Value Santim */
+            item_value_santim: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fee" | "reversal" | "credit";
+            /** Order Code */
+            order_code: string | null;
+            /** Seller Order Id */
+            seller_order_id: string | null;
+        };
+        /** BillOut */
+        BillOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Credit Santim */
+            credit_santim: number;
+            /** Due At */
+            due_at: string | null;
+            /** Fees Santim */
+            fees_santim: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["BillLineOut"][];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Paid Method */
+            paid_method: string | null;
+            /** Paid Reference */
+            paid_reference: string | null;
+            /** Paused At */
+            paused_at: string | null;
+            /** Reminded At */
+            reminded_at: string | null;
+            /** Reversals Santim */
+            reversals_santim: number;
+            /** Sales Santim */
+            sales_santim: number;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Shop Name */
+            shop_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "paid";
+            /** Total Santim */
+            total_santim: number;
+        };
+        /** BillPaidIn */
+        BillPaidIn: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "telebirr" | "bank_transfer";
+            /** Reference */
+            reference?: string | null;
+        };
+        /** BillsOut */
+        BillsOut: {
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Due Days */
+            due_days: number;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
+        };
         /** Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post */
         Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post: {
             /** File */
@@ -4632,6 +4903,83 @@ export interface components {
             invited: boolean;
             /** May Apply */
             may_apply: boolean;
+        };
+        /** FeeReversalIn */
+        FeeReversalIn: {
+            /** Note */
+            note: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "refunded" | "returned";
+        };
+        /** FeeReversalOut */
+        FeeReversalOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Reversed At
+             * Format: date-time
+             */
+            reversed_at: string;
+            /**
+             * Seller Order Id
+             * Format: uuid
+             */
+            seller_order_id: string;
+        };
+        /**
+         * FeeRuleIn
+         * @description Basis points (300 is 3%); the cap in santim per shop's part of an
+         *     order, or null for none; the start with its time zone, or null for now.
+         */
+        FeeRuleIn: {
+            /** Cap Santim */
+            cap_santim?: number | null;
+            /** Rate Bps */
+            rate_bps: number;
+            /** Valid From */
+            valid_from?: string | null;
+        };
+        /** FeeRuleOut */
+        FeeRuleOut: {
+            /** Cap Santim */
+            cap_santim: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** In Force */
+            in_force: boolean;
+            /** Payment Kind */
+            payment_kind: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /** Scope */
+            scope: string;
+            /** Upcoming */
+            upcoming: boolean;
+            /**
+             * Valid From
+             * Format: date-time
+             */
+            valid_from: string;
+            /** Valid To */
+            valid_to: string | null;
+        };
+        /** FeeRulesOut */
+        FeeRulesOut: {
+            /** Rules */
+            rules: components["schemas"]["FeeRuleOut"][];
         };
         /** FunnelOut */
         FunnelOut: {
@@ -6939,8 +7287,21 @@ export interface components {
             estimated_fee_santim: number;
             /** Events */
             events: components["schemas"]["StatusEventOut"][];
+            /** Fee Cap Santim */
+            fee_cap_santim?: number | null;
+            /**
+             * Fee Rate Bps
+             * @default 0
+             */
+            fee_rate_bps: number;
             /** Fee Santim */
             fee_santim: number | null;
+            /**
+             * Fee Status
+             * @default estimate
+             * @enum {string}
+             */
+            fee_status: "estimate" | "charged" | "reversed" | "none";
             /** Handover Attempts Left */
             handover_attempts_left: number;
             /**
@@ -7095,6 +7456,19 @@ export interface components {
             rider_phone: string | null;
             /** Status */
             status: string;
+        };
+        /** ShopBillsOut */
+        ShopBillsOut: {
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Due Days */
+            due_days: number;
+            /** Orders Paused Since */
+            orders_paused_since: string | null;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
         };
         /**
          * SignInMethodsOut
@@ -7768,6 +8142,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bills_api_v1_admin_bills_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "sent" | "paid") | null;
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bill_api_v1_admin_bills__bill_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bill_paid_api_v1_admin_bills__bill_id__paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillPaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_bill_api_v1_admin_bills__bill_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -8895,6 +9398,59 @@ export interface operations {
             };
         };
     };
+    fee_rules_api_v1_admin_fees_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeRulesOut"];
+                };
+            };
+        };
+    };
+    new_fee_rule_api_v1_admin_fees_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeeRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_held_offers_api_v1_admin_offers_held_get: {
         parameters: {
             query?: {
@@ -9531,6 +10087,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZeroResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reverse_fee_api_v1_admin_seller_orders__seller_order_id__fee_reversal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeeReversalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeReversalOut"];
                 };
             };
             /** @description Validation Error */
@@ -12564,6 +13155,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_bills_api_v1_seller__seller_id__bills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopBillsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_bill_api_v1_seller__seller_id__bills__bill_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
                 };
             };
             /** @description Validation Error */

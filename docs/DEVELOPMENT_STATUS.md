@@ -1,12 +1,12 @@
 # Development status
 
 **Last updated:** 3 December 2026, by the session carrying out the
-**founder's four-part request of 3 December 2026**, part 3 (D-115), on
-branch `claude/pensive-feynman-mpckin-part3`, from `main` at `f7445b8` (the
-merge of pull request #22, D-114) with the complete history. This part's own
-pull request is recorded with its runs and merge commit in the next part's
-entry (D-116) and in the session's report. **Main's recent merge commits:**
-`f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
+**founder's four-part request of 3 December 2026**, part 4 (D-116), on
+branch `claude/pensive-feynman-mpckin-part4`, from `main` at `41c16ac` (the
+merge of pull request #23, D-115) with the complete history. This part's own
+pull request is recorded with its runs and merge commit in the session's
+report. **Main's recent merge commits:** `41c16ac`, pull request #23
+(D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
 `eeef545`, pull request #20 (D-112);
 `a6c8e07`, pull request #19 (D-111);
 `9ce3c8d`, pull
@@ -22,10 +22,35 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## MarkX's fee: 3% of every completed sale, capped per order, billed monthly (3 December 2026, D-116)
+
+**Part 4, the last, of the founder's four-part request of 3 December 2026**
+(parts 1 to 3 are D-113 to D-115, below), **the founder's decision, which
+replaces D-088's zero fees.** **One migration, `0028`: two new tables, new
+columns, checks and triggers, and one row, the founder's fee rule (only if
+no marketplace-wide rule exists); no data changed or deleted. MarkX moves no
+customer's money. Nothing deployed; no server, account or paid resource.**
+Details, D-088's list item by item and eight PROVISIONAL values (P-116-1 to
+P-116-8): `docs/DECISIONS.md`, D-116; one question for the founder, F-34.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The founder's rule: 3% of every completed sale, every category, digital included, with a maximum per order (PROVISIONAL), using the existing rules and cap; staff change the rate and cap later through a versioned rule that never changes past bills | Migration `0028` adds the marketplace-wide rule for direct orders: 3%, at most ETB 1,500 per shop's part of an order (P-116-1), copied onto each line when the order is placed and applied with D-099's cap. Staff with "change fees" make a new version on "MarkX fee" (`/admin/fees`): 0% to 20%, a cap of up to ETB 1,000,000 or none, from now or later, never in the past. A rule is never changed or deleted (a trigger, and the application's role has no right to) | `test_d116_fees_and_bills.py`: the rule on a phone's line and a digital item's, added once; a new version of 4% while orders placed before keep 3%, never backdated, never by support; the database refusing to change or delete a rule |
+| 2. Before a shop accepts an order, it sees the fee in birr; cancelled, declined, refunded or returned orders cost nothing, and a fee already counted for them is reversed | Above Accept, in English and Amharic: the fee if the sale completes, its rate, the cap and what the shop receives; the orders list shows it on orders waiting for an answer. A part that never completes is never charged; a completed sale refunded or returned later has its fee taken back by staff with "approve money" (the orders desk), in the ledger and off the next bill | The tests: ETB 555 on an ETB 18,500 phone and the ETB 1,500 cap on three ETB 21,000 phones, exactly what completion charges; a declined and a cancelled part cost nothing; a reversal once, by finance and never by support, leaving the shop owing nothing; the web's fee line (`bills.test.ts`) |
+| 3. One bill per shop each month, from its completed sales, fees and total; drafts that staff review and send; the shop sees its bills and pays by telebirr or bank transfer to MarkX's details from a setting that stays empty until the founder fills it; staff mark a bill paid | The worker's `billing.prepare_monthly` makes one draft per shop and Addis Ababa month: each completed sale's fee, fees taken back, a credit carried from an earlier bill, and the total. Staff (Bills, "approve money") send it, due 14 days later, and record a payment by telebirr or bank transfer. The shop's owner and finance see sent and paid bills on its Bills page, with MarkX's details from `billing.markx_payment_details`, empty until the founder fills it in | The tests: a bill from completed sales only, once per shop and month, a draft hidden from the shop, a late sale on the next bill; paying a bill (not before it is sent, once, the ledger agreeing); a bill never changes; a credit on the next bill; the daily reconciliation |
+| 4. An unpaid bill gets a reminder, then a pause on new orders after a set time (PROVISIONAL), lifted when paid | `billing.remind_and_pause`: one reminder on the due day; 7 days later the shop's offers and listings leave buyers' pages and search, and carts and checkout refuse them; orders already placed continue; recording the payment lifts the pause (P-116-4, P-116-5; both days in Settings) | The tests: the reminder; the pause (offers hidden, the cart refuses, checkout says the seller is not available); lifted when paid |
+| 5. Check every item D-088 lists as needed before any fee, and say which ones this covers | Items 1 to 5 covered (item 1 already by D-099); item 6 in part (a bill is the shop's statement of its fees; full statements, payouts and settlement come with Protected checkout); item 7: the founder's 3%, the cap PROVISIONAL | `docs/DECISIONS.md`, D-116 section 7 |
+| Tests for the fee shown before accepting, a reversal, a monthly bill built from completed sales only, and paying a bill | `tests/api/test_d116_fees_and_bills.py`, 10 tests, each failing on the old code; `src/lib/bills.test.ts`, 6; the new pages in `every-page-a11y`, the new menu items in `admin-queues` | "Tests executed" below |
+
+**Pull request #23's final runs** (D-115, from GitHub): on its last commit
+`e7a8303`, CI #210 and Browser journeys #86 passed; merged as `41c16ac`, a
+normal merge pinned to that commit, the branch kept; `main` passed CI #211
+and Browser journeys #87.
+
 ## Digital items: a file MarkX keeps, a licence key or the shop's own link (3 December 2026, D-115)
 
 **Part 3 of the founder's four-part request of 3 December 2026** (parts 1
-and 2 are D-113 and D-114, below; part 4 follows: see "Next task"). **One
+and 2 are D-113 and D-114, below; part 4 is D-116, above). **One
 migration, `0027`: a new table, new columns and checks, and five categories
 added only where missing; no data changed or deleted. Nothing deployed; no
 server, account or paid resource.** Details and eleven PROVISIONAL values
@@ -46,7 +71,7 @@ and Browser journeys #84.
 ## Shops sell anything legal: their own listings, made to order, a category tree and the things never sold (3 December 2026, D-114)
 
 **Part 2 of the founder's four-part request of 3 December 2026** (part 1 is
-D-113, below; part 3 is D-115, above; part 4 follows: see "Next task"). **One migration,
+D-113, below; parts 3 and 4 are D-115 and D-116, above). **One migration,
 `0026`: new columns, checks and one index, and starting categories and
 banned words added only where missing; no data changed or deleted. Nothing
 deployed; no server, account or paid resource.** Details and seven
@@ -74,8 +99,8 @@ normal merge pinned to its last commit, the branch kept) only when every
 check on that commit passes, the browser journeys and the production
 rehearsal included: the founder's written approval, given in the request.
 **Part 1 is this one.** Parts 2 to 4 (sellers' own listings for anything
-legal; digital products; a 3% commission billed monthly) follow: see "Next
-task". **One migration, `0025`: a check; no data changed or deleted.
+legal; digital products; a 3% commission billed monthly) are D-114 to
+D-116, above. **One migration, `0025`: a check; no data changed or deleted.
 Nothing deployed; no server, account or paid resource.** Details and six
 PROVISIONAL values (P-113-1 to P-113-6): `docs/DECISIONS.md`, D-113.
 
@@ -795,7 +820,7 @@ needs a code change, none is fixed):
 
 | | Defect | Where it is shown |
 | --- | --- | --- |
-| a | Commission is zero; the per-order cap is stored but never applied (**cap fixed by D-099**: copied onto each line and applied to every fee calculation; commission stays at zero, D-088) | [state report §5 a](reports/2026-11-19-markx-readonly-audit-report.md#5-earlier-findings) |
+| a | Commission is zero; the per-order cap is stored but never applied (**cap fixed by D-099**: copied onto each line and applied to every fee calculation; D-088's zero commission was replaced on 3 December 2026 by the founder's 3%, capped and billed monthly, D-116) | [state report §5 a](reports/2026-11-19-markx-readonly-audit-report.md#5-earlier-findings) |
 | b | The "not your own store" check exists only in seller verification: staff who belong to a store can still decide its disputes, reviews, reports and takedowns (**fixed by D-098**, H1: one shared check in every such staff action) | [state report §5 b](reports/2026-11-19-markx-readonly-audit-report.md#5-earlier-findings) |
 | c | Orders out for delivery or with a failed delivery never expire (**fixed by D-099**, M6: past a time limit they go to staff and free the buyer's open-order place; their stock stays held until the shop settles them) | [state report §5 c](reports/2026-11-19-markx-readonly-audit-report.md#5-earlier-findings) |
 | d | A buyer can keep a competitor's stock held by ordering and cancelling (limited, not removed; **limited further by D-099**, H2: per-buyer limits on unanswered holds per offer and per shop, and a cool-down after three cancellations in a day; many accounts with many phone numbers are still possible) | [state report §5 d](reports/2026-11-19-markx-readonly-audit-report.md#5-earlier-findings) |
@@ -1964,7 +1989,6 @@ Be careful with these. They were written and never exercised.
   (F-01). R2's acceptance of the exact requests MarkX sends (Content-MD5, no
   newer checksums, no encryption header) is taken from its S3 compatibility,
   not tested.
-- `commission_rules`: read by checkout, never written by any route.
 
 ## What does not exist
 
@@ -2175,9 +2199,13 @@ Be careful with these. They were written and never exercised.
   Release 2 requirement (D-087).
 - **Fixed (D-099): the commission cap is applied.** It was stored but never
   applied (D-086, D-088 item 1). Each line now copies the rule and its cap,
-  and every fee calculation applies it. D-088's other items before any
-  commission (a staff tool for rules, fee reversal, invoicing, statements,
-  payouts) are still not built; fees stay at zero.
+  and every fee calculation applies it. D-116 (3 December 2026) built
+  D-088's items 2 to 5: a staff tool for rule versions, the fee shown
+  before the shop accepts, fee reversal, and monthly bills with payment,
+  reminder and pause. The founder's 3% applies to orders placed from
+  migration 0028 on, with the cap PROVISIONAL (item 7). Full statements
+  from the ledger, payouts and settlement still wait for Protected
+  checkout (item 6).
 - **Weekly reports stored before D-086** count every cancellation as the
   buyer's; reports from now on split them.
 
@@ -2327,6 +2355,74 @@ Be careful with these. They were written and never exercised.
   D-083). Before that they were never deleted.
 
 ## Tests executed
+
+**MarkX's fee: 3% of every completed sale, capped per order, billed
+monthly** (D-116, part 4 of the founder's request of 3 December 2026), on 3
+December 2026, branch `claude/pensive-feynman-mpckin-part4` from `main` at
+`41c16ac` (complete history). PostgreSQL 17.12 and MinIO in containers,
+with `MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1` and
+PostgreSQL 17.12's tools, as in CI; a second PostgreSQL for the journeys
+and for the runs made beside the whole suite. Docker was started by hand on
+this machine, again after the session's machine was restarted. The
+journeys ran against the production build of the web app and the API with
+demo data, as in CI's workflow, with the same local stand-in for its
+Compose stack as in D-113. **Nothing reached Telegram, Google or any
+server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch, its final code)
+                                                          ->  2455 passed in 32 min 15 s
+                                                              (main's 2443, the 10 new tests, and 2 new cases of
+                                                              test_seller_isolation's check that every route of a shop
+                                                              refuses a non-member, one per new route; 2455 collected,
+                                                              none removed)
+  tests/api/test_d116_fees_and_bills.py                   ->  10 passed
+  tests/worker/test_worker.py                             ->  25 passed
+the new and changed API tests on the old code (41c16ac, with the new test file and the changed
+worker test copied in)                                    ->  test_d116_fees_and_bills.py cannot load (no module
+                                                              markx.billing): its 10 tests fail; test_worker.py: the
+                                                              changed test fails (the two new jobs are missing), the
+                                                              other 24 pass, unchanged
+ruff check / ruff format --check / mypy markx             ->  passed / 312 files already formatted / no issues in 172 files
+alembic upgrade head (an empty database) / alembic check  ->  0027 -> 0028, then the founder's rule (default, direct,
+                                                              300 basis points, cap 150,000 santim) and 30 categories
+                                                              / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run lint / typecheck / vitest / build       ->  passed / passed / 286 passed in 33 files (main: 279 in 32) / built
+the new and changed web tests on the old code (41c16ac)   ->  bills.test.ts cannot load (bills.ts does not exist);
+                                                              notifications.test.ts: 2 tests fail; the admin and the
+                                                              seller menu.test.ts: 2 tests fail each; the other 274
+                                                              pass
+every journey in journeys.yml's order, on a fresh demo database (seed_demo with its photos)
+                                                          ->  page weight: every page within budget (home 188.8 KB in
+                                                              23 requests, search 193.4 KB, product 202.5 KB with
+                                                              157.1 KB of script, product in English 197.7 KB,
+                                                              sign-in 194.1 KB); seller-dashboard, buyer-journey,
+                                                              staff-journey, admin-queues (the two new items in its
+                                                              exact menu), shop-screens, setup-and-account,
+                                                              network-recovery, sign-in cooldown, telegram off,
+                                                              telegram on, telegram sign-in, release1-d107,
+                                                              guest-checkout, own-listing and digital-download: all
+                                                              passed, no console error; every-page-a11y, now with the
+                                                              new pages: "144 pages: no accessibility violation, no
+                                                              old yellow, every filled button in the founder's colours
+                                                              (548 green)". The same local setting as in D-114 and
+                                                              D-115: auth.staff_failures_before_lock raised to 50 on
+                                                              this machine's journey database only; CI keeps 5
+the bills' pages with bills in them, LOCAL ONLY: on this machine's journey database after the journeys,
+one sent and one draft bill made through the billing service from the journeys' completed sales
+                                                          ->  the journeys' completed sales gave two shops fees of
+                                                              ETB 1,074 and ETB 738 at 3%; the first bill sent, the
+                                                              second a draft; every-page-a11y again: "148 pages: no
+                                                              accessibility violation, no old yellow, every filled
+                                                              button in the founder's colours (550 green)", among them
+                                                              the shop's bills and its sent bill, and the staff's
+                                                              bills, drafts and draft bill, in English and Amharic
+the four new Telegram texts, rendered with a bill's own parameters (its shop, bill and month)
+                                                          ->  each in English and Amharic, with no amount, month or
+                                                              identifier in the words (a text fills in only its own
+                                                              placeholders, D-102)
+```
 
 **Digital items: a file MarkX keeps, a licence key or the shop's own link**
 (D-115, part 3 of the founder's request of 3 December 2026), on 3 December
@@ -4160,28 +4256,14 @@ These are written reminders; nothing in the code fires them.
 
 ## Next task
 
-**Next task: part 4 of the founder's request of 3 December 2026** (part 1
-is D-113, part 2 is D-114, part 3 is D-115). The founder's words for it, as
-given, so that a later session can carry on exactly:
-
-> HOW TO WORK
-> - Do the parts in order. Each part is one branch and one pull request, started from the latest main.
-> - In every part: do not weaken or remove any test or check; new tests must fail on the old code and pass on the new; every new message in English and Amharic; business choices use safe defaults marked PROVISIONAL; update docs/DEVELOPMENT_STATUS.md, docs/DECISIONS.md (the next D- number) and docs/HANDOFF.md.
-> - Merge a part only if every check on its latest commit passes, including the browser journeys and the production rehearsal, and the pull request has not changed since: merge approved, with a normal merge (not a squash), pinned to that commit, keeping the branch. Confirm that main passes its checks, then start the next part from the new main.
-> - If a part's checks fail and you cannot fix them, do not merge it. Stop and report what is done.
->
-> PART 4 — 3% COMMISSION, BILLED MONTHLY (founder decision; this replaces zero fees for the first year in D-088)
-> 1. Create the founder's fee rule: 3% of every completed sale, in every category, digital included, with a maximum fee per order (PROVISIONAL), using the existing fee rules and cap. Staff can change the rate and the cap later through a versioned rule that never changes past bills.
-> 2. Before a shop accepts an order, it sees the fee in birr. Cancelled, declined, refunded or returned orders cost nothing, and any fee already counted for them is reversed.
-> 3. At the end of each month, MarkX prepares one bill per shop: its completed sales, the fees and the total. Bills start as drafts; staff review and send them. The shop sees its bills, and pays by Telebirr or bank transfer to MarkX's details, shown from a setting that stays empty until the founder fills it. Staff mark a bill paid.
-> 4. An unpaid bill gets a reminder, then a pause on new orders after a set time (PROVISIONAL), lifted when it is paid.
-> 5. Check every item D-088 lists as needed before any fee, and say which ones this covers.
-> Add tests for: the fee shown before accepting, a reversal, a monthly bill built from completed sales only, and paying a bill.
-
-The request also said: "No money, no accounts, no real server. Never
-guess: write UNKNOWN if unsure. Report in plain English, and also as one
-Markdown file to download." When all four parts are done, the next task is
-again: waiting for the founder's choice.
+**Next task: waiting for the founder's choice.** The founder's four-part
+request of 3 December 2026 is done: parts 1 to 3 (D-113 to D-115) are
+merged, and part 4 (D-116) is this branch, merged on the same terms once
+every check on its last commit passes. The session's report gives each
+part's pull request, runs and merge commit. Before going live the founder
+confirms or changes the PROVISIONAL values of D-113 to D-116 (P-113-1 to
+P-116-8), answers F-34, and types MarkX's payment details into Settings
+before the first bill is sent.
 
 **Ready to launch (D-111), by the founder's architect, not by an AI
 session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the
@@ -4283,11 +4365,12 @@ The earlier sessions' notes: two sessions may work in parallel, one owning
    provider's `SmsWireFormat` from its documentation, its tests, the four
    `MARKX_SMS_*` values on the server, and one real message to the founder's
    phone with permission. Never send an SMS without that permission.
-0a. **F-09 and F-10 are decided** (D-087, D-088). Do not build a refund
-   process or enable any fee until the founder asks. **Before any commission
-   is enabled:** the seven items in D-088, the cap first. **With Protected
-   checkout:** staff record and verify a refund before an order whose
-   payment was captured can close without delivery (D-087).
+0a. **F-09 and F-10 are decided** (D-087, D-088), and on 3 December 2026
+   the founder replaced D-088's zero fees with 3% of every completed sale
+   (D-116). Do not build a refund process until the founder asks. **With
+   Protected checkout:** staff record and verify a refund before an order
+   whose payment was captured can close without delivery (D-087), and
+   D-088 item 6 (full statements, payouts and settlement) is built.
 1. When the founder confirms or changes an F- item (D-083): record it as a
    `D-` entry, change the code if the answer differs, and remove its
    `PROVISIONAL` marker and its line in `test_provisional_decisions.py`.

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from markx.billing import service as billing
 from markx.core.db import session_scope
 from markx.offers import service as offers
 from markx.ops import retention
@@ -96,6 +97,12 @@ JOBS: tuple[Job, ...] = (
     Job("sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports),
     # The safety net behind the queued rating recounts (D-066).
     Job("reviews.recount_all", timedelta(days=1), lambda db, now: reviews.recount_all(db)),
+    # MarkX's monthly bill to each shop (D-116): hourly, so the drafts are
+    # ready within the hour after a month ends (Addis Ababa time); each shop's
+    # bill for a month is made once. Then the reminder on a bill's due day and
+    # the pause on new orders when it stays unpaid.
+    Job("billing.prepare_monthly", timedelta(hours=1), billing.prepare_monthly_bills),
+    Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause),
     # Deleting old search logs and rate-limit counters (H.2). PROVISIONAL
     # periods (F-08, D-083): the founder must confirm them before going live.
     Job("retention.prune", timedelta(days=1), retention.prune),

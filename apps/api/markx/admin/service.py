@@ -392,6 +392,7 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         .where(
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),
             Seller.verification_level >= min_level,
             visibility.shown_to_buyers(),  # D-113: what a buyer can see
         )

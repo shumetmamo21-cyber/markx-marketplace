@@ -231,13 +231,18 @@ def seller_dashboard(db: Session, seller_id: uuid.UUID) -> dict[str, int]:
 
 def _live_offers() -> Any:
     """Offers a buyer may see: active, from a trading seller verified to the
-    level the launch policy requires (blueprint D.1, D.3)."""
+    level the launch policy requires (blueprint D.1, D.3), whose new orders
+    are not paused for an unpaid bill (D-116, PROVISIONAL P-116-5)."""
     return (
         select(Offer, Inventory, Seller, Store)
         .join(Inventory, Inventory.offer_id == Offer.id)
         .join(Seller, Seller.id == Offer.seller_id)
         .join(Store, Store.seller_id == Seller.id)
-        .where(Offer.status == OfferStatus.ACTIVE, Seller.status == SellerStatus.ACTIVE)
+        .where(
+            Offer.status == OfferStatus.ACTIVE,
+            Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),
+        )
     )
 
 
@@ -662,6 +667,7 @@ def _listing_rows(
             "shown_to_buyers": product.id in shown
             and offer.status == OfferStatus.ACTIVE
             and seller.status == SellerStatus.ACTIVE
+            and seller.bill_paused_at is None
             and seller.verification_level >= min_level
             and (unstocked or available > 0),
             "created_at": product.created_at,

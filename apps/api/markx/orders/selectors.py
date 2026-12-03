@@ -37,7 +37,7 @@ from markx.orders.models import (
 )
 from markx.orders.status import AWAITING_HANDOVER, contact_visible, derive_order_status
 from markx.payments.fees import seller_order_fee
-from markx.payments.models import PaymentIntent
+from markx.payments.models import FeeCharge, PaymentIntent
 from markx.sellers.models import Seller, Store
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage
 
@@ -245,6 +245,41 @@ def _events(
                 }
             )
     return by_order
+
+
+def _reversed_fees(db: Session, seller_order_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """The completed parts whose fee staff took back (D-116)."""
+    if not seller_order_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(FeeCharge.seller_order_id).where(
+                FeeCharge.seller_order_id.in_(seller_order_ids), FeeCharge.reversed_at.is_not(None)
+            )
+        )
+    )
+
+
+# Parts that ended without the sale standing cost the shop nothing (D-116).
+_NO_FEE = frozenset(
+    {
+        SellerOrderStatus.DECLINED,
+        SellerOrderStatus.EXPIRED,
+        SellerOrderStatus.CANCELLED,
+        SellerOrderStatus.RETURNED,
+        SellerOrderStatus.REFUNDED,
+    }
+)
+
+
+def _fee_status(seller_order: SellerOrder, reversed_fee: bool) -> str:
+    """`estimate` until the part completes, then `charged` (or `reversed` once
+    staff took it back); `none` for a part that ended any other way."""
+    if seller_order.status in _NO_FEE:
+        return "none"
+    if seller_order.completed_at is not None:
+        return "reversed" if reversed_fee else "charged"
+    return "estimate"
 
 
 def _problems(db: Session, seller_order_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
@@ -550,6 +585,7 @@ def _seller_order_out(
     may_see_contact: bool,
     problem: dict[str, Any] | None,
     thumbs: dict[uuid.UUID, str],
+    reversed_fee: bool = False,
 ) -> dict[str, Any]:
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
@@ -574,6 +610,13 @@ def _seller_order_out(
         # Shown in birr before the seller confirms (blueprint D.19).
         "estimated_fee_santim": fee.amount,
         "fee_santim": seller_order.commission_santim if seller_order.completed_at else None,
+        # D-116: the rate and cap copied onto the lines at placement, and
+        # where the fee stands (estimate, charged, reversed, none).
+        "fee_rate_bps": max((item.commission_bps for item in items), default=0),
+        "fee_cap_santim": next(
+            (i.commission_cap_santim for i in items if i.commission_cap_santim is not None), None
+        ),
+        "fee_status": _fee_status(seller_order, reversed_fee),
         "delivery_method": shipment.mode,
         "promised_hours": shipment.promised_hours,
         "payment_method": intent.method,
@@ -638,12 +681,14 @@ def seller_orders(
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
     problems = _problems(db, ids)
+    reversed_fees = _reversed_fees(db, ids)
     return [
         _seller_order_out(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
             shipments[seller_order.id], tracking.get(shipments[seller_order.id].id, []),
             intents[seller_order.id], language, may_see_contact=may_see_contact,
             problem=problems.get(seller_order.id), thumbs=thumbs,
+            reversed_fee=seller_order.id in reversed_fees,
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -672,6 +717,7 @@ def seller_order(
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
         problem=_problems(db, ids).get(found.id), thumbs=_thumbs(db, items),
+        reversed_fee=found.id in _reversed_fees(db, ids),
     )  # fmt: skip
 
 

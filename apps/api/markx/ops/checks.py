@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
+from markx.billing.models import BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
@@ -1102,7 +1103,8 @@ def order_totals(db: Session, now: datetime) -> list[Finding]:
 
 def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
     """Every completed part has one fee charge equal to its commission, and
-    every charged fee is in the ledger for exactly that amount (G.10)."""
+    every charged fee is in the ledger for exactly that amount (G.10); so is
+    every fee taken back and every bill a shop paid (D-116)."""
     problems: list[str] = []
     missing = db.scalar(
         select(func.count())
@@ -1138,6 +1140,34 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
     if unposted:
         problems.append(
             f"{unposted} fee(s) are missing from the ledger or posted for another amount"
+        )
+    unreversed = db.scalar(
+        select(func.count())
+        .select_from(FeeCharge)
+        .outerjoin(debits, debits.c.transaction_id == FeeCharge.reversal_ledger_transaction_id)
+        .where(
+            FeeCharge.reversed_at.is_not(None),
+            FeeCharge.amount_santim > 0,
+            or_(debits.c.debit.is_(None), debits.c.debit != FeeCharge.amount_santim),
+        )
+    )
+    if unreversed:
+        problems.append(
+            f"{unreversed} fee(s) taken back are missing from the ledger or posted for another "
+            "amount"
+        )
+    unpaid = db.scalar(
+        select(func.count())
+        .select_from(SellerBill)
+        .outerjoin(debits, debits.c.transaction_id == SellerBill.payment_ledger_transaction_id)
+        .where(
+            SellerBill.status == BillStatus.PAID,
+            or_(debits.c.debit.is_(None), debits.c.debit != SellerBill.total_santim),
+        )
+    )
+    if unpaid:
+        problems.append(
+            f"{unpaid} paid bill(s) are missing from the ledger or posted for another amount"
         )
     totals = db.execute(
         select(

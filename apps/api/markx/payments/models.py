@@ -38,6 +38,15 @@ class RuleScope(StrEnum):
     SELLER = "seller"
 
 
+class FeeReversalReason(StrEnum):
+    """Why staff took back the fee on a completed sale (D-116): the shop gave
+    the buyer's money back, or took the goods back. MarkX moves no money; it
+    only stops charging for a sale that did not stand (blueprint J.5)."""
+
+    REFUNDED = "refunded"
+    RETURNED = "returned"
+
+
 class AccountKind(StrEnum):
     ASSET = "asset"
     LIABILITY = "liability"
@@ -161,6 +170,16 @@ class FeeCharge(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("amount_santim >= 0", name="amount_non_negative"),
         CheckConstraint("item_value_santim > 0", name="item_value_positive"),
+        in_check("reversal_reason", FeeReversalReason),
+        # D-116: a reversal says why, and is in the ledger when there was a fee.
+        CheckConstraint(
+            "(reversed_at is null) = (reversal_reason is null)", name="reversal_has_reason"
+        ),
+        CheckConstraint(
+            "reversed_at is null or amount_santim = 0 "
+            "or reversal_ledger_transaction_id is not null",
+            name="reversal_in_ledger",
+        ),
     )
 
     seller_order_id: Mapped[uuid.UUID] = mapped_column(
@@ -180,6 +199,9 @@ class FeeCharge(UUIDPrimaryKey, CreatedAt, Base):
         UUID(as_uuid=True), ForeignKey("ledger_transactions.id", ondelete="RESTRICT")
     )
     reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reversal_reason: Mapped[str | None] = mapped_column(Text)
+    reversal_note: Mapped[str | None] = mapped_column(Text)
+    reversed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 class LedgerAccount(UUIDPrimaryKey, CreatedAt, Base):

@@ -7,6 +7,7 @@ import { PhotoUpload } from "@/components/PhotoUpload";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { SellerOrderActions } from "@/components/SellerOrderActions";
 import { serverApi } from "@/lib/api/server";
+import { feeLine, formatRate } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
@@ -38,6 +39,18 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   // A digital order (D-115): no address, nothing carried; the shop's recorded
   // payment releases the item to the buyer.
   const digital = order.delivery_method === "digital";
+  // MarkX's fee (D-116): before the shop accepts, the fee if the sale
+  // completes; afterwards the fee charged, or why there is none. The API
+  // works out every amount, with the rule and cap copied onto the order.
+  const fee = feeLine(order);
+  const feeText = {
+    estimate: fill(s.feeBeforeAccept, { amount: formatPrice(fee.amount, lang), rate: formatRate(order.fee_rate_bps ?? 0), payout: formatPrice(order.total_santim - fee.amount, lang) }),
+    charged: fill(s.feeCharged, { amount: formatPrice(fee.amount, lang) }),
+    reversed: fill(s.feeReversed, { amount: formatPrice(fee.amount, lang) }),
+    none: s.feeNone,
+    free: s.feeFree,
+  }[fee.kind];
+  const youReceive = order.total_santim - (fee.kind === "charged" || fee.kind === "estimate" ? fee.amount : 0);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -55,6 +68,13 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
       </header>
 
       {digital && order.status === "confirmed" && !order.paid_at ? <p className="font-semibold">{t.digital.sellerWaiting}</p> : null}
+      {order.status === "placed" ? (
+        <div className="space-y-1 rounded-card border border-highland bg-white p-4">
+          <p className="font-semibold" data-testid="fee-before-accept">{feeText}</p>
+          {fee.kind === "estimate" && order.fee_cap_santim ? <p className="text-sm text-slate">{fill(s.feeCapNote, { cap: formatPrice(order.fee_cap_santim, lang) })}</p> : null}
+          {fee.kind === "estimate" ? <p className="text-sm text-slate">{s.feeBilledMonthly}</p> : null}
+        </div>
+      ) : null}
       <SellerOrderActions sellerId={sellerId} order={order} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
 
       <section className="space-y-2 rounded-card border border-line bg-white p-4">
@@ -75,11 +95,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           <li className="flex justify-between gap-3 font-semibold"><span>{t.orders.partTotal}</span><span className="price">{formatPrice(order.total_santim, lang)}</span></li>
         </ul>
         <p className="text-sm">
-          {order.fee_santim !== null && order.fee_santim !== undefined
-            ? fill(s.feeCharged, { amount: formatPrice(order.fee_santim, lang) })
-            : fill(s.fee, { amount: formatPrice(order.estimated_fee_santim, lang) })}
+          {fee.kind === "estimate" ? fill(s.fee, { amount: formatPrice(fee.amount, lang) }) : feeText}
           {" · "}
-          <span className="font-semibold">{fill(s.payout, { amount: formatPrice(order.total_santim - (order.fee_santim ?? order.estimated_fee_santim), lang) })}</span>
+          <span className="font-semibold">{fill(s.payout, { amount: formatPrice(youReceive, lang) })}</span>
         </p>
         <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>
         {order.paid_at && order.paid_method ? (
