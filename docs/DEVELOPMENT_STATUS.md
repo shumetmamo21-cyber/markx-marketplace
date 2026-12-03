@@ -2322,9 +2322,8 @@ workflow, with the same local stand-in for its Compose stack as in D-113.
 
 ```text
 uv run pytest -q -p no:cacheprovider (this branch, its final code)
-                                                          ->  run here beside CI's own run; its result is
-                                                              recorded in this pull request's next commit
-                                                              (2391 collected: main's 2369, the 15 new tests, and 7 new
+                                                          ->  2391 passed in 27 min 06 s
+                                                              (main's 2369, the 15 new tests, and 7 new
                                                               cases of test_seller_isolation's check that every route
                                                               of a shop refuses a non-member, one per new route)
 an earlier whole-suite run on this branch, before the last new test, the
