@@ -7,16 +7,18 @@ import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
-import { cleanNote, NOTE_MAX_CHARS } from "@/lib/listing";
+import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
 
+import { DigitalBuyerSteps } from "./DigitalSteps";
 import { ProblemNotice } from "./Resilience";
 import { ProductThumb } from "./ProductThumb";
 
 type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
 
-function problemText(t: Messages["cart"], problem: string): string {
+function problemText(t: Messages["cart"], digital: Messages["digital"], problem: string): string {
   if (problem === "buyer_note_required") return t.problem_note;
+  if (problem === "cart_mixes_digital") return digital.cartMixed;
   if (problem === "out_of_stock" || problem === "not_enough_stock") return t.problem_out_of_stock;
   if (problem.endsWith("_not_available")) return t.problem_unavailable;
   return t.problemGeneric;
@@ -24,7 +26,7 @@ function problemText(t: Messages["cart"], problem: string): string {
 
 // The cart is read and changed in the browser, because the API keeps a
 // visitor's cart by a cookie it sets on these very responses (D-036).
-export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; lite?: boolean }) {
+export function CartView({ lang, t, conditions, digital, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; lite?: boolean }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -92,7 +94,8 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
         {item.price_changed ? (
           <p className="text-sm font-semibold text-clay">{fill(t.priceChanged, { before: formatPrice(item.price_seen_santim, lang), after: formatPrice(item.price_santim, lang) })}</p>
         ) : null}
-        {item.problem ? <p className="text-sm font-semibold text-clay">{problemText(t, item.problem)}</p> : null}
+        {item.digital_delivery ? <p className="text-sm font-semibold text-pine">{digital[`badge_${item.digital_delivery}`]}</p> : null}
+        {item.problem ? <p className="text-sm font-semibold text-clay">{problemText(t, digital, item.problem)}</p> : null}
         {item.made_to_order_days != null ? (
           // Made to order (D-114): the buyer's words for the shop, changed here too.
           <form
@@ -116,6 +119,10 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
         ) : null}
       </div>
       <div className="flex items-center gap-3">
+        {item.digital_delivery ? (
+          // A digital item is bought one copy at a time (D-115).
+          <span className="text-sm">{digital.oneCopy}</span>
+        ) : (
         <label className="flex items-center gap-2 text-sm">
           <span className="sr-only">{t.quantity}</span>
           <select
@@ -134,6 +141,7 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
             ))}
           </select>
         </label>
+        )}
         <span className="price w-28 text-right">{formatPrice(item.line_total_santim, lang)}</span>
         <button
           type="button"
@@ -167,7 +175,7 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
           <ProblemNotice code={problem.code} retry={problem.retry} busy={busy} />
         </div>
       ) : null}
-      <p className="text-sm text-slate">{t.perSeller}</p>
+      <p className="text-sm text-slate">{cart.is_digital ? digital.cartNote : t.perSeller}</p>
       {cart.groups.map((group) => (
         <section key={group.store_slug} className="rounded-card border border-line bg-white px-4" aria-label={group.store_name}>
           <h2 className="border-b border-line py-3 font-bold">
@@ -176,6 +184,7 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
           <ul>{group.items.map(row)}</ul>
         </section>
       ))}
+      {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-highland bg-white p-4">
         <p className="text-lg">
           {t.itemsTotal}: <span className="price">{formatPrice(cart.items_total_santim, lang)}</span>

@@ -22,6 +22,13 @@ A listing goes live at once and is moderated afterwards (PROVISIONAL
 P-114-4): staff see every new listing, take a listing down (the existing
 take-down) or archive it. Like every product, it is shown to buyers only
 once a photo is ready (D-113).
+
+A listing may be a **digital item** (D-115, part 3): a file MarkX keeps, a
+licence key or code, or the shop's own download link (`markx.offers.digital`).
+It is new, never made to order, never carried and has no stock count. A file
+listing waits, paused, until its file is added (its own upload, because the
+file may be as large as the proxy's whole upload limit); a link listing
+takes its link here.
 """
 
 from __future__ import annotations
@@ -37,8 +44,9 @@ from markx.catalog import service as catalog
 from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.images import service as images
+from markx.offers import digital
 from markx.offers import service as offers
-from markx.offers.models import Offer, OfferStatus
+from markx.offers.models import Condition, DigitalDelivery, Offer, OfferStatus
 from markx.sellers.models import Seller
 
 
@@ -59,6 +67,9 @@ class ListingInput:
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    # A digital item (D-115): "file", "key" or "link"; the link itself for "link".
+    digital_delivery: str | None = None
+    digital_link: str | None = None
 
 
 def _text(value: str | None) -> str:
@@ -76,14 +87,37 @@ def create_listing(
     # as for any offer (PROVISIONAL F-04).
     offers.check_condition(seller, data.condition)
     offers.check_made_to_order_days(data.made_to_order_days)
-    offers.check_delivery(
-        data.delivers_by_seller_rider, data.delivers_by_partner_courier,
-        data.offers_shop_collection,
-    )  # fmt: skip
-    if data.made_to_order_days is None and data.quantity < 1:
-        raise ValidationFailed(
-            "stock_or_made_to_order", "Say how many you have, or choose made to order."
-        )
+    kind = data.digital_delivery
+    digital.check_kind(kind)
+    link = None
+    if kind is not None:
+        # A digital item (D-115): new, not made to order, nothing carried, no
+        # stock. The delivery choices of a carried item do not apply.
+        if data.condition != Condition.NEW:
+            raise ValidationFailed("digital_is_new", "A digital item is always new.")
+        if data.made_to_order_days is not None:
+            raise ValidationFailed(
+                "digital_not_made_to_order", "A digital item is not made to order."
+            )
+        if kind == DigitalDelivery.LINK:
+            link = digital.check_link(data.digital_link)
+        elif data.digital_link:
+            raise ValidationFailed(
+                "digital_link_not_accepted", "A download link is given only for a link listing."
+            )
+    else:
+        if data.digital_link:
+            raise ValidationFailed(
+                "digital_link_not_accepted", "A download link is given only for a link listing."
+            )
+        offers.check_delivery(
+            data.delivers_by_seller_rider, data.delivers_by_partner_courier,
+            data.offers_shop_collection,
+        )  # fmt: skip
+        if data.made_to_order_days is None and data.quantity < 1:
+            raise ValidationFailed(
+                "stock_or_made_to_order", "Say how many you have, or choose made to order."
+            )
     title_en, description_en = _text(data.title_en), _text(data.description_en)
     if not title_en:
         raise ValidationFailed("title_required", "Give the item a title.")
@@ -99,28 +133,62 @@ def create_listing(
     catalog.publish_listing(db, actor, product)
     variant = db.scalar(select(ProductVariant).where(ProductVariant.product_id == product.id))
     assert variant is not None, "a new listing has its one version"
-    made_to_order = data.made_to_order_days is not None
+    unstocked = data.made_to_order_days is not None or kind is not None
     offer = offers.create_offer(
         db, actor, seller,
         offers.OfferInput(
             variant_id=variant.id, condition=data.condition, price_santim=data.price_santim,
-            # Made to order: nothing is on the shelf, and no stock is held.
-            quantity=0 if made_to_order else data.quantity,
+            # Made to order or digital: nothing is on the shelf, and no stock is held.
+            quantity=0 if unstocked else data.quantity,
             warranty_months=data.warranty_months, warranty_note=data.warranty_note,
-            delivers_by_seller_rider=data.delivers_by_seller_rider,
-            delivers_by_partner_courier=data.delivers_by_partner_courier,
-            offers_shop_collection=data.offers_shop_collection,
+            delivers_by_seller_rider=kind is None and data.delivers_by_seller_rider,
+            delivers_by_partner_courier=kind is None and data.delivers_by_partner_courier,
+            offers_shop_collection=kind is None and data.offers_shop_collection,
             made_to_order_days=data.made_to_order_days,
+            digital_delivery=kind,
         ),
         own_listing=True,
     )  # fmt: skip
+    if kind == DigitalDelivery.LINK:
+        digital.set_link(db, actor, offer, link)
+    elif kind == DigitalDelivery.FILE:
+        # On sale once its file is added (`digital.set_file`).
+        offer.status = OfferStatus.PAUSED.value
+        db.flush()
     record_by(
         db, actor, "listing.create", "product", product.id,
         after={"seller_id": str(seller.id), "offer_id": str(offer.id), "slug": product.slug,
                "made_to_order_days": data.made_to_order_days, "handmade": data.handmade,
-               "photos": len(photos)},
+               "photos": len(photos), "digital_delivery": kind},
     )  # fmt: skip
     return offer
+
+
+def set_listing_file(
+    db: Session, actor: Actor, seller: Seller, product_id: uuid.UUID, data: bytes,
+    file_name: str | None,
+) -> Product:  # fmt: skip
+    """The file a file listing sells (D-115): the first puts it on sale, a
+    later one replaces it for orders released from now on."""
+    offers.require_trading(seller)
+    product = own_listing(db, seller.id, product_id)
+    if product.status != ProductStatus.APPROVED:
+        raise Conflict("listing_not_editable", "This listing was taken down and cannot be changed.")
+    digital.set_file(db, actor, listing_offer(db, product), data, file_name)
+    return product
+
+
+def set_listing_link(
+    db: Session, actor: Actor, seller: Seller, product_id: uuid.UUID, link: str
+) -> Product:
+    """A new download link for a link listing (D-115), for orders released
+    from now on."""
+    offers.require_trading(seller)
+    product = own_listing(db, seller.id, product_id)
+    if product.status != ProductStatus.APPROVED:
+        raise Conflict("listing_not_editable", "This listing was taken down and cannot be changed.")
+    digital.set_link(db, actor, listing_offer(db, product), link)
+    return product
 
 
 def own_listing(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> Product:
@@ -202,6 +270,10 @@ def update_listing(
         product.handmade = changes.handmade
     if "made_to_order_days" in fields:
         offers.check_made_to_order_days(changes.made_to_order_days)
+        if offer.digital_delivery is not None and changes.made_to_order_days is not None:
+            raise ValidationFailed(
+                "digital_not_made_to_order", "A digital item is not made to order."
+            )
         offer.made_to_order_days = changes.made_to_order_days
     db.flush()
     after = {"handmade": product.handmade, "made_to_order_days": offer.made_to_order_days}

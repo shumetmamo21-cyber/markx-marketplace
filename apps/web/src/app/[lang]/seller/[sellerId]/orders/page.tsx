@@ -72,7 +72,12 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
               </p>
               <p className="flex flex-wrap gap-x-4 text-sm text-slate">
                 <span className="price text-ink">{fill(s.payout, { amount: formatPrice(order.total_santim - order.estimated_fee_santim, lang) })}</span>
-                <span>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</span>
+                {order.delivery_method === "digital" ? (
+                  // A digital order (D-115) has no area: nothing is carried.
+                  <span>{t.digital.badge}</span>
+                ) : (
+                  <span>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</span>
+                )}
               </p>
               {order.status === "placed" ? (
                 <p className="text-sm">

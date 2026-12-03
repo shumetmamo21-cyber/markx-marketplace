@@ -35,6 +35,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
     ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
     : undefined;
   const method = t.checkout[`method_${order.delivery_method}` as "method_seller_rider"] ?? order.delivery_method;
+  // A digital order (D-115): no address, nothing carried; the shop's recorded
+  // payment releases the item to the buyer.
+  const digital = order.delivery_method === "digital";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -51,7 +54,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         ) : null}
       </header>
 
-      <SellerOrderActions sellerId={sellerId} order={order} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors }} />
+      {digital && order.status === "confirmed" && !order.paid_at ? <p className="font-semibold">{t.digital.sellerWaiting}</p> : null}
+      <SellerOrderActions sellerId={sellerId} order={order} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
 
       <section className="space-y-2 rounded-card border border-line bg-white p-4">
         <h2 className="font-bold">{t.orders.items}</h2>
@@ -62,11 +66,12 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               <span className="min-w-0 flex-1">
                 {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
                 <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />
+                {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
               </span>
               <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
             </li>
           ))}
-          <li className="flex justify-between gap-3 text-slate"><span>{t.orders.deliveryFee}</span><span className="price">{formatPrice(order.delivery_fee_santim, lang)}</span></li>
+          {digital ? null : <li className="flex justify-between gap-3 text-slate"><span>{t.orders.deliveryFee}</span><span className="price">{formatPrice(order.delivery_fee_santim, lang)}</span></li>}
           <li className="flex justify-between gap-3 font-semibold"><span>{t.orders.partTotal}</span><span className="price">{formatPrice(order.total_santim, lang)}</span></li>
         </ul>
         <p className="text-sm">
@@ -80,11 +85,16 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         {order.paid_at && order.paid_method ? (
           <p className="text-sm font-semibold">{fill(s.paid, { method: t.checkout[`pay_${order.paid_method}` as "pay_cash"] ?? order.paid_method })}</p>
         ) : null}
+        {digital && order.paid_at ? <p className="text-sm font-semibold text-highland">{t.digital.sellerReleased}</p> : null}
       </section>
 
       <section className="space-y-1 rounded-card border border-line bg-white p-4 text-sm">
         <h2 className="font-bold">{s.buyer}</h2>
-        <p>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</p>
+        {digital ? (
+          <p>{t.digital.sellerArea}</p>
+        ) : (
+          <p>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</p>
+        )}
         {order.buyer ? (
           <>
             {order.buyer.recipient_name ? <p>{fill(s.recipient, { name: order.buyer.recipient_name })}</p> : null}

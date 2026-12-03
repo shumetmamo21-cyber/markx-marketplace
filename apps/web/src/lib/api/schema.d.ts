@@ -1848,6 +1848,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/downloads/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The released item behind a download link (D-115): the file, as an
+         *     attachment, or a redirect to the shop's own link. The link alone is not
+         *     enough: the buyer it was made for must be signed in.
+         */
+        get: operations["download_api_v1_downloads__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gate-photos/{photo_id}/content": {
         parameters: {
             query?: never;
@@ -2114,6 +2136,27 @@ export interface paths {
         get: operations["read_my_order_api_v1_me_orders__order_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/items/{item_id}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Download Link
+         * @description A download link for a released digital file or link (D-115). It works
+         *     for ten minutes, and only for this signed-in buyer.
+         */
+        post: operations["make_download_link_api_v1_me_orders__order_id__items__item_id__download_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2719,6 +2762,49 @@ export interface paths {
         patch: operations["update_listing_api_v1_seller__seller_id__listings__product_id__patch"];
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/digital-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Listing Digital File
+         * @description The file a digital file listing sells (D-115): a photo, a PDF, an EPUB
+         *     e-book or an MP3, up to 20 MB, kept privately. The first file puts the
+         *     listing on sale; a later one replaces it for orders released from then on.
+         */
+        post: operations["set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/digital-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Listing Digital Link
+         * @description A new download link for a digital link listing (D-115), for orders
+         *     released from then on.
+         */
+        put: operations["set_listing_digital_link_api_v1_seller__seller_id__listings__product_id__digital_link_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/listings/{product_id}/end": {
         parameters: {
             query?: never;
@@ -3090,6 +3176,8 @@ export interface paths {
         /**
          * Record Seller Order Payment
          * @description The buyer paid the seller directly (D.12): the seller's word, recorded.
+         *     For a digital order (D-115), recording the payment releases the file,
+         *     link or key (typed here, `digital_keys`) to the buyer at once.
          */
         post: operations["record_seller_order_payment_api_v1_seller__seller_id__orders__seller_order_id__payment_post"];
         delete?: never;
@@ -3622,6 +3710,8 @@ export interface components {
             delivery_method: string | null;
             /** Delivery Promised Hours */
             delivery_promised_hours: number | null;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /**
              * Id
              * Format: uuid
@@ -3873,6 +3963,11 @@ export interface components {
             /** Product */
             product: string;
         };
+        /** Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post */
+        Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post: {
+            /** File */
+            file: string;
+        };
         /** Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post */
         Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post: {
             /** File */
@@ -4076,6 +4171,8 @@ export interface components {
             available: number;
             /** Condition */
             condition: string;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /** Line Total Santim */
             line_total_santim: number;
             /** Made To Order Days */
@@ -4122,6 +4219,11 @@ export interface components {
             groups: components["schemas"]["CartGroupOut"][];
             /** Has Price Changes */
             has_price_changes: boolean;
+            /**
+             * Is Digital
+             * @default false
+             */
+            is_digital: boolean;
             /** Items Total Santim */
             items_total_santim: number;
             /** Line Count */
@@ -4254,11 +4356,8 @@ export interface components {
          *     the server decides what it costs.
          */
         CheckoutIn: {
-            /**
-             * Address Id
-             * Format: uuid
-             */
-            address_id: string;
+            /** Address Id */
+            address_id?: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryChoiceIn"][];
             /** Expected Total Santim */
@@ -4378,7 +4477,7 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "seller_rider" | "partner_courier" | "shop_collection";
+            method: "seller_rider" | "partner_courier" | "shop_collection" | "digital";
             /** Store Slug */
             store_slug: string;
         };
@@ -4399,6 +4498,31 @@ export interface components {
             sent_at: string;
             /** Text */
             text: string;
+        };
+        /**
+         * DigitalFileOut
+         * @description The file a digital listing sells, as its shop sees it (D-115).
+         */
+        DigitalFileOut: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Content Type */
+            content_type: string;
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * DigitalLinkIn
+         * @description A new download link for a digital link listing (D-115).
+         */
+        DigitalLinkIn: {
+            /** Link */
+            link: string;
         };
         /** DispatchIn */
         DispatchIn: {
@@ -4484,6 +4608,20 @@ export interface components {
          * @enum {string}
          */
         DocumentType: "owner_id" | "business_licence" | "tin_certificate" | "shop_photo" | "other";
+        /**
+         * DownloadLinkOut
+         * @description A download link for one released digital item (D-115): it works only
+         *     for the signed-in buyer it was made for, and only until it expires.
+         */
+        DownloadLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Url */
+            url: string;
+        };
         /** EligibilityOut */
         EligibilityOut: {
             /** Individual Enabled */
@@ -5182,8 +5320,23 @@ export interface components {
         OrderItemOut: {
             /** Buyer Note */
             buyer_note?: string | null;
+            /**
+             * Can Download
+             * @default false
+             */
+            can_download: boolean;
             /** Condition */
             condition: string;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
+            /** Digital File Name */
+            digital_file_name?: string | null;
+            /** Digital Key */
+            digital_key?: string | null;
+            /** Digital Released At */
+            digital_released_at?: string | null;
+            /** Digital Size Bytes */
+            digital_size_bytes?: number | null;
             /**
              * Id
              * Format: uuid
@@ -5249,6 +5402,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Digital
+             * @default false
+             */
+            is_digital: boolean;
             /** Is Guest */
             is_guest: boolean;
             /** Items Total Santim */
@@ -5304,6 +5462,10 @@ export interface components {
         };
         /** PaymentRecordIn */
         PaymentRecordIn: {
+            /** Digital Keys */
+            digital_keys?: {
+                [key: string]: string;
+            };
             /**
              * Method
              * @enum {string}
@@ -5461,6 +5623,8 @@ export interface components {
             delivers_by_partner_courier: boolean;
             /** Delivers By Seller Rider */
             delivers_by_seller_rider: boolean;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /**
              * Id
              * Format: uuid
@@ -5944,11 +6108,8 @@ export interface components {
         };
         /** QuoteIn */
         QuoteIn: {
-            /**
-             * Address Id
-             * Format: uuid
-             */
-            address_id: string;
+            /** Address Id */
+            address_id?: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryChoiceIn"][];
         };
@@ -5962,6 +6123,11 @@ export interface components {
             grand_total_santim: number;
             /** Groups */
             groups: components["schemas"]["QuoteGroupOut"][];
+            /**
+             * Is Digital
+             * @default false
+             */
+            is_digital: boolean;
             /** Items Total Santim */
             items_total_santim: number;
             notice: components["schemas"]["OrderNoticeOut"];
@@ -5970,7 +6136,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Zone Code */
-            zone_code: string;
+            zone_code: string | null;
         };
         /** RankedOfferOut */
         RankedOfferOut: {
@@ -5992,6 +6158,8 @@ export interface components {
             delivery_method: string | null;
             /** Delivery Promised Hours */
             delivery_promised_hours: number | null;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /**
              * Id
              * Format: uuid
@@ -6457,6 +6625,11 @@ export interface components {
             description_am: string;
             /** Description En */
             description_en: string;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
+            digital_file?: components["schemas"]["DigitalFileOut"] | null;
+            /** Digital Link */
+            digital_link?: string | null;
             /** Handmade */
             handmade: boolean;
             /** Made To Order Days */
@@ -6516,6 +6689,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /** Handmade */
             handmade: boolean;
             /** Made To Order Days */
@@ -6586,6 +6761,8 @@ export interface components {
             delivers_by_partner_courier: boolean;
             /** Delivers By Seller Rider */
             delivers_by_seller_rider: boolean;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /**
              * Id
              * Format: uuid
@@ -6672,6 +6849,8 @@ export interface components {
             delivers_by_partner_courier: boolean;
             /** Delivers By Seller Rider */
             delivers_by_seller_rider: boolean;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /**
              * Id
              * Format: uuid
@@ -7007,6 +7186,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Digital Delivery */
+            digital_delivery?: ("file" | "key" | "link") | null;
             /** Handmade */
             handmade: boolean;
             /** Made To Order Days */
@@ -11052,6 +11233,38 @@ export interface operations {
             };
         };
     };
+    download_api_v1_downloads__item_id__get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_gate_photo_api_v1_gate_photos__photo_id__content_get: {
         parameters: {
             query: {
@@ -11516,6 +11729,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_download_link_api_v1_me_orders__order_id__items__item_id__download_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
                 };
             };
             /** @description Validation Error */
@@ -12714,6 +12959,82 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ListingUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_listing_digital_link_api_v1_seller__seller_id__listings__product_id__digital_link_put: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DigitalLinkIn"];
             };
         };
         responses: {

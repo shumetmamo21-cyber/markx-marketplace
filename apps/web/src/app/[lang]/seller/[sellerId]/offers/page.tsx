@@ -24,7 +24,7 @@ export default async function SellerOffersPage({ params }: PageProps<"/[lang]/se
   const s = t.seller;
   const d = dashboard.data;
   const list = offers.data ?? [];
-  const rowText = { seller: s, condition: t.condition, apiErrors: t.apiErrors };
+  const rowText = { seller: s, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital };
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{s.offersTitle}</h1>

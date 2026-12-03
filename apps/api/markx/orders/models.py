@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
-from markx.offers.models import Condition
+from markx.offers.models import Condition, DigitalDelivery
 
 MAX_QUANTITY_PER_LINE = 20
 # The buyer's note for an item made to order (D-114), in characters.
@@ -162,6 +163,18 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             f"and (guest_browser_hash is null or octet_length(guest_browser_hash) = {HASH_BYTES})",
             name="guest_key_lengths",
         ),
+        # A digital order (D-115) goes to no address: it has no delivery zone
+        # and no delivery fee, and it belongs to an account, because only the
+        # signed-in buyer may download what it releases. Everything else is
+        # delivered to, or collected in, a zone.
+        CheckConstraint(
+            "is_digital or delivery_zone_id is not null", name="carried_order_has_a_zone"
+        ),
+        CheckConstraint(
+            "not is_digital or (delivery_zone_id is null and delivery_total_santim = 0 "
+            "and buyer_user_id is not null)",
+            name="digital_order_shape",
+        ),
         # The same submission sent twice creates one order (D.10). Scoped to the
         # buyer, so one person's key can never return another person's order.
         UniqueConstraint("buyer_user_id", "idempotency_key"),
@@ -205,9 +218,13 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     grand_total_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # A copy of the address as it was when the order was placed.
     address_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    delivery_zone_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("delivery_zones.id", ondelete="RESTRICT"), nullable=False
+    # Empty for a digital order (D-115), which goes to no address.
+    delivery_zone_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("delivery_zones.id", ondelete="RESTRICT")
     )
+    # Every line is a digital item (D-115): nothing is carried, and the
+    # address copy holds only the buyer's name and phone number.
+    is_digital: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     channel: Mapped[str] = mapped_column(Text, nullable=False, server_default="web")
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="am")
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
@@ -303,6 +320,25 @@ class OrderItem(UUIDPrimaryKey, Base):
             "commission_cap_santim is null or commission_rule_id is not null",
             name="commission_cap_has_rule",
         ),
+        in_check("digital_delivery", DigitalDelivery),
+        # A digital line (D-115) is one copy, released once: with the file or
+        # link it was released with, or the key the shop typed (encrypted).
+        CheckConstraint("digital_delivery is null or quantity = 1", name="digital_is_one_copy"),
+        CheckConstraint(
+            "digital_released_at is null or digital_delivery is not null",
+            name="released_only_if_digital",
+        ),
+        CheckConstraint(
+            "digital_released_at is null or (case digital_delivery "
+            "when 'key' then digital_key_encrypted is not null and digital_asset_id is null "
+            "else digital_asset_id is not null and digital_key_encrypted is null end)",
+            name="released_with_what_it_hands_over",
+        ),
+        CheckConstraint(
+            "digital_released_at is not null or "
+            "(digital_asset_id is null and digital_key_encrypted is null)",
+            name="nothing_handed_over_before_release",
+        ),
         Index("ix_order_items_seller_order_id", "seller_order_id"),
         Index("ix_order_items_offer_id", "offer_id"),
     )
@@ -344,6 +380,16 @@ class OrderItem(UUIDPrimaryKey, Base):
     # the offer said, both as they were when the order was placed.
     buyer_note: Mapped[str | None] = mapped_column(Text)
     made_to_order_days: Mapped[int | None] = mapped_column(SmallInteger)
+    # A digital item (D-115): how it reaches the buyer, copied at ordering;
+    # then, once the shop records the payment, when it was released and what
+    # with: the file or link (`digital_assets`), or the key the shop typed,
+    # encrypted with the server key.
+    digital_delivery: Mapped[str | None] = mapped_column(Text)
+    digital_released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    digital_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("digital_assets.id", ondelete="RESTRICT")
+    )
+    digital_key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class OrderStatusEvent(UUIDPrimaryKey, Base):

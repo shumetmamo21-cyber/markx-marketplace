@@ -53,9 +53,11 @@ from markx.core.storage import (
     StoreName,
     get_private_storage,
     get_public_storage,
+    sniff_digital_file_type,
     sniff_image_type,
 )
 from markx.images.service import main_key, thumb_key
+from markx.offers.models import DigitalAsset
 from markx.sellers.logos import logo_file
 from markx.sellers.models import SellerDocument, Store
 from markx.trust.models import ProblemPhoto
@@ -66,7 +68,7 @@ class FileRef:
     """One file a database row refers to."""
 
     # seller_document, picture_source, picture_thumb, picture_main, problem_photo, store_logo,
-    # gate_photo
+    # gate_photo, digital_file
     kind: str
     row_id: uuid.UUID
     store: StoreName
@@ -101,6 +103,13 @@ def file_references(db: Session) -> list[FileRef]:
     # A buyer's gate photo (C-08, D-107): private, like the evidence photos.
     for gate in db.scalars(select(GatePhoto).order_by(GatePhoto.id)):
         refs.append(FileRef("gate_photo", gate.id, "private", gate.file_key, "image/webp"))
+    # A digital item's file (D-115): private, a picture, document, e-book or music.
+    for asset in db.scalars(
+        select(DigitalAsset).where(DigitalAsset.storage_key.is_not(None)).order_by(DigitalAsset.id)
+    ):
+        assert asset.storage_key is not None
+        refs.append(FileRef("digital_file", asset.id, "private", asset.storage_key,
+                            asset.content_type))  # fmt: skip
     return refs
 
 
@@ -141,9 +150,12 @@ def _copy_one(ref: FileRef, source: ObjectStore, target: ObjectStore, *, execute
         return Outcome(ref, MISSING_LOCALLY)
     except StoredFileRefused as exc:
         return Outcome(ref, REFUSED, str(exc))
-    content_type = ref.content_type or sniff_image_type(data)
-    if content_type is None or sniff_image_type(data) != content_type:
-        return Outcome(ref, REFUSED, "the bytes are not the picture type the row says")
+    # A digital item's file may also be a document, an e-book or music (D-115).
+    sniff = sniff_digital_file_type if ref.kind == "digital_file" else sniff_image_type
+    content_type = ref.content_type or sniff(data)
+    if content_type is None or sniff(data) != content_type:
+        what = "file" if ref.kind == "digital_file" else "picture"
+        return Outcome(ref, REFUSED, f"the bytes are not the {what} type the row says")
     try:
         if target.exists(ref.key):
             same = target.get(ref.key) == data

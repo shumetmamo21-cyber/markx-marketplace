@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { checkoutReady, DIGITAL_PAYMENTS } from "@/lib/digital";
 import { formatPrice } from "@/lib/format";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { noticeReady } from "@/lib/order-notice";
@@ -30,13 +31,19 @@ function newKey(): string {
 // Four short steps in one column (blueprint I.5). The browser never sends a
 // price: it sends what and where, the server prices it, and the order is
 // placed with the total the buyer saw, which the server compares (G.5).
-export function Checkout({ lang, t, addresses: initial, zones, lite = false }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors">; addresses: Address[]; zones: Zone[]; lite?: boolean }) {
+// A cart of digital items (D-115) needs no address: nothing is carried, it
+// is paid to the shop before release, so never in cash, and the review step
+// shows the digital order notice the API sends.
+export function Checkout({ lang, t, addresses: initial, zones, lite = false }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors" | "digital">; addresses: Address[]; zones: Zone[]; lite?: boolean }) {
   const c = t.checkout;
+  const d = t.digital;
   const router = useRouter();
   const [addresses, setAddresses] = useState(initial);
   const [addressId, setAddressId] = useState(initial[0]?.id ?? "");
   const [adding, setAdding] = useState(initial.length === 0);
   const [cart, setCart] = useState<Cart | null>(null);
+  // The zone the cart was read for: its delivery choices are that zone's.
+  const [cartZone, setCartZone] = useState<string | undefined>(undefined);
   const [methods, setMethods] = useState<Record<string, Method>>({});
   const [payment, setPayment] = useState<Payment>("cash");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -52,29 +59,31 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
     return zones.find((z) => z.id === address?.zone_id)?.code;
   }, [addresses, addressId, zones]);
 
-  const showCart = useCallback((data: Cart) => {
+  const showCart = useCallback((data: Cart, zone: string | undefined) => {
     setCart(data);
+    setCartZone(zone);
     setMethods(Object.fromEntries(data.groups.map((g) => [g.store_slug, (g.delivery_options?.[0]?.method ?? "shop_collection") as Method])));
+    // The delivery choices may have changed: the order is reviewed again.
+    setQuote(null);
   }, []);
 
+  // Read without an address too: a digital cart needs none.
   const loadCart = useCallback(async () => {
-    if (!zoneCode) return;
     const { data, error } = await browserApi.GET("/api/v1/cart", { params: { query: { lang, zone: zoneCode } } });
     if (data) {
       setCartFailed("");
-      showCart(data);
+      showCart(data, zoneCode);
     } else setCartFailed(errorCode(error));
   }, [lang, zoneCode, showCart]);
 
   // The delivery choices depend on the address's zone: read them again when it changes.
   useEffect(() => {
-    if (!zoneCode) return;
     let live = true;
     browserApi.GET("/api/v1/cart", { params: { query: { lang, zone: zoneCode } } }).then(({ data, error }) => {
       if (!live) return;
       if (data) {
         setCartFailed("");
-        showCart(data);
+        showCart(data, zoneCode);
       } else setCartFailed(errorCode(error));
     });
     return () => {
@@ -87,11 +96,16 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
     setQuote(null);
   };
 
+  const digital = cart?.is_digital ?? false;
+  const payments = digital ? DIGITAL_PAYMENTS : PAYMENTS;
+  const paidBy = payments.includes(payment) ? payment : (payments[0] ?? "telebirr");
+  const ready = checkoutReady({ cart, addressId, zone: zoneCode, readForZone: cartZone });
+
   const review = async () => {
     setBusy(true);
     setProblem(null);
     const deliveries = Object.entries(methods).map(([store_slug, method]) => ({ store_slug, method }));
-    const { data, error } = await browserApi.POST("/api/v1/checkout/quote", { params: { query: { lang } }, body: { address_id: addressId, deliveries } });
+    const { data, error } = await browserApi.POST("/api/v1/checkout/quote", { params: { query: { lang } }, body: { address_id: digital ? null : addressId, deliveries } });
     setBusy(false);
     if (error || !data) {
       const code = errorCode(error);
@@ -108,7 +122,7 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
     const deliveries = Object.entries(methods).map(([store_slug, method]) => ({ store_slug, method }));
     const { data, error } = await browserApi.POST("/api/v1/checkout", {
       params: { query: { lang } },
-      body: { address_id: addressId, deliveries, payment_method: payment, expected_total_santim: quote.grand_total_santim, idempotency_key: key },
+      body: { address_id: digital ? null : addressId, deliveries, payment_method: paidBy, expected_total_santim: quote.grand_total_santim, idempotency_key: key },
     });
     if (data) {
       router.push(`/${lang}/orders/${data.id}`);
@@ -131,6 +145,12 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
 
   return (
     <div className="space-y-6">
+      {digital ? (
+        <section className="space-y-2 rounded-card border border-line bg-white p-4" aria-labelledby="step1">
+          <h2 id="step1" className="font-bold">{d.checkoutStep1}</h2>
+          <p className="text-sm">{d.checkoutNoAddress}</p>
+        </section>
+      ) : (
       <section className="space-y-3 rounded-card border border-line bg-white p-4" aria-labelledby="step1">
         <h2 id="step1" className="font-bold">{c.step1}</h2>
         {addresses.length ? (
@@ -162,14 +182,15 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
           <button type="button" onClick={() => setAdding(true)} className="min-h-12 font-semibold underline">{c.newAddress}</button>
         )}
       </section>
+      )}
 
-      {!cart && addressId && cartFailed ? (
+      {!cart && cartFailed ? (
         <div className="space-y-2">
           <ProblemNotice code={cartFailed} text={t.cart.failed} retry={() => void loadCart()} />
         </div>
       ) : null}
 
-      {cart && addressId ? (
+      {cart && ready ? (
         <section className="space-y-3 rounded-card border border-line bg-white p-4" aria-labelledby="step2">
           <h2 id="step2" className="font-bold">{c.step2}</h2>
           {cart.groups.map((group) => (
@@ -192,7 +213,7 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
                     {c[`method_${option.method}` as "method_seller_rider"] ?? option.method}
                     {option.promised_hours ? <span className="text-sm text-slate"> · {fill(c.hours, { hours: option.promised_hours })}</span> : null}
                   </span>
-                  <span className="price">{formatPrice(option.fee_santim, lang)}</span>
+                  {option.method === "digital" ? null : <span className="price">{formatPrice(option.fee_santim, lang)}</span>}
                 </label>
               ))}
             </fieldset>
@@ -200,18 +221,18 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
         </section>
       ) : null}
 
-      {cart && addressId ? (
+      {cart && ready ? (
         <section className="space-y-3 rounded-card border border-line bg-white p-4" aria-labelledby="step3">
           <h2 id="step3" className="font-bold">{c.step3}</h2>
           <div className="grid grid-cols-2 gap-2">
-            {PAYMENTS.map((value) => (
+            {payments.map((value) => (
               <label key={value} className="flex min-h-12 items-center gap-3 rounded-card border border-line px-3">
-                <input type="radio" name="payment" className="h-5 w-5" checked={payment === value} onChange={() => setPayment(value)} />
+                <input type="radio" name="payment" className="h-5 w-5" checked={paidBy === value} onChange={() => setPayment(value)} />
                 {c[`pay_${value}` as "pay_cash"]}
               </label>
             ))}
           </div>
-          <p className="text-sm text-slate">{c.payNote}</p>
+          <p className="text-sm text-slate">{digital ? d.payNote : c.payNote}</p>
           {!quote ? (
             <button type="button" disabled={busy} onClick={review} className="min-h-12 w-full rounded-card bg-highland font-bold text-white disabled:opacity-60">
               {busy ? c.reviewing : c.review}
@@ -235,12 +256,12 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
               <p className="text-sm text-slate">{fill(c.seller, { legal: group.seller_legal_name, address: group.shop_address })}</p>
               {group.return_policy ? <p className="text-sm text-slate">{fill(c.returns, { policy: group.return_policy })}</p> : null}
               <p className="flex justify-between text-sm"><span>{t.cart.itemsTotal}</span><span className="price">{formatPrice(group.items_total_santim, lang)}</span></p>
-              <p className="flex justify-between text-sm"><span>{c.delivery}</span><span className="price">{formatPrice(group.delivery_fee_santim, lang)}</span></p>
+              {quote.is_digital ? null : <p className="flex justify-between text-sm"><span>{c.delivery}</span><span className="price">{formatPrice(group.delivery_fee_santim, lang)}</span></p>}
               <p className="flex justify-between"><span>{c.total}</span><span className="price">{formatPrice(group.total_santim, lang)}</span></p>
             </div>
           ))}
           <p className="flex justify-between text-lg"><span className="font-bold">{c.grandTotal}</span><span className="price">{formatPrice(quote.grand_total_santim, lang)}</span></p>
-          <p className="text-sm text-slate">{c.next}</p>
+          <p className="text-sm text-slate">{quote.is_digital ? d.next : c.next}</p>
           <OrderNotice notice={quote.notice} id="step4-notice" />
           <button type="button" disabled={busy || !noticeReady(quote.notice)} onClick={place} className="min-h-12 w-full rounded-card bg-highland text-white text-lg font-bold disabled:opacity-60">
             {busy ? c.placing : c.place}

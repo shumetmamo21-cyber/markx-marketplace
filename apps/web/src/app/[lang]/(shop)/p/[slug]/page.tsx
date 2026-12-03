@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AddToCart } from "@/components/AddToCart";
+import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
@@ -12,6 +13,7 @@ import { formatPrice, timeAgo } from "@/lib/format";
 import { around, fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 import { zonesWithAreas } from "@/lib/zones";
 
@@ -39,13 +41,9 @@ function conditionLabel(t: Messages, condition: string): string {
   return condition in t.condition ? t.condition[condition as keyof Messages["condition"]] : condition;
 }
 
-function reportText(t: Messages, ownListing = false) {
-  // A shop's own listing (D-114) is reported as a listing.
-  const report = ownListing ? { ...t.report, product: t.report.offer } : t.report;
-  return { report, apiErrors: t.apiErrors, reasons: t.labels.reportReason };
-}
-
 function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Locale; t: Messages; zoneChosen: boolean }) {
+  // A digital item (D-115): nothing is delivered, so no fee and no area.
+  const digital = offer.digital_delivery ?? null;
   return (
     <li className={`rounded-card border bg-card p-4 ${offer.is_default ? "border-highland" : "border-line"}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -66,8 +64,14 @@ function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Lo
               <span>{fill(t.card.level, { level: offer.seller_verification_level })}</span>
             )}
             <span>{conditionLabel(t, offer.condition)}</span>
-            <span>{offer.warranty_months > 0 ? fill(t.product.warrantyMonths, { months: offer.warranty_months }) : t.product.noWarranty}</span>
+            {digital ? null : <span>{offer.warranty_months > 0 ? fill(t.product.warrantyMonths, { months: offer.warranty_months }) : t.product.noWarranty}</span>}
           </p>
+          {digital ? (
+            <p className="text-sm">
+              <span className="inline-flex rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">{t.digital[`badge_${digital}`]}</span>{" "}
+              <span className="text-slate">{t.digital.productNote}</span>
+            </p>
+          ) : null}
           {offer.made_to_order_days != null ? (
             <p className="text-sm font-semibold text-pine">{fill(t.product.madeToOrder, { days: offer.made_to_order_days })}</p>
           ) : null}
@@ -75,7 +79,7 @@ function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Lo
         </div>
         <div className="space-y-1 text-right">
           <p className="price text-xl">{formatPrice(offer.price_santim, lang)}</p>
-          {zoneChosen ? (
+          {zoneChosen && !digital ? (
             offer.delivery_fee_santim !== null ? (
               <p className="text-sm">
                 {t.product.delivery}: <span className="price font-semibold">{formatPrice(offer.delivery_fee_santim, lang)}</span>
@@ -100,7 +104,7 @@ function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Lo
           <p className="font-semibold text-clay">{t.product.outOfStock}</p>
         )}
       </div>
-      <ReportForm target={{ type: "offer", id: offer.id }} t={reportText(t)} />
+      <ReportForm target={{ type: "offer", id: offer.id }} t={reportTexts(t)} />
     </li>
   );
 }
@@ -137,6 +141,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const realPhotos = (pictures.data?.real_photos ?? []).filter((p) => p.main_url && p.thumb_url);
   const ranked = offers.data?.offers ?? [];
   const zoneChosen = Boolean(offers.data?.zone_code);
+  // A digital listing (D-115) has no delivery to compare and no handover to
+  // check at: how buying it works is shown instead.
+  const allDigital = ranked.length > 0 && ranked.every((offer) => offer.digital_delivery);
   const shopNames = new Map(ranked.map((offer) => [offer.store_slug, offer.store_name]));
   const shown = reviews.data?.reviews ?? [];
   const origin = publicOrigin(process.env);
@@ -163,7 +170,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         ) : null}
         {product.sold_by ? <p className="text-sm text-slate">{t.product.ownListing}</p> : null}
         {product.description ? <p className="max-w-prose whitespace-pre-line text-slate">{product.description}</p> : null}
-        <ReportForm target={{ type: "product", id: product.id }} t={reportText(t, Boolean(product.sold_by))} />
+        <ReportForm target={{ type: "product", id: product.id }} t={reportTexts(t, Boolean(product.sold_by))} />
       </section>
 
       {catalogue.length && lite ? (
@@ -226,7 +233,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <h2 id="offers" className="text-lg font-bold">
             {t.product.offersTitle} <span className="font-normal text-slate">({fill(t.product.offersCount, { count: ranked.length })})</span>
           </h2>
-          <form method="get" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+          {allDigital ? null : <form method="get" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
             {variant ? <input type="hidden" name="variant" value={variant.id} /> : null}
             <label className="min-w-0 flex-1 space-y-1">
               <span className="block text-sm font-semibold">{t.product.zone}</span>
@@ -238,7 +245,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               </select>
             </label>
             <button type="submit" className="min-h-12 shrink-0 rounded-card border border-highland px-4 font-semibold">{t.product.zoneApply}</button>
-          </form>
+          </form>}
         </div>
         {ranked.length ? (
           <ul className="space-y-3">
@@ -249,10 +256,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         ) : (
           <p className="text-slate">{t.product.noOffers}</p>
         )}
-        <p className="flex gap-2 rounded-card border border-line bg-white p-4 text-sm">
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-0.5 h-4 w-4 shrink-0 text-highland"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-          {t.product.inspect}
-        </p>
+        {allDigital ? (
+          <DigitalBuyerSteps t={t.digital} />
+        ) : (
+          <p className="flex gap-2 rounded-card border border-line bg-white p-4 text-sm">
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-0.5 h-4 w-4 shrink-0 text-highland"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+            {t.product.inspect}
+          </p>
+        )}
       </section>
 
       {history.data ? <PriceHistoryChart history={history.data} lang={lang} t={t} /> : null}
@@ -304,7 +315,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 t={t}
                 shopName={shopNames.get(review.store_slug) ?? review.store_slug}
                 linkShop
-                report={<ReportForm target={{ type: "review", id: review.id }} t={reportText(t)} />}
+                report={<ReportForm target={{ type: "review", id: review.id }} t={reportTexts(t)} />}
               />
             ))}
           </ul>

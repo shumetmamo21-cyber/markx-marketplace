@@ -29,6 +29,39 @@ describe("listingRequest (D-114)", () => {
   it("falls back to new for a condition the API does not know", () => {
     expect(listingRequest(form({ ...BASE, condition: "broken" }))?.condition).toBe("new");
   });
+  it("sends a carried item as not digital", () => {
+    const body = listingRequest(form({ ...BASE, sold: "stock", quantity: "3", selling: "carried", digital_kind: "file" }));
+    expect(body).toMatchObject({ digital_delivery: null, digital_link: null, quantity: 3 });
+  });
+});
+
+describe("listingRequest for a digital item (D-115)", () => {
+  const DIGITAL = { ...BASE, selling: "digital", condition: "used", sold: "made_to_order", days: "7", quantity: "5", rider: "on", courier: "on", warranty_months: "6" };
+  it("sends a file listing as new, with no stock, no days and nothing carried", () => {
+    expect(listingRequest(form({ ...DIGITAL, digital_kind: "file", digital_link: "https://example.com/x" }))).toMatchObject({
+      digital_delivery: "file",
+      digital_link: null,
+      condition: "new",
+      quantity: 0,
+      made_to_order_days: null,
+      warranty_months: 0,
+      delivers_by_seller_rider: false,
+      delivers_by_partner_courier: false,
+      offers_shop_collection: false,
+      price_santim: 45050,
+      accepts_banned_list: true,
+    });
+  });
+  it("sends the shop's link only for a link listing", () => {
+    expect(listingRequest(form({ ...DIGITAL, digital_kind: "link", digital_link: " https://downloads.example.com/guide.pdf " }))).toMatchObject({
+      digital_delivery: "link",
+      digital_link: "https://downloads.example.com/guide.pdf",
+    });
+    expect(listingRequest(form({ ...DIGITAL, digital_kind: "key", digital_link: "https://example.com/x" }))).toMatchObject({ digital_delivery: "key", digital_link: null });
+  });
+  it("sends nothing for a way of delivery the API does not know", () => {
+    expect(listingRequest(form({ ...DIGITAL, digital_kind: "program" }))).toBeNull();
+  });
 });
 
 describe("readyByBounds", () => {

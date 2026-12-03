@@ -10,7 +10,10 @@ from markx.core.schemas import ApiModel, PhoneText, ShortText
 from markx.offers.schemas import RankedOfferOut
 from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
 
-DeliveryMethod = Literal["seller_rider", "partner_courier", "shop_collection"]
+# "digital" (D-115): released on MarkX when the shop records the payment.
+DeliveryMethod = Literal["seller_rider", "partner_courier", "shop_collection", "digital"]
+DigitalKind = Literal["file", "key", "link"]
+DigitalKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 PaymentMethod = Literal["cash", "telebirr", "bank_transfer", "ethqr"]
 StoreSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
@@ -103,6 +106,8 @@ class CartItemOut(ApiModel):
     # Made to order (D-114): the days the shop needs, and the buyer's words.
     made_to_order_days: int | None = None
     note: str | None = None
+    # A digital item (D-115): "file", "key" or "link". One copy per line.
+    digital_delivery: DigitalKind | None = None
     # Why the line cannot be ordered right now, or null.
     problem: str | None
 
@@ -130,6 +135,8 @@ class CartOut(ApiModel):
     has_price_changes: bool
     can_check_out: bool
     zone_code: str | None
+    # Every line is a digital item (D-115): checkout needs no address.
+    is_digital: bool = False
     groups: list[CartGroupOut]
 
 
@@ -139,7 +146,9 @@ class DeliveryChoiceIn(ApiModel):
 
 
 class QuoteIn(ApiModel):
-    address_id: uuid.UUID
+    # Null for a cart of digital items (D-115), which goes to no address.
+    address_id: uuid.UUID | None = None
+    # A digital item's way ("digital") may be left out: it is the only one.
     deliveries: Annotated[list[DeliveryChoiceIn], Field(max_length=30)]
 
 
@@ -241,7 +250,9 @@ class QuoteOut(ApiModel):
     delivery_total_santim: int
     grand_total_santim: int
     currency: str
-    zone_code: str
+    # Null for a digital order (D-115): it goes to no address.
+    zone_code: str | None
+    is_digital: bool = False
     price_changes: list[dict[str, Any]]
     groups: list[QuoteGroupOut]
     # Shown right above "Place order", in the language asked for (C-27).
@@ -264,6 +275,27 @@ class OrderItemOut(ApiModel):
     # buyer asked for, both as they were when the order was placed.
     made_to_order_days: int | None = None
     buyer_note: str | None = None
+    # A digital item (D-115): how it reaches the buyer, and when the shop's
+    # recorded payment released it.
+    digital_delivery: DigitalKind | None = None
+    digital_released_at: datetime | None = None
+    # Only on the signed-in buyer's own order page, and only while the item
+    # may be used (released, the part delivered, completed or under a
+    # problem report, the listing not taken down by staff): the licence key,
+    # or whether a download link can be asked for, with the file's name and
+    # size. Never on the tracking link, a shop's page or staff's.
+    digital_key: str | None = None
+    can_download: bool = False
+    digital_file_name: str | None = None
+    digital_size_bytes: int | None = None
+
+
+class DownloadLinkOut(ApiModel):
+    """A download link for one released digital item (D-115): it works only
+    for the signed-in buyer it was made for, and only until it expires."""
+
+    url: str
+    expires_at: datetime
 
 
 class StatusEventOut(ApiModel):
@@ -377,6 +409,8 @@ class OrderOut(ApiModel):
     delivery_total_santim: int
     grand_total_santim: int
     address: dict[str, Any]
+    # Every line is a digital item (D-115): no address, nothing carried.
+    is_digital: bool = False
     seller_orders: list[BuyerSellerOrderOut]
 
 
@@ -448,6 +482,9 @@ class HandoverIn(ApiModel):
 
 class PaymentRecordIn(ApiModel):
     method: PaymentMethod
+    # A digital order (D-115): the licence key or code for each line that
+    # sells one, by order line id. Recording the payment releases the items.
+    digital_keys: dict[uuid.UUID, DigitalKey] = Field(default_factory=dict, max_length=30)
 
 
 class ReasonIn(ApiModel):

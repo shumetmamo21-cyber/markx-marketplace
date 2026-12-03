@@ -22,6 +22,7 @@ FOR NO KEY UPDATE, never plain FOR UPDATE (D-027). Stock moves only through
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -51,6 +52,7 @@ from markx.core.phone import InvalidPhoneNumber, normalize_phone
 from markx.core.security import (
     constant_time_equal,
     derive_numeric_code,
+    encrypt_text,
     hash_token,
     keyed_hash,
     new_token,
@@ -68,9 +70,11 @@ from markx.delivery.models import (
 )
 from markx.delivery.selectors import active_rates_for_zone
 from markx.notifications import service as notifications
+from markx.offers import digital as digital_items
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import (
+    DigitalDelivery,
     Inventory,
     InventoryReservation,
     Offer,
@@ -117,6 +121,9 @@ from markx.trust.models import CaseDecision, CaseStatus, DisputeCase, DisputeMes
 
 MAX_CART_LINES = 30
 EXPIRY_BATCH = 200
+# A digital item (D-115) is paid to the shop directly before it is released,
+# so never in cash at a door (PROVISIONAL P-115-5).
+DIGITAL_PAYMENT_METHODS = ("telebirr", "bank_transfer", "ethqr")
 
 logger = logging.getLogger("markx.orders")
 HANDOVER_CODE_PURPOSE = "handover"
@@ -238,7 +245,7 @@ def set_cart_item(
     _check_quantity(quantity)
     cleaned = None if note is ... else _clean_note(note)
     row = db.execute(
-        select(Offer.price_santim, Offer.made_to_order_days)
+        select(Offer.price_santim, Offer.made_to_order_days, Offer.digital_delivery)
         .join(Seller, Seller.id == Offer.seller_id)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Product, Product.id == ProductVariant.product_id)
@@ -254,10 +261,24 @@ def set_cart_item(
     if row is None:
         # An offer buyers cannot see looks exactly like one that does not exist.
         raise NotFound("offer_not_found", "That offer was not found.")
-    price, made_to_order_days = row
+    price, made_to_order_days, digital_delivery = row
     if cleaned is not None and made_to_order_days is None:
         raise ValidationFailed(
             "buyer_note_not_accepted", "A note can be added only to an item made to order."
+        )
+    if digital_delivery is not None and quantity != 1:
+        # One copy: a file, a link or one key (D-115, PROVISIONAL P-115-3).
+        raise ValidationFailed("digital_one_copy", "A digital item is bought one copy at a time.")
+    others = db.scalars(
+        select(Offer.digital_delivery.is_not(None))
+        .join(CartItem, CartItem.offer_id == Offer.id)
+        .where(CartItem.cart_id == cart.id, CartItem.offer_id != offer_id)
+    ).all()
+    if any(other != (digital_delivery is not None) for other in others):
+        raise Conflict(
+            "cart_mixes_digital",
+            "Digital items are ordered on their own, apart from things that are delivered. "
+            "Order the items in your cart first, or empty it.",
         )
     in_cart = set(db.scalars(select(CartItem.offer_id).where(CartItem.cart_id == cart.id)))
     if offer_id not in in_cart and len(in_cart) >= MAX_CART_LINES:
@@ -493,6 +514,10 @@ class DeliveryOption:
     promised_hours: int | None
 
 
+# A digital item's one way to the buyer (D-115): released on MarkX, free.
+DIGITAL_DELIVERY = DeliveryOption(DeliveryMode.DIGITAL, Money.zero(), None)
+
+
 def delivery_options(
     lines: Sequence[Line], rates: Mapping[DeliveryMode, DeliveryRate]
 ) -> list[DeliveryOption]:
@@ -593,13 +618,16 @@ def guest_address(
 
 @dataclass(frozen=True, slots=True)
 class Quote:
-    address: Address | GuestAddress
-    area: DeliveryArea
-    zone: DeliveryZone
+    # None for a digital order (D-115): it goes to no address.
+    address: Address | GuestAddress | None
+    area: DeliveryArea | None
+    zone: DeliveryZone | None
     groups: list[SellerQuote]
     items_total: Money
     delivery_total: Money
     price_changes: list[dict[str, Any]] = field(default_factory=list)
+    # Every line is a digital item (D-115): released on MarkX, never carried.
+    is_digital: bool = False
 
     @property
     def grand_total(self) -> Money:
@@ -615,7 +643,7 @@ def build_quote(
     user: User,
     cart: Cart,
     *,
-    address_id: uuid.UUID,
+    address_id: uuid.UUID | None,
     deliveries: Mapping[str, str],
     lock: bool = False,
 ) -> Quote:
@@ -623,10 +651,36 @@ def build_quote(
 
     Everything is recomputed from the database: the cart contributes only
     which offers and how many. `deliveries` maps a store's link name to the
-    chosen method.
+    chosen method. A cart of digital items (D-115) needs no address.
     """
-    address = accounts.get_own_address(db, user.id, address_id)
+    address = accounts.get_own_address(db, user.id, address_id) if address_id is not None else None
     return _quote(db, cart, address, deliveries=deliveries, lock=lock)
+
+
+def cart_is_digital(db: Session, cart_id: uuid.UUID) -> bool:
+    """Whether the cart holds a digital item (D-115). A cart never mixes
+    them with carried items (`set_cart_item`; the quote checks again)."""
+    return (
+        db.scalar(
+            select(CartItem.id)
+            .join(Offer, Offer.id == CartItem.offer_id)
+            .where(CartItem.cart_id == cart_id, Offer.digital_delivery.is_not(None))
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _refuse_digital_for_guest(db: Session, cart: Cart) -> None:
+    """A digital item is downloaded by its signed-in buyer only (D-115): a
+    guest, who has no account, cannot order one (and a guest pays at the
+    door, C-07, which a digital item has none of)."""
+    if cart_is_digital(db, cart.id):
+        raise Conflict(
+            "digital_needs_account",
+            "A digital item can be downloaded only by its buyer, signed in. Sign in with "
+            "Telegram to order it.",
+        )
 
 
 def build_guest_quote(
@@ -644,6 +698,7 @@ def build_guest_quote(
     is above a guest's largest pay-at-the-door order (AD-13), so the guest
     learns it before placing the order; placing checks everything again."""
     _refuse_while_guest_checkout_is_off(db)
+    _refuse_digital_for_guest(db, cart)
     quote = _quote(db, cart, guest, deliveries=deliveries, lock=lock)
     if not settings_store.get_bool(db, "guest_checkout.shop_collection"):
         collected = sorted(
@@ -665,21 +720,36 @@ def build_guest_quote(
 def _quote(
     db: Session,
     cart: Cart,
-    address: Address | GuestAddress,
+    address: Address | GuestAddress | None,
     *,
     deliveries: Mapping[str, str],
     lock: bool,
 ) -> Quote:
-    area = db.get(DeliveryArea, address.delivery_area_id)
-    zone = db.get(DeliveryZone, area.zone_id) if area is not None else None
-    if area is None or zone is None or not area.is_active or not zone.is_active:
-        raise Conflict(
-            "address_not_served", "MarkX does not deliver to that address at the moment."
-        )
+    # A digital order (D-115) goes to no address: none is needed or used.
+    is_digital = cart_is_digital(db, cart.id)
+    area: DeliveryArea | None = None
+    zone: DeliveryZone | None = None
+    if is_digital:
+        address = None
+    else:
+        if address is None:
+            raise ValidationFailed("address_required", "Choose where the order should go.")
+        area = db.get(DeliveryArea, address.delivery_area_id)
+        zone = db.get(DeliveryZone, area.zone_id) if area is not None else None
+        if area is None or zone is None or not area.is_active or not zone.is_active:
+            raise Conflict(
+                "address_not_served", "MarkX does not deliver to that address at the moment."
+            )
 
     lines = load_lines(db, cart.id, lock=lock)
     if not lines:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
+    if any((line.offer.digital_delivery is not None) != is_digital for line in lines):
+        raise Conflict(
+            "cart_mixes_digital",
+            "Digital items are ordered on their own, apart from things that are delivered. "
+            "Remove one kind from your cart first.",
+        )
     min_level = _min_level(db)
     unavailable = [
         {"offer_id": str(line.offer.id), "reason": problem}
@@ -700,12 +770,19 @@ def _quote(
             details={"offer_ids": without_note},
         )
 
-    rates = active_rates_for_zone(db, zone.id)
+    rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
     groups: list[SellerQuote] = []
     for group in group_by_seller(lines):
         store = group[0].store
-        options = {option.method.value: option for option in delivery_options(group, rates)}
-        chosen = deliveries.get(store.slug)
+        chosen: str | None
+        if is_digital:
+            # Released on MarkX when the shop records the payment: free, and
+            # the only way (D-115).
+            options = {DeliveryMode.DIGITAL.value: DIGITAL_DELIVERY}
+            chosen = deliveries.get(store.slug, DeliveryMode.DIGITAL.value)
+        else:
+            options = {option.method.value: option for option in delivery_options(group, rates)}
+            chosen = deliveries.get(store.slug)
         if chosen is None:
             raise ValidationFailed(
                 "delivery_choice_missing",
@@ -743,7 +820,9 @@ def _quote(
         for line in lines
         if line.item.price_seen_santim != line.offer.price_santim
     ]
-    return Quote(address, area, zone, groups, items_total, delivery_total, price_changes)
+    return Quote(
+        address, area, zone, groups, items_total, delivery_total, price_changes, is_digital
+    )
 
 
 # -- commission ----------------------------------------------------------------------
@@ -825,8 +904,25 @@ def _new_code(db: Session) -> str:
     raise RuntimeError("could not find a free order code")
 
 
+def _digital_snapshot(buyer: User) -> dict[str, Any]:
+    """A digital order's copy of "where it goes" (D-115): nowhere. The same
+    keys as an address, empty, except the buyer's name and phone number,
+    which the shop sees once it accepts (C.5), as for any order: the buyer
+    pays the shop directly."""
+    return {
+        "address_id": None, "recipient_name": buyer.name or None, "phone": buyer.phone,
+        "phone2": None, "area_name_am": None, "area_name_en": None, "zone_code": None,
+        "zone_name_am": None, "zone_name_en": None, "city": None, "landmark": None,
+        "latitude": None, "longitude": None, "driver_notes": None, "gate_photo_id": None,
+        "digital": True,
+    }  # fmt: skip
+
+
 def _address_snapshot(quote: Quote) -> dict[str, Any]:
     address, area, zone = quote.address, quote.area, quote.zone
+    assert address is not None
+    assert area is not None
+    assert zone is not None
     return {
         # A guest's address was typed, never saved (D-108): no id.
         "address_id": str(address.id) if address.id is not None else None,
@@ -1168,7 +1264,7 @@ def place_order(
     db: Session,
     user: User,
     *,
-    address_id: uuid.UUID,
+    address_id: uuid.UUID | None,
     deliveries: Mapping[str, str],
     payment_method: str,
     expected_total_santim: int,
@@ -1177,6 +1273,7 @@ def place_order(
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn the buyer's cart into one order with a seller order per seller.
+    A cart of digital items (D-115) needs no address (`address_id` None).
 
     Returns the order and whether it already existed: the same idempotency key
     sent again returns the first order and changes nothing. Any refusal raises,
@@ -1199,6 +1296,13 @@ def place_order(
 
     quote = build_quote(db, user, cart, address_id=address_id, deliveries=deliveries, lock=True)
     _refuse_changed_quote(quote, expected_total_santim)
+    if quote.is_digital and payment_method not in DIGITAL_PAYMENT_METHODS:
+        raise ValidationFailed(
+            "digital_payment_method",
+            "A digital item is paid to the shop directly before it is released: by Telebirr, "
+            "bank transfer or EthQR.",
+            details={"methods": list(DIGITAL_PAYMENT_METHODS)},
+        )
     own = set(
         db.scalars(
             select(SellerMember.seller_id).where(
@@ -1282,6 +1386,12 @@ class _Guest:
     browser_hash: bytes
 
 
+def _buyer(db: Session, user_id: uuid.UUID | None) -> User:
+    user = db.get(User, user_id) if user_id is not None else None
+    assert user is not None, "a digital order always has an account (D-115)"
+    return user
+
+
 def _write_order(
     db: Session,
     quote: Quote,
@@ -1301,9 +1411,10 @@ def _write_order(
     either way."""
     # Step 3: hold stock for every line, in ascending offer id order, before
     # anything else is written. One line short ends the whole order. An item
-    # made to order (D-114) is made for this buyer: no stock is held for it.
+    # made to order (D-114) is made for this buyer, and a digital item
+    # (D-115) has no shelf: no stock is held for either.
     item_ids = {line.offer.id: uuid7() for line in quote.lines}
-    stocked = [line for line in quote.lines if line.offer.made_to_order_days is None]
+    stocked = [line for line in quote.lines if not line.offer.unstocked]
     for line in sorted(stocked, key=lambda held: held.offer.id):
         if not offers.hold_stock(
             db, line.offer.id, line.item.quantity, reference_type="order_item",
@@ -1334,8 +1445,12 @@ def _write_order(
         items_total_santim=quote.items_total.amount,
         delivery_total_santim=quote.delivery_total.amount,
         grand_total_santim=quote.grand_total.amount,
-        address_snapshot=_address_snapshot(quote),
-        delivery_zone_id=quote.zone.id,
+        # A digital order (D-115) goes to no address and no zone.
+        address_snapshot=_digital_snapshot(_buyer(db, buyer_user_id))
+        if quote.is_digital
+        else _address_snapshot(quote),
+        delivery_zone_id=quote.zone.id if quote.zone is not None else None,
+        is_digital=quote.is_digital,
         channel=channel,
         language=language,
         idempotency_key=idempotency_key,
@@ -1394,11 +1509,13 @@ def _write_order(
                     # days the shop said it needs, as they were at ordering.
                     made_to_order_days=line.offer.made_to_order_days,
                     buyer_note=line.item.note if line.offer.made_to_order_days else None,
+                    # A digital item (D-115): how it reaches the buyer.
+                    digital_delivery=line.offer.digital_delivery,
                 )
             )
         db.flush()
         for line in group.lines:
-            if line.offer.made_to_order_days is not None:
+            if line.offer.unstocked:
                 continue  # nothing held, so nothing to reserve
             # One reservation beside each hold (D-030). It expires with the
             # seller's response window; the worker returns the stock after it.
@@ -1778,7 +1895,11 @@ def seller_respond(
             )
             .values(expires_at=hold_until)
         )
-        _notify_buyer(db, seller_order, order, "order.seller_confirmed")
+        # A digital order (D-115): the buyer now pays the shop directly.
+        _notify_buyer(
+            db, seller_order, order,
+            "order.digital_confirmed" if order.is_digital else "order.seller_confirmed",
+        )  # fmt: skip
     else:
         if not reason:
             raise ValidationFailed("reason_required", "Say why you cannot fulfil this order.")
@@ -2111,6 +2232,11 @@ def mark_ready(
     the staff dispatch board (P11, not built), so for now the seller dispatches."""
     now = now or _now()
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
+    if _parent(db, seller_order).is_digital:
+        raise Conflict(
+            "digital_released_by_payment",
+            "A digital order is released when you record the buyer's payment.",
+        )
     _move(
         db, seller_order, SellerOrderStatus.READY, actor_type=ActorType.SELLER,
         actor_user_id=member.user_id, reason=None, now=now,
@@ -2516,6 +2642,11 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
     hold_days = settings_store.get_int(db, "orders.fulfilment_hold_days")
     # made_to_order_hold_until(ready_by) <= now, as a date comparison.
     last_ready_day = now.astimezone(ADDIS_ABABA).date() - timedelta(days=hold_days + 1)
+    # A digital part (D-115) holds no stock either: the shop accepted it and
+    # no payment was recorded within the fulfilment days (PROVISIONAL P-115-5).
+    digital_unpaid = SellerOrder.order_id.in_(select(Order.id).where(Order.is_digital)) & (
+        SellerOrder.confirmed_at <= now - timedelta(days=hold_days)
+    )
     overdue = (
         select(OrderItem.seller_order_id)
         .join(InventoryReservation, InventoryReservation.order_item_id == OrderItem.id)
@@ -2529,7 +2660,11 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
             select(SellerOrder)
             .where(
                 SellerOrder.status.in_((SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)),
-                or_(SellerOrder.id.in_(overdue), SellerOrder.ready_by <= last_ready_day),
+                or_(
+                    SellerOrder.id.in_(overdue),
+                    SellerOrder.ready_by <= last_ready_day,
+                    digital_unpaid,
+                ),
                 # A part the buyer has paid for is never cancelled by a job:
                 # it keeps its stock and the operations watch asks staff to
                 # settle it (D-086, `paid_orders_waiting`).
@@ -2563,6 +2698,7 @@ def record_direct_payment(
     seller_order_id: uuid.UUID,
     *,
     method: str,
+    digital_keys: Mapping[uuid.UUID, str] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """The seller says the buyer paid them directly (D.12, Release 1), once
@@ -2572,11 +2708,28 @@ def record_direct_payment(
     status does not move (`paid` belongs to Protected prepay). Never from a
     browser redirect: this is a signed-in member's deliberate action, and it
     is audit-logged.
+
+    A digital order (D-115) is the one exception the founder made to "from
+    the handover on": the buyer pays the shop once it accepts, and recording
+    that payment is what releases the item (`_record_digital_payment`), in the same
+    transaction. So a digital part is paid at `confirmed`, and leaves this
+    call `delivered` and paid; a licence key is typed here, one per key line
+    (`digital_keys`, by order line). Nothing is ever paid but not released.
     """
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
     # Read once this call holds the order (as in resolve_dispute), so its
     # event is never stamped before one that came first.
     now = now or _now()
+    order = _parent(db, seller_order)
+    if order.is_digital:
+        return _record_digital_payment(
+            db, seller_order, order, member, actor, method=method,
+            digital_keys=digital_keys or {}, now=now,
+        )  # fmt: skip
+    if digital_keys:
+        raise ValidationFailed(
+            "digital_key_not_accepted", "A licence key is given only for a digital order."
+        )
     if seller_order.status not in PAYABLE:
         raise Conflict(
             "payment_not_recordable",
@@ -2610,6 +2763,139 @@ def record_direct_payment(
         after={"method": method, "amount_santim": intent.amount_santim},
     )  # fmt: skip
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.payment_recorded")
+    return seller_order
+
+
+DIGITAL_KEY_MAX_CHARS = 500
+_NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def _record_digital_payment(
+    db: Session,
+    seller_order: SellerOrder,
+    order: Order,
+    member: SellerMember,
+    actor: Actor,
+    *,
+    method: str,
+    digital_keys: Mapping[uuid.UUID, str],
+    now: datetime,
+) -> SellerOrder:
+    """A digital part's payment, recorded, and its items released at once
+    (D-115; the founder's request of 3 December 2026, part 3): the buyer
+    orders, the shop accepts, the buyer pays the shop directly, the shop
+    records it here, and MarkX releases the file, link or key on the
+    buyer's order page and in Telegram. Everything is checked before
+    anything changes; then, in one transaction, the part moves `confirmed ->
+    ready -> delivered` (the release is its handover, so the database's rule
+    that a payment is recorded only from the handover on still holds), each
+    line keeps what it released, and the payment is written. The problem
+    window starts as for any delivery."""
+    if seller_order.paid_at is not None:
+        raise Conflict("already_paid", "A payment was already recorded for this order.")
+    if seller_order.status != SellerOrderStatus.CONFIRMED:
+        raise Conflict(
+            "payment_not_recordable",
+            "Record the payment for a digital order once you have accepted it and the buyer has "
+            "paid you, never on an order that ended or was already released.",
+        )
+    if method not in DIGITAL_PAYMENT_METHODS:
+        raise ValidationFailed(
+            "digital_payment_method",
+            "A digital item is paid by Telebirr, bank transfer or EthQR.",
+            details={"methods": list(DIGITAL_PAYMENT_METHODS)},
+        )
+    items = list(
+        db.scalars(
+            select(OrderItem)
+            .where(OrderItem.seller_order_id == seller_order.id)
+            .order_by(OrderItem.id)
+        )
+    )
+    key_lines = {item.id for item in items if item.digital_delivery == DigitalDelivery.KEY}
+    unknown = sorted(str(item_id) for item_id in set(digital_keys) - key_lines)
+    if unknown:
+        raise ValidationFailed(
+            "digital_key_not_accepted",
+            "A licence key is given only for a line that sells one.",
+            details={"order_item_ids": unknown},
+        )
+    keys: dict[uuid.UUID, str] = {}
+    for item_id in key_lines:
+        key = (digital_keys.get(item_id) or "").strip()
+        if not key or len(key) > DIGITAL_KEY_MAX_CHARS or _NOT_ONE_PLAIN_LINE.search(key):
+            raise ValidationFailed(
+                "digital_key_required",
+                f"Type the buyer's licence key or code: one line, up to {DIGITAL_KEY_MAX_CHARS} "
+                "characters.",
+                details={"order_item_id": str(item_id)},
+            )
+        keys[item_id] = key
+    assets = {}
+    for item in items:
+        if item.digital_delivery in (DigitalDelivery.FILE, DigitalDelivery.LINK):
+            asset = digital_items.current_asset(db, item.offer_id)
+            if asset is None:
+                raise Conflict(
+                    "digital_file_missing",
+                    "Add the file or link this listing sells before you record the payment.",
+                )
+            assets[item.id] = asset
+    intent = db.scalar(
+        select(PaymentIntent)
+        .where(PaymentIntent.seller_order_id == seller_order.id)
+        .with_for_update(key_share=True)
+    )
+    assert intent is not None, "a seller order is always created with its payment intent"
+
+    # The release: the part's handover, with no code (nothing is carried).
+    shipment = _shipment(db, seller_order)
+    _move(
+        db, seller_order, SellerOrderStatus.READY, actor_type=ActorType.SELLER,
+        actor_user_id=member.user_id, reason=None, now=now,
+    )  # fmt: skip
+    seller_order.ready_at = now
+    _track(db, shipment, ShipmentStatus.READY, actor_type=ActorType.SELLER, actor_user_id=member.user_id)  # fmt: skip
+    _move(
+        db, seller_order, SellerOrderStatus.DELIVERED, actor_type=ActorType.SELLER,
+        actor_user_id=member.user_id, reason=None, now=now,
+    )  # fmt: skip
+    seller_order.delivered_at = now
+    seller_order.problem_window_ends_at = now + timedelta(
+        hours=settings_store.get_int(db, "orders.problem_window_hours")
+    )
+    shipment.delivered_at = now
+    _track(db, shipment, ShipmentStatus.DELIVERED, actor_type=ActorType.SELLER, actor_user_id=member.user_id)  # fmt: skip
+    for item in items:
+        item.digital_released_at = now
+        if item.id in keys:
+            item.digital_key_encrypted = encrypt_text(keys[item.id])
+        else:
+            item.digital_asset_id = assets[item.id].id
+    db.flush()
+
+    # The payment, as the shop's word, as for any direct order.
+    seller_order.paid_method = method
+    seller_order.paid_at = now
+    intent.status = IntentStatus.SUCCEEDED.value
+    intent.method = method
+    intent.settled_at = now
+    db.add(
+        PaymentAttempt(
+            intent_id=intent.id,
+            status="succeeded",
+            raw_result={"recorded_by": "seller", "method": method},
+            recorded_by_user_id=member.user_id,
+        )
+    )
+    db.flush()
+    # Never the key itself.
+    audit.record_by(
+        db, actor, "seller_order.record_payment", "seller_order", seller_order.id,
+        after={"method": method, "amount_santim": intent.amount_santim,
+               "digital_released": [str(item.id) for item in items]},
+    )  # fmt: skip
+    _notify_buyer(db, seller_order, order, "order.digital_released")
     return seller_order
 
 

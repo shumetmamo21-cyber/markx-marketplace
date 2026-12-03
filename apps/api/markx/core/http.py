@@ -105,7 +105,9 @@ async def _request_context_middleware(
     duration_ms = round((time.perf_counter() - started) * 1000, 1)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # A route may ask for a stricter one: a digital item's download sends no
+    # referrer at all (D-115).
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     # API responses are data, never framed and never cached by shared caches
     # unless a route opts in.
     response.headers.setdefault("Cache-Control", "no-store")

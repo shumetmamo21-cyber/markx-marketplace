@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { readyByBounds } from "@/lib/listing";
 
@@ -12,13 +13,20 @@ import { ProblemNotice } from "./Resilience";
 
 type Order = components["schemas"]["SellerOrderOut"];
 type Payment = components["schemas"]["PaymentRecordIn"]["method"];
-type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed" | "return" | "payment" | "reply";
+type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed" | "return" | "payment" | "release" | "reply";
 
 // Only once the goods are handed over, as the API decides (F-09, D-087): never in advance.
 const PAYABLE = ["delivered", "completed", "disputed"];
 
-/** What this seller may do next, by the life cycle (G.6); the API checks again. */
-export function nextActions(order: Order): Kind[] {
+/** What this seller may do next, by the life cycle (G.6); the API checks again.
+ * A digital order (D-115) is never packed or carried: once accepted, the
+ * shop records the buyer's payment, which releases the item at once. */
+export function nextActions(order: Pick<Order, "status" | "delivery_method" | "paid_at" | "problem">): Kind[] {
+  if (order.delivery_method === "digital") {
+    const digital: Kind[] = order.status === "placed" ? ["confirm", "decline"] : order.status === "confirmed" && !order.paid_at ? ["release"] : [];
+    if (order.problem && order.problem.status !== "resolved") digital.push("reply");
+    return digital;
+  }
   const collection = order.delivery_method === "shop_collection";
   const byStatus: Record<string, Kind[]> = {
     placed: ["confirm", "decline"],
@@ -33,8 +41,9 @@ export function nextActions(order: Order): Kind[] {
   return actions;
 }
 
-export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; order: Order; t: Pick<Messages, "seller" | "checkout" | "apiErrors"> }) {
+export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; order: Order; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
   const s = t.seller;
+  const d = t.digital;
   const router = useRouter();
   const [open, setOpen] = useState<Kind | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +73,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
   if (!actions.length) return null;
   const label: Record<Kind, string> = {
     confirm: s.confirm, decline: s.decline, ready: s.markReady, dispatch: s.dispatch, handover: s.handover,
-    failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, reply: s.problemReply,
+    failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, release: d.release, reply: s.problemReply,
   };
   const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
   const submit = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
@@ -92,7 +101,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
               type="button"
               aria-expanded={open === kind}
               onClick={() => setOpen(open === kind ? null : kind)}
-              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "confirm" ? "border-highland bg-highland text-white" : kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
+              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "confirm" || kind === "release" ? "border-highland bg-highland text-white" : kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
             >
               {label[kind]}
             </button>
@@ -192,6 +201,37 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
             </select>
           </label>
           <button type="submit" disabled={busy} className={submit}>{s.recordPayment}</button>
+        </form>
+      ) : null}
+
+      {open === "release" ? (
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const body = releaseRequest(new FormData(event.currentTarget), order.items);
+            if (!body) {
+              setProblem({ code: "digital_key_required", text: apiErrorText(t, "digital_key_required"), retry: () => undefined });
+              return;
+            }
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment", { ...path, body }));
+          }}
+        >
+          <p className="rounded-card border border-clay p-3 text-sm font-semibold">{d.releaseLead}</p>
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">{s.paymentMethod}</span>
+            <select name="method" defaultValue={DIGITAL_PAYMENTS.includes(order.payment_method as Payment) ? (order.payment_method as Payment) : "telebirr"} className={field}>
+              {DIGITAL_PAYMENTS.map((m) => <option key={m} value={m}>{t.checkout[`pay_${m}`]}</option>)}
+            </select>
+          </label>
+          {order.items.filter((item) => item.digital_delivery === "key").map((item) => (
+            <label key={item.id} className="block space-y-1">
+              <span className="text-sm font-semibold">{fill(d.keyFor, { title: item.title })}</span>
+              <input name={keyField(item.id)} required maxLength={DIGITAL_KEY_MAX_CHARS} autoComplete="off" spellCheck={false} className={`${field} font-mono`} />
+              <span className="block text-sm text-slate">{d.keyHint}</span>
+            </label>
+          ))}
+          <button type="submit" disabled={busy} className={submit}>{d.release}</button>
         </form>
       ) : null}
 

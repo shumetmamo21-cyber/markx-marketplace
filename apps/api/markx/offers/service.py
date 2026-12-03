@@ -39,8 +39,10 @@ from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.notifications import service as notifications
+from markx.offers import digital
 from markx.offers.models import (
     Condition,
+    DigitalDelivery,
     Inventory,
     InventoryMovement,
     MovementReason,
@@ -120,6 +122,7 @@ def _offer_snapshot(offer: Offer) -> dict[str, object]:
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
         "made_to_order_days": offer.made_to_order_days,
+        "digital_delivery": offer.digital_delivery,
     }
 
 
@@ -324,6 +327,9 @@ class OfferInput:
     # Made after the order, in about this many days (D-114): a shop's own
     # listing only; no stock count then.
     made_to_order_days: int | None = None
+    # A digital item (D-115): a shop's own listing only, new, never carried,
+    # never made to order, and with no stock count.
+    digital_delivery: str | None = None
 
 
 MADE_TO_ORDER_MAX_DAYS = 90  # PROVISIONAL P-114-5
@@ -347,6 +353,28 @@ def _check_delivery(rider: bool, courier: bool, collection: bool) -> None:
 check_delivery = _check_delivery
 
 
+def check_digital(data: OfferInput) -> None:
+    """A digital item (D-115) is new, is not made to order and is never
+    carried or collected: it is released on MarkX when the shop records the
+    payment. The database holds the same (`ck_offers_digital_is_new_and_not_carried`)."""
+    if data.digital_delivery not in {kind.value for kind in DigitalDelivery}:
+        raise ValidationFailed(
+            "digital_delivery_invalid", "Choose a file, a licence key or a download link."
+        )
+    if data.condition != Condition.NEW:
+        raise ValidationFailed("digital_is_new", "A digital item is always new.")
+    if data.made_to_order_days is not None:
+        raise ValidationFailed("digital_not_made_to_order", "A digital item is not made to order.")
+    if (
+        data.delivers_by_seller_rider
+        or data.delivers_by_partner_courier
+        or (data.offers_shop_collection)
+    ):
+        raise ValidationFailed(
+            "digital_not_carried", "A digital item is released on MarkX, never delivered."
+        )
+
+
 def create_offer(
     db: Session, actor: Actor, seller: Seller, data: OfferInput, *, own_listing: bool = False
 ) -> Offer:
@@ -363,9 +391,13 @@ def create_offer(
     _require_trading(seller)
     _check_price(data.price_santim)
     _check_condition(seller, data.condition)
-    _check_delivery(
-        data.delivers_by_seller_rider, data.delivers_by_partner_courier, data.offers_shop_collection
-    )
+    if data.digital_delivery is None:
+        _check_delivery(
+            data.delivers_by_seller_rider, data.delivers_by_partner_courier,
+            data.offers_shop_collection,
+        )  # fmt: skip
+    else:
+        check_digital(data)
     check_made_to_order_days(data.made_to_order_days)
     if not 0 <= data.quantity <= MAX_STOCK:
         raise ValidationFailed("stock_invalid", "Enter a stock count from 0 upward.")
@@ -386,6 +418,8 @@ def create_offer(
         raise ValidationFailed(
             "made_to_order_listing_only", "Only your own listing can be made to order."
         )
+    if data.digital_delivery is not None and not own_listing:
+        raise ValidationFailed("digital_listing_only", "Only your own listing can be digital.")
 
     now = _now()
     existing = db.scalar(
@@ -431,6 +465,7 @@ def create_offer(
     offer.delivers_by_partner_courier = data.delivers_by_partner_courier
     offer.offers_shop_collection = data.offers_shop_collection
     offer.made_to_order_days = data.made_to_order_days
+    offer.digital_delivery = data.digital_delivery
     try:
         db.flush()
     except IntegrityError as exc:
@@ -488,6 +523,12 @@ def update_offer(
     offer = get_own_offer(db, seller.id, offer_id, lock=True)
     if offer.status == OfferStatus.REMOVED:
         raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
+    if offer.digital_delivery is not None and (
+        delivers_by_seller_rider or delivers_by_partner_courier or offers_shop_collection
+    ):
+        raise ValidationFailed(
+            "digital_not_carried", "A digital item is released on MarkX, never delivered."
+        )
     before = _offer_snapshot(offer)
     now = _now()
     if price_santim is not None and price_santim != offer.price_santim:
@@ -514,10 +555,11 @@ def update_offer(
         offer.delivers_by_partner_courier = delivers_by_partner_courier
     if offers_shop_collection is not None:
         offer.offers_shop_collection = offers_shop_collection
-    _check_delivery(
-        offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,
-        offer.offers_shop_collection,
-    )  # fmt: skip
+    if offer.digital_delivery is None:
+        _check_delivery(
+            offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,
+            offer.offers_shop_collection,
+        )  # fmt: skip
     db.flush()
     after = _offer_snapshot(offer)
     if after != before:
@@ -578,6 +620,9 @@ def resume_offer(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID)
     offer = get_own_offer(db, seller.id, offer_id, lock=True)
     if offer.status != OfferStatus.PAUSED:
         raise Conflict("offer_not_paused", "Only a paused offer can be resumed.")
+    if not digital.ready_to_sell(db, offer):
+        # A digital file or link listing goes on sale only with what it sells (D-115).
+        raise Conflict("digital_file_missing", "Add the file or link this listing sells first.")
     offer.price_confirmed_at = offer.stock_confirmed_at = _now()
     return _change_status(db, actor, offer, OfferStatus.ACTIVE, "offer.resume")
 

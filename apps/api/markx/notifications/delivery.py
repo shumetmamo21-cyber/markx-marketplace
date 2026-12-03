@@ -79,6 +79,7 @@ from markx.notifications.push import (
     PushSendError,
     PushStatus,
 )
+from markx.orders import digital
 from markx.orders.models import OrderItem, SellerOrder
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.telegram_bot import keyboards, products
@@ -314,6 +315,21 @@ def _product_names(db: Session, notification: Notification, user: User) -> str:
     return products.for_notification(db, seller_id, seller_order_id, user.language)
 
 
+def _digital_keys(db: Session, notification: Notification, user: User) -> list[str]:
+    """The licence keys for a buyer's release message (D-115), else []. Read
+    now from the order, only for the account that bought it and only while
+    each key may be used; never stored with the notification."""
+    params: dict[str, Any] = notification.params or {}
+    if notification.template != texts.DIGITAL_KEY_TEMPLATE or "seller_id" in params:
+        return []
+    try:
+        order_id = uuid.UUID(str(params["order_id"]))
+        seller_order_id = uuid.UUID(str(params["seller_order_id"]))
+    except (KeyError, ValueError):
+        return []
+    return digital.released_keys(db, user.id, order_id, seller_order_id)
+
+
 def _order_photo(db: Session, notification: Notification) -> str | None:
     """The picture for a message about one seller order (D-113): the first
     ordered product's public photo, as an `https://` link Telegram can fetch,
@@ -389,6 +405,11 @@ def _telegram(
         # now, for the person it goes to (checked above), in their language;
         # never stored with the notification and never in an SMS.
         params[texts.PRODUCTS_PARAM] = names
+    keys = _digital_keys(db, notification, user)
+    if keys:
+        # D-115: a released licence key reaches its buyer in Telegram too. Read
+        # now, for the buyer only; never stored and never in an SMS.
+        params[texts.DIGITAL_KEY_PARAM] = keys
     try:
         result = sender.send(
             telegram_id=user.telegram_id,

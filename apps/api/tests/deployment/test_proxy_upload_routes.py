@@ -52,16 +52,18 @@ def _upload_paths() -> list[str]:
 def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> None:
     pattern, _ = _upload_location()
     paths = _upload_paths()
-    # The ten routes that take a file today: the two R17-1 found among
+    # The eleven routes that take a file today: the two R17-1 found among
     # them, a shop's product suggestion, which carries its photos since
-    # D-113 (a product is shown only with a photo), and a shop's own listing
-    # with its photos and another photo of it, since D-114.
-    assert len(paths) == 10, paths
+    # D-113 (a product is shown only with a photo), a shop's own listing
+    # with its photos and another photo of it, since D-114, and the file a
+    # digital listing sells, since D-115.
+    assert len(paths) == 11, paths
     assert f"/api/v1/seller/{SAMPLE_ID}/store/logo" in paths
     assert f"/api/v1/me/addresses/{SAMPLE_ID}/gate-photo" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/product-proposals" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/photos" in paths
+    assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/digital-file" in paths
     missing = [path for path in paths if not re.fullmatch(pattern, path)]
     assert missing == [], f"upload routes nginx would refuse above 1 MB: {missing}"
 

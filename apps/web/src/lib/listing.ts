@@ -1,3 +1,4 @@
+import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
@@ -20,12 +21,16 @@ export type ListingIn = {
   delivers_by_seller_rider: boolean;
   delivers_by_partner_courier: boolean;
   offers_shop_collection: boolean;
+  // A digital item (D-115): how the buyer gets it, and the shop's own link
+  // for a link listing. A file is sent next, on its own.
+  digital_delivery: DigitalKind | null;
+  digital_link: string | null;
   accepts_banned_list: true;
 };
 
 /** As the API keeps them (apps/api/markx/offers/service.py, orders/models.py). */
 export const MADE_TO_ORDER_MAX_DAYS = 90;
-export const NOTE_MAX_CHARS = 300;
+export { cleanNote, NOTE_MAX_CHARS } from "./note";
 export const LISTING_CONDITIONS: readonly Condition[] = ["new", "used", "refurbished", "open_box"];
 
 type Fields = { get(name: string): FormDataEntryValue | null };
@@ -33,10 +38,32 @@ type Fields = { get(name: string): FormDataEntryValue | null };
 /** The new-listing form as the API takes it (D-114), or null while the shop
  * has not confirmed that it read the list of things never sold. Made to
  * order sends no stock and the days needed; from stock sends the count and
- * no days. The API checks every value again. */
+ * no days. A digital item (D-115) is new, has no stock, is never made to
+ * order and is never carried; only a link listing sends a link. The API
+ * checks every value again. */
 export function listingRequest(form: Fields): ListingIn | null {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   if (form.get("banned") !== "on") return null;
+  const kind = text("selling") === "digital" ? text("digital_kind") : "";
+  if (kind) {
+    if (!isDigitalKind(kind)) return null;
+    return {
+      ...carriedListing(form, text),
+      condition: "new",
+      quantity: 0,
+      made_to_order_days: null,
+      warranty_months: 0,
+      delivers_by_seller_rider: false,
+      delivers_by_partner_courier: false,
+      offers_shop_collection: false,
+      digital_delivery: kind,
+      digital_link: kind === "link" ? text("digital_link") : null,
+    };
+  }
+  return carriedListing(form, text);
+}
+
+function carriedListing(form: Fields, text: (name: string) => string): ListingIn {
   const madeToOrder = text("sold") === "made_to_order";
   const condition = text("condition") as Condition;
   return {
@@ -54,6 +81,8 @@ export function listingRequest(form: Fields): ListingIn | null {
     delivers_by_seller_rider: form.get("rider") === "on",
     delivers_by_partner_courier: form.get("courier") === "on",
     offers_shop_collection: form.get("collection") === "on",
+    digital_delivery: null,
+    digital_link: null,
     accepts_banned_list: true,
   };
 }
@@ -72,11 +101,4 @@ export function listingState(row: { status: string; offer_status: string; remove
   if (row.removed_by_staff) return "takenDown";
   if (row.status !== "approved" || row.offer_status === "removed") return "ended";
   return row.shown_to_buyers ? "live" : "hidden";
-}
-
-/** The note an item made to order carries, as the API takes it: trimmed, and
- * null when empty. */
-export function cleanNote(note: string): string | null {
-  const trimmed = note.trim();
-  return trimmed ? trimmed.slice(0, NOTE_MAX_CHARS) : null;
 }

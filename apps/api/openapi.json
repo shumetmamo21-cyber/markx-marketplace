@@ -377,6 +377,22 @@
             ],
             "title": "Delivery Promised Hours"
           },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1102,6 +1118,20 @@
         "title": "Body_propose_product_api_v1_seller__seller_id__product_proposals_post",
         "type": "object"
       },
+      "Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post",
+        "type": "object"
+      },
       "Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post": {
         "properties": {
           "file": {
@@ -1825,6 +1855,22 @@
             "title": "Condition",
             "type": "string"
           },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
+          },
           "line_total_santim": {
             "title": "Line Total Santim",
             "type": "integer"
@@ -1956,6 +2002,11 @@
           },
           "has_price_changes": {
             "title": "Has Price Changes",
+            "type": "boolean"
+          },
+          "is_digital": {
+            "default": false,
+            "title": "Is Digital",
             "type": "boolean"
           },
           "items_total_santim": {
@@ -2307,9 +2358,16 @@
         "description": "There is no price in this request. The browser says what and where;\nthe server decides what it costs.",
         "properties": {
           "address_id": {
-            "format": "uuid",
-            "title": "Address Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Id"
           },
           "deliveries": {
             "items": {
@@ -2341,7 +2399,6 @@
           }
         },
         "required": [
-          "address_id",
           "deliveries",
           "payment_method",
           "expected_total_santim",
@@ -2631,7 +2688,8 @@
             "enum": [
               "seller_rider",
               "partner_courier",
-              "shop_collection"
+              "shop_collection",
+              "digital"
             ],
             "title": "Method",
             "type": "string"
@@ -2703,6 +2761,54 @@
           "sent_at"
         ],
         "title": "DevSmsOut",
+        "type": "object"
+      },
+      "DigitalFileOut": {
+        "additionalProperties": false,
+        "description": "The file a digital listing sells, as its shop sees it (D-115).",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "added_at"
+        ],
+        "title": "DigitalFileOut",
+        "type": "object"
+      },
+      "DigitalLinkIn": {
+        "additionalProperties": false,
+        "description": "A new download link for a digital link listing (D-115).",
+        "properties": {
+          "link": {
+            "maxLength": 500,
+            "minLength": 12,
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "DigitalLinkIn",
         "type": "object"
       },
       "DispatchIn": {
@@ -2928,6 +3034,27 @@
         ],
         "title": "DocumentType",
         "type": "string"
+      },
+      "DownloadLinkOut": {
+        "additionalProperties": false,
+        "description": "A download link for one released digital item (D-115): it works only\nfor the signed-in buyer it was made for, and only until it expires.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "DownloadLinkOut",
+        "type": "object"
       },
       "EligibilityOut": {
         "additionalProperties": false,
@@ -4835,9 +4962,75 @@
             ],
             "title": "Buyer Note"
           },
+          "can_download": {
+            "default": false,
+            "title": "Can Download",
+            "type": "boolean"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
+          },
+          "digital_file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital File Name"
+          },
+          "digital_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Key"
+          },
+          "digital_released_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Released At"
+          },
+          "digital_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Size Bytes"
           },
           "id": {
             "format": "uuid",
@@ -4977,6 +5170,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_digital": {
+            "default": false,
+            "title": "Is Digital",
+            "type": "boolean"
           },
           "is_guest": {
             "title": "Is Guest",
@@ -5138,6 +5336,19 @@
       "PaymentRecordIn": {
         "additionalProperties": false,
         "properties": {
+          "digital_keys": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 30,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Digital Keys",
+            "type": "object"
+          },
           "method": {
             "enum": [
               "cash",
@@ -5514,6 +5725,22 @@
           "delivers_by_seller_rider": {
             "title": "Delivers By Seller Rider",
             "type": "boolean"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "id": {
             "format": "uuid",
@@ -6820,9 +7047,16 @@
         "additionalProperties": false,
         "properties": {
           "address_id": {
-            "format": "uuid",
-            "title": "Address Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Id"
           },
           "deliveries": {
             "items": {
@@ -6834,7 +7068,6 @@
           }
         },
         "required": [
-          "address_id",
           "deliveries"
         ],
         "title": "QuoteIn",
@@ -6862,6 +7095,11 @@
             "title": "Groups",
             "type": "array"
           },
+          "is_digital": {
+            "default": false,
+            "title": "Is Digital",
+            "type": "boolean"
+          },
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
@@ -6878,8 +7116,15 @@
             "type": "array"
           },
           "zone_code": {
-            "title": "Zone Code",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Code"
           }
         },
         "required": [
@@ -6961,6 +7206,22 @@
               }
             ],
             "title": "Delivery Promised Hours"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "id": {
             "format": "uuid",
@@ -8086,6 +8347,43 @@
             "title": "Description En",
             "type": "string"
           },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
+          },
+          "digital_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigitalFileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digital_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Link"
+          },
           "handmade": {
             "title": "Handmade",
             "type": "boolean"
@@ -8238,6 +8536,22 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "handmade": {
             "title": "Handmade",
@@ -8411,6 +8725,22 @@
           "delivers_by_seller_rider": {
             "title": "Delivers By Seller Rider",
             "type": "boolean"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "id": {
             "format": "uuid",
@@ -8603,6 +8933,22 @@
           "delivers_by_seller_rider": {
             "title": "Delivers By Seller Rider",
             "type": "boolean"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "id": {
             "format": "uuid",
@@ -9557,6 +9903,22 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "digital_delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "file",
+                  "key",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digital Delivery"
           },
           "handmade": {
             "title": "Handmade",
@@ -16816,6 +17178,64 @@
         ]
       }
     },
+    "/api/v1/downloads/{item_id}": {
+      "get": {
+        "description": "The released item behind a download link (D-115): the file, as an\nattachment, or a redirect to the shop's own link. The link alone is not\nenough: the buyer it was made for must be signed in.",
+        "operationId": "download_api_v1_downloads__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/gate-photos/{photo_id}/content": {
       "get": {
         "description": "The photo behind a signed link: the same person it was issued to must\nbe signed in, and still be allowed. Never for a staff session.",
@@ -17475,6 +17895,60 @@
           }
         },
         "summary": "Read My Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{order_id}/items/{item_id}/download-link": {
+      "post": {
+        "description": "A download link for a released digital file or link (D-115). It works\nfor ten minutes, and only for this signed-in buyer.",
+        "operationId": "make_download_link_api_v1_me_orders__order_id__items__item_id__download_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Download Link",
         "tags": [
           "orders"
         ]
@@ -19664,6 +20138,156 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/digital-file": {
+      "post": {
+        "description": "The file a digital file listing sells (D-115): a photo, a PDF, an EPUB\ne-book or an MP3, up to 20 MB, kept privately. The first file puts the\nlisting on sale; a later one replaces it for orders released from then on.",
+        "operationId": "set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Listing Digital File",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/digital-link": {
+      "put": {
+        "description": "A new download link for a digital link listing (D-115), for orders\nreleased from then on.",
+        "operationId": "set_listing_digital_link_api_v1_seller__seller_id__listings__product_id__digital_link_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigitalLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Listing Digital Link",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/listings/{product_id}/end": {
       "post": {
         "description": "Stop selling it: the listing leaves search and its page. Orders\nalready placed go on as before.",
@@ -21264,7 +21888,7 @@
     },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment": {
       "post": {
-        "description": "The buyer paid the seller directly (D.12): the seller's word, recorded.",
+        "description": "The buyer paid the seller directly (D.12): the seller's word, recorded.\nFor a digital order (D-115), recording the payment releases the file,\nlink or key (typed here, `digital_keys`) to the buyer at once.",
         "operationId": "record_seller_order_payment_api_v1_seller__seller_id__orders__seller_order_id__payment_post",
         "parameters": [
           {

@@ -1,12 +1,13 @@
 # Development status
 
 **Last updated:** 3 December 2026, by the session carrying out the
-**founder's four-part request of 3 December 2026**, part 2 (D-114), on
-branch `claude/pensive-feynman-mpckin-part2`, from `main` at `a2ccab5` (the
-merge of pull request #21, D-113) with the complete history. This part's own
+**founder's four-part request of 3 December 2026**, part 3 (D-115), on
+branch `claude/pensive-feynman-mpckin-part3`, from `main` at `f7445b8` (the
+merge of pull request #22, D-114) with the complete history. This part's own
 pull request is recorded with its runs and merge commit in the next part's
-entry (D-115) and in the session's report. **Main's recent merge commits:**
-`a2ccab5`, pull request #21 (D-113); `eeef545`, pull request #20 (D-112);
+entry (D-116) and in the session's report. **Main's recent merge commits:**
+`f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
+`eeef545`, pull request #20 (D-112);
 `a6c8e07`, pull request #19 (D-111);
 `9ce3c8d`, pull
 request #18 (D-110); `b6f0429`, pull request #17 (D-109); `e06bd83`, pull
@@ -21,10 +22,31 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## Digital items: a file MarkX keeps, a licence key or the shop's own link (3 December 2026, D-115)
+
+**Part 3 of the founder's four-part request of 3 December 2026** (parts 1
+and 2 are D-113 and D-114, below; part 4 follows: see "Next task"). **One
+migration, `0027`: a new table, new columns and checks, and five categories
+added only where missing; no data changed or deleted. Nothing deployed; no
+server, account or paid resource.** Details and eleven PROVISIONAL values
+(P-115-1 to P-115-11): `docs/DECISIONS.md`, D-115.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. A digital product delivered as a file MarkX keeps (safe types, size limits), a licence key or code, or the seller's own link; software only as a key or the seller's link, never program files (PROVISIONAL) | "A digital item" on the listing form, with "4. What the buyer gets": a file, a key or the shop's own link. Files: JPEG, PNG, WebP, PDF, EPUB and MP3, known from their own bytes, up to 20 MB, kept in the private store; programs and archives refused. A key is typed for each buyer with the payment; a link is kept encrypted and shown to nobody before a payment | 11 new API tests in `test_d115_digital.py` and 22 in `test_d115_digital_files.py`, each failing on the old code |
+| 2. The buyer orders, the shop confirms, the buyer pays the shop directly, the shop records the payment, and MarkX releases the item at once on the order page and in Telegram; for digital orders only, the recorded payment comes before release, replacing D-087's "from handover on" (PROVISIONAL); download links expire and work only for that buyer | The shop accepts; the buyer is told to pay the shop (telebirr, bank transfer or ETHQR, never cash); "Record the payment and release the item" releases it in the same step. The buyer's order page shows the key, or a Download button that makes a link working 10 minutes for that signed-in buyer only; Telegram carries a key itself | The API tests (released only by the recorded payment; links refused to anyone else and once expired; keys only to their buyer, in Telegram too); 13 unit tests in `test_d115_texts.py`; the journey |
+| 3. No delivery address or area; the buyer sees how payment and delivery work before ordering; reviews, reports, disputes, limits, the not-your-own-shop rule and the banned list as for other orders | No address, area or delivery fee; how it works is on the product page, in the cart and at checkout, with a notice of its own before ordering. A guest is asked to sign in. Every existing rule applies unchanged | The API tests (one copy, never mixed with delivered items, a guest refused, the own shop refused, banned words refused, problems, take-downs and refunds, cancelled when nobody pays); the web unit tests |
+| A browser journey: a seller lists a digital photo, a buyer orders it, the seller records payment, and the buyer downloads it | `e2e/digital-download.mjs`, 360 px wide, in `journeys.yml`: the bytes downloaded are the bytes sold, and the link refuses a visitor, the shop and a forged signature; every page it opens checked by axe in English and Amharic | The journey, run here (see "Tests executed") and in the pull request's checks |
+
+**Pull request #22's final runs** (D-114, from GitHub): on its last commit
+`507df3b`, CI #207 and Browser journeys #83 passed; merged as `f7445b8`, a
+normal merge pinned to that commit, the branch kept; `main` passed CI #208
+and Browser journeys #84.
+
 ## Shops sell anything legal: their own listings, made to order, a category tree and the things never sold (3 December 2026, D-114)
 
 **Part 2 of the founder's four-part request of 3 December 2026** (part 1 is
-D-113, below; parts 3 and 4 follow: see "Next task"). **One migration,
+D-113, below; part 3 is D-115, above; part 4 follows: see "Next task"). **One migration,
 `0026`: new columns, checks and one index, and starting categories and
 banned words added only where missing; no data changed or deleted. Nothing
 deployed; no server, account or paid resource.** Details and seven
@@ -2306,6 +2328,92 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Digital items: a file MarkX keeps, a licence key or the shop's own link**
+(D-115, part 3 of the founder's request of 3 December 2026), on 3 December
+2026, branch `claude/pensive-feynman-mpckin-part3` from `main` at `f7445b8`
+(complete history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1` and PostgreSQL
+17.12's tools, as in CI; a second PostgreSQL for the journeys and for the
+runs made beside the whole suite. Docker was started by hand on this
+machine. The journeys ran against the production build of the web app and
+the API with demo data, as in CI's workflow, with the same local stand-in for
+its Compose stack as in D-113. **Nothing reached Telegram, Google or any
+server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch, its final code)
+                                                          ->  2443 passed in 35 min 46 s
+                                                              (main's 2391, the 46 new tests, 4 new cases of
+                                                              test_notification_delivery's check that no text sent
+                                                              outside MarkX carries personal data, one per new message
+                                                              and language, and 2 new cases of test_seller_isolation's
+                                                              check that every route of a shop refuses a non-member,
+                                                              one per new route; 2443 collected, none removed).
+                                                              That run read test_d115_digital.py with its first
+                                                              made-up licence key, which the secret scan took for a
+                                                              real one; the key was then labelled TEST-ONLY in its
+                                                              own value (.gitleaks.toml, D-097), nothing else in
+                                                              the API changed, and the file was run again: 11 passed
+  CI on pull request 23 (495a96f)                         ->  CI #209 and Browser journeys #85: every check passed
+  tests/api/test_d115_digital.py                          ->  11 passed
+  tests/storage/test_d115_digital_files.py                ->  22 passed
+  tests/unit/test_d115_texts.py                           ->  13 passed
+  tests/deployment/test_proxy_upload_routes.py            ->  2 passed (eleven upload routes)
+the new API tests on the old code (f7445b8, with the three new test files and the changed proxy test
+copied in)                                                ->  46 of 46 fail: none of the three files can load (no
+                                                              markx.orders.digital; no sniff_digital_file_type; no
+                                                              DIGITAL_KEY_PARAM); test_proxy_upload_routes: the changed
+                                                              test fails (10 upload routes, not 11), the other one
+                                                              passes, unchanged
+ruff check / ruff format --check / mypy markx             ->  passed / 307 files already formatted / no issues in 168 files
+alembic upgrade head (an empty database) / alembic check  ->  0026 -> 0027, then 30 categories (D-114's 25 and the 5
+                                                              digital ones) / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run lint / typecheck / vitest / build       ->  passed / passed / 279 passed in 32 files (main: 255 in 29) / built
+the new web tests on the old code (f7445b8)               ->  digital.test.ts and report.test.ts cannot load (digital.ts
+                                                              and report.ts do not exist); listing.test.ts: 4 tests
+                                                              fail; notifications.test.ts: 2 tests fail;
+                                                              seller-order-actions.test.ts (new): the digital order's
+                                                              test fails, and its 2 tests of a delivered order pass
+                                                              (they pin what did not change)
+every journey in journeys.yml's order, on a fresh demo database (seed_demo with its photos)
+                                                          ->  page weight: every page within budget (home 188.8 KB in
+                                                              23 requests, search 193.4 KB, product 202.5 KB with
+                                                              157.1 KB of script, product in English 197.7 KB,
+                                                              sign-in 194.1 KB); seller-dashboard, buyer-journey,
+                                                              staff-journey, admin-queues, shop-screens,
+                                                              setup-and-account, network-recovery, sign-in cooldown,
+                                                              telegram off, telegram on, telegram sign-in,
+                                                              release1-d107, guest-checkout, own-listing and
+                                                              digital-download (new): all passed, no console error;
+                                                              every-page-a11y: "136 pages: no accessibility
+                                                              violation, no old yellow, every filled button in the
+                                                              founder's colours (540 green)"
+the first full journey run on this branch, fixed before the final run
+                                                          ->  page weight: the Amharic product page 210.2 KB, over the
+                                                              210 KB ceiling (D-115 section 5: a report form now gets
+                                                              only its own error words, and the add-to-cart button
+                                                              only the note helpers; the ceiling did not change);
+                                                              telegram sign-in: "Review" pressed just after the first
+                                                              address was saved priced the order before the cart was
+                                                              read for that address's zone, and "Place order" was
+                                                              refused (D-115 section 5, checkoutReady, two new tests)
+the same first run: setup-and-account and every-page-a11y refused at their staff sign-in
+                                                          ->  the existing lock (audit M3, D-101: 5 failed staff
+                                                              sign-ins from one address in 15 minutes; a code used a
+                                                              second time in its 30-second window counts as one),
+                                                              reached because the journeys ran faster here than in
+                                                              CI, as in D-114. For the final local run only, this
+                                                              machine's journey database had the setting
+                                                              auth.staff_failures_before_lock raised to 50 before the
+                                                              journeys started; CI keeps 5, nothing in the repository
+                                                              changed it, and no sign-in code changed. CI's run is the
+                                                              proof with the lock as shipped
+the rehearsal's new upload route, by hand against the local API (5 MB, nobody signed in)
+                                                          ->  403 csrf_header_missing: the API's own JSON answer, as
+                                                              the rehearsal expects behind nginx
+```
+
 **Shops sell anything legal: their own listings, made to order, a category
 tree and the things never sold** (D-114, part 2 of the founder's request of
 3 December 2026), on 3 December 2026, branch
@@ -4026,8 +4134,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0024` | `20261124_1000_guest_checkout.py` | Guest orders (C-07, D-108): `orders.buyer_user_id` may be empty; `orders.guest_phone` (the number the guest typed, not confirmed), `guest_network_hash` (a keyed hash of the network address) and `guest_browser_hash` (the SHA-256 of the cart's secret), 32 bytes each; CHECKs: an account or a guest, never both or neither; a guest pays at the door (a direct order); the guest's number in international form; the hashes with the guest only. A unique index per browser and idempotency key, and two partial indexes for counting. Three new empty columns; every existing row is an account's order, so nothing is changed or deleted |
 | `0025` | `20261202_2100_approved_only_with_a_photo.py` | A product is approved only with a photo (D-113): the function `markx_check_product_approved_with_photo` and the trigger `trg_products_approved_with_photo` refuse a product that becomes approved (a new row arriving approved, or its status changing to approved) without a catalogue picture being prepared or ready (`check_violation`, constraint name `products_approved_with_photo`). A product approved earlier is never refused or changed; no table, column or row is added, changed or deleted |
 | `0026` | `20261203_0900_seller_listings_and_made_to_order.py` | A shop's own listings and made to order (D-114): `products.handmade` (false by default), the CHECK `ck_products_listing_is_not_a_proposal` (a shop's own listing is never also a suggestion for the shared catalogue) and a partial index on `products.owner_seller_id`; `offers.made_to_order_days` (1 to 90); `cart_items.note` and `order_items.buyer_note` (1 to 300 characters); `order_items.made_to_order_days` (1 to 90); `seller_orders.ready_by` (only on a confirmed part). Then the starting category tree (25, PROVISIONAL P-114-1) and banned words (49, P-114-3), each added only where its link name or word is missing. New empty columns; no row is changed or deleted |
+| `0027` | `20261203_1500_digital_products.py` | Digital items (D-115): `offers.digital_delivery` (`file`, `key` or `link`), with the CHECK `ck_offers_digital_is_new_and_not_carried` (new, never made to order, no delivery option; the old "at least one delivery option" CHECK now allows a digital item); the table `digital_assets` (a file's private key, name, type, size and SHA-256, or a link encrypted; one current per offer; the read-only role may not read it); `orders.is_digital`, and `orders.delivery_zone_id` may be empty for a digital order only; `order_items.digital_delivery`, `digital_released_at`, `digital_asset_id` and `digital_key_encrypted`; `shipments.mode` may be `digital`. Then five categories for digital items (PROVISIONAL P-115-1), each added only where its link name is missing. New empty columns and a new table; no row is changed or deleted |
 
-The schema has 78 tables (79 with `alembic_version`; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 79 tables (80 with `alembic_version`; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.
@@ -4051,21 +4160,15 @@ These are written reminders; nothing in the code fires them.
 
 ## Next task
 
-**Next task: parts 3 and 4 of the founder's request of 3 December 2026,
-in order** (part 1 is D-113, part 2 is D-114). The founder's words for
-them, as given, so that a later session can carry on exactly:
+**Next task: part 4 of the founder's request of 3 December 2026** (part 1
+is D-113, part 2 is D-114, part 3 is D-115). The founder's words for it, as
+given, so that a later session can carry on exactly:
 
 > HOW TO WORK
 > - Do the parts in order. Each part is one branch and one pull request, started from the latest main.
 > - In every part: do not weaken or remove any test or check; new tests must fail on the old code and pass on the new; every new message in English and Amharic; business choices use safe defaults marked PROVISIONAL; update docs/DEVELOPMENT_STATUS.md, docs/DECISIONS.md (the next D- number) and docs/HANDOFF.md.
 > - Merge a part only if every check on its latest commit passes, including the browser journeys and the production rehearsal, and the pull request has not changed since: merge approved, with a normal merge (not a squash), pinned to that commit, keeping the branch. Confirm that main passes its checks, then start the next part from the new main.
 > - If a part's checks fail and you cannot fix them, do not merge it. Stop and report what is done.
->
-> PART 3 — DIGITAL PRODUCTS
-> 1. A seller can list a digital product delivered as one of: a file MarkX keeps (photos, documents, music, e-books and similar, with safe file types and size limits), a licence key or code, or a download link the seller provides. Software is sold as a key or the seller's own link; MarkX does not store program files (PROVISIONAL).
-> 2. There is no online payment yet, so: the buyer orders, the seller confirms, the buyer pays the seller directly (for example by Telebirr), the seller records the payment, and MarkX immediately releases the file, key or link to the buyer on their order page and in Telegram. For digital orders only, recording payment before release replaces the "from handover on" rule of D-087 (PROVISIONAL). Download links expire and work only for that buyer.
-> 3. Digital orders need no delivery address or area. Before ordering, the buyer sees exactly how payment and delivery work for digital items. Reviews, reports, disputes, limits and the not-your-own-shop rule work as for other orders, and the Part 2 banned list applies.
-> Add a browser journey: a seller lists a digital photo, a buyer orders it, the seller records payment, and the buyer downloads it.
 >
 > PART 4 — 3% COMMISSION, BILLED MONTHLY (founder decision; this replaces zero fees for the first year in D-088)
 > 1. Create the founder's fee rule: 3% of every completed sale, in every category, digital included, with a maximum fee per order (PROVISIONAL), using the existing fee rules and cap. Staff can change the rate and the cap later through a versioned rule that never changes past bills.
