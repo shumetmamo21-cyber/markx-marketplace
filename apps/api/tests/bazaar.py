@@ -68,7 +68,9 @@ def stock(db: Session, offer_id: str | uuid.UUID) -> tuple[int, int]:
 
 def assert_stock_is_consistent(db: Session) -> None:
     """Three views of the same truth must agree for every offer: the stock
-    row, the held reservations, and the movement trail replayed from zero."""
+    row, the held reservations, and the movement trail replayed from zero.
+    An offer that never had stock (made to order, D-114) has no movement
+    at all: its empty trail replays to nothing on hand and nothing held."""
     db.rollback()
     held = dict(
         db.execute(
@@ -90,4 +92,4 @@ def assert_stock_is_consistent(db: Session) -> None:
     for inventory in db.scalars(select(Inventory)):
         assert 0 <= inventory.reserved <= inventory.on_hand
         assert inventory.reserved == int(held.get(inventory.offer_id, 0)), inventory.offer_id
-        assert trail[inventory.offer_id] == (inventory.on_hand, inventory.reserved)
+        assert trail.get(inventory.offer_id, (0, 0)) == (inventory.on_hand, inventory.reserved)

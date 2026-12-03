@@ -42,6 +42,7 @@ from markx.orders.schemas import (
     CartItemIn,
     CartOut,
     CheckoutIn,
+    ConfirmIn,
     DeclineIn,
     DispatchIn,
     GuestCheckoutIn,
@@ -157,7 +158,10 @@ def set_cart_item(
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=True)
     assert cart is not None
-    service.set_cart_item(db, cart, offer_id, body.quantity)
+    service.set_cart_item(
+        db, cart, offer_id, body.quantity,
+        note=body.note if "note" in body.model_fields_set else ...,
+    )  # fmt: skip
     return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
 
 
@@ -584,10 +588,18 @@ def read_seller_order(
 
 @seller_router.post("/orders/{seller_order_id}/confirm", response_model=SellerOrderOut)
 def confirm_seller_order(
-    seller_order_id: uuid.UUID, context: OrderHandler, db: Db, lang: LangQuery = "am"
+    seller_order_id: uuid.UUID,
+    context: OrderHandler,
+    db: Db,
+    body: ConfirmIn | None = None,
+    lang: LangQuery = "am",
 ) -> SellerOrderOut:
-    """ "I have it, at this price": the order is confirmed (S-07)."""
-    service.seller_respond(db, context.seller, context.member, seller_order_id, accept=True)
+    """ "I have it, at this price": the order is confirmed (S-07). A part
+    with an item made to order also says the day it will be ready (D-114)."""
+    service.seller_respond(
+        db, context.seller, context.member, seller_order_id, accept=True,
+        ready_by=body.ready_by if body is not None else None,
+    )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 
 

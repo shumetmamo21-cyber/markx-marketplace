@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, PhoneText, ShortText
 from markx.offers.schemas import RankedOfferOut
-from markx.orders.models import MAX_QUANTITY_PER_LINE
+from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
 
 DeliveryMethod = Literal["seller_rider", "partner_courier", "shop_collection"]
 PaymentMethod = Literal["cash", "telebirr", "bank_transfer", "ethqr"]
@@ -18,6 +18,12 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, m
 
 class CartItemIn(ApiModel):
     quantity: Annotated[int, Field(ge=1, le=MAX_QUANTITY_PER_LINE)]
+    # Made to order only (D-114): what the buyer wants made (size, colour,
+    # text). Left out, a line already in the cart keeps its note; null or
+    # blank removes it.
+    note: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=NOTE_MAX_CHARS)] | None
+    ) = None
 
 
 class ReorderLineOut(ApiModel):
@@ -94,6 +100,9 @@ class CartItemOut(ApiModel):
     price_changed: bool
     line_total_santim: int
     available: int
+    # Made to order (D-114): the days the shop needs, and the buyer's words.
+    made_to_order_days: int | None = None
+    note: str | None = None
     # Why the line cannot be ordered right now, or null.
     problem: str | None
 
@@ -251,6 +260,10 @@ class OrderItemOut(ApiModel):
     unit_price_santim: int
     quantity: int
     line_total_santim: int
+    # Made to order (D-114): the days the shop said it needs, and what the
+    # buyer asked for, both as they were when the order was placed.
+    made_to_order_days: int | None = None
+    buyer_note: str | None = None
 
 
 class StatusEventOut(ApiModel):
@@ -318,6 +331,8 @@ class BuyerSellerOrderOut(ApiModel):
     total_santim: int
     response_deadline: datetime
     confirmed_at: datetime | None
+    # The day the shop said an item made to order will be ready (D-114).
+    ready_by: date | None = None
     closed_reason: str | None
     delivery_method: str
     promised_hours: int | None
@@ -416,6 +431,12 @@ class DeclineIn(ApiModel):
     reason: Reason
 
 
+class ConfirmIn(ApiModel):
+    # Required when the part has an item made to order (D-114): the day it
+    # will be ready, Addis Ababa time.
+    ready_by: date | None = None
+
+
 class DispatchIn(ApiModel):
     rider_name: ShortText | None = None
     rider_phone: PhoneText | None = None
@@ -460,6 +481,10 @@ class SellerOrderOut(ApiModel):
     placed_at: datetime
     response_deadline: datetime
     confirmed_at: datetime | None
+    # The day the shop said an item made to order will be ready (D-114).
+    ready_by: date | None = None
+    # Confirming this part needs `ready_by`: it has an item made to order.
+    needs_ready_by: bool = False
     closed_reason: str | None
     items_total_santim: int
     delivery_fee_santim: int

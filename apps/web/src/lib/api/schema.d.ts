@@ -554,6 +554,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/offers/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shop Listings
+         * @description Every shop's own listing, newest first (D-114), with its open
+         *     reports: listings go live at once and are moderated afterwards
+         *     (PROVISIONAL P-114-4). Take one down with `/{offer_id}/remove`.
+         */
+        get: operations["list_shop_listings_api_v1_admin_offers_listings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/offers/{offer_id}/remove": {
         parameters: {
             query?: never;
@@ -2648,6 +2670,116 @@ export interface paths {
         patch: operations["update_legal_api_v1_seller__seller_id__legal_patch"];
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Listings
+         * @description The shop's own listings, newest first.
+         */
+        get: operations["list_listings_api_v1_seller__seller_id__listings_get"];
+        put?: never;
+        /**
+         * Create Listing
+         * @description List anything legal in a few steps (D-114): `listing` holds the
+         *     fields as JSON, `photos` one file each (at least one). The listing goes
+         *     live at once, moderated afterwards (PROVISIONAL P-114-4); a listing that
+         *     names a banned item is refused (`restricted_goods`).
+         */
+        post: operations["create_listing_api_v1_seller__seller_id__listings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Listing */
+        get: operations["read_listing_api_v1_seller__seller_id__listings__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Listing
+         * @description Change the listing's words, the handmade mark or "made to order".
+         *     The banned-items check runs on the new words too.
+         */
+        patch: operations["update_listing_api_v1_seller__seller_id__listings__product_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Listing
+         * @description Stop selling it: the listing leaves search and its page. Orders
+         *     already placed go on as before.
+         */
+        post: operations["end_listing_api_v1_seller__seller_id__listings__product_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Listing Photo
+         * @description Another photo of the shop's own listing, after its others.
+         */
+        post: operations["add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos/{image_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Listing Photo
+         * @description Take one photo down; never the last one (a buyer always sees a photo, D-113).
+         */
+        post: operations["remove_listing_photo_api_v1_seller__seller_id__listings__product_id__photos__image_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/members": {
         parameters: {
             query?: never;
@@ -2839,7 +2971,8 @@ export interface paths {
         put?: never;
         /**
          * Confirm Seller Order
-         * @description "I have it, at this price": the order is confirmed (S-07).
+         * @description "I have it, at this price": the order is confirmed (S-07). A part
+         *     with an item made to order also says the day it will be ready (D-114).
          */
         post: operations["confirm_seller_order_api_v1_seller__seller_id__orders__seller_order_id__confirm_post"];
         delete?: never;
@@ -3498,6 +3631,8 @@ export interface components {
             in_stock: boolean;
             /** Is Default */
             is_default: boolean;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             /**
@@ -3704,6 +3839,11 @@ export interface components {
             /** Position */
             position?: number | null;
         };
+        /** Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post */
+        Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post: {
+            /** File */
+            file: string;
+        };
         /** Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post */
         Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post: {
             /** File */
@@ -3718,6 +3858,13 @@ export interface components {
         Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+        };
+        /** Body_create_listing_api_v1_seller__seller_id__listings_post */
+        Body_create_listing_api_v1_seller__seller_id__listings_post: {
+            /** Listing */
+            listing: string;
+            /** Photos */
+            photos?: string[] | null;
         };
         /** Body_propose_product_api_v1_seller__seller_id__product_proposals_post */
         Body_propose_product_api_v1_seller__seller_id__product_proposals_post: {
@@ -3878,6 +4025,8 @@ export interface components {
             promised_hours: number | null;
             /** Ready At */
             ready_at: string | null;
+            /** Ready By */
+            ready_by?: string | null;
             /**
              * Response Deadline
              * Format: date-time
@@ -3916,6 +4065,8 @@ export interface components {
         };
         /** CartItemIn */
         CartItemIn: {
+            /** Note */
+            note?: string | null;
             /** Quantity */
             quantity: number;
         };
@@ -3927,6 +4078,10 @@ export interface components {
             condition: string;
             /** Line Total Santim */
             line_total_santim: number;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
+            /** Note */
+            note?: string | null;
             /**
              * Offer Id
              * Format: uuid
@@ -4115,6 +4270,11 @@ export interface components {
              * @enum {string}
              */
             payment_method: "cash" | "telebirr" | "bank_transfer" | "ethqr";
+        };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /** Ready By */
+            ready_by?: string | null;
         };
         /** CustomerOrderOut */
         CustomerOrderOut: {
@@ -4641,6 +4801,48 @@ export interface components {
             /** Trade Name */
             trade_name?: string | null;
         };
+        /** ListingPhotoOut */
+        ListingPhotoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Main Url */
+            main_url: string | null;
+            /** Position */
+            position: number;
+            /** Status */
+            status: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+        };
+        /** ListingShopOut */
+        ListingShopOut: {
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+        };
+        /**
+         * ListingUpdateIn
+         * @description Only the fields sent change. `made_to_order_days: null` means "no
+         *     longer made to order". Price, stock and delivery use the offer's routes.
+         */
+        ListingUpdateIn: {
+            /** Description Am */
+            description_am?: string | null;
+            /** Description En */
+            description_en?: string | null;
+            /** Handmade */
+            handmade?: boolean | null;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
+            /** Title Am */
+            title_am?: string | null;
+            /** Title En */
+            title_en?: string | null;
+        };
         /** MeOut */
         MeOut: {
             /** Csrf Token */
@@ -4978,6 +5180,8 @@ export interface components {
         };
         /** OrderItemOut */
         OrderItemOut: {
+            /** Buyer Note */
+            buyer_note?: string | null;
             /** Condition */
             condition: string;
             /**
@@ -4987,6 +5191,8 @@ export interface components {
             id: string;
             /** Line Total Santim */
             line_total_santim: number;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /**
              * Offer Id
              * Format: uuid
@@ -5262,6 +5468,8 @@ export interface components {
             id: string;
             /** In Stock */
             in_stock: boolean;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             /**
@@ -5520,6 +5728,11 @@ export interface components {
             /** Description */
             description: string;
             /**
+             * Handmade
+             * @default false
+             */
+            handmade: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -5536,6 +5749,7 @@ export interface components {
             redirected_from: string | null;
             /** Slug */
             slug: string;
+            sold_by?: components["schemas"]["ListingShopOut"] | null;
             /** Specs */
             specs: components["schemas"]["SpecOut"][];
             /** Status */
@@ -5787,6 +6001,8 @@ export interface components {
             in_stock: boolean;
             /** Is Default */
             is_default: boolean;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             /**
@@ -6215,6 +6431,122 @@ export interface components {
             /** Verification Level */
             verification_level: number;
         };
+        /** SellerListingDetailOut */
+        SellerListingDetailOut: {
+            /** Available */
+            available: number;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Category Name */
+            category_name: string;
+            /** Condition */
+            condition: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivers By Partner Courier */
+            delivers_by_partner_courier: boolean;
+            /** Delivers By Seller Rider */
+            delivers_by_seller_rider: boolean;
+            /** Description Am */
+            description_am: string;
+            /** Description En */
+            description_en: string;
+            /** Handmade */
+            handmade: boolean;
+            /** Made To Order Days */
+            made_to_order_days: number | null;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Offer Status */
+            offer_status: string;
+            /** Offers Shop Collection */
+            offers_shop_collection: boolean;
+            /** On Hand */
+            on_hand: number;
+            /** Photos */
+            photos: components["schemas"]["ListingPhotoOut"][];
+            /** Price Santim */
+            price_santim: number;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Removed By Staff */
+            removed_by_staff: boolean;
+            /** Shown To Buyers */
+            shown_to_buyers: boolean;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Title */
+            title: string;
+            /** Title Am */
+            title_am: string;
+            /** Title En */
+            title_en: string;
+            /** Warranty Months */
+            warranty_months: number;
+            /** Warranty Note */
+            warranty_note: string | null;
+        };
+        /**
+         * SellerListingOut
+         * @description One of the shop's own listings, for its list.
+         */
+        SellerListingOut: {
+            /** Available */
+            available: number;
+            /** Condition */
+            condition: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Handmade */
+            handmade: boolean;
+            /** Made To Order Days */
+            made_to_order_days: number | null;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Offer Status */
+            offer_status: string;
+            /** Price Santim */
+            price_santim: number;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Removed By Staff */
+            removed_by_staff: boolean;
+            /** Shown To Buyers */
+            shown_to_buyers: boolean;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Title */
+            title: string;
+        };
         /** SellerMembershipOut */
         SellerMembershipOut: {
             /** Capabilities */
@@ -6261,8 +6593,15 @@ export interface components {
             id: string;
             /** Is Low Stock */
             is_low_stock: boolean;
+            /**
+             * Is Own Listing
+             * @default false
+             */
+            is_own_listing: boolean;
             /** Low Stock Threshold */
             low_stock_threshold: number;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /** Model Code */
             model_code: string | null;
             /** Movements */
@@ -6340,8 +6679,15 @@ export interface components {
             id: string;
             /** Is Low Stock */
             is_low_stock: boolean;
+            /**
+             * Is Own Listing
+             * @default false
+             */
+            is_own_listing: boolean;
             /** Low Stock Threshold */
             low_stock_threshold: number;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
             /** Model Code */
             model_code: string | null;
             /** Needs Confirmation */
@@ -6432,6 +6778,11 @@ export interface components {
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            /**
+             * Needs Ready By
+             * @default false
+             */
+            needs_ready_by: boolean;
             /** Order Code */
             order_code: string;
             /** Paid At */
@@ -6454,6 +6805,8 @@ export interface components {
             promised_hours: number | null;
             /** Ready At */
             ready_at: string | null;
+            /** Ready By */
+            ready_by?: string | null;
             /**
              * Response Deadline
              * Format: date-time
@@ -6641,6 +6994,54 @@ export interface components {
             phone: string;
             role: components["schemas"]["StaffRole"];
         };
+        /**
+         * StaffListingOut
+         * @description A shop's own listing, for staff who moderate listings (D-114): every
+         *     new listing goes live at once and is looked at afterwards.
+         */
+        StaffListingOut: {
+            /** Condition */
+            condition: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Handmade */
+            handmade: boolean;
+            /** Made To Order Days */
+            made_to_order_days: number | null;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Offer Status */
+            offer_status: string;
+            /** Open Reports */
+            open_reports: number;
+            /** Price Santim */
+            price_santim: number;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Shown To Buyers */
+            shown_to_buyers: boolean;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Title */
+            title: string;
+        };
         /** StaffOut */
         StaffOut: {
             /** Capabilities */
@@ -6661,6 +7062,11 @@ export interface components {
             /** Description En */
             description_en: string;
             /**
+             * Handmade
+             * @default false
+             */
+            handmade: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -6675,6 +7081,8 @@ export interface components {
             name_am: string;
             /** Name En */
             name_en: string;
+            /** Owner Seller Id */
+            owner_seller_id?: string | null;
             /** Photo Count */
             photo_count: number;
             /** Proposed By Seller Id */
@@ -6687,6 +7095,7 @@ export interface components {
             shown_to_buyers: boolean;
             /** Slug */
             slug: string;
+            sold_by?: components["schemas"]["ListingShopOut"] | null;
             /** Specs */
             specs: components["schemas"]["SpecOut"][];
             /** Status */
@@ -6708,6 +7117,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Owner Seller Id */
+            owner_seller_id?: string | null;
             /** Photo Count */
             photo_count: number;
             /** Proposed By Seller Id */
@@ -8323,6 +8734,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeldOfferOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shop_listings_api_v1_admin_offers_listings_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffListingOut"][];
                 };
             };
             /** @description Validation Error */
@@ -12149,6 +12593,255 @@ export interface operations {
             };
         };
     };
+    list_listings_api_v1_seller__seller_id__listings_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_listing_api_v1_seller__seller_id__listings_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_listing_api_v1_seller__seller_id__listings_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_listing_api_v1_seller__seller_id__listings__product_id__get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_listing_api_v1_seller__seller_id__listings__product_id__patch: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_listing_api_v1_seller__seller_id__listings__product_id__end_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_listing_photo_api_v1_seller__seller_id__listings__product_id__photos__image_id__remove_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                image_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_members_api_v1_seller__seller_id__members_get: {
         parameters: {
             query?: never;
@@ -12649,7 +13342,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

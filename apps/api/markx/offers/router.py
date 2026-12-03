@@ -1,8 +1,9 @@
 """Offer routes (blueprint F.5).
 
-`/seller/{seller_id}/offers...`  the seller's own listings, scoped by `require_seller`
-`/catalog/...`                   what buyers see: ranked offers, store price lists
-`/admin/offers/...`              listing moderation
+`/seller/{seller_id}/offers...`    the seller's own offers, scoped by `require_seller`
+`/seller/{seller_id}/listings...`  the shop's own listings of anything legal (D-114)
+`/catalog/...`                     what buyers see: ranked offers, store price lists
+`/admin/offers/...`                listing moderation, and every shop's own listing
 """
 
 from __future__ import annotations
@@ -14,23 +15,28 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.catalog import service as catalog
-from markx.catalog.models import ProductStatus
+from markx.catalog.models import ProductStatus, ProductVariant
 from markx.catalog.schemas import ProductIn
 from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
 from markx.core.schemas import ApiModel
+from markx.images import selectors as image_selectors
 from markx.images import service as images
-from markx.offers import selectors, service
+from markx.images.schemas import ImageOut
+from markx.offers import listings, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
     CheckInOut,
     DashboardOut,
     HeldOfferOut,
+    ListingIn,
+    ListingUpdateIn,
     ModerationIn,
     OfferIn,
     OfferStatusOut,
@@ -38,8 +44,11 @@ from markx.offers.schemas import (
     PriceHistoryOut,
     PriceListItemOut,
     ProductOffersOut,
+    SellerListingDetailOut,
+    SellerListingOut,
     SellerOfferDetailOut,
     SellerOfferOut,
+    StaffListingOut,
     StockIn,
 )
 from markx.sellers.models import SellerStatus
@@ -235,6 +244,147 @@ def propose_product(
     return ProposalOut(id=proposal.id, slug=proposal.slug, status=proposal.status)
 
 
+# -- a shop's own listings (D-114) ------------------------------------------------
+
+LISTINGS_PER_HOUR = 60  # PROVISIONAL P-114-6
+LISTING_PHOTOS_PER_HOUR = 120  # PROVISIONAL P-114-6: photos added to listings, per shop
+
+
+def _listing_body(listing: str) -> ListingIn:
+    try:
+        return ListingIn.model_validate_json(listing)
+    except ValidationError as exc:
+        # The same answer as any invalid body: field paths, never the values.
+        raise RequestValidationError(
+            [{**error, "loc": ("body", "listing", *error["loc"])} for error in exc.errors()]
+        ) from exc
+
+
+def _listing(
+    db: Db, context: SellerContext, product_id: uuid.UUID, lang: str
+) -> SellerListingDetailOut:
+    return SellerListingDetailOut.model_validate(
+        selectors.seller_listing_detail(db, context.seller.id, product_id, lang)
+    )
+
+
+@router.get("/listings", response_model=list[SellerListingOut])
+def list_listings(
+    context: AnyMember,
+    db: Db,
+    before: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    lang: LangQuery = "am",
+) -> list[SellerListingOut]:
+    """The shop's own listings, newest first."""
+    rows = selectors.seller_listings(db, context.seller.id, lang, before=before, limit=limit)
+    return [SellerListingOut.model_validate(row) for row in rows]
+
+
+@router.post("/listings", response_model=SellerListingDetailOut, status_code=201)
+def create_listing(
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    listing: Annotated[str, Form(max_length=50_000)],
+    photos: Annotated[list[UploadFile] | None, File()] = None,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """List anything legal in a few steps (D-114): `listing` holds the
+    fields as JSON, `photos` one file each (at least one). The listing goes
+    live at once, moderated afterwards (PROVISIONAL P-114-4); a listing that
+    names a banned item is refused (`restricted_goods`)."""
+    body = _listing_body(listing)
+    ratelimit.hit(f"listing-create:{context.seller.id}", LISTINGS_PER_HOUR, timedelta(hours=1))
+    # One byte past the limit is enough to know a file is too large.
+    most = settings_store.get_int(db, "images.max_upload_bytes") + 1
+    uploads = [photo.file.read(most) for photo in photos or []]
+    fields = body.model_dump(exclude={"accepts_banned_list"})
+    offer = listings.create_listing(
+        db, context.principal.actor(request), context.seller,
+        listings.ListingInput(**fields), uploads,
+    )  # fmt: skip
+    product_id = db.scalar(
+        select(ProductVariant.product_id).where(ProductVariant.id == offer.variant_id)
+    )
+    assert product_id is not None
+    return _listing(db, context, product_id, lang)
+
+
+@router.get("/listings/{product_id}", response_model=SellerListingDetailOut)
+def read_listing(
+    product_id: uuid.UUID, context: AnyMember, db: Db, lang: LangQuery = "am"
+) -> SellerListingDetailOut:
+    return _listing(db, context, product_id, lang)
+
+
+@router.patch("/listings/{product_id}", response_model=SellerListingDetailOut)
+def update_listing(
+    product_id: uuid.UUID,
+    body: ListingUpdateIn,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """Change the listing's words, the handmade mark or "made to order".
+    The banned-items check runs on the new words too."""
+    sent = body.model_fields_set
+    listings.update_listing(
+        db, context.principal.actor(request), context.seller, product_id,
+        listings.ListingChanges(fields=frozenset(sent), **body.model_dump(include=sent)),
+    )  # fmt: skip
+    return _listing(db, context, product_id, lang)
+
+
+@router.post("/listings/{product_id}/photos", response_model=ImageOut, status_code=202)
+def add_listing_photo(
+    product_id: uuid.UUID,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    file: Annotated[UploadFile, File()],
+) -> ImageOut:
+    """Another photo of the shop's own listing, after its others."""
+    ratelimit.hit(
+        f"image-upload:listing:{context.seller.id}", LISTING_PHOTOS_PER_HOUR, timedelta(hours=1)
+    )
+    service.require_trading(context.seller)
+    most = settings_store.get_int(db, "images.max_upload_bytes") + 1
+    image = images.add_listing_photo(
+        db, context.principal.actor(request), context.seller.id, product_id, file.file.read(most)
+    )
+    return ImageOut.model_validate(image_selectors.one(image))
+
+
+@router.post(
+    "/listings/{product_id}/photos/{image_id}/remove", response_model=SellerListingDetailOut
+)
+def remove_listing_photo(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """Take one photo down; never the last one (a buyer always sees a photo, D-113)."""
+    images.remove_listing_photo(
+        db, context.principal.actor(request), context.seller.id, product_id, image_id
+    )
+    return _listing(db, context, product_id, lang)
+
+
+@router.post("/listings/{product_id}/end", response_model=SellerListingDetailOut)
+def end_listing(
+    product_id: uuid.UUID, context: OfferManager, request: Request, db: Db, lang: LangQuery = "am"
+) -> SellerListingDetailOut:
+    """Stop selling it: the listing leaves search and its page. Orders
+    already placed go on as before."""
+    listings.end_listing(db, context.principal.actor(request), context.seller, product_id)
+    return _listing(db, context, product_id, lang)
+
+
 # -- public ----------------------------------------------------------------------
 
 
@@ -294,6 +444,21 @@ def list_held_offers(
     """Listings under a staff takedown, newest first, with the reason given."""
     rows = selectors.held_offers(db, lang, before=before, limit=limit)
     return [HeldOfferOut.model_validate(row) for row in rows]
+
+
+@admin_router.get("/listings", response_model=list[StaffListingOut])
+def list_shop_listings(
+    _: ListingModerator,
+    db: Db,
+    before: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    lang: LangQuery = "en",
+) -> list[StaffListingOut]:
+    """Every shop's own listing, newest first (D-114), with its open
+    reports: listings go live at once and are moderated afterwards
+    (PROVISIONAL P-114-4). Take one down with `/{offer_id}/remove`."""
+    rows = selectors.staff_listings(db, lang, before=before, limit=limit)
+    return [StaffListingOut.model_validate(row) for row in rows]
 
 
 @admin_router.post("/{offer_id}/remove", response_model=OfferStatusOut)

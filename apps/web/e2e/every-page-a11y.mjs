@@ -150,6 +150,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
+    '/banned-items',
   ]);
   await sweep(visitor, 'visitor', ['/p/no-such-product-for-the-a11y-journey'], { status: 404 });
   if (shots) await visitor.screenshot({ path: `${shots}/a11y-home.png`, fullPage: true });
@@ -175,12 +176,15 @@ async function checkColours(page, label) {
   const sellerId = (await asShop('GET', '/api/v1/me')).body.sellers.find((m) => m.store_slug === store).seller_id;
   const productId = (await asShop('GET', '/api/v1/catalog/products/xiaomi-redmi-13c?lang=en')).body.id;
   const shopOrders = (await asShop('GET', `/api/v1/seller/${sellerId}/orders`)).body;
+  // D-114: the shop's own listings, and one of them when the shop has any.
+  const listings = (await asShop('GET', `/api/v1/seller/${sellerId}/listings`)).body;
   const base = `/seller/${sellerId}`;
   await sweep(shop, 'shop', [
     '/seller', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
     `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`,
     `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),
+    `${base}/listings`, `${base}/listings/new`, ...(listings.length ? [`${base}/listings/${listings[0].product_id}`] : []),
   ]);
   console.log(`3 shop pages checked in English and Amharic${shopOrders.length ? ', an order page included' : ''}`);
 

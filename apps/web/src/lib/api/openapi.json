@@ -390,6 +390,17 @@
             "title": "Is Default",
             "type": "boolean"
           },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
             "type": "boolean"
@@ -977,6 +988,20 @@
         "title": "Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post",
         "type": "object"
       },
+      "Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post",
+        "type": "object"
+      },
       "Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post": {
         "properties": {
           "file": {
@@ -1017,6 +1042,35 @@
           "file"
         ],
         "title": "Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post",
+        "type": "object"
+      },
+      "Body_create_listing_api_v1_seller__seller_id__listings_post": {
+        "properties": {
+          "listing": {
+            "maxLength": 50000,
+            "title": "Listing",
+            "type": "string"
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
+          }
+        },
+        "required": [
+          "listing"
+        ],
+        "title": "Body_create_listing_api_v1_seller__seller_id__listings_post",
         "type": "object"
       },
       "Body_propose_product_api_v1_seller__seller_id__product_proposals_post": {
@@ -1579,6 +1633,18 @@
             ],
             "title": "Ready At"
           },
+          "ready_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready By"
+          },
           "response_deadline": {
             "format": "date-time",
             "title": "Response Deadline",
@@ -1723,6 +1789,18 @@
       "CartItemIn": {
         "additionalProperties": false,
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "quantity": {
             "maximum": 20.0,
             "minimum": 1.0,
@@ -1750,6 +1828,28 @@
           "line_total_santim": {
             "title": "Line Total Santim",
             "type": "integer"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "offer_id": {
             "format": "uuid",
@@ -2248,6 +2348,25 @@
           "idempotency_key"
         ],
         "title": "CheckoutIn",
+        "type": "object"
+      },
+      "ConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ready_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready By"
+          }
+        },
+        "title": "ConfirmIn",
         "type": "object"
       },
       "CustomerOrderOut": {
@@ -3744,6 +3863,156 @@
         "title": "LegalUpdateIn",
         "type": "object"
       },
+      "ListingPhotoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "main_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Url"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "position",
+          "thumb_url",
+          "main_url"
+        ],
+        "title": "ListingPhotoOut",
+        "type": "object"
+      },
+      "ListingShopOut": {
+        "additionalProperties": false,
+        "properties": {
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug",
+          "store_name"
+        ],
+        "title": "ListingShopOut",
+        "type": "object"
+      },
+      "ListingUpdateIn": {
+        "additionalProperties": false,
+        "description": "Only the fields sent change. `made_to_order_days: null` means \"no\nlonger made to order\". Price, stock and delivery use the offer's routes.",
+        "properties": {
+          "description_am": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Am"
+          },
+          "description_en": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description En"
+          },
+          "handmade": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handmade"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "title_am": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Am"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          }
+        },
+        "title": "ListingUpdateIn",
+        "type": "object"
+      },
       "MeOut": {
         "additionalProperties": false,
         "properties": {
@@ -4555,6 +4824,17 @@
       "OrderItemOut": {
         "additionalProperties": false,
         "properties": {
+          "buyer_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Note"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
@@ -4567,6 +4847,17 @@
           "line_total_santim": {
             "title": "Line Total Santim",
             "type": "integer"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
           },
           "offer_id": {
             "format": "uuid",
@@ -5233,6 +5524,17 @@
             "title": "In Stock",
             "type": "boolean"
           },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
             "type": "boolean"
@@ -5891,6 +6193,11 @@
             "title": "Description",
             "type": "string"
           },
+          "handmade": {
+            "default": false,
+            "title": "Handmade",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5933,6 +6240,16 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "sold_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingShopOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "specs": {
             "items": {
@@ -6657,6 +6974,17 @@
           "is_default": {
             "title": "Is Default",
             "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
           },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
@@ -7717,6 +8045,285 @@
         "title": "SellerListItemOut",
         "type": "object"
       },
+      "SellerListingDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "category_name": {
+            "title": "Category Name",
+            "type": "string"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivers_by_partner_courier": {
+            "title": "Delivers By Partner Courier",
+            "type": "boolean"
+          },
+          "delivers_by_seller_rider": {
+            "title": "Delivers By Seller Rider",
+            "type": "boolean"
+          },
+          "description_am": {
+            "title": "Description Am",
+            "type": "string"
+          },
+          "description_en": {
+            "title": "Description En",
+            "type": "string"
+          },
+          "handmade": {
+            "title": "Handmade",
+            "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "offer_status": {
+            "title": "Offer Status",
+            "type": "string"
+          },
+          "offers_shop_collection": {
+            "title": "Offers Shop Collection",
+            "type": "boolean"
+          },
+          "on_hand": {
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/ListingPhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "price_santim": {
+            "title": "Price Santim",
+            "type": "integer"
+          },
+          "product_id": {
+            "format": "uuid",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "removed_by_staff": {
+            "title": "Removed By Staff",
+            "type": "boolean"
+          },
+          "shown_to_buyers": {
+            "title": "Shown To Buyers",
+            "type": "boolean"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "title_am": {
+            "title": "Title Am",
+            "type": "string"
+          },
+          "title_en": {
+            "title": "Title En",
+            "type": "string"
+          },
+          "warranty_months": {
+            "title": "Warranty Months",
+            "type": "integer"
+          },
+          "warranty_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Note"
+          }
+        },
+        "required": [
+          "product_id",
+          "offer_id",
+          "slug",
+          "title",
+          "status",
+          "offer_status",
+          "removed_by_staff",
+          "price_santim",
+          "available",
+          "made_to_order_days",
+          "handmade",
+          "condition",
+          "thumb_url",
+          "shown_to_buyers",
+          "created_at",
+          "title_en",
+          "title_am",
+          "description_en",
+          "description_am",
+          "category_id",
+          "category_name",
+          "warranty_months",
+          "warranty_note",
+          "delivers_by_seller_rider",
+          "delivers_by_partner_courier",
+          "offers_shop_collection",
+          "on_hand",
+          "photos"
+        ],
+        "title": "SellerListingDetailOut",
+        "type": "object"
+      },
+      "SellerListingOut": {
+        "additionalProperties": false,
+        "description": "One of the shop's own listings, for its list.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handmade": {
+            "title": "Handmade",
+            "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "offer_status": {
+            "title": "Offer Status",
+            "type": "string"
+          },
+          "price_santim": {
+            "title": "Price Santim",
+            "type": "integer"
+          },
+          "product_id": {
+            "format": "uuid",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "removed_by_staff": {
+            "title": "Removed By Staff",
+            "type": "boolean"
+          },
+          "shown_to_buyers": {
+            "title": "Shown To Buyers",
+            "type": "boolean"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "offer_id",
+          "slug",
+          "title",
+          "status",
+          "offer_status",
+          "removed_by_staff",
+          "price_santim",
+          "available",
+          "made_to_order_days",
+          "handmade",
+          "condition",
+          "thumb_url",
+          "shown_to_buyers",
+          "created_at"
+        ],
+        "title": "SellerListingOut",
+        "type": "object"
+      },
       "SellerMembershipOut": {
         "additionalProperties": false,
         "properties": {
@@ -7814,9 +8421,25 @@
             "title": "Is Low Stock",
             "type": "boolean"
           },
+          "is_own_listing": {
+            "default": false,
+            "title": "Is Own Listing",
+            "type": "boolean"
+          },
           "low_stock_threshold": {
             "title": "Low Stock Threshold",
             "type": "integer"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
           },
           "model_code": {
             "anyOf": [
@@ -7990,9 +8613,25 @@
             "title": "Is Low Stock",
             "type": "boolean"
           },
+          "is_own_listing": {
+            "default": false,
+            "title": "Is Own Listing",
+            "type": "boolean"
+          },
           "low_stock_threshold": {
             "title": "Low Stock Threshold",
             "type": "integer"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
           },
           "model_code": {
             "anyOf": [
@@ -8232,6 +8871,11 @@
             "title": "Items Total Santim",
             "type": "integer"
           },
+          "needs_ready_by": {
+            "default": false,
+            "title": "Needs Ready By",
+            "type": "boolean"
+          },
           "order_code": {
             "title": "Order Code",
             "type": "string"
@@ -8323,6 +8967,18 @@
               }
             ],
             "title": "Ready At"
+          },
+          "ready_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready By"
           },
           "response_deadline": {
             "format": "date-time",
@@ -8889,6 +9545,113 @@
         "title": "StaffCreateIn",
         "type": "object"
       },
+      "StaffListingOut": {
+        "additionalProperties": false,
+        "description": "A shop's own listing, for staff who moderate listings (D-114): every\nnew listing goes live at once and is looked at afterwards.",
+        "properties": {
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handmade": {
+            "title": "Handmade",
+            "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "offer_status": {
+            "title": "Offer Status",
+            "type": "string"
+          },
+          "open_reports": {
+            "title": "Open Reports",
+            "type": "integer"
+          },
+          "price_santim": {
+            "title": "Price Santim",
+            "type": "integer"
+          },
+          "product_id": {
+            "format": "uuid",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "shown_to_buyers": {
+            "title": "Shown To Buyers",
+            "type": "boolean"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "offer_id",
+          "slug",
+          "title",
+          "status",
+          "offer_status",
+          "store_slug",
+          "store_name",
+          "price_santim",
+          "made_to_order_days",
+          "handmade",
+          "condition",
+          "thumb_url",
+          "shown_to_buyers",
+          "open_reports",
+          "created_at"
+        ],
+        "title": "StaffListingOut",
+        "type": "object"
+      },
       "StaffOut": {
         "additionalProperties": false,
         "properties": {
@@ -8946,6 +9709,11 @@
             "title": "Description En",
             "type": "string"
           },
+          "handmade": {
+            "default": false,
+            "title": "Handmade",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8985,6 +9753,18 @@
           "name_en": {
             "title": "Name En",
             "type": "string"
+          },
+          "owner_seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Seller Id"
           },
           "photo_count": {
             "title": "Photo Count",
@@ -9031,6 +9811,16 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "sold_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingShopOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "specs": {
             "items": {
@@ -9093,6 +9883,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "owner_seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Seller Id"
           },
           "photo_count": {
             "title": "Photo Count",
@@ -12268,6 +13070,84 @@
           }
         },
         "summary": "List Held Offers",
+        "tags": [
+          "admin: offers"
+        ]
+      }
+    },
+    "/api/v1/admin/offers/listings": {
+      "get": {
+        "description": "Every shop's own listing, newest first (D-114), with its open\nreports: listings go live at once and are moderated afterwards\n(PROVISIONAL P-114-4). Take one down with `/{offer_id}/remove`.",
+        "operationId": "list_shop_listings_api_v1_admin_offers_listings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaffListingOut"
+                  },
+                  "title": "Response List Shop Listings Api V1 Admin Offers Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Shop Listings",
         "tags": [
           "admin: offers"
         ]
@@ -18496,6 +19376,498 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/listings": {
+      "get": {
+        "description": "The shop's own listings, newest first.",
+        "operationId": "list_listings_api_v1_seller__seller_id__listings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SellerListingOut"
+                  },
+                  "title": "Response List Listings Api V1 Seller  Seller Id  Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Listings",
+        "tags": [
+          "seller: offers"
+        ]
+      },
+      "post": {
+        "description": "List anything legal in a few steps (D-114): `listing` holds the\nfields as JSON, `photos` one file each (at least one). The listing goes\nlive at once, moderated afterwards (PROVISIONAL P-114-4); a listing that\nnames a banned item is refused (`restricted_goods`).",
+        "operationId": "create_listing_api_v1_seller__seller_id__listings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_listing_api_v1_seller__seller_id__listings_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Listing",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}": {
+      "get": {
+        "operationId": "read_listing_api_v1_seller__seller_id__listings__product_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Listing",
+        "tags": [
+          "seller: offers"
+        ]
+      },
+      "patch": {
+        "description": "Change the listing's words, the handmade mark or \"made to order\".\nThe banned-items check runs on the new words too.",
+        "operationId": "update_listing_api_v1_seller__seller_id__listings__product_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Listing",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/end": {
+      "post": {
+        "description": "Stop selling it: the listing leaves search and its page. Orders\nalready placed go on as before.",
+        "operationId": "end_listing_api_v1_seller__seller_id__listings__product_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Listing",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos": {
+      "post": {
+        "description": "Another photo of the shop's own listing, after its others.",
+        "operationId": "add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Listing Photo",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos/{image_id}/remove": {
+      "post": {
+        "description": "Take one photo down; never the last one (a buyer always sees a photo, D-113).",
+        "operationId": "remove_listing_photo_api_v1_seller__seller_id__listings__product_id__photos__image_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Listing Photo",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/members": {
       "get": {
         "operationId": "list_members_api_v1_seller__seller_id__members_get",
@@ -19458,7 +20830,7 @@
     },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/confirm": {
       "post": {
-        "description": "\"I have it, at this price\": the order is confirmed (S-07).",
+        "description": "\"I have it, at this price\": the order is confirmed (S-07). A part\nwith an item made to order also says the day it will be ready (D-114).",
         "operationId": "confirm_seller_order_api_v1_seller__seller_id__orders__seller_order_id__confirm_post",
         "parameters": [
           {
@@ -19493,6 +20865,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

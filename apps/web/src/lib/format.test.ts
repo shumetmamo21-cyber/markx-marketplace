@@ -35,6 +35,15 @@ describe("fill", () => {
   });
 });
 
+describe("around (D-114)", () => {
+  it("splits a message around one placeholder, so a link can go in its place", async () => {
+    const { around } = await import("./i18n");
+    expect(around("Sold only by {store}", "store")).toEqual(["Sold only by ", ""]);
+    expect(around("የሚሸጠው በ{store} ብቻ ነው", "store")).toEqual(["የሚሸጠው በ", " ብቻ ነው"]);
+    expect(around("No placeholder", "store")).toEqual(["No placeholder", ""]);
+  });
+});
+
 describe("isPast", () => {
   it("compares with the given moment", async () => {
     const { isPast } = await import("./format");

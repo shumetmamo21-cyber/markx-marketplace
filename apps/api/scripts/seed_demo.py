@@ -109,11 +109,19 @@ def _catalogue(staff: Browser) -> dict[str, Any]:
     def post(path: str, body: dict[str, Any]) -> Any:
         return staff.call("POST", path, json=body)
 
-    electronics = post(
+    # The starter categories arrive with the database since D-114 (migration
+    # 0026): electronics and phones are found, and made only when missing.
+    def flatten(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [found for node in nodes for found in (node, *flatten(node["children"]))]
+
+    existing = {
+        node["slug"]: node for node in flatten(staff.call("GET", "/admin/catalog/categories"))
+    }
+    electronics = existing.get("electronics") or post(
         "/admin/catalog/categories",
         {"slug": "electronics", "name_am": "ኤሌክትሮኒክስ", "name_en": "Electronics"},
     )
-    phones = post(
+    phones = existing.get("phones") or post(
         "/admin/catalog/categories",
         {"slug": "phones", "name_am": "ስልኮች", "name_en": "Phones", "parent_id": electronics["id"]},
     )

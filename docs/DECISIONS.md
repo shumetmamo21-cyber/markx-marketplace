@@ -6903,6 +6903,281 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-113).
   `tests/storage/test_storage_on_minio.py` (the same photo makes two
   catalogue pictures; the test picks the one it uploaded by its id).
 
+## D-114 Shops sell anything legal: a shop's own listing, made to order, a broad category tree and the list of things never sold (the founder's request, part 2 of 4)
+
+**Fills a gap in** C.4 (the catalogue: "seller-owned products exist in the
+design for unique goods and are switched on later"; they are switched on
+now), S-04 (offers) and G.7 (the seller's answer to an order). **Follows**
+D-032 (staff take-downs), D-043 (the fulfilment hold), D-067 (reports),
+D-087 (a direct payment only after handover, unchanged) and D-113 (a buyer
+always sees a photo). The blueprint file itself is left as it was, as
+AGENTS.md requires; this entry is the record. **Accepted.** 3 December 2026,
+branch `claude/pensive-feynman-mpckin-part2`, from `main` at `a2ccab5` (the
+merge of pull request #21, D-113) with the complete history. **One
+migration, 0026, forward-only: it adds columns, checks and one index, and
+adds starting categories and banned words only where missing; it changes or
+deletes no data. Nothing deployed: no server was reached; no account or
+paid resource was made.**
+
+### 1. What the founder asked (3 December 2026)
+
+"Keep the shared catalogue for standard products, where one page compares
+every shop's price. Add a second way: a seller creates their own listing
+for anything legal, including used, handmade and made-to-order (custom)
+items."
+
+1. From a phone, in a few steps: title, category, condition, description,
+   price, stock or "made to order" with the days needed, at least one
+   photo, and delivery options. English is enough; Amharic is optional.
+   Buyers see the seller's own photos; the listing is found in search and
+   categories, and is ordered, cancelled, reviewed and reported exactly like
+   an offer today, with the same rules, limits and permissions, including
+   the not-your-own-shop rule.
+2. Made to order: the buyer adds a short note saying what they want, and
+   the seller confirms the order and the ready date, through the existing
+   order flow.
+3. A broad marketplace category tree that staff can edit, keeping the
+   existing phone categories and products.
+4. A clear list of things that may never be sold, shown to sellers before
+   they list; a check that refuses obviously banned listings; a "report
+   this listing" button; the staff take-down kept. New listings go live at
+   once and are moderated afterwards (PROVISIONAL).
+
+### 2. What a shop's own listing is
+
+A **listing** is a product owned by one shop (`products.owner_seller_id`,
+in the schema since the first migration and used now), with **one
+version** and **one offer**, the shop's own. Because it is an ordinary
+offer, every existing path applies to it unchanged: search and categories,
+the product page, the cart, checkout (signed-in and guest), the limits on
+order value and open orders, the new-account limits (AD-13), cancelling,
+the response window, the fulfilment hold, handover codes, direct payments
+after handover (D-087), problems and disputes, reviews (D-067), reports,
+"order again", the shop's customers, Telegram order messages with the
+product's photo (D-113) and the not-your-own-shop rule (`403 own_store` at
+checkout, `own_store_review` for reviews). No order, review or report path
+needed to change for it. What differs:
+
+- **In the shop's own words.** The title and description are the shop's;
+  English is enough, and until the shop adds Amharic the English words are
+  shown in both languages. The category's attribute rules are for the
+  shared catalogue, where many shops compare one product, so a listing has
+  no specifications and one version (`422 listing_has_one_version` for
+  anything else). The shop may mark it **handmade** (a badge on its page);
+  only a listing can be (`handmade_listing_only`).
+- **The shop's own photos**, at least one (D-113): sent with the listing,
+  checked and cleaned like every upload (D-062), up to the product limit
+  (12 today). The shop adds photos and takes them down, never the last one
+  (`409 last_photo`, "Add another photo before you take this one down.").
+  The first ready photo is the one on cards, in the cart and in orders.
+- **The shop's alone.** No other shop can see it in the seller area, change
+  it, or put an offer on it (the other shop is told `404
+  listing_not_found` or `variant_not_found`, as if it did not exist); staff
+  cannot merge it with a catalogue product (`409 product_is_a_listing`).
+  A used item follows the existing rule for used goods (F-04: Level 2).
+- **Live at once, moderated afterwards** (PROVISIONAL P-114-4). There is no
+  approval queue: the listing is approved the moment it is created, and a
+  buyer sees it as soon as its photo is ready (seconds, when the worker
+  runs). Staff see every listing, newest first, with its open reports
+  (section 6).
+- **Its page says whose it is**: "Sold only by {shop}" (a link to the
+  shop), "This shop's own listing, in its own words and photos." and the
+  report link reads "Report this listing".
+
+### 3. Listing from a phone
+
+`/{lang}/seller/{seller}/listings/new` (a "List an item" link on "My
+listings", in the seller menu after "Offers", and "Something not in the
+catalogue? List your own item" on the offers page), for the roles that
+manage offers. Four numbered steps on one page, each a few fields:
+
+1. **Photos**: one or more (JPEG, PNG or WebP), shrunk on the phone first
+   (S-06).
+2. **What is it?**: the title (English), the category, the condition (new,
+   open box, refurbished, used), handmade, the description (English); the
+   Amharic title and description folded away as optional.
+3. **Price and stock**: the price in birr; "From stock: I have it now" with
+   how many, or **"Made to order"** with the days needed to make one (1 to
+   90, PROVISIONAL P-114-5).
+4. **Delivery**: collection at the shop (ticked), the shop's own rider, a
+   partner courier (at least one, `delivery_option_required`), and the
+   warranty in months.
+
+Then **"Never sold on MarkX"**, the list in short with a link to the whole
+page, and a checkbox the shop must tick: "I have read the list of things
+never sold on MarkX, and this item is not one of them." Then "Publish
+listing"; the shop lands on the listing's page with "Your listing is
+live."
+
+The API: `POST /seller/{seller}/listings` takes a form with `listing` (the
+fields as JSON, `ListingIn`, with `accepts_banned_list: true` required) and
+`photos` (one file each). Everything that can be checked is checked before
+anything is created: trading status, a used item's verification level
+(F-04, `403 used_goods_need_level_two`), the days, a way to deliver, a
+stock count **or** made to order (`422 stock_or_made_to_order`), a title,
+the photos, the category, the banned words; a refusal creates nothing and
+keeps no photo. Limits: 60 new listings per shop per hour and 120 photos
+added to listings per shop per hour (PROVISIONAL P-114-6). The shop's own
+routes: `GET /seller/{seller}/listings`, `GET` and `PATCH
+/seller/{seller}/listings/{product}` (the words, handmade, made to order;
+only the fields sent change), `POST .../photos`, `POST
+.../photos/{image}/remove`, `POST .../end` (the offer is removed and the
+listing archived: it leaves search and its page; orders already placed go
+on). Price, stock, delivery and pausing are changed on the offers list, as
+for any offer. Each change is in the audit log (`listing.create`,
+`listing.update`, `listing.photo_remove`, `listing.end`). The production
+proxy lets files through on the two new upload routes (ten upload routes
+now), and the rehearsal sends a file to the listing route.
+
+### 4. Made to order
+
+- **The offer**: `offers.made_to_order_days` (1 to 90), on a shop's own
+  listing only (`made_to_order_listing_only` elsewhere). It has no stock
+  count: buyers see it as available (search, the product page, the cart),
+  the shop is never told it is running low, and **no stock is held** for
+  it when it is ordered.
+- **The buyer's note**: "What do you want made? Size, colour, text…",
+  required for a made-to-order line, up to 300 characters (PROVISIONAL
+  P-114-7), on the product page when adding to the cart and changeable in
+  the cart. A line without one shows "Tell the shop what you want made."
+  and checkout refuses (`422 buyer_note_required`, with the offer ids); a
+  note on an item from stock is refused (`buyer_note_not_accepted`). The
+  note and the days are copied onto the order line
+  (`order_items.buyer_note`, `order_items.made_to_order_days`) exactly as
+  written, and shown to the buyer, the shop and staff on every order page.
+  "Order again" brings the note back. Guests order made-to-order items the
+  same way.
+- **The shop confirms with the ready day**, through the existing "Accept
+  the order": for a part with a made-to-order item the button opens a date
+  field ("The day it will be ready"), from today to 90 days ahead in Addis
+  Ababa time (`ready_by_required`, `ready_by_invalid` with the earliest and
+  latest days); a ready day for a part without one is refused
+  (`ready_by_not_accepted`). The day is kept on the part
+  (`seller_orders.ready_by`, only once confirmed) and shown to the buyer
+  ("Ready by {date}") on the order page and the guest's tracking page. The
+  confirmation message the buyer receives is unchanged: the day is on the
+  order page.
+- **Overdue like any order**: a confirmed part with a made-to-order item is
+  overdue at the end of its ready day plus the usual fulfilment days (14
+  today, `orders.fulfilment_hold_days`; PROVISIONAL P-114-5), and the
+  existing job then cancels it as `fulfilment_hold_expired`, unless it is
+  paid (D-086). Stock held for the part's other items is kept that long
+  too, and returns when it is cancelled.
+
+### 5. The category tree
+
+Migration 0026 adds a broad starting tree, **only where a category with
+that link name is missing** (PROVISIONAL P-114-1): Electronics (Phones,
+Computers and laptops, TV and audio, Accessories), Fashion (Clothing,
+Shoes, Bags and jewellery, Traditional clothing), Home and kitchen
+(Furniture, Kitchen, Home decor), Beauty and personal care (Skin and hair
+care, Perfume), Vehicles and parts (Car parts, Motorbikes and bicycles),
+Handmade and crafts, Books and stationery, Sports and outdoors, Baby and
+kids, and Other: 25 categories with English and Amharic names. The
+existing Electronics and Phones, their attributes and every product stay
+exactly as they were. Staff rename, reorder, hide and add categories with
+the existing category tools. The demo data now uses the categories the
+migration made.
+
+The home page's category shortcuts are now the broad categories only (10
+of them), each opening its own page with the categories inside it; the
+whole tree would be a wall of 25 links on a phone. They are not fetched
+ahead by the browser (`prefetch={false}`): measured here, the category
+pages fetched ahead on every visit cost the home page about 20 KB and took
+it over its 210 KB page-weight ceiling (D-084), for pages one tap away.
+
+### 6. Things never sold, the check, reports and the take-down
+
+- **The list** (PROVISIONAL P-114-2), on its own page
+  (`/{lang}/banned-items`, linked from every page's footer as "Things
+  never sold") and in short on the listing form: weapons, ammunition and
+  explosives; illegal drugs; counterfeit goods and fake documents; stolen
+  goods; pirated software and media; adult content; protected wildlife;
+  anything else the law forbids selling. In English and Amharic.
+- **The check**: the existing restricted-goods check (whole words, the
+  same normalisation as search, so letter case and Ethiopic spellings do
+  not slip past) now starts with 49 words and phrases in English and
+  Amharic (PROVISIONAL P-114-3), added by migration 0026 only where
+  missing, chosen so ordinary goods are not caught ("ivory" alone is a
+  colour, "cracked" a used phone's screen). A listing that names one is
+  refused when it is made and when its words change (`422
+  restricted_goods`, "This item is on the restricted-goods list and
+  cannot be listed."). Staff add and remove words as before.
+- **Report this listing**: the existing report on the product or its
+  offer, labelled for a listing.
+- **Moderation afterwards**: the staff listings page
+  (`/{lang}/admin/listings`) now ends with "Shops' own listings":
+  each with its photo, shop, condition, price, date, whether buyers see
+  it, its open reports and the existing take-down with a reason (`GET
+  /admin/offers/listings`, for the staff who moderate listings). A
+  listing taken down cannot be changed by its shop.
+
+### 7. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-114-1 | The starting category tree in section 5 (25 categories) | The founder named electronics, fashion, home, beauty and vehicles and parts "for example"; the rest is what an Ethiopian general marketplace commonly needs. Staff change it at any time |
+| P-114-2 | The list of things never sold, in section 6 (eight groups, with examples) | The founder's own examples, plus "anything else the law forbids". It is a summary for shops, not legal advice: **whether it matches Ethiopian law in full is UNKNOWN** until a lawyer reads it |
+| P-114-3 | The 49 starting banned words (weapons 16, drugs 11, counterfeit 4, stolen 2, pirated software 4, adult content 4, protected wildlife 8), whole words only | Catches the obvious without refusing ordinary goods; staff add and remove words |
+| P-114-4 | A listing goes live at once and is moderated afterwards; no approval queue | The founder's own words, marked PROVISIONAL by the founder |
+| P-114-5 | Made to order: 1 to 90 days to make one; the ready day from today to 90 days ahead; overdue at the end of the ready day plus the fulfilment days (14 today) | Long enough for custom clothing and furniture; the same grace as any confirmed order |
+| P-114-6 | 60 new listings per shop per hour; 120 photos added to listings per shop per hour | Generous for a real shop, a brake on a flood |
+| P-114-7 | The buyer's note: required for a made-to-order item, up to 300 characters | Enough for a size, a colour and a short text |
+
+### 8. Tests
+
+Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-114).
+
+- **New, each failing on the old code (`a2ccab5`) and passing on the new:**
+  `tests/api/test_d114_listings.py`, 9 tests: a shop lists a used item from
+  its phone, live at once, shown once its photos are ready, with its own
+  photos and "sold by", found in search and its category, ordered like any
+  offer with its stock held, and refused to its own shop; its buyer cancels
+  before the shop answers and the stock is free again, and a completed
+  order is reviewed, the review shown on the listing's page; the limit on
+  units waiting for the shop's answer (D-099) holds for an item made to
+  order too, although it holds no stock; a used item needs a shop at
+  verification level 2, as for any offer (F-04); a listing needs a
+  photo, the confirmed list, a way to deliver and a stock count or made to
+  order (nothing created or kept on a refusal), and Amharic is optional; an
+  obviously banned listing is refused when made and when changed, and
+  ordinary goods are not; the shop changes its words and "made to order",
+  keeps at least one photo, and ends it (gone from search and its page,
+  logged); another shop can neither see, change, end nor sell on it, made
+  to order is for listings only, and staff cannot merge it; staff see each
+  listing with its open reports and take one down; the starting categories
+  and banned words are added beside what exists, once, and staff edit both
+  as before; the stored banned words match the check's normalisation.
+  `tests/api/test_d114_made_to_order.py`, 6 tests: a buyer orders a
+  made-to-order item with a note (required, at most 300 characters, refused
+  on a stock item, kept when the quantity changes), no stock is held, the
+  shop reads the note and confirms with a ready day in range, and the buyer
+  sees it; a ready day only for made to order; a part with a stock item and
+  a made-to-order item is overdue at the end of the ready day plus the
+  fulfilment days and its stock returns; a part made to order alone is
+  overdue the same way; "order again" brings the note back; a guest orders
+  with a note and the shop sees it.
+- **Web unit tests**: `src/lib/listing.test.ts` (7: the form as the API
+  takes it, nothing sent until the list is confirmed, the ready-day range
+  in Addis Ababa time, a listing's state, the note), a test of the new
+  `around` helper in `src/lib/format.test.ts`, and the seller menu test
+  (`menu.test.ts`) now expects "My listings" for the roles that manage
+  offers.
+- **A new browser journey**, `e2e/own-listing.mjs` (in
+  `.github/workflows/journeys.yml`), on a 360 px phone: a demo shop lists
+  a made-to-order item with a photo, live at once; a guest finds it in
+  search, adds it with a note and orders it; the shop reads the note and
+  accepts with the ready day; the guest's link shows the day. Every new
+  page is checked by axe in English and Amharic and fits the phone.
+  `e2e/every-page-a11y.mjs` now also checks the list of things never sold
+  and the shop's listings pages.
+- **Tests changed, none weakened:** `tests/factories.py` (new helpers to
+  make a listing); `tests/bazaar.py` (`assert_stock_is_consistent` replays
+  an offer with no stock movement at all, as a made-to-order offer has, to
+  nothing on hand and nothing held; every other offer is checked exactly as
+  before); `tests/deployment/test_proxy_upload_routes.py` (ten upload
+  routes, the two listing routes among them).
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -6922,7 +7197,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

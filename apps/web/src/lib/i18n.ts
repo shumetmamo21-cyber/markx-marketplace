@@ -24,6 +24,15 @@ export function fill(message: string, values: Record<string, string | number>): 
   );
 }
 
+/** The words before and after one placeholder, so a page can put a link in
+ * its place: `around("Sold only by {store}", "store")` is
+ * `["Sold only by ", ""]`. Without the placeholder, all of it comes first. */
+export function around(message: string, key: string): [string, string] {
+  const at = message.indexOf(`{${key}}`);
+  if (at < 0) return [message, ""];
+  return [message.slice(0, at), message.slice(at + key.length + 2)];
+}
+
 /** The API's error code in words, in the page's language; a generic line for
  * codes without a message, never the raw code. */
 export function apiErrorText(t: Pick<Messages, "apiErrors">, code: string): string {

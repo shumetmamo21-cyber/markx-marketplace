@@ -7,10 +7,11 @@ import { PhotoUpload } from "@/components/PhotoUpload";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { SellerOrderActions } from "@/components/SellerOrderActions";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { ProductThumb } from "@/components/ProductThumb";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -42,6 +43,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         <h1 className="text-2xl font-extrabold">{fill(t.orders.code, { code: order.order_code })}</h1>
         <p className="font-semibold">{statusLabel(t, order.status)}</p>
         <p className="text-sm text-slate">{fill(t.orders.placedOn, { date: formatDateTime(order.placed_at, lang) })}</p>
+        {order.ready_by ? <p className="font-semibold text-pine">{fill(t.orders.readyBy, { date: formatDate(order.ready_by, lang) })}</p> : null}
         {order.status === "placed" ? (
           <p>
             <Countdown deadline={order.response_deadline} byText={fill(s.answerBy, { time: formatDateTime(order.response_deadline, lang) })} leftText={s.answerLeft} lateText={s.answerLate} />
@@ -57,7 +59,10 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           {order.items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3">
               <ProductThumb url={item.thumb_url} size={48} />
-              <span className="min-w-0 flex-1">{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
+              <span className="min-w-0 flex-1">
+                {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
+                <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />
+              </span>
               <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
             </li>
           ))}

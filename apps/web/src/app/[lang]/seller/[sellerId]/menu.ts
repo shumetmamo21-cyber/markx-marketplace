@@ -20,6 +20,8 @@ export function sellerMenu(
     [null, "", s.navHome, true],
     ["handle_orders", "/orders", s.navOrders, true],
     ["manage_offers", "/offers", s.navOffers, true],
+    // A shop's own listings of anything legal (D-114).
+    ["manage_offers", "/listings", s.navListings, false],
     ["reply_to_reviews", "/reviews", s.navReviews, true],
     ["see_buyer_contact", "/customers", s.navCustomers, false],
     ["see_performance", "/performance", s.navPerformance, false],

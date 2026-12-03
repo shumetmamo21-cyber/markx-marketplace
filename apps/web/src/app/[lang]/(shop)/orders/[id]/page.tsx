@@ -10,12 +10,13 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm, ReviewNotices } from "@/components/ReviewForm";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
 import { ProductThumb } from "@/components/ProductThumb";
+import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { isLite } from "@/lib/lite-server";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -95,6 +96,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           {part.shipment.promised_hours && ["confirmed", "ready", "out_for_delivery"].includes(part.status) ? (
             <p className="text-sm text-slate">{fill(o.expected, { hours: part.shipment.promised_hours })}</p>
           ) : null}
+          {part.ready_by ? <p className="text-sm font-semibold text-pine">{fill(o.readyBy, { date: formatDate(part.ready_by, lang) })}</p> : null}
 
           <div>
             <h3 className="mb-1 font-semibold">{o.items}</h3>
@@ -102,7 +104,10 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
               {part.items.map((item) => (
                 <li key={item.id} className="flex items-center justify-between gap-3">
                   <ProductThumb url={item.thumb_url} lite={lite} size={48} />
-                  <span className="min-w-0 flex-1">{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
+                  <span className="min-w-0 flex-1">
+                    {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
+                    <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: o.madeToOrder, note: o.buyerNote }} />
+                  </span>
                   <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
                 </li>
               ))}

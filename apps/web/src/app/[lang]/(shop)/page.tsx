@@ -18,7 +18,12 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
     api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
     api.GET("/api/v1/search", { params: { query: { lang, limit: 8, in_stock: true } } }),
   ]);
-  const shortcuts = (categories.data ?? []).flatMap((node) => [node, ...node.children]);
+  // The broad categories only (D-114): each category's own page lists the
+  // ones inside it (Electronics, then Phones). The whole tree as shortcuts
+  // would be a wall of links on a phone. They are not fetched ahead either:
+  // ten categories fetched on every visit would cost a phone about 20 KB
+  // (the page-weight check, D-084), for a page one tap away.
+  const shortcuts = categories.data ?? [];
 
   return (
     <div className="space-y-10">
@@ -35,6 +40,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
               <li key={category.id}>
                 <Link
                   href={`/${lang}/c/${category.slug}`}
+                  prefetch={false}
                   className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-4 font-semibold hover:border-highland"
                 >
                   {category.name}

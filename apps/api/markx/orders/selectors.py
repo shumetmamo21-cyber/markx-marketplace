@@ -90,7 +90,12 @@ def cart_view(
         group_total, items = Money.zero(), []
         for line in group:
             problem = service.line_problem(line, min_level)
-            if problem is None and line.available == 0:
+            # Made to order (D-114): no stock is kept, and the shop needs the
+            # buyer's words.
+            made_to_order = line.offer.made_to_order_days is not None
+            if problem is None and made_to_order:
+                problem = "buyer_note_required" if service.missing_note(line) else None
+            elif problem is None and line.available == 0:
                 problem = "out_of_stock"
             elif problem is None and line.available < line.item.quantity:
                 problem = "not_enough_stock"
@@ -113,7 +118,11 @@ def cart_view(
                     "price_seen_santim": line.item.price_seen_santim,
                     "price_changed": price_changed,
                     "line_total_santim": line.total.amount,
-                    "available": min(line.available, PUBLIC_STOCK_CAP),
+                    "available": PUBLIC_STOCK_CAP
+                    if made_to_order
+                    else min(line.available, PUBLIC_STOCK_CAP),
+                    "made_to_order_days": line.offer.made_to_order_days,
+                    "note": line.item.note,
                     "problem": problem,
                 }
             )
@@ -277,6 +286,9 @@ def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> d
         "unit_price_santim": item.unit_price_santim,
         "quantity": item.quantity,
         "line_total_santim": item.line_total_santim,
+        # Made to order (D-114): the buyer's words and the days the shop gave.
+        "made_to_order_days": item.made_to_order_days,
+        "buyer_note": item.buyer_note,
     }
 
 
@@ -373,6 +385,7 @@ def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]
                 "total_santim": seller_order.total_santim,
                 "response_deadline": seller_order.response_deadline,
                 "confirmed_at": seller_order.confirmed_at,
+                "ready_by": seller_order.ready_by,
                 "closed_reason": seller_order.closed_reason,
                 "delivery_method": shipment.mode,
                 "promised_hours": shipment.promised_hours,
@@ -502,6 +515,9 @@ def _seller_order_out(
         "placed_at": seller_order.created_at,
         "response_deadline": seller_order.response_deadline,
         "confirmed_at": seller_order.confirmed_at,
+        "ready_by": seller_order.ready_by,
+        # A part with an item made to order is confirmed with a ready day (D-114).
+        "needs_ready_by": any(item.made_to_order_days is not None for item in items),
         "closed_reason": seller_order.closed_reason,
         "items_total_santim": seller_order.items_total_santim,
         "delivery_fee_santim": seller_order.delivery_fee_santim,
