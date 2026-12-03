@@ -44,7 +44,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       </header>
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors }}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors, digital: t.digital }}
         zones={zonesWithAreas(zones ?? [])}
         terms={terms}
         lite={lite}

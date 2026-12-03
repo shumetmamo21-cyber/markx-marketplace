@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -29,6 +30,16 @@ class Condition(StrEnum):
     OPEN_BOX = "open_box"
     REFURBISHED = "refurbished"
     USED = "used"
+
+
+class DigitalDelivery(StrEnum):
+    """How a digital item reaches the buyer (D-115): a file MarkX keeps, a
+    licence key or code the shop types for each buyer, or the shop's own
+    download link."""
+
+    FILE = "file"
+    KEY = "key"
+    LINK = "link"
 
 
 class OfferStatus(StrEnum):
@@ -67,9 +78,19 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
             "made_to_order_days is null or made_to_order_days between 1 and 90",
             name="made_to_order_days_range",
         ),
+        in_check("digital_delivery", DigitalDelivery),
+        # A digital item (D-115) travels no road: it is released when the
+        # shop records the payment. Everything else has a way to reach the buyer.
         CheckConstraint(
-            "delivers_by_seller_rider or delivers_by_partner_courier or offers_shop_collection",
+            "digital_delivery is not null or delivers_by_seller_rider "
+            "or delivers_by_partner_courier or offers_shop_collection",
             name="at_least_one_delivery_option",
+        ),
+        CheckConstraint(
+            "digital_delivery is null or (condition = 'new' and made_to_order_days is null "
+            "and not delivers_by_seller_rider and not delivers_by_partner_courier "
+            "and not offers_shop_collection)",
+            name="digital_is_new_and_not_carried",
         ),
         # An offer staff took down stays down until staff lift the hold: no code
         # path can put it back in front of buyers.
@@ -122,6 +143,63 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     # Made after the order, in about this many days (D-114): no stock count is
     # held for it, the buyer says what they want, and the shop gives a date.
     made_to_order_days: Mapped[int | None] = mapped_column(SmallInteger)
+    # A digital item (D-115): how it reaches the buyer, or null for anything
+    # that is carried or collected. No stock count is held for it.
+    digital_delivery: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def unstocked(self) -> bool:
+        """Sold without a stock count: made to order (D-114) or digital (D-115)."""
+        return self.made_to_order_days is not None or self.digital_delivery is not None
+
+
+class DigitalAsset(UUIDPrimaryKey, CreatedAt, Base):
+    """What a digital item hands over (D-115): a file MarkX keeps privately,
+    or the shop's own download link, kept encrypted. A licence key is not
+    here: the shop types one for each buyer when it records the payment.
+
+    Never changed: a new file or link is a new row, and the one it replaces
+    gets `replaced_at`. A buyer always gets the one their order was released
+    with, so nobody's purchase changes under them."""
+
+    __tablename__ = "digital_assets"
+    __table_args__ = (
+        in_check("kind", (DigitalDelivery.FILE, DigitalDelivery.LINK)),
+        CheckConstraint(
+            "(kind = 'file') = (storage_key is not null and file_name is not null "
+            "and content_type is not null and size_bytes is not null and sha256 is not null)",
+            name="file_has_its_details",
+        ),
+        CheckConstraint(
+            "(kind = 'link') = (link_encrypted is not null)", name="link_has_its_address"
+        ),
+        CheckConstraint("size_bytes is null or size_bytes > 0", name="size_positive"),
+        CheckConstraint(
+            "file_name is null or char_length(file_name) between 1 and 120", name="file_name_length"
+        ),
+        # One current file or link per offer.
+        Index(
+            "uq_digital_assets_current",
+            "offer_id",
+            unique=True,
+            postgresql_where=text("replaced_at is null"),
+        ),
+    )
+
+    offer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("offers.id", ondelete="RESTRICT"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # A file: where it is in private storage, its name, type, size and SHA-256.
+    storage_key: Mapped[str | None] = mapped_column(Text)
+    file_name: Mapped[str | None] = mapped_column(Text)
+    content_type: Mapped[str | None] = mapped_column(Text)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    # A link: the shop's https address, encrypted with the server key.
+    link_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OfferPriceHistory(UUIDPrimaryKey, Base):

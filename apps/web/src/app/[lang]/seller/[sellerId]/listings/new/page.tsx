@@ -28,7 +28,7 @@ export default async function NewListingPage({ params }: PageProps<"/[lang]/sell
         lang={lang}
         sellerId={sellerId}
         categories={flattenCategories(tree.data ?? []).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: t.listings, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors }}
+        t={{ listings: t.listings, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
       />
     </div>
   );

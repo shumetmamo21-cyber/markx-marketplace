@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { cleanNote, NOTE_MAX_CHARS } from "@/lib/listing";
+import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
 
 import { ProblemNotice } from "./Resilience";
 

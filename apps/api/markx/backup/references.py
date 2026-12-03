@@ -10,7 +10,9 @@ Both run on a plain psycopg connection, so they work on the live database
 - the two renditions `<file_key>-320.webp` and `<file_key>-1200.webp`,
   public, once `processed_at` is set (a picture removed later keeps them);
 - a shop's logo, `<stores.logo_key>-256.webp`, public (S-03, D-106);
-- `gate_photos.file_key`, private (C-08, D-107), once that table exists.
+- `gate_photos.file_key`, private (C-08, D-107), once that table exists;
+- `digital_assets.storage_key`, private, for a digital item's file (D-115;
+  a link has no file), once that table exists.
 
 `order_items.image_key` exists in the schema but nothing writes it today; if
 it ever holds a value, it is counted as an *unclassified* reference, which
@@ -70,6 +72,15 @@ def file_references(conn: Connection[Any]) -> list[FileReference]:
     if gate_table and gate_table[0]:
         rows = conn.execute("select file_key from gate_photos order by id").fetchall()
         refs += [FileReference("private", row[0], "gate_photo") for row in rows]
+    # ... and migration 0027 (D-115): the files of digital items.
+    digital_table = conn.execute(
+        "select to_regclass('public.digital_assets') is not null"
+    ).fetchone()
+    if digital_table and digital_table[0]:
+        rows = conn.execute(
+            "select storage_key from digital_assets where storage_key is not null order by id"
+        ).fetchall()
+        refs += [FileReference("private", row[0], "digital_file") for row in rows]
     return sorted(refs)
 
 

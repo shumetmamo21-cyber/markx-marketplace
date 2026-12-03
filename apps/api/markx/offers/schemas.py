@@ -7,7 +7,14 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel
+from markx.offers.digital import LINK_MAX_CHARS
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
+
+# A digital item (D-115): how it reaches the buyer.
+DigitalKind = Literal["file", "key", "link"]
+DigitalLink = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=12, max_length=LINK_MAX_CHARS)
+]
 
 PriceSantim = Annotated[int, Field(gt=0, le=MAX_PRICE_SANTIM)]
 Quantity = Annotated[int, Field(ge=0, le=MAX_STOCK)]
@@ -78,6 +85,8 @@ class SellerOfferOut(ApiModel):
     is_low_stock: bool
     # Days the shop needs to make it, or null when it is sold from stock (D-114).
     made_to_order_days: int | None = None
+    # A digital item (D-115): "file", "key" or "link"; null for anything carried.
+    digital_delivery: DigitalKind | None = None
     # A shop's own listing (D-114): its words and photos are changed on the
     # listing's own page.
     is_own_listing: bool = False
@@ -129,6 +138,9 @@ class PublicOfferOut(ApiModel):
     # Made to order (D-114): the days the shop needs to make it after
     # confirming; null when it is sold from stock.
     made_to_order_days: int | None = None
+    # A digital item (D-115): how it reaches the buyer, released on MarkX
+    # when the shop records the payment; null for anything carried.
+    digital_delivery: DigitalKind | None = None
     store_slug: str
     store_name: str
     seller_verification_level: int
@@ -255,8 +267,29 @@ class ListingIn(ApiModel):
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    # A digital item (D-115): a file MarkX keeps (added next, with its own
+    # upload), a licence key typed for each buyer, or the shop's own link.
+    # The delivery choices above do not apply to it.
+    digital_delivery: DigitalKind | None = None
+    # The shop's https download link, for a link listing only.
+    digital_link: DigitalLink | None = None
     # The shop has read the list of things never sold on MarkX.
     accepts_banned_list: Literal[True]
+
+
+class DigitalLinkIn(ApiModel):
+    """A new download link for a digital link listing (D-115)."""
+
+    link: DigitalLink
+
+
+class DigitalFileOut(ApiModel):
+    """The file a digital listing sells, as its shop sees it (D-115)."""
+
+    file_name: str
+    content_type: str
+    size_bytes: int
+    added_at: datetime
 
 
 class ListingUpdateIn(ApiModel):
@@ -295,6 +328,8 @@ class SellerListingOut(ApiModel):
     price_santim: int
     available: int
     made_to_order_days: int | None
+    # A digital item (D-115): "file", "key" or "link".
+    digital_delivery: DigitalKind | None = None
     handmade: bool
     condition: str
     thumb_url: str | None
@@ -316,6 +351,10 @@ class SellerListingDetailOut(SellerListingOut):
     delivers_by_partner_courier: bool
     offers_shop_collection: bool
     on_hand: int
+    # A digital item (D-115): the file it sells (null until added), or the
+    # shop's own link. Only the shop sees either.
+    digital_file: DigitalFileOut | None = None
+    digital_link: str | None = None
     photos: list[ListingPhotoOut]
 
 
@@ -333,6 +372,8 @@ class StaffListingOut(ApiModel):
     store_name: str
     price_santim: int
     made_to_order_days: int | None
+    # A digital item (D-115): "file", "key" or "link".
+    digital_delivery: DigitalKind | None = None
     handmade: bool
     condition: str
     thumb_url: str | None

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AddToCart } from "@/components/AddToCart";
+import { DigitalItem } from "@/components/DigitalItem";
 import { OrderActions } from "@/components/OrderActions";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { ProblemMessageForm } from "@/components/ProblemMessageForm";
@@ -10,6 +11,7 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm, ReviewNotices } from "@/components/ReviewForm";
 import { serverApi } from "@/lib/api/server";
+import { digitalStage } from "@/lib/digital";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
@@ -69,12 +71,25 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         <ReorderButton orderId={order.id} lang={lang} t={o} />
       </header>
 
-      {order.seller_orders.map((part) => (
+      {order.seller_orders.map((part) => {
+        // A digital order (D-115): the shop confirms, the buyer pays the shop
+        // directly, and the shop's recorded payment releases the item here.
+        const stage = order.is_digital ? digitalStage(part) : null;
+        const method = part.payment_method ? (t.checkout[`pay_${part.payment_method}` as "pay_cash"] ?? part.payment_method) : "";
+        return (
         <section key={part.id} aria-label={part.store_name} className="space-y-4 rounded-card border border-line bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{part.store_name}</h2>
             <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabel(t, part.status)}</span>
           </div>
+
+          {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
+          {stage === "pay_shop" ? (
+            <div className="space-y-2 rounded-card border-2 border-highland bg-mint p-4" data-digital-pay="">
+              <p className="font-bold">{t.digital.payTitle}</p>
+              <p>{fill(t.digital.payLead, { store: part.store_name, amount: formatPrice(part.total_santim, lang), method })}</p>
+            </div>
+          ) : null}
 
           {part.handover_code ? (
             <div className="space-y-2 rounded-card border-2 border-highland bg-mint p-4">
@@ -107,13 +122,35 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                   <span className="min-w-0 flex-1">
                     {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
                     <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: o.madeToOrder, note: o.buyerNote }} />
+                    {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
                   </span>
                   <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
                 </li>
               ))}
-              <li className="flex justify-between gap-3 text-slate"><span>{o.deliveryFee}</span><span className="price">{formatPrice(part.delivery_fee_santim, lang)}</span></li>
+              {order.is_digital ? (
+                <li className="text-slate">{t.digital.noDelivery}</li>
+              ) : (
+                <li className="flex justify-between gap-3 text-slate"><span>{o.deliveryFee}</span><span className="price">{formatPrice(part.delivery_fee_santim, lang)}</span></li>
+              )}
               <li className="flex justify-between gap-3 font-semibold"><span>{o.partTotal}</span><span className="price">{formatPrice(part.total_santim, lang)}</span></li>
             </ul>
+            {order.is_digital ? (
+              <div className="mt-3 space-y-3">
+                {part.items.filter((item) => item.digital_delivery).map((item) => {
+                  if (item.digital_key || item.can_download) {
+                    return (
+                      <div key={item.id} className="space-y-1">
+                        <p className="text-sm font-semibold">{item.title}</p>
+                        <DigitalItem orderId={order.id} item={item} t={{ digital: t.digital, apiErrors: t.apiErrors }} />
+                      </div>
+                    );
+                  }
+                  // Released but not usable any more (taken down or refunded), or not yet released.
+                  const note = item.digital_released_at ? t.digital.itemStopped : stage === "closed" ? null : t.digital.itemLocked;
+                  return note ? <p key={item.id} className="text-sm text-slate">{note}</p> : null;
+                })}
+              </div>
+            ) : null}
             <ReviewNotices>
               {part.items.filter((item) => toRate.has(item.id)).map((item) => (
                 <details key={item.id} className="mt-3 rounded-card border border-highland p-3">
@@ -222,7 +259,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             types={t.problemType}
           />
         </section>
-      ))}
+        );
+      })}
 
       <p><Link href={`/${lang}/reviews`} className="inline-flex min-h-12 items-center font-semibold underline">{t.reviews.mine}</Link></p>
 

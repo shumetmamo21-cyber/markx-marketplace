@@ -7178,6 +7178,268 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-114).
   before); `tests/deployment/test_proxy_upload_routes.py` (ten upload
   routes, the two listing routes among them).
 
+## D-115 Digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the buyer's payment (the founder's request, part 3 of 4)
+
+**Fills a gap in** C.4 (a shop's own listing, D-114, may now be digital),
+G.7 (the order flow) and F.6 (file storage: "Images only", now with one
+exception, the private files of digital items). **Changes D-087 for digital
+orders only**, as the founder asked and marked PROVISIONAL: a digital
+order's payment is recorded before anything is handed over, and recording it
+releases the item. The database's rule that a payment is recorded only from
+the handover on is unchanged: the release is the part's handover, in the
+same transaction. **Follows** D-032 (staff take-downs), D-043 (the
+fulfilment hold), D-067 (reports), D-108 (guest checkout), D-110 (the notice
+before ordering), D-113 (a buyer always sees a photo) and D-114 (a shop's own
+listing). The blueprint file itself is left as it was, as AGENTS.md
+requires; this entry is the record. **Accepted.** 3 December 2026, branch
+`claude/pensive-feynman-mpckin-part3`, from `main` at `f7445b8` (the merge of
+pull request #22, D-114) with the complete history. **One migration, 0027,
+forward-only: it adds a table, columns, checks and five categories (only
+where missing); it changes or deletes no data. Nothing deployed: no server
+was reached; no account or paid resource was made.**
+
+### 1. What the founder asked (3 December 2026)
+
+1. "A seller can list a digital product delivered as one of: a file MarkX
+   keeps (photos, documents, music, e-books and similar, with safe file
+   types and size limits), a licence key or code, or a download link the
+   seller provides. Software is sold as a key or the seller's own link;
+   MarkX does not store program files (PROVISIONAL)."
+2. "There is no online payment yet, so: the buyer orders, the seller
+   confirms, the buyer pays the seller directly (for example by Telebirr),
+   the seller records the payment, and MarkX immediately releases the file,
+   key or link to the buyer on their order page and in Telegram. For
+   digital orders only, recording payment before release replaces the 'from
+   handover on' rule of D-087 (PROVISIONAL). Download links expire and work
+   only for that buyer."
+3. "Digital orders need no delivery address or area. Before ordering, the
+   buyer sees exactly how payment and delivery work for digital items.
+   Reviews, reports, disputes, limits and the not-your-own-shop rule work as
+   for other orders, and the Part 2 banned list applies."
+
+And a browser journey: a seller lists a digital photo, a buyer orders it,
+the seller records payment, and the buyer downloads it.
+
+### 2. What a digital item is
+
+A shop's own listing (D-114) whose offer has a **way of delivery**
+(`offers.digital_delivery`): `file`, `key` or `link`. Only a shop's own
+listing can be digital (`422 digital_listing_only`). It is always new
+(`digital_is_new`), never made to order (`digital_not_made_to_order`), has
+no stock count and no delivery option (`digital_not_carried`); the database
+holds the same (`ck_offers_digital_is_new_and_not_carried`; the old "at
+least one delivery option" check now allows a digital item). It is found in
+search and its category like any listing and is always available: nothing
+is on a shelf. It still needs a cover photo for buyers (D-113).
+
+- **A file MarkX keeps.** Kept in the private store under `digital/` keys,
+  never in the public store or behind the CDN. Its type is decided from its
+  own first bytes, never its name: JPEG, PNG, WebP, PDF, EPUB or MP3, up to
+  20 MB, the largest object MarkX stores (PROVISIONAL P-115-2). Programs and
+  archives are refused (`422 digital_file_type`, "Sell software as a
+  licence key or through your own download link."). The buyer's download is
+  named after the shop's own name for the file, without folders or control
+  characters, with the extension of what the bytes are ("photo.jpg.exe"
+  becomes a picture's name). Its size and SHA-256 are kept. A file listing
+  is paused until its file is in, and goes on sale then.
+- **A licence key or code**, typed by the shop for each buyer when it
+  records that buyer's payment: one plain line of up to 500 characters,
+  kept encrypted on the order line.
+- **The shop's own download link**: one `https://` address with a real host
+  name, no user name or password and nothing hidden in it, up to 500
+  characters (`digital_link_invalid`), kept encrypted. Only the shop sees
+  it until a buyer's payment releases it, and the buyer opens it through
+  MarkX (a redirect from the buyer's own download link), so it is never
+  shown before payment.
+
+The file or link is kept in a new table, `digital_assets`, one current per
+listing: a new one serves the orders released from then on, and buyers keep
+the one their order was released with. The read-only database role used for
+reports cannot read `digital_assets`, as it cannot read the shops' payout
+accounts. Five starting categories are added only where missing: Digital
+products, with E-books and documents, Photos and art, Music and audio, and
+Software keys and codes (PROVISIONAL P-115-1).
+
+### 3. Listing a digital item from a phone
+
+The listing form of D-114 starts with "What are you selling?": "Something
+delivered or collected" or **"A digital item"**. A digital item has the same
+first steps (photos, what it is, the price) without condition, stock or
+delivery, then **"4. What the buyer gets"**: the three ways, each with a
+hint, the file to sell or the shop's link, the note that software is sold
+as a key or a link, and "How a digital order works" in four steps. The list
+of things never sold, its confirmation and the banned-words check apply as
+for any listing (D-114). The file is checked in the browser (empty, over
+20 MB) and sent right after the listing is made; if the API refuses it, the
+listing's page says why and takes it again. The listing's page shows what
+is on sale (the file's name and size, or the link) and replaces it;
+"Buyers who already have it keep theirs".
+
+The API: `POST /seller/{seller}/listings/{product}/digital-file` (a form
+with `file`) and `PUT /seller/{seller}/listings/{product}/digital-link`
+(`{"link": ...}`), for the roles that manage offers, on the shop's own
+listing only; 30 files added or replaced per shop per hour (PROVISIONAL
+P-115-6). Each is in the audit log (`listing.digital_file`,
+`listing.file_added`, `listing.digital_link`); a link itself is never
+logged. The production proxy lets files through on the new route (eleven
+upload routes now), and the rehearsal sends a file to it. Backups, the
+backup check and the copy to object storage now include the files of
+digital items.
+
+### 4. Ordering, paying and the release
+
+1. **Before ordering**, the buyer sees how it works: on the product page,
+   "You get it on MarkX: no delivery and no address." and "How buying a
+   digital item works" (order and the shop confirms; pay the shop directly,
+   telebirr, bank transfer or ETHQR; the item is on the order page as soon
+   as the shop records the payment) instead of the delivery comparison; in
+   the cart, "One copy" and "Digital items are ordered on their own and need
+   no address."; at checkout, "1. Nothing to deliver", no cash, and the
+   notice before ordering in its digital version (its own text and version,
+   a PROVISIONAL draft, P-115-7), which says exactly how payment and release
+   work.
+2. **Who and what**: a signed-in buyer only. A guest is refused
+   (`409 digital_needs_account`), and the guest checkout page says "Digital
+   items need a MarkX account" with a sign-in link (P-115-9). One copy per
+   line (`digital_one_copy`), and digital items are never in one cart with
+   delivered ones (`cart_mixes_digital`), so an order is digital or not
+   (`orders.is_digital`) (P-115-3). No address, no area, no zone and no
+   delivery fee: the quote and the checkout take `address_id: null`
+   (`address_required` for any other order). Paid by telebirr, bank
+   transfer or ETHQR only (`digital_payment_method`; P-115-5).
+3. **The shop accepts** in the existing order flow (the response window,
+   declining, expiry). The buyer is then told to pay: the message
+   `order.digital_confirmed` and, on the order page, "Pay the shop: Pay
+   {store} {amount} by {method}." Before the shop accepts, the page says
+   "Do not pay before it does."
+4. **The shop records the payment** ("Record the payment and release the
+   item"), only once the money is in its account: telebirr, bank transfer
+   or ETHQR, and a key for each key line (`digital_key_required`); only on
+   an accepted order (`payment_not_recordable`) and only once
+   (`already_paid`). In one transaction the part moves `confirmed -> ready
+   -> delivered`, each line keeps what it released (the file or link it
+   had, or its key, encrypted) and the payment is written; the problem
+   window starts as for any delivery. Packing, dispatch and the handover
+   code are refused for a digital order (`digital_released_by_payment`).
+   The buyer gets `order.digital_released`: in Telegram it carries each
+   licence key itself, one a line (keys over 600 characters in all stay on
+   the order page only), read from the order when it is sent, never stored
+   with the message and never in an SMS (P-115-8).
+5. **The buyer's order page** shows the key (with a copy button), or a
+   "Download" ("Open the shop's download link" for a link) button. It asks
+   for a download link (`POST /me/orders/{order}/items/{item}/download-link`)
+   that works for 10 minutes, only for this signed-in buyer: it is signed
+   for the buyer's account, and anyone else, a link that expired and a
+   forged one get `403 download_link_invalid`. Up to 60 links per buyer per
+   hour, and no limit on how long after the purchase (PROVISIONAL P-115-4).
+   A file comes back as an attachment (`Cache-Control: private, no-store`,
+   `nosniff`), a link as a redirect, both with no referrer; each download is
+   in the audit log, without the link or key.
+6. **What stops it**: a staff take-down of the listing stops it (lifting the
+   take-down lets it be used again); a refunded part stops it; a declined,
+   expired or cancelled part never had it (P-115-10).
+7. **Nobody pays**: an accepted digital order with no payment recorded is
+   cancelled after the fulfilment days (14 today) by the existing job, as
+   `fulfilment_hold_expired` (P-115-5).
+
+**The same as any order**: the limits on order value and open orders, the
+limits for new accounts (AD-13), the not-your-own-shop rule (`403
+own_store`), problem reports and disputes (within the problem window after
+the release), reviews, reports and the staff take-down. No path for them
+changed.
+
+### 5. Also in this change
+
+- **A race at checkout, found by the Telegram sign-in journey.** Checkout
+  now reads the cart before an address is chosen, to know whether it is
+  digital. For any other cart, the delivery, payment and review steps wait
+  until the cart was read for the chosen address's zone, and a cart read
+  again clears an earlier review (`checkoutReady`); before this, a quick
+  "Review" after saving a first address could price the order with no
+  zone's delivery choices and "Place order" was then refused.
+- **Page weight (D-084).** A report form on a product page now gets only
+  the error words a report can come back with, one table shared by every
+  form on the page, instead of every error text of the site; the
+  add-to-cart button imports only the note helpers (`src/lib/note.ts`), not
+  the listing forms. Measured here, the Amharic product page is 202.5 KB
+  before images (`main`: 208.8 KB on the same machine; the 210 KB ceiling is
+  unchanged). `apiErrorText` takes only the table's own words: a code such
+  as "constructor" reads as the generic line.
+
+### 6. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-115-1 | Five starting categories: Digital products, with E-books and documents, Photos and art, Music and audio, Software keys and codes | The founder's own examples; staff change them at any time |
+| P-115-2 | The files MarkX keeps: JPEG, PNG, WebP, PDF, EPUB and MP3, known from their own bytes, up to 20 MB each; never programs or archives | Photos, documents, e-books and music, as the founder listed; 20 MB is the largest object MarkX stores and the proxy's upload limit. Programs and archives can hide things MarkX cannot check; software is a key or the shop's own link, the founder's own rule |
+| P-115-3 | One copy per order line; digital items are never in one cart with delivered ones | A file, a key or a link is one thing; an order with nothing to deliver needs no address, fee or door |
+| P-115-4 | A download link works 10 minutes, only for its signed-in buyer; 60 links per buyer per hour; no limit on how long after the purchase | A forwarded link is useless to anyone else; a buyer can come back for the item at any time |
+| P-115-5 | Paid by telebirr, bank transfer or ETHQR, never cash; an accepted digital order with no payment recorded is cancelled after the fulfilment days (14 today) | There is no door to pay at; the same grace as any accepted order |
+| P-115-6 | 30 digital files added or replaced per shop per hour | Generous for a real shop, a brake on a flood |
+| P-115-7 | The notice before ordering a digital item is a draft | As the C-27 notice (D-110): **whether it is enough under Ethiopian consumer law is UNKNOWN** until a lawyer reads it |
+| P-115-8 | Telegram carries a released licence key itself; a file or a link is opened only on the order page | The founder asked for the item "in Telegram"; a file or link sent there would work for anyone the message is forwarded to |
+| P-115-9 | A digital item needs a MarkX account: a guest cannot order one | Only the signed-in buyer can download it (the founder's "work only for that buyer") |
+| P-115-10 | A staff take-down of the listing stops downloads and keys (lifting it allows them again); a refund stops them | A listing taken down for breaking the rules is not handed out any more |
+| P-115-11 | For digital orders only, the payment is recorded before release, and recording it releases the item | The founder's own words, marked PROVISIONAL by the founder; D-087 stands for every other order |
+
+**Whether selling digital goods (copyright, licences, e-books) needs more
+than the list of things never sold under Ethiopian law is UNKNOWN** until a
+lawyer reads it; pirated software and media were already on that list
+(P-114-2).
+
+### 7. Tests
+
+Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-115).
+
+- **New, each failing on the old code (`f7445b8`) and passing on the new:**
+  `tests/api/test_d115_digital.py`, 11 tests: a shop sells a digital photo,
+  on sale to nobody until its file is in, then found in search, ordered one
+  copy at a time with no address (the review step says how it works; cash
+  is refused), accepted, with nothing to download until the shop records
+  the payment (never by "ready"), downloaded after it, received and
+  reviewed like any order and still downloadable once completed; a
+  download link works only for its buyer and only until it expires; a
+  licence key is typed with the payment, kept encrypted and written nowhere
+  else, and reaches only its buyer, on the page and in Telegram; a shop's
+  own link is kept hidden and opened through MarkX by its buyer; only
+  photos, documents, e-books and music are kept, never programs; a digital
+  listing is new, never made to order and never a banned thing; digital
+  items are ordered alone, by a signed-in buyer, never by their own shop;
+  problems, take-downs and refunds decide whether the item may still be
+  used; an accepted digital order nobody pays for is cancelled after the
+  fulfilment days; the shop records a digital payment only once it
+  accepted, and never as cash; the read-only role cannot read what a
+  digital listing sells. `tests/storage/test_d115_digital_files.py`, 22
+  tests: each kind of file known by its own bytes, kept privately under
+  `digital/`, no program or archive kept even as a digital item, and
+  anywhere else pictures only. `tests/unit/test_d115_texts.py`, 13 tests:
+  the digital notice in both languages, the two new messages with the order
+  code only, a key in the buyer's release message on a line of its own and
+  nowhere else.
+- **Web unit tests**: `src/lib/digital.test.ts` (12: the three ways, the
+  file types offered, the size limits, sizes in words, links, keys, the
+  release request, never cash, the checkout readiness and the buyer's
+  stages), `src/components/seller-order-actions.test.ts` (new, 3: a shop's
+  actions on a delivered and a digital order), `src/lib/report.test.ts`
+  (new, 4: a report form's words, shared, a listing reported as a listing,
+  only the table's own words), and new cases in `listing.test.ts` (a
+  digital listing as the API takes it) and `notifications.test.ts` (the two
+  new messages).
+- **A new browser journey**, `e2e/digital-download.mjs` (in
+  `.github/workflows/journeys.yml`, after own-listing), on a 360 px phone:
+  a demo shop lists a digital photo with a cover photo, live at once; a
+  guest finds it and is told it needs an account; a new buyer orders it
+  with no address and no cash, sees "Do not pay before it does", then "Pay
+  the shop"; the shop accepts and records the telebirr payment; the buyer
+  downloads exactly the bytes the shop sold; the same link refuses a
+  visitor, the shop and a forged signature. Every page it opens is checked
+  by axe in English and Amharic and fits the phone, and its green buttons
+  are the founder's green. `e2e/every-page-a11y.mjs` then checks the shop's
+  digital order and listing pages too.
+- **Tests changed, none weakened:**
+  `tests/deployment/test_proxy_upload_routes.py` (eleven upload routes, the
+  digital file's among them).
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -7197,7 +7459,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

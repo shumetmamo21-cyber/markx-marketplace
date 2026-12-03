@@ -41,7 +41,8 @@ Part A.000000000000000000000000000 the same day by the session that fixed
 the three problems of the first launch on markx-server (D-112), and Part
 A.0000000000000000000000000000 on 3 December 2026 by the session that carried out
 the founder's four-part request of that day, part 1 (D-113), and Part
-A.00000000000000000000000000000 the same day by the same session, part 2 (D-114).
+A.00000000000000000000000000000 the same day by the same session, part 2 (D-114),
+and Part A.000000000000000000000000000000 the same day by the same session, part 3 (D-115).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -53,13 +54,80 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000 — Digital items: a file MarkX keeps, a licence key or the shop's own link (3 December 2026, D-115)
+
+Branch `claude/pensive-feynman-mpckin-part3`, from `main` at `f7445b8` (the
+merge of pull request #22) with the complete history. Part 3 of the
+founder's four-part request of 3 December 2026, merged on the same terms as
+parts 1 and 2. This part's pull request number, runs and merge commit are
+recorded by part 4 (D-116) and in the session's report. **One migration,
+`0027`: a new table, new columns and checks, and five categories added only
+where missing; no data changed or deleted. Nothing deployed: no server,
+account or paid resource.** Details: `docs/DECISIONS.md`, D-115.
+
+**Pull request #22 (D-114), finished:** its last commit `507df3b` passed CI
+#207 and Browser journeys #83; it was merged as `f7445b8`; `main` passed CI
+#208 and Browser journeys #84.
+
+**For the founder, in plain words:**
+
+1. **A shop can sell a digital item**: on the listing form it chooses "A
+   digital item" and how the buyer gets it: a file MarkX keeps (a photo, a
+   PDF document, an EPUB e-book or MP3 music, up to 20 MB), a licence key
+   or code it types for each buyer, or its own download link. MarkX never
+   keeps programs or archives: software is sold as a key or the shop's own
+   link.
+2. **How a buyer gets it:** the buyer orders (signed in; no address and no
+   delivery fee) and the shop accepts. The buyer then pays the shop
+   directly, by telebirr, bank transfer or ETHQR, never cash: MarkX never
+   holds the money. Once the money is in its account, the shop presses
+   "Record the payment and release the item", and the buyer gets it at
+   once: a key on the order page (and in Telegram, when the buyer's account
+   is linked to it), or a "Download" button on the order page. Each
+   download link works for 10 minutes and only for that buyer.
+3. **Before ordering**, the buyer sees how it works on the product page, in
+   the cart and at checkout, and reads a short notice of its own.
+4. **Everything else is as for any order**: limits, cancelling,
+   problems and disputes, reviews, reports, the list of things never sold,
+   staff take-downs (a listing taken down stops being handed out), and a
+   shop can never buy its own item.
+5. **Two fixes on the way:** checkout no longer lets a very quick "Review"
+   after saving a first address use the wrong delivery choices, and the
+   product page is lighter than before (it carried every error message of
+   the site; now only the few its report forms need).
+
+**What needs you:** the eleven draft values P-115-1 to P-115-11 (the
+digital categories; the file types and the 20 MB limit; one copy and never
+mixed with delivered items; how long a download link works; no cash and
+the 14 days before an unpaid order ends; the shops' file limit; the notice,
+whether it is enough under Ethiopian consumer law being UNKNOWN until a
+lawyer reads it; what Telegram carries; account only; take-downs and
+refunds; payment before release for digital orders):
+`docs/DECISIONS.md`, D-115 section 6. Whether selling digital goods needs
+more than the list of things never sold under Ethiopian law (copyright,
+licences) is also UNKNOWN until a lawyer reads it.
+
+**For the next engineer:** read D-115. A digital item is a shop's own
+listing whose offer has `digital_delivery`; its file or link is in
+`digital_assets` (`markx/offers/digital.py`), and what an order released is
+on its lines (`markx/orders/digital.py`). The release is
+`_record_digital_payment` in `markx/orders/service.py`: one transaction,
+`confirmed -> ready -> delivered`, then the payment, so the database's
+handover rule (D-087) still holds. A new order path must keep digital
+orders apart: no address, no zone, no stock, never cash, account only.
+Files of digital items are the one exception to "images only" (F.6), and
+only under private `digital/` keys.
+
+---
+
 # Part A.00000000000000000000000000000 — Shops sell anything legal: their own listings, made to order, a category tree and the things never sold (3 December 2026, D-114)
 
 Branch `claude/pensive-feynman-mpckin-part2`, from `main` at `a2ccab5` (the
 merge of pull request #21) with the complete history. Part 2 of the
 founder's four-part request of 3 December 2026, merged on the same terms as
 part 1. This part's pull request number, runs and merge commit are recorded
-by part 3 (D-115) and in the session's report. **One migration, `0026`: new
+by part 3 (D-115) and in the session's report (pull request #22, merged as
+`f7445b8`). **One migration, `0026`: new
 columns, checks and one index, and starting categories and banned words
 added only where missing; no data changed or deleted. Nothing deployed: no
 server, account or paid resource.** Details: `docs/DECISIONS.md`, D-114.
@@ -1794,7 +1862,7 @@ database.
 
 **5. Task.** Next task: whatever is left of the founder's four-part
 request of 3 December 2026 (its words are in `docs/DEVELOPMENT_STATUS.md`,
-"Next task"; part 1 is D-113, part 2 is D-114), in order; once all four
+"Next task"; part 1 is D-113, part 2 is D-114, part 3 is D-115), in order; once all four
 parts are merged,
 waiting for the founder's choice. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose

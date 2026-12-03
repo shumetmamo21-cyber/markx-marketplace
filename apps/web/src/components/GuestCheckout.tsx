@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -37,7 +38,7 @@ function newKey(): string {
 // already keeps; the link is shown once, to keep.
 export function GuestCheckout({ lang, t, zones, terms, siteKey, lite = false }: {
   lang: Locale;
-  t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors">;
+  t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors" | "digital">;
   zones: Zone[];
   terms: Terms;
   siteKey?: string;
@@ -60,6 +61,18 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey, lite = false }: 
   const [botReset, setBotReset] = useState(0);
   const [placed, setPlaced] = useState<{ code: string; href: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  // A cart of digital items (D-115) is ordered only signed in, by the buyer
+  // who will download it: said at once, before any detail is typed.
+  const [digitalCart, setDigitalCart] = useState(false);
+  useEffect(() => {
+    let live = true;
+    browserApi.GET("/api/v1/cart", { params: { query: { lang } } }).then(({ data }) => {
+      if (live && data?.is_digital) setDigitalCart(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [lang]);
 
   const zoneCode = useMemo(() => zones.find((z) => z.areas.some((a) => a.id === form.area))?.code, [zones, form.area]);
 
@@ -186,6 +199,16 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey, lite = false }: 
         </div>
         {copied ? <p role="status" className="text-sm font-semibold text-highland">{g.copied}</p> : null}
         <p className="text-sm text-slate">{c.next}</p>
+      </section>
+    );
+  }
+
+  if (digitalCart || cart?.is_digital) {
+    return (
+      <section role="alert" className="space-y-3 rounded-card border border-clay bg-white p-4" aria-labelledby="guest-digital">
+        <h2 id="guest-digital" className="text-lg font-bold">{t.digital.guestTitle}</h2>
+        <p>{t.digital.guestLead}</p>
+        <Link href={`/${lang}/sign-in?next=/${lang}/checkout`} className="inline-flex min-h-12 items-center rounded-card bg-highland px-5 font-bold text-white">{t.digital.signIn}</Link>
       </section>
     );
   }

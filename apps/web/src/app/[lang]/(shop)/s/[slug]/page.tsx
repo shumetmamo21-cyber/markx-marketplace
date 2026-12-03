@@ -10,6 +10,7 @@ import { formatDateTime, formatPrice, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   ]);
   if (!store.data) notFound();
   const s = store.data;
-  const reportText = { report: t.report, apiErrors: t.apiErrors, reasons: t.labels.reportReason };
+  const reportText = reportTexts(t);
   const shown = reviews.data?.reviews ?? [];
   const origin = publicOrigin(process.env);
   const checks = Object.entries(s.checks).filter(([, done]) => done).map(([key]) => key);

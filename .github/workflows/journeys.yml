@@ -249,6 +249,19 @@ jobs:
         working-directory: apps/web
         run: node e2e/own-listing.mjs "$RUNNER_TEMP/shots"
 
+      # D-115: a demo shop lists a digital photo from its phone (a cover
+      # photo, the words, a price and the photo it sells, kept by MarkX); it
+      # is live at once. A guest finds it but is told a digital item needs an
+      # account; a new buyer orders it with no address and no cash. The shop
+      # accepts, records the buyer's telebirr payment, and that releases the
+      # photo: the buyer downloads exactly the bytes the shop sold, and the
+      # same link refuses a visitor, the shop and a forged signature. Before
+      # the page sweep, which then checks the shop's digital order and
+      # listing pages too.
+      - name: A digital photo, listed, ordered, paid to the shop and downloaded
+        working-directory: apps/web
+        run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
+
       # D-113: every page, in English and in Amharic, on a 360 px phone, as a
       # visitor, the demo buyer, a demo shop and staff: axe (WCAG 2.1 A and
       # AA, colour contrast included), nothing in the old yellow, and every

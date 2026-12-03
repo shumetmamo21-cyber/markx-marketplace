@@ -13,9 +13,11 @@ import { ProblemNotice } from "./Resilience";
 type Offer = components["schemas"]["SellerOfferOut"];
 
 // Quick edit (blueprint I.5): price and stock in place, pause and resume.
-// Prices are typed in birr and sent in santim; the API checks the rest.
-export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }: { sellerId: string; offer: Offer; t: Pick<Messages, "seller" | "condition" | "apiErrors">; confirmedText: string; photosHref: string }) {
+// Prices are typed in birr and sent in santim; the API checks the rest. A
+// digital item (D-115) keeps no stock: only its price is edited here.
+export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }: { sellerId: string; offer: Offer; t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital">; confirmedText: string; photosHref: string }) {
   const s = t.seller;
+  const digital = offer.digital_delivery ?? null;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void } | null>(null);
@@ -44,6 +46,7 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
           <p className="text-sm text-slate">
             {[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
           </p>
+          {digital ? <p className="text-sm font-semibold text-pine">{t.digital[`badge_${digital}`]}</p> : null}
           <p className="text-sm text-slate">{confirmedText}</p>
         </div>
         <div className="flex flex-wrap gap-1 text-sm font-semibold">
@@ -58,7 +61,7 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const birr = Number(form.get("price"));
-          const stock = Number(form.get("stock"));
+          const stock = digital ? offer.on_hand : Number(form.get("stock"));
           void run(async () => {
             if (Math.round(birr * 100) !== offer.price_santim) {
               const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: Math.round(birr * 100) } });
@@ -75,10 +78,12 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
           <span className="block text-sm font-semibold">{s.price}</span>
           <input name="price" type="number" min={1} step="0.01" inputMode="decimal" defaultValue={offer.price_santim / 100} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
         </label>
-        <label className="space-y-1">
-          <span className="block text-sm font-semibold">{s.stock}</span>
-          <input name="stock" type="number" min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
-        </label>
+        {digital ? null : (
+          <label className="space-y-1">
+            <span className="block text-sm font-semibold">{s.stock}</span>
+            <input name="stock" type="number" min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
+          </label>
+        )}
         <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-4 font-bold text-white disabled:opacity-60">{s.save}</button>
         {offer.status === "active" || offer.status === "paused" ? (
           <button

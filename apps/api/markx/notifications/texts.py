@@ -5,8 +5,9 @@ its own words for every template (`apps/web/messages/*.json`); a message that
 leaves the server needs words here, in both languages.
 
 The rule that matters: **the only parameter an SMS may carry is the order
-code.** (Telegram: also the weekly message's figures, and on a store's own
-order messages the product names, F-26; see `render_telegram`.) Never a buyer's or seller's name, phone number, address,
+code.** (Telegram: also the weekly message's figures, on a store's own
+order messages the product names, F-26, and on a buyer's own release message
+of a digital order its licence key, D-115; see `render_telegram`.) Never a buyer's or seller's name, phone number, address,
 handover code, price or product: an SMS sits unencrypted on a phone and at
 the provider, and a Telegram message on Telegram's servers. The person opens
 MarkX, signed in, to see the rest. `render` refuses any other placeholder,
@@ -90,6 +91,19 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.delivered": {
         "en": "MarkX: order {code} was delivered.",
         "am": "MarkX፦ ትዕዛዝ {code} ደርሷል።",
+    },
+    # A digital order (D-115): the buyer now pays the shop directly, and the
+    # shop's recorded payment releases the item.
+    "order.digital_confirmed": {
+        "en": "MarkX: the shop confirmed order {code}. Pay the shop as your order page shows; "
+        "the item is yours as soon as the shop records the payment.",
+        "am": "MarkX፦ ሱቁ ትዕዛዝ {code}ን አረጋግጧል። በትዕዛዝ ገጽዎ እንደሚታየው ለሱቁ ይክፈሉ፤ "
+        "ክፍያው እንደተመዘገበ ዕቃው ይሰጥዎታል።",
+    },
+    "order.digital_released": {
+        "en": "MarkX: your digital item for order {code} is ready. Open your order page on "
+        "MarkX to get it.",
+        "am": "MarkX፦ የትዕዛዝ {code} ዲጂታል ዕቃዎ ዝግጁ ነው። ለመውሰድ የትዕዛዝ ገጽዎን በMarkX ይክፈቱ።",
     },
     "order.completed": {
         "en": "MarkX: order {code} is completed. You can rate your purchase in MarkX.",
@@ -258,6 +272,46 @@ PRODUCTS_LINE: dict[str, str] = {
 MAX_PRODUCTS_TEXT = 200
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
+# D-115 (the founder's request of 3 December 2026, part 3): a released
+# licence key reaches its buyer "on their order page and in Telegram". The
+# Telegram message of `DIGITAL_KEY_TEMPLATE` carries each key on a line of
+# its own. `notifications.delivery` reads the keys from the order when the
+# message is sent, only for the account that bought it and only while the
+# item may be used; they are never stored with the notification and never
+# go by SMS (`render` takes the order code alone). Keys longer in all than
+# `MAX_DIGITAL_KEYS_TEXT` stay on the order page only, so the message always
+# fits.
+DIGITAL_KEY_PARAM = "digital_keys"
+DIGITAL_KEY_TEMPLATE = "order.digital_released"
+DIGITAL_KEY_LINE: dict[str, str] = {
+    "en": "Licence key: {key}",
+    "am": "የፈቃድ ቁልፍ፦ {key}",
+}
+MAX_DIGITAL_KEYS_TEXT = 600
+MAX_DIGITAL_KEY_CHARS = 500
+
+
+def digital_key_lines(keys: Any, language: str) -> str | None:
+    """The key lines for the buyer's Telegram message, or None when they
+    would not fit (the order page has them). Refuses anything but plain
+    one-line keys."""
+    lang = "en" if language == "en" else "am"
+    if (
+        not isinstance(keys, list | tuple)
+        or not keys
+        or not all(
+            isinstance(key, str)
+            and key.strip()
+            and len(key) <= MAX_DIGITAL_KEY_CHARS
+            and not _NOT_ONE_PLAIN_LINE.search(key)
+            for key in keys
+        )
+    ):
+        raise UnsafeText("licence keys must be plain one-line words")
+    # Filled alone, so nothing in a key is read as a placeholder.
+    text = "\n".join(DIGITAL_KEY_LINE[lang].replace("{key}", key) for key in keys)
+    return text if len(text) <= MAX_DIGITAL_KEYS_TEXT else None
+
 
 def _week_text(day: str, lang: str) -> str:
     """The week's first day as words (C-05, D-106): in Amharic the Ethiopian
@@ -310,4 +364,18 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             raise UnsafeText(f"text for {template!r} needs one short line of product names")
         # Filled last and alone, so nothing in a name is read as a placeholder.
         words += "\n" + PRODUCTS_LINE[lang].replace("{products}", names)
+    keys = params.get(DIGITAL_KEY_PARAM)
+    if keys is not None:
+        if (
+            template != DIGITAL_KEY_TEMPLATE
+            or not params.get("order_id")
+            or params.get("seller_id")
+            or names is not None
+        ):
+            raise UnsafeText(
+                f"licence keys are only for the buyer's release message, not {template!r}"
+            )
+        lines = digital_key_lines(keys, lang)
+        if lines is not None:
+            words += "\n" + lines
     return words

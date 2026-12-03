@@ -39,7 +39,9 @@ export default async function SellerListingsPage({ params }: PageProps<"/[lang]/
                 <p className="text-sm text-slate">
                   {[
                     formatPrice(row.price_santim, lang),
-                    row.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: row.made_to_order_days }) : fill(l.inStock, { count: row.available }),
+                    row.digital_delivery
+                      ? t.digital[`badge_${row.digital_delivery}`]
+                      : row.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: row.made_to_order_days }) : fill(l.inStock, { count: row.available }),
                     row.handmade ? l.handmade : null,
                   ].filter(Boolean).join(" · ")}
                 </p>

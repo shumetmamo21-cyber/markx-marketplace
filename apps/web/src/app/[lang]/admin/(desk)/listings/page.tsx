@@ -84,7 +84,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{row.shown_to_buyers ? <a href={`/${lang}/p/${row.slug}`} className="underline">{row.title}</a> : row.title}</p>
                   <p className="text-sm text-slate">
-                    {row.store_name} · {condition(row.condition)} · {fill(a.price, { price: formatPrice(row.price_santim, lang) })} · {formatDateTime(row.created_at, lang)}
+                    {row.store_name} · {condition(row.condition)}{row.digital_delivery ? ` · ${t.digital[`badge_${row.digital_delivery}`]}` : ""} · {fill(a.price, { price: formatPrice(row.price_santim, lang) })} · {formatDateTime(row.created_at, lang)}
                   </p>
                   <p className="text-sm">
                     <span className={row.shown_to_buyers ? "font-semibold text-highland" : "text-slate"}>{row.shown_to_buyers ? a.listingLive : a.listingNotLive}</span>

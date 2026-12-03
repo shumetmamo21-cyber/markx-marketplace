@@ -29,6 +29,9 @@ class DeliveryMode(StrEnum):
     SELLER_RIDER = "seller_rider"
     PARTNER_COURIER = "partner_courier"
     SHOP_COLLECTION = "shop_collection"
+    # A digital item (D-115): released on MarkX when the shop records the
+    # payment, never carried. Free, and never a delivery rate's method.
+    DIGITAL = "digital"
 
 
 class ShipmentStatus(StrEnum):

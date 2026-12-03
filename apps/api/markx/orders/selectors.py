@@ -26,7 +26,7 @@ from markx.delivery.models import MAX_HANDOVER_ATTEMPTS, DeliveryZone, Shipment,
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import notice, service
+from markx.orders import digital, notice, service
 from markx.orders.models import (
     Cart,
     Order,
@@ -86,6 +86,10 @@ def cart_view(
     rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
 
     groups, items_total, has_changes, orderable = [], Money.zero(), False, bool(lines)
+    # Digital items (D-115) are ordered on their own; a cart that mixes them
+    # (two carts merged at sign-in) says so on its digital lines.
+    digital_lines = sum(1 for line in lines if line.offer.digital_delivery is not None)
+    mixed = 0 < digital_lines < len(lines)
     for group in service.group_by_seller(lines):
         group_total, items = Money.zero(), []
         for line in group:
@@ -93,7 +97,10 @@ def cart_view(
             # Made to order (D-114): no stock is kept, and the shop needs the
             # buyer's words.
             made_to_order = line.offer.made_to_order_days is not None
-            if problem is None and made_to_order:
+            digital = line.offer.digital_delivery is not None
+            if problem is None and digital:
+                problem = "cart_mixes_digital" if mixed else None
+            elif problem is None and made_to_order:
                 problem = "buyer_note_required" if service.missing_note(line) else None
             elif problem is None and line.available == 0:
                 problem = "out_of_stock"
@@ -119,10 +126,11 @@ def cart_view(
                     "price_changed": price_changed,
                     "line_total_santim": line.total.amount,
                     "available": PUBLIC_STOCK_CAP
-                    if made_to_order
+                    if line.offer.unstocked
                     else min(line.available, PUBLIC_STOCK_CAP),
                     "made_to_order_days": line.offer.made_to_order_days,
                     "note": line.item.note,
+                    "digital_delivery": line.offer.digital_delivery,
                     "problem": problem,
                 }
             )
@@ -140,9 +148,13 @@ def cart_view(
                         "fee_santim": option.fee.amount,
                         "promised_hours": option.promised_hours,
                     }
-                    for option in service.delivery_options(group, rates)
+                    for option in (
+                        [service.DIGITAL_DELIVERY]
+                        if all(line.offer.digital_delivery is not None for line in group)
+                        else service.delivery_options(group, rates)
+                    )
                 ]
-                if zone is not None
+                if zone is not None or digital_lines == len(lines)
                 else None,
                 "items": items,
             }
@@ -154,6 +166,7 @@ def cart_view(
         "has_price_changes": has_changes,
         "can_check_out": orderable and not has_changes,
         "zone_code": zone.code if zone is not None else None,
+        "is_digital": bool(lines) and digital_lines == len(lines),
         "groups": groups,
     }
 
@@ -166,7 +179,8 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
         "delivery_total_santim": quote.delivery_total.amount,
         "grand_total_santim": quote.grand_total.amount,
         "currency": "ETB",
-        "zone_code": quote.zone.code,
+        "zone_code": quote.zone.code if quote.zone is not None else None,
+        "is_digital": quote.is_digital,
         "price_changes": quote.price_changes,
         "groups": [
             {
@@ -185,7 +199,11 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
             for group in quote.groups
         ],
         "notice": notice.order_notice(
-            db, [group.seller.legal_name for group in quote.groups], language, guest=guest
+            db,
+            [group.seller.legal_name for group in quote.groups],
+            language,
+            guest=guest,
+            digital=quote.is_digital,
         ),
     }
 
@@ -289,6 +307,9 @@ def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> d
         # Made to order (D-114): the buyer's words and the days the shop gave.
         "made_to_order_days": item.made_to_order_days,
         "buyer_note": item.buyer_note,
+        # A digital item (D-115): how it reaches the buyer, and when released.
+        "digital_delivery": item.digital_delivery,
+        "digital_released_at": item.digital_released_at,
     }
 
 
@@ -354,7 +375,12 @@ def _intents(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, PaymentIntent
 # -- orders: the buyer -----------------------------------------------------------------
 
 
-def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]:
+def _buyer_order_out(
+    db: Session, order: Order, language: str, *, reveal_digital: bool = False
+) -> dict[str, Any]:
+    """The order as its buyer sees it. `reveal_digital` only on the signed-in
+    buyer's own order page (D-115): a released licence key, and whether a
+    download link may be asked for."""
     rows = db.execute(
         select(SellerOrder, Seller, Store)
         .join(Seller, Seller.id == SellerOrder.seller_id)
@@ -419,9 +445,14 @@ def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]
                 }
                 if shows_contact
                 else None,
-                "items": [
-                    _item_out(item, language, thumbs) for item in items.get(seller_order.id, [])
-                ],
+                "items": _buyer_items(
+                    db,
+                    items.get(seller_order.id, []),
+                    seller_order,
+                    language,
+                    thumbs,
+                    reveal_digital=reveal_digital and order.is_digital,
+                ),
                 "events": events.get(seller_order.id, []),
             }
         )
@@ -438,8 +469,26 @@ def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]
         "delivery_total_santim": order.delivery_total_santim,
         "grand_total_santim": order.grand_total_santim,
         "address": order.address_snapshot,
+        "is_digital": order.is_digital,
         "seller_orders": seller_orders,
     }
+
+
+def _buyer_items(
+    db: Session,
+    items: list[OrderItem],
+    seller_order: SellerOrder,
+    language: str,
+    thumbs: dict[uuid.UUID, str],
+    *,
+    reveal_digital: bool,
+) -> list[dict[str, Any]]:
+    out = [_item_out(item, language, thumbs) for item in items]
+    if reveal_digital:
+        extra = digital.buyer_item_fields(db, items, seller_order)
+        for row in out:
+            row.update(extra.get(row["id"], {}))
+    return out
 
 
 def buyer_order(db: Session, user_id: uuid.UUID, order_id: uuid.UUID, language: str) -> Any:
@@ -447,7 +496,7 @@ def buyer_order(db: Session, user_id: uuid.UUID, order_id: uuid.UUID, language: 
     if order is None:
         # The same answer for another buyer's order and one that does not exist.
         raise NotFound("order_not_found", "That order was not found.")
-    return _buyer_order_out(db, order, language)
+    return _buyer_order_out(db, order, language, reveal_digital=True)
 
 
 def buyer_alternatives(

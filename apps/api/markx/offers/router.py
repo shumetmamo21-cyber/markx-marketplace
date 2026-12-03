@@ -29,11 +29,12 @@ from markx.core.schemas import ApiModel
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
-from markx.offers import listings, selectors, service
+from markx.offers import digital, listings, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
     CheckInOut,
     DashboardOut,
+    DigitalLinkIn,
     HeldOfferOut,
     ListingIn,
     ListingUpdateIn,
@@ -355,6 +356,47 @@ def add_listing_photo(
         db, context.principal.actor(request), context.seller.id, product_id, file.file.read(most)
     )
     return ImageOut.model_validate(image_selectors.one(image))
+
+
+DIGITAL_FILES_PER_HOUR = 30  # PROVISIONAL P-115-6: digital files added or replaced, per shop
+
+
+@router.post("/listings/{product_id}/digital-file", response_model=SellerListingDetailOut)
+def set_listing_digital_file(
+    product_id: uuid.UUID,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    file: Annotated[UploadFile, File()],
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """The file a digital file listing sells (D-115): a photo, a PDF, an EPUB
+    e-book or an MP3, up to 20 MB, kept privately. The first file puts the
+    listing on sale; a later one replaces it for orders released from then on."""
+    ratelimit.hit(f"digital-file:{context.seller.id}", DIGITAL_FILES_PER_HOUR, timedelta(hours=1))
+    # One byte past the limit is enough to know a file is too large.
+    data = file.file.read(digital.DIGITAL_FILE_MAX_BYTES + 1)
+    listings.set_listing_file(
+        db, context.principal.actor(request), context.seller, product_id, data, file.filename
+    )
+    return _listing(db, context, product_id, lang)
+
+
+@router.put("/listings/{product_id}/digital-link", response_model=SellerListingDetailOut)
+def set_listing_digital_link(
+    product_id: uuid.UUID,
+    body: DigitalLinkIn,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """A new download link for a digital link listing (D-115), for orders
+    released from then on."""
+    listings.set_listing_link(
+        db, context.principal.actor(request), context.seller, product_id, body.link
+    )
+    return _listing(db, context, product_id, lang)
 
 
 @router.post(

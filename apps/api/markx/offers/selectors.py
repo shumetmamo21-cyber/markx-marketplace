@@ -31,6 +31,7 @@ from markx.core.errors import NotFound
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images import selectors as image_selectors
 from markx.images.selectors import first_thumbnails
+from markx.offers import digital
 from markx.offers.models import (
     Condition,
     Inventory,
@@ -62,7 +63,8 @@ def _seller_row(
     sink_before: datetime, label: str,
 ) -> dict[str, Any]:  # fmt: skip
     available = inventory.on_hand - inventory.reserved
-    made_to_order = offer.made_to_order_days is not None
+    # Made to order (D-114) and digital (D-115): no stock count.
+    unstocked = offer.unstocked
     return {
         "id": offer.id,
         "variant_id": offer.variant_id,
@@ -85,9 +87,11 @@ def _seller_row(
         "reserved": inventory.reserved,
         "available": available,
         "low_stock_threshold": inventory.low_stock_threshold,
-        # Made to order keeps no stock, so it is never "low" (D-114).
-        "is_low_stock": not made_to_order and available <= inventory.low_stock_threshold,
+        # Made to order keeps no stock, so it is never "low" (D-114), nor is
+        # a digital item (D-115).
+        "is_low_stock": not unstocked and available <= inventory.low_stock_threshold,
         "made_to_order_days": offer.made_to_order_days,
+        "digital_delivery": offer.digital_delivery,
         # A shop's own listing (D-114) is changed on its listing page.
         "is_own_listing": product.owner_seller_id is not None,
         "needs_confirmation": offer.status == OfferStatus.STALE
@@ -204,6 +208,7 @@ def seller_dashboard(db: Session, seller_id: uuid.UUID) -> dict[str, int]:
         .where(
             *live,
             Offer.made_to_order_days.is_(None),
+            Offer.digital_delivery.is_(None),
             Inventory.on_hand - Inventory.reserved <= Inventory.low_stock_threshold,
         )
     )
@@ -239,8 +244,10 @@ def _live_offers() -> Any:
 def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store) -> dict[str, Any]:
     available = max(inventory.on_hand - inventory.reserved, 0)
     # Made to order (D-114): nothing is on the shelf, and it can always be
-    # ordered; the shop makes it in `made_to_order_days` days.
-    made_to_order = offer.made_to_order_days is not None
+    # ordered; the shop makes it in `made_to_order_days` days. A digital item
+    # (D-115) has no shelf either: it is released when the shop records the
+    # payment.
+    unstocked = offer.unstocked
     return {
         "id": offer.id,
         "variant_id": offer.variant_id,
@@ -249,9 +256,10 @@ def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store
         "currency": offer.currency,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
-        "in_stock": made_to_order or available > 0,
-        "available": PUBLIC_STOCK_CAP if made_to_order else min(available, PUBLIC_STOCK_CAP),
+        "in_stock": unstocked or available > 0,
+        "available": PUBLIC_STOCK_CAP if unstocked else min(available, PUBLIC_STOCK_CAP),
         "made_to_order_days": offer.made_to_order_days,
+        "digital_delivery": offer.digital_delivery,
         "store_slug": store.slug,
         "store_name": store.name,
         "seller_verification_level": seller.verification_level,
@@ -634,7 +642,7 @@ def _listing_rows(
     out = []
     for product, offer, inventory in rows:
         seller = sellers[product.owner_seller_id]
-        made_to_order = offer.made_to_order_days is not None
+        unstocked = offer.unstocked
         available = max(inventory.on_hand - inventory.reserved, 0)
         row = {
             "product_id": product.id,
@@ -645,8 +653,9 @@ def _listing_rows(
             "offer_status": offer.status,
             "removed_by_staff": offer.removed_by_staff_at is not None,
             "price_santim": offer.price_santim,
-            "available": PUBLIC_STOCK_CAP if made_to_order else available,
+            "available": PUBLIC_STOCK_CAP if unstocked else available,
             "made_to_order_days": offer.made_to_order_days,
+            "digital_delivery": offer.digital_delivery,
             "handmade": product.handmade,
             "condition": offer.condition,
             "thumb_url": thumbs.get(product.id),
@@ -654,7 +663,7 @@ def _listing_rows(
             and offer.status == OfferStatus.ACTIVE
             and seller.status == SellerStatus.ACTIVE
             and seller.verification_level >= min_level
-            and (made_to_order or available > 0),
+            and (unstocked or available > 0),
             "created_at": product.created_at,
         }
         out.append((row, product, offer, inventory))
@@ -728,6 +737,8 @@ def seller_listing_detail(
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
         "on_hand": inventory.on_hand,
+        # A digital item (D-115): the file or link it hands over, to its shop.
+        **digital.shop_view(db, offer),
         "photos": [
             {key: picture[key] for key in ("id", "status", "position", "thumb_url", "main_url")}
             for picture in (image_selectors.one(image) for image in photos)
@@ -776,8 +787,8 @@ def staff_listings(
                 key: row[key]
                 for key in (
                     "product_id", "offer_id", "slug", "title", "status", "offer_status",
-                    "price_santim", "made_to_order_days", "handmade", "condition", "thumb_url",
-                    "shown_to_buyers", "created_at",
+                    "price_santim", "made_to_order_days", "digital_delivery", "handmade",
+                    "condition", "thumb_url", "shown_to_buyers", "created_at",
                 )
             }
             | {

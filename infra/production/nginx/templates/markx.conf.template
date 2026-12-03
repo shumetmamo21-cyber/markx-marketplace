@@ -65,16 +65,17 @@ server {
     location ^~ /api/v1/docs { return 404; }
     location = /api/v1/openapi.json { return 404; }
 
-    # The ten routes that take a file (seller documents, pictures, problem
+    # The eleven routes that take a file (seller documents, pictures, problem
     # photos, a shop's logo and a buyer's gate photo; D-062, D-090, D-107;
     # the last two since D-111, R17-1; a seller's product suggestion with its
     # photos since D-113; a shop's own listing with its photos, and another
-    # photo of it, since D-114). The API checks the real limit; this
+    # photo of it, since D-114; the file a digital listing sells, since
+    # D-115). The API checks the real limit; this
     # only stops a body larger than any setting allows
     # (MARKX_STORAGE_MAX_OBJECT_BYTES, 20 MB, plus the form's own bytes).
     # tests/deployment/test_proxy_upload_routes.py fails if an upload route
     # of the API is missing here.
-    location ~ ^/api/v1/(admin/catalog/products/[^/]+/images|me/addresses/[^/]+/gate-photo|me/orders/[^/]+/seller-orders/[^/]+/problem/photos|seller/[^/]+/(documents|listings|listings/[^/]+/photos|orders/[^/]+/problem/photos|product-proposals|products/[^/]+/photos|store/logo))$ {
+    location ~ ^/api/v1/(admin/catalog/products/[^/]+/images|me/addresses/[^/]+/gate-photo|me/orders/[^/]+/seller-orders/[^/]+/problem/photos|seller/[^/]+/(documents|listings|listings/[^/]+/(photos|digital-file)|orders/[^/]+/problem/photos|product-proposals|products/[^/]+/photos|store/logo))$ {
         client_max_body_size 21m;
         client_body_timeout 60s;
         limit_req zone=markx_requests burst=40 nodelay;

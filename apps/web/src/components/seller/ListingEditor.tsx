@@ -5,14 +5,16 @@ import { type ReactNode, useState } from "react";
 
 import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { DIGITAL_FILE_ACCEPT, digitalFileProblem, fileSize } from "@/lib/digital";
+import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 
+import { DigitalSteps } from "../DigitalSteps";
 import { ProblemNotice } from "../Resilience";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
-type T = Pick<Messages, "listings" | "apiErrors">;
+type T = Pick<Messages, "listings" | "apiErrors" | "digital">;
 type Result = { ok: boolean; body?: unknown };
 
 const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
@@ -56,9 +58,12 @@ function Action({ t, run, label, danger = false, children, done }: { t: T; run: 
 // The shop changes its own listing (D-114): the words, the handmade mark and
 // "made to order"; adds or removes photos (never the last one, D-113); or
 // ends it. Price, stock and delivery are the offer's, changed on the offers
-// list like any offer.
+// list like any offer. A digital item (D-115) shows what its buyers get: the
+// file (added or replaced here, as it is, never shrunk) or the shop's link.
 export function ListingEditor({ lang, sellerId, listing, t }: { lang: "am" | "en"; sellerId: string; listing: Listing; t: T }) {
   const l = t.listings;
+  const d = t.digital;
+  const digital = listing.digital_delivery ?? null;
   const [madeToOrder, setMadeToOrder] = useState(listing.made_to_order_days !== null);
   const path = { seller_id: sellerId, product_id: listing.product_id };
   const open = listing.status === "approved" && listing.offer_status !== "removed";
@@ -111,6 +116,64 @@ export function ListingEditor({ lang, sellerId, listing, t }: { lang: "am" | "en
         ) : null}
       </section>
 
+      {digital ? (
+        <section aria-labelledby="listing-digital" className="space-y-3 rounded-card border border-line bg-white p-4">
+          <h2 id="listing-digital" className="text-lg font-bold">{d.editTitle}</h2>
+          <p className="font-semibold text-pine">{d[`badge_${digital}`]}</p>
+          {digital === "file" ? (
+            listing.digital_file ? (
+              <p className="break-words">{fill(d.fileNow, { name: listing.digital_file.file_name, size: fileSize(listing.digital_file.size_bytes) })}</p>
+            ) : (
+              <p role="status" className="font-semibold text-clay">{d.fileMissing}</p>
+            )
+          ) : null}
+          {digital === "file" && open ? (
+            <Action
+              t={t}
+              label={listing.digital_file ? d.fileReplace : d.fileAdd}
+              done={d.fileSaved}
+              run={async (form) => {
+                const file = form.get("digital_file");
+                const refused = file instanceof File ? digitalFileProblem(file) : "digital_file_empty";
+                if (refused || !(file instanceof File)) return { ok: false, body: { error: { code: refused ?? "digital_file_empty" } } };
+                const upload = new FormData();
+                upload.set("file", file);
+                // Sent as it is: the buyer gets exactly this file.
+                return sendForm(`/api/v1/seller/${encodeURIComponent(sellerId)}/listings/${encodeURIComponent(listing.product_id)}/digital-file?lang=${lang}`, upload);
+              }}
+            >
+              <input name="digital_file" type="file" required accept={DIGITAL_FILE_ACCEPT} aria-label={listing.digital_file ? d.fileReplace : d.fileAdd} className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold" />
+              <p className="text-sm text-slate">{fill(d.kind_fileHint, { mb: 20 })} {d.software}</p>
+            </Action>
+          ) : null}
+          {digital === "link" ? (
+            <>
+              <p className="text-sm">{d.linkNow}</p>
+              <p className="break-all rounded-card border border-line p-2 font-mono text-sm">{listing.digital_link}</p>
+            </>
+          ) : null}
+          {digital === "link" && open ? (
+            <Action
+              t={t}
+              label={d.linkChange}
+              done={d.linkSaved}
+              run={async (form) => {
+                const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/listings/{product_id}/digital-link", {
+                  params: { path, query: { lang } },
+                  body: { link: String(form.get("link") ?? "").trim() },
+                });
+                return { ok: !error, body: error };
+              }}
+            >
+              <input name="link" type="url" required maxLength={500} pattern="https://.+" inputMode="url" autoComplete="off" defaultValue={listing.digital_link ?? ""} aria-label={d.link} className={field} />
+            </Action>
+          ) : null}
+          {digital !== "key" && (listing.digital_file || listing.digital_link) ? <p className="text-sm text-slate">{d.replaceNote}</p> : null}
+          {digital === "key" ? <p className="text-sm">{d.keyNote}</p> : null}
+          <DigitalSteps t={d} />
+        </section>
+      ) : null}
+
       {open ? (
         <section aria-labelledby="listing-words" className="space-y-3 rounded-card border border-line bg-white p-4">
           <h2 id="listing-words" className="text-lg font-bold">{l.words}</h2>
@@ -138,12 +201,15 @@ export function ListingEditor({ lang, sellerId, listing, t }: { lang: "am" | "en
             <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionEn}</span><textarea name="description_en" lang="en" required maxLength={5000} rows={4} defaultValue={listing.description_en} className={box} /></label>
             <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionAm}</span><textarea name="description_am" lang="am" maxLength={5000} rows={3} defaultValue={listing.description_am === listing.description_en ? "" : listing.description_am} className={box} /></label>
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="handmade" defaultChecked={listing.handmade} className="h-5 w-5" />{l.handmade}</label>
-            <fieldset className="space-y-1">
-              <legend className="text-sm font-semibold">{l.howSold}</legend>
-              <label className="flex min-h-12 items-center gap-3"><input type="radio" name="sold" value="stock" checked={!madeToOrder} onChange={() => setMadeToOrder(false)} className="h-5 w-5" />{l.stockModeNow}</label>
-              <label className="flex min-h-12 items-center gap-3"><input type="radio" name="sold" value="made_to_order" checked={madeToOrder} onChange={() => setMadeToOrder(true)} className="h-5 w-5" />{l.madeToOrder}</label>
-            </fieldset>
-            {madeToOrder ? (
+            {digital ? null : (
+              // A digital item is never made to order (D-115).
+              <fieldset className="space-y-1">
+                <legend className="text-sm font-semibold">{l.howSold}</legend>
+                <label className="flex min-h-12 items-center gap-3"><input type="radio" name="sold" value="stock" checked={!madeToOrder} onChange={() => setMadeToOrder(false)} className="h-5 w-5" />{l.stockModeNow}</label>
+                <label className="flex min-h-12 items-center gap-3"><input type="radio" name="sold" value="made_to_order" checked={madeToOrder} onChange={() => setMadeToOrder(true)} className="h-5 w-5" />{l.madeToOrder}</label>
+              </fieldset>
+            )}
+            {madeToOrder && !digital ? (
               <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" defaultValue={listing.made_to_order_days ?? undefined} className={field} /></label>
             ) : null}
           </Action>
@@ -155,7 +221,7 @@ export function ListingEditor({ lang, sellerId, listing, t }: { lang: "am" | "en
       {open ? (
         <section aria-labelledby="listing-offer" className="space-y-2 rounded-card border border-line bg-white p-4">
           <h2 id="listing-offer" className="text-lg font-bold">{l.priceAndStock}</h2>
-          <p className="text-sm text-slate">{l.priceAndStockLead}</p>
+          <p className="text-sm text-slate">{digital ? d.noStock : l.priceAndStockLead}</p>
           <a href={`/${lang}/seller/${sellerId}/offers`} className="inline-flex min-h-12 items-center font-semibold underline">{l.openOffers}</a>
         </section>
       ) : null}

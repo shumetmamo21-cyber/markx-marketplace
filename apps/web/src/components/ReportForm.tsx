@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -15,7 +15,7 @@ const REASONS: Reason[] = ["counterfeit", "prohibited", "wrong_information", "of
 type Props = {
   /** A product, listing or review by its id; a shop by its link name. */
   target: { type: Exclude<Target, "store">; id: string } | { type: "store"; slug: string };
-  t: Pick<Messages, "report" | "apiErrors"> & { reasons: Messages["labels"]["reportReason"] };
+  t: Pick<Messages, "report"> & ErrorTexts & { reasons: Messages["labels"]["reportReason"] };
 };
 
 // A report link on every listing, shop and review (blueprint C-30, D-067).

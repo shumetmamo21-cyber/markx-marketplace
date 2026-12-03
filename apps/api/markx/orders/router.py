@@ -17,6 +17,7 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
@@ -34,7 +35,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
-from markx.orders import selectors, service
+from markx.orders import digital, selectors, service
 from markx.orders.models import Cart
 from markx.orders.schemas import (
     AlternativeOut,
@@ -45,6 +46,7 @@ from markx.orders.schemas import (
     ConfirmIn,
     DeclineIn,
     DispatchIn,
+    DownloadLinkOut,
     GuestCheckoutIn,
     GuestCheckoutTermsOut,
     GuestDetailsIn,
@@ -382,6 +384,68 @@ def read_my_order(order_id: uuid.UUID, buyer: Buyer, db: Db, lang: LangQuery = "
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
 
+# PROVISIONAL P-115-4: download links one buyer may ask for, per hour.
+DOWNLOAD_LINKS_PER_HOUR = 60
+
+
+@router.post(
+    "/me/orders/{order_id}/items/{item_id}/download-link",
+    response_model=DownloadLinkOut,
+    tags=["orders"],
+)
+def make_download_link(
+    order_id: uuid.UUID, item_id: uuid.UUID, buyer: Buyer, db: Db
+) -> DownloadLinkOut:
+    """A download link for a released digital file or link (D-115). It works
+    for ten minutes, and only for this signed-in buyer."""
+    ratelimit.hit(f"digital-download:{buyer.user.id}", DOWNLOAD_LINKS_PER_HOUR, timedelta(hours=1))
+    return DownloadLinkOut.model_validate(
+        digital.issue_download_link(db, buyer.user.id, order_id, item_id)
+    )
+
+
+def _attachment(file_name: str) -> str:
+    """`Content-Disposition` for a download: a plain ASCII name for old
+    browsers and the exact name, percent-encoded, for the rest (RFC 6266)."""
+    ascii_name = "".join(
+        ch if 32 <= ord(ch) < 127 and ch not in '"\\%' else "_" for ch in file_name
+    )
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(file_name, safe='')}"
+
+
+@router.get("/downloads/{item_id}", response_class=Response, tags=["orders"])
+def download(
+    item_id: uuid.UUID,
+    buyer: Buyer,
+    request: Request,
+    db: Db,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+) -> Response:
+    """The released item behind a download link (D-115): the file, as an
+    attachment, or a redirect to the shop's own link. The link alone is not
+    enough: the buyer it was made for must be signed in."""
+    got = digital.open_download(
+        db, buyer.actor(request), item_id, expires=expires, signature=signature
+    )
+    headers = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
+    if got.redirect_to is not None:
+        return Response(status_code=302, headers={**headers, "Location": got.redirect_to})
+    assert got.data is not None
+    assert got.content_type is not None
+    assert got.file_name is not None
+    return Response(
+        content=got.data,
+        media_type=got.content_type,
+        headers={
+            **headers,
+            "Content-Disposition": _attachment(got.file_name),
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.post("/me/orders/{order_id}/reorder", response_model=ReorderOut, tags=["orders"])
 def reorder_my_order(
     order_id: uuid.UUID,
@@ -695,10 +759,12 @@ def record_seller_order_payment(
     db: Db,
     lang: LangQuery = "am",
 ) -> SellerOrderOut:
-    """The buyer paid the seller directly (D.12): the seller's word, recorded."""
+    """The buyer paid the seller directly (D.12): the seller's word, recorded.
+    For a digital order (D-115), recording the payment releases the file,
+    link or key (typed here, `digital_keys`) to the buyer at once."""
     service.record_direct_payment(
         db, context.seller, context.member, context.principal.actor(request), seller_order_id,
-        method=body.method,
+        method=body.method, digital_keys=body.digital_keys,
     )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 

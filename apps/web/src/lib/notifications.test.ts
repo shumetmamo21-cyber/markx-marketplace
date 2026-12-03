@@ -10,7 +10,7 @@ import { describeNotification } from "./notifications";
 const TEMPLATES = [
   "auth.new_sign_in", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
   "order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller", "order.completed",
-  "order.completed_for_seller", "order.delivered", "order.delivery_failed", "order.expired_unanswered",
+  "order.completed_for_seller", "order.delivered", "order.delivery_failed", "order.digital_confirmed", "order.digital_released", "order.expired_unanswered",
   "order.approaching_response_deadline", "order.handover_code_reissued", "order.next_best_offer", "order.out_for_delivery", "order.payment_recorded",
   "order.placed", "order.placed_for_seller", "order.problem_buyer_added", "order.problem_reported",
   "order.problem_reported_for_seller", "order.problem_seller_replied", "order.ready", "order.ready_for_collection",
@@ -35,6 +35,14 @@ describe("notifications", () => {
     const shop = describeNotification(en, "am", { template: "order.placed_for_seller", params: { seller_id: "x", seller_order_id: "s-1", order_code: "MX-ABC123" } });
     expect(shop.href).toBe("/am/seller/x/orders/s-1");
     expect(describeNotification(en, "en", { template: "review.seller_replied", params: {} }).href).toBe("/en/reviews");
+  });
+  it("lead a buyer's digital item messages to the order page (D-115)", () => {
+    const params = { order_id: "o-1", seller_order_id: "s-1", order_code: "MX-ABC123" };
+    expect(describeNotification(en, "en", { template: "order.digital_released", params })).toEqual({
+      text: "Your digital item for order MX-ABC123 is ready on your order page.",
+      href: "/en/orders/o-1",
+    });
+    expect(describeNotification(am, "am", { template: "order.digital_confirmed", params }).href).toBe("/am/orders/o-1");
   });
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });

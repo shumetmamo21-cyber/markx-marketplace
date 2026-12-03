@@ -33,6 +33,13 @@ JPEG, PNG and WebP pictures are stored, and the bytes must be what the
 declared type says; no object above `MARKX_STORAGE_MAX_OBJECT_BYTES` is
 written or read. A provider failure becomes `StorageUnavailable`, a 503 with
 no endpoint, bucket, key or credential in it.
+
+One exception to "pictures only" (D-115, the founder's request for digital
+products): the files shops sell as digital items, kept in the **private**
+store under `digital/` and nowhere else, may also be a PDF document, an
+EPUB e-book or an MP3 recording, each recognised from its own first bytes
+(`sniff_digital_file_type`). Program files, archives and every other type
+stay refused. Buyers reach them only through the API, as for documents.
 """
 
 from __future__ import annotations
@@ -73,8 +80,16 @@ logger = logging.getLogger("markx.storage")
 _SAFE_KEY = re.compile(r"^[a-z0-9]+(?:[/_.-][a-z0-9]+)*$")
 _MAX_KEY_LENGTH = 200
 
-# Blueprint F.6: "Images only." Nothing else is ever written to either store.
+# Blueprint F.6: "Images only." Nothing else is ever written to either store,
+# except a shop's digital files (below).
 ALLOWED_CONTENT_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
+
+# D-115 (PROVISIONAL P-115-2): what a digital item's file may be, besides a
+# picture. Private store, `digital/` keys only.
+DIGITAL_KEY_PREFIX = "digital/"
+DIGITAL_FILE_TYPES = frozenset(
+    {*ALLOWED_CONTENT_TYPES, "application/pdf", "application/epub+zip", "audio/mpeg"}
+)
 
 # A link straight to an object is never handed to a browser for a private
 # file; where one is made at all (operations), it lives five minutes at most,
@@ -162,15 +177,57 @@ def sniff_image_type(data: bytes) -> str | None:
     return None
 
 
-def check_object(key: str, data: bytes, content_type: str, max_bytes: int) -> None:
+# An MPEG audio frame starts with eleven set bits; the second byte also names
+# the version and layer. Layer III (MP3) in MPEG 1, 2 and 2.5, with or
+# without a checksum.
+_MP3_FRAME_SECOND_BYTES = frozenset({0xFB, 0xFA, 0xF3, 0xF2, 0xE3, 0xE2})
+_EPUB_MIMETYPE = b"application/epub+zip"
+
+
+def sniff_digital_file_type(data: bytes) -> str | None:
+    """What a digital item's bytes say they are (D-115), from their own
+    signature, never from a file name: a picture, a PDF, an EPUB (a ZIP whose
+    first entry is its stored `mimetype` file, as the EPUB standard requires)
+    or an MP3 (an ID3 tag, or a layer III frame). Anything else is None."""
+    picture = sniff_image_type(data)
+    if picture is not None:
+        return picture
+    if data[:5] == b"%PDF-":
+        return "application/pdf"
+    if data[:4] == b"PK\x03\x04" and len(data) >= 30:
+        name_length = int.from_bytes(data[26:28], "little")
+        extra_length = int.from_bytes(data[28:30], "little")
+        start = 30 + name_length + extra_length
+        if (
+            data[30 : 30 + name_length] == b"mimetype"
+            and data[start : start + len(_EPUB_MIMETYPE)] == _EPUB_MIMETYPE
+        ):
+            return "application/epub+zip"
+        return None
+    if data[:3] == b"ID3" or (
+        len(data) >= 2 and data[0] == 0xFF and data[1] in _MP3_FRAME_SECOND_BYTES
+    ):
+        return "audio/mpeg"
+    return None
+
+
+def check_object(
+    key: str, data: bytes, content_type: str, max_bytes: int, *, store: StoreName
+) -> None:
     checked_key(key)
-    if content_type not in ALLOWED_CONTENT_TYPES:
+    # A digital item's file (D-115): the private store, under `digital/` only.
+    digital = store == "private" and key.startswith(DIGITAL_KEY_PREFIX)
+    if digital and content_type not in DIGITAL_FILE_TYPES:
+        raise StoredFileRefused(f"content type {content_type!r} is not an allowed file type")
+    if not digital and content_type not in ALLOWED_CONTENT_TYPES:
         raise StoredFileRefused(f"content type {content_type!r} is not an allowed picture type")
     if not data:
         raise StoredFileRefused("an empty file is not stored")
     if len(data) > max_bytes:
         raise StoredFileRefused(f"the file is larger than {max_bytes} bytes")
-    if sniff_image_type(data) != content_type:
+    if digital and sniff_digital_file_type(data) != content_type:
+        raise StoredFileRefused(f"the bytes are not a {content_type} file")
+    if not digital and sniff_image_type(data) != content_type:
         raise StoredFileRefused(f"the bytes are not a {content_type} picture")
 
 
@@ -198,7 +255,7 @@ class LocalObjectStore:
         return self._root / checked_key(key)
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._max_bytes)
+        check_object(key, data, content_type, self._max_bytes, store=self.name)
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700 if self._private else 0o755)
         path.write_bytes(data)
@@ -228,7 +285,7 @@ class LocalObjectStore:
         return StoredObject(
             key=key,
             size=info.st_size,
-            content_type=sniff_image_type(head) or "application/octet-stream",
+            content_type=sniff_digital_file_type(head) or "application/octet-stream",
             last_modified=datetime.fromtimestamp(info.st_mtime, UTC),
         )
 
@@ -430,7 +487,7 @@ class S3ObjectStore:
         return self._bucket
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._settings.max_bytes)
+        check_object(key, data, content_type, self._settings.max_bytes, store=self.name)
         md5 = hashlib.md5(data, usedforsecurity=False).digest()
         extra: dict[str, Any] = {}
         encryption = self._settings.encryption
@@ -578,7 +635,7 @@ class GCSObjectStore:
         return self._bucket
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._max_bytes)
+        check_object(key, data, content_type, self._max_bytes, store=self.name)
         # The same caching as on S3: rendered pictures never change under
         # their key (D-062); private files are never cached by anything.
         cache = "public, max-age=31536000, immutable" if self.name == "public" else "no-store"
