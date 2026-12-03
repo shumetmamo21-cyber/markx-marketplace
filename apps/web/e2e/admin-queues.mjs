@@ -45,6 +45,19 @@ function caller(page) {
   }, [method, path, body]);
 }
 
+/** A product suggestion as the shop's form sends it (D-113): the fields as
+ * JSON and one photo, in one multipart request from the signed-in page. */
+function proposer(page) {
+  return (path, product, base64) => page.evaluate(async ([p, body, b]) => {
+    const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
+    const form = new FormData();
+    form.append('product', JSON.stringify(body));
+    form.append('photos', new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' }), 'proposal.png');
+    const r = await fetch(p, { method: 'POST', body: form, headers: { 'X-MarkX-Client': 'web', 'X-CSRF-Token': csrf } });
+    return { status: r.status, body: await r.json() };
+  }, [path, product, base64]);
+}
+
 async function signInByCode(page, phone) {
   await page.goto(`${BASE}/en/sign-in`);
   const call = caller(page);
@@ -159,14 +172,16 @@ function expect(condition, message) {
   await row.getByText(/^Withdrawn /).waitFor();
   console.log('2 invitation sent and withdrawn:', await row.locator('p').nth(1).innerText());
 
-  // 3. Proposals: a shop proposes two products; staff approve one, turn one down.
-  const asShop = (await sessionFor('0911000901')).call;
+  // 3. Proposals: a shop proposes two products, each with a photo (D-113);
+  // staff approve one, turn one down.
+  const shopSession = await sessionFor('0911000901');
+  const asShop = shopSession.call;
   const sellerId = (await asShop('GET', '/api/v1/me')).body.sellers[0].seller_id;
   const phones = (await asShop('GET', '/api/v1/catalog/categories')).body.flatMap((c) => [c, ...(c.children || [])]).find((c) => c.slug === 'phones');
-  const proposal = (name) => asShop('POST', `/api/v1/seller/${sellerId}/product-proposals`, {
+  const proposal = (name) => proposer(shopSession.page)(`/api/v1/seller/${sellerId}/product-proposals`, {
     category_id: phones.id, model: `DEMO-${name}`, name_am: `ማሳያ ${name}`, name_en: `DEMO ${name} ${run}`,
     specs: { screen_inches: 6.5 }, variants: [{ attribute_values: { storage: '128gb', colour: 'black' } }],
-  });
+  }, PICTURE_PNG);
   for (const name of ['Keep', 'Drop']) {
     const made = await proposal(name);
     expect(made.status === 201, `proposal ${made.status} ${JSON.stringify(made.body)}`);

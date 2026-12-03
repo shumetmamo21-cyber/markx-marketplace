@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { browserApi, errorCode } from "@/lib/api/browser";
+import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { withShrunkPhotos } from "@/lib/shrink-photo";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -14,7 +15,7 @@ type Attribute = Schemas["AttributeOut"];
 
 type Props = {
   lang: string;
-  /** Staff create a product (draft or published); a shop proposes one. */
+  /** Staff create a draft product; a shop proposes one, with its photos. */
   mode: { kind: "staff" } | { kind: "seller"; sellerId: string };
   category: { id: string; attributes: Attribute[] };
   brands: Schemas["BrandOut"][];
@@ -46,8 +47,10 @@ function ValueInput({ name, attribute, t }: { name: string; attribute: Attribute
 // A product for the catalogue (blueprint D.5, D.6): its names in both
 // languages, the category's details, and the versions buyers choose from,
 // which the category's version-defining details tell apart. The API checks
-// every value, every required detail and every duplicate; staff may publish
-// at once, and a shop's product always waits for staff (S-05).
+// every value, every required detail and every duplicate. A product is
+// approved only with a photo (D-113): staff create a draft and add its photos
+// on the product's page; a shop sends at least one photo with its
+// suggestion, which always waits for staff (S-05).
 export function ProductForm({ lang, mode, category, brands, t }: Props) {
   const router = useRouter();
   const c = t.catalogue;
@@ -89,7 +92,7 @@ export function ProductForm({ lang, mode, category, brands, t }: Props) {
           model: value("model") || null,
           specs,
           variants,
-          status: mode.kind === "staff" && form.get("publish") === "on" ? "approved" : "draft",
+          status: "draft",
         };
         setBusy(true);
         setMessage(null);
@@ -100,9 +103,16 @@ export function ProductForm({ lang, mode, category, brands, t }: Props) {
           router.push(`/${lang}/admin/products/${data.id}`);
           return;
         }
-        const { error } = await browserApi.POST("/api/v1/seller/{seller_id}/product-proposals", { params: { path: { seller_id: mode.sellerId } }, body });
+        // The fields as JSON beside the photos, one multipart form (D-113).
+        const upload = new FormData();
+        upload.set("product", JSON.stringify(body));
+        for (const photo of form.getAll("photos")) upload.append("photos", photo);
+        const sent = await sendForm(`/api/v1/seller/${encodeURIComponent(mode.sellerId)}/product-proposals`, await withShrunkPhotos(upload));
         setBusy(false);
-        if (error) return setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
+        if (!sent.ok) {
+          const code = errorCode(sent.body ?? { error: { code: "unknown" } });
+          return setMessage({ ok: false, text: apiErrorText(t, code), code });
+        }
         setMessage({ ok: true, text: c.proposed, code: "" });
       }}
     >
@@ -154,16 +164,22 @@ export function ProductForm({ lang, mode, category, brands, t }: Props) {
             </div>
           ))}
           {lines < MAX_LINES ? (
-            <button type="button" onClick={() => setLines(lines + 1)} className="min-h-12 rounded-card border border-ink px-4 font-semibold">{c.addVariantLine}</button>
+            <button type="button" onClick={() => setLines(lines + 1)} className="min-h-12 rounded-card border border-highland px-4 font-semibold">{c.addVariantLine}</button>
           ) : null}
         </fieldset>
       ) : null}
 
       {mode.kind === "staff" ? (
-        <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="publish" className="h-5 w-5" />{c.publishNow}</label>
-      ) : null}
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60">{mode.kind === "staff" ? c.create : c.propose}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+        <p className="text-sm text-slate">{c.createLead}</p>
+      ) : (
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold">{c.photos}</span>
+          <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold" />
+          <span className="block text-sm text-slate">{c.photosHint}</span>
+        </label>
+      )}
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60">{mode.kind === "staff" ? c.create : c.propose}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

@@ -436,11 +436,13 @@ status="$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary
   && pass "a 25 MB upload is refused at the proxy (413)" || fail "25 MB upload"
 # R17-1 (D-111): a shop's logo and a buyer's gate photo, the two upload routes
 # the pre-launch review found missing, now pass the proxy like the other five.
-# The answer must be the API's own JSON error (nobody is signed in), which
-# proves the 5 MB body went through nginx; before the fix nginx answered 413
-# with its own page. 25 MB stays refused at the proxy.
+# D-113: a shop's product suggestion now carries its photos, so it is an
+# upload route too. The answer must be the API's own JSON error (nobody is
+# signed in), which proves the 5 MB body went through nginx; before the fix
+# nginx answered 413 with its own page. 25 MB stays refused at the proxy.
 for route in seller/00000000-0000-0000-0000-000000000000/store/logo \
-             me/addresses/00000000-0000-0000-0000-000000000000/gate-photo; do
+             me/addresses/00000000-0000-0000-0000-000000000000/gate-photo \
+             seller/00000000-0000-0000-0000-000000000000/product-proposals; do
   status="$(https -o "$work/upload-answer.json" -w '%{http_code}' -X POST \
     -H 'Content-Type: application/octet-stream' --data-binary @"$work/5mb" "$url/api/v1/$route")"
   api_code="$(sed -n 's/^{"error":{"code":"\([a-z_]*\)".*/\1/p' "$work/upload-answer.json")"

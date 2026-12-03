@@ -36,7 +36,7 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
           <span className="block text-sm font-semibold">{s.customersSearch}</span>
           <input name="q" defaultValue={q} maxLength={60} className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
         </label>
-        <button type="submit" className="min-h-12 rounded-card border border-ink px-4 font-semibold">{s.customersFind}</button>
+        <button type="submit" className="min-h-12 rounded-card border border-highland px-4 font-semibold">{s.customersFind}</button>
       </form>
       {customers.length === 0 ? <p>{q ? s.customersNoMatch : s.customersNone}</p> : null}
       <ul className="space-y-3">
@@ -47,7 +47,7 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
                 <p className="font-bold">{customer.name}</p>
                 <p className="text-sm text-slate">{customer.area_name}</p>
               </div>
-              <a href={`tel:${customer.phone}`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">
+              <a href={`tel:${customer.phone}`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">
                 {fill(s.customerCall, { phone: customer.phone })}
               </a>
             </div>

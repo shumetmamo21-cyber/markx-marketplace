@@ -236,6 +236,16 @@ jobs:
         working-directory: apps/web
         run: node e2e/guest-checkout.mjs "$RUNNER_TEMP/shots"
 
+      # D-113: every page, in English and in Amharic, on a 360 px phone, as a
+      # visitor, the demo buyer, a demo shop and staff: axe (WCAG 2.1 A and
+      # AA, colour contrast included), nothing in the old yellow, and every
+      # filled button in the founder's white and green (red for danger only).
+      # After the journeys that place orders, so order pages are among them;
+      # it changes nothing but the buyer's cart, which it empties again.
+      - name: Every page in both languages, accessibility and the founder's colours
+        working-directory: apps/web
+        run: node e2e/every-page-a11y.mjs "$RUNNER_TEMP/shots"
+
       # D-085: the same build, served again with a Turnstile site key. The
       # journey answers every request to challenges.cloudflare.com itself, so
       # nothing reaches Cloudflare; the value is a placeholder, not a key.

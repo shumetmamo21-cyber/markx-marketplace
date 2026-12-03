@@ -26,7 +26,7 @@ export function SignOutButton({ label, home }: { label: string; home: string }) 
   };
   return (
     <div className="space-y-1">
-      <button type="button" disabled={busy} onClick={signOut} className="min-h-12 rounded-card border border-ink px-5 font-semibold disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={signOut} className="min-h-12 rounded-card border border-highland px-5 font-semibold disabled:opacity-60">
         {label}
       </button>
       {failed ? <ProblemNotice code={failed} retry={() => void signOut()} busy={busy} className="text-sm font-semibold text-clay" /> : null}

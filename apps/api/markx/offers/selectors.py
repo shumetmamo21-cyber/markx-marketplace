@@ -14,11 +14,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
-from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
+from markx.catalog import visibility
+from markx.catalog.models import Product, ProductTranslation, ProductVariant
 from markx.catalog.selectors import resolve_merged, variant_labels
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
+from markx.images.selectors import first_thumbnails
 from markx.offers.models import (
     Condition,
     Inventory,
@@ -253,7 +255,7 @@ def product_offers(
     if product is None:
         raise not_found
     product = resolve_merged(db, product)
-    if product.status != ProductStatus.APPROVED:
+    if not visibility.is_shown(db, product):  # approved, with a ready photo (D-113)
         raise not_found
 
     zone = None
@@ -371,7 +373,7 @@ def store_price_list(
         .where(
             Store.slug == store_slug,
             Seller.verification_level >= min_level,
-            Product.status == ProductStatus.APPROVED,
+            visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
             ProductVariant.is_active,
         )
         .order_by(Offer.id)
@@ -379,11 +381,13 @@ def store_price_list(
     ).all()
     names = _product_names(db, {product.id for *_, product in rows}, language)
     labels = variant_labels(db, (product for *_, product in rows), language)
+    thumbs = first_thumbnails(db, sorted({product.id for *_, product in rows}))
     out = []
     for offer, inventory, seller, store, variant, product in rows:
         row = _public_row(offer, inventory, seller, store)
         row["product_slug"] = product.slug
         row["product_name"] = names.get(product.id, "")
+        row["thumb_url"] = thumbs.get(product.id)
         row["variant_attributes"] = variant.attribute_values
         row["variant_label"] = labels.get(variant.id, "")
         out.append(row)
@@ -476,7 +480,7 @@ def price_history(
     if product is None:
         raise not_found
     product = resolve_merged(db, product)
-    if product.status != ProductStatus.APPROVED:
+    if not visibility.is_shown(db, product):  # approved, with a ready photo (D-113)
         raise not_found
     variants = list(
         db.scalars(

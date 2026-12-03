@@ -6,6 +6,7 @@ import { ResilienceProvider } from "@/components/Resilience";
 import { resilienceText } from "@/lib/fallback-text";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { COLOURS } from "@/lib/theme";
 
 export const dynamicParams = false;
 
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0e1b2a",
+  themeColor: COLOURS.highland, // the founder's green (D-113)
 };
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
@@ -36,7 +37,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const t = await getMessages(lang);
   return (
     <html lang={lang}>
-      <body className="min-h-dvh bg-paper text-ink antialiased">
+      <body className="min-h-dvh bg-white text-ink antialiased">
         {/* The words for a failed call and the error pages (D-100). */}
         <ResilienceProvider text={resilienceText(lang, t)}>{children}</ResilienceProvider>
       </body>

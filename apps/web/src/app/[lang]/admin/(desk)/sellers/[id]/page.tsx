@@ -63,7 +63,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         <SellerStanding sellerId={seller.id} status={seller.status} approved={seller.review_state === "approved"} level={seller.verification_level} t={text} />
       </section>
       {seller.review_state === "pending" || seller.review_state === "needs_documents" ? (
-        <section className="rounded-card border border-ink bg-white p-4">
+        <section className="rounded-card border border-highland bg-white p-4">
           <SellerDecision sellerId={seller.id} t={text} />
         </section>
       ) : null}

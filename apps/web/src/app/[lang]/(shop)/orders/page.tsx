@@ -29,7 +29,7 @@ export default async function OrdersPage({ params }: PageProps<"/[lang]/orders">
       <ul className="space-y-3">
         {orders.map((order) => (
           <li key={order.id}>
-            <Link href={`/${lang}/orders/${order.id}`} className="block space-y-1 rounded-card border border-line bg-white p-4 hover:border-ink">
+            <Link href={`/${lang}/orders/${order.id}`} className="block space-y-1 rounded-card border border-line bg-white p-4 hover:border-highland">
               <p className="flex flex-wrap justify-between gap-2">
                 <span className="font-bold">{fill(t.orders.code, { code: order.code })}</span>
                 <span className="font-semibold">{statusLabel(t, order.status)}</span>

@@ -13,10 +13,12 @@ type T = Pick<Messages, "admin" | "apiErrors">;
 type Result = { error?: unknown };
 
 const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const button = "min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60";
+// Green for every positive step, red only for what takes something away (D-113).
+const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
+const dangerButton = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
 
 /** One staff form: runs the call, shows the API's refusal in words, refreshes on success. */
-function StaffForm({ t, onSubmit, children, label }: { t: T; onSubmit: (form: FormData) => Promise<Result>; children: ReactNode; label: string }) {
+function StaffForm({ t, onSubmit, children, label, danger = false }: { t: T; onSubmit: (form: FormData) => Promise<Result>; children: ReactNode; label: string; danger?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
@@ -38,8 +40,8 @@ function StaffForm({ t, onSubmit, children, label }: { t: T; onSubmit: (form: Fo
       }}
     >
       {children}
-      <button type="submit" disabled={busy} className={button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className={danger ? dangerButton : button}>{label}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );
@@ -135,7 +137,7 @@ export function DocumentReview({ sellerId, documentId, t }: { sellerId: string; 
         type="button"
         disabled={opening}
         onClick={view}
-        className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60"
+        className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60"
       >
         {a.viewDocument}
       </button>
@@ -198,7 +200,7 @@ export function SellerDecision({ sellerId, t }: { sellerId: string; t: T }) {
       </section>
       <section className="space-y-2">
         <h3 className="font-bold">{a.rejectApplication}</h3>
-        <StaffForm t={t} label={a.rejectApplication} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/reject", { ...path, body: { reason: text(form, "reason") } })}>
+        <StaffForm t={t} danger label={a.rejectApplication} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/reject", { ...path, body: { reason: text(form, "reason") } })}>
           <label className="block space-y-1"><span className="text-sm font-semibold">{a.rejectReason}</span><input name="reason" required minLength={3} className={field} /></label>
         </StaffForm>
       </section>
@@ -251,7 +253,7 @@ export function ProposalDecision({ productId, approved, t }: { productId: string
       <StaffForm t={t} label={a.approveProduct} onSubmit={() => browserApi.POST("/api/v1/admin/catalog/products/{product_id}/approve", path)}>
         {null}
       </StaffForm>
-      <StaffForm t={t} label={a.archiveProduct} onSubmit={(form) => browserApi.POST("/api/v1/admin/catalog/products/{product_id}/archive", { ...path, body: { note: text(form, "note") || null } })}>
+      <StaffForm t={t} danger label={a.archiveProduct} onSubmit={(form) => browserApi.POST("/api/v1/admin/catalog/products/{product_id}/archive", { ...path, body: { note: text(form, "note") || null } })}>
         <label className="block space-y-1"><span className="text-sm font-semibold">{a.archiveNote}</span><input name="note" maxLength={500} className={field} /></label>
       </StaffForm>
       {approved.length > 0 ? (
@@ -271,6 +273,16 @@ export function ProposalDecision({ productId, approved, t }: { productId: string
 
 // -- invitations (D.3, D-019) ------------------------------------------------------
 
+/** Approve a draft from its page (D-113): the API refuses it until the
+ * product has a photo, and says so in words. */
+export function ApproveProductForm({ productId, t }: { productId: string; t: T }) {
+  return (
+    <StaffForm t={t} label={t.admin.approveProduct} onSubmit={() => browserApi.POST("/api/v1/admin/catalog/products/{product_id}/approve", { params: { path: { product_id: productId } } })}>
+      {null}
+    </StaffForm>
+  );
+}
+
 export function InviteForm({ t }: { t: T }) {
   const a = t.admin;
   return (
@@ -285,7 +297,7 @@ export function InviteForm({ t }: { t: T }) {
 
 export function RevokeInvitationForm({ id, t }: { id: string; t: T }) {
   return (
-    <StaffForm t={t} label={t.admin.revoke} onSubmit={() => browserApi.DELETE("/api/v1/admin/sellers/invitations/{invitation_id}", { params: { path: { invitation_id: id } } })}>
+    <StaffForm t={t} danger label={t.admin.revoke} onSubmit={() => browserApi.DELETE("/api/v1/admin/sellers/invitations/{invitation_id}", { params: { path: { invitation_id: id } } })}>
       {null}
     </StaffForm>
   );
@@ -296,7 +308,7 @@ export function RevokeInvitationForm({ id, t }: { id: string; t: T }) {
 export function TakeDownForm({ offerId, t }: { offerId: string; t: T }) {
   const a = t.admin;
   return (
-    <StaffForm t={t} label={a.takeDown} onSubmit={(form) => browserApi.POST("/api/v1/admin/offers/{offer_id}/remove", { params: { path: { offer_id: offerId } }, body: { reason: text(form, "reason") } })}>
+    <StaffForm t={t} danger label={a.takeDown} onSubmit={(form) => browserApi.POST("/api/v1/admin/offers/{offer_id}/remove", { params: { path: { offer_id: offerId } }, body: { reason: text(form, "reason") } })}>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.takeDownReason}</span><input name="reason" required minLength={3} maxLength={1000} className={field} /></label>
     </StaffForm>
   );
@@ -431,7 +443,7 @@ export function CreateStaffForm({ t, roleLabels }: { t: T; roleLabels: Record<St
         {error ? <ProblemNotice code={error.code} text={error.text} retry="submit" busy={busy} /> : null}
       </form>
       {secret ? (
-        <section role="status" className="space-y-2 rounded-card border-2 border-ink bg-white p-4">
+        <section role="status" className="space-y-2 rounded-card border-2 border-highland bg-white p-4">
           <h3 className="font-bold">{a.secretTitle}</h3>
           <p className="text-sm">{a.secretLead}</p>
           <p><code className="break-all text-lg font-bold">{secret.secret}</code></p>
@@ -456,7 +468,7 @@ export function StaffRoleForm({ staffId, role, t, roleLabels }: { staffId: strin
 export function StaffActiveForm({ staffId, active, t }: { staffId: string; active: boolean; t: T }) {
   const a = t.admin;
   return (
-    <StaffForm t={t} label={active ? a.switchOff : a.switchOn} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/active", { params: { path: { staff_id: staffId } }, body: { active: !active, reason: text(form, "reason") } })}>
+    <StaffForm t={t} danger={active} label={active ? a.switchOff : a.switchOn} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/active", { params: { path: { staff_id: staffId } }, body: { active: !active, reason: text(form, "reason") } })}>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.switchReason}</span><input name="reason" required minLength={3} maxLength={500} className={field} /></label>
     </StaffForm>
   );
@@ -494,7 +506,7 @@ export function ExportButton({ kind, firstDay, lastDay, t }: { kind: string; fir
       <button type="button" disabled={state.busy} className={button} onClick={download}>
         {a.download}
       </button>
-      {state.text && state.ok ? <p role="status" className="text-sm">{state.text}</p> : null}
+      {state.text && state.ok ? <p role="status" className="text-sm font-semibold text-highland">{state.text}</p> : null}
       {state.text && !state.ok ? <ProblemNotice code={state.code} text={state.text} retry={() => void download()} busy={state.busy} className="text-sm font-semibold text-clay" /> : null}
     </div>
   );
@@ -509,13 +521,15 @@ export function UploadPictureForm({ productId, t }: { productId: string; t: T })
       t={t}
       label={a.upload}
       onSubmit={async (form) => {
+        // No position: after the last photo (D-113).
+        if (!String(form.get("position") ?? "").trim()) form.delete("position");
         const sent = await sendForm(`/api/v1/admin/catalog/products/${encodeURIComponent(productId)}/images`, await withShrunkPhoto(form));
         return sent.ok ? {} : { error: sent.body ?? { error: { code: "unknown" } } };
       }}
     >
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.pictureFile}</span><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className={field} /></label>
-        <label className="space-y-1"><span className="block text-sm font-semibold">{a.picturePosition}</span><input name="position" type="number" min={0} max={100} defaultValue={0} className={field} /></label>
+        <label className="space-y-1"><span className="block text-sm font-semibold">{a.picturePosition}</span><input name="position" type="number" min={0} max={100} className={field} /></label>
       </div>
     </StaffForm>
   );
@@ -524,7 +538,7 @@ export function UploadPictureForm({ productId, t }: { productId: string; t: T })
 export function RemovePictureForm({ imageId, t }: { imageId: string; t: T }) {
   const a = t.admin;
   return (
-    <StaffForm t={t} label={a.removePicture} onSubmit={(form) => browserApi.POST("/api/v1/admin/catalog/images/{image_id}/remove", { params: { path: { image_id: imageId } }, body: { reason: text(form, "reason") } })}>
+    <StaffForm t={t} danger label={a.removePicture} onSubmit={(form) => browserApi.POST("/api/v1/admin/catalog/images/{image_id}/remove", { params: { path: { image_id: imageId } }, body: { reason: text(form, "reason") } })}>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.removeReason}</span><input name="reason" required minLength={3} maxLength={500} className={field} /></label>
     </StaffForm>
   );
@@ -580,7 +594,7 @@ export function SellerStanding({ sellerId, status, approved, level, t }: { selle
         <section className="space-y-2">
           <h3 className="font-bold">{a.suspendTitle}</h3>
           <p className="text-sm text-slate">{a.suspendHint}</p>
-          <StaffForm t={t} label={a.suspend} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/suspend", { ...path, body: { reason: text(form, "reason") } })}>
+          <StaffForm t={t} danger label={a.suspend} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/suspend", { ...path, body: { reason: text(form, "reason") } })}>
             {reason("reason", a.reason)}
           </StaffForm>
         </section>

@@ -22,7 +22,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
-from markx.catalog.models import Product, ProductStatus, ProductVariant
+from markx.catalog import visibility
+from markx.catalog.models import Product, ProductVariant
 from markx.core.errors import Conflict, NotFound
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
@@ -39,18 +40,21 @@ def _visible(db: Session, target_type: ReportTarget, target_id: uuid.UUID) -> bo
     """Only what a buyer can see can be reported (and nothing else can be
     probed for existence through this form)."""
     if target_type == ReportTarget.PRODUCT:
-        status = db.scalar(select(Product.status).where(Product.id == target_id))
-        return status == ProductStatus.APPROVED
+        product = db.get(Product, target_id)
+        return product is not None and visibility.is_shown(db, product)
     if target_type == ReportTarget.OFFER:
         return bool(
             db.scalar(
                 select(func.count())
                 .select_from(Offer)
                 .join(Seller, Seller.id == Offer.seller_id)
+                .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+                .join(Product, Product.id == ProductVariant.product_id)
                 .where(
                     Offer.id == target_id,
                     Offer.status != OfferStatus.REMOVED,
                     Seller.status == SellerStatus.ACTIVE,
+                    visibility.shown_to_buyers(),
                 )
             )
         )

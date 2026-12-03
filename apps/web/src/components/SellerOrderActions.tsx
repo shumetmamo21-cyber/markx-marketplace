@@ -66,10 +66,12 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
     failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, reply: s.problemReply,
   };
   const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-  const submit = "min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60";
+  const submit = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
+  // Declining and a failed delivery take something away: red (D-113).
+  const dangerSubmit = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
 
   return (
-    <section className="space-y-3 rounded-card border border-ink bg-white p-4" aria-label={s.title}>
+    <section className="space-y-3 rounded-card border border-highland bg-white p-4" aria-label={s.title}>
       <div className="flex flex-wrap gap-2">
         {actions.map((kind) =>
           kind === "confirm" || kind === "ready" ? (
@@ -78,7 +80,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
               type="button"
               disabled={busy}
               onClick={() => run(() => browserApi.POST(kind === "confirm" ? "/api/v1/seller/{seller_id}/orders/{seller_order_id}/confirm" : "/api/v1/seller/{seller_id}/orders/{seller_order_id}/ready", path))}
-              className="min-h-12 rounded-card bg-adey px-5 font-bold disabled:opacity-60"
+              className="min-h-12 rounded-card bg-highland text-white px-5 font-bold disabled:opacity-60"
             >
               {label[kind]}
             </button>
@@ -88,7 +90,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
               type="button"
               aria-expanded={open === kind}
               onClick={() => setOpen(open === kind ? null : kind)}
-              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-ink"}`}
+              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
             >
               {label[kind]}
             </button>
@@ -114,7 +116,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
             <span className="text-sm font-semibold">{open === "decline" ? s.declineReason : open === "failed" ? s.failedReason : s.returnReason}</span>
             <input name="reason" required minLength={3} maxLength={500} className={field} />
           </label>
-          <button type="submit" disabled={busy} className={submit}>{s.send}</button>
+          <button type="submit" disabled={busy} className={open === "return" ? submit : dangerSubmit}>{s.send}</button>
         </form>
       ) : null}
 

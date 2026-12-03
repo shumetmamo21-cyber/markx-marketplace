@@ -11,6 +11,7 @@ import { noticeReady } from "@/lib/order-notice";
 
 import { OrderNotice } from "./OrderNotice";
 import { ProblemNotice } from "./Resilience";
+import { ProductThumb } from "./ProductThumb";
 
 type Schemas = components["schemas"];
 type Address = Schemas["AddressOut"];
@@ -29,7 +30,7 @@ function newKey(): string {
 // Four short steps in one column (blueprint I.5). The browser never sends a
 // price: it sends what and where, the server prices it, and the order is
 // placed with the total the buyer saw, which the server compares (G.5).
-export function Checkout({ lang, t, addresses: initial, zones }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors">; addresses: Address[]; zones: Zone[] }) {
+export function Checkout({ lang, t, addresses: initial, zones, lite = false }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors">; addresses: Address[]; zones: Zone[]; lite?: boolean }) {
   const c = t.checkout;
   const router = useRouter();
   const [addresses, setAddresses] = useState(initial);
@@ -174,6 +175,7 @@ export function Checkout({ lang, t, addresses: initial, zones }: { lang: Locale;
           {cart.groups.map((group) => (
             <fieldset key={group.store_slug} className="space-y-2">
               <legend className="font-semibold">{group.store_name}</legend>
+              <CheckoutItems items={group.items} lite={lite} />
               {(group.delivery_options ?? []).map((option) => (
                 <label key={option.method} className="flex min-h-12 items-center gap-3 rounded-card border border-line px-3">
                   <input
@@ -211,7 +213,7 @@ export function Checkout({ lang, t, addresses: initial, zones }: { lang: Locale;
           </div>
           <p className="text-sm text-slate">{c.payNote}</p>
           {!quote ? (
-            <button type="button" disabled={busy} onClick={review} className="min-h-12 w-full rounded-card bg-ink font-bold text-paper disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={review} className="min-h-12 w-full rounded-card bg-highland font-bold text-white disabled:opacity-60">
               {busy ? c.reviewing : c.review}
             </button>
           ) : null}
@@ -225,7 +227,7 @@ export function Checkout({ lang, t, addresses: initial, zones }: { lang: Locale;
       ) : null}
 
       {quote ? (
-        <section className="space-y-3 rounded-card border border-ink bg-white p-4" aria-labelledby="step4">
+        <section className="space-y-3 rounded-card border border-highland bg-white p-4" aria-labelledby="step4">
           <h2 id="step4" className="font-bold">{c.step4}</h2>
           {quote.groups.map((group) => (
             <div key={group.store_slug} className="space-y-1 border-b border-line pb-3">
@@ -240,7 +242,7 @@ export function Checkout({ lang, t, addresses: initial, zones }: { lang: Locale;
           <p className="flex justify-between text-lg"><span className="font-bold">{c.grandTotal}</span><span className="price">{formatPrice(quote.grand_total_santim, lang)}</span></p>
           <p className="text-sm text-slate">{c.next}</p>
           <OrderNotice notice={quote.notice} id="step4-notice" />
-          <button type="button" disabled={busy || !noticeReady(quote.notice)} onClick={place} className="min-h-12 w-full rounded-card bg-adey text-lg font-bold disabled:opacity-60">
+          <button type="button" disabled={busy || !noticeReady(quote.notice)} onClick={place} className="min-h-12 w-full rounded-card bg-highland text-white text-lg font-bold disabled:opacity-60">
             {busy ? c.placing : c.place}
           </button>
         </section>
@@ -310,7 +312,26 @@ export function NewAddress({ lang, t, zones, onSaved }: { lang: Locale; t: Pick<
         <input name="notes" className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
       </label>
       {failed ? <ProblemNotice code={failed.code} text={failed.text} retry="submit" busy={busy} className="text-clay" /> : null}
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-ink font-bold text-paper disabled:opacity-60">{c.saveAddress}</button>
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland font-bold text-white disabled:opacity-60">{c.saveAddress}</button>
     </form>
+  );
+}
+
+/** What is being bought from one store, each with its photo (D-113), at the
+ * delivery step of checkout, signed in or as a guest. */
+export function CheckoutItems({ items, lite = false }: { items: Cart["groups"][number]["items"]; lite?: boolean }) {
+  return (
+    <ul className="space-y-2" data-checkout-items="">
+      {items.map((item) => (
+        <li key={item.offer_id} className="flex items-center gap-3">
+          <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="font-semibold">{item.product_name}</span>
+            {item.variant_label ? <span className="text-slate"> · {item.variant_label}</span> : null}
+            <span className="text-slate"> × {item.quantity}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

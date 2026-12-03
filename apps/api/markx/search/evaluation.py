@@ -40,7 +40,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from markx.catalog.models import Product, ProductStatus
+from markx.catalog import visibility
+from markx.catalog.models import Product
 from markx.core.ethiopic import normalize_text
 from markx.search import selectors
 
@@ -145,9 +146,7 @@ def _p95(values: Sequence[float]) -> float:
 def evaluate(db: Session, cases: Sequence[Case], *, top: int = 3, language: str = "am") -> Report:
     """Run every case through the real search, as a buyer would, and score it.
     Nothing is written: the caller's session is rolled back afterwards."""
-    searchable = set(
-        db.scalars(select(Product.slug).where(Product.status == ProductStatus.APPROVED))
-    )
+    searchable = set(db.scalars(select(Product.slug).where(visibility.shown_to_buyers())))
     outcomes: list[Outcome] = []
     unknown: list[dict[str, Any]] = []
     for case in cases:

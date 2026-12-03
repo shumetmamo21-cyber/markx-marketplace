@@ -51,7 +51,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
             {TARGETS.map((s) => <option key={s} value={s}>{codeLabel(t, "reportTarget", s)}</option>)}
           </select>
         </label>
-        <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{a.filter}</button>
+        <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.filter}</button>
       </form>
       {rows.length === 0 ? <p className="text-slate">{a.noReports}</p> : null}
       <ul className="space-y-3">
@@ -65,7 +65,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
               {report.from_signed_in_person ? "" : ` · ${a.anonymousReporter}`}
               {report.open_reports_on_target > 1 ? ` · ${fill(a.openOnTarget, { count: report.open_reports_on_target })}` : ""}
             </p>
-            {report.excerpt ? <p className="whitespace-pre-line rounded-card bg-paper p-3">{report.excerpt}</p> : null}
+            {report.excerpt ? <p className="whitespace-pre-line rounded-card bg-mint p-3">{report.excerpt}</p> : null}
             {report.note ? <p className="text-sm">{fill(a.reporterNote, { note: report.note })}</p> : null}
             <p className="flex flex-wrap gap-4 text-sm">
               {report.product_slug ? <Link href={`/${lang}/p/${report.product_slug}`} className="inline-block min-h-12 py-3 font-semibold underline">{a.viewProduct}</Link> : null}
@@ -80,7 +80,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
         ))}
       </ul>
       {rows.length === PAGE && last ? (
-        <Link href={`/${lang}/admin/reports?status=${status}${target ? `&target_type=${target}` : ""}&before=${last.id}`} className="inline-block min-h-12 rounded-card border border-ink px-4 py-3 font-semibold">{a.older}</Link>
+        <Link href={`/${lang}/admin/reports?status=${status}${target ? `&target_type=${target}` : ""}&before=${last.id}`} className="inline-block min-h-12 rounded-card border border-highland px-4 py-3 font-semibold">{a.older}</Link>
       ) : null}
     </div>
   );

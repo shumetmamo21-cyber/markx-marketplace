@@ -13,6 +13,7 @@ import { fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { publicOrigin } from "@/lib/share";
+import { zonesWithAreas } from "@/lib/zones";
 
 const REVIEWS_PER_PAGE = 10;
 
@@ -44,11 +45,11 @@ function reportText(t: Messages) {
 
 function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Locale; t: Messages; zoneChosen: boolean }) {
   return (
-    <li className={`rounded-card border bg-card p-4 ${offer.is_default ? "border-ink" : "border-line"}`}>
+    <li className={`rounded-card border bg-card p-4 ${offer.is_default ? "border-highland" : "border-line"}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           {offer.is_default ? (
-            <p className="inline-flex rounded-full bg-adey px-2 py-0.5 text-xs font-bold">
+            <p className="inline-flex rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">
               {t.product.best}
               {offer.default_reason ? ` · ${offer.default_reason === "lowest_total_delivered" ? t.product.bestReasonTotal : t.product.bestReasonPrice}` : ""}
             </p>
@@ -192,7 +193,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 <Link
                   href={`/${lang}/p/${product.slug}?variant=${v.id}${zone ? `&zone=${zone}` : ""}`}
                   aria-current={v.id === variant?.id ? "true" : undefined}
-                  className={`inline-flex min-h-12 items-center rounded-full border px-4 font-semibold ${v.id === variant?.id ? "border-ink bg-ink text-paper" : "border-line bg-white"}`}
+                  className={`inline-flex min-h-12 items-center rounded-full border px-4 font-semibold ${v.id === variant?.id ? "border-highland bg-highland text-white" : "border-line bg-white"}`}
                 >
                   {v.label}
                 </Link>
@@ -213,12 +214,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <span className="block text-sm font-semibold">{t.product.zone}</span>
               <select name="zone" defaultValue={zone} className="min-h-12 w-full rounded-card border border-line bg-white px-3">
                 <option value="">{t.product.zoneAny}</option>
-                {(zones.data ?? []).filter((z) => z.is_active).map((z) => (
+                {zonesWithAreas(zones.data ?? []).map((z) => (
                   <option key={z.code} value={z.code}>{lang === "am" ? z.name_am : z.name_en}</option>
                 ))}
               </select>
             </label>
-            <button type="submit" className="min-h-12 shrink-0 rounded-card border border-ink px-4 font-semibold">{t.product.zoneApply}</button>
+            <button type="submit" className="min-h-12 shrink-0 rounded-card border border-highland px-4 font-semibold">{t.product.zoneApply}</button>
           </form>
         </div>
         {ranked.length ? (

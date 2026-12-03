@@ -43,9 +43,9 @@ export function StoreLogo({ sellerId, storeName, logoUrl, t }: { sellerId: strin
       )}
       <PhotoUpload path={`/api/v1/seller/${sellerId}/store/logo`} label={s.logoChoose} send={s.logoUpload} sent={s.logoSaved} t={t} />
       {logoUrl ? (
-        <button type="button" onClick={remove} disabled={busy} className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60">{s.logoRemove}</button>
+        <button type="button" onClick={remove} disabled={busy} className="min-h-12 rounded-card border border-clay px-4 font-semibold text-clay disabled:opacity-60">{s.logoRemove}</button>
       ) : null}
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry={remove} busy={busy} /> : null}
     </section>
   );

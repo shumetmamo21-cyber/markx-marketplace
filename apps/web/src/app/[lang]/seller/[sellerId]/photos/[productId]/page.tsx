@@ -40,7 +40,7 @@ export default async function SellerPhotosPage({ params }: PageProps<"/[lang]/se
         {list.map((photo) => (
           <li key={photo.id} className="space-y-2 rounded-card border border-line bg-white p-3">
             {photo.thumb_url ? (
-              <a href={photo.main_url ?? photo.thumb_url} className="flex h-40 items-center justify-center overflow-hidden rounded-card bg-paper">
+              <a href={photo.main_url ?? photo.thumb_url} className="flex h-40 items-center justify-center overflow-hidden rounded-card bg-mint">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
                 <img src={photo.thumb_url} alt={fill(s.photoAlt, { product: name })} className="h-full w-full object-contain" />
               </a>

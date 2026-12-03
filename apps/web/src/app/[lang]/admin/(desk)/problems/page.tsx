@@ -29,7 +29,7 @@ export default async function ProblemsPage({ params }: PageProps<"/[lang]/admin/
                   {fill(late ? t.admin.overdue : t.admin.due, { time: formatDateTime(item.decision_due_at, lang) })}
                 </p>
               </div>
-              <Link href={`/${lang}/admin/orders?code=${item.order_code}`} className="inline-flex min-h-12 items-center rounded-card bg-ink px-4 font-bold text-paper">{t.admin.open}</Link>
+              <Link href={`/${lang}/admin/orders?code=${item.order_code}`} className="inline-flex min-h-12 items-center rounded-card bg-highland px-4 font-bold text-white">{t.admin.open}</Link>
             </li>
           );
         })}

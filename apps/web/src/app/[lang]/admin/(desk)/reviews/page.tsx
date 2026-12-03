@@ -36,7 +36,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
       <h1 className="text-2xl font-extrabold">{a.reviewsTitle}</h1>
       <nav aria-label={a.statusFilter} className="flex flex-wrap gap-2">
         {STATUSES.map((s) => (
-          <Link key={s} href={`/${lang}/admin/reviews?status=${s}`} aria-current={s === status ? "page" : undefined} className={`min-h-12 rounded-full border px-4 py-3 font-semibold ${s === status ? "border-ink bg-ink text-paper" : "border-line bg-white"}`}>
+          <Link key={s} href={`/${lang}/admin/reviews?status=${s}`} aria-current={s === status ? "page" : undefined} className={`min-h-12 rounded-full border px-4 py-3 font-semibold ${s === status ? "border-highland bg-highland text-white" : "border-line bg-white"}`}>
             {codeLabel(t, "reviewStatus", s)}
           </Link>
         ))}
@@ -56,7 +56,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
         ))}
       </ul>
       {rows.length === PAGE && last ? (
-        <Link href={`/${lang}/admin/reviews?status=${status}&before=${last.id}`} className="inline-block min-h-12 rounded-card border border-ink px-4 py-3 font-semibold">{a.older}</Link>
+        <Link href={`/${lang}/admin/reviews?status=${status}&before=${last.id}`} className="inline-block min-h-12 rounded-card border border-highland px-4 py-3 font-semibold">{a.older}</Link>
       ) : null}
     </div>
   );

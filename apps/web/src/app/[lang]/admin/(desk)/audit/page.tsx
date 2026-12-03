@@ -59,7 +59,7 @@ export default async function AuditPage({ params, searchParams }: PageProps<"/[l
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.filterTargetType}</span><input name="target_type" defaultValue={filters.target_type} className={field} /></label>
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.filterTargetId}</span><input name="target_id" defaultValue={filters.target_id} className={field} /></label>
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.filterAction}</span><input name="action" defaultValue={filters.action} className={field} /></label>
-        <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{a.filter}</button>
+        <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.filter}</button>
       </form>
       {rows.length === 0 ? <p className="text-slate">{a.noAudit}</p> : null}
       <ol className="space-y-2">
@@ -75,7 +75,7 @@ export default async function AuditPage({ params, searchParams }: PageProps<"/[l
         ))}
       </ol>
       {rows.length === PAGE && last ? (
-        <Link href={`/${lang}/admin/audit?${older.toString()}`} className="inline-block min-h-12 rounded-card border border-ink px-4 py-3 font-semibold">{a.older}</Link>
+        <Link href={`/${lang}/admin/audit?${older.toString()}`} className="inline-block min-h-12 rounded-card border border-highland px-4 py-3 font-semibold">{a.older}</Link>
       ) : null}
     </div>
   );

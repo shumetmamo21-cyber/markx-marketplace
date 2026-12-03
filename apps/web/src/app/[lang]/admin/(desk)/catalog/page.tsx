@@ -1,14 +1,17 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProposalDecision } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
-import { isLocale } from "@/lib/i18n";
+import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 
 // Products sellers proposed, waiting for a catalogue curator (AD-02, D.5):
 // approve, turn down with a note, or merge into the approved product it
-// duplicates. Nothing is shown to buyers until a curator approves it.
+// duplicates. Nothing is shown to buyers until a curator approves it, and
+// then only with a photo (D-113): a seller's suggestion comes with at least
+// one, which staff see on the product's page before deciding.
 export default async function ProposalsPage({ params }: PageProps<"/[lang]/admin/catalog">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -35,6 +38,7 @@ export default async function ProposalsPage({ params }: PageProps<"/[lang]/admin
               <p className="text-sm text-slate">
                 {row.proposed_by_seller_id ? a.proposedBySeller : a.proposedByStaff} · {formatDateTime(row.created_at, lang)} · {row.slug}
               </p>
+              <p><Link href={`/${lang}/admin/products/${row.id}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.photosTitle} · {fill(a.photoCount, { count: row.photo_count })}</Link></p>
             </div>
             <ProposalDecision productId={row.id} approved={survivors} t={text} />
           </li>

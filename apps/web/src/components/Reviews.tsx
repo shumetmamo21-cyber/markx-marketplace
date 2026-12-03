@@ -40,7 +40,7 @@ export function RatingSummary({ summary, t }: { summary: Summary; t: T }) {
             <li key={star} className="flex items-center gap-2">
               <span className="w-24 shrink-0">{fill(r.starRow, { stars: star, count })}</span>
               <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-line">
-                <span className="block h-full bg-ink" style={{ width: `${Math.round((count / summary.count) * 100)}%` }} />
+                <span className="block h-full bg-highland" style={{ width: `${Math.round((count / summary.count) * 100)}%` }} />
               </span>
             </li>
           );
@@ -69,7 +69,7 @@ export function ReviewItem({ review, lang, t, shopName, linkShop, report }: { re
       </p>
       {review.body ? <p className="whitespace-pre-line break-words">{review.body}</p> : null}
       {review.seller_reply ? (
-        <div className="rounded-card border-l-4 border-ink bg-paper p-3 text-sm">
+        <div className="rounded-card border-l-4 border-highland bg-mint p-3 text-sm">
           <p className="font-semibold">{r.reply} · {shopName}</p>
           <p className="whitespace-pre-line break-words">{review.seller_reply}</p>
         </div>

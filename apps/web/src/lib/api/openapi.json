@@ -958,11 +958,17 @@
             "type": "string"
           },
           "position": {
-            "default": 0,
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Position",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
           }
         },
         "required": [
@@ -1011,6 +1017,35 @@
           "file"
         ],
         "title": "Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post",
+        "type": "object"
+      },
+      "Body_propose_product_api_v1_seller__seller_id__product_proposals_post": {
+        "properties": {
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
+          },
+          "product": {
+            "maxLength": 50000,
+            "title": "Product",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product"
+        ],
+        "title": "Body_propose_product_api_v1_seller__seller_id__product_proposals_post",
         "type": "object"
       },
       "Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post": {
@@ -1756,6 +1791,17 @@
             "title": "Quantity",
             "type": "integer"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -1774,6 +1820,7 @@
           "offer_id",
           "product_slug",
           "product_name",
+          "thumb_url",
           "variant_attributes",
           "variant_label",
           "condition",
@@ -3167,6 +3214,26 @@
         "title": "HeldOfferOut",
         "type": "object"
       },
+      "ImageOrderIn": {
+        "description": "A product's catalogue pictures in their new order, first to last\n(D-113): every picture not removed, each once.",
+        "properties": {
+          "image_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Image Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_ids"
+        ],
+        "title": "ImageOrderIn",
+        "type": "object"
+      },
       "ImageOut": {
         "description": "A picture with its pipeline state, for staff and for the seller who\nuploaded it. `thumb_url` and `main_url` are set once it is `ready`.",
         "properties": {
@@ -4510,6 +4577,17 @@
             "title": "Quantity",
             "type": "integer"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -4531,6 +4609,7 @@
           "id",
           "offer_id",
           "title",
+          "thumb_url",
           "variant_label",
           "condition",
           "warranty_months",
@@ -5187,6 +5266,17 @@
             "title": "Store Slug",
             "type": "string"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -5237,7 +5327,8 @@
           "product_slug",
           "product_name",
           "variant_attributes",
-          "variant_label"
+          "variant_label",
+          "thumb_url"
         ],
         "title": "PriceListItemOut",
         "type": "object"
@@ -8895,6 +8986,10 @@
             "title": "Name En",
             "type": "string"
           },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
           "proposed_by_seller_id": {
             "anyOf": [
               {
@@ -8928,6 +9023,10 @@
               }
             ],
             "title": "Review Note"
+          },
+          "shown_to_buyers": {
+            "title": "Shown To Buyers",
+            "type": "boolean"
           },
           "slug": {
             "title": "Slug",
@@ -8966,6 +9065,8 @@
           "specs",
           "variants",
           "redirected_from",
+          "photo_count",
+          "shown_to_buyers",
           "description_am",
           "description_en",
           "review_note",
@@ -8993,6 +9094,10 @@
             "title": "Name",
             "type": "string"
           },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
           "proposed_by_seller_id": {
             "anyOf": [
               {
@@ -9004,6 +9109,10 @@
               }
             ],
             "title": "Proposed By Seller Id"
+          },
+          "shown_to_buyers": {
+            "title": "Shown To Buyers",
+            "type": "boolean"
           },
           "slug": {
             "title": "Slug",
@@ -9020,7 +9129,9 @@
           "status",
           "name",
           "proposed_by_seller_id",
-          "created_at"
+          "created_at",
+          "photo_count",
+          "shown_to_buyers"
         ],
         "title": "StaffProductRow",
         "type": "object"
@@ -10831,6 +10942,7 @@
     },
     "/api/v1/admin/catalog/products": {
       "get": {
+        "description": "`missing_photo=true`: the approved products buyers cannot see because\nno photo is ready yet (D-113).",
         "operationId": "list_products_api_v1_admin_catalog_products_get",
         "parameters": [
           {
@@ -10880,6 +10992,16 @@
               ],
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_photo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Photo",
+              "type": "boolean"
             }
           }
         ],
@@ -11261,7 +11383,7 @@
         ]
       },
       "post": {
-        "description": "Accepted for processing: the picture is `processing` until the worker\nhas rendered it, then `ready`.",
+        "description": "Accepted for processing: the picture is `processing` until the worker\nhas rendered it, then `ready`. Without a position it goes after the\nproduct's other pictures (D-113).",
         "operationId": "add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post",
         "parameters": [
           {
@@ -11308,6 +11430,64 @@
           }
         },
         "summary": "Add Catalogue Image",
+        "tags": [
+          "admin: pictures"
+        ]
+      }
+    },
+    "/api/v1/admin/catalog/products/{product_id}/images/order": {
+      "put": {
+        "description": "Put a product's catalogue pictures in a new order (D-113). The first\nis the one a buyer sees on the product card. Every catalogue picture not\nremoved is named once.",
+        "operationId": "reorder_catalogue_images_api_v1_admin_catalog_products__product_id__images_order_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImageOut"
+                  },
+                  "title": "Response Reorder Catalogue Images Api V1 Admin Catalog Products  Product Id  Images Order Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Catalogue Images",
         "tags": [
           "admin: pictures"
         ]
@@ -15621,7 +15801,7 @@
     },
     "/api/v1/delivery/zones": {
       "get": {
-        "description": "Active zones with their neighbourhoods and fees, for the address picker.\nFees are shown before checkout (blueprint D.13).",
+        "description": "Active zones with their neighbourhoods and fees, for the address picker.\nFees are shown before checkout (blueprint D.13). A sub-city with no active\nneighbourhood is left out: no address can be in it, and an area list never\nshows it as an empty heading (D-113).",
         "operationId": "list_public_zones_api_v1_delivery_zones_get",
         "responses": {
           "200": {
@@ -20313,7 +20493,7 @@
     },
     "/api/v1/seller/{seller_id}/product-proposals": {
       "post": {
-        "description": "A seller proposes a product missing from the catalogue. It is shown to\nnobody until catalogue staff approve it or merge it into an existing one.",
+        "description": "A seller proposes a product missing from the catalogue, with at least\none photo of it (D-113): `product` holds the same fields as a staff\nmember's new product, as JSON; `photos` one file each. It is shown to\nnobody until catalogue staff approve it or merge it into an existing one,\nand the photos become its catalogue pictures.",
         "operationId": "propose_product_api_v1_seller__seller_id__product_proposals_post",
         "parameters": [
           {
@@ -20329,9 +20509,9 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ProductIn"
+                "$ref": "#/components/schemas/Body_propose_product_api_v1_seller__seller_id__product_proposals_post"
               }
             }
           },

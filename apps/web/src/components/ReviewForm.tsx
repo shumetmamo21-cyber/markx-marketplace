@@ -22,7 +22,7 @@ function StarChoice({ name, legend, initial, t }: { name: string; legend: string
       <legend className="font-semibold">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {[1, 2, 3, 4, 5].map((stars) => (
-          <label key={stars} className="flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-card border border-line bg-white px-3 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-offset-2">
+          <label key={stars} className="flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-card border border-line bg-white px-3 has-[:checked]:border-highland has-[:checked]:bg-highland has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-highland has-[:focus-visible]:ring-offset-2">
             <input type="radio" name={name} value={stars} required defaultChecked={initial === stars} className="sr-only" />
             <span aria-hidden="true">{stars} ★</span>
             <span className="sr-only">{fill(t.reviews.star, { stars })}</span>
@@ -45,7 +45,7 @@ export function ReviewNotices({ children }: { children: ReactNode }) {
   return (
     <SavedNotice.Provider value={setText}>
       {children}
-      {text ? <p role="status" className="mt-3 font-semibold">{text}</p> : null}
+      {text ? <p role="status" className="mt-3 font-semibold text-highland">{text}</p> : null}
     </SavedNotice.Provider>
   );
 }
@@ -97,8 +97,8 @@ export function ReviewForm({ target, t }: Props) {
       <StarChoice name="seller_rating" legend={r.rateSeller} initial={editing ? target.sellerRating : undefined} t={t} />
       <label htmlFor={`${id}-body`} className="block font-semibold">{r.body}</label>
       <textarea id={`${id}-body`} name="body" maxLength={2000} rows={3} defaultValue={editing ? target.body : ""} className="w-full rounded-card border border-line bg-white p-3" />
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-adey px-5 font-bold disabled:opacity-60">{editing ? r.save : r.send}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland text-white px-5 font-bold disabled:opacity-60">{editing ? r.save : r.send}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

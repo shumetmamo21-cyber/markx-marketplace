@@ -12,6 +12,7 @@ import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { describeNotification } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
+import { zonesWithAreas } from "@/lib/zones";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -40,9 +41,9 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
   const Message = ({ n }: { n: (typeof messages)[number] }) => {
             const shown = describeNotification(t, lang, n);
             return (
-              <li className={`rounded-card border bg-white p-3 ${n.read_at ? "border-line" : "border-ink"}`}>
+              <li className={`rounded-card border bg-white p-3 ${n.read_at ? "border-line" : "border-highland"}`}>
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold">{!n.read_at ? <><span className="mr-2 rounded-full bg-adey px-2 py-0.5 text-xs font-bold">{a.unread}</span>{" "}</> : null}{shown.text}</span>
+                  <span className="font-semibold">{!n.read_at ? <><span className="mr-2 rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">{a.unread}</span>{" "}</> : null}{shown.text}</span>
                   <span className="text-sm text-slate">{formatDateTime(n.created_at, lang)}</span>
                 </p>
                 {shown.href ? <Link href={shown.href} className="inline-flex min-h-12 items-center text-sm font-semibold underline">{a.open}</Link> : null}
@@ -55,9 +56,9 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
         <h1 className="text-2xl font-extrabold">{a.title}</h1>
         <p>{fill(t.auth.signedInAs, { phone: me.phone })}</p>
         <p className="flex flex-wrap gap-3">
-          <Link href={`/${lang}/orders`} className="inline-flex min-h-12 items-center rounded-card bg-adey px-5 font-bold">{t.nav.orders}</Link>
-          <Link href={`/${lang}/reviews`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">{t.reviews.mine}</Link>
-          {me.sellers.length ? <Link href={`/${lang}/seller`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">{a.myShop}</Link> : null}
+          <Link href={`/${lang}/orders`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.nav.orders}</Link>
+          <Link href={`/${lang}/reviews`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{t.reviews.mine}</Link>
+          {me.sellers.length ? <Link href={`/${lang}/seller`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{a.myShop}</Link> : null}
           <SignOutButton label={t.auth.signOut} home={`/${lang}`} />
         </p>
       </header>
@@ -102,7 +103,7 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
         </ul>
         <details className="rounded-card border border-line bg-white p-4">
           <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{a.addressAdd}</summary>
-          <AddAddress lang={lang} zones={(zones.data ?? []).filter((z) => z.is_active)} t={{ checkout: t.checkout, apiErrors: t.apiErrors }} />
+          <AddAddress lang={lang} zones={zonesWithAreas(zones.data ?? [])} t={{ checkout: t.checkout, apiErrors: t.apiErrors }} />
         </details>
       </section>
 

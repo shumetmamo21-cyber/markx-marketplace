@@ -583,7 +583,10 @@
     "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with Telegram.",
     "staff_locked": "Too many failed attempts. Try again in a few minutes.",
     "gate_photo_not_available": "There is no gate photo to show.",
-    "zone_required": "Choose your delivery area first."
+    "zone_required": "Choose your delivery area first.",
+    "product_photo_required": "A product is approved only with at least one photo. Add a photo first.",
+    "photo_required": "Add at least one photo of the product to your suggestion.",
+    "image_order_invalid": "The photos changed while you were moving them. Reload the page and try again."
   },
   "seller": {
     "title": "Seller dashboard",
@@ -1090,7 +1093,7 @@
     "noPictures": "This product has no picture yet.",
     "uploadPicture": "Add a catalogue picture",
     "pictureFile": "Photo (JPEG, PNG or WebP)",
-    "picturePosition": "Position (0 is first)",
+    "picturePosition": "Position (0 is first; empty puts it last)",
     "upload": "Upload",
     "removePicture": "Take the picture down",
     "removeReason": "Why (the seller is told if it is theirs)",
@@ -1199,7 +1202,20 @@
     "signInLeadTelegram": "Sign in with Telegram first, then add your password and the six-digit code from your authenticator app.",
     "stepTitle": "Your staff step",
     "stepLead": "You are signed in with Telegram as {phone}. Add your password and the six-digit code from your authenticator app.",
-    "orPhonePassword": "Or with phone, password and code (backup sign-in)"
+    "orPhonePassword": "Or with phone, password and code (backup sign-in)",
+    "photosTitle": "Photos",
+    "photosLead": "A buyer always sees a photo: a product is approved and shown only with at least one. The first photo is the one on cards, in the cart and in orders.",
+    "photosNone": "No photo yet.",
+    "photoFirst": "First photo",
+    "photoNumber": "Photo {number}",
+    "photoMoveUp": "Move up",
+    "photoMoveDown": "Move down",
+    "photoNeeded": "Add at least one photo before approving.",
+    "hiddenNoPhoto": "Approved, but hidden from buyers: it has no ready photo. Add one to show it again.",
+    "missingPhotoTab": "Approved, no photo",
+    "missingPhotoLead": "Approved before photos were required, or its last photo was taken down. Buyers cannot see these until a photo is added.",
+    "photoCount": "Photos: {count}",
+    "zoneNoAreas": "No neighbourhoods yet: buyers do not see this sub-city until one is added."
   },
   "labels": {
     "staffRole": {
@@ -1548,10 +1564,12 @@
     "variant": "Version {number}",
     "modelCode": "Model code (optional)",
     "addVariantLine": "Another version",
-    "publishNow": "Publish at once (otherwise a draft)",
     "create": "Create the product",
     "propose": "Send to MarkX for review",
-    "proposed": "Sent. MarkX checks it before buyers see it; you can add your offer once it is approved."
+    "proposed": "Sent. MarkX checks it before buyers see it; you can add your offer once it is approved.",
+    "photos": "Photos of the product (at least one)",
+    "photosHint": "JPEG, PNG or WebP, from your phone's camera or gallery. The first photo is shown first.",
+    "createLead": "It is saved as a draft. Add its photos on the next page, then approve it."
   },
   "lite": {
     "on": "Lite mode (smaller pictures)",

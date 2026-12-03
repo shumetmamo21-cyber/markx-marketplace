@@ -9,7 +9,7 @@ import { Wordmark } from "./Wordmark";
 
 export function SiteHeader({ lang, t, query, signedIn = false }: { lang: Locale; t: Messages; query?: string; signedIn?: boolean }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:bg-white focus:p-2">
         {t.nav.skip}
       </a>

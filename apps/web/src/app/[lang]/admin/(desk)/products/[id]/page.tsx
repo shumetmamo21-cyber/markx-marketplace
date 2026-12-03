@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { AddVariantForm, AliasForm, ProductTextForm, RemoveAliasButton } from "@/components/admin/StaffActions";
+import { ProductPhotos } from "@/components/admin/ProductPhotos";
+import { AddVariantForm, AliasForm, ApproveProductForm, ProductTextForm, RemoveAliasButton } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 
-// One product for catalogue staff (AD-02): its text in both languages, its
-// versions (a new one from the category's version-defining details), the
+// One product for catalogue staff (AD-02): its photos (D-113: add, order and
+// take down; approved and shown only with one), its text in both languages,
+// its versions (a new one from the category's version-defining details), the
 // other names buyers search for, and links to its pictures and listings.
 export default async function StaffProductPage({ params }: PageProps<"/[lang]/admin/products/[id]">) {
   const { lang, id } = await params;
@@ -22,6 +24,9 @@ export default async function StaffProductPage({ params }: PageProps<"/[lang]/ad
   const category = (await api.GET("/api/v1/catalog/categories/{slug}", { params: { path: { slug: product.category.slug }, query: { lang } } })).data;
   const defining = (category?.attributes ?? []).filter((x) => x.is_variant_defining && x.data_type === "option");
   const text = { admin: a, apiErrors: t.apiErrors };
+  const pictures = (await api.GET("/api/v1/admin/catalog/products/{product_id}/images", { params: { path: { product_id: id } } })).data ?? [];
+  const editable = product.status !== "archived" && product.status !== "merged";
+  const approvable = product.status === "draft" || product.status === "pending_review";
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-1">
@@ -31,9 +36,23 @@ export default async function StaffProductPage({ params }: PageProps<"/[lang]/ad
         <p className="flex flex-wrap gap-4 text-sm">
           <Link href={`/${lang}/admin/pictures?product=${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.navPictures}</Link>
           <Link href={`/${lang}/admin/listings?product=${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.navListings}</Link>
-          {product.status === "approved" ? <Link href={`/${lang}/p/${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.productPage}</Link> : null}
+          {product.shown_to_buyers ? <Link href={`/${lang}/p/${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.productPage}</Link> : null}
         </p>
+        {product.status === "approved" && !product.shown_to_buyers ? <p role="alert" className="rounded-card border border-clay p-3 font-semibold text-clay">{a.hiddenNoPhoto}</p> : null}
       </header>
+
+      <section aria-labelledby="photos" className="space-y-2 rounded-card border border-line bg-white p-4">
+        <h2 id="photos" className="font-bold">{a.photosTitle}</h2>
+        <ProductPhotos productId={product.id} pictures={pictures} mayEdit={editable} t={{ admin: a, apiErrors: t.apiErrors, labels: t.labels }} />
+      </section>
+
+      {approvable ? (
+        <section aria-labelledby="approve" className="space-y-2 rounded-card border border-highland bg-white p-4">
+          <h2 id="approve" className="font-bold">{a.approveProduct}</h2>
+          {pictures.some((picture) => picture.kind === "catalogue" && (picture.status === "ready" || picture.status === "processing")) ? null : <p className="text-sm font-semibold">{a.photoNeeded}</p>}
+          <ApproveProductForm productId={product.id} t={text} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="text" className="space-y-2 rounded-card border border-line bg-white p-4">
         <h2 id="text" className="font-bold">{a.productTextTitle}</h2>

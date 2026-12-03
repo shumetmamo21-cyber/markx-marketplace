@@ -5,7 +5,7 @@ import { noticePoints, type OrderNotice as Notice } from "@/lib/order-notice";
 // step; this only lays them out.
 export function OrderNotice({ notice, id }: { notice: Notice; id: string }) {
   return (
-    <section aria-labelledby={id} data-order-notice={notice.version} className="space-y-2 rounded-card border border-line bg-paper p-3">
+    <section aria-labelledby={id} data-order-notice={notice.version} className="space-y-2 rounded-card border border-line bg-mint p-3">
       <h3 id={id} className="font-bold">{notice.title}</h3>
       <ul className="list-disc space-y-1 ps-5 text-sm">
         {noticePoints(notice).map((point) => (

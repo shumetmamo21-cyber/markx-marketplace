@@ -18,7 +18,7 @@ type T = Pick<Messages, "account" | "apiErrors">;
 type Zone = components["schemas"]["ZoneOut"];
 
 const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const button = "min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60";
+const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
 
 function AccountForm({ t, onSubmit, children, label, done, quiet = false }: { t: T; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; label: string; done?: string; quiet?: boolean }) {
   const router = useRouter();
@@ -41,8 +41,8 @@ function AccountForm({ t, onSubmit, children, label, done, quiet = false }: { t:
       }}
     >
       {children}
-      <button type="submit" disabled={busy} className={quiet ? "min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60" : button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className={quiet ? "min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60" : button}>{label}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

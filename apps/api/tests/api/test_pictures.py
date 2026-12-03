@@ -47,9 +47,29 @@ def _render() -> None:
 
 
 def _images(bazaar: Bazaar) -> dict[str, Any]:
+    """The public pictures, without the photo the product was approved with.
+
+    D-113: a product is approved only with a photo, so every product a buyer
+    sees already has one (`make_product` gives it). These tests look at the
+    pictures they add themselves, so that first photo is set aside here."""
     response = ApiClient().get(f"/catalog/products/{bazaar.product['slug']}/images")
     assert response.status_code == 200, response.text
-    return dict(response.json())
+    pictures = dict(response.json())
+    pictures["catalogue"] = [p for p in pictures["catalogue"] if p["id"] != _first_photo(bazaar)]
+    return pictures
+
+
+def _first_photo(bazaar: Bazaar) -> str:
+    """The id of the photo the product was approved with (D-113)."""
+    staff_view = bazaar.staff.get(f"/admin/catalog/products/{bazaar.product['id']}/images")
+    assert staff_view.status_code == 200, staff_view.text
+    return str(min(staff_view.json(), key=lambda image: image["id"])["id"])
+
+
+def _added_detail(bazaar: Bazaar) -> list[dict[str, Any]]:
+    """The staff view of the pictures a test added (D-113: not the first)."""
+    detail = bazaar.staff.get(f"/admin/catalog/products/{bazaar.product['id']}/images").json()
+    return [image for image in detail if image["id"] != _first_photo(bazaar)]
 
 
 def _fetch(url: str) -> Any:
@@ -90,7 +110,7 @@ def test_a_catalogue_picture_is_cleaned_rendered_and_shown(bazaar: Bazaar, db: D
         picture = assert_bare(served.content)
         assert ExifTags.IFD.GPSInfo not in picture.getexif()
 
-    detail = bazaar.staff.get(f"/admin/catalog/products/{product_id}/images").json()
+    detail = _added_detail(bazaar)
     assert [(i["status"], i["thumb_bytes"] > 0, i["main_bytes"] > 0) for i in detail] == [
         ("ready", True, True)
     ]
@@ -164,7 +184,8 @@ def test_who_may_add_and_remove_catalogue_pictures(bazaar: Bazaar, db: DbSession
 
 
 def test_the_catalogue_picture_limit_holds(bazaar: Bazaar, db: DbSession) -> None:
-    settings_store.set_setting(db, "images.max_catalogue_per_product", 2)
+    # Three: the photo the product was approved with (D-113) and two more.
+    settings_store.set_setting(db, "images.max_catalogue_per_product", 3)
     db.commit()
     path = f"/admin/catalog/products/{bazaar.product['id']}/images"
     first = _upload(bazaar.staff, path, phone_jpeg())
@@ -181,24 +202,39 @@ def test_the_catalogue_picture_limit_holds(bazaar: Bazaar, db: DbSession) -> Non
 
 def test_the_product_card_shows_the_first_ready_catalogue_picture(bazaar: Bazaar) -> None:
     """D.9: the card everywhere carries a photo (D-074): the first catalogue
-    picture that is ready, never a shop's own photo."""
+    picture that is ready, never a shop's own photo. D-113: with no
+    catalogue picture left, there is no card at all."""
+
+    def results() -> list[dict[str, Any]]:
+        found = ApiClient().get("/search", params={"q": ""}).json()["results"]
+        return [r for r in found if r["product_id"] == bazaar.product["id"]]
 
     def card() -> dict[str, Any]:
-        results = ApiClient().get("/search", params={"q": ""}).json()["results"]
-        return dict(next(r for r in results if r["product_id"] == bazaar.product["id"]))
+        (found,) = results()
+        return dict(found)
 
     _render()
-    assert card()["thumb_url"] is None
+    # The photo the product was approved with (D-113), and nothing else yet.
+    (approved_with,) = (
+        ApiClient().get(f"/catalog/products/{bazaar.product['slug']}/images").json()["catalogue"]
+    )
+    assert card()["thumb_url"] == approved_with["thumb_url"]
     path = f"/admin/catalog/products/{bazaar.product['id']}/images"
     for _ in range(2):
         assert _upload(bazaar.staff, path, phone_jpeg()).status_code == 202
-    assert card()["thumb_url"] is None  # not before the worker has rendered it
+    assert card()["thumb_url"] == approved_with["thumb_url"]  # still the first one
     _render()
     first, second = _images(bazaar)["catalogue"]
+    assert card()["thumb_url"] == approved_with["thumb_url"]
+    assert _fetch(approved_with["thumb_url"]).status_code == 200
+
+    # Taken down: the next picture takes its place, each time.
+    removed = bazaar.staff.post(
+        f"/admin/catalog/images/{approved_with['id']}/remove", json={"reason": "Blurry"}
+    )
+    assert removed.status_code == 200
     assert card()["thumb_url"] == first["thumb_url"]
     assert _fetch(first["thumb_url"]).status_code == 200
-
-    # Taken down: the next picture takes its place.
     removed = bazaar.staff.post(
         f"/admin/catalog/images/{first['id']}/remove", json={"reason": "Blurry"}
     )
@@ -211,7 +247,9 @@ def test_the_product_card_shows_the_first_ready_catalogue_picture(bazaar: Bazaar
     _render()
     assert len(_images(bazaar)["real_photos"]) == 1
     bazaar.staff.post(f"/admin/catalog/images/{second['id']}/remove", json={"reason": "Blurry"})
-    assert card()["thumb_url"] is None
+    # No catalogue picture left: the product leaves search rather than show
+    # a card without a photo (D-113).
+    assert results() == []
 
 
 def test_a_seller_adds_real_photos_only_for_what_it_sells(bazaar: Bazaar, db: DbSession) -> None:
@@ -269,7 +307,7 @@ def test_a_source_that_cannot_be_rendered_is_marked_failed(bazaar: Bazaar, db: D
     # Damaged in storage: still a JPEG's first bytes, but no picture after them.
     get_private_storage().put(row.source_key, b"\xff\xd8\xff damaged in storage", "image/jpeg")
     _render()
-    (detail,) = bazaar.staff.get(f"/admin/catalog/products/{bazaar.product['id']}/images").json()
+    (detail,) = _added_detail(bazaar)
     assert detail["status"] == "failed"
     assert detail["failure_reason"]
     assert _images(bazaar)["catalogue"] == []

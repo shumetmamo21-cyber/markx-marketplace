@@ -77,7 +77,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
               {review.status === "held" ? <p className="text-sm text-slate">{r.heldNote}</p> : null}
               {review.status === "hidden" ? <p className="text-sm font-semibold text-clay">{fill(r.hiddenNote, { reason: review.moderation_reason ?? "" })}</p> : null}
               {review.seller_reply ? (
-                <div className="rounded-card border-l-4 border-ink bg-paper p-3 text-sm">
+                <div className="rounded-card border-l-4 border-highland bg-mint p-3 text-sm">
                   <p className="font-semibold">{r.reply}</p>
                   <p className="whitespace-pre-line break-words">{review.seller_reply}</p>
                 </div>

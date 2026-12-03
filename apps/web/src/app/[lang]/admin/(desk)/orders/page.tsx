@@ -42,7 +42,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
           <span className="block text-sm font-semibold">{a.findCode}</span>
           <input name="code" defaultValue={code} placeholder="MX-…" className="min-h-12 w-full rounded-card border border-line bg-white px-3 uppercase" />
         </label>
-        <button type="submit" className="min-h-12 rounded-card bg-adey px-5 font-bold">{a.find}</button>
+        <button type="submit" className="min-h-12 rounded-card bg-highland text-white px-5 font-bold">{a.find}</button>
       </form>
       {code && !order ? <p role="alert" className="text-clay">{a.notFound}</p> : null}
       {order ? (

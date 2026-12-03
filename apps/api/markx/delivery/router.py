@@ -46,10 +46,12 @@ def _zone_out(view: selectors.ZoneView) -> ZoneOut:
 @router.get("/zones", response_model=list[ZoneOut])
 def list_public_zones(db: Db, response: Response) -> list[ZoneOut]:
     """Active zones with their neighbourhoods and fees, for the address picker.
-    Fees are shown before checkout (blueprint D.13)."""
+    Fees are shown before checkout (blueprint D.13). A sub-city with no active
+    neighbourhood is left out: no address can be in it, and an area list never
+    shows it as an empty heading (D-113)."""
     # Public reference data: safe for the edge to cache briefly (blueprint F.1).
     response.headers["Cache-Control"] = "public, max-age=60"
-    return [_zone_out(v) for v in selectors.list_zones(db, active_only=True)]
+    return [_zone_out(v) for v in selectors.list_zones(db, active_only=True) if v.areas]
 
 
 @admin_router.get("/zones", response_model=list[ZoneOut])

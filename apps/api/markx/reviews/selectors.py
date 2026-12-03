@@ -16,7 +16,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
-from markx.catalog.models import Product, ProductStatus
+from markx.catalog import visibility
+from markx.catalog.models import Product
 from markx.catalog.selectors import resolve_merged
 from markx.core import settings_store
 from markx.core.errors import NotFound
@@ -91,7 +92,7 @@ def product_reviews(
     if product is None:
         raise not_found
     survivor = resolve_merged(db, product)
-    if survivor.status != ProductStatus.APPROVED:
+    if not visibility.is_shown(db, survivor):  # approved, with a ready photo (D-113)
         raise not_found
     family = select(Product.id).where(Product.id == survivor.id).cte("family", recursive=True)
     family = family.union_all(select(Product.id).where(Product.merged_into_id == family.c.id))

@@ -9,6 +9,8 @@ import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getGuestCheckoutTerms, getMe } from "@/lib/session";
+import { zonesWithAreas } from "@/lib/zones";
+import { isLite } from "@/lib/lite-server";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -18,7 +20,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   if (await getMe()) redirect(`/${lang}/checkout`);
-  const t = await getMessages(lang);
+  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
   const terms = await getGuestCheckoutTerms();
   const signIn = `/${lang}/sign-in?next=/${lang}/checkout`;
   if (!terms.enabled) {
@@ -26,7 +28,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <div className="mx-auto max-w-2xl space-y-5">
         <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>
         <p role="alert" className="font-semibold">{t.guest.unavailable}</p>
-        <Link href={signIn} className="inline-flex min-h-12 items-center rounded-card bg-adey px-5 font-bold">{t.auth.title}</Link>
+        <Link href={signIn} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.auth.title}</Link>
       </div>
     );
   }
@@ -43,8 +45,9 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <GuestCheckout
         lang={lang}
         t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors }}
-        zones={(zones ?? []).filter((z) => z.is_active)}
+        zones={zonesWithAreas(zones ?? [])}
         terms={terms}
+        lite={lite}
         // The public Turnstile site key, read when the page is served (D-085);
         // none while the check is switched off (D-111).
         siteKey={turnstileSiteKey()}

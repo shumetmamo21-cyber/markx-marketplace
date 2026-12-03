@@ -19,7 +19,7 @@ type Schemas = components["schemas"];
 
 const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
 const area = "w-full rounded-card border border-line bg-white p-3";
-const button = "min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60";
+const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const optional = (form: FormData, name: string) => text(form, name) || null;
@@ -57,7 +57,7 @@ function SellerForm({ t, onSubmit, children, label, done, reset = false }: {
     >
       {children}
       <button type="submit" disabled={busy} className={button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );
@@ -150,7 +150,7 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
           {(Object.keys(types) as (keyof typeof types)[]).map((type) => <option key={type} value={type}>{types[type]}</option>)}
         </select>
       </Field>
-      <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-ink file:bg-white file:px-4 file:font-semibold" /></Field>
+      <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold" /></Field>
       <Field label={s.docExpires}><input name="expires_on" type="date" className={field} /></Field>
     </SellerForm>
   );
@@ -176,7 +176,7 @@ export function OpenDocumentButton({ sellerId, documentId, t }: { sellerId: stri
       <button
         type="button"
         disabled={busy}
-        className="min-h-12 rounded-card border border-ink px-4 text-sm font-semibold disabled:opacity-60"
+        className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold disabled:opacity-60"
         onClick={open}
       >
         {t.seller.docOpen}
@@ -270,7 +270,7 @@ function LocationFields({ latitude, longitude, t }: { latitude: number | null; l
       </div>
       <button
         type="button"
-        className="min-h-12 rounded-card border border-ink px-4 text-sm font-semibold"
+        className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold"
         onClick={() => {
           setFailed(false);
           if (!("geolocation" in navigator)) return setFailed(true);

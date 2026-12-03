@@ -156,7 +156,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Products */
+        /**
+         * List Products
+         * @description `missing_photo=true`: the approved products buyers cannot see because
+         *     no photo is ready yet (D-113).
+         */
         get: operations["list_products_api_v1_admin_catalog_products_get"];
         put?: never;
         /** Create Product */
@@ -268,9 +272,32 @@ export interface paths {
         /**
          * Add Catalogue Image
          * @description Accepted for processing: the picture is `processing` until the worker
-         *     has rendered it, then `ready`.
+         *     has rendered it, then `ready`. Without a position it goes after the
+         *     product's other pictures (D-113).
          */
         post: operations["add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/products/{product_id}/images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder Catalogue Images
+         * @description Put a product's catalogue pictures in a new order (D-113). The first
+         *     is the one a buyer sees on the product card. Every catalogue picture not
+         *     removed is named once.
+         */
+        put: operations["reorder_catalogue_images_api_v1_admin_catalog_products__product_id__images_order_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1748,7 +1775,9 @@ export interface paths {
         /**
          * List Public Zones
          * @description Active zones with their neighbourhoods and fees, for the address picker.
-         *     Fees are shown before checkout (blueprint D.13).
+         *     Fees are shown before checkout (blueprint D.13). A sub-city with no active
+         *     neighbourhood is left out: no address can be in it, and an area list never
+         *     shows it as an empty heading (D-113).
          */
         get: operations["list_public_zones_api_v1_delivery_zones_get"];
         put?: never;
@@ -3099,8 +3128,11 @@ export interface paths {
         put?: never;
         /**
          * Propose Product
-         * @description A seller proposes a product missing from the catalogue. It is shown to
-         *     nobody until catalogue staff approve it or merge it into an existing one.
+         * @description A seller proposes a product missing from the catalogue, with at least
+         *     one photo of it (D-113): `product` holds the same fields as a staff
+         *     member's new product, as JSON; `photos` one file each. It is shown to
+         *     nobody until catalogue staff approve it or merge it into an existing one,
+         *     and the photos become its catalogue pictures.
          */
         post: operations["propose_product_api_v1_seller__seller_id__product_proposals_post"];
         delete?: never;
@@ -3669,11 +3701,8 @@ export interface components {
         Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post: {
             /** File */
             file: string;
-            /**
-             * Position
-             * @default 0
-             */
-            position: number;
+            /** Position */
+            position?: number | null;
         };
         /** Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post */
         Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post: {
@@ -3689,6 +3718,13 @@ export interface components {
         Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+        };
+        /** Body_propose_product_api_v1_seller__seller_id__product_proposals_post */
+        Body_propose_product_api_v1_seller__seller_id__product_proposals_post: {
+            /** Photos */
+            photos?: string[] | null;
+            /** Product */
+            product: string;
         };
         /** Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post */
         Body_set_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_post: {
@@ -3910,6 +3946,8 @@ export interface components {
             product_slug: string;
             /** Quantity */
             quantity: number;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -4456,6 +4494,15 @@ export interface components {
             variant_label: string;
         };
         /**
+         * ImageOrderIn
+         * @description A product's catalogue pictures in their new order, first to last
+         *     (D-113): every picture not removed, each once.
+         */
+        ImageOrderIn: {
+            /** Image Ids */
+            image_ids: string[];
+        };
+        /**
          * ImageOut
          * @description A picture with its pipeline state, for staff and for the seller who
          *     uploaded it. `thumb_url` and `main_url` are set once it is `ready`.
@@ -4947,6 +4994,8 @@ export interface components {
             offer_id: string;
             /** Quantity */
             quantity: number;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Title */
             title: string;
             /** Unit Price Santim */
@@ -5232,6 +5281,8 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -6624,12 +6675,16 @@ export interface components {
             name_am: string;
             /** Name En */
             name_en: string;
+            /** Photo Count */
+            photo_count: number;
             /** Proposed By Seller Id */
             proposed_by_seller_id: string | null;
             /** Redirected From */
             redirected_from: string | null;
             /** Review Note */
             review_note: string | null;
+            /** Shown To Buyers */
+            shown_to_buyers: boolean;
             /** Slug */
             slug: string;
             /** Specs */
@@ -6653,8 +6708,12 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Photo Count */
+            photo_count: number;
             /** Proposed By Seller Id */
             proposed_by_seller_id: string | null;
+            /** Shown To Buyers */
+            shown_to_buyers: boolean;
             /** Slug */
             slug: string;
             /** Status */
@@ -7438,6 +7497,7 @@ export interface operations {
                 status?: ("draft" | "pending_review" | "approved" | "merged" | "archived") | null;
                 limit?: number;
                 lang?: "am" | "en";
+                missing_photo?: boolean;
             };
             header?: never;
             path?: never;
@@ -7717,6 +7777,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_catalogue_images_api_v1_admin_catalog_products__product_id__images_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOut"][];
                 };
             };
             /** @description Validation Error */
@@ -13118,7 +13213,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProductIn"];
+                "multipart/form-data": components["schemas"]["Body_propose_product_api_v1_seller__seller_id__product_proposals_post"];
             };
         };
         responses: {

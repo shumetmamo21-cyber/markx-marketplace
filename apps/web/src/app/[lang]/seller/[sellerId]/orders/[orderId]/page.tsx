@@ -11,6 +11,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { ProductThumb } from "@/components/ProductThumb";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -54,8 +55,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         <h2 className="font-bold">{t.orders.items}</h2>
         <ul className="space-y-1 text-sm">
           {order.items.map((item) => (
-            <li key={item.id} className="flex justify-between gap-3">
-              <span>{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
+            <li key={item.id} className="flex items-center justify-between gap-3">
+              <ProductThumb url={item.thumb_url} size={48} />
+              <span className="min-w-0 flex-1">{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
               <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
             </li>
           ))}

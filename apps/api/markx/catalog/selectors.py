@@ -6,10 +6,10 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from markx.catalog import service
+from markx.catalog import service, visibility
 from markx.catalog.models import (
     Attribute,
     AttributeOption,
@@ -19,8 +19,11 @@ from markx.catalog.models import (
     Brand,
     Category,
     CategoryTranslation,
+    ImageKind,
+    ImageStatus,
     Product,
     ProductAlias,
+    ProductImage,
     ProductStatus,
     ProductTranslation,
     ProductVariant,
@@ -273,6 +276,9 @@ def product_out(
         "redirected_from": None,
     }
     if for_staff:
+        ready = _ready_photo_counts(db, [product.id]).get(product.id, 0)
+        out["photo_count"] = ready
+        out["shown_to_buyers"] = product.status == ProductStatus.APPROVED and ready > 0
         out["description_am"] = descriptions.get("am", "")
         out["description_en"] = descriptions.get("en", "")
         out["review_note"] = product.review_note
@@ -300,14 +306,15 @@ def variant_labels(db: Session, products: Iterable[Product], language: str) -> d
 
 
 def public_product(db: Session, slug: str, language: str) -> dict[str, Any]:
-    """An approved product by its link name. A merged product forwards to its
-    survivor. Drafts, proposals and archived products are not found."""
+    """An approved product with a ready photo (D-113) by its link name. A
+    merged product forwards to its survivor. Drafts, proposals, archived
+    products and products without a photo are not found."""
     not_found = NotFound("product_not_found", "That product was not found.")
     product = db.scalar(select(Product).where(Product.slug == slug))
     if product is None:
         raise not_found
     survivor = resolve_merged(db, product)
-    if survivor.status != ProductStatus.APPROVED:
+    if not visibility.is_shown(db, survivor):
         raise not_found
     out = product_out(db, survivor, language)
     if survivor.id != product.id:
@@ -316,20 +323,32 @@ def public_product(db: Session, slug: str, language: str) -> dict[str, Any]:
 
 
 def staff_products(
-    db: Session, language: str, *, status: str | None, limit: int
+    db: Session,
+    language: str,
+    *,
+    status: str | None,
+    limit: int,
+    missing_photo: bool = False,
 ) -> list[dict[str, Any]]:
+    """The staff product list. `missing_photo` lists the products that are
+    approved but hidden from buyers because no photo is ready (D-113)."""
     query = select(Product).order_by(Product.created_at.desc(), Product.id.desc()).limit(limit)
     if status is not None:
         query = query.where(Product.status == status)
+    if missing_photo:
+        query = query.where(
+            Product.status == ProductStatus.APPROVED.value, ~visibility.has_ready_photo(Product.id)
+        )
     products = list(db.scalars(query))
     names: dict[uuid.UUID, dict[str, str]] = {}
+    photos: dict[uuid.UUID, int] = {}
     if products:
+        ids = [p.id for p in products]
         for t in db.scalars(
-            select(ProductTranslation).where(
-                ProductTranslation.product_id.in_([p.id for p in products])
-            )
+            select(ProductTranslation).where(ProductTranslation.product_id.in_(ids))
         ):
             names.setdefault(t.product_id, {})[t.language] = t.name
+        photos = _ready_photo_counts(db, ids)
     return [
         {
             "id": p.id,
@@ -338,6 +357,22 @@ def staff_products(
             "name": _pick(names.get(p.id, {}), language),
             "proposed_by_seller_id": p.proposed_by_seller_id,
             "created_at": p.created_at,
+            "photo_count": photos.get(p.id, 0),
+            "shown_to_buyers": p.status == ProductStatus.APPROVED and photos.get(p.id, 0) > 0,
         }
         for p in products
     ]
+
+
+def _ready_photo_counts(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Ready catalogue pictures per product: what a buyer would see (D-113)."""
+    rows = db.execute(
+        select(ProductImage.product_id, func.count())
+        .where(
+            ProductImage.product_id.in_(product_ids),
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+            ProductImage.status == ImageStatus.READY.value,
+        )
+        .group_by(ProductImage.product_id)
+    )
+    return {product_id: int(count) for product_id, count in rows}

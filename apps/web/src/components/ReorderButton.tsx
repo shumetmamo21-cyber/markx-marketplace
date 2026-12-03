@@ -67,14 +67,14 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
           </ul>
         ) : null}
         {result.added.length ? (
-          <Link href={cart} className="inline-flex min-h-12 items-center rounded-card bg-adey px-4 font-bold">{t.reorderGoToCart}</Link>
+          <Link href={cart} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-4 font-bold">{t.reorderGoToCart}</Link>
         ) : null}
       </div>
     );
   }
   return (
     <div className="space-y-1">
-      <button type="button" onClick={reorder} disabled={busy} className="min-h-12 w-full rounded-card bg-adey px-4 font-bold disabled:opacity-60 sm:w-auto">
+      <button type="button" onClick={reorder} disabled={busy} className="min-h-12 w-full rounded-card bg-highland text-white px-4 font-bold disabled:opacity-60 sm:w-auto">
         {busy ? t.reordering : t.reorder}
       </button>
       <p className="text-sm text-slate">{t.reorderLead}</p>

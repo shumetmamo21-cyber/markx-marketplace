@@ -47,7 +47,7 @@ export default async function CategoryPage({ params }: PageProps<"/[lang]/c/[slu
         <ul className="flex flex-wrap gap-2">
           {category.children.map((child) => (
             <li key={child.id}>
-              <Link href={`/${lang}/c/${child.slug}`} className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-4 font-semibold hover:border-ink">{child.name}</Link>
+              <Link href={`/${lang}/c/${child.slug}`} className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-4 font-semibold hover:border-highland">{child.name}</Link>
             </li>
           ))}
         </ul>

@@ -26,6 +26,7 @@ from tests.factories import (
     checkout,
     make_buyer,
     phone_body,
+    propose_product,
     staff_client,
     start_application,
     submit_application,
@@ -428,7 +429,7 @@ def _proposal(market: Market, n: int) -> str:
     body = phone_body(
         market.catalog, name_en=f"Tecno Spark {n}", name_am=f"ቴክኖ ስፓርክ {n}", model=f"KJ{n}"
     )
-    proposed = market.a.post(f"/seller/{market.a_id}/product-proposals", json=body)
+    proposed = propose_product(market.a, market.a_id, body)  # with a photo (D-113)
     assert proposed.status_code == 201, proposed.text
     return str(proposed.json()["id"])
 

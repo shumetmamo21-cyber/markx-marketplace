@@ -12,6 +12,7 @@ import { noticeReady } from "@/lib/order-notice";
 import { OrderNotice } from "./OrderNotice";
 import { ProblemNotice } from "./Resilience";
 import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
+import { CheckoutItems } from "./Checkout";
 
 type Schemas = components["schemas"];
 type Zone = Schemas["ZoneOut"];
@@ -34,12 +35,13 @@ function newKey(): string {
 // and answers with the order's code and its secure tracking link, which is
 // all a guest gets. Nothing is saved in the browser but the cart MarkX
 // already keeps; the link is shown once, to keep.
-export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
+export function GuestCheckout({ lang, t, zones, terms, siteKey, lite = false }: {
   lang: Locale;
   t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors">;
   zones: Zone[];
   terms: Terms;
   siteKey?: string;
+  lite?: boolean;
 }) {
   const g = t.guest;
   const c = t.checkout;
@@ -166,15 +168,15 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
   if (placed) {
     const link = placed.href && typeof window !== "undefined" ? new URL(placed.href, window.location.origin).toString() : placed.href;
     return (
-      <section className="space-y-4 rounded-card border border-ink bg-white p-4" aria-labelledby="guest-placed">
+      <section className="space-y-4 rounded-card border border-highland bg-white p-4" aria-labelledby="guest-placed">
         <h2 id="guest-placed" className="text-lg font-bold">{fill(g.placed, { code: placed.code })}</h2>
-        <p role="status" className="font-semibold">{g.saveLink}</p>
-        <p className="break-all rounded-card border border-line bg-paper p-3 text-sm" data-guest-link="">{link}</p>
+        <p role="status" className="font-semibold text-highland">{g.saveLink}</p>
+        <p className="break-all rounded-card border border-line bg-mint p-3 text-sm" data-guest-link="">{link}</p>
         <div className="flex flex-wrap gap-3">
-          <a href={placed.href} className="inline-flex min-h-12 items-center rounded-card bg-adey px-5 font-bold">{g.openOrder}</a>
+          <a href={placed.href} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{g.openOrder}</a>
           <button
             type="button"
-            className="min-h-12 rounded-card border border-ink px-4 font-semibold"
+            className="min-h-12 rounded-card border border-highland px-4 font-semibold"
             onClick={() => {
               void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
             }}
@@ -182,7 +184,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
             {g.copyLink}
           </button>
         </div>
-        {copied ? <p role="status" className="text-sm font-semibold">{g.copied}</p> : null}
+        {copied ? <p role="status" className="text-sm font-semibold text-highland">{g.copied}</p> : null}
         <p className="text-sm text-slate">{c.next}</p>
       </section>
     );
@@ -239,6 +241,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
             return (
               <fieldset key={group.store_slug} className="space-y-2">
                 <legend className="font-semibold">{group.store_name}</legend>
+                <CheckoutItems items={group.items} lite={lite} />
                 {options.length ? null : <p className="text-sm text-clay">{g.noDoorDelivery}</p>}
                 {options.map((option) => (
                   <label key={option.method} className="flex min-h-12 items-center gap-3 rounded-card border border-line px-3">
@@ -279,7 +282,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
           <p className="text-sm text-slate">{c.payNote}</p>
           <p className="text-sm text-slate">{fill(g.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
           {!quote ? (
-            <button type="button" disabled={busy} onClick={review} className="min-h-12 w-full rounded-card bg-ink font-bold text-paper disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={review} className="min-h-12 w-full rounded-card bg-highland font-bold text-white disabled:opacity-60">
               {busy ? c.reviewing : c.review}
             </button>
           ) : null}
@@ -293,7 +296,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
       ) : null}
 
       {quote ? (
-        <section className="space-y-3 rounded-card border border-ink bg-white p-4" aria-labelledby="guest-step4">
+        <section className="space-y-3 rounded-card border border-highland bg-white p-4" aria-labelledby="guest-step4">
           <h2 id="guest-step4" className="font-bold">{g.step4}</h2>
           {quote.groups.map((group) => (
             <div key={group.store_slug} className="space-y-1 border-b border-line pb-3">
@@ -318,7 +321,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey }: {
               }}
             />
           ) : null}
-          <button type="button" disabled={busy || !noticeReady(quote.notice)} onClick={place} className="min-h-12 w-full rounded-card bg-adey text-lg font-bold disabled:opacity-60">
+          <button type="button" disabled={busy || !noticeReady(quote.notice)} onClick={place} className="min-h-12 w-full rounded-card bg-highland text-white text-lg font-bold disabled:opacity-60">
             {busy ? c.placing : c.place}
           </button>
         </section>

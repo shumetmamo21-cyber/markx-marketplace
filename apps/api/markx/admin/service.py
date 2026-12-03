@@ -25,7 +25,8 @@ from markx.accounts.models import SessionKind, StaffMember, StaffRole, User
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor, record_by
-from markx.catalog.models import Product, ProductStatus, ProductVariant
+from markx.catalog import visibility
+from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
@@ -392,7 +393,7 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
             Seller.verification_level >= min_level,
-            Product.status == ProductStatus.APPROVED,
+            visibility.shown_to_buyers(),  # D-113: what a buyer can see
         )
         .subquery()
     )

@@ -62,7 +62,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
               <span className="block text-sm font-semibold">{s.addOfferFind}</span>
               <input name="q" defaultValue={query} required maxLength={100} className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
             </label>
-            <button type="submit" className="min-h-12 shrink-0 rounded-card bg-adey px-5 font-bold">{s.addOfferSearch}</button>
+            <button type="submit" className="min-h-12 shrink-0 rounded-card bg-highland text-white px-5 font-bold">{s.addOfferSearch}</button>
           </form>
           {can("propose_products") ? (
             <p><Link href={`/${lang}/seller/${sellerId}/offers/propose`} className="inline-flex min-h-12 items-center font-semibold underline">{s.proposeLink}</Link></p>
@@ -76,7 +76,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
                       <span className="block font-semibold">{card.name}</span>
                       <span className="block text-sm text-slate">{[card.brand, card.category_path].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <Link href={`${base}?product=${card.slug}`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">{s.addOfferPick}</Link>
+                    <Link href={`${base}?product=${card.slug}`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{s.addOfferPick}</Link>
                   </li>
                 ))}
               </ul>

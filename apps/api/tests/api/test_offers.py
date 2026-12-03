@@ -24,6 +24,8 @@ from tests.factories import (
     make_zone,
     offer_body,
     phone_body,
+    propose_product,
+    render_product_pictures,
     staff_client,
 )
 
@@ -470,7 +472,7 @@ def test_a_suspended_or_unapproved_seller_cannot_change_listings(market: Market)
         market.a.patch(f"{base}/{offer['id']}", json={"price_santim": 1}),
         market.a.put(f"{base}/{offer['id']}/stock", json={"on_hand": 50}),
         market.a.post(f"{base}/check-in", json={}),
-        market.a.post(f"/seller/{market.a_id}/product-proposals", json=phone_body(market.catalog)),
+        propose_product(market.a, market.a_id, phone_body(market.catalog)),
     ):
         assert response.status_code == 409, response.text
         assert error_code(response) == "seller_not_active"
@@ -523,7 +525,7 @@ def test_a_seller_proposes_a_product_and_staff_approve_it(market: Market) -> Non
         market.catalog, name_en="Tecno Spark 20", name_am="ቴክኖ ስፓርክ 20", model="KJ5",
         slug="chosen-by-seller", status="approved",
     )  # fmt: skip
-    response = market.a.post(f"/seller/{market.a_id}/product-proposals", json=body)
+    response = propose_product(market.a, market.a_id, body)
     assert response.status_code == 201, response.text
     proposal = response.json()
     # Whatever the seller sent, it is a proposal, not an approved product.
@@ -541,14 +543,16 @@ def test_a_seller_proposes_a_product_and_staff_approve_it(market: Market) -> Non
 
     assert market.staff.post(f"/admin/catalog/products/{proposal['id']}/approve").status_code == 200
     make_offer(market.a, market.a_id, variant_id)
+    # D-113: shown once the seller's photo is ready, not before.
+    assert ApiClient().get("/catalog/products/tecno-spark-20/offers").status_code == 404
+    render_product_pictures(proposal["id"])
     assert ApiClient().get("/catalog/products/tecno-spark-20/offers").json()["offer_count"] == 1
 
 
 def test_a_restricted_item_cannot_be_proposed(market: Market) -> None:
     market.staff.post("/admin/catalog/restricted-terms", json={"term": "pistol"})
-    response = market.a.post(
-        f"/seller/{market.a_id}/product-proposals",
-        json=phone_body(market.catalog, name_en="Toy pistol phone"),
+    response = propose_product(
+        market.a, market.a_id, phone_body(market.catalog, name_en="Toy pistol phone")
     )
     assert response.status_code == 422
     assert error_code(response) == "restricted_goods"

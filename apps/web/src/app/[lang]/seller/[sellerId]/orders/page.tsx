@@ -51,7 +51,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
             key={key}
             href={`/${lang}/seller/${sellerId}/orders?tab=${key}`}
             aria-current={key === tab ? "page" : undefined}
-            className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 font-semibold ${key === tab ? "border-ink bg-ink text-paper" : "border-line bg-white"}`}
+            className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 font-semibold ${key === tab ? "border-highland bg-highland text-white" : "border-line bg-white"}`}
           >
             {s[`tab_${key}` as "tab_placed"]}
           </Link>
@@ -62,7 +62,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
       <ul className="space-y-3">
         {orders.map((order) => (
           <li key={order.id}>
-            <Link href={`/${lang}/seller/${sellerId}/orders/${order.id}`} className="block space-y-1 rounded-card border border-line bg-white p-4 hover:border-ink">
+            <Link href={`/${lang}/seller/${sellerId}/orders/${order.id}`} className="block space-y-1 rounded-card border border-line bg-white p-4 hover:border-highland">
               <p className="flex flex-wrap justify-between gap-2">
                 <span className="font-bold">{fill(t.orders.code, { code: order.order_code })}</span>
                 <span className="font-semibold">{statusLabel(t, order.status)}</span>

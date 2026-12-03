@@ -48,9 +48,9 @@ export function PhotoUpload({ path, label, send, sent, t }: Props) {
       }}
     >
       <label htmlFor={`${id}-file`} className="block text-sm font-semibold">{label}</label>
-      <input id={`${id}-file`} name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-ink file:bg-white file:px-4 file:font-semibold" />
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-ink px-4 font-bold text-paper disabled:opacity-60">{send}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <input id={`${id}-file`} name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold" />
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-4 font-bold text-white disabled:opacity-60">{send}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

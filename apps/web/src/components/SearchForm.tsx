@@ -10,7 +10,7 @@ export function SearchForm({ lang, t, query = "" }: { lang: Locale; t: Messages;
       <SearchBox lang={lang} query={query} labels={{ label: t.search.label, placeholder: t.search.placeholder, suggestions: t.search.suggestions }} />
       <button
         type="submit"
-        className="min-h-12 shrink-0 rounded-card bg-adey px-4 font-bold text-ink hover:brightness-95"
+        className="min-h-12 shrink-0 rounded-card bg-highland px-4 font-bold text-white hover:bg-pine"
       >
         {t.search.submit}
       </button>

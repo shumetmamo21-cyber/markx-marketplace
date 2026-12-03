@@ -11,17 +11,20 @@ import uuid
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.catalog import service as catalog
 from markx.catalog.models import ProductStatus
 from markx.catalog.schemas import ProductIn
-from markx.core import ratelimit
+from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
 from markx.core.schemas import ApiModel
+from markx.images import service as images
 from markx.offers import selectors, service
 from markx.offers.schemas import (
     CheckInIn,
@@ -182,16 +185,40 @@ class ProposalOut(ApiModel):
     status: str
 
 
+def _proposal_body(product: str) -> ProductIn:
+    try:
+        return ProductIn.model_validate_json(product)
+    except ValidationError as exc:
+        # The same answer as any invalid body: field paths, never the values.
+        raise RequestValidationError(
+            [{**error, "loc": ("body", "product", *error["loc"])} for error in exc.errors()]
+        ) from exc
+
+
 @router.post("/product-proposals", response_model=ProposalOut, status_code=201)
-def propose_product(body: ProductIn, context: Proposer, request: Request, db: Db) -> ProposalOut:
-    """A seller proposes a product missing from the catalogue. It is shown to
-    nobody until catalogue staff approve it or merge it into an existing one."""
+def propose_product(
+    context: Proposer,
+    request: Request,
+    db: Db,
+    product: Annotated[str, Form(max_length=50_000)],
+    photos: Annotated[list[UploadFile] | None, File()] = None,
+) -> ProposalOut:
+    """A seller proposes a product missing from the catalogue, with at least
+    one photo of it (D-113): `product` holds the same fields as a staff
+    member's new product, as JSON; `photos` one file each. It is shown to
+    nobody until catalogue staff approve it or merge it into an existing one,
+    and the photos become its catalogue pictures."""
+    body = _proposal_body(product)
     if context.seller.status != SellerStatus.ACTIVE:
         raise Conflict(
             "seller_not_active", "Your store must be approved and active to propose products."
         )
     ratelimit.hit(f"product-proposal:{context.seller.id}", 30, timedelta(hours=1))
-    product = catalog.create_product(
+    # One byte past the limit is enough to know a file is too large.
+    most = settings_store.get_int(db, "images.max_upload_bytes") + 1
+    uploads = [photo.file.read(most) for photo in photos or []]
+    images.require_proposal_photos(db, uploads)
+    proposal = catalog.create_product(
         db, context.principal.actor(request),
         category_id=body.category_id, name_am=body.name_am, name_en=body.name_en,
         description_am=body.description_am, description_en=body.description_en,
@@ -204,7 +231,8 @@ def propose_product(body: ProductIn, context: Proposer, request: Request, db: Db
         status=ProductStatus.PENDING_REVIEW,
         proposed_by_seller_id=context.seller.id,
     )  # fmt: skip
-    return ProposalOut(id=product.id, slug=product.slug, status=product.status)
+    images.add_proposal_photos(db, context.principal.actor(request), proposal, uploads)
+    return ProposalOut(id=proposal.id, slug=proposal.slug, status=proposal.status)
 
 
 # -- public ----------------------------------------------------------------------
