@@ -6,9 +6,11 @@ debits and credits differ (migration 0003). Accounts are created the first
 time they are posted to; their codes are fixed here so a statement can be
 read off the ledger without a separate calculation (G.10 rule 5).
 
-MarkX never holds a buyer's money (G.10 rule 1). The only posting in Release 1
-is the fee a seller owes MarkX when a direct seller order completes: a
-receivable from the seller against commission income.
+MarkX never holds a buyer's money (G.10 rule 1). The postings in Release 1
+are about MarkX's own fee on direct orders: the fee a seller owes MarkX when a
+direct seller order completes (a receivable from the seller against
+commission income), its reversal when staff take it back (D-116), and the
+seller's payment of a monthly bill into MarkX's own account (D-116).
 """
 
 from __future__ import annotations
@@ -104,4 +106,23 @@ def charge_fee(
         description=f"Fee on {order_code}",
         debits=[(seller_receivable(db, seller_id), fee)],
         credits=[(income, fee)],
+    )
+
+
+def reverse_fee(
+    db: Session, *, seller_id: uuid.UUID, seller_order_id: uuid.UUID, fee: Money, order_code: str
+) -> LedgerTransaction:
+    """A fee taken back (blueprint J.5, J.8; D-116): the exact opposite of
+    `charge_fee`, so the seller owes MarkX nothing for that sale. Posted once
+    per seller order."""
+    income = account(db, COMMISSION_INCOME, kind=AccountKind.INCOME, name="Commission income")
+    return post(
+        db,
+        idempotency_key=f"fee_reversal:{seller_order_id}",
+        kind="fee_reversal",
+        reference_type="seller_order",
+        reference_id=seller_order_id,
+        description=f"Fee reversed on {order_code}",
+        debits=[(income, fee)],
+        credits=[(seller_receivable(db, seller_id), fee)],
     )

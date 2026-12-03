@@ -19,6 +19,7 @@ const TEMPLATES = [
   "report.resolved", "review.received_for_seller", "review.seller_replied", "seller.application_approved",
   "seller.application_rejected", "seller.documents_requested", "seller.member_added", "seller.payout_account_changed",
   "seller.reinstated", "seller.suspended", "seller.verification_level_changed", "seller.weekly_report",
+  "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
 ];
 
 describe("notifications", () => {
@@ -43,6 +44,14 @@ describe("notifications", () => {
       href: "/en/orders/o-1",
     });
     expect(describeNotification(am, "am", { template: "order.digital_confirmed", params }).href).toBe("/am/orders/o-1");
+  });
+  it("lead a shop's bill messages to the bill (D-116)", () => {
+    const params = { seller_id: "x", bill_id: "b-1", month: "2026-11-01" };
+    expect(describeNotification(en, "en", { template: "bill.sent", params })).toEqual({
+      text: "Your monthly MarkX fee bill is ready. Open it to see how to pay.",
+      href: "/en/seller/x/bills/b-1",
+    });
+    expect(describeNotification(am, "am", { template: "bill.paused", params }).href).toBe("/am/seller/x/bills/b-1");
   });
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });

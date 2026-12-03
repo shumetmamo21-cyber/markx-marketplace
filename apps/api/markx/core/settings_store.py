@@ -26,6 +26,7 @@ class SettingSpec:
     kind: Kind
     description: str
     minimum: int | None = None
+    # For a number its largest value; for text its most characters (D-116).
     maximum: int | None = None
 
 
@@ -657,6 +658,35 @@ _SPECS: tuple[SettingSpec, ...] = (
         "bool",
         "Protected checkout through a licensed provider. Release 2; needs Gate C.",
     ),
+    # MarkX's monthly bill to each shop (D-116). PROVISIONAL (P-116-3, P-116-4):
+    # THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE.
+    SettingSpec(
+        "billing.markx_payment_details",
+        "",
+        "str",
+        "Where shops pay MarkX's monthly bill: MarkX's own telebirr number or bank account, "
+        "shown on every bill. Empty until the founder fills it in.",
+        None,
+        300,
+    ),
+    SettingSpec(
+        "billing.due_days",
+        14,
+        "int",
+        "Days a shop has to pay a monthly bill once it is sent; a reminder goes on the due day "
+        "(D-116).",
+        1,
+        60,
+    ),
+    SettingSpec(
+        "billing.pause_after_days",
+        7,
+        "int",
+        "Days after a bill's due day before an unpaid bill pauses the shop's new orders, until "
+        "the payment is recorded (D-116).",
+        1,
+        90,
+    ),
 )
 
 SETTINGS: dict[str, SettingSpec] = {spec.key: spec for spec in _SPECS}
@@ -677,6 +707,10 @@ def _coerce(spec: SettingSpec, value: Any) -> bool | int | str:
         return value
     if not isinstance(value, str):
         raise ValidationFailed("setting_invalid", f"{spec.key} must be text")
+    if spec.maximum is not None and len(value) > spec.maximum:
+        raise ValidationFailed(
+            "setting_invalid", f"{spec.key} must be at most {spec.maximum} characters"
+        )
     return value
 
 

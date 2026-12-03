@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { DispatchForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
+import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { serverApi } from "@/lib/api/server";
@@ -8,6 +8,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { getMe } from "@/lib/session";
 
 const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
 
@@ -35,6 +36,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
   );
   const a = t.admin;
   const text = { admin: a, apiErrors: t.apiErrors };
+  // Taking back MarkX's fee on a completed sale is a money decision (D-116).
+  const approvesMoney = Boolean((await getMe())?.staff?.capabilities.includes("approve_money"));
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.ordersTitle}</h1>
@@ -85,6 +88,12 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
               ) : null}
               {["ready", "out_for_delivery", "delivery_failed"].includes(part.status) ? (
                 <div className="border-t border-line pt-3"><ReissueCodeForm sellerOrderId={part.id} t={text} /></div>
+              ) : null}
+              {part.status === "completed" && approvesMoney ? (
+                <details className="border-t border-line pt-3">
+                  <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{a.feeReversalTitle}</summary>
+                  <FeeReversalForm sellerOrderId={part.id} t={text} />
+                </details>
               ) : null}
               <details>
                 <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{t.orders.timeline}</summary>

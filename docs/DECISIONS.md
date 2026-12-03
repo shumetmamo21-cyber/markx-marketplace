@@ -2316,6 +2316,10 @@ advance before D-087 that cannot go ahead waits for staff, who are alerted
 
 ## D-088 Commission fees stay at zero; what must exist before any fee (F-10)
 
+> **Replaced by D-116** (3 December 2026): the founder decided a fee of 3%
+> of every completed sale, capped per order and billed to each shop once a
+> month. D-116, section 7, checks the list below item by item.
+
 **The founder's decision** (18 November 2026) on F-10. **Decided.**
 
 Direct-order fees stay at zero for the first year, as blueprint D.19 and
@@ -7441,6 +7445,249 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-115).
   `tests/deployment/test_proxy_upload_routes.py` (eleven upload routes, the
   digital file's among them).
 
+## D-116 MarkX's fee: 3% of every completed sale, capped per order, billed to each shop once a month (the founder's request, part 4 of 4)
+
+**The founder's decision** (3 December 2026): **it replaces "direct orders
+carry no commission in year one"** (blueprint D.19 and K.2) **and D-088's
+zero fees.** **Fills a gap in** G.10 (invoicing what shops owe on direct
+orders) and C.4 ("change fees", "approve money"). **Follows** D-042 (the
+rate copied onto each line), D-045 (the fee charged at completion and posted
+to the ledger), D-064 (the daily reconciliation), D-099 (the cap applied)
+and D-115 (digital orders are orders like any other). The blueprint file
+itself is left as it was, as AGENTS.md requires; this entry is the record.
+**Accepted.** 3 December 2026, branch `claude/pensive-feynman-mpckin-part4`,
+from `main` at `41c16ac` (the merge of pull request #23, D-115) with the
+complete history. **One migration, 0028, forward-only: it adds two tables,
+columns, checks and triggers, and one row (the founder's rule, only if no
+marketplace-wide rule exists); it changes or deletes no data. MarkX moves
+no customer's money: a bill is the shop's own fee to MarkX, paid outside
+MarkX and recorded by staff. Nothing deployed: no server was reached; no
+account or paid resource was made.**
+
+### 1. What the founder asked (3 December 2026)
+
+1. "Create the founder's fee rule: 3% of every completed sale, in every
+   category, digital included, with a maximum fee per order (PROVISIONAL),
+   using the existing fee rules and cap. Staff can change the rate and the
+   cap later through a versioned rule that never changes past bills."
+2. "Before a shop accepts an order, it sees the fee in birr. Cancelled,
+   declined, refunded or returned orders cost nothing, and any fee already
+   counted for them is reversed."
+3. "At the end of each month, MarkX prepares one bill per shop: its
+   completed sales, the fees and the total. Bills start as drafts; staff
+   review and send them. The shop sees its bills, and pays by Telebirr or
+   bank transfer to MarkX's details, shown from a setting that stays empty
+   until the founder fills it. Staff mark a bill paid."
+4. "An unpaid bill gets a reminder, then a pause on new orders after a set
+   time (PROVISIONAL), lifted when it is paid."
+5. "Check every item D-088 lists as needed before any fee, and say which
+   ones this covers."
+
+And tests for the fee shown before accepting, a reversal, a monthly bill
+built from completed sales only, and paying a bill.
+
+### 2. The rule
+
+- **The founder's rule** is added by migration 0028: the marketplace-wide
+  rule (`commission_rules.scope = default`) for direct orders, **300 basis
+  points (3%) with a cap of ETB 1,500 per shop's part of an order**
+  (PROVISIONAL P-116-1), in force from the moment the migration runs. Every
+  category is covered by the one default rule, digital items included (a
+  digital order is a direct order, D-115). The migration adds it only when
+  no default direct rule exists, so a second run, or a database where staff
+  already made one, gets nothing new.
+- **The fee is on item value, never on the delivery fee** (K.2), worked out
+  per shop's part with the cap (D-099), and **charged only when the part
+  completes** (D-045). The rule, rate and cap are copied onto each line when
+  the order is placed, so an order placed before 0028 keeps 0%, and an order
+  placed under 3% keeps 3% whatever comes later.
+- **Protected orders** (Release 2, not switched on) get no rule: 0%.
+- **Staff change the fee with a new version** (`/admin/fees`, `GET` and
+  `POST /api/v1/admin/fees/rules`, "change fees": the super administrator
+  and finance). A version is a new marketplace-wide rule: a rate from 0% to
+  20% and a cap of up to ETB 1,000,000, or none (PROVISIONAL P-116-2),
+  starting now or at a later moment, never in the past (a minute's slack
+  for the clock). The newest rule whose start has come applies to orders
+  placed from then on. **A rule is never changed or deleted:** the database
+  refuses it (a trigger, and the application's role has no right to), so a
+  past order, and a bill built from it, never changes. Each new version is in the audit log (`fee_rule.created`).
+
+### 3. The shop sees the fee before it accepts; nothing for a sale that did not stand
+
+- **The shop's order** (`GET /seller/{seller}/orders/{part}`) now says, with
+  the estimate it already had (`estimated_fee_santim`), the rate and cap
+  copied onto the order (`fee_rate_bps`, `fee_cap_santim`) and where the fee
+  stands (`fee_status`: `estimate`, `charged`, `reversed` or `none`). **Above
+  the Accept button** the page says, in English and Amharic, for example:
+  "Before you accept: if this sale completes, MarkX's fee is ETB 555 (3% of
+  the items). You receive …", where what the shop receives is the part's
+  total less the fee, worked out as the page already did (the delivery fee
+  stays in the total); then that the fee is never more than ETB 1,500 for
+  one order, and that MarkX bills it once a month. The orders list shows the
+  fee on orders waiting for an answer.
+- **A declined, unanswered, cancelled, refunded or returned part costs
+  nothing:** it never completes, so no fee is ever charged (`fee_status`
+  `none`; D-045 already charged only completed parts).
+- **A fee already charged is taken back** when a completed sale is later
+  refunded or taken back by the shop (G.10 rule 4, K.2 "A refunded order
+  refunds the fee"): `POST /api/v1/admin/seller-orders/{part}/fee-reversal`,
+  "approve money" (the super administrator and finance), on the staff orders
+  desk as "Take back MarkX's fee". It needs a reason (the shop refunded the
+  buyer; the buyer returned the item) and a note of 3 to 500 characters
+  (PROVISIONAL P-116-7); it works once per sale; it posts the reversal to
+  the ledger (debit commission income, credit the shop's receivable) and to
+  the audit log (`fee.reversed`); the fee comes off the shop's next bill.
+  Today a completed part cannot be refunded inside MarkX (J.5: "If a seller
+  returns money to a buyer, staff record it on the case"), so this is the
+  path for a refund or return the shop makes afterwards.
+
+### 4. One bill per shop and month
+
+- **Prepared by the worker** (`billing.prepare_monthly`, hourly): once a
+  calendar month in Addis Ababa time has ended, each shop with something to
+  bill gets one draft bill for that month (PROVISIONAL P-116-3). Its lines:
+  each completed sale's fee not billed before (the sale, the day it
+  completed, its item value, the fee), each fee taken back not billed
+  before, and a credit carried from an earlier sent bill whose total was
+  below zero. The bill holds the completed sales' item value, the fees, the
+  fees taken back, the credit and the total (fees less fees taken back less
+  credit). **Only completed sales count**; a sale with a zero fee, and a
+  shop with nothing to bill, get no line and no bill. A sale that completes
+  after its month's bill was made goes on the next month's bill: nothing is
+  lost and no bill changes.
+- **Staff** (`/admin/bills`, "approve money") see every bill by status,
+  each line by line, and **send** a draft: from then on the shop sees it,
+  it is due 14 days later (`billing.due_days`, PROVISIONAL P-116-4), and the
+  shop's owner and finance are told in the app, and on Telegram when they
+  linked it (`bill.sent`).
+  A draft's figures cannot be edited: a mistake is put right by a fee taken
+  back, which the next bill credits.
+- **The shop** (`/seller/{seller}/bills`, "see statements": the owner and
+  finance, C.3) sees its sent and paid bills, never a draft, each line by
+  line, with how to pay MarkX: **telebirr or bank transfer to MarkX's
+  details, from the setting `billing.markx_payment_details`, empty until the
+  founder fills it in under Settings** (at most 300 characters). While it is
+  empty the page says that MarkX staff will tell the shop how to pay. The
+  page also states the overdue rule from the settings.
+- **Staff mark a bill paid** once MarkX has the money: telebirr or bank
+  transfer, with an optional reference of up to 120 characters
+  (PROVISIONAL P-116-6). It is recorded by staff, never from a browser
+  redirect or a screenshot alone; it posts the payment to the ledger (debit
+  `markx_fee_receipts`, credit the shop's receivable), to the audit log
+  (`bill.paid`), and tells the shop (`bill.paid`). A bill is paid once; a
+  bill with nothing to pay is never marked paid.
+- **The database keeps bills honest:** one bill per shop and month; a bill's
+  shop, month and amounts never change, a bill is never deleted, and it
+  moves only from draft to sent to paid (triggers, and no delete right for
+  the application); bill lines are never changed or deleted; a fee is
+  billed once and a credit carried once (unique indexes).
+- **The daily reconciliation** (D-064, `reconcile.fees`) now also checks
+  that every fee taken back and every paid bill is in the ledger for
+  exactly its amount.
+
+### 5. An unpaid bill: a reminder, then a pause on new orders
+
+- On its due day an unpaid bill gets **one reminder** (`bill.overdue`, the
+  worker's `billing.remind_and_pause`, hourly). **Seven days after the due
+  day** (`billing.pause_after_days`), still unpaid, **the shop's new orders
+  pause** (PROVISIONAL P-116-4 and P-116-5): its offers and listings leave
+  the product pages, its store page and search; a buyer cannot add them to
+  a cart; a cart that already holds one shows "seller not available" and
+  checkout refuses it. **Orders already placed continue**, and the shop
+  keeps every other screen. The shop is told (`bill.paused`), its bills page
+  says since when, and the pause is in the audit log
+  (`seller.orders_paused`).
+- **Recording the payment lifts the pause at once** (`seller.orders_resumed`),
+  unless another unpaid bill has also paused the shop.
+
+### 6. Also in this change
+
+- **Four new messages**, each in English and Amharic, in the app and, when
+  linked, on Telegram (`bill.sent`, `bill.overdue`, `bill.paused`,
+  `bill.paid`). They
+  carry no amount and no month: the shop opens MarkX to read the bill.
+- **Two new menu items** for staff with the capabilities (Bills, MarkX fee)
+  and one for a shop's owner and finance (Bills). `e2e/admin-queues.mjs`
+  checks the super administrator's menu word for word, so it now lists the
+  two new items; `e2e/every-page-a11y.mjs` checks the new pages too.
+- **Settings:** `billing.markx_payment_details` (text, empty),
+  `billing.due_days` (14, from 1 to 60) and `billing.pause_after_days` (7,
+  from 1 to 90), each described in both languages. A text setting may now
+  have a maximum length (`SettingSpec.maximum`).
+- **Every PROVISIONAL value is marked where it lives** ("PROVISIONAL
+  P-116-n" in the migration, `markx/billing`, the settings, the two places
+  that hold a paused shop's new orders back, and the web's limits on a new
+  version).
+
+### 7. D-088's list of what must exist before any fee, item by item
+
+| D-088 item | Covered? |
+| --- | --- |
+| 1. Apply the per-order cap | **Already done in D-099**, and used here: the founder's rule has a cap (ETB 1,500, P-116-1) |
+| 2. A staff tool for versioned rules, audit-logged, never overwriting a rule in force | **Covered:** `/admin/fees`; rules can never be changed or deleted (database trigger) |
+| 3. The seller sees the fee in birr before confirming, checked again with non-zero rates | **Covered:** the order page says the fee and what the shop receives above Accept; a test checks 3% (ETB 555) and the cap (ETB 1,500) |
+| 4. Fee reversal on a refund | **Covered:** a part that never completes is never charged; a completed sale refunded or taken back later has its fee taken back by staff, in the ledger and on the next bill |
+| 5. Invoicing and collecting what shops owe on direct orders | **Covered:** monthly bills, sent by staff, paid to MarkX's details, recorded in the ledger, with a reminder and a pause |
+| 6. Seller statements from the ledger (S-14, G.10 rule 5), and payouts and settlement (J.7) | **Partly.** A bill is the shop's statement of its fees, line by line. A full statement of everything in the ledger, and payouts and settlement, come with Protected checkout (Release 2): **not covered**, and not needed while MarkX moves no money |
+| 7. The founder's rates and caps | **The rate is the founder's (3%).** The cap's figure is **PROVISIONAL** (ETB 1,500, P-116-1) until the founder gives one |
+
+### 8. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-116-1 | The cap: **ETB 1,500** per shop's part of an order (3% stops growing above ETB 50,000 of items) | K.2 gives no figure ([A]); 1,500 birr keeps the fee on a high-end phone or laptop at the level of a mid-range one. Staff change it with a new version |
+| P-116-2 | A new version: a rate from 0% to 20%, a cap up to ETB 1,000,000 or none; starts now or later, never in the past; the tool edits only the marketplace-wide rule | 20% stops a slip of the finger (30 for 3); a past start would change orders already placed. Rules per category, plan or shop stay possible in the table but are not in the tool |
+| P-116-3 | Bills by calendar month in Addis Ababa time, prepared within the hour after the month ends; no bill for a shop with nothing to bill; a zero fee is not a line; a credit moves to the next bill that has something on it | One bill a month, as the founder asked; Addis Ababa is where every shop is |
+| P-116-4 | Due **14 days** after staff send it; **one reminder on the due day**; **the pause 7 days after the due day**; both days in Settings | Time to pay by telebirr or a bank, and a clear warning before a pause |
+| P-116-5 | The pause hides the shop's offers and listings from buyers and refuses new carts and checkouts; orders already placed continue; it lifts as soon as the payment is recorded | "A pause on new orders", and nothing worse for the buyers already waiting |
+| P-116-6 | Paid by telebirr or bank transfer, recorded by staff with an optional reference (up to 120 characters); MarkX's payment details at most 300 characters, empty until the founder fills them in | The founder's two ways to pay; a reference helps staff match a transfer |
+| P-116-7 | A fee is taken back only by staff with "approve money", for a completed sale refunded or returned, with a reason and a note of 3 to 500 characters | A money decision, as any other in C.4, with its reason on record |
+| P-116-8 | **No founding-seller exemption:** K.2's "founding sellers pay only the payment provider's cost for six months" is not applied | The founder's "3% of every completed sale" names no exemption; F-34 asks |
+
+**Whether MarkX must issue a VAT or other tax invoice for its fee, and
+whether a bill needs a TIN or a receipt number, is UNKNOWN** until an
+accountant or lawyer reads it; a MarkX bill is a statement of fees today,
+not a tax invoice.
+
+### 9. Tests
+
+Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-116).
+
+- **New, each failing on the old code (`main` at `41c16ac`, D-115's code)
+  and passing on the new:** `tests/api/test_d116_fees_and_bills.py`, 10
+  tests (on the old code the file cannot load: there is no `markx.billing`):
+  the founder's rule is 3% with the ETB 1,500 cap, copied onto a phone's
+  line and onto a digital item's in another category, and added only once;
+  **the shop sees the fee in birr before it accepts** (ETB 555 on an ETB
+  18,500 phone, the cap of ETB 1,500 on three ETB 21,000 phones) and exactly
+  that is charged when the sale completes; staff make a new version (4%,
+  never backdated, never by support), orders placed before keep 3%, and the
+  database refuses to change or delete a rule; **a declined and a cancelled
+  part cost nothing, and a completed sale's fee is taken back** once, by
+  finance and never by support, leaving the shop owing nothing in the
+  ledger; **a monthly bill is built from completed sales only** (two
+  completed sales billed; a delivered sale still in its problem window, a
+  declined and a cancelled one not), once per shop and month, a draft
+  hidden from the shop, the late sale on the next month's bill and the
+  first bill unchanged; **paying a bill**: not before it is sent, sent with
+  its overdue rule, MarkX's details from the setting (never more than 300
+  characters), paid once by telebirr, the ledger agreeing; a reminder on
+  the due day, the pause seven days later (offers hidden, carts and
+  checkout refused), lifted when paid; a bill never changes once made, and
+  a draft is never marked paid; a fee taken back after its bill was sent is
+  credited on the next bill; the daily reconciliation covers fees taken back
+  and paid bills, and finds them when the ledger disagrees.
+- **Tests changed, none weakened:** `tests/worker/test_worker.py` (the two
+  new jobs in its exact list of jobs; fails on the old code), the web's
+  `menu.test.ts` for shops and staff (the new screens in their exact lists),
+  `notifications.test.ts` (the four new messages, and a bill message leads
+  to the bill) and `e2e/admin-queues.mjs` (the two new items in the exact
+  menu). On the old code the six changed web tests fail.
+- **Web unit tests:** `src/lib/bills.test.ts` (new, 6: a rate as a
+  percentage, a bill's month in both languages, the rate and the cap staff
+  type, where a bill stands, the fee line before and after acceptance; on
+  the old code the file cannot load).
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -7460,7 +7707,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34 (OPEN; a recommendation given); one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -8029,6 +8276,20 @@ deciding, but product pages are shared by every seller."
   web app together).
 - **Founder's approval required: yes** (the domain), or an instruction to
   make the change.
+
+### F-34 Whether founding sellers pay MarkX's fee in their first six months (D-116, P-116-8)
+
+- **Today:** every shop pays MarkX's fee, 3% of each completed sale capped
+  per order, from migration 0028 on, founding sellers included. Blueprint
+  K.2 says founding sellers pay only the payment provider's cost for six
+  months; the founder's decision ("3% of every completed sale") names no
+  exemption, so none is applied (PROVISIONAL P-116-8).
+- **Recommendation:** no exemption, unless founding sellers were promised
+  one. If they were, a 0% rule for each founding shop, ending six months
+  after it joined, applies it: the rules table already holds a rule for one
+  shop with an end date, though the staff tool makes only the
+  marketplace-wide rule today (P-116-2).
+- **Founder's approval required: yes**, before the first bill is sent.
 
 ## Open questions carried over from session 1
 

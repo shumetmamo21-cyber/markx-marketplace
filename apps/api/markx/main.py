@@ -15,6 +15,8 @@ from sqlalchemy import text
 from markx.accounts.router import router as accounts_router
 from markx.accounts.schemas import DevSmsOut
 from markx.admin.router import router as admin_router
+from markx.billing.router import admin_router as billing_admin_router
+from markx.billing.router import seller_router as billing_seller_router
 from markx.catalog.router import admin_router as catalog_admin_router
 from markx.catalog.router import router as catalog_router
 from markx.core.config import get_config
@@ -153,6 +155,8 @@ def create_app() -> FastAPI:
     api.include_router(reports_admin_router)
     api.include_router(exports_router)
     api.include_router(performance_router)
+    api.include_router(billing_admin_router)
+    api.include_router(billing_seller_router)
     if config.dev_tools_enabled:
         api.include_router(_dev_router())
         api.include_router(images_media_router)

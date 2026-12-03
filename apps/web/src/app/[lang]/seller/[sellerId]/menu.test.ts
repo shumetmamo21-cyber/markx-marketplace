@@ -21,11 +21,11 @@ const CAPABILITIES: Record<string, string[]> = {
 };
 
 const EXPECTED: Record<string, string[]> = {
-  owner: ["", "/orders", "/offers", "/listings", "/reviews", "/customers", "/performance", "/store", "/team", "/documents", "/legal", "/payout"],
+  owner: ["", "/orders", "/offers", "/listings", "/reviews", "/customers", "/performance", "/bills", "/store", "/team", "/documents", "/legal", "/payout"],
   manager: ["", "/orders", "/offers", "/listings", "/reviews", "/customers", "/performance", "/store", "/team"],
   catalogue: ["", "/offers", "/listings", "/performance"],
   orders: ["", "/orders", "/reviews", "/customers", "/performance"],
-  finance: ["", "/performance"],
+  finance: ["", "/performance", "/bills"],
 };
 
 const BASE = "/en/seller/s-1";

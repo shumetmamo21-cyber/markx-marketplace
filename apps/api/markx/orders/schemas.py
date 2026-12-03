@@ -529,6 +529,13 @@ class SellerOrderOut(ApiModel):
     estimated_fee_santim: int
     # The fee actually charged, once the order completed (D.19).
     fee_santim: int | None
+    # D-116: the rate (basis points; 300 is 3%) and cap per order copied onto
+    # the lines when the order was placed, and where the fee stands:
+    # `estimate` before completion, `charged`, `reversed` (taken back by
+    # staff), or `none` for an order that ended without the sale standing.
+    fee_rate_bps: int = 0
+    fee_cap_santim: int | None = None
+    fee_status: Literal["estimate", "charged", "reversed", "none"] = "estimate"
     delivery_method: str
     promised_hours: int | None
     payment_method: str | None

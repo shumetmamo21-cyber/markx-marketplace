@@ -166,6 +166,31 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "{confirmed} ተቀብለዋል፣ {completed} ተጠናቀዋል። {to_confirm} ዋጋዎችዎ መረጋገጥ አለባቸው፤ "
         "ሁሉም አሁንም ትክክል ከሆኑ /checkin ይላኩ።",
     },
+    # -- to the shop's owner and finance: MarkX's monthly fee bill (D-116) ---------------
+    # No amount and no month in the message: the shop opens MarkX to read the bill.
+    "bill.sent": {
+        "en": "MarkX: your monthly MarkX fee bill is ready. Open Bills on MarkX to see it "
+        "and how to pay.",
+        "am": "MarkX፦ የወሩ የMarkX ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው። ለማየትና እንዴት እንደሚከፍሉ "
+        "ለማወቅ በMarkX ላይ «የሂሳብ መጠየቂያዎች»ን ይክፈቱ።",
+    },
+    "bill.overdue": {
+        "en": "MarkX: your MarkX fee bill has reached its due day and is not paid yet. Please "
+        "pay it soon: an unpaid bill pauses your shop's new orders.",
+        "am": "MarkX፦ የMarkX ክፍያ የሂሳብ መጠየቂያዎ የመክፈያ ቀኑ ደርሷል፤ ገና አልተከፈለም። እባክዎ "
+        "በቅርቡ ይክፈሉ፤ ያልተከፈለ የሂሳብ መጠየቂያ የሱቅዎን አዳዲስ ትዕዛዞች ያቆማል።",
+    },
+    "bill.paused": {
+        "en": "MarkX: your shop's new orders are paused because a MarkX fee bill is unpaid. "
+        "Orders already placed continue. Once MarkX records your payment, the pause is lifted "
+        "at once.",
+        "am": "MarkX፦ የMarkX ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል። "
+        "ቀደም ብለው የገቡ ትዕዛዞች ይቀጥላሉ። MarkX ክፍያዎን እንደመዘገበ እገዳው ወዲያውኑ ይነሳል።",
+    },
+    "bill.paid": {
+        "en": "MarkX: thank you. Your MarkX fee bill is recorded as paid.",
+        "am": "MarkX፦ እናመሰግናለን። የMarkX ክፍያ የሂሳብ መጠየቂያዎ እንደተከፈለ ተመዝግቧል።",
+    },
     # -- to the buyer (C-10) -------------------------------------------------------------
     "order.placed": {
         "en": "MarkX: your order {code} was sent to the shop. You will hear here as soon as "

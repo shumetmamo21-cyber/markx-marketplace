@@ -134,6 +134,9 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     recheck_due_on: Mapped[date | None] = mapped_column(Date)
     plan: Mapped[str] = mapped_column(Text, nullable=False, server_default="starter")
     is_founding: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # D-116: set while an unpaid monthly bill pauses the shop's new orders,
+    # cleared as soon as staff record the payment. Orders already placed go on.
+    bill_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SellerMember(UUIDPrimaryKey, CreatedAt, Base):

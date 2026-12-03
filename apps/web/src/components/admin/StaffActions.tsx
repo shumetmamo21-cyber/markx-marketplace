@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
+import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 
@@ -975,6 +976,95 @@ export function RemoveAliasButton({ productId, aliasId, t }: { productId: string
   return (
     <StaffForm t={t} label={t.admin.aliasRemove} onSubmit={() => browserApi.DELETE("/api/v1/admin/catalog/products/{product_id}/aliases/{alias_id}", { params: { path: { product_id: productId, alias_id: aliasId } } })}>
       {null}
+    </StaffForm>
+  );
+}
+
+
+// -- MarkX's fee and the shops' monthly bills (D-116) -----------------------------
+
+/** A refusal the page gives before asking the API, shaped like the API's own. */
+const refuse = (code: string): Result => ({ error: { error: { code } } });
+
+export function SendBillForm({ billId, dueDays, t }: { billId: string; dueDays: number; t: T }) {
+  const a = t.admin;
+  return (
+    <StaffForm t={t} label={a.billSend} onSubmit={() => browserApi.POST("/api/v1/admin/bills/{bill_id}/send", { params: { path: { bill_id: billId } } })}>
+      <p className="text-sm">{fill(a.billSendLead, { days: dueDays })}</p>
+    </StaffForm>
+  );
+}
+
+export function MarkBillPaidForm({ billId, t }: { billId: string; t: T }) {
+  const a = t.admin;
+  return (
+    <StaffForm
+      t={t}
+      label={a.billMarkPaid}
+      onSubmit={(form) =>
+        browserApi.POST("/api/v1/admin/bills/{bill_id}/paid", {
+          params: { path: { bill_id: billId } },
+          body: { method: text(form, "method") as "telebirr" | "bank_transfer", reference: text(form, "reference") || null },
+        })
+      }
+    >
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-semibold">{a.billPaidBy}</legend>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="method" value="telebirr" defaultChecked className="h-5 w-5" />{a.billMethod_telebirr}</label>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="method" value="bank_transfer" className="h-5 w-5" />{a.billMethod_bank_transfer}</label>
+      </fieldset>
+      <label className="block space-y-1"><span className="text-sm font-semibold">{a.billReference}</span><input name="reference" maxLength={120} className={field} /></label>
+    </StaffForm>
+  );
+}
+
+export function NewFeeRuleForm({ t }: { t: T }) {
+  const a = t.admin;
+  return (
+    <StaffForm
+      t={t}
+      label={a.feeNewSave}
+      onSubmit={async (form) => {
+        const rate = percentToBps(text(form, "rate"));
+        if (rate === null) return refuse("fee_rule_rate");
+        const cap = birrToSantim(text(form, "cap"));
+        if (cap === undefined) return refuse("fee_rule_cap");
+        const day = text(form, "start");
+        // A day starts at midnight in Addis Ababa (UTC+3, no daylight saving).
+        return browserApi.POST("/api/v1/admin/fees/rules", {
+          body: { rate_bps: rate, cap_santim: cap, valid_from: day ? `${day}T00:00:00+03:00` : null },
+        });
+      }}
+    >
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="space-y-1"><span className="block text-sm font-semibold">{a.feeNewRate}</span><input name="rate" required inputMode="decimal" className={field} /></label>
+        <label className="space-y-1"><span className="block text-sm font-semibold">{a.feeNewCap}</span><input name="cap" inputMode="numeric" className={field} /></label>
+        <label className="space-y-1"><span className="block text-sm font-semibold">{a.feeNewStart}</span><input name="start" type="date" className={field} /></label>
+      </div>
+    </StaffForm>
+  );
+}
+
+export function FeeReversalForm({ sellerOrderId, t }: { sellerOrderId: string; t: T }) {
+  const a = t.admin;
+  return (
+    <StaffForm
+      t={t}
+      label={a.feeReversalSave}
+      onSubmit={(form) =>
+        browserApi.POST("/api/v1/admin/seller-orders/{seller_order_id}/fee-reversal", {
+          params: { path: { seller_order_id: sellerOrderId } },
+          body: { reason: text(form, "reason") as "refunded" | "returned", note: text(form, "note") },
+        })
+      }
+    >
+      <p className="text-sm">{a.feeReversalLead}</p>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-semibold">{a.feeReversalWhy}</legend>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="reason" value="refunded" defaultChecked className="h-5 w-5" />{a.feeReversal_refunded}</label>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="reason" value="returned" className="h-5 w-5" />{a.feeReversal_returned}</label>
+      </fieldset>
+      <label className="block space-y-1"><span className="text-sm font-semibold">{a.feeReversalNote}</span><textarea name="note" required minLength={3} maxLength={500} rows={3} className="w-full rounded-card border border-line bg-white p-3" /></label>
     </StaffForm>
   );
 }

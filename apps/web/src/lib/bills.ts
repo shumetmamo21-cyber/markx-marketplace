@@ -1,0 +1,76 @@
+import type { Locale } from "./i18n";
+
+// MarkX's fee and the shops' monthly bills (D-116). Every amount, every rate
+// and every bill comes from the API, which works them out and checks them
+// again; this file only puts them into words and reads the staff forms.
+
+/** The API's limits on a new version of the fee (apps/api/markx/billing/service.py;
+ * PROVISIONAL P-116-2). */
+export const MAX_RATE_BPS = 2_000;
+export const MAX_CAP_SANTIM = 100_000_000;
+
+/** A rate in basis points as people read it: 300 is "3%", 250 is "2.5%". */
+export function formatRate(bps: number): string {
+  const percent = bps / 100;
+  return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(percent)}%`;
+}
+
+const ISO_MONTH = /^(\d{4})-(\d{2})-01$/;
+
+/** A bill's month, which the API sends as its first day ("2026-11-01"):
+ * "November 2026"; in Amharic the same Gregorian month, "ኖቬምበር 2026".
+ * Anything else is shown as it came. */
+export function formatMonth(month: string, locale: Locale): string {
+  const match = ISO_MONTH.exec(month);
+  if (!match) return month;
+  const [year, number] = [Number(match[1]), Number(match[2])];
+  if (number < 1 || number > 12) return month;
+  const noon = new Date(Date.UTC(year, number - 1, 15, 12));
+  return new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en-GB", { timeZone: "UTC", month: "long", year: "numeric" }).format(noon);
+}
+
+/** "3" or "2.5" percent, as staff type it, in basis points; null when it is
+ * not a percentage from 0 to 20 with at most two decimals. */
+export function percentToBps(text: string): number | null {
+  const clean = text.trim().replace(",", ".").replace(/%$/, "").trim();
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(clean)) return null;
+  const bps = Math.round(Number(clean) * 100);
+  return bps <= MAX_RATE_BPS ? bps : null;
+}
+
+/** A maximum in whole birr, as staff type it, in santim: empty is no
+ * maximum (undefined means the text is not a whole number of birr). */
+export function birrToSantim(text: string): number | null | undefined {
+  const clean = text.trim().replace(/[,\s]/g, "");
+  if (clean === "") return null;
+  if (!/^\d{1,7}$/.test(clean)) return undefined;
+  const santim = Number(clean) * 100;
+  return santim > 0 && santim <= MAX_CAP_SANTIM ? santim : undefined;
+}
+
+type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null };
+
+/** Where a bill stands for the people reading it: a draft staff have not
+ * sent, a bill waiting for payment, one past its due day, paid, or one with
+ * nothing to pay (its credit moves to the next bill). */
+export function billStage(bill: BillState, now: Date = new Date()): "draft" | "due" | "overdue" | "paid" | "nothing" {
+  if (bill.status === "draft") return "draft";
+  if (bill.status === "paid") return "paid";
+  if (bill.total_santim <= 0) return "nothing";
+  if (bill.due_at && new Date(bill.due_at).getTime() <= now.getTime()) return "overdue";
+  return "due";
+}
+
+type FeeView = { status: string; estimated_fee_santim: number; fee_santim?: number | null; fee_rate_bps?: number; fee_status?: string };
+
+/** What a shop reads about MarkX's fee on one order (D-116): before it
+ * accepts, the fee if the sale completes; then the fee charged, or why
+ * there is none. Amounts are the API's own. */
+export function feeLine(order: FeeView): { kind: "estimate" | "charged" | "reversed" | "none" | "free"; amount: number } {
+  const status = order.fee_status ?? "estimate";
+  if (status === "none") return { kind: "none", amount: 0 };
+  if (status === "reversed") return { kind: "reversed", amount: order.fee_santim ?? 0 };
+  if (status === "charged") return { kind: "charged", amount: order.fee_santim ?? 0 };
+  if (!order.fee_rate_bps || order.estimated_fee_santim <= 0) return { kind: "free", amount: 0 };
+  return { kind: "estimate", amount: order.estimated_fee_santim };
+}

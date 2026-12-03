@@ -142,6 +142,7 @@ def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | Non
             ProductVariant.is_active,
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),  # D-116: new orders paused
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
         )
     ).all()
@@ -243,7 +244,7 @@ _OFFER_COLUMNS = (
 )  # fmt: skip
 _PRODUCT_COLUMNS = ("status", "category_id", "brand_id", "model", "specs", "merged_into_id")
 _VARIANT_COLUMNS = ("is_active", "attribute_values", "model_code", "product_id")
-_SELLER_COLUMNS = ("status", "verification_level")
+_SELLER_COLUMNS = ("status", "verification_level", "bill_paused_at")
 # A picture becoming ready or removed can show or hide its product (D-113).
 _IMAGE_COLUMNS = ("status", "kind", "product_id")
 
