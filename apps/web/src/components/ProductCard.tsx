@@ -16,7 +16,7 @@ export function ProductCard({ card, lang, t, lite = false, door }: { card: Card;
   return (
     <Link
       href={`/${lang}/p/${card.slug}`}
-      className="flex h-full flex-col gap-2 rounded-card border border-line bg-card p-4 hover:border-ink"
+      className="flex h-full flex-col gap-2 rounded-card border border-line bg-card p-4 hover:border-highland"
     >
       {card.thumb_url && !lite ? (
         <span className="flex h-28 items-center justify-center overflow-hidden rounded-card bg-white">

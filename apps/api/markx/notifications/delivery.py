@@ -60,6 +60,7 @@ from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
+from markx.images.selectors import first_main_pictures
 from markx.notifications import sms, texts
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
@@ -78,7 +79,7 @@ from markx.notifications.push import (
     PushSendError,
     PushStatus,
 )
-from markx.orders.models import SellerOrder
+from markx.orders.models import OrderItem, SellerOrder
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.telegram_bot import keyboards, products
 
@@ -313,6 +314,30 @@ def _product_names(db: Session, notification: Notification, user: User) -> str:
     return products.for_notification(db, seller_id, seller_order_id, user.language)
 
 
+def _order_photo(db: Session, notification: Notification) -> str | None:
+    """The picture for a message about one seller order (D-113): the first
+    ordered product's public photo, as an `https://` link Telegram can fetch,
+    else None (no ready photo, or pictures served from a relative address on
+    a laptop). Sent only to someone `recipient_may_receive` let through."""
+    params: dict[str, Any] = notification.params or {}
+    if not notification.template.startswith("order.") or "seller_order_id" not in params:
+        return None
+    try:
+        seller_order_id = uuid.UUID(str(params["seller_order_id"]))
+    except ValueError:
+        return None
+    product_id = db.scalar(
+        select(OrderItem.product_id)
+        .where(OrderItem.seller_order_id == seller_order_id)
+        .order_by(OrderItem.id)
+        .limit(1)
+    )
+    if product_id is None:
+        return None
+    url = first_main_pictures(db, [product_id]).get(product_id)
+    return url if url is not None and url.startswith("https://") else None
+
+
 def _telegram(
     db: Session, row: Outbox, notification: Notification, user: User, senders: Senders
 ) -> None:
@@ -376,6 +401,8 @@ def _telegram(
             reply_markup=keyboards.for_notification(
                 notification.template, dict(notification.params), user.language
             ),
+            # The ordered product's photo where one fits (D-113).
+            photo_url=_order_photo(db, notification),
         )
     except PushSendError as exc:
         ambiguous = exc.status is PushStatus.UNKNOWN

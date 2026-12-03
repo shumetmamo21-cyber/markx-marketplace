@@ -4,7 +4,7 @@ import type { Locale, Messages } from "@/lib/i18n";
 // server: no script. The switch route goes back to the page it came from.
 export function SiteFooter({ t, lang, lite = false }: { t: Messages; lang?: Locale; lite?: boolean }) {
   return (
-    <footer className="mt-12 bg-ink pb-20 text-paper md:pb-0">
+    <footer className="mt-12 bg-pine pb-20 text-white md:pb-0">
       <div className="tibeb" aria-hidden="true" />
       <div className="mx-auto max-w-6xl space-y-2 px-4 py-8 text-sm">
         <p className="font-bold">{t.brand.wordmark}</p>

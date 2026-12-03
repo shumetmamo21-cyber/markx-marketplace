@@ -30,11 +30,11 @@ export function CheckInButton({ sellerId, label, doneText }: { sellerId: string;
         type="button"
         disabled={busy}
         onClick={checkIn}
-        className="min-h-12 w-full rounded-card bg-adey px-5 font-bold disabled:opacity-60 sm:w-auto"
+        className="min-h-12 w-full rounded-card bg-highland text-white px-5 font-bold disabled:opacity-60 sm:w-auto"
       >
         {label}
       </button>
-      {done !== null ? <p role="status" className="text-sm font-semibold">{doneText.replace("{count}", String(done))}</p> : null}
+      {done !== null ? <p role="status" className="text-sm font-semibold text-highland">{doneText.replace("{count}", String(done))}</p> : null}
       {failed ? <ProblemNotice code={failed} retry={() => void checkIn()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </div>
   );

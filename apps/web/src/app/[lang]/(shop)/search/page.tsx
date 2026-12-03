@@ -8,6 +8,7 @@ import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { zonesWithAreas } from "@/lib/zones";
 
 const PAGE_SIZE = 20;
 const SORTS = ["relevance", "price", "freshness", "total"] as const;
@@ -74,7 +75,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
   const result = found.data;
   if (!result) throw new Error("search failed");
   const options = (categories.data ?? []).flatMap((node) => [node, ...node.children]);
-  const areas = (zones.data ?? []).filter((z) => z.is_active);
+  const areas = zonesWithAreas(zones.data ?? []);
   const zoneChosen = Boolean(result.zone_code);
   const door = new Map((result.delivered ?? []).map((row) => [row.product_id, row]));
 
@@ -163,7 +164,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
           </div>
           {needZone ? <p role="status" className="font-semibold text-clay sm:col-span-2 lg:col-span-4">{t.search.needZone}</p> : null}
           <div className="flex gap-3 sm:col-span-2 lg:col-span-4">
-            <button type="submit" className="min-h-12 rounded-card bg-adey px-5 font-bold">{t.search.apply}</button>
+            <button type="submit" className="min-h-12 rounded-card bg-highland text-white px-5 font-bold">{t.search.apply}</button>
             <Link href={`/${lang}/search${q ? `?q=${encodeURIComponent(q)}` : ""}`} className="inline-flex min-h-12 items-center px-3 font-semibold underline">
               {t.search.clear}
             </Link>

@@ -92,3 +92,13 @@ export async function withShrunkPhoto(form: FormData, field = "file"): Promise<F
   form.set(field, smaller, smaller.name);
   return form;
 }
+
+/** `withShrunkPhoto` for a field that holds several photos (a seller's
+ * product suggestion, D-113): each is made smaller the same way, in order. */
+export async function withShrunkPhotos(form: FormData, field = "photos"): Promise<FormData> {
+  const files = form.getAll(field).filter((value): value is File => value instanceof File && value.size > 0);
+  const smaller = await Promise.all(files.map((file) => shrinkPhoto(file)));
+  form.delete(field);
+  for (const file of smaller) form.append(field, file, file.name);
+  return form;
+}

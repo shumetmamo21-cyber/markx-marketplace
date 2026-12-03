@@ -38,7 +38,7 @@ export default async function PicturesPage({ params, searchParams }: PageProps<"
           <span className="block text-sm font-semibold">{a.productSlug}</span>
           <input name="product" defaultValue={slug} required className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
         </label>
-        <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{a.find}</button>
+        <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.find}</button>
       </form>
       {slug && !product ? <p role="alert" className="font-semibold text-clay">{a.productNotFound}</p> : null}
       {product ? (

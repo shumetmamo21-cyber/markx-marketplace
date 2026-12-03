@@ -4,8 +4,8 @@ One document per approved product, derived entirely from the catalogue and
 the live offers, so it can be rebuilt at any time (D-051):
 
 * `rebuild_document` reads the product as it is now and writes its document,
-  or deletes it when the product is no longer approved. It is safe to run
-  twice and in any order.
+  or deletes it when buyers may no longer see the product (not approved, or
+  without a ready photo: D-113). It is safe to run twice and in any order.
 * A change that can alter a document queues a rebuild through the outbox, in
   the transaction that made the change, so the rebuild runs only after that
   change is committed and always reads it. The flush listener below catches
@@ -26,12 +26,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.catalog import visibility
 from markx.catalog.models import (
     Brand,
     Category,
     CategoryTranslation,
     Product,
     ProductAlias,
+    ProductImage,
     ProductRequest,
     ProductStatus,
     ProductTranslation,
@@ -88,10 +90,11 @@ def _lock_product_rebuild(db: Session, product_id: uuid.UUID) -> None:
 
 def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | None:
     """Write the product's search document from what the database holds now,
-    or delete it when the product is not approved (draft, archived, merged)."""
+    or delete it when buyers may not see the product: not approved (draft,
+    archived, merged) or without a ready photo (D-113)."""
     _lock_product_rebuild(db, product_id)
     product = db.get(Product, product_id, populate_existing=True)
-    if product is None or product.status != ProductStatus.APPROVED:
+    if product is None or not visibility.is_shown(db, product):
         db.execute(delete(SearchDocument).where(SearchDocument.product_id == product_id))
         return None
 
@@ -239,6 +242,8 @@ _OFFER_COLUMNS = (
 _PRODUCT_COLUMNS = ("status", "category_id", "brand_id", "model", "specs", "merged_into_id")
 _VARIANT_COLUMNS = ("is_active", "attribute_values", "model_code", "product_id")
 _SELLER_COLUMNS = ("status", "verification_level")
+# A picture becoming ready or removed can show or hide its product (D-113).
+_IMAGE_COLUMNS = ("status", "kind", "product_id")
 
 
 def _changed(obj: Any, columns: Iterable[str]) -> bool:
@@ -265,6 +270,9 @@ def _queue_search_rebuilds(session: Session, _context: Any, _instances: Any) -> 
                 product_ids.add(obj.product_id)
         elif isinstance(obj, ProductVariant):
             if obj.product_id is not None and (is_new or _changed(obj, _VARIANT_COLUMNS)):
+                product_ids.add(obj.product_id)
+        elif isinstance(obj, ProductImage):
+            if obj.product_id is not None and not is_new and _changed(obj, _IMAGE_COLUMNS):
                 product_ids.add(obj.product_id)
         elif isinstance(obj, Seller) and not is_new and _changed(obj, _SELLER_COLUMNS):
             seller_ids.add(obj.id)

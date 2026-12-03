@@ -3,9 +3,9 @@
 Provider-independent, like SMS (D-089):
 
 * `PushSender` is the one interface: `send(*, telegram_id, template, params,
-  language, idempotency_key, reply_markup=None) -> PushResult`, or `PushSendError` with a
-  provider-independent code and a status (`failed`: certainly not sent;
-  `unknown`: it may have been).
+  language, idempotency_key, reply_markup=None, photo_url=None) -> PushResult`, or
+  `PushSendError` with a provider-independent code and a status (`failed`:
+  certainly not sent; `unknown`: it may have been).
 * `FakePushSender` never sends anything: it appends to a file on a laptop and
   in tests.
 * `BotApiPushSender` is the adapter for Telegram's Bot API (`sendMessage`),
@@ -14,6 +14,13 @@ Provider-independent, like SMS (D-089):
   has only ever been run against stand-ins: no bot exists and nothing has
   been sent to Telegram.** It renders the text from `texts.py`: the order
   code at most, never a name, phone number or address.
+* A photo (D-113): a message about one order may carry the ordered
+  product's public picture. It goes as `sendPhoto` with the words as its
+  caption, only for an `https://` link and words that fit a caption
+  (`CAPTION_LIMIT`). If Telegram refuses that request (400: certainly not
+  sent), the same words go once more as a plain `sendMessage`. Whether
+  Telegram accepts MarkX's WebP pictures by link is UNKNOWN until it is
+  tried with the founder's bot; the fallback keeps the message either way.
 * `get_push_sender()` returns None when no provider is configured (always on a
   real server until the founder connects a bot). The worker then records the
   delivery as `unavailable` and goes on; it never raises (D-092). Before
@@ -52,6 +59,8 @@ from markx.notifications.sms import (
 logger = logging.getLogger("markx.push")
 
 TELEGRAM_API = "https://api.telegram.org"
+# Telegram's limit for a photo's caption, in characters (Bot API `sendPhoto`).
+CAPTION_LIMIT = 1024
 
 
 class PushStatus(StrEnum):
@@ -121,6 +130,7 @@ class PushSender(Protocol):
         language: str,
         idempotency_key: str,
         reply_markup: dict[str, Any] | None = None,
+        photo_url: str | None = None,
     ) -> PushResult | None: ...
 
 
@@ -141,6 +151,7 @@ class FakePushSender:
         language: str,
         idempotency_key: str,
         reply_markup: dict[str, Any] | None = None,
+        photo_url: str | None = None,
     ) -> PushResult:
         self._outbox.parent.mkdir(parents=True, exist_ok=True)
         record: dict[str, Any] = {
@@ -153,6 +164,8 @@ class FakePushSender:
         }
         if reply_markup is not None:
             record["reply_markup"] = reply_markup
+        if photo_url is not None:
+            record["photo_url"] = photo_url
         line = json.dumps(record, ensure_ascii=False)
         with self._outbox.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
@@ -192,8 +205,9 @@ def _is_timeout(exc: BaseException) -> bool:
 
 
 class BotApiPushSender:
-    """Telegram's Bot API `sendMessage` (D-092). Never run against Telegram:
-    the founder has not created a bot. `transport` is for the tests."""
+    """Telegram's Bot API `sendMessage`, and `sendPhoto` for a message with a
+    product photo (D-092, D-113). Never run against Telegram: the founder has
+    not created a bot. `transport` is for the tests."""
 
     provider = "telegram_bot_api"
 
@@ -210,6 +224,7 @@ class BotApiPushSender:
         if not api_base.startswith("https://"):
             raise ValueError("the Telegram API is reached over HTTPS only")
         self._url = f"{api_base}/bot{bot_token}/sendMessage"
+        self._photo_url = f"{api_base}/bot{bot_token}/sendPhoto"
         self._timeout = timeout_seconds
         self._transport: Transport = transport or UrllibTransport()
 
@@ -225,6 +240,7 @@ class BotApiPushSender:
         language: str,
         idempotency_key: str,
         reply_markup: dict[str, Any] | None = None,
+        photo_url: str | None = None,
     ) -> PushResult:
         try:
             text = texts.render_telegram(template, params, language)
@@ -239,6 +255,24 @@ class BotApiPushSender:
             # Buttons (D-102): Accept and Decline on a new order, a link to
             # the order page. Their data names an order id, never more.
             message["reply_markup"] = reply_markup
+        if (
+            photo_url is not None
+            and photo_url.startswith("https://")
+            and len(text) <= CAPTION_LIMIT
+        ):
+            photo: dict[str, Any] = {"chat_id": telegram_id, "photo": photo_url, "caption": text}
+            if reply_markup is not None:
+                photo["reply_markup"] = reply_markup
+            try:
+                return self._post(self._photo_url, photo, idempotency_key)
+            except PushSendError as exc:
+                if exc.code != PushErrorCode.INVALID_REQUEST:
+                    raise
+                # Telegram refused the photo request (400: certainly not
+                # sent), perhaps for the picture: the words go as text, once.
+        return self._post(self._url, message, idempotency_key)
+
+    def _post(self, url: str, message: dict[str, Any], idempotency_key: str) -> PushResult:
         body = json.dumps(message, ensure_ascii=False).encode("utf-8")
         headers = {
             "Accept": "application/json",
@@ -246,7 +280,7 @@ class BotApiPushSender:
             "User-Agent": "MarkX-Push/1",
         }
         try:
-            status, raw = self._transport(self._url, headers, body, self._timeout)
+            status, raw = self._transport(url, headers, body, self._timeout)
         except RedirectRefused as exc:
             raise self._fail(PushErrorCode.REDIRECT_REFUSED, idempotency_key) from exc
         except Exception as exc:  # timeout, refused, DNS, TLS

@@ -80,6 +80,8 @@ class CartItemOut(ApiModel):
     offer_id: uuid.UUID
     product_slug: str
     product_name: str
+    # The product's first photo (D-113).
+    thumb_url: str | None
     variant_attributes: dict[str, Any]
     # "Black · 128 GB", as the product page shows it.
     variant_label: str
@@ -241,6 +243,8 @@ class OrderItemOut(ApiModel):
     id: uuid.UUID
     offer_id: uuid.UUID
     title: str
+    # The product's first photo today, or null (D-113).
+    thumb_url: str | None
     variant_label: str
     condition: str
     warranty_months: int

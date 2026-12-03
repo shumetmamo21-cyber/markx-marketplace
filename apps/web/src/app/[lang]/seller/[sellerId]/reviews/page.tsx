@@ -54,7 +54,7 @@ export default async function SellerReviewsPage({ params, searchParams }: PagePr
             {review.can_reply ? (
               <SellerReplyForm sellerId={sellerId} reviewId={review.id} current={review.seller_reply} t={replyText} />
             ) : review.seller_reply ? (
-              <div className="rounded-card border-l-4 border-ink bg-paper p-3 text-sm">
+              <div className="rounded-card border-l-4 border-highland bg-mint p-3 text-sm">
                 <p className="font-semibold">{s.replyLabel}</p>
                 <p className="whitespace-pre-line break-words">{review.seller_reply}</p>
               </div>

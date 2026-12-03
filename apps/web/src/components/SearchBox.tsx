@@ -66,7 +66,7 @@ export function SearchBox({ lang, query, labels }: { lang: string; query: string
         <ul id="q-suggestions" aria-label={labels.suggestions} className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-card border border-line bg-white text-ink shadow-lg">
           {items.map((item) => (
             <li key={item.slug}>
-              <Link href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-paper focus:bg-paper">{item.name}</Link>
+              <Link href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</Link>
             </li>
           ))}
         </ul>

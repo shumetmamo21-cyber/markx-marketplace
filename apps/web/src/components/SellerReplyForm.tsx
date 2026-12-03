@@ -38,8 +38,8 @@ export function SellerReplyForm({ sellerId, reviewId, current, t }: { sellerId: 
     >
       <label htmlFor={`${id}-reply`} className="block text-sm font-semibold">{s.replyLabel}</label>
       <textarea id={`${id}-reply`} name="body" required minLength={1} maxLength={1000} rows={3} defaultValue={current ?? ""} className="w-full rounded-card border border-line bg-white p-3" />
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-ink px-4 font-bold text-paper disabled:opacity-60">{current ? s.replyChange : s.replySend}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-4 font-bold text-white disabled:opacity-60">{current ? s.replyChange : s.replySend}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

@@ -15,7 +15,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
   const en = FALLBACK_TEXT.en;
   return (
     <html lang="am">
-      <body className="min-h-dvh bg-paper text-ink antialiased">
+      <body className="min-h-dvh bg-white text-ink antialiased">
         <title>{`${am.pageTitle} · ${en.pageTitle}`}</title>
         <main id="main" data-error-page="" className="mx-auto max-w-xl space-y-6 px-4 py-16 text-center">
           <div className="space-y-2">
@@ -27,10 +27,10 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
             <p>{en.pageLead}</p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
-            <button type="button" onClick={() => retry()} className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">
+            <button type="button" onClick={() => retry()} className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">
               {am.tryAgain} · <span lang="en">{en.tryAgain}</span>
             </button>
-            <Link href="/" className="inline-flex min-h-12 items-center rounded-card border border-ink px-5 font-semibold">
+            <Link href="/" className="inline-flex min-h-12 items-center rounded-card border border-highland px-5 font-semibold">
               {am.goHome} · <span lang="en">{en.goHome}</span>
             </Link>
           </div>

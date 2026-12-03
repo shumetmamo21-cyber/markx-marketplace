@@ -37,7 +37,7 @@ export default async function ExportsPage({ params, searchParams }: PageProps<"/
       <form method="get" className="grid gap-2 sm:grid-cols-3 sm:items-end">
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.firstDay}</span><input type="date" name="first_day" defaultValue={firstDay} required className={field} /></label>
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.lastDay}</span><input type="date" name="last_day" defaultValue={lastDay} required className={field} /></label>
-        <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{a.show}</button>
+        <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.show}</button>
       </form>
       <ul className="space-y-3">
         {kinds.map(([kind, label]) => (

@@ -60,7 +60,7 @@ export default async function SellerPerformancePage({ params, searchParams }: Pa
       <ul className="flex flex-wrap gap-2">
         {PERIODS.map((p) => (
           <li key={p}>
-            <Link href={`/${lang}/seller/${sellerId}/performance?days=${p}`} aria-current={p === days ? "page" : undefined} className={`inline-flex min-h-12 items-center rounded-full border px-4 font-semibold ${p === days ? "border-ink bg-ink text-paper" : "border-line bg-white"}`}>
+            <Link href={`/${lang}/seller/${sellerId}/performance?days=${p}`} aria-current={p === days ? "page" : undefined} className={`inline-flex min-h-12 items-center rounded-full border px-4 font-semibold ${p === days ? "border-highland bg-highland text-white" : "border-line bg-white"}`}>
               {fill(s.performanceDays, { days: p })}
             </Link>
           </li>

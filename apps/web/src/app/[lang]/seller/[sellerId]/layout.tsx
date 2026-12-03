@@ -32,10 +32,10 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
   const bar = items.filter((item) => item.primary);
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-line bg-ink text-paper">
+      <header className="sticky top-0 z-20 border-b border-line bg-pine text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Wordmark label={t.brand.tagline} />
+            <Wordmark label={t.brand.tagline} onDark />
             <span className="truncate font-semibold">{membership.trade_name}</span>
           </div>
           <Suspense fallback={null}>

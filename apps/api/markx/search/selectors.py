@@ -25,11 +25,11 @@ from typing import Any, Literal
 from sqlalchemy import Select, Text, and_, case, false, func, literal, or_, select
 from sqlalchemy.orm import Session
 
+from markx.catalog import visibility
 from markx.catalog.models import (
     Brand,
     Category,
     Product,
-    ProductStatus,
     ProductTranslation,
     ProductVariant,
 )
@@ -200,12 +200,12 @@ def _delivered(db: Session, zone_id: uuid.UUID, max_hours: int | None) -> Any:
 def _public_documents() -> Select[Any]:
     """Documents of products a buyer may see right now. The document says so
     already, but it is rebuilt by the worker a little after a change; the
-    product's own status is checked at query time, so a product staff
-    withdraw is gone at once."""
+    product's own status and its photo (D-113) are checked at query time, so
+    a product staff withdraw, or whose last photo is removed, is gone at once."""
     return (
         select(SearchDocument)
         .join(Product, Product.id == SearchDocument.product_id)
-        .where(Product.status == ProductStatus.APPROVED)
+        .where(visibility.shown_to_buyers())
     )
 
 

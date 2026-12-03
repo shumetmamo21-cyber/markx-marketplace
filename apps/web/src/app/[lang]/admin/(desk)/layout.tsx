@@ -27,10 +27,10 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
   const items = adminMenu(lang, me.staff.capabilities, t);
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
-      <aside className="border-b border-line bg-ink text-paper md:min-h-dvh md:border-b-0">
+      <aside className="border-b border-line bg-pine text-white md:min-h-dvh md:border-b-0">
         <div className="flex items-center justify-between gap-2 p-4 md:block md:space-y-3">
           <div>
-            <Wordmark label={t.brand.tagline} />
+            <Wordmark label={t.brand.tagline} onDark />
             <p className="text-sm opacity-80">{t.admin.title}</p>
           </div>
           <Suspense fallback={null}>

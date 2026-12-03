@@ -49,7 +49,7 @@ export function ProductRequestForm({ query, t }: { query: string; t: Messages["s
       <button
         type="submit"
         disabled={status === "sending"}
-        className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60"
+        className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60"
       >
         {t.requestSend}
       </button>

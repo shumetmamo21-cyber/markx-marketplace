@@ -52,6 +52,13 @@ class RemoveImageIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class ImageOrderIn(BaseModel):
+    """A product's catalogue pictures in their new order, first to last
+    (D-113): every picture not removed, each once."""
+
+    image_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
 class ProblemPhotoOut(BaseModel):
     """An evidence photo, with a link that works for five minutes and only
     for the person it was issued to."""

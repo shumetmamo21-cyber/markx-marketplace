@@ -190,6 +190,9 @@ class AliasOut(ApiModel):
 
 
 class StaffProductOut(ProductOut):
+    # D-113: ready catalogue photos, and whether a buyer can see the product.
+    photo_count: int
+    shown_to_buyers: bool
     description_am: str
     description_en: str
     review_note: str | None
@@ -205,6 +208,8 @@ class StaffProductRow(ApiModel):
     name: str
     proposed_by_seller_id: uuid.UUID | None
     created_at: datetime
+    photo_count: int
+    shown_to_buyers: bool
 
 
 class RestrictedTermOut(ApiModel):

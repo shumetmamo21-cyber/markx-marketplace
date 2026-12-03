@@ -38,7 +38,8 @@ from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, sel
 from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.catalog import selectors as catalog_selectors
-from markx.catalog.models import Product, ProductStatus, ProductVariant
+from markx.catalog import visibility
+from markx.catalog.models import Product, ProductVariant
 from markx.core import ratelimit, settings_store
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.codes import new_order_code
@@ -221,7 +222,7 @@ def set_cart_item(db: Session, cart: Cart, offer_id: uuid.UUID, quantity: int) -
             Seller.status == SellerStatus.ACTIVE,
             Seller.verification_level >= _min_level(db),
             ProductVariant.is_active,
-            Product.status == ProductStatus.APPROVED,
+            visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
         )
     )
     if price is None:
@@ -325,7 +326,7 @@ def reorder(
             missing.append({
                 **words,
                 "product_slug": product.slug
-                if product is not None and product.status == ProductStatus.APPROVED
+                if product is not None and visibility.is_shown(db, product)
                 else None,
                 "reason": "cart_full" if refused.code == "cart_full" else "offer_unavailable",
             })  # fmt: skip
@@ -358,6 +359,8 @@ class Line:
     variant: ProductVariant
     product: Product
     available: int
+    # Buyers may see the product: approved, with a ready photo (D-113).
+    shown: bool
 
     @property
     def price(self) -> Money:
@@ -405,6 +408,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
         .execution_options(populate_existing=True)
     ).all()
     by_offer = {offer.id: (offer, seller, store, variant, product, inv) for offer, seller, store, variant, product, inv in rows}  # fmt: skip
+    shown = visibility.shown_ids(db, {product.id for *_, product, _inv in rows})
     lines = []
     for item in items:
         offer, seller, store, variant, product, inventory = by_offer[item.offer_id]
@@ -412,6 +416,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
             Line(
                 item=item, offer=offer, seller=seller, store=store, variant=variant,
                 product=product, available=max(inventory.on_hand - inventory.reserved, 0),
+                shown=product.id in shown,
             )
         )  # fmt: skip
     return lines
@@ -423,7 +428,7 @@ def line_problem(line: Line, min_level: int) -> str | None:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
         return "seller_not_available"
-    if line.product.status != ProductStatus.APPROVED or not line.variant.is_active:
+    if not line.shown or not line.variant.is_active:
         return "product_not_available"
     return None
 

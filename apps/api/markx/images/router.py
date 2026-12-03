@@ -2,6 +2,7 @@
 
 `/catalog/products/{slug}/images`                          a product page's pictures
 `/admin/catalog/products/{id}/images`                      catalogue pictures (staff)
+`/admin/catalog/products/{id}/images/order`                their order (staff, D-113)
 `/admin/catalog/images/{id}/remove`                        take a picture down (staff)
 `/seller/{seller_id}/products/{id}/photos`                 a store's real photos
 `/me/orders/.../problem/photos`, `/seller/.../problem/photos`,
@@ -38,6 +39,7 @@ from markx.core.storage import StoredFileMissing, get_public_storage
 from markx.images import gate_photos, selectors, service
 from markx.images.schemas import (
     GatePhotoLinkOut,
+    ImageOrderIn,
     ImageOut,
     ProblemPhotoOut,
     ProductImagesOut,
@@ -95,15 +97,27 @@ def add_catalogue_image(
     request: Request,
     db: Db,
     file: Annotated[UploadFile, File()],
-    position: Annotated[int, Form(ge=0, le=100)] = 0,
+    position: Annotated[int | None, Form(ge=0, le=100)] = None,
 ) -> ImageOut:
     """Accepted for processing: the picture is `processing` until the worker
-    has rendered it, then `ready`."""
+    has rendered it, then `ready`. Without a position it goes after the
+    product's other pictures (D-113)."""
     ratelimit.hit(f"image-upload:staff:{staff.user.id}", UPLOADS_PER_HOUR * 5, timedelta(hours=1))
     image = service.add_catalogue_image(
         db, staff.actor(request), product_id, _read(db, file), position=position
     )
     return ImageOut.model_validate(selectors.one(image))
+
+
+@admin_router.put("/catalog/products/{product_id}/images/order", response_model=list[ImageOut])
+def reorder_catalogue_images(
+    product_id: uuid.UUID, body: ImageOrderIn, staff: Curator, request: Request, db: Db
+) -> list[ImageOut]:
+    """Put a product's catalogue pictures in a new order (D-113). The first
+    is the one a buyer sees on the product card. Every catalogue picture not
+    removed is named once."""
+    images = service.reorder_catalogue_images(db, staff.actor(request), product_id, body.image_ids)
+    return [ImageOut.model_validate(selectors.one(image)) for image in images]
 
 
 @admin_router.post("/catalog/images/{image_id}/remove", response_model=ImageOut)

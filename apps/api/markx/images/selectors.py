@@ -9,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from markx.catalog.models import ImageKind, ImageStatus, Product, ProductImage, ProductStatus
+from markx.catalog import visibility
+from markx.catalog.models import ImageKind, ImageStatus, Product, ProductImage
 from markx.catalog.selectors import resolve_merged
 from markx.core import settings_store
 from markx.core.errors import NotFound
@@ -28,13 +29,14 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
     """The pictures a buyer sees on a product page: ready catalogue pictures
     in their order, then ready real photos of stores that are trading and
     may publish (the same rule as offers). A merged product shows its
-    survivor's pictures; anything not approved is "not found"."""
+    survivor's pictures; anything a buyer may not see (not approved, or
+    without a ready photo: D-113) is "not found"."""
     not_found = NotFound("product_not_found", "That product was not found.")
     product = db.scalar(select(Product).where(Product.slug == slug))
     if product is None:
         raise not_found
     product = resolve_merged(db, product)
-    if product.status != ProductStatus.APPROVED:
+    if not visibility.is_shown(db, product):
         raise not_found
     catalogue = list(
         db.scalars(
@@ -75,9 +77,19 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
 
 def first_thumbnails(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
     """Each product's first ready catalogue picture as a thumbnail link, for
-    the product card (D.9). Products without one are left out."""
+    the product card (D.9), the cart, checkout and orders (D-113). Products
+    without one are left out."""
+    return {image.product_id: public_url(thumb_key(image)) for image in _first(db, product_ids)}
+
+
+def first_main_pictures(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The same first picture at its main size (a Telegram photo, D-113)."""
+    return {image.product_id: public_url(main_key(image)) for image in _first(db, product_ids)}
+
+
+def _first(db: Session, product_ids: list[uuid.UUID]) -> list[ProductImage]:
     if not product_ids:
-        return {}
+        return []
     first = (
         select(ProductImage)
         .where(
@@ -93,7 +105,7 @@ def first_thumbnails(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUI
         )
         .ext(distinct_on(ProductImage.product_id))
     )
-    return {image.product_id: public_url(thumb_key(image)) for image in db.scalars(first)}
+    return list(db.scalars(first))
 
 
 def _row(image: ProductImage) -> dict[str, Any]:

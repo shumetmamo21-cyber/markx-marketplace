@@ -45,7 +45,7 @@ export function StaffStepForm({ next, t }: { next: string; t: Pick<Messages, "ad
         <input name="totp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required className={field} />
       </label>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="text-clay" /> : null}
-      <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-ink font-bold text-paper disabled:opacity-60">
+      <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland font-bold text-white disabled:opacity-60">
         {t.admin.signIn}
       </button>
     </form>

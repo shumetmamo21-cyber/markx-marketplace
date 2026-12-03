@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.catalog import visibility
 from markx.catalog.models import (
     Attribute,
     AttributeOption,
@@ -507,8 +508,10 @@ def create_product(
 ) -> Product:
     """Create a shared-catalogue product with its variants.
 
-    Staff create products as drafts or approved. A seller's proposal arrives
-    as pending_review and is shown to nobody until staff approve it.
+    Staff create products as drafts; a seller's proposal arrives as
+    pending_review and is shown to nobody until staff approve it. A product
+    is approved only once it has a photo (D-113), and a new product has none
+    yet, so asking for `approved` here is refused: add a photo, then approve.
     """
     if status not in (ProductStatus.DRAFT, ProductStatus.PENDING_REVIEW, ProductStatus.APPROVED):
         raise ValidationFailed(
@@ -533,12 +536,16 @@ def create_product(
     rules = attribute_rules(db, category)
     clean_specs = _validate_specs(rules, specs or {})
     clean_variants = _validate_variants(rules, variants)
+    link_name = _unique_product_slug(db, slug or name_en)
+    if status == ProductStatus.APPROVED:
+        # Checked last, so a request with other mistakes hears about those.
+        raise _photo_required()
 
     product = Product(
         category_id=category.id,
         brand_id=brand_id,
         model=(model or "").strip() or None,
-        slug=_unique_product_slug(db, slug or name_en),
+        slug=link_name,
         status=status.value,
         specs=clean_specs,
         proposed_by_seller_id=proposed_by_seller_id,
@@ -664,11 +671,22 @@ def _refuse_own_proposal(db: Session, actor: Actor, product: Product, action: st
     )  # fmt: skip
 
 
+def _photo_required() -> Conflict:
+    return Conflict(
+        "product_photo_required",
+        "A product is approved only with at least one photo. Add a photo first.",
+    )
+
+
 def approve_product(db: Session, actor: Actor, product_id: uuid.UUID) -> Product:
+    """Publish a draft or a proposal. Only with at least one catalogue photo,
+    ready or being prepared (D-113); the database refuses it otherwise too."""
     product = get_product(db, product_id)
     _refuse_own_proposal(db, actor, product, "product.approve")
     if product.status not in (ProductStatus.DRAFT, ProductStatus.PENDING_REVIEW):
         raise Conflict("product_not_approvable", "Only a draft or a proposal can be approved.")
+    if visibility.approvable_photo_count(db, product.id) == 0:
+        raise _photo_required()
     return _change_status(db, actor, product, ProductStatus.APPROVED, "product.approve")
 
 

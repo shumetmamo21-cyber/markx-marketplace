@@ -24,7 +24,7 @@ export function AddToCart({ offerId, cartHref, labels, quantity = 1 }: { offerId
   };
   if (state === "added") {
     return (
-      <p role="status" className="text-sm font-semibold">
+      <p role="status" className="text-sm font-semibold text-highland">
         {labels.added} · <Link href={cartHref} className="underline">{labels.cart}</Link>
       </p>
     );
@@ -35,7 +35,7 @@ export function AddToCart({ offerId, cartHref, labels, quantity = 1 }: { offerId
         type="button"
         disabled={state === "adding"}
         onClick={add}
-        className="min-h-12 w-full rounded-card bg-adey px-4 font-bold disabled:opacity-60"
+        className="min-h-12 w-full rounded-card bg-highland text-white px-4 font-bold disabled:opacity-60"
       >
         {state === "adding" ? labels.adding : labels.add}
       </button>

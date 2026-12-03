@@ -13,7 +13,7 @@ from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.core.ids import uuid7
 from tests.conftest import ApiClient, error_code
-from tests.factories import make_catalog, make_product, phone_body, staff_client
+from tests.factories import add_ready_photo, make_catalog, make_product, phone_body, staff_client
 
 CURATOR = "0911000300"
 MISSING = "00000000-0000-7000-8000-000000000000"
@@ -204,6 +204,10 @@ def test_only_approved_products_are_public(
     hidden = ApiClient().get(f"/catalog/products/{product['slug']}")
     assert (hidden.status_code, error_code(hidden)) == (404, "product_not_found")
 
+    # D-113: a product is approved only with a photo.
+    no_photo = staff.post(f"/admin/catalog/products/{product['id']}/approve")
+    assert (no_photo.status_code, error_code(no_photo)) == (409, "product_photo_required")
+    add_ready_photo(staff, product["id"])
     approved = staff.post(f"/admin/catalog/products/{product['id']}/approve")
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
@@ -255,7 +259,9 @@ def test_a_product_with_nothing_to_choose_gets_one_default_variant(
             "category_id": catalog["electronics"],
             "name_am": "ቻርጀር",
             "name_en": "USB-C Charger",
-            "status": "approved",
+            # A draft: a new product has no photo yet, so it cannot be
+            # created approved (D-113).
+            "status": "draft",
         },
     )
     assert accessory.status_code == 201
@@ -464,10 +470,10 @@ def test_the_restricted_goods_list_blocks_listings(
         )
         == "restricted_goods"
     )
-    # Whole words only: "drum" is not "rum".
+    # Whole words only: "drum" is not "rum". (A draft: approved needs a photo, D-113.)
     assert (
         staff.post(
-            "/admin/catalog/products", json=phone_body(catalog, name_en="Drum Kit")
+            "/admin/catalog/products", json=phone_body(catalog, name_en="Drum Kit", status="draft")
         ).status_code
         == 201
     )
@@ -573,13 +579,17 @@ def test_customers_and_visitors_cannot_curate(catalog: dict[str, Any]) -> None:
 def test_curation_is_audited(staff: ApiClient, catalog: dict[str, Any], db: DbSession) -> None:
     a = make_product(staff, catalog, status="draft")
     b = make_product(staff, catalog)
+    add_ready_photo(staff, a["id"])  # D-113: approved only with a photo
     staff.post(f"/admin/catalog/products/{a['id']}/approve")
     staff.post(f"/admin/catalog/products/{a['id']}/merge", json={"into_product_id": b["id"]})
     actions = db.scalars(
         select(AuditLog.action).where(AuditLog.target_id == a["id"]).order_by(AuditLog.occurred_at)
     ).all()
     assert actions == ["product.create", "product.approve", "product.merge"]
-    approve = db.scalars(select(AuditLog).where(AuditLog.action == "product.approve")).one()
+    # `b` was approved too, after its photo (D-113): this is a's approval.
+    approve = db.scalars(
+        select(AuditLog).where(AuditLog.action == "product.approve", AuditLog.target_id == a["id"])
+    ).one()
     assert (approve.before, approve.after["status"]) == ({"status": "draft"}, "approved")
     assert approve.actor_type == "staff"
 

@@ -52,6 +52,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
           </div>
           <div className="space-y-2 border-t border-line pt-3">
             <h3 className="font-bold">{a.areasTitle}</h3>
+            {zone.areas.some((area) => area.is_active) ? null : <p className="text-sm font-semibold text-clay" data-zone-no-areas="">{a.zoneNoAreas}</p>}
             <ul className="grid gap-2 sm:grid-cols-2">
               {zone.areas.map((area) => (
                 <li key={area.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line p-2">
@@ -64,7 +65,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
           </div>
         </section>
       ))}
-      <section className="rounded-card border border-ink bg-white p-4">
+      <section className="rounded-card border border-highland bg-white p-4">
         <NewZoneForm t={text} />
       </section>
     </div>

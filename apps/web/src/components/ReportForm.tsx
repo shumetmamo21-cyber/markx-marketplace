@@ -25,7 +25,7 @@ export function ReportForm({ target, t }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   const title = t.report[target.type];
-  if (message?.ok) return <p role="status" className="text-sm font-semibold">{message.text}</p>;
+  if (message?.ok) return <p role="status" className="text-sm font-semibold text-highland">{message.text}</p>;
   return (
     <details className="text-sm">
       <summary className="inline-flex min-h-12 cursor-pointer items-center text-slate underline">{title}</summary>
@@ -60,7 +60,7 @@ export function ReportForm({ target, t }: Props) {
           <span className="font-semibold">{t.report.note}</span>
           <textarea name="note" maxLength={500} rows={2} className="w-full rounded-card border border-line bg-white p-3" />
         </label>
-        <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60">{t.report.send}</button>
+        <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">{t.report.send}</button>
         {message ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
       </form>
     </details>

@@ -26,14 +26,14 @@ const clientNow = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
 const serverNow = () => null;
 
 const PILL: Record<TelegramTone, string> = {
-  neutral: "border border-line bg-paper text-ink",
-  waiting: "bg-adey text-ink",
-  good: "bg-highland text-paper",
-  bad: "bg-clay text-paper",
+  neutral: "border border-line bg-white text-ink",
+  waiting: "bg-mint text-pine",
+  good: "bg-highland text-white",
+  bad: "bg-clay text-white",
 };
-const primary = "inline-flex min-h-12 items-center justify-center rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60";
-const secondary = "inline-flex min-h-12 items-center justify-center rounded-card border border-ink px-4 font-semibold disabled:opacity-60";
-const dangerSolid = "inline-flex min-h-12 items-center justify-center rounded-card bg-clay px-5 font-bold text-paper disabled:opacity-60";
+const primary = "inline-flex min-h-12 items-center justify-center rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
+const secondary = "inline-flex min-h-12 items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
+const dangerSolid = "inline-flex min-h-12 items-center justify-center rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
 const danger = "inline-flex min-h-12 items-center justify-center rounded-card border border-clay px-4 font-semibold text-clay disabled:opacity-60";
 
 export function TelegramConnection({ initial, lang, t }: { initial: Connection; lang: Locale; t: T }) {

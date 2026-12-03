@@ -11,7 +11,7 @@ export function CategoryChooser({ categories, label, button, lead }: { categorie
           {categories.map((c) => <option key={c.id} value={c.slug} disabled={!c.is_active}>{c.label}</option>)}
         </select>
       </label>
-      <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{button}</button>
+      <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{button}</button>
     </form>
   );
 }

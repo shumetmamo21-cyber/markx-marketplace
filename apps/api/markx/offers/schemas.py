@@ -182,6 +182,8 @@ class PriceListItemOut(PublicOfferOut):
     product_name: str
     variant_attributes: dict[str, Any]
     variant_label: str
+    # The product's first photo (D-113).
+    thumb_url: str | None
 
 
 class ModerationIn(ApiModel):

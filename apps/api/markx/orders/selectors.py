@@ -25,6 +25,7 @@ from markx.core.money import Money
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS, DeliveryZone, Shipment, TrackingEvent
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
+from markx.images.selectors import first_thumbnails
 from markx.orders import notice, service
 from markx.orders.models import (
     Cart,
@@ -80,6 +81,7 @@ def cart_view(
     lines = service.load_lines(db, cart.id) if cart is not None else []
     names = _names(db, {line.product.id for line in lines}, language)
     labels = catalog_selectors.variant_labels(db, (line.product for line in lines), language)
+    thumbs = first_thumbnails(db, sorted({line.product.id for line in lines}))
     min_level = service._min_level(db)
     rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
 
@@ -101,6 +103,7 @@ def cart_view(
                     "offer_id": line.offer.id,
                     "product_slug": line.product.slug,
                     "product_name": names.get(line.product.id, ""),
+                    "thumb_url": thumbs.get(line.product.id),
                     "variant_attributes": line.variant.attribute_values,
                     "variant_label": labels.get(line.variant.id, ""),
                     "condition": line.offer.condition,
@@ -255,12 +258,18 @@ def _problems(db: Session, seller_order_ids: list[uuid.UUID]) -> dict[uuid.UUID,
     return by_order
 
 
-def _item_out(item: OrderItem, language: str) -> dict[str, Any]:
+def _thumbs(db: Session, items: dict[uuid.UUID, list[OrderItem]]) -> dict[uuid.UUID, str]:
+    """Each ordered product's first photo, as a thumbnail link (D-113)."""
+    return first_thumbnails(db, sorted({i.product_id for group in items.values() for i in group}))
+
+
+def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> dict[str, Any]:
     other = "en" if language == "am" else "am"
     return {
         "id": item.id,
         "offer_id": item.offer_id,
         "title": getattr(item, f"title_{language}") or getattr(item, f"title_{other}"),
+        "thumb_url": thumbs.get(item.product_id),
         "variant_label": getattr(item, f"variant_label_{language}")
         or getattr(item, f"variant_label_{other}"),
         "condition": item.condition,
@@ -343,6 +352,7 @@ def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]
     ).all()
     ids = [seller_order.id for seller_order, _, _ in rows]
     items, events = _items(db, ids), _events(db, ids)
+    thumbs = _thumbs(db, items)
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
     problems = _problems(db, ids)
@@ -396,7 +406,9 @@ def _buyer_order_out(db: Session, order: Order, language: str) -> dict[str, Any]
                 }
                 if shows_contact
                 else None,
-                "items": [_item_out(item, language) for item in items.get(seller_order.id, [])],
+                "items": [
+                    _item_out(item, language, thumbs) for item in items.get(seller_order.id, [])
+                ],
                 "events": events.get(seller_order.id, []),
             }
         )
@@ -475,6 +487,7 @@ def _seller_order_out(
     *,
     may_see_contact: bool,
     problem: dict[str, Any] | None,
+    thumbs: dict[uuid.UUID, str],
 ) -> dict[str, Any]:
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
@@ -527,7 +540,7 @@ def _seller_order_out(
         }
         if shows_contact
         else None,
-        "items": [_item_out(item, language) for item in items],
+        "items": [_item_out(item, language, thumbs) for item in items],
         "events": events,
     }  # fmt: skip
 
@@ -556,6 +569,7 @@ def seller_orders(
     rows = db.execute(query).all()
     ids = [seller_order.id for seller_order, _ in rows]
     items, events = _items(db, ids), _events(db, ids)
+    thumbs = _thumbs(db, items)
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
     problems = _problems(db, ids)
@@ -564,7 +578,7 @@ def seller_orders(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
             shipments[seller_order.id], tracking.get(shipments[seller_order.id].id, []),
             intents[seller_order.id], language, may_see_contact=may_see_contact,
-            problem=problems.get(seller_order.id),
+            problem=problems.get(seller_order.id), thumbs=thumbs,
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -587,12 +601,12 @@ def seller_order(
         raise NotFound("order_not_found", "That order was not found.")
     found, order = row
     ids = [found.id]
-    shipments = _shipments(db, ids)
+    shipments, items = _shipments(db, ids), _items(db, ids)
     return _seller_order_out(
-        order, found, _items(db, ids).get(found.id, []), _events(db, ids).get(found.id, []),
+        order, found, items.get(found.id, []), _events(db, ids).get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
-        problem=_problems(db, ids).get(found.id),
+        problem=_problems(db, ids).get(found.id), thumbs=_thumbs(db, items),
     )  # fmt: skip
 
 

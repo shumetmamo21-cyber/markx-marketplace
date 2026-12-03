@@ -43,7 +43,7 @@ export function OrderActions({ orderId, part, t, types }: Props) {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {part.can_confirm_received ? (
-          <button type="button" disabled={busy !== null} onClick={() => act("received", () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/confirm-received", base))} className="min-h-12 rounded-card bg-adey px-4 font-bold disabled:opacity-60">
+          <button type="button" disabled={busy !== null} onClick={() => act("received", () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/confirm-received", base))} className="min-h-12 rounded-card bg-highland text-white px-4 font-bold disabled:opacity-60">
             {busy === "received" ? t.receiving : t.received}
           </button>
         ) : null}
@@ -53,7 +53,7 @@ export function OrderActions({ orderId, part, t, types }: Props) {
           </button>
         ) : null}
         {part.can_cancel ? (
-          <button type="button" disabled={busy !== null} onClick={() => act("cancel", () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/cancel", { ...base, body: {} }))} className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60">
+          <button type="button" disabled={busy !== null} onClick={() => act("cancel", () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/cancel", { ...base, body: {} }))} className="min-h-12 rounded-card border border-clay px-4 font-semibold text-clay disabled:opacity-60">
             {busy === "cancel" ? t.cancelling : t.cancel}
           </button>
         ) : null}

@@ -23,8 +23,8 @@ import { ProblemNotice } from "./Resilience";
 type T = Pick<Messages, "auth" | "apiErrors">;
 
 const POLL_MS = 2_500;
-const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-[#0F6A9E] px-5 text-lg font-bold text-white disabled:opacity-60";
-const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-ink px-4 font-semibold disabled:opacity-60";
+const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 text-lg font-bold text-white disabled:opacity-60";
+const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
 
 export function TelegramSignIn({ lang, t, next }: { lang: Locale; t: T; next: string }) {
   const g = t.auth.telegram;
@@ -123,7 +123,7 @@ export function TelegramSignIn({ lang, t, next }: { lang: Locale; t: T; next: st
         </div>
       ) : null}
 
-      <p role="status" aria-live="polite" className="font-semibold">{step.status === "signedIn" ? g.signedIn : ""}</p>
+      <p role="status" aria-live="polite" className="font-semibold text-highland">{step.status === "signedIn" ? g.signedIn : ""}</p>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void start()} busy={starting} className="text-clay" /> : null}
       {checkFailed && step.poll ? <p role="alert" className="text-sm font-semibold text-clay">{g.checkFailed}</p> : null}
       {step.status === "start" ? <p className="text-sm text-slate">{g.noTelegram}</p> : null}

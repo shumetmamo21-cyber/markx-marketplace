@@ -56,7 +56,7 @@ export function ProblemNotice({ code, text, retry, busy = false, className = "fo
           onClick={retry === "submit" ? undefined : retry}
           disabled={busy}
           data-retry=""
-          className="min-h-12 rounded-card border border-ink bg-white px-4 font-semibold text-ink disabled:opacity-60"
+          className="min-h-12 rounded-card border border-highland bg-white px-4 font-semibold text-ink disabled:opacity-60"
         >
           {busy ? r.retrying : r.tryAgain}
         </button>
@@ -103,11 +103,11 @@ export function ErrorPanel({ retry, home, inside = false }: {
             // stays, so the button is given back.
             setTimeout(() => setTrying(false), 1500);
           }}
-          className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper disabled:opacity-60"
+          className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60"
         >
           {trying ? r.retrying : r.tryAgain}
         </button>
-        <Link href={target.href} className="inline-flex min-h-12 items-center rounded-card border border-ink px-5 font-semibold">{target.label}</Link>
+        <Link href={target.href} className="inline-flex min-h-12 items-center rounded-card border border-highland px-5 font-semibold">{target.label}</Link>
       </div>
     </Frame>
   );

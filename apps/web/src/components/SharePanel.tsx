@@ -22,7 +22,7 @@ export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading }
         <div className="min-w-0 flex-1 space-y-2 text-sm">
           <label className="block space-y-1">
             <span className="block font-semibold">{s.link}</span>
-            <input readOnly value={links.page} className="min-h-12 w-full rounded-card border border-line bg-paper px-3" />
+            <input readOnly value={links.page} className="min-h-12 w-full rounded-card border border-line bg-mint px-3" />
           </label>
           <ul className="space-y-1">
             <li><a href={links.telegram} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center font-semibold underline">{s.telegram}</a></li>

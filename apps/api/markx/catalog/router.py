@@ -183,10 +183,15 @@ def list_products(
     status: Literal["draft", "pending_review", "approved", "merged", "archived"] | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     lang: LangQuery = "en",
+    missing_photo: bool = False,
 ) -> list[StaffProductRow]:
+    """`missing_photo=true`: the approved products buyers cannot see because
+    no photo is ready yet (D-113)."""
     return [
         StaffProductRow.model_validate(r)
-        for r in selectors.staff_products(db, lang, status=status, limit=limit)
+        for r in selectors.staff_products(
+            db, lang, status=status, limit=limit, missing_photo=missing_photo
+        )
     ]
 
 

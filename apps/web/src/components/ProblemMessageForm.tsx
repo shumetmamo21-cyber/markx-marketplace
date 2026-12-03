@@ -39,8 +39,8 @@ export function ProblemMessageForm({ orderId, sellerOrderId, t }: { orderId: str
     >
       <label htmlFor={`${id}-body`} className="block font-semibold">{t.orders.problemMessage}</label>
       <textarea id={`${id}-body`} name="body" required minLength={1} maxLength={2000} rows={2} className="w-full rounded-card border border-line bg-white p-3" />
-      <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60">{t.orders.problemMessageSend}</button>
-      {message?.ok ? <p role="status" className="font-semibold">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">{t.orders.problemMessageSend}</button>
+      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );

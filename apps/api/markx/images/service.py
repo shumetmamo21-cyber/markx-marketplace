@@ -77,6 +77,9 @@ MAIN_SIDE, MAIN_MAX_BYTES = 1200, 150_000
 EVIDENCE_SIDE, EVIDENCE_MAX_BYTES = 1600, 600_000
 PROBLEM_PHOTO_LINK_SECONDS = 300
 
+# `product_images.position` is a small integer; a picture never needs more.
+MAX_POSITION = 100
+
 # The first key of the advisory lock that serialises uploads to one product,
 # so two at once cannot both pass the per-product limit. Spells "MXIM".
 _UPLOAD_LOCK_SPACE = 0x4D58494D
@@ -191,10 +194,23 @@ def _store_and_queue(
 # -- catalogue pictures (staff) ------------------------------------------------------------
 
 
+def _next_position(db: Session, product_id: uuid.UUID) -> int:
+    """After the last catalogue picture shown or being prepared (D-113)."""
+    last = db.scalar(
+        select(func.max(ProductImage.position)).where(
+            ProductImage.product_id == product_id,
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+            ProductImage.status != ImageStatus.REMOVED,
+        )
+    )
+    return 0 if last is None else min(int(last) + 1, MAX_POSITION)
+
+
 def add_catalogue_image(
-    db: Session, actor: Actor, product_id: uuid.UUID, data: bytes, *, position: int
+    db: Session, actor: Actor, product_id: uuid.UUID, data: bytes, *, position: int | None
 ) -> ProductImage:
-    """A catalogue picture, by staff who curate the catalogue (C.4)."""
+    """A catalogue picture, by staff who curate the catalogue (C.4). Without
+    a position it goes after the others (D-113)."""
     product = db.get(Product, product_id)
     if product is None:
         raise NotFound("product_not_found", "That product was not found.")
@@ -205,9 +221,91 @@ def add_catalogue_image(
     limit = settings_store.get_int(db, "images.max_catalogue_per_product")
     if _shown_count(db, product.id, kind=ImageKind.CATALOGUE.value) >= limit:
         raise Conflict("too_many_images", f"A product may have at most {limit} pictures.")
+    if position is None:
+        position = _next_position(db, product.id)
     return _store_and_queue(
         db, actor, product, upload, kind=ImageKind.CATALOGUE, seller_id=None, position=position
     )
+
+
+def require_proposal_photos(db: Session, uploads: list[bytes]) -> None:
+    """A seller's suggestion brings one photo at least, and no more than a
+    product may have (D-113). Checked before anything is created."""
+    limit = settings_store.get_int(db, "images.max_catalogue_per_product")
+    if not uploads:
+        raise ValidationFailed(
+            "photo_required", "Add at least one photo of the product to your suggestion."
+        )
+    if len(uploads) > limit:
+        raise Conflict("too_many_images", f"A product may have at most {limit} pictures.")
+
+
+def add_proposal_photos(
+    db: Session, actor: Actor, product: Product, uploads: list[bytes]
+) -> list[ProductImage]:
+    """The photos a seller sends with a product suggestion (D-113): at least
+    one, and no more than a product may have. They become the product's
+    catalogue pictures, which staff may reorder, replace or remove before
+    approving. The caller has just created the proposal in this transaction."""
+    require_proposal_photos(db, uploads)
+    cleaned = [clean_upload(db, data) for data in uploads]
+    _lock_product_uploads(db, product.id)
+    stored: list[ProductImage] = []
+    for position, upload in enumerate(cleaned):
+        stored.append(
+            _store_and_queue(
+                db,
+                actor,
+                product,
+                upload,
+                kind=ImageKind.CATALOGUE,
+                seller_id=None,
+                position=position,
+            )
+        )
+    return stored
+
+
+def reorder_catalogue_images(
+    db: Session, actor: Actor, product_id: uuid.UUID, image_ids: list[uuid.UUID]
+) -> list[ProductImage]:
+    """Staff put a product's catalogue pictures in a new order (D-113). The
+    list must name every catalogue picture not removed, each once; the
+    first is the one on the product card. Logged."""
+    product = db.get(Product, product_id)
+    if product is None:
+        raise NotFound("product_not_found", "That product was not found.")
+    if product.status in (ProductStatus.ARCHIVED, ProductStatus.MERGED):
+        raise Conflict("product_not_editable", "Pictures cannot be changed on this product.")
+    _lock_product_uploads(db, product.id)
+    images = {
+        image.id: image
+        for image in db.scalars(
+            select(ProductImage)
+            .where(
+                ProductImage.product_id == product.id,
+                ProductImage.kind == ImageKind.CATALOGUE.value,
+                ProductImage.status != ImageStatus.REMOVED,
+            )
+            .with_for_update()
+        )
+    }
+    if len(image_ids) != len(set(image_ids)) or set(image_ids) != set(images):
+        raise ValidationFailed(
+            "image_order_invalid", "List every picture of this product once, in the new order."
+        )
+    before = [
+        str(image.id)
+        for image in sorted(images.values(), key=lambda i: (i.position, i.created_at, i.id))
+    ]
+    for position, image_id in enumerate(image_ids):
+        images[image_id].position = position
+    db.flush()
+    record_by(
+        db, actor, "product_image.reorder", "product", product.id,
+        before={"order": before}, after={"order": [str(i) for i in image_ids]},
+    )  # fmt: skip
+    return [images[image_id] for image_id in image_ids]
 
 
 def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str) -> ProductImage:

@@ -47,7 +47,7 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
           <p className="text-sm text-slate">{confirmedText}</p>
         </div>
         <div className="flex flex-wrap gap-1 text-sm font-semibold">
-          <span className={`rounded-full border px-2 py-0.5 ${offer.status === "active" ? "border-ink" : "border-clay text-clay"}`}>{statusText}</span>
+          <span className={`rounded-full border px-2 py-0.5 ${offer.status === "active" ? "border-highland" : "border-clay text-clay"}`}>{statusText}</span>
           {offer.is_low_stock ? <span className="rounded-full border border-clay px-2 py-0.5 text-clay">{s.lowStock}</span> : null}
           {offer.needs_confirmation ? <span className="rounded-full border border-clay px-2 py-0.5 text-clay">{s.needsConfirmation}</span> : null}
         </div>
@@ -79,13 +79,13 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
           <span className="block text-sm font-semibold">{s.stock}</span>
           <input name="stock" type="number" min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
         </label>
-        <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-ink px-4 font-bold text-paper disabled:opacity-60">{s.save}</button>
+        <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-4 font-bold text-white disabled:opacity-60">{s.save}</button>
         {offer.status === "active" || offer.status === "paused" ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => run(() => browserApi.POST(offer.status === "active" ? "/api/v1/seller/{seller_id}/offers/{offer_id}/pause" : "/api/v1/seller/{seller_id}/offers/{offer_id}/resume", path))}
-            className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60"
+            className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60"
           >
             {offer.status === "active" ? s.pause : s.resume}
           </button>
@@ -93,7 +93,7 @@ export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }
       </form>
       {offer.reserved > 0 ? <p className="text-sm text-slate">{fill(s.held, { count: offer.reserved })}</p> : null}
       <p><Link href={photosHref} className="inline-flex min-h-12 items-center text-sm font-semibold underline">{s.photosLink}</Link></p>
-      {note?.ok ? <p role="status" className="text-sm font-semibold">{note.text}</p> : null}
+      {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}
       {note && !note.ok ? <ProblemNotice code={note.code} text={note.text} retry={note.retry} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </li>
   );

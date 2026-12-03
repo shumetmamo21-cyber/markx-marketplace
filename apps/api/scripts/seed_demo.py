@@ -3,7 +3,8 @@
     cd apps/api && uv run python -m scripts.seed_demo
 
 Everything is created the way a person would create it: staff curate the
-catalogue and delivery zones, sellers are invited, sign in with a code,
+catalogue (each product approved only with a photo, D-113) and delivery
+zones, sellers are invited, sign in with a code,
 apply with documents, are approved by staff and list offers, and a buyer
 signs in and saves an address (a customer of long standing: D-109). Every rule, audit row and search document is
 therefore produced by the same code as in production.
@@ -24,7 +25,7 @@ from typing import Any
 
 import pyotp
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 from sqlalchemy import select
 
 from markx.accounts import service as accounts
@@ -73,6 +74,19 @@ class Browser:
 def _png() -> bytes:
     buffer = io.BytesIO()
     Image.new("RGB", (64, 48), (230, 224, 214)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def _phone_photo(colour: tuple[int, int, int]) -> bytes:
+    """A DEMO product photo: a drawn phone in the product's colour on white.
+    Not a picture of the real product (D-113: approval needs a photo)."""
+    picture = Image.new("RGB", (400, 400), (255, 255, 255))
+    draw = ImageDraw.Draw(picture)
+    draw.rounded_rectangle((120, 40, 280, 360), radius=28, fill=colour)
+    draw.rounded_rectangle((134, 70, 266, 320), radius=10, fill=(231, 244, 238))
+    draw.ellipse((188, 328, 212, 352), fill=(255, 255, 255))
+    buffer = io.BytesIO()
+    picture.save(buffer, "PNG")
     return buffer.getvalue()
 
 
@@ -149,17 +163,17 @@ def _catalogue(staff: Browser) -> dict[str, Any]:
         for name in ("Samsung", "Tecno", "Infinix", "Apple", "Xiaomi")
     }
     products = {}
-    for key, brand, model, name_am, name_en, screen_in, variants, aliases in (
+    for key, brand, model, name_am, name_en, screen_in, variants, aliases, colour in (
         ("a16", "Samsung", "SM-A165F", "ሳምሰንግ ጋላክሲ A16", "Samsung Galaxy A16", 6.7,
-         [("128gb", "black"), ("256gb", "black")], ["ሳምሰንግ A16"]),
+         [("128gb", "black"), ("256gb", "black")], ["ሳምሰንግ A16"], (16, 37, 28)),
         ("spark", "Tecno", "KJ5", "ቴክኖ ስፓርክ 20", "Tecno Spark 20", 6.6,
-         [("128gb", "blue"), ("256gb", "black")], []),
+         [("128gb", "blue"), ("256gb", "black")], [], (30, 80, 160)),
         ("hot", "Infinix", "X6528", "ኢንፊኒክስ ሆት 40i", "Infinix Hot 40i", 6.56,
-         [("128gb", "black")], []),
+         [("128gb", "black")], [], (40, 40, 40)),
         ("iphone", "Apple", "A2633", "አይፎን 13", "Apple iPhone 13", 6.1,
-         [("128gb", "white"), ("256gb", "black")], ["iphone"]),
+         [("128gb", "white"), ("256gb", "black")], ["iphone"], (150, 160, 155)),
         ("redmi", "Xiaomi", "23108RN04Y", "ሻዎሚ ሬድሚ 13C", "Xiaomi Redmi 13C", 6.74,
-         [("64gb", "green"), ("128gb", "black")], ["redmi"]),
+         [("64gb", "green"), ("128gb", "black")], ["redmi"], (17, 105, 78)),
     ):  # fmt: skip
         product = post(
             "/admin/catalog/products",
@@ -172,11 +186,18 @@ def _catalogue(staff: Browser) -> dict[str, Any]:
                 "variants": [
                     {"attribute_values": {"storage": s, "colour": c}} for s, c in variants
                 ],
-                "status": "approved",
+                "status": "draft",
             },
         )  # fmt: skip
         for alias in aliases:
             post(f"/admin/catalog/products/{product['id']}/aliases", {"alias": alias})
+        # D-113: approved only with a photo; the worker pass at the end makes
+        # its sizes, and the product is shown to buyers from then on.
+        staff.call(
+            "POST", f"/admin/catalog/products/{product['id']}/images",
+            files={"file": (f"{key}.png", _phone_photo(colour), "image/png")},
+        )  # fmt: skip
+        staff.call("POST", f"/admin/catalog/products/{product['id']}/approve")
         products[key] = product
     return products
 
@@ -308,7 +329,10 @@ def main() -> int:
             raise SystemExit("the demo buyer was not created")
         demo_buyer.created_at = datetime.now(UTC) - timedelta(days=DEMO_BUYER_AGE_DAYS)
 
-    run_once(datetime.now(UTC), outbox_limit=None)  # the search documents, every message
+    # The product photos' sizes, the search documents, every message; then
+    # the search updates that making the photos' sizes queued (D-113).
+    run_once(datetime.now(UTC), outbox_limit=None)
+    run_once(datetime.now(UTC), outbox_limit=None)
     sys.stdout.write(
         "DEMO data created (local only; none of it is real).\n"
         f"  Staff sign-in: phone {STAFF_PHONE}, password {STAFF_PASSWORD}\n"

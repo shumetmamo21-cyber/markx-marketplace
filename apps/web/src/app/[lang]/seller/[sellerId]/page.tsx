@@ -57,7 +57,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       {shop.review_note ? <p className="rounded-card border border-clay bg-white p-3">{fill(s.reviewNote, { note: shop.review_note })}</p> : null}
 
       {shop.missing.length ? (
-        <section aria-labelledby="missing" className="space-y-2 rounded-card border border-adey bg-white p-4">
+        <section aria-labelledby="missing" className="space-y-2 rounded-card border border-highland bg-white p-4">
           <h2 id="missing" className="font-bold">{s.missingTitle}</h2>
           <ul className="list-disc space-y-1 pl-5">
             {shop.missing.map((item) => (
@@ -110,7 +110,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <ul className="grid gap-2 sm:grid-cols-2">
           {screens.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} className="flex min-h-12 items-center rounded-card border border-line bg-white px-4 font-semibold hover:border-ink">{item.label}</Link>
+              <Link href={item.href} className="flex min-h-12 items-center rounded-card border border-line bg-white px-4 font-semibold hover:border-highland">{item.label}</Link>
             </li>
           ))}
         </ul>

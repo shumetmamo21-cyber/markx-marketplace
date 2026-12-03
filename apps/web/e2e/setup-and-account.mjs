@@ -8,9 +8,11 @@
 // the catalogue (a category, a choice attribute linked to it as the detail
 // that tells versions apart, a brand, a word not allowed and removed again),
 // create a product with two versions, add a third version, an alternative
-// name and new text. A new demo shop is opened through the API; staff set its
+// name and new text, then a photo, and approve it (D-113: approved and shown
+// only with a photo). A new demo shop is opened through the API; staff set its
 // level, suspend and reinstate it and record a re-check on its page. The shop
-// pins its location (shown as a map link on its page), suggests a product,
+// pins its location (shown as a map link on its page), suggests a product
+// with a photo,
 // lists a Tecno, declines the buyer's order for it, and the buyer sees the
 // next-best offer from another shop. The buyer uses the account page (name,
 // an address added and removed, messages marked read, a data request), the
@@ -20,6 +22,7 @@
 // pixels in both languages.
 //
 // Each run signs the demo buyer and one new demo phone in by code once.
+import { spawnSync } from 'node:child_process';
 import { createHmac, randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -251,7 +254,7 @@ let browser;
   await staff.locator(`select[name=variant_0_${attrCode}]`).selectOption('matte');
   await staff.getByRole('button', { name: 'Another version' }).click();
   await staff.locator(`select[name=variant_1_${attrCode}]`).selectOption('gloss');
-  await staff.getByLabel('Publish at once (otherwise a draft)').check();
+  await staff.getByText('It is saved as a draft. Add its photos on the next page, then approve it.').waitFor();
   await staff.getByRole('button', { name: 'Create the product' }).click();
   await staff.waitForURL(/\/en\/admin\/products\/[0-9a-f-]{36}$/);
   const productId = staff.url().split('/').at(-1);
@@ -268,10 +271,28 @@ let browser;
   await textForm.getByLabel('Description in English').fill('A demo product made by the browser journey.');
   await textForm.getByRole('button', { name: 'Save the text' }).click();
   expect((await answer(textForm)).ok, 'the text was refused');
+  // D-113: approved and shown only with a photo. Staff add one on the
+  // product's page from the phone-sized form, then approve; one worker pass
+  // makes its sizes (on a laptop the worker runs only when started).
+  const photos = staff.locator('section[aria-labelledby=photos]');
+  await photos.getByText('No photo yet.').waitFor();
+  await staff.locator('section[aria-labelledby=approve]').getByText('Add at least one photo before approving.').waitFor();
+  const photoForm = photos.locator('form', { has: staff.locator('input[name=file]') });
+  await photoForm.locator('input[name=file]').setInputFiles({ name: 'gadget.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await photoForm.getByRole('button', { name: 'Upload' }).click();
+  expect((await answer(photoForm)).ok, 'the photo was refused');
+  await photos.locator('[data-photo-id]', { hasText: 'First photo' }).waitFor();
+  const approveSection = staff.locator('section[aria-labelledby=approve]');
+  await approveSection.getByRole('button', { name: 'Approve and publish' }).click();
+  await approveSection.waitFor({ state: 'detached' });
+  const worker = spawnSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+  expect(worker.status === 0, `the worker pass failed: ${`${worker.stdout}${worker.stderr}`.slice(-600)}`);
   const slug = (await asStaff('GET', `/api/v1/admin/catalog/products/${productId}?lang=en`)).body.slug;
   const shown = await (await staff.goto(`${BASE}/en/p/${slug}`)).status();
   expect(shown === 200, `the published product page answered ${shown}`);
-  console.log('3 staff: product published with two versions, a third added, a search name and its text; its page is live');
+  const photoShown = await staff.locator('main img').first().evaluate((img) => img.complete && img.naturalWidth > 0);
+  expect(photoShown, 'the product page shows no photo');
+  console.log('3 staff: product made with two versions, a third added, a search name, its text and a photo; approved, its page is live with the photo');
 
   // 4. A new demo shop, opened through the API (the seller journey drives those screens).
   const shopContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
@@ -349,12 +370,16 @@ let browser;
   await shop.getByLabel('Name in Amharic').fill(`የሱቅ ጥቆማ ${RUN}`);
   await shop.getByLabel('Name in English').fill(`Shop Suggestion ${RUN}`);
   await shop.locator(`select[name=variant_0_${attrCode}]`).selectOption('gloss');
+  // D-113: a suggestion needs at least one photo; the form will not send without one.
+  await shop.locator('input[name=photos]').setInputFiles({ name: 'suggestion.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await shop.getByRole('button', { name: 'Send to MarkX for review' }).click();
   expect((await answer(shop)).text.includes('MarkX checks it'), 'the suggestion was not sent');
   const pending = (await asStaff('GET', '/api/v1/admin/catalog/products?status=pending_review&limit=200&lang=en')).body;
   const suggestion = pending.find((p) => p.name === `Shop Suggestion ${RUN}`);
   expect(suggestion && suggestion.proposed_by_seller_id === sellerId, 'staff do not see the suggestion');
-  console.log('7 the shop suggested a product; staff see it waiting for review');
+  const suggestedPhotos = (await asStaff('GET', `/api/v1/admin/catalog/products/${suggestion.id}/images`)).body;
+  expect(suggestedPhotos.filter((i) => i.kind === 'catalogue').length === 1, `the suggestion's photo: ${JSON.stringify(suggestedPhotos)}`);
+  console.log('7 the shop suggested a product with its photo; staff see it waiting for review');
 
   // 8. The shop lists a Tecno; the buyer orders it; the shop declines; the buyer sees the next-best offer.
   const tecno = (await asShop('GET', '/api/v1/catalog/products/tecno-spark-20?lang=en')).body;

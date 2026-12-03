@@ -8,6 +8,8 @@ import { cancelWords, guestMayCancel } from "@/lib/guest-cancel";
 import { fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { ProductThumb } from "@/components/ProductThumb";
+import { isLite } from "@/lib/lite-server";
 
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -27,7 +29,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
   const expires = Number.parseInt(one(raw.expires), 10);
   const signature = one(raw.signature);
   if (!Number.isFinite(expires) || signature.length < 20) notFound();
-  const t = await getMessages(lang);
+  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
   const api = await serverApi();
   const { data: order } = await api.GET("/api/v1/track/{order_id}", {
     params: { path: { order_id: id }, query: { expires, signature, lang } },
@@ -48,7 +50,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           </div>
           {part.seller_contact ? <p className="text-sm">{fill(t.orders.sellerContact, { phone: part.seller_contact.phone })}</p> : null}
           {part.handover_code ? (
-            <div className="space-y-1 rounded-card border border-ink p-3" data-handover-code="">
+            <div className="space-y-1 rounded-card border border-highland p-3" data-handover-code="">
               <p className="font-semibold">{t.orders.handoverTitle}</p>
               <p className="price text-3xl font-extrabold tracking-[0.3em]">{part.handover_code}</p>
               <p className="text-sm">{t.orders.handoverWarning}</p>
@@ -59,8 +61,9 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           ) : null}
           <ul className="space-y-1 text-sm">
             {part.items.map((item) => (
-              <li key={item.id} className="flex justify-between gap-3">
-                <span>{item.quantity} × {item.title}</span>
+              <li key={item.id} className="flex items-center justify-between gap-3">
+                <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+                <span className="min-w-0 flex-1">{item.quantity} × {item.title}</span>
                 <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
               </li>
             ))}

@@ -46,7 +46,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
             </li>
           ))}
         </ul>
-        <div className="rounded-card border border-ink bg-white p-4"><NewCategoryForm parents={choices} t={text} /></div>
+        <div className="rounded-card border border-highland bg-white p-4"><NewCategoryForm parents={choices} t={text} /></div>
       </section>
 
       <section aria-labelledby="attributes" className="space-y-3">
@@ -62,7 +62,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
             </li>
           ))}
         </ul>
-        <div className="rounded-card border border-ink bg-white p-4"><NewAttributeForm t={text} types={t.labels.attributeType} /></div>
+        <div className="rounded-card border border-highland bg-white p-4"><NewAttributeForm t={text} types={t.labels.attributeType} /></div>
         {choices.length && attributeChoices.length ? (
           <div className="space-y-2 rounded-card border border-line bg-white p-4">
             <h3 className="font-bold">{a.linkTitle}</h3>

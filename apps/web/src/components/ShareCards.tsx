@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { qrMatrix } from "@/lib/qr";
 import { CARD_SIZES, type CardFormat, cardLayout } from "@/lib/share";
+import { COLOURS } from "@/lib/theme";
 
 export type CardText = {
   brand: string; // the wordmark in the page's language
@@ -23,11 +24,8 @@ const FONTS = [
   new URL("../../assets/fonts/noto-sans-ethiopic-ethiopic-700-normal.woff", import.meta.url),
   new URL("../../assets/fonts/noto-sans-ethiopic-latin-700-normal.woff", import.meta.url),
 ];
-const INK = "#0e1b2a";
-const PAPER = "#faf7f2";
-const ADEY = "#f5b700";
-const HIGHLAND = "#11694e";
-const SLATE = "#5b6675";
+// The founder's white and green (D-113), from the one palette.
+const { ink: INK, paper: PAPER, highland: HIGHLAND, slate: SLATE } = COLOURS;
 
 let fontsReady: Promise<void> | null = null;
 function loadFonts(): Promise<void> {
@@ -109,7 +107,7 @@ async function draw(format: CardFormat, text: CardText): Promise<Blob | null> {
     c.fillText(line, layout.text.x, y, layout.text.width);
     y += Math.round(layout.lineSize * 1.4);
   }
-  c.fillStyle = ADEY;
+  c.fillStyle = HIGHLAND;
   c.fillRect(layout.text.x, layout.bar.y, layout.text.width, 12);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
@@ -142,7 +140,7 @@ export function ShareCards({ text, fileStem, labels }: { text: CardText; fileSte
       <ul className="flex flex-wrap gap-2">
         {(["telegram", "tiktok"] as const).map((format) => (
           <li key={format}>
-            <button type="button" onClick={() => save(format)} disabled={busy !== null} data-card={format} className="min-h-12 rounded-card border border-ink px-4 font-semibold disabled:opacity-60">
+            <button type="button" onClick={() => save(format)} disabled={busy !== null} data-card={format} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">
               {labels[format]}
             </button>
           </li>

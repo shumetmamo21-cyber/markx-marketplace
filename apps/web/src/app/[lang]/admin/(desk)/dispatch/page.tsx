@@ -29,7 +29,7 @@ export default async function DispatchPage({ params }: PageProps<"/[lang]/admin/
           <li key={row.seller_order_id} className="space-y-1 rounded-card border border-line bg-white p-4">
             <p className="font-bold">
               {row.order_code} <span className="font-normal text-slate">· {row.store_slug} · {row.zone_code}</span>
-              {row.late ? <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-sm font-semibold text-paper">{a.late}</span> : null}
+              {row.late ? <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-sm font-semibold text-white">{a.late}</span> : null}
             </p>
             <p className="text-sm text-slate">
               {statusLabel(t, row.status)} · {codeLabel(t, "deliveryMode", row.mode)} · {fill(a.waitingSince, { time: formatDateTime(row.waiting_since, lang) })}

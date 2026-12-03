@@ -15,6 +15,8 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { ProductThumb } from "@/components/ProductThumb";
+import { isLite } from "@/lib/lite-server";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -22,7 +24,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
   if (!(await getMe())) redirect(`/${lang}/sign-in?next=/${lang}/orders/${id}`);
-  const t = await getMessages(lang);
+  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
   const api = await serverApi();
   const [{ data: order, response }, pending] = await Promise.all([
     api.GET("/api/v1/me/orders/{order_id}", { params: { path: { order_id: id }, query: { lang } } }),
@@ -74,7 +76,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           </div>
 
           {part.handover_code ? (
-            <div className="space-y-2 rounded-card border-2 border-ink bg-paper p-4">
+            <div className="space-y-2 rounded-card border-2 border-highland bg-mint p-4">
               <p className="font-bold">{o.handoverTitle}</p>
               <p className="price text-center text-4xl tracking-[0.3em]" aria-label={part.handover_code.split("").join(" ")}>{part.handover_code}</p>
               <p className="text-sm">{o.handoverWarning}</p>
@@ -98,8 +100,9 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             <h3 className="mb-1 font-semibold">{o.items}</h3>
             <ul className="space-y-1 text-sm">
               {part.items.map((item) => (
-                <li key={item.id} className="flex justify-between gap-3">
-                  <span>{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
+                <li key={item.id} className="flex items-center justify-between gap-3">
+                  <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+                  <span className="min-w-0 flex-1">{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
                   <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
                 </li>
               ))}
@@ -108,7 +111,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             </ul>
             <ReviewNotices>
               {part.items.filter((item) => toRate.has(item.id)).map((item) => (
-                <details key={item.id} className="mt-3 rounded-card border border-adey p-3">
+                <details key={item.id} className="mt-3 rounded-card border border-highland p-3">
                   <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{t.reviews.rate}: {item.title}</summary>
                   <ReviewForm target={{ kind: "write", orderId: order.id, itemId: item.id }} t={reviewText} />
                 </details>
@@ -162,7 +165,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           ) : null}
 
           {(alternatives.get(part.id) ?? []).length ? (
-            <div className="space-y-3 rounded-card border border-adey bg-paper p-3">
+            <div className="space-y-3 rounded-card border border-highland bg-mint p-3">
               <h3 className="font-bold">{o.alternativesTitle}</h3>
               <p className="text-sm">{o.alternativesLead}</p>
               <ul className="space-y-3">

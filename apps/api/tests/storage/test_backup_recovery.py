@@ -306,8 +306,10 @@ def _restore(s: Setup, backup_id: str, target: str, files: FileTargets | None, *
 
 
 def _marketplace(db: DbSession) -> Bazaar:
-    """Two sellers' eight documents, a rendered catalogue picture (private
-    source and two public renditions) and a buyer's problem photo."""
+    """Two sellers' eight documents, two rendered catalogue pictures (each a
+    private source and two public renditions: the product's first photo,
+    without which it is not approved since D-113, and one more) and a
+    buyer's problem photo."""
     from markx.worker.runner import run_once
 
     bazaar = Bazaar(db)
@@ -354,11 +356,11 @@ def test_database_and_files_are_backed_up_and_fully_recovered(
     assert outcome.status == "succeeded", outcome.error_code
     body = outcome.manifest
     files = body["files"]
-    # 8 documents, 1 picture source, 1 problem photo; 2 renditions.
-    assert files["referenced"] == 12
+    # 8 documents, 2 picture sources, 1 problem photo; 4 renditions.
+    assert files["referenced"] == 15
     assert files["missing_references"] == 0
-    assert files["stores"]["private"]["objects"] >= 10
-    assert files["stores"]["public"]["objects"] >= 2
+    assert files["stores"]["private"]["objects"] >= 11
+    assert files["stores"]["public"]["objects"] >= 4
     assert body["database"]["row_counts"]["seller_documents"] == 8
     assert body["encryption"]["recipient_key_id"] == setup.keys.recovery.key_id
     assert body["destination"]["offsite"] is False  # MinIO is never called off-server

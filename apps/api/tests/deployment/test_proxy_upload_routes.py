@@ -52,10 +52,13 @@ def _upload_paths() -> list[str]:
 def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> None:
     pattern, _ = _upload_location()
     paths = _upload_paths()
-    # The seven routes that take a file today; the two R17-1 found among them.
-    assert len(paths) == 7, paths
+    # The eight routes that take a file today: the two R17-1 found among
+    # them, and a shop's product suggestion, which carries its photos since
+    # D-113 (a product is shown only with a photo).
+    assert len(paths) == 8, paths
     assert f"/api/v1/seller/{SAMPLE_ID}/store/logo" in paths
     assert f"/api/v1/me/addresses/{SAMPLE_ID}/gate-photo" in paths
+    assert f"/api/v1/seller/{SAMPLE_ID}/product-proposals" in paths
     missing = [path for path in paths if not re.fullmatch(pattern, path)]
     assert missing == [], f"upload routes nginx would refuse above 1 MB: {missing}"
 
@@ -67,7 +70,11 @@ def test_a_logo_and_a_gate_photo_may_be_as_large_as_the_largest_file_markx_store
     # The form's own bytes (boundaries, headers) on top of the largest object.
     assert int(limit.removesuffix("m")) * 1_000_000 > largest
     # The same limit as every other upload (R17-1): "the same size limit MarkX allows".
-    for route in (f"seller/{SAMPLE_ID}/store/logo", f"me/addresses/{SAMPLE_ID}/gate-photo"):
+    for route in (
+        f"seller/{SAMPLE_ID}/store/logo",
+        f"me/addresses/{SAMPLE_ID}/gate-photo",
+        f"seller/{SAMPLE_ID}/product-proposals",
+    ):
         assert re.fullmatch(pattern, f"/api/v1/{route}"), route
     # Every other request keeps the 1 MB limit.
     assert re.search(r"client_max_body_size 1m;", NGINX_CONF.read_text())

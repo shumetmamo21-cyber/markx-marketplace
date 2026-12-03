@@ -59,7 +59,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
               {PERIODS.map((n) => <option key={n} value={n}>{fill(a.days, { days: n })}</option>)}
             </select>
           </label>
-          <button type="submit" className="min-h-12 rounded-card bg-ink px-5 font-bold text-paper">{a.show}</button>
+          <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.show}</button>
         </form>
       </div>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">

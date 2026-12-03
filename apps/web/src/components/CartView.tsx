@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 
 import { ProblemNotice } from "./Resilience";
+import { ProductThumb } from "./ProductThumb";
 
 type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
@@ -21,7 +22,7 @@ function problemText(t: Messages["cart"], problem: string): string {
 
 // The cart is read and changed in the browser, because the API keeps a
 // visitor's cart by a cookie it sets on these very responses (D-036).
-export function CartView({ lang, t, conditions }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"] }) {
+export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; lite?: boolean }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -73,13 +74,14 @@ export function CartView({ lang, t, conditions }: { lang: Locale; t: Messages["c
     return (
       <div className="space-y-4">
         <p>{t.empty}</p>
-        <Link href={`/${lang}/search`} className="inline-flex min-h-12 items-center rounded-card bg-adey px-5 font-bold">{t.browse}</Link>
+        <Link href={`/${lang}/search`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.browse}</Link>
       </div>
     );
   }
 
   const row = (item: Item) => (
     <li key={item.offer_id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-4 first:border-t-0">
+      <ProductThumb url={item.thumb_url} lite={lite} />
       <div className="min-w-0 flex-1 space-y-1">
         <Link href={`/${lang}/p/${item.product_slug}`} className="font-semibold hover:underline">{item.product_name}</Link>
         <p className="text-sm text-slate">
@@ -131,7 +133,7 @@ export function CartView({ lang, t, conditions }: { lang: Locale; t: Messages["c
             type="button"
             disabled={busy}
             onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }))}
-            className="min-h-12 rounded-card bg-ink px-4 font-bold text-paper"
+            className="min-h-12 rounded-card bg-highland px-4 font-bold text-white"
           >
             {t.acceptChanges}
           </button>
@@ -151,12 +153,12 @@ export function CartView({ lang, t, conditions }: { lang: Locale; t: Messages["c
           <ul>{group.items.map(row)}</ul>
         </section>
       ))}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-ink bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-highland bg-white p-4">
         <p className="text-lg">
           {t.itemsTotal}: <span className="price">{formatPrice(cart.items_total_santim, lang)}</span>
         </p>
         {cart.can_check_out ? (
-          <Link href={`/${lang}/checkout`} className="inline-flex min-h-12 items-center rounded-card bg-adey px-6 font-bold">{t.checkout}</Link>
+          <Link href={`/${lang}/checkout`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-6 font-bold">{t.checkout}</Link>
         ) : null}
       </div>
     </div>

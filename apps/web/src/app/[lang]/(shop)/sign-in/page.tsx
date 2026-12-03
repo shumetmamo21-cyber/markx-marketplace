@@ -31,8 +31,8 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
         <div className="space-y-4 rounded-card border border-line bg-white p-5">
           <p>{fill(t.auth.signedInAs, { phone: me.phone })}</p>
           <p className="flex flex-wrap gap-3">
-            <Link href={`/${lang}/orders`} className="inline-flex min-h-12 items-center rounded-card bg-adey px-5 font-bold">{t.nav.orders}</Link>
-            <Link href={`/${lang}/account`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">{t.account.title}</Link>
+            <Link href={`/${lang}/orders`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.nav.orders}</Link>
+            <Link href={`/${lang}/account`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{t.account.title}</Link>
             <SignOutButton label={t.auth.signOut} home={`/${lang}`} />
           </p>
         </div>
@@ -64,7 +64,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {guest?.enabled ? (
             <section aria-labelledby="guest-order" className="space-y-2 pt-2">
               <h2 id="guest-order" className="font-bold">{t.guest.noTelegram}</h2>
-              <Link href={`/${lang}/checkout/guest`} className="inline-flex min-h-12 items-center rounded-card border border-ink px-4 font-semibold">{t.guest.orderAsGuest}</Link>
+              <Link href={`/${lang}/checkout/guest`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{t.guest.orderAsGuest}</Link>
             </section>
           ) : null}
         </>

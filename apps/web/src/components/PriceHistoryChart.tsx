@@ -8,6 +8,7 @@ import type { PriceHistory } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { chartGeometry, CHART } from "@/lib/price-chart";
+import { COLOURS } from "@/lib/theme";
 
 type Text = Pick<Messages, "product" | "condition">;
 
@@ -40,14 +41,14 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
               {series.steps.length === 1 ? <p className="text-sm text-slate">{p.priceHistorySteady}</p> : null}
               <svg viewBox={`0 0 ${CHART.width} ${CHART.height}`} className="w-full max-w-md" role="img" aria-label={`${p.priceHistory}, ${label}: ${summary}`}>
                 {shape.gridlines.map((y) => (
-                  <line key={y} x1={0} x2={CHART.width} y1={y} y2={y} stroke="#e6e0d6" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                  <line key={y} x1={0} x2={CHART.width} y1={y} y2={y} stroke={COLOURS.line} strokeWidth={1} vectorEffect="non-scaling-stroke" />
                 ))}
-                <text x={0} y={shape.highLabelY} fontSize={11} fill="#5b6675" style={{ fontVariantNumeric: "tabular-nums" }}>{formatPrice(series.highest_santim, lang)}</text>
+                <text x={0} y={shape.highLabelY} fontSize={11} fill={COLOURS.slate} style={{ fontVariantNumeric: "tabular-nums" }}>{formatPrice(series.highest_santim, lang)}</text>
                 {series.highest_santim !== series.lowest_santim ? (
-                  <text x={0} y={shape.lowLabelY} fontSize={11} fill="#5b6675" style={{ fontVariantNumeric: "tabular-nums" }}>{formatPrice(series.lowest_santim, lang)}</text>
+                  <text x={0} y={shape.lowLabelY} fontSize={11} fill={COLOURS.slate} style={{ fontVariantNumeric: "tabular-nums" }}>{formatPrice(series.lowest_santim, lang)}</text>
                 ) : null}
-                <path d={shape.path} fill="none" stroke="#2a78d6" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                <circle cx={shape.end.x} cy={shape.end.y} r={4} fill="#2a78d6" stroke="#ffffff" strokeWidth={2} />
+                <path d={shape.path} fill="none" stroke={COLOURS.highland} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <circle cx={shape.end.x} cy={shape.end.y} r={4} fill={COLOURS.highland} stroke="#ffffff" strokeWidth={2} />
                 {shape.spans.map((span, index) => (
                   <rect key={index} x={span.x} y={0} width={Math.max(span.width, 1)} height={CHART.height} fill="transparent">
                     <title>{fill(p.priceHistoryFrom, { date: formatDate(series.steps[index]?.day ?? "", lang), price: formatPrice(series.steps[index]?.price_santim ?? 0, lang) })}</title>

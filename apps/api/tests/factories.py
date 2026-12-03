@@ -189,9 +189,93 @@ def phone_body(catalog: dict[str, Any], **overrides: Any) -> dict[str, Any]:
 
 
 def make_product(staff: ApiClient, catalog: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-    response = staff.post("/admin/catalog/products", json=phone_body(catalog, **overrides))
+    """A product made the way staff make one. An approved product needs a
+    photo first (D-113): it is created as a draft, given one ready photo
+    through the staff picture upload, and then approved."""
+    body = phone_body(catalog, **overrides)
+    approve = body["status"] == "approved"
+    if approve:
+        body["status"] = "draft"
+    response = staff.post("/admin/catalog/products", json=body)
     assert response.status_code == 201, response.text
-    return dict(response.json())
+    product = dict(response.json())
+    if not approve:
+        return product
+    add_ready_photo(staff, product["id"])
+    approved = staff.post(f"/admin/catalog/products/{product['id']}/approve")
+    assert approved.status_code == 200, approved.text
+    return dict(approved.json())
+
+
+def add_ready_photo(staff: ApiClient, product_id: str) -> dict[str, Any]:
+    """Upload one catalogue photo as staff and render it at once, as the
+    worker would (D-062), touching no other job waiting in the outbox."""
+    uploaded = staff.post(
+        f"/admin/catalog/products/{product_id}/images",
+        files={"file": ("photo.png", image_bytes(), "image/png")},
+    )
+    assert uploaded.status_code == 202, uploaded.text
+    render_picture(str(uploaded.json()["id"]))
+    return dict(uploaded.json())
+
+
+def propose_product(
+    client: ApiClient, seller_id: str, body: dict[str, Any], *, photos: int = 1
+) -> Any:
+    """A seller's product suggestion, sent as the form the site sends: the
+    fields as JSON and at least one photo (D-113)."""
+    files = [("photos", (f"photo-{i}.png", image_bytes(), "image/png")) for i in range(photos)]
+    return client.post(
+        f"/seller/{seller_id}/product-proposals",
+        data={"product": json.dumps(body)},
+        files=files or None,
+    )
+
+
+def render_product_pictures(product_id: str) -> None:
+    """Render every picture of a product still being prepared, as the worker
+    would, touching no other job (D-062, D-113)."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from markx.catalog.models import ProductImage
+    from markx.core.db import session_scope
+
+    with session_scope() as session:
+        waiting = session.scalars(
+            select(ProductImage.id).where(
+                ProductImage.product_id == uuid.UUID(product_id),
+                ProductImage.status == "processing",
+            )
+        ).all()
+    for image_id in waiting:
+        render_picture(str(image_id))
+
+
+def render_picture(image_id: str) -> None:
+    """Render one uploaded picture now and mark only its own job done."""
+    import uuid
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from markx.core.db import session_scope
+    from markx.images import service as images
+    from markx.notifications.models import Outbox
+
+    with session_scope() as session:
+        rendered = images.render_product_image(session, uuid.UUID(image_id))
+        assert rendered is not None, image_id
+        assert rendered.status == "ready", image_id
+        for row in session.scalars(
+            select(Outbox)
+            .where(Outbox.topic == images.TOPIC_RENDER, Outbox.status == "pending")
+            .with_for_update()
+        ):
+            if row.payload.get("image_id") == image_id:
+                row.status = "done"
+                row.finished_at = datetime.now(UTC)
 
 
 # -- sellers -------------------------------------------------------------------

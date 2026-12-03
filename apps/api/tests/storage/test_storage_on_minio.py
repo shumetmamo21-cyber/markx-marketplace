@@ -243,8 +243,10 @@ def test_a_picture_is_kept_privately_rendered_by_the_worker_and_served_publicly(
 
     _render()
     shown = ApiClient().get(f"/catalog/products/{product['slug']}/images").json()["catalogue"]
-    assert len(shown) == 1
-    for url, budget in ((shown[0]["thumb_url"], 30_000), (shown[0]["main_url"], 150_000)):
+    # The product's first photo (it is approved only with one, D-113) and this one.
+    assert len(shown) == 2
+    (picture,) = [p for p in shown if p["id"] == uploaded.json()["id"]]
+    for url, budget in ((picture["thumb_url"], 30_000), (picture["main_url"], 150_000)):
         key = url.removeprefix("/api/v1/media/")
         stored = _object(on_minio, on_minio.public_bucket, key)
         assert stored is not None
@@ -273,7 +275,12 @@ def test_a_render_waits_for_the_store_and_finishes_once_it_is_back(
     image = db.get(ProductImage, image_id)
     assert image is not None
     assert image.status == "processing"  # not failed: the source is fine, the store is away
-    (message,) = db.scalars(select(Outbox).where(Outbox.topic == "images.render"))
+    # This picture's job (the product's first photo, D-113, was made earlier).
+    (message,) = [
+        m
+        for m in db.scalars(select(Outbox).where(Outbox.topic == "images.render"))
+        if m.payload.get("image_id") == str(image_id)
+    ]
     assert (message.status, message.attempts) == ("pending", 1)
     assert message.last_error is not None
     assert "127.0.0.1" not in message.last_error
