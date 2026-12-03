@@ -7,6 +7,7 @@ import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { cleanNote, NOTE_MAX_CHARS } from "@/lib/listing";
 
 import { ProblemNotice } from "./Resilience";
 import { ProductThumb } from "./ProductThumb";
@@ -15,6 +16,7 @@ type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
 
 function problemText(t: Messages["cart"], problem: string): string {
+  if (problem === "buyer_note_required") return t.problem_note;
   if (problem === "out_of_stock" || problem === "not_enough_stock") return t.problem_out_of_stock;
   if (problem.endsWith("_not_available")) return t.problem_unavailable;
   return t.problemGeneric;
@@ -91,6 +93,27 @@ export function CartView({ lang, t, conditions, lite = false }: { lang: Locale; 
           <p className="text-sm font-semibold text-clay">{fill(t.priceChanged, { before: formatPrice(item.price_seen_santim, lang), after: formatPrice(item.price_santim, lang) })}</p>
         ) : null}
         {item.problem ? <p className="text-sm font-semibold text-clay">{problemText(t, item.problem)}</p> : null}
+        {item.made_to_order_days != null ? (
+          // Made to order (D-114): the buyer's words for the shop, changed here too.
+          <form
+            className="space-y-2 pt-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const words = String(new FormData(event.currentTarget).get("note") ?? "");
+              void change(() => browserApi.PUT("/api/v1/cart/items/{offer_id}", {
+                params: { path: { offer_id: item.offer_id }, query: { lang } },
+                body: { quantity: item.quantity, note: cleanNote(words) },
+              }));
+            }}
+          >
+            <p className="text-sm font-semibold text-pine">{fill(t.madeToOrder, { days: item.made_to_order_days })}</p>
+            <label className="block space-y-1">
+              <span className="block text-sm font-semibold">{t.note}</span>
+              <textarea name="note" defaultValue={item.note ?? ""} required maxLength={NOTE_MAX_CHARS} rows={2} className="w-full rounded-card border border-line bg-white p-2" />
+            </label>
+            <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold">{t.saveNote}</button>
+          </form>
+        ) : null}
       </div>
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-2 text-sm">

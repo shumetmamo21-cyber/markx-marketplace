@@ -505,8 +505,11 @@ def create_product(
     variants: Sequence[VariantInput] = (),
     status: ProductStatus = ProductStatus.DRAFT,
     proposed_by_seller_id: uuid.UUID | None = None,
+    owner_seller_id: uuid.UUID | None = None,
+    handmade: bool = False,
 ) -> Product:
-    """Create a shared-catalogue product with its variants.
+    """Create a shared-catalogue product with its variants, or a shop's own
+    listing (`owner_seller_id`, D-114).
 
     Staff create products as drafts; a seller's proposal arrives as
     pending_review and is shown to nobody until staff approve it. A product
@@ -533,9 +536,24 @@ def create_product(
             details={"term": restricted.term},
         )
 
-    rules = attribute_rules(db, category)
-    clean_specs = _validate_specs(rules, specs or {})
-    clean_variants = _validate_variants(rules, variants)
+    if owner_seller_id is not None:
+        # A shop's own listing is described in the shop's own words and has
+        # one version (D-114): the category's attribute rules are for the
+        # shared catalogue, where many shops compare one product.
+        if specs or variants or proposed_by_seller_id is not None:
+            raise ValidationFailed(
+                "listing_has_one_version", "A shop's own listing has one version, in its own words."
+            )
+        clean_specs: dict[str, Any] = {}
+        clean_variants = [VariantInput(attribute_values={})]
+    else:
+        if handmade:
+            raise ValidationFailed(
+                "handmade_listing_only", "Only a shop's own listing is marked handmade."
+            )
+        rules = attribute_rules(db, category)
+        clean_specs = _validate_specs(rules, specs or {})
+        clean_variants = _validate_variants(rules, variants)
     link_name = _unique_product_slug(db, slug or name_en)
     if status == ProductStatus.APPROVED:
         # Checked last, so a request with other mistakes hears about those.
@@ -549,6 +567,8 @@ def create_product(
         status=status.value,
         specs=clean_specs,
         proposed_by_seller_id=proposed_by_seller_id,
+        owner_seller_id=owner_seller_id,
+        handmade=handmade,
         created_by_user_id=actor.user_id,
     )
     db.add(product)
@@ -678,6 +698,17 @@ def _photo_required() -> Conflict:
     )
 
 
+def publish_listing(db: Session, actor: Actor, product: Product) -> Product:
+    """A shop's own listing goes live at once, moderated afterwards
+    (PROVISIONAL P-114-4, D-114). Like any product, only with a photo
+    (D-113); the database refuses it otherwise too."""
+    if product.owner_seller_id is None or product.status != ProductStatus.DRAFT:
+        raise Conflict("product_not_approvable", "Only a new listing can be published.")
+    if visibility.approvable_photo_count(db, product.id) == 0:
+        raise _photo_required()
+    return _change_status(db, actor, product, ProductStatus.APPROVED, "listing.publish")
+
+
 def approve_product(db: Session, actor: Actor, product_id: uuid.UUID) -> Product:
     """Publish a draft or a proposal. Only with at least one catalogue photo,
     ready or being prepared (D-113); the database refuses it otherwise too."""
@@ -724,6 +755,10 @@ def merge_product(db: Session, actor: Actor, source_id: uuid.UUID, into_id: uuid
         raise NotFound("product_not_found", "That product was not found.")
     _refuse_own_proposal(db, actor, source, "product.merge")
     _refuse_own_proposal(db, actor, target, "product.merge")
+    if source.owner_seller_id is not None or target.owner_seller_id is not None:
+        # A shop's own listing is that shop's alone (D-114): nothing merges
+        # into it, and it never merges into the shared catalogue.
+        raise Conflict("product_is_a_listing", "A shop's own listing cannot be merged.")
     if source.status == ProductStatus.MERGED:
         raise Conflict("product_already_merged", "That product was already merged.")
     if target.status != ProductStatus.APPROVED:

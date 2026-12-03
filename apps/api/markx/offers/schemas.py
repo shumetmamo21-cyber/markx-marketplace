@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel
-from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
+from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
 
 PriceSantim = Annotated[int, Field(gt=0, le=MAX_PRICE_SANTIM)]
 Quantity = Annotated[int, Field(ge=0, le=MAX_STOCK)]
@@ -76,6 +76,11 @@ class SellerOfferOut(ApiModel):
     available: int
     low_stock_threshold: int
     is_low_stock: bool
+    # Days the shop needs to make it, or null when it is sold from stock (D-114).
+    made_to_order_days: int | None = None
+    # A shop's own listing (D-114): its words and photos are changed on the
+    # listing's own page.
+    is_own_listing: bool = False
     needs_confirmation: bool
     price_confirmed_at: datetime
     stock_confirmed_at: datetime
@@ -121,6 +126,9 @@ class PublicOfferOut(ApiModel):
     in_stock: bool
     # Capped: buyers learn "5 or more", not the seller's exact count.
     available: int
+    # Made to order (D-114): the days the shop needs to make it after
+    # confirming; null when it is sold from stock.
+    made_to_order_days: int | None = None
     store_slug: str
     store_name: str
     seller_verification_level: int
@@ -211,3 +219,123 @@ class HeldOfferOut(ApiModel):
     status: str
     removed_by_staff_at: datetime
     reason: str | None
+
+
+# -- a shop's own listing (D-114) ------------------------------------------------
+
+ListingTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)
+]
+ListingDescription = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
+]
+OptionalTitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+OptionalDescription = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+MadeToOrderDays = Annotated[int, Field(ge=1, le=MADE_TO_ORDER_MAX_DAYS)]
+
+
+class ListingIn(ApiModel):
+    """A shop's own listing of anything legal (D-114), sent from a phone in a
+    few steps. English is enough; the Amharic words are optional."""
+
+    category_id: uuid.UUID
+    title_en: ListingTitle
+    title_am: OptionalTitle | None = None
+    description_en: ListingDescription
+    description_am: OptionalDescription | None = None
+    condition: ConditionText = "new"
+    handmade: bool = False
+    price_santim: PriceSantim
+    # How many are on the shelf; 0 when made to order.
+    quantity: Quantity = 0
+    # Made to order: the days the shop needs to make one. Null: sold from stock.
+    made_to_order_days: MadeToOrderDays | None = None
+    warranty_months: WarrantyMonths = 0
+    warranty_note: WarrantyNote | None = None
+    delivers_by_seller_rider: bool = False
+    delivers_by_partner_courier: bool = False
+    offers_shop_collection: bool = True
+    # The shop has read the list of things never sold on MarkX.
+    accepts_banned_list: Literal[True]
+
+
+class ListingUpdateIn(ApiModel):
+    """Only the fields sent change. `made_to_order_days: null` means "no
+    longer made to order". Price, stock and delivery use the offer's routes."""
+
+    title_en: ListingTitle | None = None
+    title_am: OptionalTitle | None = None
+    description_en: ListingDescription | None = None
+    description_am: OptionalDescription | None = None
+    handmade: bool | None = None
+    made_to_order_days: MadeToOrderDays | None = None
+
+
+class ListingPhotoOut(ApiModel):
+    id: uuid.UUID
+    status: str
+    position: int
+    thumb_url: str | None
+    main_url: str | None
+
+
+class SellerListingOut(ApiModel):
+    """One of the shop's own listings, for its list."""
+
+    product_id: uuid.UUID
+    offer_id: uuid.UUID
+    slug: str
+    title: str
+    # The listing: approved (live), archived (ended or taken out by staff).
+    status: str
+    # Its offer: active, paused, stale or removed.
+    offer_status: str
+    # Taken down by staff (D-032): the reason the shop is given.
+    removed_by_staff: bool
+    price_santim: int
+    available: int
+    made_to_order_days: int | None
+    handmade: bool
+    condition: str
+    thumb_url: str | None
+    # Live for buyers now: approved, a ready photo, an active offer.
+    shown_to_buyers: bool
+    created_at: datetime
+
+
+class SellerListingDetailOut(SellerListingOut):
+    title_en: str
+    title_am: str
+    description_en: str
+    description_am: str
+    category_id: uuid.UUID
+    category_name: str
+    warranty_months: int
+    warranty_note: str | None
+    delivers_by_seller_rider: bool
+    delivers_by_partner_courier: bool
+    offers_shop_collection: bool
+    on_hand: int
+    photos: list[ListingPhotoOut]
+
+
+class StaffListingOut(ApiModel):
+    """A shop's own listing, for staff who moderate listings (D-114): every
+    new listing goes live at once and is looked at afterwards."""
+
+    product_id: uuid.UUID
+    offer_id: uuid.UUID
+    slug: str
+    title: str
+    status: str
+    offer_status: str
+    store_slug: str
+    store_name: str
+    price_santim: int
+    made_to_order_days: int | None
+    handmade: bool
+    condition: str
+    thumb_url: str | None
+    shown_to_buyers: bool
+    open_reports: int
+    created_at: datetime

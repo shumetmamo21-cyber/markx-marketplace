@@ -31,6 +31,8 @@ export default async function SellerOffersPage({ params }: PageProps<"/[lang]/se
       {d ? <p className="text-slate">{fill(s.counts, { active: d.active_offers, paused: d.paused_offers, stale: d.prices_to_confirm, low: d.low_stock_offers })}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <Link href={`/${lang}/seller/${sellerId}/offers/new`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{s.navAddOffer}</Link>
+        {/* Anything legal that is not in the catalogue (D-114). */}
+        <Link href={`/${lang}/seller/${sellerId}/listings/new`} className="inline-flex min-h-12 items-center font-semibold underline">{s.listItem}</Link>
       </div>
       <CheckInButton sellerId={sellerId} label={s.checkIn} doneText={s.checkedIn} />
       {list.length === 0 ? <p className="text-slate">{s.noOffers}</p> : null}
@@ -42,7 +44,8 @@ export default async function SellerOffersPage({ params }: PageProps<"/[lang]/se
             offer={offer}
             t={rowText}
             confirmedText={fill(s.confirmedAgo, { ago: timeAgo(offer.price_confirmed_at, lang) })}
-            photosHref={`/${lang}/seller/${sellerId}/photos/${offer.product_id}`}
+            // A shop's own listing keeps its photos on its listing page (D-114).
+            photosHref={offer.is_own_listing ? `/${lang}/seller/${sellerId}/listings/${offer.product_id}` : `/${lang}/seller/${sellerId}/photos/${offer.product_id}`}
           />
         ))}
       </ul>

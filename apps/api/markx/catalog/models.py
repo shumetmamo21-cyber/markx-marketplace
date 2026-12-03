@@ -192,6 +192,17 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
         Index("ix_products_category_id", "category_id"),
         Index("ix_products_brand_id", "brand_id"),
         Index("ix_products_status", "status"),
+        # A shop's own listing (D-114) is never a suggestion for the shared
+        # catalogue as well.
+        CheckConstraint(
+            "owner_seller_id is null or proposed_by_seller_id is null",
+            name="listing_is_not_a_proposal",
+        ),
+        Index(
+            "ix_products_owner_seller_id",
+            "owner_seller_id",
+            postgresql_where=text("owner_seller_id is not null"),
+        ),
     )
 
     category_id: Mapped[uuid.UUID] = mapped_column(
@@ -202,11 +213,14 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     )
     model: Mapped[str | None] = mapped_column(Text)
     slug: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    # Empty means the shared catalogue, owned by MarkX. Seller-owned products
-    # exist in the design for unique goods and are switched on later.
+    # Empty means the shared catalogue, owned by MarkX. Set, it is one shop's
+    # own listing (D-114): anything legal the shop sells, with its own photos
+    # and its single offer, ordered like any other offer.
     owner_seller_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT")
     )
+    # The shop says it is handmade (a shop's own listing only, D-114).
+    handmade: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     proposed_by_seller_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT")
     )

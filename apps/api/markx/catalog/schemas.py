@@ -166,6 +166,11 @@ class VariantOut(ApiModel):
     is_active: bool
 
 
+class ListingShopOut(ApiModel):
+    store_slug: str
+    store_name: str
+
+
 class ProductOut(ApiModel):
     id: uuid.UUID
     slug: str
@@ -181,6 +186,10 @@ class ProductOut(ApiModel):
     variants: list[VariantOut]
     # Set when the requested link belonged to a product merged into this one.
     redirected_from: str | None
+    # A shop's own listing (D-114): the one shop that sells it, in its own
+    # words and photos. Null for a shared catalogue product.
+    sold_by: ListingShopOut | None = None
+    handmade: bool = False
 
 
 class AliasOut(ApiModel):
@@ -198,6 +207,8 @@ class StaffProductOut(ProductOut):
     review_note: str | None
     merged_into_id: uuid.UUID | None
     proposed_by_seller_id: uuid.UUID | None
+    # The shop whose own listing this is (D-114).
+    owner_seller_id: uuid.UUID | None = None
     aliases: list[AliasOut]
 
 
@@ -207,6 +218,8 @@ class StaffProductRow(ApiModel):
     status: str
     name: str
     proposed_by_seller_id: uuid.UUID | None
+    # The shop whose own listing this is (D-114).
+    owner_seller_id: uuid.UUID | None = None
     created_at: datetime
     photo_count: int
     shown_to_buyers: bool

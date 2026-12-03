@@ -6,6 +6,7 @@ import { useState } from "react";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { readyByBounds } from "@/lib/listing";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -74,7 +75,8 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
     <section className="space-y-3 rounded-card border border-highland bg-white p-4" aria-label={s.title}>
       <div className="flex flex-wrap gap-2">
         {actions.map((kind) =>
-          kind === "confirm" || kind === "ready" ? (
+          // A part made to order is confirmed with its ready day (D-114): a form.
+          (kind === "confirm" && !order.needs_ready_by) || kind === "ready" ? (
             <button
               key={kind}
               type="button"
@@ -90,13 +92,31 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
               type="button"
               aria-expanded={open === kind}
               onClick={() => setOpen(open === kind ? null : kind)}
-              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
+              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "confirm" ? "border-highland bg-highland text-white" : kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
             >
               {label[kind]}
             </button>
           ),
         )}
       </div>
+
+      {open === "confirm" ? (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const readyBy = String(new FormData(event.currentTarget).get("ready_by") ?? "");
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/confirm", { ...path, body: { ready_by: readyBy } }));
+          }}
+        >
+          <p className="text-sm">{s.readyByLead}</p>
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">{s.readyBy}</span>
+            <input name="ready_by" type="date" required min={readyByBounds().min} max={readyByBounds().max} defaultValue={readyByBounds().min} className={field} />
+          </label>
+          <button type="submit" disabled={busy} className={submit}>{s.confirm}</button>
+        </form>
+      ) : null}
 
       {open === "decline" || open === "failed" || open === "return" ? (
         <form

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -27,6 +28,8 @@ from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
 from markx.offers.models import Condition
 
 MAX_QUANTITY_PER_LINE = 20
+# The buyer's note for an item made to order (D-114), in characters.
+NOTE_MAX_CHARS = 300  # PROVISIONAL P-114-7
 # The length of a keyed hash (HMAC-SHA256) or a token hash (SHA-256).
 HASH_BYTES = 32
 
@@ -90,6 +93,9 @@ class CartItem(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint(f"quantity between 1 and {MAX_QUANTITY_PER_LINE}", name="quantity_range"),
         CheckConstraint("price_seen_santim > 0", name="price_seen_positive"),
+        CheckConstraint(
+            f"note is null or char_length(note) between 1 and {NOTE_MAX_CHARS}", name="note_length"
+        ),
         UniqueConstraint("cart_id", "offer_id"),
     )
 
@@ -102,6 +108,9 @@ class CartItem(UUIDPrimaryKey, CreatedAt, Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     # What the buyer last saw, so the cart can say when a price changed (C-06).
     price_seen_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # What the buyer wants made (size, colour, text), for an item made to
+    # order (D-114).
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class Order(UUIDPrimaryKey, CreatedAt, Base):
@@ -218,6 +227,11 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
             "total_santim = items_total_santim + delivery_fee_santim", name="total_adds_up"
         ),
         CheckConstraint("(paid_at is null) = (paid_method is null)", name="paid_fields_together"),
+        # The date the shop promised for something made to order (D-114),
+        # given when it confirms.
+        CheckConstraint(
+            "ready_by is null or confirmed_at is not null", name="ready_by_once_confirmed"
+        ),
         # A part the buyer paid for never ends undelivered without its money
         # being settled by staff (D-086). In Release 1 nothing moves money, so
         # no such end exists at all.
@@ -252,6 +266,8 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
     paid_method: Mapped[str | None] = mapped_column(Text)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_reason: Mapped[str | None] = mapped_column(Text)
+    # When an item made to order will be ready, as the shop promised (D-114).
+    ready_by: Mapped[date | None] = mapped_column(Date)
 
 
 class OrderItem(UUIDPrimaryKey, Base):
@@ -270,6 +286,14 @@ class OrderItem(UUIDPrimaryKey, Base):
             "line_total_santim = unit_price_santim * quantity", name="line_total_adds_up"
         ),
         CheckConstraint("commission_bps between 0 and 10000", name="commission_bps_range"),
+        CheckConstraint(
+            f"buyer_note is null or char_length(buyer_note) between 1 and {NOTE_MAX_CHARS}",
+            name="buyer_note_length",
+        ),
+        CheckConstraint(
+            "made_to_order_days is null or made_to_order_days between 1 and 90",
+            name="made_to_order_days_range",
+        ),
         CheckConstraint(
             "commission_cap_santim is null or commission_cap_santim >= 0",
             name="commission_cap_non_negative",
@@ -316,6 +340,10 @@ class OrderItem(UUIDPrimaryKey, Base):
     commission_cap_santim: Mapped[int | None] = mapped_column(BigInteger)
     # Serial number or IMEI, recorded at dispatch for phones (D.6, D.22).
     serial_number: Mapped[str | None] = mapped_column(Text)
+    # An item made to order (D-114): what the buyer asked for, and the days
+    # the offer said, both as they were when the order was placed.
+    buyer_note: Mapped[str | None] = mapped_column(Text)
+    made_to_order_days: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class OrderStatusEvent(UUIDPrimaryKey, Base):

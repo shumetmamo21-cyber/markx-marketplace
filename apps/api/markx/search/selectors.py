@@ -188,7 +188,8 @@ def _delivered(db: Session, zone_id: uuid.UUID, max_hours: int | None) -> Any:
             Seller.status == SellerStatus.ACTIVE,
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
             ProductVariant.is_active,
-            Inventory.on_hand - Inventory.reserved > 0,
+            # In stock, or made to order (D-114).
+            or_(Inventory.on_hand - Inventory.reserved > 0, Offer.made_to_order_days.is_not(None)),
         )
         .group_by(ProductVariant.product_id)
     )

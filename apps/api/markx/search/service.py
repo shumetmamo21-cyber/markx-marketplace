@@ -145,7 +145,12 @@ def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | Non
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
         )
     ).all()
-    in_stock = [(o, s) for o, inv, s in live if inv.on_hand - inv.reserved > 0]
+    # Made to order (D-114) can always be ordered: the shop makes it.
+    in_stock = [
+        (o, s)
+        for o, inv, s in live
+        if o.made_to_order_days is not None or inv.on_hand - inv.reserved > 0
+    ]
 
     facets: dict[str, set[str]] = {"condition": {o.condition for o, _ in in_stock}}
     for code, value in product.specs.items():

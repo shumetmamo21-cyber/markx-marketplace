@@ -1,12 +1,13 @@
 # Development status
 
 **Last updated:** 3 December 2026, by the session carrying out the
-**founder's four-part request of 3 December 2026**, part 1 (D-113), on
-branch `claude/pensive-feynman-mpckin`, from `main` at `eeef545` (the merge
-of pull request #20, D-112) with the complete history. This part's own pull
-request is recorded with its runs and merge commit in the next part's entry
-(D-114) and in the session's report. **Main's recent merge commits:**
-`eeef545`, pull request #20 (D-112); `a6c8e07`, pull request #19 (D-111);
+**founder's four-part request of 3 December 2026**, part 2 (D-114), on
+branch `claude/pensive-feynman-mpckin-part2`, from `main` at `a2ccab5` (the
+merge of pull request #21, D-113) with the complete history. This part's own
+pull request is recorded with its runs and merge commit in the next part's
+entry (D-115) and in the session's report. **Main's recent merge commits:**
+`a2ccab5`, pull request #21 (D-113); `eeef545`, pull request #20 (D-112);
+`a6c8e07`, pull request #19 (D-111);
 `9ce3c8d`, pull
 request #18 (D-110); `b6f0429`, pull request #17 (D-109); `e06bd83`, pull
 request #16 (D-108); `5794234`, pull request #15 (D-107); `e1849be`, pull
@@ -19,6 +20,29 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Shops sell anything legal: their own listings, made to order, a category tree and the things never sold (3 December 2026, D-114)
+
+**Part 2 of the founder's four-part request of 3 December 2026** (part 1 is
+D-113, below; parts 3 and 4 follow: see "Next task"). **One migration,
+`0026`: new columns, checks and one index, and starting categories and
+banned words added only where missing; no data changed or deleted. Nothing
+deployed; no server, account or paid resource.** Details and seven
+PROVISIONAL values (P-114-1 to P-114-7): `docs/DECISIONS.md`, D-114.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Keep the shared catalogue, where one page compares every shop's price; add a second way: a shop's own listing of anything legal, used, handmade and made to order included | A listing is a product owned by one shop, with one offer by that shop. The shared catalogue, its comparison page and every existing product and offer are unchanged | 9 new API tests in `test_d114_listings.py`, each failing on the old code |
+| 1. From a phone, in a few steps: title, category, condition, description, price, stock or "made to order" with the days, at least one photo, delivery; English enough, Amharic optional; the shop's own photos; in search and categories; ordered, cancelled, reviewed and reported like an offer, with the same rules, limits and permissions, the not-your-own-shop rule included | "My listings" and "List an item" in the shop's menu: one form in four steps (photos; what it is, Amharic optional; price and stock, or made to order with the days; delivery), the list of things never sold confirmed before "Publish listing". Live at once (P-114-4), shown to buyers once a photo is ready (D-113). A page per listing to change it, add and remove photos (one always stays) and end it. Orders, cancellations, reviews and reports go through the existing paths, with their rules and limits; a shop cannot buy its own listing, and another shop can neither see nor change it | The listing tests (ordered, cancelled, received, reviewed, reported, the unit limit, the own-shop rule, another shop refused); the own-listing journey |
+| 2. Made to order: the buyer's short note; the shop confirms the order and the ready day, in the existing order flow | The note (required, up to 300 characters) on the product page, kept in the cart, on the order and in "order again", shown to the shop; "Accept the order" asks the ready day (today to 90 days ahead), which the buyer then sees; no stock is held; overdue at the end of the ready day plus the fulfilment days (14) | 6 new API tests in `test_d114_made_to_order.py`, each failing on the old code; the journey |
+| 3. A broad category tree staff can edit, keeping the phone categories and products | 25 starting categories in English and Amharic, added only where missing; Electronics, Phones, their attributes and every product unchanged; staff edit them with the existing tools; the home page shows the 10 broad ones | A listing test: added once, beside what exists, and edited as before |
+| 4. Banned items shown before listing; a check that refuses obvious ones; "report this listing"; the staff take-down; live at once, moderated afterwards (PROVISIONAL) | A page of things never sold (linked from every footer) and a short list on the form, confirmed before publishing; 49 starting words in the existing restricted-goods check, applied when a listing is made and when its words change; "Report this listing"; staff see every shop's listing with its photo and open reports, and take it down | Two listing tests (banned words refused, ordinary goods allowed; the staff list and take-down) |
+| A browser journey on a phone: a seller lists a made-to-order item with a photo, a guest finds it and orders it with a note, and the seller confirms it | `e2e/own-listing.mjs`, 360 px wide, in `journeys.yml`; every page it opens checked by axe in English and Amharic | The journey, run here (see "Tests executed") and in the pull request's checks |
+
+**Pull request #21's final runs** (D-113, from GitHub): on its last commit
+`2d8699d`, CI #204 and Browser journeys #80 passed; merged as `a2ccab5`, a
+normal merge pinned to that commit, the branch kept; `main` passed CI #205
+and Browser journeys #81.
 
 ## White and green, a photo for every product, no empty sub-city (3 December 2026, D-113)
 
@@ -2282,6 +2306,72 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Shops sell anything legal: their own listings, made to order, a category
+tree and the things never sold** (D-114, part 2 of the founder's request of
+3 December 2026), on 3 December 2026, branch
+`claude/pensive-feynman-mpckin-part2` from `main` at `a2ccab5` (complete
+history). PostgreSQL 17.12 and MinIO in containers, with
+`MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1` and PostgreSQL
+17.12's tools, as in CI; a second PostgreSQL for the journeys and for the
+runs made beside the whole suite. Docker was started by hand on this
+machine, and again after the session's machine was restarted once (the work
+in progress was on its disk and nothing was lost). The journeys ran against
+the production build of the web app and the API with demo data, as in CI's
+workflow, with the same local stand-in for its Compose stack as in D-113.
+**Nothing reached Telegram, Google or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (this branch, its final code)
+                                                          ->  2391 passed in 27 min 06 s
+                                                              (main's 2369, the 15 new tests, and 7 new
+                                                              cases of test_seller_isolation's check that every route
+                                                              of a shop refuses a non-member, one per new route)
+an earlier whole-suite run on this branch, before the last new test, the
+used-goods check's earlier place and a type fix           ->  2390 passed in 27 min 24 s
+part 1's whole suite (D-113, on its last commit 2d8699d), recorded here as
+D-113 promised                                            ->  2369 passed in 27 min 27 s
+  tests/api/test_d114_listings.py                         ->  9 passed
+  tests/api/test_d114_made_to_order.py                    ->  6 passed
+the new API tests on the old code (a2ccab5, with the two new test files, tests/factories.py and
+tests/bazaar.py copied in)                                ->  15 of 15 fail (no listing routes: 404 not_found when a
+                                                              listing is made; no starting lists; no note, ready day
+                                                              or made to order)
+ruff check / ruff format --check / mypy markx             ->  passed / 302 files already formatted / no issues in 166 files
+alembic upgrade head (an empty database) / alembic check  ->  0025 -> 0026, then 25 categories and 49 banned words /
+                                                              no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run lint / typecheck / vitest / build       ->  passed / passed / 255 passed in 29 files (main: 247 in 28) / built
+the new web tests on the old code (a2ccab5)               ->  listing.test.ts cannot load (listing.ts does not exist);
+                                                              format.test.ts's new test fails (around is not a
+                                                              function); menu.test.ts: 3 tests fail (no "My listings")
+every journey in journeys.yml's order, on a fresh demo database (seed_demo with its photos)
+                                                          ->  page weight: every page within budget (home 188.7 KB in
+                                                              23 requests, product 208.8 KB); seller-dashboard,
+                                                              buyer-journey, staff-journey, admin-queues, shop-screens,
+                                                              setup-and-account, network-recovery, sign-in cooldown,
+                                                              telegram off, telegram on, telegram sign-in,
+                                                              release1-d107, guest-checkout and own-listing (new): all
+                                                              passed, no console error; every-page-a11y: "136 pages: no
+                                                              accessibility violation, no old yellow, every filled
+                                                              button in the founder's colours (528 green)"
+earlier journey runs on this branch, fixed before the final run
+                                                          ->  page weight: home 228.0 KB with the whole tree as
+                                                              shortcuts, 211.6 KB with the 10 broad ones, over the
+                                                              210 KB ceiling until they were not fetched ahead (D-114
+                                                              section 5); own-listing: a wrapped dropdown found by its
+                                                              field name, as in the other journeys; admin-queues: the
+                                                              shops' listings moved after the existing sections
+the same earlier runs: setup-and-account and every-page-a11y refused at their staff sign-in, once
+                                                          ->  the existing lock (audit M3, D-101: 5 failed staff
+                                                              sign-ins from one address in 15 minutes; a code used a
+                                                              second time in its 30-second window counts as one),
+                                                              reached because the journeys ran faster here than in CI;
+                                                              both passed in the final run; no sign-in code changed
+the rehearsal's two new upload routes, by hand against the local API (5 MB, nobody signed in)
+                                                          ->  403 csrf_header_missing for both: the API's own JSON
+                                                              answer, as the rehearsal expects behind nginx
+```
+
 **White and green, a photo for every product, no empty sub-city** (D-113,
 part 1 of the founder's request of 3 December 2026), on 2 and 3 December
 2026, branch `claude/pensive-feynman-mpckin` from `main` at `eeef545`
@@ -3935,6 +4025,7 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0023` | `20261122_1227_gate_photos.py` | `gate_photos` (append-only for every role, the application role has no UPDATE or DELETE; size, dimension and private-key CHECKs) and `addresses.gate_photo_id` with a foreign key on (photo, owner): an address holds only its own buyer's photo (D-107). A new table and a new empty column |
 | `0024` | `20261124_1000_guest_checkout.py` | Guest orders (C-07, D-108): `orders.buyer_user_id` may be empty; `orders.guest_phone` (the number the guest typed, not confirmed), `guest_network_hash` (a keyed hash of the network address) and `guest_browser_hash` (the SHA-256 of the cart's secret), 32 bytes each; CHECKs: an account or a guest, never both or neither; a guest pays at the door (a direct order); the guest's number in international form; the hashes with the guest only. A unique index per browser and idempotency key, and two partial indexes for counting. Three new empty columns; every existing row is an account's order, so nothing is changed or deleted |
 | `0025` | `20261202_2100_approved_only_with_a_photo.py` | A product is approved only with a photo (D-113): the function `markx_check_product_approved_with_photo` and the trigger `trg_products_approved_with_photo` refuse a product that becomes approved (a new row arriving approved, or its status changing to approved) without a catalogue picture being prepared or ready (`check_violation`, constraint name `products_approved_with_photo`). A product approved earlier is never refused or changed; no table, column or row is added, changed or deleted |
+| `0026` | `20261203_0900_seller_listings_and_made_to_order.py` | A shop's own listings and made to order (D-114): `products.handmade` (false by default), the CHECK `ck_products_listing_is_not_a_proposal` (a shop's own listing is never also a suggestion for the shared catalogue) and a partial index on `products.owner_seller_id`; `offers.made_to_order_days` (1 to 90); `cart_items.note` and `order_items.buyer_note` (1 to 300 characters); `order_items.made_to_order_days` (1 to 90); `seller_orders.ready_by` (only on a confirmed part). Then the starting category tree (25, PROVISIONAL P-114-1) and banned words (49, P-114-3), each added only where its link name or word is missing. New empty columns; no row is changed or deleted |
 
 The schema has 78 tables (79 with `alembic_version`; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
@@ -3960,23 +4051,15 @@ These are written reminders; nothing in the code fires them.
 
 ## Next task
 
-**Next task: parts 2, 3 and 4 of the founder's request of 3 December 2026,
-in order** (part 1 is D-113). The founder's words for them, as given, so
-that a later session can carry on exactly:
+**Next task: parts 3 and 4 of the founder's request of 3 December 2026,
+in order** (part 1 is D-113, part 2 is D-114). The founder's words for
+them, as given, so that a later session can carry on exactly:
 
 > HOW TO WORK
 > - Do the parts in order. Each part is one branch and one pull request, started from the latest main.
 > - In every part: do not weaken or remove any test or check; new tests must fail on the old code and pass on the new; every new message in English and Amharic; business choices use safe defaults marked PROVISIONAL; update docs/DEVELOPMENT_STATUS.md, docs/DECISIONS.md (the next D- number) and docs/HANDOFF.md.
 > - Merge a part only if every check on its latest commit passes, including the browser journeys and the production rehearsal, and the pull request has not changed since: merge approved, with a normal merge (not a squash), pinned to that commit, keeping the branch. Confirm that main passes its checks, then start the next part from the new main.
 > - If a part's checks fail and you cannot fix them, do not merge it. Stop and report what is done.
->
-> PART 2 — SELLERS SELL ANYTHING LEGAL
-> Keep the shared catalogue for standard products, where one page compares every shop's price. Add a second way: a seller creates their own listing for anything legal, including used, handmade and made-to-order (custom) items.
-> 1. From a phone, in a few steps: title, category, condition, description, price, stock or "made to order" with the days needed, at least one photo, and delivery options. English is enough; Amharic is optional. Buyers see the seller's own photos, the listing appears in search and categories, and it can be ordered, cancelled, reviewed and reported exactly like an offer today, with the same rules, limits and permissions, including the not-your-own-shop rule.
-> 2. Made-to-order: the buyer adds a short note saying what they want (size, colour, text), and the seller confirms the order and the ready date, using the existing order flow.
-> 3. Categories: a broad marketplace tree that staff can edit (for example electronics, fashion, home, beauty, and vehicles and parts), keeping the existing phone categories and products.
-> 4. Banned items: a clear list of things that may never be sold (for example weapons, drugs, counterfeit or stolen goods, pirated software, adult content, protected wildlife), shown to sellers before they list. Add a check that refuses obviously banned listings and a "report this listing" button, and keep the staff take-down. New listings go live at once and are moderated afterwards (PROVISIONAL).
-> Add a browser journey on a phone-sized screen: a seller lists a made-to-order item with a photo, a guest finds it and orders it with a note, and the seller confirms it.
 >
 > PART 3 — DIGITAL PRODUCTS
 > 1. A seller can list a digital product delivered as one of: a file MarkX keeps (photos, documents, music, e-books and similar, with safe file types and size limits), a licence key or code, or a download link the seller provides. Software is sold as a key or the seller's own link; MarkX does not store program files (PROVISIONAL).

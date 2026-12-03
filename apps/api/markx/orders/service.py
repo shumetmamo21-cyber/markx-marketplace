@@ -25,10 +25,11 @@ import logging
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from types import EllipsisType
 from typing import Any
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -77,9 +78,10 @@ from markx.offers.models import (
     ReservationStatus,
 )
 from markx.orders import stalled
-from markx.orders.deadlines import response_deadline
+from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
+    NOTE_MAX_CHARS,
     ActorType,
     Cart,
     CartItem,
@@ -207,12 +209,36 @@ def _check_quantity(quantity: int) -> None:
         )
 
 
-def set_cart_item(db: Session, cart: Cart, offer_id: uuid.UUID, quantity: int) -> None:
+def _clean_note(note: str | None) -> str | None:
+    """The buyer's words for an item made to order (D-114): trimmed, at most
+    NOTE_MAX_CHARS characters, and None when there are none."""
+    note = (note or "").strip()
+    if len(note) > NOTE_MAX_CHARS:
+        raise ValidationFailed(
+            "buyer_note_too_long", f"Keep the note to {NOTE_MAX_CHARS} characters or fewer."
+        )
+    return note or None
+
+
+def set_cart_item(
+    db: Session,
+    cart: Cart,
+    offer_id: uuid.UUID,
+    quantity: int,
+    *,
+    note: str | EllipsisType | None = ...,
+) -> None:
     """Put an offer in the cart, or change how many. The price recorded is the
-    offer's price now: that is what the buyer is looking at."""
+    offer's price now: that is what the buyer is looking at.
+
+    `note` is the buyer's words for an item made to order (D-114): what they
+    want made (size, colour, text). Left out (`...`), a line already in the
+    cart keeps its note; None or blank removes it. A note goes only with an
+    item made to order."""
     _check_quantity(quantity)
-    price = db.scalar(
-        select(Offer.price_santim)
+    cleaned = None if note is ... else _clean_note(note)
+    row = db.execute(
+        select(Offer.price_santim, Offer.made_to_order_days)
         .join(Seller, Seller.id == Offer.seller_id)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Product, Product.id == ProductVariant.product_id)
@@ -224,13 +250,21 @@ def set_cart_item(db: Session, cart: Cart, offer_id: uuid.UUID, quantity: int) -
             ProductVariant.is_active,
             visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
         )
-    )
-    if price is None:
+    ).first()
+    if row is None:
         # An offer buyers cannot see looks exactly like one that does not exist.
         raise NotFound("offer_not_found", "That offer was not found.")
+    price, made_to_order_days = row
+    if cleaned is not None and made_to_order_days is None:
+        raise ValidationFailed(
+            "buyer_note_not_accepted", "A note can be added only to an item made to order."
+        )
     in_cart = set(db.scalars(select(CartItem.offer_id).where(CartItem.cart_id == cart.id)))
     if offer_id not in in_cart and len(in_cart) >= MAX_CART_LINES:
         raise Conflict("cart_full", f"A cart holds up to {MAX_CART_LINES} different items.")
+    changes: dict[str, Any] = {"quantity": quantity, "price_seen_santim": price}
+    if note is not ...:
+        changes["note"] = cleaned
     db.execute(
         insert(CartItem)
         .values(
@@ -239,11 +273,9 @@ def set_cart_item(db: Session, cart: Cart, offer_id: uuid.UUID, quantity: int) -
             offer_id=offer_id,
             quantity=quantity,
             price_seen_santim=price,
+            note=cleaned,
         )
-        .on_conflict_do_update(
-            index_elements=[CartItem.cart_id, CartItem.offer_id],
-            set_={"quantity": quantity, "price_seen_santim": price},
-        )
+        .on_conflict_do_update(index_elements=[CartItem.cart_id, CartItem.offer_id], set_=changes)
     )
 
 
@@ -297,6 +329,13 @@ def reorder(
     ).all()
     wanted: dict[uuid.UUID, int] = {}
     lines: dict[uuid.UUID, OrderItem] = {}
+    notes = dict(
+        db.execute(
+            select(CartItem.offer_id, CartItem.note).where(
+                CartItem.cart_id == cart.id, CartItem.note.is_not(None)
+            )
+        ).all()
+    )
     for item in items:
         wanted[item.offer_id] = min(
             MAX_QUANTITY_PER_LINE, wanted.get(item.offer_id, 0) + item.quantity
@@ -318,8 +357,16 @@ def reorder(
             "variant_label": getattr(item, f"variant_label_{language}")
             or getattr(item, f"variant_label_{other}"),
         }
+        # Made to order (D-114): the same words as last time, unless the cart
+        # already has the buyer's newer ones; a shop that now sells it from
+        # stock takes no note.
+        note = notes.get(offer_id) or item.buyer_note
+        made_to_order = db.scalar(select(Offer.made_to_order_days).where(Offer.id == offer_id))
         try:
-            set_cart_item(db, cart, offer_id, max(quantity, in_cart.get(offer_id, 0)))
+            set_cart_item(
+                db, cart, offer_id, max(quantity, in_cart.get(offer_id, 0)),
+                note=note if made_to_order is not None else None,
+            )  # fmt: skip
         except (NotFound, Conflict) as refused:
             product = db.get(Product, item.product_id)
             product = catalog_selectors.resolve_merged(db, product) if product else None
@@ -423,7 +470,8 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
 
 
 def line_problem(line: Line, min_level: int) -> str | None:
-    """Why this line cannot be ordered right now, or None (G.5 step 2)."""
+    """Why this line cannot be ordered right now, or None (G.5 step 2).
+    A missing note on an item made to order is `missing_note`, not this."""
     if line.offer.status != OfferStatus.ACTIVE:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
@@ -431,6 +479,11 @@ def line_problem(line: Line, min_level: int) -> str | None:
     if not line.shown or not line.variant.is_active:
         return "product_not_available"
     return None
+
+
+def missing_note(line: Line) -> bool:
+    """An item made to order needs the buyer's words: what to make (D-114)."""
+    return line.offer.made_to_order_days is not None and not line.item.note
 
 
 @dataclass(frozen=True, slots=True)
@@ -638,6 +691,13 @@ def _quote(
             "cart_item_unavailable",
             "Something in your cart can no longer be ordered.",
             details={"items": unavailable},
+        )
+    without_note = [str(line.offer.id) for line in lines if missing_note(line)]
+    if without_note:
+        raise ValidationFailed(
+            "buyer_note_required",
+            "Say what you want made for each item made to order.",
+            details={"offer_ids": without_note},
         )
 
     rates = active_rates_for_zone(db, zone.id)
@@ -1240,9 +1300,11 @@ def _write_order(
     guest, never both (`ck_orders_one_buyer`); the shops see the same order
     either way."""
     # Step 3: hold stock for every line, in ascending offer id order, before
-    # anything else is written. One line short ends the whole order.
+    # anything else is written. One line short ends the whole order. An item
+    # made to order (D-114) is made for this buyer: no stock is held for it.
     item_ids = {line.offer.id: uuid7() for line in quote.lines}
-    for line in sorted(quote.lines, key=lambda held: held.offer.id):
+    stocked = [line for line in quote.lines if line.offer.made_to_order_days is None]
+    for line in sorted(stocked, key=lambda held: held.offer.id):
         if not offers.hold_stock(
             db, line.offer.id, line.item.quantity, reference_type="order_item",
             reference_id=item_ids[line.offer.id], actor_user_id=buyer_user_id,
@@ -1328,10 +1390,16 @@ def _write_order(
                     # The rule and its cap travel with the rate (D-099).
                     commission_rule_id=rate.rule_id,
                     commission_cap_santim=rate.cap_santim,
+                    # Made to order (D-114): what the buyer asked for, and the
+                    # days the shop said it needs, as they were at ordering.
+                    made_to_order_days=line.offer.made_to_order_days,
+                    buyer_note=line.item.note if line.offer.made_to_order_days else None,
                 )
             )
         db.flush()
         for line in group.lines:
+            if line.offer.made_to_order_days is not None:
+                continue  # nothing held, so nothing to reserve
             # One reservation beside each hold (D-030). It expires with the
             # seller's response window; the worker returns the stock after it.
             db.add(
@@ -1632,6 +1700,7 @@ def seller_respond(
     *,
     accept: bool,
     reason: str | None = None,
+    ready_by: date | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """The seller confirms or declines its part of an order (G.7).
@@ -1639,6 +1708,12 @@ def seller_respond(
     Only a member whose role handles orders, only for this seller's own order,
     only while it is `placed` and inside the response window. A decline gives
     the stock back.
+
+    A part with an item made to order (D-114) is confirmed with the day it
+    will be ready (`ready_by`, Addis Ababa time, from today to
+    MADE_TO_ORDER_MAX_DAYS days ahead), which the buyer sees. The shop then
+    has that day and the usual fulfilment days after it to hand it over;
+    any stock held for the part's other items is kept as long.
     """
     now = now or _now()
     if not seller_can(member.role, SellerCapability.HANDLE_ORDERS):
@@ -1659,12 +1734,40 @@ def seller_respond(
     if accept:
         if seller.status != SellerStatus.ACTIVE:
             raise Conflict("seller_not_active", "Your store must be active to confirm orders.")
+        made_to_order = db.scalar(
+            select(func.count())
+            .select_from(OrderItem)
+            .where(
+                OrderItem.seller_order_id == seller_order.id,
+                OrderItem.made_to_order_days.is_not(None),
+            )
+        )
+        hold_days = settings_store.get_int(db, "orders.fulfilment_hold_days")
+        # The stock stays held while the order is packed and delivered.
+        hold_until = now + timedelta(days=hold_days)
+        if made_to_order:
+            today = now.astimezone(ADDIS_ABABA).date()
+            latest = today + timedelta(days=offers.MADE_TO_ORDER_MAX_DAYS)
+            if ready_by is None:
+                raise ValidationFailed(
+                    "ready_by_required", "Say on which day the order will be ready."
+                )
+            if not today <= ready_by <= latest:
+                raise ValidationFailed(
+                    "ready_by_invalid",
+                    f"Choose a day from today to {offers.MADE_TO_ORDER_MAX_DAYS} days from now.",
+                    details={"earliest": today.isoformat(), "latest": latest.isoformat()},
+                )
+            seller_order.ready_by = ready_by
+            hold_until = made_to_order_hold_until(ready_by, hold_days)
+        elif ready_by is not None:
+            raise ValidationFailed(
+                "ready_by_not_accepted", "A ready day is given only for an item made to order."
+            )
         _move(
             db, seller_order, SellerOrderStatus.CONFIRMED, actor_type=ActorType.SELLER,
             actor_user_id=member.user_id, reason=None, now=now,
         )  # fmt: skip
-        # The stock stays held while the order is packed and delivered.
-        hold_until = now + timedelta(days=settings_store.get_int(db, "orders.fulfilment_hold_days"))
         db.execute(
             update(InventoryReservation)
             .where(
@@ -1693,6 +1796,14 @@ def seller_respond(
         _notify_buyer(db, seller_order, order, "order.seller_declined")
         _suggest_next_best(db, seller_order, order)
     return seller_order
+
+
+def made_to_order_hold_until(ready_by: date, hold_days: int) -> datetime:
+    """When a confirmed part made to order is overdue (D-114): the end of its
+    ready day in Addis Ababa, plus the usual fulfilment days (D-043)."""
+    return datetime.combine(ready_by + timedelta(days=1), time.min, ADDIS_ABABA) + timedelta(
+        days=hold_days
+    )
 
 
 _BUYER_MAY_CANCEL_FROM = (SellerOrderStatus.PLACED, SellerOrderStatus.CONFIRMED)
@@ -2398,8 +2509,13 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
     """Scheduled job (D-043): a confirmed or ready seller order whose
     fulfilment hold on the stock has expired is cancelled and its stock
     returns. A parcel already on the road is never touched here, nor a part
-    with a recorded payment (D-086)."""
+    with a recorded payment (D-086). A part made to order (D-114), which
+    holds no stock, is overdue at the same moment: the end of its ready day
+    plus the fulfilment days (`made_to_order_hold_until`)."""
     now = now or _now()
+    hold_days = settings_store.get_int(db, "orders.fulfilment_hold_days")
+    # made_to_order_hold_until(ready_by) <= now, as a date comparison.
+    last_ready_day = now.astimezone(ADDIS_ABABA).date() - timedelta(days=hold_days + 1)
     overdue = (
         select(OrderItem.seller_order_id)
         .join(InventoryReservation, InventoryReservation.order_item_id == OrderItem.id)
@@ -2413,7 +2529,7 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
             select(SellerOrder)
             .where(
                 SellerOrder.status.in_((SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)),
-                SellerOrder.id.in_(overdue),
+                or_(SellerOrder.id.in_(overdue), SellerOrder.ready_by <= last_ready_day),
                 # A part the buyer has paid for is never cancelled by a job:
                 # it keeps its stock and the operations watch asks staff to
                 # settle it (D-086, `paid_orders_waiting`).

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { DispatchForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
+import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
@@ -57,7 +58,12 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabel(t, part.status)}</span>
               </div>
               <ul className="text-sm">
-                {part.items.map((item) => <li key={item.id}>{item.quantity} × {item.title} · {formatPrice(item.line_total_santim, lang)}</li>)}
+                {part.items.map((item) => (
+                  <li key={item.id}>
+                    {item.quantity} × {item.title} · {formatPrice(item.line_total_santim, lang)}
+                    <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
+                  </li>
+                ))}
               </ul>
               {part.problem ? (
                 <div className="space-y-2 rounded-card border border-clay p-3 text-sm">

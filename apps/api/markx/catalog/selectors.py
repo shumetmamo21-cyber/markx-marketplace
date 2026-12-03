@@ -29,6 +29,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.core.errors import NotFound
+from markx.sellers.models import Store
 
 OTHER_LANGUAGE = {"am": "en", "en": "am"}
 MAX_MERGE_HOPS = 10
@@ -274,7 +275,13 @@ def product_out(
             for v in variants
         ],
         "redirected_from": None,
+        "handmade": product.handmade,
+        "sold_by": None,
     }
+    if product.owner_seller_id is not None:
+        store = db.scalar(select(Store).where(Store.seller_id == product.owner_seller_id))
+        if store is not None:
+            out["sold_by"] = {"store_slug": store.slug, "store_name": store.name}
     if for_staff:
         ready = _ready_photo_counts(db, [product.id]).get(product.id, 0)
         out["photo_count"] = ready
@@ -284,6 +291,7 @@ def product_out(
         out["review_note"] = product.review_note
         out["merged_into_id"] = product.merged_into_id
         out["proposed_by_seller_id"] = product.proposed_by_seller_id
+        out["owner_seller_id"] = product.owner_seller_id
         out["aliases"] = [
             {"id": a.id, "alias": a.alias, "script": a.script}
             for a in db.scalars(
@@ -356,6 +364,7 @@ def staff_products(
             "status": p.status,
             "name": _pick(names.get(p.id, {}), language),
             "proposed_by_seller_id": p.proposed_by_seller_id,
+            "owner_seller_id": p.owner_seller_id,
             "created_at": p.created_at,
             "photo_count": photos.get(p.id, 0),
             "shown_to_buyers": p.status == ProductStatus.APPROVED and photos.get(p.id, 0) > 0,

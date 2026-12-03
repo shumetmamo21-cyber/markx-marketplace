@@ -10,16 +10,26 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
 from markx.catalog import visibility
-from markx.catalog.models import Product, ProductTranslation, ProductVariant
+from markx.catalog.models import (
+    Category,
+    CategoryTranslation,
+    ImageKind,
+    ImageStatus,
+    Product,
+    ProductImage,
+    ProductTranslation,
+    ProductVariant,
+)
 from markx.catalog.selectors import resolve_merged, variant_labels
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
+from markx.images import selectors as image_selectors
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import (
     Condition,
@@ -30,6 +40,7 @@ from markx.offers.models import (
     OfferStatus,
 )
 from markx.sellers.models import Seller, SellerStatus, Store
+from markx.trust.models import Report, ReportStatus, ReportTarget
 
 # Buyers see whether an offer is in stock, not a competitor-readable count.
 PUBLIC_STOCK_CAP = 5
@@ -51,6 +62,7 @@ def _seller_row(
     sink_before: datetime, label: str,
 ) -> dict[str, Any]:  # fmt: skip
     available = inventory.on_hand - inventory.reserved
+    made_to_order = offer.made_to_order_days is not None
     return {
         "id": offer.id,
         "variant_id": offer.variant_id,
@@ -73,7 +85,11 @@ def _seller_row(
         "reserved": inventory.reserved,
         "available": available,
         "low_stock_threshold": inventory.low_stock_threshold,
-        "is_low_stock": available <= inventory.low_stock_threshold,
+        # Made to order keeps no stock, so it is never "low" (D-114).
+        "is_low_stock": not made_to_order and available <= inventory.low_stock_threshold,
+        "made_to_order_days": offer.made_to_order_days,
+        # A shop's own listing (D-114) is changed on its listing page.
+        "is_own_listing": product.owner_seller_id is not None,
         "needs_confirmation": offer.status == OfferStatus.STALE
         or (offer.status == OfferStatus.ACTIVE and offer.price_confirmed_at < sink_before),
         "price_confirmed_at": offer.price_confirmed_at,
@@ -185,7 +201,11 @@ def seller_dashboard(db: Session, seller_id: uuid.UUID) -> dict[str, int]:
         select(func.count())
         .select_from(Offer)
         .join(Inventory, Inventory.offer_id == Offer.id)
-        .where(*live, Inventory.on_hand - Inventory.reserved <= Inventory.low_stock_threshold)
+        .where(
+            *live,
+            Offer.made_to_order_days.is_(None),
+            Inventory.on_hand - Inventory.reserved <= Inventory.low_stock_threshold,
+        )
     )
     unconfirmed = db.scalar(
         select(func.count())
@@ -218,6 +238,9 @@ def _live_offers() -> Any:
 
 def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store) -> dict[str, Any]:
     available = max(inventory.on_hand - inventory.reserved, 0)
+    # Made to order (D-114): nothing is on the shelf, and it can always be
+    # ordered; the shop makes it in `made_to_order_days` days.
+    made_to_order = offer.made_to_order_days is not None
     return {
         "id": offer.id,
         "variant_id": offer.variant_id,
@@ -226,8 +249,9 @@ def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store
         "currency": offer.currency,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
-        "in_stock": available > 0,
-        "available": min(available, PUBLIC_STOCK_CAP),
+        "in_stock": made_to_order or available > 0,
+        "available": PUBLIC_STOCK_CAP if made_to_order else min(available, PUBLIC_STOCK_CAP),
+        "made_to_order_days": offer.made_to_order_days,
         "store_slug": store.slug,
         "store_name": store.name,
         "seller_verification_level": seller.verification_level,
@@ -574,3 +598,192 @@ def _lowest_by_day(
             steps.append((day, lowest))
         day += timedelta(days=1)
     return steps
+
+
+# -- a shop's own listings (D-114) -----------------------------------------------
+
+
+def _listing_query() -> Any:
+    """Each listing with its one offer (the owner's) and that offer's stock."""
+    return (
+        select(Product, Offer, Inventory)
+        .join(ProductVariant, ProductVariant.product_id == Product.id)
+        .join(
+            Offer,
+            and_(Offer.variant_id == ProductVariant.id, Offer.seller_id == Product.owner_seller_id),
+        )
+        .join(Inventory, Inventory.offer_id == Offer.id)
+        .where(Product.owner_seller_id.is_not(None))
+    )
+
+
+def _listing_rows(
+    db: Session, rows: list[Any], language: str
+) -> list[tuple[dict[str, Any], Product, Offer, Inventory]]:
+    ids = sorted({product.id for product, _, _ in rows})
+    names = _product_names(db, set(ids), language)
+    thumbs = first_thumbnails(db, ids)
+    shown = visibility.shown_ids(db, set(ids))
+    min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
+    sellers = {
+        seller.id: seller
+        for seller in db.scalars(
+            select(Seller).where(Seller.id.in_({p.owner_seller_id for p, _, _ in rows}))
+        )
+    }
+    out = []
+    for product, offer, inventory in rows:
+        seller = sellers[product.owner_seller_id]
+        made_to_order = offer.made_to_order_days is not None
+        available = max(inventory.on_hand - inventory.reserved, 0)
+        row = {
+            "product_id": product.id,
+            "offer_id": offer.id,
+            "slug": product.slug,
+            "title": names.get(product.id, ""),
+            "status": product.status,
+            "offer_status": offer.status,
+            "removed_by_staff": offer.removed_by_staff_at is not None,
+            "price_santim": offer.price_santim,
+            "available": PUBLIC_STOCK_CAP if made_to_order else available,
+            "made_to_order_days": offer.made_to_order_days,
+            "handmade": product.handmade,
+            "condition": offer.condition,
+            "thumb_url": thumbs.get(product.id),
+            "shown_to_buyers": product.id in shown
+            and offer.status == OfferStatus.ACTIVE
+            and seller.status == SellerStatus.ACTIVE
+            and seller.verification_level >= min_level
+            and (made_to_order or available > 0),
+            "created_at": product.created_at,
+        }
+        out.append((row, product, offer, inventory))
+    return out
+
+
+def seller_listings(
+    db: Session, seller_id: uuid.UUID, language: str, *, before: uuid.UUID | None, limit: int
+) -> list[dict[str, Any]]:
+    """The shop's own listings, newest first, paged by cursor (D-114)."""
+    query = (
+        _listing_query()
+        .where(Product.owner_seller_id == seller_id)
+        .order_by(Product.id.desc())
+        .limit(limit)
+    )
+    if before is not None:
+        query = query.where(Product.id < before)
+    return [row for row, *_ in _listing_rows(db, list(db.execute(query).all()), language)]
+
+
+def seller_listing_detail(
+    db: Session, seller_id: uuid.UUID, product_id: uuid.UUID, language: str
+) -> dict[str, Any]:
+    """One of the shop's own listings with everything its edit page needs.
+    Another shop's listing, or a shared product, is not found."""
+    found = db.execute(
+        _listing_query().where(Product.owner_seller_id == seller_id, Product.id == product_id)
+    ).all()
+    if not found:
+        raise NotFound("listing_not_found", "That listing was not found.")
+    row, product, offer, inventory = _listing_rows(db, list(found), language)[0]
+    texts = {
+        t.language: t
+        for t in db.scalars(
+            select(ProductTranslation).where(ProductTranslation.product_id == product.id)
+        )
+    }
+    category_names = {
+        t.language: t.name
+        for t in db.scalars(
+            select(CategoryTranslation).where(
+                CategoryTranslation.category_id == product.category_id
+            )
+        )
+    }
+    other = "en" if language == "am" else "am"
+    category = db.get(Category, product.category_id)
+    photos = db.scalars(
+        select(ProductImage)
+        .where(
+            ProductImage.product_id == product.id,
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+            ProductImage.status != ImageStatus.REMOVED.value,
+        )
+        .order_by(ProductImage.position, ProductImage.created_at, ProductImage.id)
+    )
+    return {
+        **row,
+        "title_en": texts["en"].name if "en" in texts else "",
+        "title_am": texts["am"].name if "am" in texts else "",
+        "description_en": texts["en"].description if "en" in texts else "",
+        "description_am": texts["am"].description if "am" in texts else "",
+        "category_id": product.category_id,
+        "category_name": category_names.get(language)
+        or category_names.get(other)
+        or (category.slug if category else ""),
+        "warranty_months": offer.warranty_months,
+        "warranty_note": offer.warranty_note,
+        "delivers_by_seller_rider": offer.delivers_by_seller_rider,
+        "delivers_by_partner_courier": offer.delivers_by_partner_courier,
+        "offers_shop_collection": offer.offers_shop_collection,
+        "on_hand": inventory.on_hand,
+        "photos": [
+            {key: picture[key] for key in ("id", "status", "position", "thumb_url", "main_url")}
+            for picture in (image_selectors.one(image) for image in photos)
+        ],
+    }
+
+
+def staff_listings(
+    db: Session, language: str, *, before: uuid.UUID | None, limit: int
+) -> list[dict[str, Any]]:
+    """Every shop's own listing, newest first (D-114): a listing goes live at
+    once and staff look at it afterwards (PROVISIONAL P-114-4), taking it
+    down with the usual take-down (D-032) when it breaks the rules."""
+    query = _listing_query().order_by(Product.id.desc()).limit(limit)
+    if before is not None:
+        query = query.where(Product.id < before)
+    rows = _listing_rows(db, list(db.execute(query).all()), language)
+    # A listing's one offer is its owner's (`_listing_query`), so the offer
+    # names the shop.
+    stores = {
+        store.seller_id: store
+        for store in db.scalars(
+            select(Store).where(Store.seller_id.in_({o.seller_id for _, _, o, _ in rows}))
+        )
+    }
+    targets = [(ReportTarget.PRODUCT.value, p.id) for _, p, _, _ in rows] + [
+        (ReportTarget.OFFER.value, o.id) for _, _, o, _ in rows
+    ]
+    reports: dict[uuid.UUID, int] = {}
+    if targets:
+        for target_id, count in db.execute(
+            select(Report.target_id, func.count())
+            .where(
+                Report.status == ReportStatus.OPEN.value,
+                Report.target_id.in_([target_id for _, target_id in targets]),
+                Report.target_type.in_((ReportTarget.PRODUCT.value, ReportTarget.OFFER.value)),
+            )
+            .group_by(Report.target_id)
+        ):
+            reports[target_id] = int(count)
+    out = []
+    for row, product, offer, _ in rows:
+        store = stores[offer.seller_id]
+        out.append(
+            {
+                key: row[key]
+                for key in (
+                    "product_id", "offer_id", "slug", "title", "status", "offer_status",
+                    "price_santim", "made_to_order_days", "handmade", "condition", "thumb_url",
+                    "shown_to_buyers", "created_at",
+                )
+            }
+            | {
+                "store_slug": store.slug,
+                "store_name": store.name,
+                "open_reports": reports.get(product.id, 0) + reports.get(offer.id, 0),
+            }
+        )  # fmt: skip
+    return out

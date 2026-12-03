@@ -64,6 +64,10 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("price_santim > 0", name="price_positive"),
         CheckConstraint("warranty_months between 0 and 120", name="warranty_months_range"),
         CheckConstraint(
+            "made_to_order_days is null or made_to_order_days between 1 and 90",
+            name="made_to_order_days_range",
+        ),
+        CheckConstraint(
             "delivers_by_seller_rider or delivers_by_partner_courier or offers_shop_collection",
             name="at_least_one_delivery_option",
         ),
@@ -115,6 +119,9 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     removed_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Earned from proven stock accuracy; skips seller confirmation. Later stage.
     instant_buy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # Made after the order, in about this many days (D-114): no stock count is
+    # held for it, the buyer says what they want, and the shop gives a date.
+    made_to_order_days: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class OfferPriceHistory(UUIDPrimaryKey, Base):

@@ -77,6 +77,10 @@ def _require_trading(seller: Seller) -> None:
         )
 
 
+# The same guard for a shop's own listing (D-114).
+require_trading = _require_trading
+
+
 def _check_price(price_santim: int) -> None:
     if not 0 < price_santim <= MAX_PRICE_SANTIM:
         raise ValidationFailed("price_invalid", "Enter a price above zero.")
@@ -87,6 +91,11 @@ def _check_condition(seller: Seller, condition: str) -> None:
         raise PermissionDenied(
             "used_goods_need_level_two", "Used items can be sold from verification level 2."
         )
+
+
+# The same rule for a shop's own listing (D-114), checked before its product
+# and photos are made.
+check_condition = _check_condition
 
 
 def get_own_offer(
@@ -110,6 +119,7 @@ def _offer_snapshot(offer: Offer) -> dict[str, object]:
         "delivers_by_seller_rider": offer.delivers_by_seller_rider,
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
+        "made_to_order_days": offer.made_to_order_days,
     }
 
 
@@ -311,6 +321,20 @@ class OfferInput:
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
     low_stock_threshold: int = 2
+    # Made after the order, in about this many days (D-114): a shop's own
+    # listing only; no stock count then.
+    made_to_order_days: int | None = None
+
+
+MADE_TO_ORDER_MAX_DAYS = 90  # PROVISIONAL P-114-5
+
+
+def check_made_to_order_days(days: int | None) -> None:
+    if days is not None and not 1 <= days <= MADE_TO_ORDER_MAX_DAYS:
+        raise ValidationFailed(
+            "made_to_order_days_invalid",
+            f"Say how many days you need to make it: 1 to {MADE_TO_ORDER_MAX_DAYS}.",
+        )
 
 
 def _check_delivery(rider: bool, courier: bool, collection: bool) -> None:
@@ -320,12 +344,21 @@ def _check_delivery(rider: bool, courier: bool, collection: bool) -> None:
         )
 
 
-def create_offer(db: Session, actor: Actor, seller: Seller, data: OfferInput) -> Offer:
+check_delivery = _check_delivery
+
+
+def create_offer(
+    db: Session, actor: Actor, seller: Seller, data: OfferInput, *, own_listing: bool = False
+) -> Offer:
     """Attach the seller's offer to an approved product's variant (S-04).
 
     One offer per seller, variant and condition: the unique constraint decides,
     so two simultaneous requests cannot create two. An offer the seller removed
     earlier is brought back with the new terms instead.
+
+    A shop's own listing (D-114) has exactly one offer, its owner's, made with
+    the listing (`own_listing`); no other offer ever attaches to it, and an
+    offer is made to order only there.
     """
     _require_trading(seller)
     _check_price(data.price_santim)
@@ -333,6 +366,7 @@ def create_offer(db: Session, actor: Actor, seller: Seller, data: OfferInput) ->
     _check_delivery(
         data.delivers_by_seller_rider, data.delivers_by_partner_courier, data.offers_shop_collection
     )
+    check_made_to_order_days(data.made_to_order_days)
     if not 0 <= data.quantity <= MAX_STOCK:
         raise ValidationFailed("stock_invalid", "Enter a stock count from 0 upward.")
     found = db.execute(
@@ -344,6 +378,14 @@ def create_offer(db: Session, actor: Actor, seller: Seller, data: OfferInput) ->
         # A draft, a proposal still in review and an archived product all look
         # the same to a seller: there is nothing to attach an offer to.
         raise NotFound("variant_not_found", "That product version was not found.")
+    owner = found[1].owner_seller_id
+    if (owner is not None) != own_listing or (owner is not None and owner != seller.id):
+        # Another shop's own listing looks like nothing at all (D-114).
+        raise NotFound("variant_not_found", "That product version was not found.")
+    if data.made_to_order_days is not None and not own_listing:
+        raise ValidationFailed(
+            "made_to_order_listing_only", "Only your own listing can be made to order."
+        )
 
     now = _now()
     existing = db.scalar(
@@ -388,6 +430,7 @@ def create_offer(db: Session, actor: Actor, seller: Seller, data: OfferInput) ->
     offer.delivers_by_seller_rider = data.delivers_by_seller_rider
     offer.delivers_by_partner_courier = data.delivers_by_partner_courier
     offer.offers_shop_collection = data.offers_shop_collection
+    offer.made_to_order_days = data.made_to_order_days
     try:
         db.flush()
     except IntegrityError as exc:

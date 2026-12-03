@@ -468,3 +468,51 @@ def checkout(
             "idempotency_key": key or new_idempotency_key(),
         },
     )
+
+
+# -- a shop's own listings (D-114) ------------------------------------------------
+
+
+def listing_body(category_id: str, **overrides: Any) -> dict[str, Any]:
+    """A shop's own listing as the phone form sends it (D-114): English only,
+    the list of things never sold confirmed."""
+    return {
+        "category_id": category_id,
+        "title_en": "Hand-woven cotton gabi",
+        "description_en": "A warm cotton gabi, woven by hand.",
+        "condition": "new",
+        "handmade": True,
+        "price_santim": 250_000,
+        "quantity": 3,
+        "delivers_by_seller_rider": True,
+        "offers_shop_collection": True,
+        "accepts_banned_list": True,
+        **overrides,
+    }
+
+
+def create_listing(
+    client: ApiClient, seller_id: str, body: dict[str, Any], *, photos: int = 1
+) -> Any:
+    """Send a listing the way the site does: the fields as JSON beside the
+    photos, in one form."""
+    files = [("photos", (f"photo-{i}.png", image_bytes(), "image/png")) for i in range(photos)]
+    return client.post(
+        f"/seller/{seller_id}/listings",
+        params={"lang": "en"},
+        data={"listing": json.dumps(body)},
+        files=files or None,
+    )
+
+
+def make_listing(
+    client: ApiClient, seller_id: str, category_id: str, *, photos: int = 1, **overrides: Any
+) -> dict[str, Any]:
+    """A live listing whose photos are ready, as buyers see it."""
+    response = create_listing(
+        client, seller_id, listing_body(category_id, **overrides), photos=photos
+    )
+    assert response.status_code == 201, response.text
+    listing = dict(response.json())
+    render_product_pictures(str(listing["product_id"]))
+    return listing

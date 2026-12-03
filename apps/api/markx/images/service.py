@@ -338,6 +338,82 @@ def _mark_removed(image: ProductImage, actor: Actor, reason: str) -> None:
     image.removed_by_user_id = actor.user_id
 
 
+# -- a shop's own listing (D-114) -----------------------------------------------------------
+
+
+def _own_listing(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> Product:
+    """The shop's own listing, locked for its photos; another shop's looks
+    like nothing at all."""
+    product = db.scalar(
+        select(Product)
+        .where(Product.id == product_id, Product.owner_seller_id == seller_id)
+        .with_for_update(key_share=True)
+    )
+    if product is None:
+        raise NotFound("listing_not_found", "That listing was not found.")
+    if product.status in (ProductStatus.ARCHIVED, ProductStatus.MERGED):
+        raise Conflict("product_not_editable", "Pictures cannot be changed on this product.")
+    return product
+
+
+def add_listing_photo(
+    db: Session, actor: Actor, seller_id: uuid.UUID, product_id: uuid.UUID, data: bytes
+) -> ProductImage:
+    """A photo the shop adds to its own listing: the listing's pictures are
+    the shop's own photos (D-114). After the others, within the same limit
+    as any product."""
+    product = _own_listing(db, seller_id, product_id)
+    upload = clean_upload(db, data)
+    _lock_product_uploads(db, product.id)
+    limit = settings_store.get_int(db, "images.max_catalogue_per_product")
+    if _shown_count(db, product.id, kind=ImageKind.CATALOGUE.value) >= limit:
+        raise Conflict("too_many_images", f"A product may have at most {limit} pictures.")
+    return _store_and_queue(
+        db, actor, product, upload, kind=ImageKind.CATALOGUE, seller_id=None,
+        position=_next_position(db, product.id),
+    )  # fmt: skip
+
+
+def remove_listing_photo(
+    db: Session, actor: Actor, seller_id: uuid.UUID, product_id: uuid.UUID, image_id: uuid.UUID
+) -> ProductImage:
+    """The shop takes one of its listing's photos down. Never the last one:
+    a buyer always sees a photo (D-113), so the shop adds another first."""
+    product = _own_listing(db, seller_id, product_id)
+    _lock_product_uploads(db, product.id)
+    image = db.scalar(
+        select(ProductImage)
+        .where(
+            ProductImage.id == image_id,
+            ProductImage.product_id == product.id,
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+        )
+        .with_for_update()
+    )
+    if image is None or image.status == ImageStatus.REMOVED:
+        raise NotFound("image_not_found", "That picture was not found.")
+    others = db.scalar(
+        select(func.count())
+        .select_from(ProductImage)
+        .where(
+            ProductImage.product_id == product.id,
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+            ProductImage.status.in_((ImageStatus.PROCESSING.value, ImageStatus.READY.value)),
+            ProductImage.id != image.id,
+        )
+    )
+    if not others:
+        raise Conflict("last_photo", "Add another photo before you take this one down.")
+    before = image.status
+    _mark_removed(image, actor, "Taken down by the shop")
+    db.flush()
+    record_by(
+        db, actor, "listing.photo_remove", "product_image", image.id,
+        before={"status": before}, after={"status": image.status, "product_id": str(product.id)},
+    )  # fmt: skip
+    return image
+
+
 # -- real photos (sellers) ------------------------------------------------------------------
 
 

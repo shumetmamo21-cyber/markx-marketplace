@@ -9,7 +9,7 @@ import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { serverApi } from "@/lib/api/server";
 import type { RankedOffer } from "@/lib/api/types";
 import { formatPrice, timeAgo } from "@/lib/format";
-import { fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
+import { around, fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { publicOrigin } from "@/lib/share";
@@ -39,8 +39,10 @@ function conditionLabel(t: Messages, condition: string): string {
   return condition in t.condition ? t.condition[condition as keyof Messages["condition"]] : condition;
 }
 
-function reportText(t: Messages) {
-  return { report: t.report, apiErrors: t.apiErrors, reasons: t.labels.reportReason };
+function reportText(t: Messages, ownListing = false) {
+  // A shop's own listing (D-114) is reported as a listing.
+  const report = ownListing ? { ...t.report, product: t.report.offer } : t.report;
+  return { report, apiErrors: t.apiErrors, reasons: t.labels.reportReason };
 }
 
 function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Locale; t: Messages; zoneChosen: boolean }) {
@@ -66,6 +68,9 @@ function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Lo
             <span>{conditionLabel(t, offer.condition)}</span>
             <span>{offer.warranty_months > 0 ? fill(t.product.warrantyMonths, { months: offer.warranty_months }) : t.product.noWarranty}</span>
           </p>
+          {offer.made_to_order_days != null ? (
+            <p className="text-sm font-semibold text-pine">{fill(t.product.madeToOrder, { days: offer.made_to_order_days })}</p>
+          ) : null}
           <p className="text-sm text-slate">{fill(t.product.confirmed, { ago: timeAgo(offer.price_confirmed_at, lang) })}</p>
         </div>
         <div className="space-y-1 text-right">
@@ -89,6 +94,7 @@ function OfferRow({ offer, lang, t, zoneChosen }: { offer: RankedOffer; lang: Lo
             offerId={offer.id}
             cartHref={`/${lang}/cart`}
             labels={{ add: t.product.addToCart, adding: t.product.adding, added: t.product.added, failed: t.product.addFailed, cart: t.nav.cart }}
+            note={offer.made_to_order_days != null ? { label: t.product.note, hint: t.product.noteHint } : undefined}
           />
         ) : (
           <p className="font-semibold text-clay">{t.product.outOfStock}</p>
@@ -144,8 +150,20 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           {product.brand ? ` · ${product.brand.name}` : ""}
         </p>
         <h1 className="text-2xl font-extrabold md:text-3xl">{product.name}</h1>
-        {product.description ? <p className="max-w-prose text-slate">{product.description}</p> : null}
-        <ReportForm target={{ type: "product", id: product.id }} t={reportText(t)} />
+        {product.sold_by ? (
+          // A shop's own listing (D-114): one shop, in its own words and photos.
+          <p className="space-x-2">
+            <span className="font-semibold">
+              {around(t.product.soldBy, "store")[0]}
+              <Link href={`/${lang}/s/${product.sold_by.store_slug}`} className="underline">{product.sold_by.store_name}</Link>
+              {around(t.product.soldBy, "store")[1]}
+            </span>
+            {product.handmade ? <span className="inline-flex rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">{t.product.handmade}</span> : null}
+          </p>
+        ) : null}
+        {product.sold_by ? <p className="text-sm text-slate">{t.product.ownListing}</p> : null}
+        {product.description ? <p className="max-w-prose whitespace-pre-line text-slate">{product.description}</p> : null}
+        <ReportForm target={{ type: "product", id: product.id }} t={reportText(t, Boolean(product.sold_by))} />
       </section>
 
       {catalogue.length && lite ? (

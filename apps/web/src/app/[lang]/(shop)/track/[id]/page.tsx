@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 
 import { GuestCancel } from "@/components/GuestCancel";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { cancelWords, guestMayCancel } from "@/lib/guest-cancel";
 import { fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { ProductThumb } from "@/components/ProductThumb";
 import { isLite } from "@/lib/lite-server";
 
@@ -49,6 +50,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
             <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabel(t, part.status)}</span>
           </div>
           {part.seller_contact ? <p className="text-sm">{fill(t.orders.sellerContact, { phone: part.seller_contact.phone })}</p> : null}
+          {part.ready_by ? <p className="text-sm font-semibold text-pine">{fill(t.orders.readyBy, { date: formatDate(part.ready_by, lang) })}</p> : null}
           {part.handover_code ? (
             <div className="space-y-1 rounded-card border border-highland p-3" data-handover-code="">
               <p className="font-semibold">{t.orders.handoverTitle}</p>
@@ -63,7 +65,10 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
             {part.items.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-3">
                 <ProductThumb url={item.thumb_url} lite={lite} size={48} />
-                <span className="min-w-0 flex-1">{item.quantity} × {item.title}</span>
+                <span className="min-w-0 flex-1">
+                  {item.quantity} × {item.title}
+                  <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
+                </span>
                 <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
               </li>
             ))}

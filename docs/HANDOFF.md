@@ -40,7 +40,8 @@ MarkX ready to launch on the founder's Google Cloud server (D-111), and
 Part A.000000000000000000000000000 the same day by the session that fixed
 the three problems of the first launch on markx-server (D-112), and Part
 A.0000000000000000000000000000 on 3 December 2026 by the session that carried out
-the founder's four-part request of that day, part 1 (D-113).
+the founder's four-part request of that day, part 1 (D-113), and Part
+A.00000000000000000000000000000 the same day by the same session, part 2 (D-114).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -49,6 +50,66 @@ the founder's four-part request of that day, part 1 (D-113).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.00000000000000000000000000000 — Shops sell anything legal: their own listings, made to order, a category tree and the things never sold (3 December 2026, D-114)
+
+Branch `claude/pensive-feynman-mpckin-part2`, from `main` at `a2ccab5` (the
+merge of pull request #21) with the complete history. Part 2 of the
+founder's four-part request of 3 December 2026, merged on the same terms as
+part 1. This part's pull request number, runs and merge commit are recorded
+by part 3 (D-115) and in the session's report. **One migration, `0026`: new
+columns, checks and one index, and starting categories and banned words
+added only where missing; no data changed or deleted. Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-114.
+
+**Pull request #21 (D-113), finished:** its last commit `2d8699d` passed CI
+#204 and Browser journeys #80; it was merged as `a2ccab5`; `main` passed CI
+#205 and Browser journeys #81.
+
+**For the founder, in plain words:**
+
+1. **A shop can now sell its own items**, not only the standard products
+   of the shared catalogue: used, handmade or made to order. On its phone:
+   "My listings", then "List an item": photos, a title, a category, the
+   condition, a description (English is enough; Amharic is optional), the
+   price, how many it has or "made to order" with the days it needs, and
+   how the buyer gets it. The listing is live at once.
+2. **Buyers see the shop's own photos**, find the listing in search and in
+   its category, and order, cancel, review and report it exactly as they
+   do any other item, with the same rules and limits. A shop cannot buy
+   its own listing, and no other shop can see or change it.
+3. **Made to order:** the buyer writes a short note (a size, a colour,
+   letters). The shop reads it, accepts the order and gives the day it
+   will be ready; the buyer sees that day on the order page.
+4. **Categories:** 25 broad categories (Electronics with Phones, Fashion,
+   Home and kitchen, Beauty and personal care, Vehicles and parts,
+   Handmade and crafts and more), in English and Amharic. The phone
+   categories and products are unchanged. Staff rename, hide and add
+   categories as before. The home page shows the ten broad ones.
+5. **Things never sold on MarkX:** a page listing them (weapons, drugs,
+   counterfeit or stolen goods, pirated software, adult content, protected
+   wildlife, anything else the law forbids), linked at the foot of every
+   page and shown to the shop before it publishes. A listing that names an
+   obviously banned thing is refused. Buyers can "Report this listing";
+   staff see every shop's listing with its reports and take one down.
+
+**What needs you:** the seven draft values P-114-1 to P-114-7 (the
+starting categories; the list of things never sold, and whether it matches
+Ethiopian law in full, which is UNKNOWN until a lawyer reads it; the 49
+banned words; live at once; the made-to-order days; the listing limits;
+the note's length): `docs/DECISIONS.md`, D-114 section 7.
+
+**For the next engineer:** read D-114. A listing is a product with
+`owner_seller_id` set, one variant without attributes and one offer by that
+shop (`markx/offers/listings.py`); every buyer path treats it as an offer,
+and a new buyer path must too. Made to order is `offers.made_to_order_days`:
+no stock is held, the buyer's note is required, and the shop confirms with
+`ready_by`. The starting lists come from migration 0026's
+`seed_starter_lists`; tests start from empty tables and call it themselves
+(`test_d114_listings.py`). `e2e/every-page-a11y.mjs` must learn every new
+page, as it learned the listing pages.
 
 ---
 
@@ -1733,7 +1794,8 @@ database.
 
 **5. Task.** Next task: whatever is left of the founder's four-part
 request of 3 December 2026 (its words are in `docs/DEVELOPMENT_STATUS.md`,
-"Next task"; part 1 is D-113), in order; once all four parts are merged,
+"Next task"; part 1 is D-113, part 2 is D-114), in order; once all four
+parts are merged,
 waiting for the founder's choice. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
