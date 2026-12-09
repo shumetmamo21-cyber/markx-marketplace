@@ -923,6 +923,10 @@ def approve_application(
 # when the answer is not "no".
 #   The engineer's guess at the founder's request; THE FOUNDER MUST CONFIRM OR
 #   CHANGE IT BEFORE MARKX GOES LIVE.
+# Since the founder's decision of 9 December 2026 (D-118) invitations are off
+# by default: anyone signed in may apply, a rejected applicant too, and staff
+# review the new application as they review every one. The rule above holds
+# whenever a super administrator switches invitations on again.
 def reject_application(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
     seller = _staff_seller(db, actor, seller_id, "seller.reject")
     if seller.status != SellerStatus.APPLIED or seller.review_state not in (

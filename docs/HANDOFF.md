@@ -45,7 +45,10 @@ A.00000000000000000000000000000 the same day by the same session, part 2 (D-114)
 and Part A.000000000000000000000000000000 the same day by the same session, part 3 (D-115),
 and Part A.0000000000000000000000000000000 the same day by the same session, part 4 (D-116),
 and Part A.00000000000000000000000000000000 on 9 December 2026 by the session that built the
-founder's decision F-34, founding shops' free months (D-117).
+founder's decision F-34, founding shops' free months (D-117), and Part
+A.000000000000000000000000000000000 the same day by the session that carried out part 1
+of the founder's request of that day, the header, the side menu and
+"Become a seller" (D-118).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -54,6 +57,75 @@ founder's decision F-34, founding shops' free months (D-117).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.000000000000000000000000000000000 — The dark green header, its side menu, and "Become a seller" for anyone signed in (9 December 2026, D-118)
+
+Branch `claude/loving-euler-8vhbkr`, from `main` at `5c3b277` (the merge
+of pull request #25) with the complete history. Part 1 of the founder's
+request of 9 December 2026, in one pull request, merged on the founder's
+written terms once every check on its last commit passes. Its number, runs
+and merge commit are in the session's report. Part 2 (email and password
+sign-in) is a separate branch and pull request, left open for an
+independent review. **One migration, `0030`, data only: a stored
+"invitations on" is switched off, with an audit entry. No table or column
+added or changed; nothing deleted. MarkX moves no customer's money.
+Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-118.
+
+**Pull request #25 (D-117), finished:** its last commit `f1fd715` passed CI
+#215 and Browser journeys #91; it was merged as `5c3b277`; `main` passed CI
+#216 and Browser journeys #92.
+
+**For the founder, in plain words:**
+
+1. **The top of every shop page is now a dark green bar.** On its left is
+   a button with three lines and the word "Menu"; beside it, MarkX's own
+   name and tick mark in white. Search, the language switch and the
+   bottom bar on phones are where they were.
+2. **The three lines open a side menu**, like the big shopping apps: every
+   category of the shop (each opens its products), Your account, Your
+   orders, Cart, Become a seller (or Your shop, for someone who already
+   sells), the language (English or Amharic), Help, and Sign in or Sign
+   out. A tap outside it, or the phone's back gesture, closes it. It was
+   checked on a 360-pixel phone screen with the automatic accessibility
+   check, in both languages.
+3. **"Become a seller"** is in the menu, on the account page and on the
+   sign-in page (under "Sell on MarkX"). Each opens the existing seller
+   application.
+4. **As you decided, anyone signed in may now apply to sell; no invitation
+   is needed.** Staff still check every application and its documents,
+   exactly as before, and approve or reject it; nothing is sold before
+   approval. If you ever want invitations again, a super administrator
+   switches "Only invited sellers may apply" on under Settings.
+5. **A new Help page** answers the common questions and says how to reach
+   MarkX. Your support contact is not in the code: type it under Settings
+   ("support.contact", for example MarkX's Telegram username or phone
+   number). Until then the page says the contact is not published yet.
+
+**What needs you:** the two draft values P-118-1 (the support contact,
+empty until you fill it in) and P-118-2 (a rejected applicant may apply
+again at once, and staff review the new application like any other):
+`docs/DECISIONS.md`, D-118 section 6. **One thing is UNKNOWN:** whether
+your server has "invitations on" stored in its settings; either way, after
+this change's migration runs there, anyone signed in may apply.
+
+**For the next engineer:** read D-118. The header is `SiteHeader` (only the
+shop's layout uses it); the menu is `SideMenu`, a client component around
+a native `<dialog>` opened with `showModal()`. Opening it pushes a history
+entry `{ markxMenu: true }` at the same address (Next.js's own
+`pushState` keeps its router state in it), so the back gesture closes it;
+closing it any other way calls `history.back()` if that entry is still the
+current one; links use `replace` so the next page takes the menu's entry.
+The shop's layout reads the category tree once per page
+(`/catalog/categories`) for the menu. What the menu lists is
+`src/lib/side-menu.ts`. Applying needs no invitation since
+`sellers.invite_only` defaults to `false`; migration `0030` turns a stored
+`true` off. Tests written before D-118 run with invitations on (an autouse
+fixture in `tests/conftest.py`); a test of open applications carries the
+marker `founders_open_applications`. `GET /api/v1/help` returns the
+support contact (`support.contact`, P-118-1) and the problem window.
 
 ---
 

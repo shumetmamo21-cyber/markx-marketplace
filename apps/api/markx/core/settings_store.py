@@ -39,8 +39,16 @@ class SettingSpec:
 
 _SPECS: tuple[SettingSpec, ...] = (
     # Sellers
+    # The founder's decision of 9 December 2026 (D-118): anyone signed in may
+    # apply to sell, replacing blueprint D.3's "invite-only at launch"; staff
+    # still review every application. Switched on again, only invited people
+    # may apply, as before.
     SettingSpec(
-        "sellers.invite_only", True, "bool", "Only invited sellers may apply (blueprint D.3)."
+        "sellers.invite_only",
+        False,
+        "bool",
+        "Only invited sellers may apply. Off since the founder's decision of 9 December 2026 "
+        "(D-118): anyone signed in may apply, and staff review every application.",
     ),
     SettingSpec(
         "sellers.individual_enabled",
@@ -657,6 +665,18 @@ _SPECS: tuple[SettingSpec, ...] = (
         "Hours within which staff decide a problem case (blueprint D.17).",
         1,
         720,
+    ),
+    # Help (D-118). PROVISIONAL (P-118-1): empty until the founder fills it in.
+    #   THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX GOES LIVE.
+    SettingSpec(
+        "support.contact",
+        "",
+        "str",
+        "PROVISIONAL (P-118-1), to be confirmed before going live: how people reach MarkX for "
+        "help, shown on the Help page (for example MarkX's Telegram username or phone number). "
+        "Empty until the founder fills it in; the Help page then says it is not published yet.",
+        None,
+        300,
     ),
     # Payments
     SettingSpec(

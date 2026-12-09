@@ -18,6 +18,8 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const next = safeNext((await searchParams).next, `/${lang}/orders`);
+  // Sent here to sign in before applying to sell.
+  const selling = next === `/${lang}/seller`;
   const me = await getMe();
   // Telegram for everyone (D-101, decision SI-1); the SMS code only while
   // the server has SMS switched on, as a backup.
@@ -68,6 +70,19 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
             </section>
           ) : null}
         </>
+      )}
+      {/* "Sell on MarkX" (D-118): signing in comes first, then the application,
+          which staff review before a shop opens. */}
+      {me && me.sellers.length ? null : (
+        <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
+          <h2 id="sell" className="font-bold">{t.nav.sell}</h2>
+          <p className="text-slate">{me ? t.account.sellLead : selling ? t.auth.sellNext : t.auth.sellLead}</p>
+          {/* The application itself asks a visitor to sign in first, and brings
+              them back to it afterwards. */}
+          {selling && !me ? null : (
+            <Link href={`/${lang}/seller`} prefetch={false} className="inline-flex min-h-12 items-center rounded-card border border-highland bg-white px-4 font-semibold">{t.account.becomeSeller}</Link>
+          )}
+        </section>
       )}
     </div>
   );

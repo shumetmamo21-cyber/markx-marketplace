@@ -150,6 +150,16 @@ jobs:
         working-directory: apps/web
         run: node e2e/setup-and-account.mjs "$RUNNER_TEMP/shots"
 
+      # D-118: the dark green header and its side menu on a 360 px phone with
+      # a touch screen: every category, every item for a visitor, a buyer and
+      # a shop, closed by a tap outside, the back gesture and Escape, the
+      # language and Help, axe with the menu open in both languages; "Become
+      # a seller" opens the application with no invitation. It sends no
+      # application and places no order.
+      - name: Header, side menu and Become a seller
+        working-directory: apps/web
+        run: node e2e/side-menu.mjs "$RUNNER_TEMP/shots"
+
       # D-100: a purchase with the network cut halfway (offline, a proxy's
       # 502 page, an answer lost after the server took the order), then the
       # API stopped and started again by the journey itself (the error page in

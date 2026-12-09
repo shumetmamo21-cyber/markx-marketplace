@@ -41,6 +41,20 @@
     outline: 3px solid var(--color-pine);
     outline-offset: 2px;
   }
+  /* On the dark green header the focus ring is white, so it stays visible;
+     inside the side menu, which is white, it stays dark green. */
+  .on-dark :focus-visible:not(dialog *) {
+    outline-color: var(--color-paper);
+  }
+}
+
+/* The side menu (D-118): a native modal dialog on the left edge; the page
+   behind it is dimmed and does not scroll while it is open. */
+dialog.side-menu::backdrop {
+  background: rgb(16 37 28 / 0.55);
+}
+:root:has(dialog.side-menu[open]) {
+  overflow: hidden;
 }
 
 @utility price {

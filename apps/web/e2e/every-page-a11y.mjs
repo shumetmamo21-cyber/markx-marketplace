@@ -150,7 +150,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
-    '/banned-items',
+    '/banned-items', '/help',
   ]);
   await sweep(visitor, 'visitor', ['/p/no-such-product-for-the-a11y-journey'], { status: 404 });
   if (shots) await visitor.screenshot({ path: `${shots}/a11y-home.png`, fullPage: true });

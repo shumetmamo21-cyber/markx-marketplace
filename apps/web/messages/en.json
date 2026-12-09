@@ -19,6 +19,41 @@
     "skip": "Skip to content",
     "sell": "Sell on MarkX"
   },
+  "menu": {
+    "button": "Menu",
+    "title": "Menu",
+    "close": "Close",
+    "categories": "Shop by category",
+    "categoriesNone": "No categories yet.",
+    "account": "Your account",
+    "orders": "Your orders",
+    "cart": "Cart",
+    "becomeSeller": "Become a seller",
+    "yourShop": "Your shop",
+    "language": "Language",
+    "english": "English",
+    "amharic": "አማርኛ",
+    "help": "Help",
+    "signIn": "Sign in",
+    "signOut": "Sign out"
+  },
+  "help": {
+    "title": "Help",
+    "lead": "Short answers to the questions people ask most.",
+    "orderTitle": "Ordering",
+    "orderText": "Search, or open a category from the menu. Compare the shops' prices with delivery added, and put the offer you want in your cart. The shop confirms your order before you pay anything.",
+    "payTitle": "Paying and receiving",
+    "payText": "Pay the shop when your order arrives, after you check the goods, and give your handover code only when everything is right. For a digital item, you pay the shop directly once it accepts, and the item appears on your order page when the shop records your payment. MarkX never holds your money.",
+    "problemTitle": "A problem with an order",
+    "problemText": "Open the order under “Your orders” and choose “Report a problem” within {hours} hours of receiving it. An order placed as a guest cannot be reported afterwards, so check the goods at the door.",
+    "sellTitle": "Selling on MarkX",
+    "sellText": "Choose “Become a seller” in the menu. Tell us about your business, add your documents and a payout account, and send your application. MarkX staff check every application before your shop opens to buyers.",
+    "signInTitle": "Signing in",
+    "signInText": "Sign in with your Telegram account on the sign-in page. It confirms your phone number for deliveries; no password is needed.",
+    "contactTitle": "Contact MarkX",
+    "contactLead": "Reach MarkX support here:",
+    "contactNone": "MarkX's support contact is not published yet."
+  },
   "search": {
     "label": "Search products",
     "placeholder": "Search phones, brands, models…",
@@ -201,7 +236,9 @@
       "refused_phone_in_use": "Your Telegram now has a phone number that belongs to another MarkX account. Contact MarkX support.",
       "refused_account_inactive": "This account cannot sign in. Contact MarkX support.",
       "refused": "Signing in with Telegram did not work. Start again."
-    }
+    },
+    "sellLead": "Want to sell? Sign in, then apply. MarkX staff review every application before a shop opens.",
+    "sellNext": "Sign in to apply to sell on MarkX."
   },
   "cart": {
     "title": "Your cart",
@@ -1663,7 +1700,10 @@
     "gateSaved": "Gate photo saved.",
     "gateRemove": "Remove the gate photo",
     "gateRemoved": "Gate photo removed.",
-    "gateAlt": "The gate at {landmark}"
+    "gateAlt": "The gate at {landmark}",
+    "sellTitle": "Sell on MarkX",
+    "sellLead": "Open a shop on MarkX: apply in a few steps, and MarkX staff review your application before your shop opens.",
+    "becomeSeller": "Become a seller"
   },
   "notifications": {
     "unknown": "You have a new message from MarkX.",

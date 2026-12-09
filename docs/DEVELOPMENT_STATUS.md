@@ -1,12 +1,15 @@
 # Development status
 
-**Last updated:** 9 December 2026, by the session carrying out the
-**founder's decision on F-34 of 8 December 2026** (D-117: founding shops
-get 3 months free, then 3%), on branch `claude/optimistic-bell-cauatl`,
-from `main` at `248b1c5` (the merge of pull request #24, D-116) with the
-complete history. This change's own pull request is recorded with its runs
-and merge commit in the session's report. **Main's recent merge commits:**
-`248b1c5`, pull request #24 (D-116); `41c16ac`, pull request #23
+**Last updated:** 9 December 2026, by the session carrying out **part 1 of
+the founder's two-part request of 9 December 2026** (D-118: the dark green
+header and its side menu, "Become a seller" everywhere, anyone signed in
+may apply to sell), on branch `claude/loving-euler-8vhbkr`, from `main` at
+`5c3b277` (the merge of pull request #25, D-117) with the complete history.
+Part 2 (email and password sign-in) is a separate branch and pull request,
+recorded in its own entry once built. This change's own pull request is
+recorded with its runs and merge commit in the session's report. **Main's
+recent merge commits:** `5c3b277`, pull request #25 (D-117); `248b1c5`,
+pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
 `eeef545`, pull request #20 (D-112);
 `a6c8e07`, pull request #19 (D-111);
@@ -22,6 +25,32 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The dark green header, its side menu, and "Become a seller" for anyone signed in (9 December 2026, D-118)
+
+**Part 1 of the founder's request of 9 December 2026.** The founder's
+decision in it: anyone signed in may apply to sell, in place of the
+blueprint's "invite-only at launch"; staff still review every application.
+**One migration, `0030`, data only: a stored "invitations on" is switched
+off, with an audit entry. No table or column added or changed; nothing
+deleted. MarkX moves no customer's money. Nothing deployed; no server,
+account or paid resource.** Details, two PROVISIONAL values (P-118-1,
+P-118-2) and one point that is UNKNOWN (what the server has stored):
+`docs/DECISIONS.md`, D-118. No new question.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Header: a dark green bar with a three-line menu button on the left, and MarkX's own logo in white; no other company's logo, arrow or swoosh | The shop's header is the dark green bar (`bg-pine`) with white text; on the left a button of three drawn lines and the word "Menu" ("ምናሌ"); beside it MarkX's own wordmark (blueprint I.3, the crossed tick), all white; search, the language switch and the wide-screen links stay; a white focus ring on the bar | `side-menu.test.ts` (the bar, the button left of the white mark, three lines); `e2e/side-menu.mjs` (the bar's colour, the button's place, the mark's white strokes and text) |
+| The three lines open a side menu: Shop by category (every category, opening to its products), Your account, Your orders, Cart, Become a seller (or Your shop), Language (English / አማርኛ), Help, Sign in or Sign out | `SideMenu`: a native modal dialog with every active category of the API's tree (children indented, each opening `/c/{slug}` with its products), then the items in the founder's order; Your shop for a member of a shop; the language links keep the page; Sign out from the menu; a new Help page with a support contact the founder fills in (P-118-1) | `side-menu.test.ts` (the items for a visitor, a buyer and a seller; every category; the labels in both languages); the journey: every category the API lists, "Phones" opens its products, Help, Amharic and back, Sign out, a shop's "Your shop" opens its dashboard |
+| It works on phones, closes with a tap outside it or the back gesture, and passes the accessibility check | 360-pixel phones first; the dialog keeps focus inside and the page behind inert; a tap on the dimmed page, the back gesture (a history entry of its own), Escape and the close button close it | The journey on a 360-pixel touch screen: a tap outside and `goBack()` close it and stay on the page; axe with the menu open in English and in Amharic, signed out and signed in: no violation; the every-page sweep (140 pages, `/help` added): no violation |
+| "Become a seller" in the side menu, on the account page and on the sign-in page ("Sell on MarkX"); it opens the existing seller application | The menu item; a "Sell on MarkX" box on the account page (for anyone without a shop) and on the sign-in page (a visitor is asked to sign in first and brought back to the application); the Help page; all open `/seller`, the existing application, unchanged | The journey: from the menu, the account page and the sign-in page, a new phone reaches "Open a shop on MarkX" |
+| If applying needs an invitation today, let anyone signed in apply instead; staff still review every application exactly as today | It did (`sellers.invite_only`, on). The setting is now off by default (both languages say why); migration `0030` switches a stored "on" off, with an audit entry; staff's review is unchanged; a super administrator can switch invitations on again; a rejected applicant may apply again (P-118-2) | `test_d118_open_applications.py`, 10 tests, each failing on `5c3b277`: anyone signed in may apply; a visitor and staff cannot; staff review every application as before; rejected, applied again, reviewed again; invitations switched on again; the migration; the Help endpoint |
+| Do not weaken or remove any test or check; new tests fail on the old code and pass on the new; every new message in English and Amharic | The tests written before D-118 run with invitations on, as written (an autouse fixture, as in D-109 and D-117); 10 API tests, 10 web unit tests and one journey added; 36 new messages, each in both languages | "Tests executed" below |
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): nothing to do for the switch; migration `0030` runs with
+the others. Then type MarkX's support contact under Settings
+(`support.contact`, P-118-1), so the Help page shows it.
 
 ## Founding shops get 3 months free, then 3% (9 December 2026, D-117)
 
@@ -1369,9 +1398,11 @@ Code: `markx/sellers/`, `markx/core/storage.py`, `markx/core/images.py`.
 Routes: `/seller/...`, `/admin/sellers/...`, `/catalog/stores/{slug}`,
 `/documents/{id}/content`.
 
-- **Invitations.** Onboarding is invite-only (setting `sellers.invite_only`).
-  Staff invite a phone number; the invitation is used once, by the account
-  that owns that number, and expires after 14 days.
+- **Invitations.** Onboarding was invite-only (setting `sellers.invite_only`)
+  until the founder's decision of 9 December 2026 (D-118): since then the
+  setting is off and anyone signed in may apply; a super administrator can
+  switch it on again. Staff invite a phone number; the invitation is used
+  once, by the account that owns that number, and expires after 14 days.
 - **Application.** A signed-in person opens a draft application (business
   details, TIN, shop address), uploads the four document photos, adds a
   payout account and submits. Staff cannot see a draft. One application at a
@@ -4345,8 +4376,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0027` | `20261203_1500_digital_products.py` | Digital items (D-115): `offers.digital_delivery` (`file`, `key` or `link`), with the CHECK `ck_offers_digital_is_new_and_not_carried` (new, never made to order, no delivery option; the old "at least one delivery option" CHECK now allows a digital item); the table `digital_assets` (a file's private key, name, type, size and SHA-256, or a link encrypted; one current per offer; the read-only role may not read it); `orders.is_digital`, and `orders.delivery_zone_id` may be empty for a digital order only; `order_items.digital_delivery`, `digital_released_at`, `digital_asset_id` and `digital_key_encrypted`; `shipments.mode` may be `digital`. Then five categories for digital items (PROVISIONAL P-115-1), each added only where its link name is missing. New empty columns and a new table; no row is changed or deleted |
 | `0028` | `20261203_1800_commission_and_monthly_bills.py` | MarkX's fee, billed monthly (D-116): the founder's rule (3%, capped at ETB 1,500 per shop's part, P-116-1), one `commission_rules` row added only if no marketplace-wide rule for direct orders exists; `commission_rules` append-only (a trigger); `fee_charges` gains who took a fee back and why; `sellers.bill_paused_at`; the tables `seller_bills` and `seller_bill_lines` (lines append-only, a bill's amounts never change once made). No data changed or deleted (added to this table on 9 December 2026) |
 | `0029` | `20261209_1200_founding_free_months.py` | Founding shops' free months (D-117, the founder's decision F-34): `commission_rules` may hold the scope `founding` (with a shop, 0%, no cap and an end, by the CHECK `ck_commission_rules_founding_is_free_for_a_time`; one per shop, the unique index `uq_commission_rules_one_founding_per_seller`); `fee_charges.free_rule_id` (the founding rule that made a sale free; a foreign key, and the CHECK `ck_fee_charges_free_costs_nothing`). Then every shop approved on or before 31 March 2027 is marked a founding shop (`sellers.is_founding`), and one still inside its free months, counted from its approval day, gets its founding rule from the migration on. A new empty column; no order, fee, bill or ledger entry changed; nothing deleted |
+| `0030` | `20261209_1500_open_seller_applications.py` | Anyone signed in may apply to sell (D-118, the founder's decision): if the server stored `sellers.invite_only = true`, it becomes `false`, with an audit entry (`setting.change`, by the system); a stored `false` or no stored value is left alone. Data only: no table or column; nothing deleted |
 
-The schema has 81 tables (82 with `alembic_version`; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 81 tables (82 with `alembic_version`; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.
@@ -4371,14 +4403,18 @@ These are written reminders; nothing in the code fires them.
 ## Next task
 
 **Next task: waiting for the founder's choice.** The founder's four-part
-request of 3 December 2026 is done and merged (D-113 to D-116). The
-founder's decision on F-34 of 8 December 2026 (D-117, founding shops' free
-months) is this branch, merged on the founder's written terms once every
-check on its last commit passes; the session's report gives its pull
-request, runs and merge commit. Before going live the founder confirms or
-changes the PROVISIONAL values of D-113 to D-117 (P-113-1 to P-117-5;
-P-116-8 is replaced by D-117), and types MarkX's payment details into
-Settings before the first bill is sent.
+request of 3 December 2026 is done and merged (D-113 to D-116), and so is
+the decision on F-34 (D-117, pull request #25). The founder's two-part
+request of 9 December 2026: part 1 (D-118, the header, the side menu and
+"Become a seller") is this branch, merged on the founder's written terms
+once every check on its last commit passes; part 2 (email and password
+sign-in) follows on its own branch and pull request and is **not** merged
+until an independent review. The session's report gives both pull
+requests, their runs and part 1's merge commit. Before going live the
+founder confirms or changes the PROVISIONAL values of D-113 to D-118
+(P-113-1 to P-118-2; P-116-8 is replaced by D-117), types MarkX's payment
+details into Settings before the first bill is sent, and types MarkX's
+support contact into Settings for the Help page (P-118-1).
 
 **Ready to launch (D-111), by the founder's architect, not by an AI
 session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the
