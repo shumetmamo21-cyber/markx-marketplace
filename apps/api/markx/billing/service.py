@@ -21,6 +21,11 @@
 * **Overdue.** On the due day an unpaid bill gets one reminder; after
   `billing.pause_after_days` more days it pauses the shop's new orders
   (`sellers.bill_paused_at`) until staff record the payment.
+* **Founding shops' free months (D-117).** A sale completed in its shop's
+  free founding months (`billing.founding`) costs nothing; it is on the
+  month's bill as a free line, so a month of free sales alone still gets
+  a bill, of ETB 0, that shows them (PROVISIONAL P-117-5). Such a bill is
+  never paid, reminded or paused.
 """
 
 from __future__ import annotations
@@ -31,11 +36,12 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
 from markx.audit.service import Actor, record_by
+from markx.billing import founding
 from markx.billing.models import (
     BillLineKind,
     BillPaymentMethod,
@@ -117,13 +123,22 @@ def rule_in_force(db: Session, at: datetime) -> CommissionRule | None:
     )
 
 
+def _in_force(rule: CommissionRule, current: CommissionRule | None, now: datetime) -> bool:
+    if rule.scope == RuleScope.FOUNDING:
+        # One shop's free months (D-117): in force between their two moments.
+        return rule.valid_from <= now and (rule.valid_to is None or now < rule.valid_to)
+    return current is not None and rule.id == current.id
+
+
 def list_rules(db: Session, now: datetime) -> list[dict[str, Any]]:
     """Every rule, newest first, saying which one is in force now and which
-    are still to come."""
+    are still to come; a founding shop's free months (D-117) name the shop."""
     current = rule_in_force(db, now)
-    rules = db.scalars(
-        select(CommissionRule).order_by(CommissionRule.valid_from.desc(), CommissionRule.id.desc())
-    )
+    rows = db.execute(
+        select(CommissionRule, Seller.trade_name)
+        .outerjoin(Seller, Seller.id == CommissionRule.seller_id)
+        .order_by(CommissionRule.valid_from.desc(), CommissionRule.id.desc())
+    ).all()
     return [
         {
             "id": rule.id,
@@ -134,10 +149,12 @@ def list_rules(db: Session, now: datetime) -> list[dict[str, Any]]:
             "valid_from": rule.valid_from,
             "valid_to": rule.valid_to,
             "created_at": rule.created_at,
-            "in_force": current is not None and rule.id == current.id,
+            "in_force": _in_force(rule, current, now),
             "upcoming": rule.valid_from > now,
+            "seller_id": rule.seller_id,
+            "shop_name": shop_name,
         }
-        for rule in rules
+        for rule, shop_name in rows
     ]
 
 
@@ -274,9 +291,17 @@ class _Line:
     from_bill_id: uuid.UUID | None = None
 
 
+def _billable_fee() -> ColumnElement[bool]:
+    """A fee charge a bill lists: one with a fee, or a free sale of a
+    founding shop (D-117), shown at 0. A fee of 0 for any other reason (no
+    rule, a 0% rule) is not a line (P-116-3)."""
+    return or_(FeeCharge.amount_santim > 0, FeeCharge.free_rule_id.is_not(None))
+
+
 def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Line]:
-    """Completed sales with a fee, completed before `end`, on no bill yet.
-    A sale left out of an earlier month (the job did not run) is not lost."""
+    """Completed sales with a fee, or free in the shop's founding months,
+    completed before `end`, on no bill yet. A sale left out of an earlier
+    month (the job did not run) is not lost."""
     billed = select(SellerBillLine.fee_charge_id).where(
         SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
     )
@@ -287,7 +312,7 @@ def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Li
             SellerOrder.seller_id == seller_id,
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at < end,
-            FeeCharge.amount_santim > 0,
+            _billable_fee(),
             FeeCharge.id.not_in(billed),
         )
         .order_by(SellerOrder.completed_at, FeeCharge.id)
@@ -359,9 +384,9 @@ def _uncarried_credit(db: Session, seller_id: uuid.UUID, before: date) -> _Line 
 
 
 def prepare_bill(db: Session, seller_id: uuid.UUID, month: date) -> SellerBill | None:
-    """The draft bill for one shop and month, or None when it has no fee and
-    no reversal to bill (a credit alone waits for the next bill), or when the
-    month's bill exists already."""
+    """The draft bill for one shop and month, or None when it has no fee, no
+    free sale and no reversal to bill (a credit alone waits for the next
+    bill), or when the month's bill exists already."""
     exists = db.scalar(
         select(SellerBill.id).where(SellerBill.seller_id == seller_id, SellerBill.month == month)
     )
@@ -403,8 +428,8 @@ def prepare_bill(db: Session, seller_id: uuid.UUID, month: date) -> SellerBill |
 
 
 def _shops_to_bill(db: Session, month: date, limit: int) -> list[uuid.UUID]:
-    """Shops with a fee or a reversal not yet billed by the end of `month`,
-    and no bill for `month` yet."""
+    """Shops with a fee, a free sale (D-117) or a reversal not yet billed by
+    the end of `month`, and no bill for `month` yet."""
     _, end = month_bounds(month)
     fee_billed = select(SellerBillLine.fee_charge_id).where(
         SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
@@ -419,7 +444,7 @@ def _shops_to_bill(db: Session, month: date, limit: int) -> list[uuid.UUID]:
         .where(
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at < end,
-            FeeCharge.amount_santim > 0,
+            _billable_fee(),
             FeeCharge.id.not_in(fee_billed),
         )
     )
@@ -668,14 +693,15 @@ def remind_and_pause(db: Session, now: datetime) -> int:
 
 def bill_lines(db: Session, bill_id: uuid.UUID) -> list[dict[str, Any]]:
     rows = db.execute(
-        select(SellerBillLine, Order.code)
+        select(SellerBillLine, Order.code, FeeCharge.free_rule_id)
         .outerjoin(SellerOrder, SellerOrder.id == SellerBillLine.seller_order_id)
         .outerjoin(Order, Order.id == SellerOrder.order_id)
+        .outerjoin(FeeCharge, FeeCharge.id == SellerBillLine.fee_charge_id)
         .where(SellerBillLine.bill_id == bill_id)
         .order_by(SellerBillLine.happened_at, SellerBillLine.id)
     ).all()
     out: list[dict[str, Any]] = []
-    for line, code in rows:
+    for line, code, free_rule_id in rows:
         month = None
         if line.from_bill_id is not None:
             month = db.scalar(select(SellerBill.month).where(SellerBill.id == line.from_bill_id))
@@ -688,13 +714,38 @@ def bill_lines(db: Session, bill_id: uuid.UUID) -> list[dict[str, Any]]:
                 "happened_at": line.happened_at,
                 "item_value_santim": line.item_value_santim,
                 "amount_santim": line.amount_santim,
+                # D-117: a sale completed in the shop's free founding months.
+                "free": line.kind == BillLineKind.FEE and free_rule_id is not None,
             }
         )
     return out
 
 
+def _free_sales(db: Session, bill: SellerBill) -> tuple[int, datetime | None]:
+    """How many of the bill's sales were free in the shop's founding months
+    (D-117), and the moment those months end."""
+    count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(SellerBillLine)
+            .join(FeeCharge, FeeCharge.id == SellerBillLine.fee_charge_id)
+            .where(
+                SellerBillLine.bill_id == bill.id,
+                SellerBillLine.kind == BillLineKind.FEE,
+                FeeCharge.free_rule_id.is_not(None),
+            )
+        )
+        or 0
+    )
+    if count == 0:
+        return 0, None
+    rule = founding.founding_rule(db, bill.seller_id)
+    return count, rule.valid_to if rule is not None else None
+
+
 def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, Any]:
     store = db.execute(select(Seller.trade_name).where(Seller.id == bill.seller_id)).scalar_one()
+    free_sales, free_until = _free_sales(db, bill)
     return {
         "id": bill.id,
         "seller_id": bill.seller_id,
@@ -714,8 +765,16 @@ def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, An
         "paid_at": bill.paid_at,
         "paid_method": bill.paid_method,
         "paid_reference": bill.paid_reference,
+        "free_sales": free_sales,
+        "free_until": free_until,
         "lines": bill_lines(db, bill.id) if with_lines else [],
     }
+
+
+def founding_free_until(db: Session, seller_id: uuid.UUID) -> datetime | None:
+    """When the shop's free founding months end (or ended), if it has them."""
+    rule = founding.founding_rule(db, seller_id)
+    return rule.valid_to if rule is not None else None
 
 
 def payment_details(db: Session) -> str | None:

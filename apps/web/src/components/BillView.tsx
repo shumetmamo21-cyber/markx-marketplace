@@ -1,5 +1,5 @@
 import type { components } from "@/lib/api/schema";
-import { billStage, formatMonth } from "@/lib/bills";
+import { allFree, billStage, formatMonth, lastFreeDay } from "@/lib/bills";
 import { addisDay, formatDate, formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 
@@ -27,8 +27,9 @@ export function BillSummary({ bill, lang, t, heading = "p" }: { bill: Bill; lang
           {s[`billStage_${stage}`]}
         </span>
       </div>
-      <p className="price text-lg font-bold">{bill.total_santim > 0 ? fill(s.billTotal, { amount: formatPrice(bill.total_santim, lang) }) : s.billNothingToPay}</p>
+      <p className="price text-lg font-bold">{bill.total_santim > 0 ? fill(s.billTotal, { amount: formatPrice(bill.total_santim, lang) }) : allFree(bill) ? s.billNothingToPayFree : s.billNothingToPay}</p>
       {(stage === "due" || stage === "overdue") && bill.due_at ? <p className="text-sm">{fill(s.billDue, { date: billDay(bill.due_at, lang) })}</p> : null}
+      {bill.free_sales && bill.free_until ? <p className="text-sm font-semibold text-pine">{fill(s.billFreeSales, { count: bill.free_sales, date: formatDate(lastFreeDay(bill.free_until), lang) })}</p> : null}
       {bill.paid_at ? <p className="text-sm text-pine">{fill(s.billPaidOn, { date: billDay(bill.paid_at, lang) })}</p> : null}
     </div>
   );
@@ -56,7 +57,7 @@ export function BillLines({ bill, lang, t }: { bill: Bill; lang: Locale; t: T })
             <span className="min-w-0">
               {line.kind === "credit"
                 ? fill(s.billLineCredit, { month: line.from_month ? formatMonth(line.from_month, lang) : "" })
-                : fill(line.kind === "fee" ? s.billLineFee : s.billLineReversal, { code: line.order_code ?? "" })}
+                : fill(line.kind === "fee" ? (line.free ? s.billLineFree : s.billLineFee) : s.billLineReversal, { code: line.order_code ?? "" })}
               <span className="block text-slate">
                 {billDay(line.happened_at, lang)}
                 {line.kind === "credit" ? null : <> · {fill(s.billLineItems, { amount: formatPrice(line.item_value_santim, lang) })}</>}

@@ -392,7 +392,8 @@ export function SettingForm({ settingKey, kind, value, t }: { settingKey: string
           <option value="false">{a.off}</option>
         </select>
       ) : (
-        <input name="value" aria-label={settingKey} type={kind === "int" ? "number" : "text"} step={kind === "int" ? 1 : undefined} required defaultValue={String(value)} className={field} />
+        // A day setting (D-117) is picked as a day; the API checks it again.
+        <input name="value" aria-label={settingKey} type={kind === "int" ? "number" : kind === "date" ? "date" : "text"} step={kind === "int" ? 1 : undefined} required defaultValue={String(value)} className={field} />
       )}
     </StaffForm>
   );

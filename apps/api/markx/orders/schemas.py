@@ -536,6 +536,12 @@ class SellerOrderOut(ApiModel):
     fee_rate_bps: int = 0
     fee_cap_santim: int | None = None
     fee_status: Literal["estimate", "charged", "reversed", "none"] = "estimate"
+    # D-117 (F-34): set while the shop is in its free founding months (the
+    # estimate is then 0) or when the sale completed in them (charged 0): the
+    # moment those months end. `fee_after_free_santim` is the fee if the sale
+    # completes after that moment, from the rate copied at placement.
+    fee_free_until: datetime | None = None
+    fee_after_free_santim: int | None = None
     delivery_method: str
     promised_hours: int | None
     payment_method: str | None

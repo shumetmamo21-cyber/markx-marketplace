@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog.models import ProductTranslation
 from markx.core.errors import NotFound
@@ -37,7 +38,7 @@ from markx.orders.models import (
 )
 from markx.orders.status import AWAITING_HANDOVER, contact_visible, derive_order_status
 from markx.payments.fees import seller_order_fee
-from markx.payments.models import FeeCharge, PaymentIntent
+from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers.models import Seller, Store
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage
 
@@ -258,6 +259,19 @@ def _reversed_fees(db: Session, seller_order_ids: list[uuid.UUID]) -> set[uuid.U
             )
         )
     )
+
+
+def _free_sales(db: Session, seller_order_ids: list[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+    """The completed parts that cost nothing because they completed in their
+    shop's free founding months, with the moment those months end (D-117)."""
+    if not seller_order_ids:
+        return {}
+    rows = db.execute(
+        select(FeeCharge.seller_order_id, CommissionRule.valid_to)
+        .join(CommissionRule, CommissionRule.id == FeeCharge.free_rule_id)
+        .where(FeeCharge.seller_order_id.in_(seller_order_ids))
+    ).all()
+    return {seller_order_id: ends for seller_order_id, ends in rows if ends is not None}
 
 
 # Parts that ended without the sale standing cost the shop nothing (D-116).
@@ -586,10 +600,22 @@ def _seller_order_out(
     problem: dict[str, Any] | None,
     thumbs: dict[uuid.UUID, str],
     reversed_fee: bool = False,
+    free_now: CommissionRule | None = None,
+    free_sale_until: datetime | None = None,
 ) -> dict[str, Any]:
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
     fee = seller_order_fee(service.fee_lines(items)).amount
+    fee_status = _fee_status(seller_order, reversed_fee)
+    # D-117 (F-34): in its free founding months the shop sees a fee of 0 and
+    # the moment its free months end; a sale completed after that pays the
+    # fee copied onto its lines, which is shown beside it. A completed sale
+    # that was free says until when the free months ran.
+    estimate, free_until, after_free = fee.amount, None, None
+    if fee_status == "estimate" and free_now is not None:
+        estimate, free_until, after_free = 0, free_now.valid_to, fee.amount
+    elif fee_status in ("charged", "reversed"):
+        free_until = free_sale_until
     shows_contact = may_see_contact and contact_visible(
         seller_order.status, seller_order.confirmed_at is not None
     )
@@ -608,7 +634,7 @@ def _seller_order_out(
         "delivery_fee_santim": seller_order.delivery_fee_santim,
         "total_santim": seller_order.total_santim,
         # Shown in birr before the seller confirms (blueprint D.19).
-        "estimated_fee_santim": fee.amount,
+        "estimated_fee_santim": estimate,
         "fee_santim": seller_order.commission_santim if seller_order.completed_at else None,
         # D-116: the rate and cap copied onto the lines at placement, and
         # where the fee stands (estimate, charged, reversed, none).
@@ -616,7 +642,9 @@ def _seller_order_out(
         "fee_cap_santim": next(
             (i.commission_cap_santim for i in items if i.commission_cap_santim is not None), None
         ),
-        "fee_status": _fee_status(seller_order, reversed_fee),
+        "fee_status": fee_status,
+        "fee_free_until": free_until,
+        "fee_after_free_santim": after_free,
         "delivery_method": shipment.mode,
         "promised_hours": shipment.promised_hours,
         "payment_method": intent.method,
@@ -682,13 +710,16 @@ def seller_orders(
     tracking = _tracking(db, shipments)
     problems = _problems(db, ids)
     reversed_fees = _reversed_fees(db, ids)
+    free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
+    free_sales = _free_sales(db, ids)
     return [
         _seller_order_out(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
             shipments[seller_order.id], tracking.get(shipments[seller_order.id].id, []),
             intents[seller_order.id], language, may_see_contact=may_see_contact,
             problem=problems.get(seller_order.id), thumbs=thumbs,
-            reversed_fee=seller_order.id in reversed_fees,
+            reversed_fee=seller_order.id in reversed_fees, free_now=free_now,
+            free_sale_until=free_sales.get(seller_order.id),
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -718,6 +749,8 @@ def seller_order(
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
         problem=_problems(db, ids).get(found.id), thumbs=_thumbs(db, items),
         reversed_fee=found.id in _reversed_fees(db, ids),
+        free_now=founding.free_rule_at(db, seller_id, datetime.now(UTC)),
+        free_sale_until=_free_sales(db, ids).get(found.id),
     )  # fmt: skip
 
 

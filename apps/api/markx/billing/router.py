@@ -48,6 +48,10 @@ class FeeRuleOut(ApiModel):
     created_at: datetime
     in_force: bool
     upcoming: bool
+    # D-117: a founding shop's free months (scope `founding`) name the shop;
+    # null for a rule that is not one shop's.
+    seller_id: uuid.UUID | None = None
+    shop_name: str | None = None
 
 
 class FeeRulesOut(ApiModel):
@@ -83,6 +87,8 @@ class BillLineOut(ApiModel):
     happened_at: datetime
     item_value_santim: int
     amount_santim: int
+    # D-117: a sale completed in the shop's free founding months, at 0.
+    free: bool = False
 
 
 class BillOut(ApiModel):
@@ -104,6 +110,10 @@ class BillOut(ApiModel):
     paid_at: datetime | None
     paid_method: str | None
     paid_reference: str | None
+    # D-117: how many sales on the bill were free in the shop's founding
+    # months, and the moment those months end (null when there are none).
+    free_sales: int = 0
+    free_until: datetime | None = None
     lines: list[BillLineOut]
 
 
@@ -123,6 +133,9 @@ class BillsOut(PaymentTermsOut):
 class ShopBillsOut(BillsOut):
     # Set while an unpaid bill pauses the shop's new orders.
     orders_paused_since: datetime | None
+    # D-117: for a founding shop, the moment its free months end (or ended):
+    # no fee on sales completed before it.
+    founding_free_until: datetime | None = None
 
 
 class BillDetailOut(PaymentTermsOut):
@@ -143,7 +156,8 @@ def _now() -> datetime:
 
 @admin_router.get("/fees/rules", response_model=FeeRulesOut)
 def fee_rules(staff: FeeChanger, db: Db) -> FeeRulesOut:
-    """Every rule, newest first: the one in force now, and any still to come."""
+    """Every rule, newest first: the one in force now, and any still to come;
+    each founding shop's free months, by shop (D-117)."""
     return FeeRulesOut.model_validate({"rules": service.list_rules(db, _now())})
 
 
@@ -226,11 +240,13 @@ def bill_paid(
 
 @seller_router.get("/bills", response_model=ShopBillsOut)
 def my_bills(seller_id: uuid.UUID, context: StatementReader, db: Db) -> ShopBillsOut:
-    """The shop's bills once sent, newest first, with where to pay MarkX."""
+    """The shop's bills once sent, newest first, with where to pay MarkX and,
+    for a founding shop, when its free months end."""
     return ShopBillsOut.model_validate(
         {
             "bills": service.shop_bills(db, context.seller.id),
             "orders_paused_since": context.seller.bill_paused_at,
+            "founding_free_until": service.founding_free_until(db, context.seller.id),
             **service.payment_terms(db),
         }
     )

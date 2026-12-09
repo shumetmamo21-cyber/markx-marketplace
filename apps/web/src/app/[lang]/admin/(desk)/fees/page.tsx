@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 
 import { NewFeeRuleForm } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
-import { formatRate } from "@/lib/bills";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatRate, lastFreeDay } from "@/lib/bills";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
@@ -11,6 +11,7 @@ import { getMe } from "@/lib/session";
 // MarkX's fee (D-116): the founder's rule and every later version, newest
 // first. A new version applies to orders placed from its start; a rule is
 // never changed, so past orders and bills never change ("change fees", C.4).
+// Below them, each founding shop's free months (D-117), one rule per shop.
 export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -20,7 +21,8 @@ export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees
   if (!me?.staff?.capabilities.includes("change_fees")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const api = await serverApi();
   const { data } = await api.GET("/api/v1/admin/fees/rules");
-  const rules = data?.rules ?? [];
+  const rules = (data?.rules ?? []).filter((rule) => rule.scope !== "founding");
+  const founding = (data?.rules ?? []).filter((rule) => rule.scope === "founding");
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
     <div className="max-w-3xl space-y-4">
@@ -45,6 +47,19 @@ export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees
       <section className="space-y-2 rounded-card border border-line bg-white p-4">
         <h2 className="font-bold">{a.feeNewTitle}</h2>
         <NewFeeRuleForm t={text} />
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-xl font-bold">{a.foundingTitle}</h2>
+        <p className="max-w-prose text-slate">{a.foundingLead}</p>
+        {founding.length === 0 ? <p className="font-semibold">{a.foundingNone}</p> : null}
+        <ul className="divide-y divide-line rounded-card border border-line bg-white px-4">
+          {founding.map((rule) => (
+            <li key={rule.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+              <span>{fill(a.foundingShop, { shop: rule.shop_name ?? "", date: rule.valid_to ? formatDate(lastFreeDay(rule.valid_to), lang) : "" })}</span>
+              <span className="font-semibold">{rule.in_force ? a.foundingInForce : a.foundingEnded}</span>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

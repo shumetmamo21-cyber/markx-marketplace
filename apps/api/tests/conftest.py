@@ -117,6 +117,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "founders_new_account_days: run with the new-account days MarkX ships with "
         "(30, the founder's decision F-27; D-109)",
     )
+    config.addinivalue_line(
+        "markers",
+        "founders_free_months: run with the founding shops' free months MarkX ships with "
+        "(3, the founder's decision F-34; D-117)",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -136,6 +141,27 @@ def _new_account_days_as_the_older_tests_were_written(
     with migrator_engine.begin() as connection:
         connection.execute(
             text("insert into settings (key, value) values ('risk.new_account_days', '0')")
+        )
+
+
+@pytest.fixture(autouse=True)
+def _free_months_as_the_older_tests_were_written(
+    request: pytest.FixtureRequest, _clean_slate: None, migrator_engine: Engine
+) -> None:
+    """F-34 (D-117): MarkX ships with the founder's 3 free months for every
+    shop approved during the founding period, which runs to 31 March 2027,
+    so every shop a test approves today would be a founding shop. The tests
+    written before D-117 approve shops to test MarkX's 3% fee and its bills
+    (D-116) and everything else a shop does. They keep running exactly as
+    they were written, with no free months, so each still checks what it
+    checked. Every test of the free months runs with the shipped 3 months
+    (the `founders_free_months` marker) or sets them itself, as the founder
+    may."""
+    if request.node.get_closest_marker("founders_free_months"):
+        return
+    with migrator_engine.begin() as connection:
+        connection.execute(
+            text("insert into settings (key, value) values ('billing.founding_free_months', '0')")
         )
 
 

@@ -621,7 +621,8 @@ export interface paths {
         };
         /**
          * Fee Rules
-         * @description Every rule, newest first: the one in force now, and any still to come.
+         * @description Every rule, newest first: the one in force now, and any still to come;
+         *     each founding shop's free months, by shop (D-117).
          */
         get: operations["fee_rules_api_v1_admin_fees_rules_get"];
         put?: never;
@@ -2738,7 +2739,8 @@ export interface paths {
         };
         /**
          * My Bills
-         * @description The shop's bills once sent, newest first, with where to pay MarkX.
+         * @description The shop's bills once sent, newest first, with where to pay MarkX and,
+         *     for a founding shop, when its free months end.
          */
         get: operations["my_bills_api_v1_seller__seller_id__bills_get"];
         put?: never;
@@ -4097,6 +4099,11 @@ export interface components {
         BillLineOut: {
             /** Amount Santim */
             amount_santim: number;
+            /**
+             * Free
+             * @default false
+             */
+            free: boolean;
             /** From Month */
             from_month: string | null;
             /**
@@ -4129,6 +4136,13 @@ export interface components {
             due_at: string | null;
             /** Fees Santim */
             fees_santim: number;
+            /**
+             * Free Sales
+             * @default 0
+             */
+            free_sales: number;
+            /** Free Until */
+            free_until?: string | null;
             /**
              * Id
              * Format: uuid
@@ -4966,6 +4980,10 @@ export interface components {
             rate_bps: number;
             /** Scope */
             scope: string;
+            /** Seller Id */
+            seller_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
             /** Upcoming */
             upcoming: boolean;
             /**
@@ -7287,8 +7305,12 @@ export interface components {
             estimated_fee_santim: number;
             /** Events */
             events: components["schemas"]["StatusEventOut"][];
+            /** Fee After Free Santim */
+            fee_after_free_santim?: number | null;
             /** Fee Cap Santim */
             fee_cap_santim?: number | null;
+            /** Fee Free Until */
+            fee_free_until?: string | null;
             /**
              * Fee Rate Bps
              * @default 0
@@ -7463,6 +7485,8 @@ export interface components {
             bills: components["schemas"]["BillOut"][];
             /** Due Days */
             due_days: number;
+            /** Founding Free Until */
+            founding_free_until?: string | null;
             /** Orders Paused Since */
             orders_paused_since: string | null;
             /** Pause After Days */
