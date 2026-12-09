@@ -39,6 +39,7 @@ from markx.accounts.models import Address, User, UserStatus
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
 from markx.audit import service as audit
 from markx.audit.service import Actor
+from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductVariant
@@ -2516,6 +2517,8 @@ def complete_seller_order(
     code that lowers `on_hand`; then the fee is computed from the rate copied
     onto each line at placement (D-042), on item value only (J.8), written to
     `fee_charges` and, when above zero, posted to the ledger (G.10 rule 4).
+    A founding shop's sale that completes in its free months costs nothing,
+    and its charge names the founding rule (D-117).
     """
     _move(
         db, seller_order, SellerOrderStatus.COMPLETED, actor_type=actor_type,
@@ -2532,14 +2535,18 @@ def complete_seller_order(
     )
     # Each rule's cap per order applies here (D-099): no fee exceeds it.
     computed = seller_order_fee(fee_lines(items))
-    fee = computed.amount
+    # D-117 (F-34): completed in its shop's free founding months, the sale
+    # costs nothing; completed later, it pays the rate copied at placement.
+    free = founding.free_rule_at(db, seller_order.seller_id, now)
+    fee = Money(0) if free is not None else computed.amount
     seller_order.commission_santim = fee.amount
     order = _parent(db, seller_order)
     charge = FeeCharge(
         seller_order_id=seller_order.id,
         item_value_santim=seller_order.items_total_santim,
         amount_santim=fee.amount,
-        cap_applied=computed.cap_applied,
+        cap_applied=computed.cap_applied and free is None,
+        free_rule_id=free.id if free is not None else None,
     )
     if fee.amount > 0:
         charge.ledger_transaction_id = ledger.charge_fee(

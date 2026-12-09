@@ -1019,6 +1019,11 @@
             "title": "Amount Santim",
             "type": "integer"
           },
+          "free": {
+            "default": false,
+            "title": "Free",
+            "type": "boolean"
+          },
           "from_month": {
             "anyOf": [
               {
@@ -1112,6 +1117,23 @@
           "fees_santim": {
             "title": "Fees Santim",
             "type": "integer"
+          },
+          "free_sales": {
+            "default": 0,
+            "title": "Free Sales",
+            "type": "integer"
+          },
+          "free_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Until"
           },
           "id": {
             "format": "uuid",
@@ -3569,6 +3591,29 @@
           "scope": {
             "title": "Scope",
             "type": "string"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
           },
           "upcoming": {
             "title": "Upcoming",
@@ -9720,6 +9765,17 @@
             "title": "Events",
             "type": "array"
           },
+          "fee_after_free_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee After Free Santim"
+          },
           "fee_cap_santim": {
             "anyOf": [
               {
@@ -9730,6 +9786,18 @@
               }
             ],
             "title": "Fee Cap Santim"
+          },
+          "fee_free_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Free Until"
           },
           "fee_rate_bps": {
             "default": 0,
@@ -10295,6 +10363,18 @@
           "due_days": {
             "title": "Due Days",
             "type": "integer"
+          },
+          "founding_free_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founding Free Until"
           },
           "orders_paused_since": {
             "anyOf": [
@@ -14192,7 +14272,7 @@
     },
     "/api/v1/admin/fees/rules": {
       "get": {
-        "description": "Every rule, newest first: the one in force now, and any still to come.",
+        "description": "Every rule, newest first: the one in force now, and any still to come;\neach founding shop's free months, by shop (D-117).",
         "operationId": "fee_rules_api_v1_admin_fees_rules_get",
         "responses": {
           "200": {
@@ -20380,7 +20460,7 @@
     },
     "/api/v1/seller/{seller_id}/bills": {
       "get": {
-        "description": "The shop's bills once sent, newest first, with where to pay MarkX.",
+        "description": "The shop's bills once sent, newest first, with where to pay MarkX and,\nfor a founding shop, when its free months end.",
         "operationId": "my_bills_api_v1_seller__seller_id__bills_get",
         "parameters": [
           {

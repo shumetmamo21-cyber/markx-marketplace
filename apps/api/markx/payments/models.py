@@ -36,6 +36,10 @@ class RuleScope(StrEnum):
     CATEGORY = "category"
     PLAN = "plan"
     SELLER = "seller"
+    # D-117 (F-34): one founding shop's free months, 0% from its approval to
+    # the end of its free months. Never chosen when an order is placed: a
+    # sale is free when it completes inside it (`billing.founding`).
+    FOUNDING = "founding"
 
 
 class FeeReversalReason(StrEnum):
@@ -125,6 +129,9 @@ class CommissionRule(UUIDPrimaryKey, CreatedAt, Base):
 
     The most specific rule in force when an order is placed wins: seller, then
     plan, then category, then default (J.8). Its rate is copied onto the line.
+    A founding rule (D-117) is never chosen at placement: it makes a founding
+    shop's sales completed in its free months cost nothing, and the rate
+    copied at placement is what a sale completed after them pays.
     """
 
     __tablename__ = "commission_rules"
@@ -139,10 +146,23 @@ class CommissionRule(UUIDPrimaryKey, CreatedAt, Base):
             "(scope = 'category') = (category_id is not null)", name="category_scope_has_category"
         ),
         CheckConstraint(
-            "(scope = 'seller') = (seller_id is not null)", name="seller_scope_has_seller"
+            "(scope in ('seller', 'founding')) = (seller_id is not null)",
+            name="seller_scope_has_seller",
         ),
         CheckConstraint("(scope = 'plan') = (plan is not null)", name="plan_scope_has_plan"),
+        # D-117: free months are free (no rate, no cap) and they end.
+        CheckConstraint(
+            "scope <> 'founding' or (rate_bps = 0 and cap_santim is null and valid_to is not null)",
+            name="founding_is_free_for_a_time",
+        ),
         Index("ix_commission_rules_lookup", "payment_kind", "scope", "valid_from"),
+        # One founding shop has one set of free months, from its first approval.
+        Index(
+            "uq_commission_rules_one_founding_per_seller",
+            "seller_id",
+            unique=True,
+            postgresql_where=text("scope = 'founding'"),
+        ),
     )
 
     scope: Mapped[str] = mapped_column(Text, nullable=False)
@@ -180,6 +200,8 @@ class FeeCharge(UUIDPrimaryKey, CreatedAt, Base):
             "or reversal_ledger_transaction_id is not null",
             name="reversal_in_ledger",
         ),
+        # D-117: a sale completed in its shop's free months costs nothing.
+        CheckConstraint("free_rule_id is null or amount_santim = 0", name="free_costs_nothing"),
     )
 
     seller_order_id: Mapped[uuid.UUID] = mapped_column(
@@ -202,6 +224,11 @@ class FeeCharge(UUIDPrimaryKey, CreatedAt, Base):
     reversal_reason: Mapped[str | None] = mapped_column(Text)
     reversal_note: Mapped[str | None] = mapped_column(Text)
     reversed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # D-117: the founding rule in force when the sale completed, which made it
+    # free; null for a sale charged as its lines say.
+    free_rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("commission_rules.id", ondelete="RESTRICT")
+    )
 
 
 class LedgerAccount(UUIDPrimaryKey, CreatedAt, Base):

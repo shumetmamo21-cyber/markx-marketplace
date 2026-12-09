@@ -1,3 +1,4 @@
+import { addisDay } from "./format";
 import type { Locale } from "./i18n";
 
 // MarkX's fee and the shops' monthly bills (D-116). Every amount, every rate
@@ -61,16 +62,55 @@ export function billStage(bill: BillState, now: Date = new Date()): "draft" | "d
   return "due";
 }
 
-type FeeView = { status: string; estimated_fee_santim: number; fee_santim?: number | null; fee_rate_bps?: number; fee_status?: string };
+type FeeView = {
+  status: string;
+  estimated_fee_santim: number;
+  fee_santim?: number | null;
+  fee_rate_bps?: number;
+  fee_status?: string;
+  fee_free_until?: string | null;
+  fee_after_free_santim?: number | null;
+};
+
+type FeeLineView =
+  | { kind: "estimate" | "charged" | "reversed" | "none" | "free"; amount: number }
+  | { kind: "founding"; amount: 0; freeUntil: string; after: number }
+  | { kind: "foundingFree"; amount: 0; freeUntil: string };
 
 /** What a shop reads about MarkX's fee on one order (D-116): before it
  * accepts, the fee if the sale completes; then the fee charged, or why
- * there is none. Amounts are the API's own. */
-export function feeLine(order: FeeView): { kind: "estimate" | "charged" | "reversed" | "none" | "free"; amount: number } {
+ * there is none. A founding shop in its free months (D-117) sees 0, the
+ * day they end and what a sale completed later pays; a sale completed in
+ * them says it was free. Amounts are the API's own. */
+export function feeLine(order: FeeView): FeeLineView {
   const status = order.fee_status ?? "estimate";
   if (status === "none") return { kind: "none", amount: 0 };
   if (status === "reversed") return { kind: "reversed", amount: order.fee_santim ?? 0 };
-  if (status === "charged") return { kind: "charged", amount: order.fee_santim ?? 0 };
+  if (status === "charged") {
+    if (order.fee_free_until && !order.fee_santim) return { kind: "foundingFree", amount: 0, freeUntil: order.fee_free_until };
+    return { kind: "charged", amount: order.fee_santim ?? 0 };
+  }
+  if (order.fee_free_until) return { kind: "founding", amount: 0, freeUntil: order.fee_free_until, after: order.fee_after_free_santim ?? 0 };
   if (!order.fee_rate_bps || order.estimated_fee_santim <= 0) return { kind: "free", amount: 0 };
   return { kind: "estimate", amount: order.estimated_fee_santim };
+}
+
+/** The last day of a shop's free founding months (D-117), as "2027-03-09".
+ * The API gives the moment they end, the first moment of the next day in
+ * Addis Ababa; the shop reads the last day that is still free. */
+export function lastFreeDay(freeUntil: string): string {
+  return addisDay(new Date(new Date(freeUntil).getTime() - 1));
+}
+
+/** Whether a founding shop's free months still run (D-117). */
+export function stillFree(freeUntil: string, now: Date = new Date()): boolean {
+  return new Date(freeUntil).getTime() > now.getTime();
+}
+
+type BillFree = { total_santim: number; reversals_santim: number; credit_santim: number; free_sales?: number };
+
+/** A bill with nothing to pay only because its sales were free in the
+ * shop's founding months (D-117), not because of a credit. */
+export function allFree(bill: BillFree): boolean {
+  return bill.total_santim === 0 && (bill.free_sales ?? 0) > 0 && !bill.reversals_santim && !bill.credit_santim;
 }

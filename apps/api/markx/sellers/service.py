@@ -39,6 +39,7 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import Actor, record_by
+from markx.billing import founding
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
@@ -906,11 +907,13 @@ def approve_application(
         days=settings_store.get_int(db, "sellers.recheck_after_days")
     )
     db.flush()
-    record_by(
-        db, actor, "seller.approve", "seller", seller.id,
-        before=before,
-        after={**_seller_snapshot(seller), "checks": verification_checks(db, seller)},
-    )  # fmt: skip
+    # D-117 (F-34): approved during the founding period, the shop's sales
+    # completed in its first free months cost nothing.
+    free = founding.start_free_months(db, seller, now, by_user_id=actor.user_id)
+    after: dict[str, Any] = {**_seller_snapshot(seller), "checks": verification_checks(db, seller)}
+    if free is not None:
+        after["founding_free_until"] = free.valid_to.isoformat() if free.valid_to else None
+    record_by(db, actor, "seller.approve", "seller", seller.id, before=before, after=after)
     _notify_owner(db, seller, "seller.application_approved", level=verification_level)
     return seller
 

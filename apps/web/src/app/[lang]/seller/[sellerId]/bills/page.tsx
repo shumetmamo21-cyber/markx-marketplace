@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 
 import { BillSummary, billDay, PaymentTerms } from "@/components/BillView";
 import { serverApi } from "@/lib/api/server";
+import { lastFreeDay, stillFree } from "@/lib/bills";
+import { formatDate } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 
@@ -22,10 +24,18 @@ export default async function SellerBillsPage({ params }: PageProps<"/[lang]/sel
   if (response.status === 403) return <p role="alert">{t.apiErrors.permission_denied}</p>;
   if (!data) notFound();
   const owed = data.bills.some((bill) => bill.status === "sent" && bill.total_santim > 0);
+  // A founding shop (D-117): no fee on sales completed until its last free day.
+  const freeUntil = data.founding_free_until;
+  const free = freeUntil ? stillFree(freeUntil) : false;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.billsTitle}</h1>
       <p className="max-w-prose text-slate">{s.billsLead}</p>
+      {freeUntil ? (
+        <p className={`rounded-card border bg-white p-4 ${free ? "border-highland font-semibold" : "border-line"}`}>
+          {fill(free ? s.foundingFreeUntil : s.foundingFreeEnded, { date: formatDate(lastFreeDay(freeUntil), lang) })}
+        </p>
+      ) : null}
       {data.orders_paused_since ? (
         <p role="alert" className="rounded-card border border-clay bg-white p-4 font-semibold">{fill(s.ordersPaused, { date: billDay(data.orders_paused_since, lang) })}</p>
       ) : null}

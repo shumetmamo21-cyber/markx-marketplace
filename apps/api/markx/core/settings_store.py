@@ -7,7 +7,9 @@ admin console, and every change is written to the audit log.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 
 from sqlalchemy.orm import Session
@@ -16,7 +18,12 @@ from markx.core.errors import NotFound, ValidationFailed
 from markx.core.models import Setting
 from markx.core.settings_am import DESCRIPTIONS_AM
 
-Kind = Literal["bool", "int", "str"]
+Kind = Literal["bool", "int", "str", "date"]
+
+# A day setting (D-117) holds one day as "2027-03-31", within these years.
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+EARLIEST_DAY = date(2026, 1, 1)
+LATEST_DAY = date(2099, 12, 31)
 
 
 @dataclass(frozen=True, slots=True)
@@ -687,6 +694,30 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         90,
     ),
+    # Founding shops' free months (D-117; the founder's decision F-34): 3
+    # months, then the normal fee. PROVISIONAL (P-117-1): the founding period
+    # ends on 31 March 2027. PROVISIONAL (P-117-3): a change of either setting
+    # applies to shops approved afterwards; no shop's free months ever move.
+    # PROVISIONAL (P-117-4): at most 12 months.
+    #   THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE.
+    SettingSpec(
+        "billing.founding_period_ends",
+        "2027-03-31",
+        "date",
+        "The last day of MarkX's founding period, Addis Ababa time: a shop approved on or before "
+        "it is a founding shop and pays no MarkX fee on sales completed in its free months "
+        "(D-117). A change applies to shops approved afterwards.",
+    ),
+    SettingSpec(
+        "billing.founding_free_months",
+        3,
+        "int",
+        "Months without MarkX's fee for a founding shop, counted from its approval: sales "
+        "completed in them cost nothing, later ones pay the normal fee (D-117). 0 gives no free "
+        "months. A change applies to shops approved afterwards.",
+        0,
+        12,
+    ),
 )
 
 SETTINGS: dict[str, SettingSpec] = {spec.key: spec for spec in _SPECS}
@@ -705,6 +736,8 @@ def _coerce(spec: SettingSpec, value: Any) -> bool | int | str:
         if spec.maximum is not None and value > spec.maximum:
             raise ValidationFailed("setting_invalid", f"{spec.key} must be at most {spec.maximum}")
         return value
+    if spec.kind == "date":
+        return _coerce_day(spec, value)
     if not isinstance(value, str):
         raise ValidationFailed("setting_invalid", f"{spec.key} must be text")
     if spec.maximum is not None and len(value) > spec.maximum:
@@ -712,6 +745,22 @@ def _coerce(spec: SettingSpec, value: Any) -> bool | int | str:
             "setting_invalid", f"{spec.key} must be at most {spec.maximum} characters"
         )
     return value
+
+
+def _coerce_day(spec: SettingSpec, value: Any) -> str:
+    """One real day, written as "2027-03-31" (D-117); kept in that form."""
+    if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+        raise ValidationFailed("setting_invalid", f"{spec.key} must be a day, like 2027-03-31")
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise ValidationFailed("setting_invalid", f"{spec.key} must be a real day") from None
+    if not EARLIEST_DAY <= day <= LATEST_DAY:
+        raise ValidationFailed(
+            "setting_invalid",
+            f"{spec.key} must be a day from {EARLIEST_DAY.isoformat()} to {LATEST_DAY.isoformat()}",
+        )
+    return day.isoformat()
 
 
 def get_setting(db: Session, key: str) -> bool | int | str:
@@ -733,6 +782,13 @@ def get_int(db: Session, key: str) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         raise TypeError(f"setting {key!r} is not a whole number")
     return value
+
+
+def get_date(db: Session, key: str) -> date:
+    value = get_setting(db, key)
+    if SETTINGS[key].kind != "date" or not isinstance(value, str):
+        raise TypeError(f"setting {key!r} is not a day")
+    return date.fromisoformat(value)
 
 
 def get_bool(db: Session, key: str) -> bool:

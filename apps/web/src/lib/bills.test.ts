@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { billStage, birrToSantim, feeLine, formatMonth, formatRate, percentToBps } from "./bills";
+import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, percentToBps, stillFree } from "./bills";
 
 describe("MarkX's fee and monthly bills (D-116)", () => {
   it("shows a rate as a percentage", () => {
@@ -56,5 +56,37 @@ describe("MarkX's fee and monthly bills (D-116)", () => {
     expect(feeLine({ ...placed, status: "completed", fee_santim: 55_500, fee_status: "reversed" })).toEqual({ kind: "reversed", amount: 55_500 });
     expect(feeLine({ ...placed, status: "declined", fee_status: "none" })).toEqual({ kind: "none", amount: 0 });
     expect(feeLine({ ...placed, estimated_fee_santim: 0, fee_rate_bps: 0 })).toEqual({ kind: "free", amount: 0 });
+  });
+});
+
+describe("Founding shops' free months (D-117)", () => {
+  const placed = { status: "placed", estimated_fee_santim: 0, fee_santim: null, fee_rate_bps: 300, fee_status: "estimate" };
+  const until = "2027-03-09T21:00:00Z"; // 10 March 2027, 00:00 in Addis Ababa
+
+  it("shows a fee of 0 before the shop accepts, the day the free months end and the fee after them", () => {
+    expect(feeLine({ ...placed, fee_free_until: until, fee_after_free_santim: 55_500 })).toEqual({ kind: "founding", amount: 0, freeUntil: until, after: 55_500 });
+  });
+
+  it("says a sale completed in the free months was free, and charges what a later one paid", () => {
+    expect(feeLine({ ...placed, status: "completed", fee_santim: 0, fee_status: "charged", fee_free_until: until })).toEqual({ kind: "foundingFree", amount: 0, freeUntil: until });
+    expect(feeLine({ ...placed, status: "completed", fee_santim: 55_500, fee_status: "charged", fee_free_until: null })).toEqual({ kind: "charged", amount: 55_500 });
+    expect(feeLine({ ...placed, estimated_fee_santim: 55_500, fee_free_until: null, fee_after_free_santim: null })).toEqual({ kind: "estimate", amount: 55_500 });
+  });
+
+  it("names the last free day in Addis Ababa", () => {
+    expect(lastFreeDay(until)).toBe("2027-03-09");
+    expect(lastFreeDay("2027-02-28T21:00:00Z")).toBe("2027-02-28"); // free through 28 February
+  });
+
+  it("knows whether the free months still run", () => {
+    expect(stillFree(until, new Date("2027-03-09T20:59:00Z"))).toBe(true);
+    expect(stillFree(until, new Date("2027-03-09T21:00:00Z"))).toBe(false);
+  });
+
+  it("tells a bill of free sales from one that carries a credit", () => {
+    expect(allFree({ total_santim: 0, reversals_santim: 0, credit_santim: 0, free_sales: 2 })).toBe(true);
+    expect(allFree({ total_santim: 63_000, reversals_santim: 0, credit_santim: 0, free_sales: 1 })).toBe(false);
+    expect(allFree({ total_santim: 0, reversals_santim: 55_500, credit_santim: 0, free_sales: 1 })).toBe(false);
+    expect(allFree({ total_santim: -55_500, reversals_santim: 0, credit_santim: 55_500, free_sales: 0 })).toBe(false);
   });
 });
