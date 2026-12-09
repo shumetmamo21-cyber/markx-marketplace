@@ -48,7 +48,9 @@ and Part A.00000000000000000000000000000000 on 9 December 2026 by the session th
 founder's decision F-34, founding shops' free months (D-117), and Part
 A.000000000000000000000000000000000 the same day by the session that carried out part 1
 of the founder's request of that day, the header, the side menu and
-"Become a seller" (D-118).
+"Become a seller" (D-118), and Part A.0000000000000000000000000000000000
+the same day by the session that reviewed pull request #27 from outside
+(D-119, not merged).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -57,6 +59,55 @@ of the founder's request of that day, the header, the side menu and
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.0000000000000000000000000000000000 — Outside review of pull request #27, not merged (9 December 2026, D-119)
+
+Branch `claude/stoic-faraday-sncwr1`, from `main` at `f28a9c8`. The branch
+holds only this review's documents, with no code change and no pull
+request. Pull request #27 (email and password for everyone, D-119) was
+reviewed read-only on its latest commit `ece22dc`.
+
+Every GitHub check there passed (CI #220, Browser journeys #96). The whole
+API suite passed here with nothing skipped: 2,509 passed. The new tests
+fail on the old code for the right reason.
+
+**Not merged: two DEFECTS.**
+
+- **D1, strangers lock a person out.** Twenty wrong passwords an hour
+  for one email address, from four network addresses, refuse the owner's
+  right password and a genuine staff recovery code until the hour ends.
+  `passwords.py`, the second of `_failure_buckets`, is checked by
+  `_refuse_while_paused`. M3 made this count an alert for staff; here it
+  is a lock.
+- **D2, a recycled number through staff.** The recovery tool's instruction
+  (`admin.accountsCheck`) names "the phone number on the account" as
+  proof, which the holder of a recycled number has. The tool also offers a
+  code for an account that has its own Telegram. This breaks rule 2a of
+  D-101 through the staff path.
+
+The staff-recovery risk is rated HIGH. Report, ten NOTES and the run
+numbers: `docs/reports/2026-12-09-pr27-independent-review.md`. Six
+demonstration tests: `docs/reports/2026-12-09-pr27-review-demonstrations.md`.
+
+**For the founder, in plain words:** the email sign-in works and passed
+every check. But two holes must be closed first.
+
+- A stranger who knows someone's email address can keep that person from
+  signing in, hour after hour.
+- MarkX staff could be talked into opening an account for someone who
+  only got the owner's old phone number.
+
+Nothing was merged, and part 2 (asking before Telegram makes a new
+account, F-35) waits until this is fixed and reviewed again.
+
+**For the next engineer:** do not merge pull request #27 as it is. Fix D1
+and D2 on its branch, turn the demonstrations into guards (the appendix
+says how), and ask for a new outside review of the new latest commit.
+Then F-35 (Part 2) starts from the new `main`: the founder's decision is
+in the request of 9 December 2026, and F-35 exists only in pull request
+#27's `docs/DECISIONS.md` until it is merged.
 
 ---
 

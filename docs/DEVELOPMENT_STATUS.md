@@ -1,5 +1,33 @@
 # Development status
 
+**9 December 2026, later: outside review of pull request #27 (D-119,
+email and password for everyone), NOT merged.** Reviewed read-only on its
+latest commit `ece22dc` by the session on branch
+`claude/stoic-faraday-sncwr1`. That branch holds only this review's
+documents, with no code change and no pull request. Every GitHub check on
+`ece22dc` passed (CI #220, Browser journeys #96), and the whole suite
+passed here with nothing skipped (2,509 passed).
+
+**Two DEFECTS must be fixed before it may be merged:**
+
+- **D1.** Twenty wrong passwords an hour, from four addresses, lock the
+  real owner out of email sign-in and out of a staff recovery code
+  (P-119-4 is a lock, not M3's alert).
+- **D2.** The staff recovery tool tells staff to check "the phone number
+  on the account", which the holder of a recycled number has. It also
+  offers a code for accounts that have their own Telegram (rule 2a of
+  D-101).
+
+The staff-recovery risk is rated HIGH. Report, with ten NOTES:
+`docs/reports/2026-12-09-pr27-independent-review.md`. Demonstrations:
+`docs/reports/2026-12-09-pr27-review-demonstrations.md`.
+
+**Part 2 of that request (F-35, ask before a Telegram sign-in makes a new
+account) was not started**, because Part 1 did not merge. `main` is
+unchanged at `f28a9c8`. **Next task: waiting for the founder's choice**
+(D1 and D2 fixed on pull request #27, then a new outside review of its
+new latest commit).
+
 **Last updated:** 9 December 2026, by the session carrying out **part 1 of
 the founder's two-part request of 9 December 2026** (D-118: the dark green
 header and its side menu, "Become a seller" everywhere, anyone signed in
