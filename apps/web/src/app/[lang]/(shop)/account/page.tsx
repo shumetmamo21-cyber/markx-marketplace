@@ -20,7 +20,8 @@ const NEWEST = 10;
 
 // The buyer's account (blueprint I.5): name and language, saved addresses,
 // messages from MarkX, their Telegram connection (D-093), their data (H.5)
-// and signing out everywhere.
+// and signing out everywhere. Someone without a shop is offered "Become a
+// seller" (D-118).
 export default async function AccountPage({ params }: PageProps<"/[lang]/account">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -62,6 +63,14 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
           <SignOutButton label={t.auth.signOut} home={`/${lang}`} />
         </p>
       </header>
+
+      {me.sellers.length ? null : (
+        <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
+          <h2 id="sell" className="text-xl font-bold">{a.sellTitle}</h2>
+          <p className="text-slate">{a.sellLead}</p>
+          <Link href={`/${lang}/seller`} prefetch={false} className="inline-flex min-h-12 items-center rounded-card bg-highland px-5 font-bold text-white hover:bg-pine">{a.becomeSeller}</Link>
+        </section>
+      )}
 
       <section aria-labelledby="messages" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

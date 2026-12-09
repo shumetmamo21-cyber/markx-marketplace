@@ -122,6 +122,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "founders_free_months: run with the founding shops' free months MarkX ships with "
         "(3, the founder's decision F-34; D-117)",
     )
+    config.addinivalue_line(
+        "markers",
+        "founders_open_applications: run with seller applications open to anyone signed in, "
+        "as MarkX ships (the founder's decision of 9 December 2026; D-118)",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -162,6 +167,27 @@ def _free_months_as_the_older_tests_were_written(
     with migrator_engine.begin() as connection:
         connection.execute(
             text("insert into settings (key, value) values ('billing.founding_free_months', '0')")
+        )
+
+
+@pytest.fixture(autouse=True)
+def _invitations_as_the_older_tests_were_written(
+    request: pytest.FixtureRequest, _clean_slate: None, migrator_engine: Engine
+) -> None:
+    """D-118: MarkX ships with seller applications open to anyone signed in
+    (the founder's decision of 9 December 2026), where blueprint D.3 had
+    "invite-only at launch". The tests written before D-118 invite every shop
+    they open, and some of them test the invitations themselves (one phone
+    number, used once, revoked or expired). They keep running exactly as they
+    were written, with invitations required, so each still checks what it
+    checked; a super administrator can still switch invitations on. Every
+    test of open applications runs as MarkX ships (the
+    `founders_open_applications` marker) or sets the switch itself."""
+    if request.node.get_closest_marker("founders_open_applications"):
+        return
+    with migrator_engine.begin() as connection:
+        connection.execute(
+            text("insert into settings (key, value) values ('sellers.invite_only', 'true')")
         )
 
 

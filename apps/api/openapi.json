@@ -4044,6 +4044,28 @@
         "title": "HeldOfferOut",
         "type": "object"
       },
+      "HelpOut": {
+        "additionalProperties": false,
+        "description": "What the Help page shows that staff may change (D-118).",
+        "properties": {
+          "problem_window_hours": {
+            "description": "Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).",
+            "title": "Problem Window Hours",
+            "type": "integer"
+          },
+          "support_contact": {
+            "description": "How people reach MarkX for help (setting `support.contact`), as the founder wrote it. Empty until the founder fills it in.",
+            "title": "Support Contact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "support_contact",
+          "problem_window_hours"
+        ],
+        "title": "HelpOut",
+        "type": "object"
+      },
       "ImageOrderIn": {
         "description": "A product's catalogue pictures in their new order, first to last\n(D-113): every picture not removed, each once.",
         "properties": {
@@ -18423,6 +18445,28 @@
         ]
       }
     },
+    "/api/v1/help": {
+      "get": {
+        "description": "How to reach MarkX for help, and the time a buyer has to report a problem (D-118).",
+        "operationId": "read_help_api_v1_help_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Help",
+        "tags": [
+          "help"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "read_me_api_v1_me_get",
@@ -20395,7 +20439,7 @@
     },
     "/api/v1/seller/eligibility": {
       "get": {
-        "description": "Whether the signed-in person may apply to sell (invite-only at launch).",
+        "description": "Whether the signed-in person may apply to sell: anyone signed in, unless staff switch\ninvitations on again (D-118).",
         "operationId": "read_eligibility_api_v1_seller_eligibility_get",
         "responses": {
           "200": {

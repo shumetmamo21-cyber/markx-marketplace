@@ -7951,6 +7951,226 @@ Documents: this entry, F-34 marked decided, D-116's P-116-8 row,
 `docs/DEVELOPMENT_STATUS.md`, `docs/HANDOFF.md`. Migration `0028` is not
 edited: its comment says what `0028` itself does.
 
+## D-118 The dark green header and its side menu; "Become a seller" everywhere; anyone signed in may apply to sell (the founder's request of 9 December 2026, part 1 of 2)
+
+**The founder's request of 9 December 2026, part 1** (part 2, email and
+password sign-in, is a separate branch and pull request, not merged without
+an independent review). **The founder's decision in it: anyone signed in
+may apply to sell; staff still review every application exactly as today.
+It replaces the blueprint's "onboarding is invite-only at launch" (B, D.3
+and S-01).** The blueprint file itself is left as it was, as AGENTS.md
+requires; this entry is the record. **Follows** D-017, D-018 and D-019
+(the application, staff approval and the single-use invitation), D-109 and
+D-117 (older tests run with a setting as they were written), D-100 (axe in
+the journeys) and D-113 (white and green). **Accepted.** 9 December 2026, branch
+`claude/loving-euler-8vhbkr`, from `main` at `5c3b277` (the merge of pull
+request #25, D-117) with the complete history. **One migration, `0030`,
+forward-only and data only: if the server has stored "invitations on", it
+is switched off, with an audit entry. No table or column is added or
+changed and nothing is deleted. MarkX moves no customer's money. Nothing
+deployed: no server was reached; no account or paid resource was made.**
+
+### What the founder asked (9 December 2026)
+
+1. "Header: a dark green bar with a three-line menu button on the left, and
+   MarkX's own logo in white. Do not copy any other company's logo, arrow
+   or swoosh."
+2. "Tapping the three lines opens a side menu, like the big shopping apps:
+   Shop by category (every category, opening to its products), Your
+   account, Your orders, Cart, Become a seller (or "Your shop" for someone
+   who already sells), Language (English / አማርኛ), Help, and Sign in or
+   Sign out. It works on phones, closes with a tap outside it or the back
+   gesture, and passes the accessibility check."
+3. "'Become a seller': in the side menu, on the account page, and on the
+   sign-in page ('Sell on MarkX'). It opens the existing seller
+   application. If applying to sell needs an invitation today, let anyone
+   signed in apply instead (founder decision); staff still review every
+   application exactly as today."
+
+### 1. The header
+
+- **The shop's header** (every page under `(shop)`: home, search,
+  categories, products, shops, cart, checkout, orders, account, sign-in,
+  Help) is a **dark green bar** (`bg-pine`, the founder's dark green of
+  D-113) with white text. On the left, **the menu button: three lines**
+  (an SVG of three strokes) **and the word "Menu"** ("ምናሌ"), so it is named
+  by what it shows. Beside it, **MarkX's own mark in white**: the wordmark
+  of blueprint I.3, "Mark" and the tick crossed by a short stroke, drawn by
+  MarkX's own code (`Wordmark`, a new `white` variant: the tick takes the
+  text's colour). No other company's logo, arrow or swoosh is copied.
+- The language switch, the search box (its button white with dark green
+  text on the bar) and, on wide screens, Cart, Your orders and Your
+  account (or Sign in) stay where they were. The tibeb line stays under
+  the bar. The bottom bar on phones is unchanged.
+- On the dark bar the focus ring is white, so a keyboard user sees it;
+  inside the white menu it stays dark green.
+- The seller dashboard and the staff desk keep their own dark green bars
+  and menus, unchanged.
+
+### 2. The side menu
+
+- **A native modal dialog** (`<dialog>`, opened with `showModal()`): the
+  page behind it is dimmed, inert and does not scroll; focus moves into the
+  menu and stays there; the menu button says whether it is open
+  (`aria-expanded`) and which dialog it opens (`aria-controls`).
+- **Its items, in the founder's order:** "Shop by category": **every active
+  category of the public tree** (the API's `/catalog/categories`, in the
+  page's language), children under their parent and indented, each opening
+  its own page with its products (`/c/{slug}`); then Your account, Your
+  orders, Cart, **Become a seller** (for someone without a shop) or **Your
+  shop** (for someone with one), **Language** (English, አማርኛ; the current
+  one ticked; the same page in the other language, remembered like the
+  header's switch), **Help**, and **Sign in** or **Sign out** (signing out
+  from the menu, as from the account page). Signed in, the menu also says
+  "Signed in as +2519…".
+- **"Your shop"** is offered to anyone who is a member of a shop, an
+  application in progress included, as the account page's "My shop" button
+  already was; it opens `/seller`, which takes them to their dashboard.
+- **It closes** with the close button, **a tap outside it** (on the dimmed
+  page), **the back gesture** (opening it adds a history entry at the same
+  address, so "back" closes the menu instead of leaving the page; closing
+  it any other way takes that entry back), and Escape. A link in it closes
+  it and opens the page in place of the menu's entry, so "back" from a
+  category returns to the page the menu was opened on.
+- **Without JavaScript** the menu does not open (a dialog needs it); the
+  bottom bar and the pages' own links still work. Search keeps working
+  without script, as blueprint F.1 requires.
+- **Its weight:** about 2 KB more script (the menu) and 2 KB more page per
+  page; every page is still within D-055's budget (CI measured `main` at
+  175 to 179 KB of 210 before this change; the menu's own measurement is
+  in "Tests executed").
+
+### 3. "Become a seller"
+
+- **In the side menu** (above), **on the account page** (a "Sell on
+  MarkX" box, with a green "Become a seller" button, for anyone without a
+  shop), **on the sign-in page** (a "Sell on MarkX" box: a visitor reads
+  "Want to sell? Sign in, then apply. MarkX staff review every
+  application before a shop opens.", and its button takes them through
+  sign-in to the application; someone signed in without a shop goes
+  straight to it), and on the new Help page. Each opens **the existing
+  seller application** (`/seller`), unchanged.
+- **Applying needed an invitation** (the setting `sellers.invite_only`,
+  on since D-019). **Now anyone signed in may apply:** the setting is off
+  by default, and its description says so in both languages. **Staff
+  review every application exactly as before:** a draft is invisible to
+  staff; a submitted application waits in the queue; staff check each
+  document and approve (with a level) or reject; nothing is sold before
+  approval. One application at a time per person and the limit of 5
+  new applications an hour per account are unchanged.
+- **A super administrator can switch invitations on again** under Settings
+  (audit-logged, like every setting); then only invited numbers may apply,
+  as before, and the "by invitation" text shows again. Operations staff
+  cannot change it (it is not a risk limit).
+- **A rejected applicant may apply again** while invitations are off, and
+  staff review that application like any other (P-118-2). F-05's rule (a
+  rejected applicant needs a fresh invitation) applies whenever
+  invitations are switched on.
+- **The server:** migration `0030` reads the stored setting. If the server
+  stored `true` (for example, someone saved it under Settings), it is set
+  to `false` and an audit entry records it (`setting.change`, by the
+  system, before `true`, after `false`). A stored `false`, or no stored
+  value (the code's default then applies), is left alone. **Which of these
+  the server holds is UNKNOWN**: no server was reached.
+
+### 4. Help
+
+The menu's "Help" opens a new page, `/help`, in both languages: short
+answers on ordering, paying and receiving, a problem with an order (with
+the problem window from its setting), selling on MarkX (with "Become a
+seller") and signing in, and **how to reach MarkX**. The contact is a new
+setting, `support.contact`, **empty until the founder fills it in**
+(P-118-1, up to 300 characters, super administrator only); while it is
+empty the page says "MarkX's support contact is not published yet." The
+page reads both from a new public endpoint, `GET /api/v1/help`
+(`support_contact`, `problem_window_hours`). The page is in the
+every-page accessibility sweep.
+
+### 5. Messages
+
+All new text is in English and Amharic: the menu's 16 labels, the Help
+page's 15 texts, the account page's "Sell on MarkX" box (3), the sign-in
+page's (2, with the existing "Sell on MarkX"), and the two settings'
+descriptions. A native speaker's review of the Amharic is UNKNOWN.
+
+### 6. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-118-1 | MarkX's support contact for the Help page (`support.contact`): **empty**, so the page says it is not published yet, until the founder types MarkX's Telegram username or phone number under Settings | No contact of MarkX's is in this repository; an invented one would mislead |
+| P-118-2 | **A rejected applicant may apply again at once** while invitations are off; staff review the new application like any other. One application at a time and 5 an hour per account still apply, and staff can switch invitations on again | "Anyone signed in may apply"; the cheapest safe rule, with the limits that already exist |
+
+The founder's own decision is not PROVISIONAL: **anyone signed in may
+apply to sell, and staff review every application.**
+
+### 7. Tests and the older tests
+
+As in D-109 and D-117, **the tests written before D-118 run with
+invitations on, as they were written**: `tests/conftest.py` gains one
+autouse fixture that stores `sellers.invite_only = true` at the start of
+every test, unless the test carries the marker `founders_open_applications`,
+which runs it as MarkX ships (off). Each older test runs unchanged and
+checks exactly what it checked. **No existing test or check was changed or
+weakened:** apart from that fixture and its marker, no existing file under
+`tests` changed; in `e2e`, `every-page-a11y.mjs` gains `/help` in its
+visitor's list, and `journeys.yml` gains one step for the new journey.
+
+- **New, each failing on the old code (`main` at `5c3b277`) and passing on
+  the new:** `tests/api/test_d118_open_applications.py`, 10 tests, with the
+  marker: anyone signed in may apply without an invitation (eligibility and
+  a created application); a visitor and a staff session still cannot apply;
+  **staff review every application exactly as before** (an incomplete one
+  cannot be sent; a sent one waits for staff; the shop's page appears only
+  after approval); a rejected applicant may apply again and is reviewed
+  again; a super administrator can switch invitations on again (operations
+  staff cannot; then an uninvited number is refused with
+  `invitation_required` and an invited one may apply; the change is
+  audit-logged); the setting's description in both languages; the
+  migration turns a stored `true` off with its audit entry and leaves a
+  stored `false` and an unset switch alone; the Help endpoint shows the
+  contact once the founder fills it in (empty first; operations staff
+  cannot change it; 301 characters refused); the contact's description is
+  PROVISIONAL in both languages.
+- **Web unit tests:** `src/lib/side-menu.test.ts`, 10 tests: every active
+  category listed in order with its depth and link, a category switched off
+  left out with its children; the items for a visitor, a buyer and someone
+  who sells, and where each leads; every label in both languages; the
+  language links; the header's dark green bar, the menu button left of the
+  white mark, three lines, a dialog.
+- **A browser journey on a 360-pixel phone with a touch screen,**
+  `e2e/side-menu.mjs`, in `journeys.yml`: the header's colours, the button
+  left of the white mark; the menu lists every category the API lists and
+  every item; axe finds nothing with the menu open, in English and in
+  Amharic; a tap outside, the back gesture, Escape and the close button
+  close it, staying on the page; "Phones" opens its products and "back"
+  returns; Help; Amharic from the menu, remembered; "Sell on MarkX" on the
+  sign-in page; a new phone, signed in, opens the application from the
+  menu, the account page and the sign-in page, **with no invitation**;
+  Sign out from the menu; a demo shop sees "Your shop", which opens its
+  dashboard.
+- **Why the fixture:** run without it (a scratch copy of the change), the
+  whole suite had 5 older tests fail, each written for invitations on: four
+  in `test_seller_onboarding.py` (an invitation needed at launch, for one
+  phone number, used once, revoked or expired) and one in
+  `test_admin_tools.py` (the stored switch stays on after operations staff
+  are refused). With the fixture they run as written and pass.
+- Full results: DEVELOPMENT_STATUS, "Tests executed", 9 December 2026
+  (D-118).
+
+**Changed files.** API: `markx/help/` (new: the endpoint and its schema),
+`markx/main.py`, `markx/core/` (`settings_store.py`, `settings_am.py`),
+`markx/sellers/` (comments only in `service.py` and `router.py`),
+migration `0030` (new), both OpenAPI copies; `tests/conftest.py` (the
+fixture and its marker) and one new test file. Web: `SiteHeader`,
+`SideMenu` (new), `Wordmark`, `LanguageSwitch`, `SearchForm`, the shop's
+layout (the categories and the person for the menu), the Help page (new),
+the account and sign-in pages, a comment in the seller entry page,
+`globals.css`, `src/lib/side-menu.ts` and its test (new), both message
+files, the generated schema; `e2e/side-menu.mjs` (new),
+`e2e/every-page-a11y.mjs` (`/help`), `.github/workflows/journeys.yml` (the
+new step). Documents: this entry, F-05's note, `docs/DEVELOPMENT_STATUS.md`,
+`docs/HANDOFF.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -8087,6 +8307,11 @@ code and its line in `tests/unit/test_provisional_decisions.py` go.
 - **Blocks:** neither.
 - **Founder's approval required: no.** It follows from the blueprint's
   invite-only rule. It is written here so the founder can overrule it.
+- **Note of 9 December 2026 (D-118):** the founder decided that anyone
+  signed in may apply to sell, so invitations are off by default. While
+  they are off, a rejected applicant may apply again and staff review the
+  new application like any other (PROVISIONAL P-118-2). This rule applies
+  whenever a super administrator switches invitations on again.
 
 ### F-06 What happens to a seller's two offers when products are merged
 

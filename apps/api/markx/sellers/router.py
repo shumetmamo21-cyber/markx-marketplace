@@ -114,7 +114,8 @@ def _seller_out(db: Db, context: SellerContext) -> SellerOut:
 
 @router.get("/eligibility", response_model=EligibilityOut)
 def read_eligibility(principal: CurrentPrincipal, db: Db) -> EligibilityOut:
-    """Whether the signed-in person may apply to sell (invite-only at launch)."""
+    """Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
+    invitations on again (D-118)."""
     return EligibilityOut(**service.application_eligibility(db, principal.user))
 
 

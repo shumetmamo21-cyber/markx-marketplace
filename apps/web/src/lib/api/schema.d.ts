@@ -2101,6 +2101,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Help
+         * @description How to reach MarkX for help, and the time a buyer has to report a problem (D-118).
+         */
+        get: operations["read_help_api_v1_help_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -2702,7 +2722,8 @@ export interface paths {
         };
         /**
          * Read Eligibility
-         * @description Whether the signed-in person may apply to sell (invite-only at launch).
+         * @description Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
+         *     invitations on again (D-118).
          */
         get: operations["read_eligibility_api_v1_seller_eligibility_get"];
         put?: never;
@@ -5156,6 +5177,22 @@ export interface components {
             store_slug: string;
             /** Variant Label */
             variant_label: string;
+        };
+        /**
+         * HelpOut
+         * @description What the Help page shows that staff may change (D-118).
+         */
+        HelpOut: {
+            /**
+             * Problem Window Hours
+             * @description Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).
+             */
+            problem_window_hours: number;
+            /**
+             * Support Contact
+             * @description How people reach MarkX for help (setting `support.contact`), as the founder wrote it. Empty until the founder fills it in.
+             */
+            support_contact: string;
         };
         /**
          * ImageOrderIn
@@ -11991,6 +12028,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_help_api_v1_help_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpOut"];
                 };
             };
         };

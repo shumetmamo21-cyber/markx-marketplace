@@ -11,8 +11,9 @@ import { sellerLanding, sellerMenu } from "./[sellerId]/menu";
 
 // The seller dashboard opens on the orders that need an answer (I.4), or on
 // the first screen this member's role may open. Someone without a shop sees
-// the application form if the API says they may apply (invite-only at
-// launch), otherwise how to get an invitation.
+// the application form if the API says they may apply (anyone signed in
+// since the founder's decision of 9 December 2026, D-118), otherwise, while
+// staff keep invitations switched on, how to get an invitation.
 export default async function SellerEntry({ params }: PageProps<"/[lang]/seller">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();

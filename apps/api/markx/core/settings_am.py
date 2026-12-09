@@ -9,7 +9,10 @@ before launch (blueprint I.3), as for every Amharic text in MarkX.
 from __future__ import annotations
 
 DESCRIPTIONS_AM: dict[str, str] = {
-    "sellers.invite_only": "ማመልከት የሚችሉት የተጋበዙ ሻጮች ብቻ ናቸው (ብሉፕሪንት D.3)።",
+    "sellers.invite_only": (
+        "ማመልከት የሚችሉት የተጋበዙ ሻጮች ብቻ ናቸው። ከመሥራቹ የ9 ዲሴምበር 2026 ውሳኔ ጀምሮ ጠፍቷል "
+        "(D-118)፦ የገባ ማንኛውም ሰው ማመልከት ይችላል፤ ሰራተኞች እያንዳንዱን ማመልከቻ ይገመግማሉ።"
+    ),
     "sellers.individual_enabled": "ግለሰብ ሻጮች ማመልከት ይችላሉ። የመሥራቹ የሕግ ማረጋገጫ እስኪደረግ ድረስ ጠፍቷል (ክፍል O፣ ጥያቄ 10)።",
     "sellers.min_level_to_publish": "የሻጭ ቅናሾች ከመታየታቸው በፊት የሚያስፈልገው የማረጋገጫ ደረጃ።",
     "sellers.invitation_valid_days": "ለማመልከት የተላከ ግብዣ ክፍት ሆኖ የሚቆይባቸው ቀናት።",
@@ -77,6 +80,11 @@ DESCRIPTIONS_AM: dict[str, str] = {
     "notifications.stale_alert_minutes": "አንድ ማሳወቂያ በግማሽ ተልኮ ሊቆይ የሚችልባቸው ደቂቃዎች፤ ከዚያ መሥራቹ ማስጠንቀቂያ ይደርሰዋል (D-092)።",
     "orders.response_reminder_minutes": "ምላሽ ያልተሰጠው ትዕዛዝ የጊዜ ገደብ ከማለቁ በፊት ሱቁ አንድ ጊዜ የሚታወስባቸው ደቂቃዎች (D-092)።",
     "disputes.decision_due_hours": "ሰራተኞች በችግር ጉዳይ ላይ የሚወስኑባቸው ሰዓታት (ብሉፕሪንት D.17)።",
+    "support.contact": (
+        "ጊዜያዊ (P-118-1)፣ ከመጀመሩ በፊት መረጋገጥ አለበት፦ ሰዎች ለእርዳታ ማርክኤክስን የሚያገኙበት መንገድ፣ "
+        "በእርዳታ ገጹ ላይ ይታያል (ለምሳሌ የማርክኤክስ የቴሌግራም ስም ወይም ስልክ ቁጥር)። መሥራቹ እስኪሞሉት "
+        "ድረስ ባዶ ነው፤ እስከዚያው የእርዳታ ገጹ ገና አልታተመም ይላል።"
+    ),
     "payments.protected_enabled": "በፈቃድ ባለው አቅራቢ በኩል የሚደረግ የተጠበቀ ክፍያ። ልቀት 2፤ በር C ያስፈልገዋል።",
     "billing.markx_payment_details": (
         "ሱቆች የMarkXን ወርሃዊ ሂሳብ የሚከፍሉበት፦ የMarkX የራሱ የቴሌብር ቁጥር ወይም የባንክ ሂሳብ፤ "
