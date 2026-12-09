@@ -7642,7 +7642,7 @@ built from completed sales only, and paying a bill.
 | P-116-5 | The pause hides the shop's offers and listings from buyers and refuses new carts and checkouts; orders already placed continue; it lifts as soon as the payment is recorded | "A pause on new orders", and nothing worse for the buyers already waiting |
 | P-116-6 | Paid by telebirr or bank transfer, recorded by staff with an optional reference (up to 120 characters); MarkX's payment details at most 300 characters, empty until the founder fills them in | The founder's two ways to pay; a reference helps staff match a transfer |
 | P-116-7 | A fee is taken back only by staff with "approve money", for a completed sale refunded or returned, with a reason and a note of 3 to 500 characters | A money decision, as any other in C.4, with its reason on record |
-| P-116-8 | **No founding-seller exemption:** K.2's "founding sellers pay only the payment provider's cost for six months" is not applied | The founder's "3% of every completed sale" names no exemption; F-34 asks |
+| P-116-8 | **No founding-seller exemption:** K.2's "founding sellers pay only the payment provider's cost for six months" is not applied (**replaced by D-117:** the founder's decision on F-34, 8 December 2026: a shop approved during the founding period pays no fee on sales completed in its first 3 months after approval, then 3%) | The founder's "3% of every completed sale" names no exemption; F-34 asks |
 
 **Whether MarkX must issue a VAT or other tax invoice for its fee, and
 whether a bill needs a TIN or a receipt number, is UNKNOWN** until an
@@ -7688,6 +7688,261 @@ Full results: DEVELOPMENT_STATUS, "Tests executed", 3 December 2026 (D-116).
   type, where a bill stands, the fee line before and after acceptance; on
   the old code the file cannot load).
 
+## D-117 Founding shops get 3 months free, then 3% (F-34, decided by the founder on 8 December 2026)
+
+**The founder's decision on F-34** (8 December 2026). **It replaces
+P-116-8** ("no founding-seller exemption") **and departs from the
+blueprint's founding offer for MarkX's fee** (B.8's "zero commission on
+direct orders", and J.7's and K.2's "founding sellers pay only the payment
+provider's cost for six months"): founding shops pay no fee for 3 months,
+then 3%, as the founder decided. **Follows** D-042 (the rate copied onto
+each line at placement), D-045 (the fee charged at completion), D-099 (the
+cap), D-109 (older tests run with the setting as they were written) and
+D-116 (the versioned, append-only fee rules and the monthly bills). The
+blueprint file itself is left as it was, as AGENTS.md requires; this entry
+is the record. **Accepted.** 9 December 2026, branch
+`claude/optimistic-bell-cauatl`, from `main` at `248b1c5` (the merge of
+pull request #24, D-116) with the complete history. **One migration,
+`0029`, forward-only: a new kind of fee rule (`founding`) with its checks
+and a one-per-shop index, one new column (`fee_charges.free_rule_id`) with
+its check, and, for the shops already approved, their free months. No
+order, fee, bill or ledger entry is changed and nothing is deleted; the
+only existing rows changed are the shops marked as founding shops. MarkX
+moves no customer's money. Nothing deployed: no server was reached; no
+account or paid resource was made.**
+
+### What the founder asked (8 December 2026)
+
+"Every shop approved during MarkX's founding period pays no fee on sales
+completed in its first 3 months after approval, then the normal 3%. The
+founding period ends on a date staff can change in Settings: 31 March 2027
+(PROVISIONAL). The free months (3) are a setting too.
+
+- It uses the existing versioned fee rules and never changes past orders or
+  past bills.
+- Before accepting an order, a shop in its free period sees a fee of 0 birr,
+  and the date its free period ends.
+- Monthly bills show the free period clearly and never charge a free sale.
+- Shops already approved, including Samson Mobile, count as founding shops
+  from their approval date."
+
+### 1. The rule, as built
+
+- **Two settings** (Settings; changed by the super administrator, like
+  every setting outside the risk limits, and audit-logged):
+  `billing.founding_period_ends`, a date, **2027-03-31** (P-117-1), typed as
+  YYYY-MM-DD between 2026-01-01 and 2099-12-31, a new kind of setting that
+  the Settings screen shows with a date picker; and
+  `billing.founding_free_months`, **3**, from 0 to 12 (P-117-4), where 0
+  gives no free months. Both are described in English and Amharic.
+- **A founding shop** is one approved on or before the founding period's
+  last day, Addis Ababa time, while the free months are above 0. At its
+  approval it becomes a founding shop (`sellers.is_founding`, a column that
+  existed since migration 0001 and was unused until now) and gets **one fee
+  rule of the new scope `founding`**: 0%, no cap, in force from the moment
+  of approval to the end of its free months. A shop is approved only once,
+  so its free months never start again.
+- **Counting the months (P-117-2):** to the end of the day, Addis Ababa
+  time, with the same day number three calendar months after the approval
+  day; a day the month lacks becomes that month's last day. Approved on 9
+  December 2026: free through 9 March 2027. Approved on 30 November 2026:
+  free through 28 February 2027.
+- **Completion decides**, as the founder's words say ("sales completed in
+  its first 3 months"). An order is placed exactly as before: the
+  marketplace-wide rule (3%) and its cap are copied onto its lines (D-042,
+  D-099). When the sale completes while its shop's founding rule is in
+  force, its fee is 0: nothing goes to the ledger, the part's commission is
+  0, and the fee charge names the founding rule (`fee_charges.free_rule_id`).
+  A sale completed after the free months pays the fee copied at placement,
+  including a sale placed inside them.
+- **It is a version of the existing fee rules.** The founding rule is a row
+  of `commission_rules`, which is append-only (D-116: a trigger, and the
+  application's role has no right to change or delete): it is never
+  changed or deleted. The database allows one per shop (a unique index)
+  and requires 0%, no cap and an end (a check). It is never picked when an
+  order is placed (`orders.service.commission_rate` looks only at the
+  seller, plan, category and marketplace-wide scopes). Because each shop's
+  rule is fixed at its approval, **a later change of either setting
+  applies to shops approved afterwards, and no shop's free months ever move
+  (P-117-3).**
+- **No past order or bill changes:** placement is unchanged; a fee already
+  charged, a bill already made and the ledger are never touched; the
+  database refuses a free sale with a fee (`ck_fee_charges_free_costs_nothing`).
+- Founding rules are for direct orders, the only kind MarkX has; Protected
+  checkout (Release 2) will need its own reading.
+
+### 2. Shops already approved, Samson Mobile among them
+
+When migration `0029` runs, every shop already approved (approved, with a
+verification time) whose approval day, Addis Ababa time, is on or before
+31 March 2027 is marked a founding shop. If its free months, counted from
+its approval day (P-117-2), have not ended, it gets its founding rule, **in
+force from the moment the migration runs** until they end. The rule starts
+then, not at the approval, because a rule is never backdated (P-116-2): a
+fee charged before was right under the rules then in force, and it stays.
+A shop whose free months had already ended is marked, and gets no rule. The
+migration uses the settings' first values (31 March 2027 and 3 months):
+the settings do not exist before it.
+
+**Samson Mobile is not in this repository: its approval day, and whether
+it is approved on the server, are UNKNOWN.** The migration treats it like
+any other approved shop: approved on 9 December 2026, for example, it
+would be free through 9 March 2027.
+
+**Whether migration `0028` (D-116, the 3% fee) already runs on the server
+is UNKNOWN.** If it does, sales a founding shop completed between `0028`
+and `0029` were charged 3% and stay on its next bill (the founder's rule:
+past orders and bills never change). Staff's tool takes a fee back only
+for a refund or a return; there is no tool to take back such fees. If
+`0028` and `0029` reach the server together, this cannot happen.
+
+### 3. What a shop sees
+
+- **Before accepting**, above Accept on the order page: "Before you accept:
+  MarkX's fee is ETB 0. Your free founding months last until 9 Mar 2027;
+  if this sale completes after that day, the fee is ETB 555 (3% of the
+  items)." The orders list shows 0 too. The API keeps
+  `estimated_fee_santim` (now 0) and `fee_rate_bps` (still 300) and adds
+  `fee_free_until` and `fee_after_free_santim`.
+- **A sale completed free:** "No MarkX fee: this sale completed in your
+  free founding months."
+- **The Bills page:** "Your shop is a founding shop: MarkX charges no fee
+  on sales completed until 9 Mar 2027. After that, the normal fee
+  applies." Once they have ended: "Your free founding months lasted until
+  9 Mar 2027; sales completed after that pay the normal fee."
+- **On a bill:** each free sale is a line of ETB 0, "Free sale on order
+  {code} (founding months)"; above the lines, "Free sales on this bill: 1
+  (free founding months until 9 Mar 2027)"; a bill of free sales only
+  says "Nothing to pay: the sales on this bill completed in your free
+  founding months."
+
+### 4. Monthly bills
+
+- A free sale is a line of its own on the bill of the month it completed
+  (`free`: true), at ETB 0, so the bill shows the free months; it never
+  adds to the total. A bill mixing both lists the free sales at 0 and
+  charges only the sales completed after the free months.
+- **A month of free sales alone gets a bill of ETB 0 that lists them
+  (P-117-5).** This changes P-116-3 ("no bill for a shop with nothing to
+  bill; a zero fee is not a line") for founding shops' free sales only: a
+  0% fee for any other reason is still not a line. Staff send such a bill
+  like any other; it cannot be marked paid ("This bill has nothing to
+  pay."), gets no reminder and never pauses the shop (D-116's rules, which
+  act only on a total above 0).
+- The API adds `free_sales` and `free_until` to a bill, `free` to a line,
+  and `founding_free_until` to a shop's list of bills.
+
+### 5. What staff see
+
+- **"MarkX fee"** (`/admin/fees`) gains a section, "Founding shops' free
+  months": each founding shop, the day its free months end, and "Free now"
+  or "Ended". The versions list keeps the marketplace-wide rule only.
+  `GET /admin/fees/rules` names the shop of a founding rule (`seller_id`,
+  `shop_name`).
+- **Settings** shows the two new settings; the date with a date picker.
+- **The approval's audit entry** records when the shop's free months end
+  (`founding_free_until`).
+- **The daily reconciliation** (D-116) agrees with a free sale: its fee
+  equals its part's commission (0), with nothing in the ledger.
+
+### 6. Messages
+
+Thirteen new messages on the website, each in English and Amharic (seven
+for shops, six for staff), and the two settings' descriptions in both
+languages. No new notification: the bill's existing messages carry no
+amount. A native speaker's review of the Amharic is UNKNOWN.
+
+### 7. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-117-1 | The founding period's last day: **31 March 2027**, Addis Ababa time, that day included (`billing.founding_period_ends`) | The founder's date, given as PROVISIONAL |
+| P-117-2 | The 3 months are calendar months from the approval day, Addis Ababa time, through the end of the same day number three months later; a day the month lacks becomes its last day (approved on 30 November: free through 28 February) | "Its first 3 months after approval", read as calendar months of whole days where the shops are |
+| P-117-3 | A change of either setting applies to shops approved afterwards; a shop's free months, fixed at its approval, never move, end early or start again | A rule is never changed (D-116), and a shop knows its free months from its approval day |
+| P-117-4 | `billing.founding_free_months` from 0 to 12 | 12 stops a slip of the finger; 0 switches the free months off for shops approved afterwards |
+| P-117-5 | A month of free sales alone gets a bill of ETB 0 listing them, sent by staff like any other, never paid, reminded or paused | "Monthly bills show the free period clearly" |
+
+The founder's own values are not PROVISIONAL: **3 free months**
+(`billing.founding_free_months`), **then 3%** (D-116's rule), on **sales
+completed** in them, for **every shop approved during the founding
+period**, the shops already approved counted **from their approval date**.
+
+### 8. Tests and the older tests
+
+**Measured:** the whole suite with the shipped 3 free months for every
+test: **20 of the 2,463 tests fail** (2,443 pass), all of them written
+before D-117: the 10 of D-116 (fees and bills), 3 of the commission cap
+(D-099), 3 of completion (the fee charged and posted, and two that break
+the fee's ledger posting to stop one completion), and one each in
+checkout, problems, exports and the operations watch (which also breaks
+the ledger posting). Each approves a shop moments before its sale
+completes and expects the sale's fee, a bill of it or its ledger entry;
+with the free months the sale is free, as it should be.
+
+As in D-109, **the tests written before D-117 run with the free months at
+0**, a value the setting allows: `tests/conftest.py` gains one autouse
+fixture that stores `billing.founding_free_months = 0` at the start of
+every test, unless the test carries the marker `founders_free_months`,
+which runs it with the shipped 3. Each older test runs unchanged and checks
+exactly what it checked. The code ships 3; the fixture sets only the test
+database. **No existing test or check was changed or weakened:** apart from
+that fixture and its marker in `tests/conftest.py`, no file under `tests`,
+`e2e`, `.github` or `infra` changed; the web's `src/lib/bills.test.ts`
+gains 5 tests (its import line names the new helpers) and its 6 older tests
+are unchanged.
+
+- **New, each failing on the old code (`main` at `248b1c5`) and passing on
+  the new:** `tests/api/test_d117_founding_free_months.py`, 8 tests, with
+  the marker: the founder's 3 months and the founding period's day are
+  settings, described in both languages, and the months are counted in
+  Addis Ababa days (9 December 2026 → through 9 March 2027; 30 November →
+  through 28 February); **a sale completed in the free months costs
+  nothing** (the shop saw ETB 0, the day they end and ETB 555 after them;
+  the order still carries 3%; the charge is 0 and names the founding rule;
+  nothing in the ledger; the reconciliation agrees); **a sale completed a
+  minute after them pays 3%** (ETB 555) although it was placed inside them;
+  **a shop approved after the founding period pays from day one** (and the
+  day refuses an impossible date, and only the super administrator changes
+  it); **a bill mixing both is correct** (a free sale at 0 and a sale after
+  the free months at ETB 630; total ETB 630; sent, seen by the shop, paid,
+  the ledger agreeing); a month of free sales alone gets a bill of ETB 0
+  that cannot be paid, reminds nobody and pauses nothing; **shops already
+  approved count from their approval day** (four shops approved before the
+  change: two still inside their free months get them, counted from their
+  approval; one whose months had ended is marked a founding shop without
+  free months left; one approved the day after the period is not a
+  founding shop; a fee and a bill made before stay unchanged; the next sale
+  is free); a shop's free months never move when the settings change, and
+  the database refuses to change, delete, duplicate or charge them.
+  On the old code the file cannot load (`markx.billing.founding` does not
+  exist); with a stand-in for that module (its date sum, and a lookup that
+  finds no founding rule) **all 8 fail**: 3 at once (the settings do not
+  exist), and 5 in their set-up, because the old code has no founding
+  period to set (`setting_not_found`). With that set-up let through for
+  the proof only, all 8 fail on the old code's own behaviour: the two
+  settings do not exist, approval makes no founding shop and no founding
+  rule, a month of founding sales is billed ETB 555 instead of ETB 0, and
+  there is no migration `0029`.
+- **Web unit tests:** `src/lib/bills.test.ts`, 5 new (the fee line before
+  and after acceptance for a founding shop, the last free day in Addis
+  Ababa, whether the free months still run, a bill of free sales told from
+  one with a credit); on the old code these 5 fail and the 6 older ones
+  pass.
+- Full results: DEVELOPMENT_STATUS, "Tests executed", 9 December 2026
+  (D-117).
+
+**Changed files.** API: `markx/billing/founding.py` (new), the billing
+service and routes, `markx/orders/` (the service, the views and their
+schema), `markx/payments/models.py`, `markx/sellers/service.py`,
+`markx/core/` (`settings_store.py`, `settings_am.py`), migration `0029`
+(new), both OpenAPI copies; `tests/conftest.py` (the fixture and its
+marker) and one new test file. Web: the shop's order page and Bills page,
+`BillView`, the staff's "MarkX fee" page, the Settings form (a date),
+`src/lib/bills.ts` and its test, both message files, the generated schema.
+Documents: this entry, F-34 marked decided, D-116's P-116-8 row,
+`docs/DEVELOPMENT_STATUS.md`, `docs/HANDOFF.md`. Migration `0028` is not
+edited: its comment says what `0028` itself does.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -7707,7 +7962,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34 (OPEN; a recommendation given); one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -8290,6 +8545,14 @@ deciding, but product pages are shared by every seller."
   shop with an end date, though the staff tool makes only the
   marketplace-wide rule today (P-116-2).
 - **Founder's approval required: yes**, before the first bill is sent.
+- **Decided by the founder (8 December 2026):** 3 months free, then 3%.
+  Every shop approved during MarkX's founding period pays no fee on sales
+  completed in its first 3 months after approval, then the normal 3%. The
+  founding period ends on 31 March 2027 (PROVISIONAL P-117-1), a date staff
+  change in Settings; the 3 free months are a setting too. Shops already
+  approved, Samson Mobile among them, count from their approval date; past
+  orders and bills never change. Built in D-117, which sets five
+  PROVISIONAL values, P-117-1 to P-117-5.
 
 ## Open questions carried over from session 1
 

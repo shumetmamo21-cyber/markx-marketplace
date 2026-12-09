@@ -1,11 +1,12 @@
 # Development status
 
-**Last updated:** 3 December 2026, by the session carrying out the
-**founder's four-part request of 3 December 2026**, part 4 (D-116), on
-branch `claude/pensive-feynman-mpckin-part4`, from `main` at `41c16ac` (the
-merge of pull request #23, D-115) with the complete history. This part's own
-pull request is recorded with its runs and merge commit in the session's
-report. **Main's recent merge commits:** `41c16ac`, pull request #23
+**Last updated:** 9 December 2026, by the session carrying out the
+**founder's decision on F-34 of 8 December 2026** (D-117: founding shops
+get 3 months free, then 3%), on branch `claude/optimistic-bell-cauatl`,
+from `main` at `248b1c5` (the merge of pull request #24, D-116) with the
+complete history. This change's own pull request is recorded with its runs
+and merge commit in the session's report. **Main's recent merge commits:**
+`248b1c5`, pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
 `eeef545`, pull request #20 (D-112);
 `a6c8e07`, pull request #19 (D-111);
@@ -22,6 +23,40 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## Founding shops get 3 months free, then 3% (9 December 2026, D-117)
+
+**The founder's decision on F-34 (8 December 2026)**, which replaces
+P-116-8 ("no founding-seller exemption"). **One migration, `0029`: a new
+kind of fee rule (`founding`), one new column, checks and an index; it
+marks the shops already approved in the founding period and adds their
+free months. No order, fee, bill or ledger entry is changed and nothing is
+deleted. MarkX moves no customer's money. Nothing deployed; no server,
+account or paid resource.** Details, five PROVISIONAL values (P-117-1 to
+P-117-5) and two points that are UNKNOWN: `docs/DECISIONS.md`, D-117. No new
+question.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Every shop approved during MarkX's founding period pays no fee on sales completed in its first 3 months after approval, then the normal 3% | At approval, a shop approved on or before the founding period's last day (Addis Ababa time) becomes a founding shop with one fee rule of the new scope `founding`: 0%, no cap, to the end of the day three calendar months after its approval day (P-117-2). A sale completed while it is in force costs 0; a sale completed after it pays the 3% copied onto its lines at placement | `test_d117_founding_free_months.py`: a sale completed in the free months costs 0, with nothing in the ledger and the reconciliation agreeing; one completed a minute after them pays ETB 555 |
+| The founding period ends on a date staff can change in Settings, 31 March 2027 (PROVISIONAL); the free months (3) are a setting too | `billing.founding_period_ends` (a date, 2027-03-31, P-117-1; Settings shows a date picker) and `billing.founding_free_months` (3, from 0 to 12, P-117-4), described in English and Amharic, changed by the super administrator; a change applies to shops approved afterwards (P-117-3) | The settings test; a shop approved after the founding period pays from day one; an impossible date refused; finance staff refused |
+| It uses the existing versioned fee rules and never changes past orders or past bills | The founding rule is a `commission_rules` row, append-only like every rule; placement is unchanged; a free sale's fee charge names its founding rule; no fee, bill or ledger entry is rewritten | The database refuses to change, delete or duplicate a founding rule and to put a fee on a free sale; a shop's free months never move when the settings change; a fee and a bill made before the change stay unchanged |
+| Before accepting an order, a shop in its free period sees a fee of 0 birr and the date its free period ends | Above Accept: "Before you accept: MarkX's fee is ETB 0. Your free founding months last until 9 Mar 2027; if this sale completes after that day, the fee is ETB 555 (3% of the items)." The orders list shows 0 too | The API test (0, the day they end, ETB 555 after them); `bills.test.ts` |
+| Monthly bills show the free period clearly and never charge a free sale | Each free sale is a line of ETB 0 marked free; the bill says how many sales were free and until when; a bill of free sales only has nothing to pay and is never reminded or paused (P-117-5); the shop's Bills page says until when its sales are free | A bill mixing a free sale and a sale after the free months (total ETB 630: sent, seen by the shop, paid, the ledger agreeing); a month of free sales alone (ETB 0, cannot be paid, no reminder, no pause) |
+| Shops already approved, including Samson Mobile, count as founding shops from their approval date | Migration `0029` marks every shop approved on or before 31 March 2027; one still inside its free months, counted from its approval day, gets its founding rule from the migration on. Samson Mobile is not in this repository: its approval day is UNKNOWN, and the migration treats it like any other approved shop | Four shops approved before the change: the two still inside their free months get them, counted from their approval; one whose months had ended gets none; one approved after the period is not a founding shop; their earlier fee and bill unchanged; the next sale free |
+| In `docs/DECISIONS.md`, mark F-34 as decided by the founder: 3 months free, then 3% | F-34: "Decided by the founder (8 December 2026): 3 months free, then 3%", built in D-117; D-116's P-116-8 marked replaced by D-117 | `docs/DECISIONS.md` |
+| Tests: a sale inside the free period costs 0, a sale after it 3%, a shop approved after the founding period pays from day one, a bill mixing both is correct; each failing on the old code and passing on the new | `tests/api/test_d117_founding_free_months.py`, 8 tests; `src/lib/bills.test.ts`, 5 new; the tests written before D-117 run with 0 free months, as written (a fixture, as in D-109); no existing test or check changed or weakened | "Tests executed" below: on `248b1c5` the 8 API tests and the 5 web tests fail; here they pass |
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): whether D-116's migration `0028` already runs on the
+server is UNKNOWN. If it does, fees charged to founding shops between
+`0028` and `0029` stay (D-117 section 2). The two new settings need nothing
+on the server: they start at 31 March 2027 and 3 months.
+
+**Pull request #24's final runs** (D-116, from GitHub): on its last commit
+`4f4edbc`, CI #212 and Browser journeys #88 passed; merged as `248b1c5`, a
+normal merge of that commit, the branch kept; `main` passed CI #213 and
+Browser journeys #89.
+
 ## MarkX's fee: 3% of every completed sale, capped per order, billed monthly (3 December 2026, D-116)
 
 **Part 4, the last, of the founder's four-part request of 3 December 2026**
@@ -31,7 +66,8 @@ columns, checks and triggers, and one row, the founder's fee rule (only if
 no marketplace-wide rule exists); no data changed or deleted. MarkX moves no
 customer's money. Nothing deployed; no server, account or paid resource.**
 Details, D-088's list item by item and eight PROVISIONAL values (P-116-1 to
-P-116-8): `docs/DECISIONS.md`, D-116; one question for the founder, F-34.
+P-116-8): `docs/DECISIONS.md`, D-116; one question for the founder, F-34
+(decided by the founder on 8 December 2026: D-117, above).
 
 | The founder asked | What was built | Proof |
 | --- | --- | --- |
@@ -2356,6 +2392,58 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**Founding shops get 3 months free, then 3%** (D-117, the founder's
+decision on F-34), on 9 December 2026, branch `claude/optimistic-bell-cauatl`
+from `main` at `248b1c5` (complete history). PostgreSQL 17.12 and MinIO in
+containers, with `MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`,
+the least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI; a
+second PostgreSQL for the runs made beside the whole suite. Docker was
+started by hand on this machine; the images were built with the session
+proxy's certificate (`MARKX_BUILD_CA`). The journeys were not run on this
+machine: CI's Browser journeys run them on the pull request. **Nothing
+reached Telegram, Google or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (main, 248b1c5, before the change)
+                                                          ->  2453 passed, 2 failed in 23 min 03 s; the 2 were this
+                                                              machine's MinIO, not MarkX (test_backup_trust.py: the
+                                                              retention key had no policy, "AccessDenied"); after
+                                                              infra/backup/minio-least-privilege.sh was run again,
+                                                              both passed
+uv run pytest -q -p no:cacheprovider (this branch, 32388e1)
+                                                          ->  2463 passed in 26 min 28 s (main's 2455 and the 8 new
+                                                              tests; none removed)
+  tests/api/test_d117_founding_free_months.py             ->  8 passed
+the new API tests on the old code (248b1c5, with the new test file and the new tests/conftest.py)
+                                                          ->  cannot load: markx.billing.founding does not exist
+  with a stand-in for that module (its date sum; a lookup that finds no founding rule)
+                                                          ->  8 of 8 fail: 3 failed (the settings do not exist:
+                                                              KeyError, setting_not_found), 5 stop in their set-up
+                                                              (no founding period to set: setting_not_found)
+  the same, with that set-up let through (for the proof only)
+                                                          ->  8 failed: the two settings do not exist; approval
+                                                              makes no founding shop and no founding rule; a month
+                                                              of founding sales is billed (items ETB 18,500, fees
+                                                              ETB 555, total ETB 555) instead of ETB 0; no
+                                                              migration 0029
+the whole suite with the shipped 3 free months for every test (a scratch copy without the new fixture)
+                                                          ->  20 failed, 2443 passed in 28 min 04 s: 10 in
+                                                              test_d116_fees_and_bills.py, 3 in test_commission_cap.py,
+                                                              3 in test_fulfilment.py, 1 each in test_checkout.py,
+                                                              test_disputes.py, test_exports.py and test_ops.py; each
+                                                              expects a fee on a sale that is now free (D-117 section 8)
+ruff check / ruff format --check / mypy markx             ->  passed / 314 files already formatted / no issues in 173 files
+alembic upgrade head (an empty database) / alembic check  ->  0028 -> 0029 / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run gen:api (schema.d.ts unchanged) / lint / typecheck / vitest / build
+                                                          ->  passed / passed / passed / 291 passed in 33 files
+                                                              (main: 286) / built
+the new web tests on the old code (248b1c5)               ->  bills.test.ts: the 5 new tests fail; its 6 older ones pass
+production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, MARKX_BUILD_CA set, on eacfc8a)
+                                                          ->  169 passed, 0 failed (this branch changes no file in
+                                                              infra/)
+```
+
 **MarkX's fee: 3% of every completed sale, capped per order, billed
 monthly** (D-116, part 4 of the founder's request of 3 December 2026), on 3
 December 2026, branch `claude/pensive-feynman-mpckin-part4` from `main` at
@@ -4231,8 +4319,10 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0025` | `20261202_2100_approved_only_with_a_photo.py` | A product is approved only with a photo (D-113): the function `markx_check_product_approved_with_photo` and the trigger `trg_products_approved_with_photo` refuse a product that becomes approved (a new row arriving approved, or its status changing to approved) without a catalogue picture being prepared or ready (`check_violation`, constraint name `products_approved_with_photo`). A product approved earlier is never refused or changed; no table, column or row is added, changed or deleted |
 | `0026` | `20261203_0900_seller_listings_and_made_to_order.py` | A shop's own listings and made to order (D-114): `products.handmade` (false by default), the CHECK `ck_products_listing_is_not_a_proposal` (a shop's own listing is never also a suggestion for the shared catalogue) and a partial index on `products.owner_seller_id`; `offers.made_to_order_days` (1 to 90); `cart_items.note` and `order_items.buyer_note` (1 to 300 characters); `order_items.made_to_order_days` (1 to 90); `seller_orders.ready_by` (only on a confirmed part). Then the starting category tree (25, PROVISIONAL P-114-1) and banned words (49, P-114-3), each added only where its link name or word is missing. New empty columns; no row is changed or deleted |
 | `0027` | `20261203_1500_digital_products.py` | Digital items (D-115): `offers.digital_delivery` (`file`, `key` or `link`), with the CHECK `ck_offers_digital_is_new_and_not_carried` (new, never made to order, no delivery option; the old "at least one delivery option" CHECK now allows a digital item); the table `digital_assets` (a file's private key, name, type, size and SHA-256, or a link encrypted; one current per offer; the read-only role may not read it); `orders.is_digital`, and `orders.delivery_zone_id` may be empty for a digital order only; `order_items.digital_delivery`, `digital_released_at`, `digital_asset_id` and `digital_key_encrypted`; `shipments.mode` may be `digital`. Then five categories for digital items (PROVISIONAL P-115-1), each added only where its link name is missing. New empty columns and a new table; no row is changed or deleted |
+| `0028` | `20261203_1800_commission_and_monthly_bills.py` | MarkX's fee, billed monthly (D-116): the founder's rule (3%, capped at ETB 1,500 per shop's part, P-116-1), one `commission_rules` row added only if no marketplace-wide rule for direct orders exists; `commission_rules` append-only (a trigger); `fee_charges` gains who took a fee back and why; `sellers.bill_paused_at`; the tables `seller_bills` and `seller_bill_lines` (lines append-only, a bill's amounts never change once made). No data changed or deleted (added to this table on 9 December 2026) |
+| `0029` | `20261209_1200_founding_free_months.py` | Founding shops' free months (D-117, the founder's decision F-34): `commission_rules` may hold the scope `founding` (with a shop, 0%, no cap and an end, by the CHECK `ck_commission_rules_founding_is_free_for_a_time`; one per shop, the unique index `uq_commission_rules_one_founding_per_seller`); `fee_charges.free_rule_id` (the founding rule that made a sale free; a foreign key, and the CHECK `ck_fee_charges_free_costs_nothing`). Then every shop approved on or before 31 March 2027 is marked a founding shop (`sellers.is_founding`), and one still inside its free months, counted from its approval day, gets its founding rule from the migration on. A new empty column; no order, fee, bill or ledger entry changed; nothing deleted |
 
-The schema has 79 tables (80 with `alembic_version`; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 81 tables (82 with `alembic_version`; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.
@@ -4257,13 +4347,14 @@ These are written reminders; nothing in the code fires them.
 ## Next task
 
 **Next task: waiting for the founder's choice.** The founder's four-part
-request of 3 December 2026 is done: parts 1 to 3 (D-113 to D-115) are
-merged, and part 4 (D-116) is this branch, merged on the same terms once
-every check on its last commit passes. The session's report gives each
-part's pull request, runs and merge commit. Before going live the founder
-confirms or changes the PROVISIONAL values of D-113 to D-116 (P-113-1 to
-P-116-8), answers F-34, and types MarkX's payment details into Settings
-before the first bill is sent.
+request of 3 December 2026 is done and merged (D-113 to D-116). The
+founder's decision on F-34 of 8 December 2026 (D-117, founding shops' free
+months) is this branch, merged on the founder's written terms once every
+check on its last commit passes; the session's report gives its pull
+request, runs and merge commit. Before going live the founder confirms or
+changes the PROVISIONAL values of D-113 to D-117 (P-113-1 to P-117-5;
+P-116-8 is replaced by D-117), and types MarkX's payment details into
+Settings before the first bill is sent.
 
 **Ready to launch (D-111), by the founder's architect, not by an AI
 session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the

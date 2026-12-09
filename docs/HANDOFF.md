@@ -43,7 +43,9 @@ A.0000000000000000000000000000 on 3 December 2026 by the session that carried ou
 the founder's four-part request of that day, part 1 (D-113), and Part
 A.00000000000000000000000000000 the same day by the same session, part 2 (D-114),
 and Part A.000000000000000000000000000000 the same day by the same session, part 3 (D-115),
-and Part A.0000000000000000000000000000000 the same day by the same session, part 4 (D-116).
+and Part A.0000000000000000000000000000000 the same day by the same session, part 4 (D-116),
+and Part A.00000000000000000000000000000000 on 9 December 2026 by the session that built the
+founder's decision F-34, founding shops' free months (D-117).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -52,6 +54,79 @@ and Part A.0000000000000000000000000000000 the same day by the same session, par
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.00000000000000000000000000000000 — Founding shops get 3 months free, then 3% (9 December 2026, D-117)
+
+Branch `claude/optimistic-bell-cauatl`, from `main` at `248b1c5` (the merge
+of pull request #24) with the complete history. The founder's decision on
+F-34 of 8 December 2026, in one pull request, merged on the founder's
+written terms once every check on its last commit passes. Its number, runs
+and merge commit are in the session's report. **One migration, `0029`: a
+new kind of fee rule, one new column, checks and an index; it marks the
+shops already approved in the founding period and adds their free months.
+No order, fee, bill or ledger entry is changed and nothing is deleted.
+MarkX moves no customer's money. Nothing deployed: no server, account or
+paid resource.** Details: `docs/DECISIONS.md`, D-117.
+
+**Pull request #24 (D-116), finished:** its last commit `4f4edbc` passed CI
+#212 and Browser journeys #88; it was merged as `248b1c5`; `main` passed CI
+#213 and Browser journeys #89.
+
+**For the founder, in plain words:**
+
+1. **Every shop approved during MarkX's founding period pays no MarkX fee
+   on sales completed in its first 3 months after approval**, then the
+   normal 3%. The founding period ends on 31 March 2027, a draft date you
+   change under Settings (`billing.founding_period_ends`); the 3 months are
+   a setting too (`billing.founding_free_months`). A change to either
+   applies to shops approved afterwards: a shop's free months are fixed on
+   the day it is approved and never move.
+2. **The months are counted in Addis Ababa days**: approved on 9 December
+   2026, a shop's sales are free through 9 March 2027. What counts is the
+   day a sale completes: a sale placed during the free months and completed
+   after them pays 3%.
+3. **Before a shop accepts an order**, its order page says that MarkX's fee
+   is ETB 0, until when its free months last, and what the fee would be if
+   the sale completed after that day.
+4. **On the monthly bill**, each free sale is listed at ETB 0, and the bill
+   says how many sales were free and until when. A free sale is never
+   charged. A month with only free sales gets a bill of ETB 0 that lists
+   them; it has nothing to pay and never reminds or pauses the shop.
+5. **Shops already approved**, Samson Mobile among them, count from the
+   day they were approved: when this change reaches the server, each one
+   still inside its first 3 months is free from then until those 3 months
+   end. Fees and bills made before stay as they were.
+6. **Staff** see every founding shop and the day its free months end under
+   "MarkX fee".
+
+**What needs you:** the five draft values P-117-1 to P-117-5 (31 March
+2027; how the months are counted; a change applying to shops approved
+afterwards; at most 12 months; a bill of ETB 0 for a month of free sales):
+`docs/DECISIONS.md`, D-117 section 7. **Two things are UNKNOWN:** Samson
+Mobile's approval day (it is not in this repository; the change treats it
+like any other approved shop), and **whether D-116's 3% fee already runs on
+your server**. If it does, any sale a founding shop completed between that
+and this change was charged 3% and stays on its next bill, because past
+orders and bills never change; staff have no tool to take such a fee back
+(only for a refund or a return). If both changes reach the server
+together, this cannot happen. The D-116 items still stand: its draft values
+P-116-1 to P-116-7, and MarkX's payment details in Settings before the
+first bill is sent.
+
+**For the next engineer:** read D-117. A founding shop's free months are a
+`commission_rules` row of scope `founding` (0%, no cap, one per shop,
+`valid_to` required; never picked at placement), made at approval by
+`markx/billing/founding.py` (`start_free_months`) and, for shops approved
+before, by migration `0029` (`add_founding_months`). At completion,
+`orders.service.complete_seller_order` asks `founding.free_rule_at`: inside
+the rule, the fee is 0 and `fee_charges.free_rule_id` names it. Bills list
+such charges as free lines (`billing.service._billable_fee`). The shop's
+order view adds `fee_free_until` and `fee_after_free_santim`. Tests written
+before D-117 run with `billing.founding_free_months = 0` (an autouse
+fixture in `tests/conftest.py`); a test of the free months carries the
+marker `founders_free_months`.
 
 ---
 
@@ -1944,7 +2019,9 @@ database.
 
 **5. Task.** Next task: waiting for the founder's choice. The founder's
 four-part request of 3 December 2026 is done (part 1 is D-113, part 2 is
-D-114, part 3 is D-115, part 4 is D-116). The open work is
+D-114, part 3 is D-115, part 4 is D-116), and so is the founder's decision
+on F-34 of 8 December 2026 (D-117: founding shops' free months). The open
+work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made
