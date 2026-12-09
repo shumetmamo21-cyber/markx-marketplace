@@ -52,6 +52,12 @@ server is UNKNOWN. If it does, fees charged to founding shops between
 `0028` and `0029` stay (D-117 section 2). The two new settings need nothing
 on the server: they start at 31 March 2027 and 3 months.
 
+**CI's dependency audit** (this pull request's first run, CI #214): 30
+advisories published since `main`'s last run, all against `filelock`
+4.2.10, a development tool's dependency that the API image does not
+install. `apps/api/uv.lock` now has 4.3.3; nothing was allowed or skipped.
+Details: "Tests executed" below.
+
 **Pull request #24's final runs** (D-116, from GitHub): on its last commit
 `4f4edbc`, CI #212 and Browser journeys #88 passed; merged as `248b1c5`, a
 normal merge of that commit, the branch kept; `main` passed CI #213 and
@@ -2442,6 +2448,24 @@ the new web tests on the old code (248b1c5)               ->  bills.test.ts: the
 production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, MARKX_BUILD_CA set, on eacfc8a)
                                                           ->  169 passed, 0 failed (this branch changes no file in
                                                               infra/)
+this pull request's first runs, on 822876a: CI #214 and Browser journeys #90
+                                                          ->  the secret scan, the web app and the containers passed;
+                                                              the Python audit FAILED on 30 advisories published since
+                                                              main's last run, all against filelock 4.2.10 (fixed from
+                                                              4.3.0), which reaches MarkX only through pip-audit's own
+                                                              cache (cachecontrol[filecache]), a development tool; the
+                                                              API image installs none. The API tests, the rehearsal and
+                                                              the journeys were still running when the fix was pushed
+                                                              (a push cancels a pull request's older runs)
+the fix: filelock 4.2.10 -> 4.3.3 in apps/api/uv.lock only (uv lock --upgrade-package filelock==4.3.3; pyproject.toml
+  and the audit unchanged, nothing allowed or skipped), after comparing 4.3.3's published wheel with 4.2.10's: the
+  same publisher (PyPI's provenance: tox-dev/filelock's release workflow on GitHub), no dependency, no entry point,
+  no .pth file, no network call or process launch; it imports only its own modules and Python's standard library;
+  from 4.3.0 to 4.3.3, bug fixes only. 4.4.0, published the same day, was not taken
+  uv lock --locked / uv sync --locked / uv run pip-audit   ->  passed / filelock 4.3.3 installed / "No known
+                                                              vulnerabilities found"
+  uv export --locked --no-dev (what the API image installs)
+                                                          ->  no filelock
 ```
 
 **MarkX's fee: 3% of every completed sale, capped per order, billed

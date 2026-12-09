@@ -7928,6 +7928,13 @@ are unchanged.
   Ababa, whether the free months still run, a bill of free sales told from
   one with a credit); on the old code these 5 fail and the 6 older ones
   pass.
+- **CI's dependency audit:** this pull request's first run, CI #214,
+  failed its Python audit on 30 advisories published since `main`'s last
+  run, all against `filelock` 4.2.10. `filelock` reaches MarkX only through
+  `pip-audit`'s own cache, a development tool; the API image installs no
+  development tool. `apps/api/uv.lock` now holds 4.3.3 (the advisories are
+  fixed from 4.3.0); `pyproject.toml` and the audit are unchanged, and
+  nothing was allowed or skipped.
 - Full results: DEVELOPMENT_STATUS, "Tests executed", 9 December 2026
   (D-117).
 
@@ -7935,8 +7942,9 @@ are unchanged.
 service and routes, `markx/orders/` (the service, the views and their
 schema), `markx/payments/models.py`, `markx/sellers/service.py`,
 `markx/core/` (`settings_store.py`, `settings_am.py`), migration `0029`
-(new), both OpenAPI copies; `tests/conftest.py` (the fixture and its
-marker) and one new test file. Web: the shop's order page and Bills page,
+(new), both OpenAPI copies, `uv.lock` (only `filelock`, 4.2.10 to 4.3.3,
+for CI's audit); `tests/conftest.py` (the fixture and its marker) and one
+new test file. Web: the shop's order page and Bills page,
 `BillView`, the staff's "MarkX fee" page, the Settings form (a date),
 `src/lib/bills.ts` and its test, both message files, the generated schema.
 Documents: this entry, F-34 marked decided, D-116's P-116-8 row,

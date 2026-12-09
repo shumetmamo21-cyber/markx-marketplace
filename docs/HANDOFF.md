@@ -126,7 +126,9 @@ such charges as free lines (`billing.service._billable_fee`). The shop's
 order view adds `fee_free_until` and `fee_after_free_santim`. Tests written
 before D-117 run with `billing.founding_free_months = 0` (an autouse
 fixture in `tests/conftest.py`); a test of the free months carries the
-marker `founders_free_months`.
+marker `founders_free_months`. CI's Python audit found 30 new advisories
+against `filelock` 4.2.10, which only `pip-audit`'s cache uses (not in the
+API image): `apps/api/uv.lock` now has 4.3.3, nothing allowed or skipped.
 
 ---
 
