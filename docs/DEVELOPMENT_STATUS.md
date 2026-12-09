@@ -2429,6 +2429,61 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**The dark green header, its side menu, and "Become a seller" for anyone
+signed in** (D-118, part 1 of the founder's request of 9 December 2026), on
+9 December 2026, branch `claude/loving-euler-8vhbkr` from `main` at
+`5c3b277` (complete history). PostgreSQL 17.12 in containers (a second one
+for the runs made beside the whole suite). **This machine had no MinIO and
+no PostgreSQL 17 client tools, so 126 tests skipped here: 111 need MinIO and
+15 need `pg_dump` and its friends** (`tests/storage`); CI runs them with
+`MARKX_TEST_MINIO_REQUIRED=1` and `MARKX_TEST_BACKUP_REQUIRED=1`. The
+journeys ran against the production build of the web app and the API with
+demo data (`seed_demo`); CI's Browser journeys run every journey on the pull
+request. **Nothing reached Telegram, Google or any server.**
+
+```text
+uv run pytest -q -x -p no:cacheprovider (main, 5c3b277, before the change)
+                                                          ->  2337 passed, 126 skipped in 31 min 22 s
+uv run pytest -q -p no:cacheprovider (this branch, ddc7d1d)
+                                                          ->  2347 passed, 126 skipped in 35 min 40 s (main's 2337
+                                                              and the 10 new tests; none removed)
+  tests/api/test_d118_open_applications.py                ->  10 passed
+the new API tests on the old code (5c3b277, with the new test file and the new tests/conftest.py)
+                                                          ->  10 failed in 4.86 s
+the whole suite with applications open for every test (a scratch copy of main with D-118's API code and
+  without the new fixture)                                ->  8 failed, 2339 passed, 126 skipped: 4 in
+                                                              test_seller_onboarding.py (an invitation needed at
+                                                              launch, for one phone number, used once, revoked or
+                                                              expired) and 1 in test_admin_tools.py (the stored
+                                                              switch stays on), each written for invitations on;
+                                                              3 in test_openapi_copy.py, because the scratch copy's
+                                                              API description was not regenerated (on the branch
+                                                              they pass)
+ruff check / ruff format --check / mypy markx             ->  passed / 318 files already formatted / no issues in 176 files
+alembic upgrade head (an empty database) / alembic check  ->  0029 -> 0030 / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run gen:api / lint / typecheck / vitest / build
+                                                          ->  passed / passed / passed / 301 passed in 34 files
+                                                              (main: 291 in 33) / built
+the new web tests on the old code (5c3b277)               ->  side-menu.test.ts cannot load: ./side-menu does not exist
+page-weight.mjs (ceilings 210 KB before images, 170 KB of script)
+                                                          ->  home 192.8, search 196.9, product 206.8, product
+                                                              (English) 204.5, sign-in 198.2 KB; script at most
+                                                              161.7 KB (main's build on this machine: 188.8, 193.5,
+                                                              202.5, 197.7, 194.1 KB)
+journeys on this machine: seller-dashboard, buyer-journey, setup-and-account, side-menu
+                                                          ->  passed, no console error. setup-and-account's first
+                                                              run was started without this machine's database
+                                                              settings (the journey runs the worker itself) and
+                                                              stopped at its worker pass; run again with them, it
+                                                              passed all 13 steps
+the new journey against main's build (5c3b277)            ->  fails at its first step: "the header is not the dark
+                                                              green bar"
+every-page-a11y.mjs (now with /help)                      ->  "140 pages: no accessibility violation, no old yellow,
+                                                              every filled button in the founder's colours (478 green)"
+production rehearsal                                      ->  not run: this branch changes no file in infra/
+```
+
 **Founding shops get 3 months free, then 3%** (D-117, the founder's
 decision on F-34), on 9 December 2026, branch `claude/optimistic-bell-cauatl`
 from `main` at `248b1c5` (complete history). PostgreSQL 17.12 and MinIO in

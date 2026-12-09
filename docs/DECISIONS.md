@@ -8148,6 +8148,12 @@ visitor's list, and `journeys.yml` gains one step for the new journey.
   menu, the account page and the sign-in page, **with no invitation**;
   Sign out from the menu; a demo shop sees "Your shop", which opens its
   dashboard.
+- **Why the fixture:** run without it (a scratch copy of the change), the
+  whole suite had 5 older tests fail, each written for invitations on: four
+  in `test_seller_onboarding.py` (an invitation needed at launch, for one
+  phone number, used once, revoked or expired) and one in
+  `test_admin_tools.py` (the stored switch stays on after operations staff
+  are refused). With the fixture they run as written and pass.
 - Full results: DEVELOPMENT_STATUS, "Tests executed", 9 December 2026
   (D-118).
 
