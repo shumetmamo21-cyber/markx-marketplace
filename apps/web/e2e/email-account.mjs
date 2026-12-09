@@ -109,6 +109,14 @@ async function staffSignIn(page) {
   await page.fill('input[name=phone]', '0911000900');
   await page.fill('input[name=password]', 'demo-only-staff-password-1');
   refusalExpected = true;
+  // A code is accepted once (replay protection), and the journey before
+  // this one may have signed in with this half-minute's code: then this
+  // attempt would be refused, and that refusal would count towards the
+  // lock of this staff account for this network address (5 in 15 minutes,
+  // P-101-4), with the refusals of the journeys before it. In CI that was
+  // the fifth, so the retry was locked out (Browser journeys #95). So the
+  // first attempt waits for a code no one has used yet.
+  await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   for (let attempt = 1; ; attempt++) {
     await page.fill('input[name=totp]', totp(SECRET));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();

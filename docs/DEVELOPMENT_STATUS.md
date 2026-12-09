@@ -2544,6 +2544,25 @@ after the last change (the notes where a second account could start): page-weigh
                                                               /admin/accounts in both languages, and some of its
                                                               pages depend on the data it finds (an order, a bill),
                                                               so its count differs from D-118's 140
+CI on the pull request's first commit (28038a5): CI #219 / Browser journeys #95
+                                                          ->  passed / failed in the new journey, at its staff
+                                                              sign-in ("staff sign-in refused"). The staff journeys
+                                                              before it (staff-journey, admin-queues, shop-screens,
+                                                              setup-and-account) each sign in within the half-minute
+                                                              of the one before, so each first code is refused as
+                                                              used already and its retry gets in; each refusal
+                                                              counts towards the lock of that staff account for that
+                                                              network address (5 in one 15-minute window, P-101-4),
+                                                              which then answers like a wrong password. The new
+                                                              journey's first code was the fifth refusal, so its
+                                                              retry was locked out. Fixed in the journey: its first
+                                                              attempt waits for a code nobody has used (no check
+                                                              changed)
+the same situation on this machine (4 refusals counted; the journey before signed in this half-minute)
+                                                          ->  with the fix: signed in at the next half-minute, still
+                                                              4 refusals counted; once a fifth was counted, a fresh,
+                                                              unused code was refused with CI's words ("That did not
+                                                              work. Check the phone, the password and the code.")
 the new journey against main's build (f28a9c8, its own API and demo database)
                                                           ->  fails at its first check: "methods:
                                                               {"telegram":false,"sms":true,"staff_phone_password":

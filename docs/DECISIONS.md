@@ -8541,7 +8541,11 @@ needs a phone number for a digital item bought by an account with none
   side menu and sends the application for review; staff approve it through
   the API, and the same account has "Your shop". axe on every page it
   opens; each fits 360 px. It cancels its order at the end, so the stock
-  is back for the journeys after it. On the old code it stops at its first
+  is back for the journeys after it. Its staff sign-in waits for an
+  authenticator code nobody has used yet: CI's first run (Browser journeys
+  #95) showed that otherwise its first attempt can be the fifth refusal in
+  one 15-minute window and lock the demo staff account for that network
+  address (P-101-4). On the old code it stops at its first
   check (the server offers no email sign-in) and, without that check, at
   the first screen (no "Continue with email").
 - **Existing tests changed, each only to say more, never less:** the two

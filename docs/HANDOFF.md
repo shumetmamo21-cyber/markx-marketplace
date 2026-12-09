@@ -138,7 +138,14 @@ website's words are in the `email` section of both message files; each
 form receives only its own words (`signInWords`, `registerWords`,
 `recoverWords`), which keeps the sign-in page under its 210 KB ceiling
 (208.3 KB on this machine). The phone journey is `e2e/email-account.mjs`;
-it needs `MARKX_DEMO_TOTP_SECRET`, as the other staff journeys do.
+it needs `MARKX_DEMO_TOTP_SECRET`, as the other staff journeys do. The staff
+journeys sign in one after another, each within the half-minute of the one
+before, so each first code is refused as used already, and those refusals
+count towards P-101-4's lock (5 per staff account and network address in
+one 15-minute window), which answers like a wrong password. The phone
+journey waits for an unused code before its first attempt (CI's first run,
+Browser journeys #95, failed without it); a new journey that signs staff in
+soon after the others should do the same.
 
 ---
 
