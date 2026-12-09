@@ -4,15 +4,16 @@ December 2026).
 Every shop approved during MarkX's founding period pays no fee on sales
 completed in its first months after approval, then the normal fee (3%,
 D-116). The founding period's last day (`billing.founding_period_ends`,
-PROVISIONAL 31 March 2027, Addis Ababa time) and the number of free months
-(`billing.founding_free_months`, 3) are settings.
+31 March 2027, Addis Ababa time, PROVISIONAL P-117-1) and the number of
+free months (`billing.founding_free_months`, 3) are settings.
 
 * **A version of the fee rules.** At approval a founding shop gets one
   `commission_rules` row of scope `founding`: 0%, no cap, from its approval
   to the end of its free months. Like every rule it is never changed or
   deleted, so a later change of either setting applies to shops approved
-  afterwards and no shop's free months ever move. Shops approved before
-  this existed got theirs from migration 0029, counted from their approval.
+  afterwards and no shop's free months ever move (PROVISIONAL P-117-3).
+  Shops approved before this existed got theirs from migration 0029,
+  counted from their approval.
 * **Completion decides.** Placement still copies the marketplace's rule onto
   each line (D-042): it is what a sale completed after the free months pays.
   A sale that completes while its shop's founding rule is in force costs

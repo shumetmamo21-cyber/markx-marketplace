@@ -696,7 +696,9 @@ _SPECS: tuple[SettingSpec, ...] = (
     ),
     # Founding shops' free months (D-117; the founder's decision F-34): 3
     # months, then the normal fee. PROVISIONAL (P-117-1): the founding period
-    # ends on 31 March 2027. PROVISIONAL (P-117-4): at most 12 months.
+    # ends on 31 March 2027. PROVISIONAL (P-117-3): a change of either setting
+    # applies to shops approved afterwards; no shop's free months ever move.
+    # PROVISIONAL (P-117-4): at most 12 months.
     #   THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE.
     SettingSpec(
         "billing.founding_period_ends",
