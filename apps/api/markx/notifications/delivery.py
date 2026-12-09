@@ -119,6 +119,8 @@ class Reason:
     """Why a delivery ended as it did. Stable strings, stored and counted."""
 
     NO_TELEGRAM = "no_telegram_linked"
+    # An account made with an email address (D-119) has no phone number yet.
+    NO_PHONE = "no_phone_number"
     TELEGRAM_UNAVAILABLE = "telegram_provider_not_configured"
     SMS_DISABLED = "sms_notifications_disabled"
     TELEGRAM_PREFERRED = "reached_by_telegram"
@@ -482,7 +484,7 @@ def _sms_gate(
         return refused
     cooldown = settings_store.get_int(db, "notifications.sms_cooldown_seconds")
     now = _now()
-    if cooldown > 0:
+    if cooldown > 0 and user.phone is not None:
         recent = side.scalar(
             select(func.count())
             .select_from(SmsMessage)
@@ -536,6 +538,10 @@ def _sms(
         # SMS switched off for the whole server (D-101), or for notifications.
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.SMS_DISABLED)
         return
+    phone = user.phone
+    if phone is None:
+        _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_PHONE)
+        return
     if existing is not None and recipient_may_receive(db, notification, user) is not None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NOT_AUTHORIZED)
         return
@@ -551,7 +557,7 @@ def _sms(
         # so the cooldown sees the first before the second is decided.
         side.execute(
             text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"notification-sms:{sms.phone_reference(user.phone).hex()}"},
+            {"key": f"notification-sms:{sms.phone_reference(phone).hex()}"},
         )
         if existing is None:
             refused = _sms_gate(db, side, notification, user, senders)
@@ -562,7 +568,7 @@ def _sms(
         record = sms.record_message(
             side,
             purpose=SmsPurpose.NOTIFICATION,
-            phone=user.phone,
+            phone=phone,
             text=words,
             provider=sender.provider,
             now=_now(),
@@ -578,7 +584,7 @@ def _sms(
     with session_scope() as side:
         record = side.get(SmsMessage, record.id) or record
         try:
-            result = sms.send_recorded(side, record, sender, phone=user.phone, text=words)
+            result = sms.send_recorded(side, record, sender, phone=phone, text=words)
         except sms.SmsSendError as exc:
             if exc.status is SmsStatus.UNKNOWN:
                 _write(side, notification, channel, status=DeliveryStatus.UNKNOWN,

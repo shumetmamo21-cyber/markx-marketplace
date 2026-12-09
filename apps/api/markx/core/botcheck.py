@@ -45,6 +45,9 @@ SIGN_IN_ACTION = "sign_in"
 # The action the guest checkout's widget declares (C-07, D-108): a token solved
 # for signing in is not one for placing a guest order, and the other way round.
 GUEST_CHECKOUT_ACTION = "guest_checkout"
+# The action the registration page's widget declares (D-119): a new account
+# made with an email address and a password.
+REGISTER_ACTION = "register"
 # Turnstile tokens are at most 2048 characters; anything longer is not one.
 MAX_TOKEN_LENGTH = 2048
 # Cloudflare's answer is a few hundred bytes; never read an unbounded body.
@@ -182,8 +185,9 @@ class TurnstileBotCheck:
 
 
 def get_bot_check(action: str = SIGN_IN_ACTION) -> BotCheck:
-    """The bot check for one action: signing in (the default) or placing a
-    guest order (`GUEST_CHECKOUT_ACTION`, D-108)."""
+    """The bot check for one action: signing in (the default), placing a
+    guest order (`GUEST_CHECKOUT_ACTION`, D-108) or making an account with
+    an email address (`REGISTER_ACTION`, D-119)."""
     config = get_config()
     if config.bot_check_provider == "turnstile":
         # The configuration has already refused to load without these.

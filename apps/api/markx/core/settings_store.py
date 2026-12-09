@@ -563,6 +563,88 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         100,
     ),
+    # D-119 (the founder's decision of 9 December 2026): email and password
+    # for everyone, with limits like the other sign-ins' (per account, per
+    # network address, per network).
+    SettingSpec(
+        "auth.password_min_length",
+        10,
+        "int",
+        "PROVISIONAL (P-119-1), to be confirmed before going live: the fewest characters a "
+        "password for signing in with an email address may have (staff passwords keep "
+        "their own minimum of 12).",
+        8,
+        64,
+    ),
+    SettingSpec(
+        "auth.password_failures_before_pause",
+        5,
+        "int",
+        "PROVISIONAL (P-119-2), to be confirmed before going live: wrong passwords for one "
+        "email address from one network address, after which that address waits "
+        "auth.password_pause_minutes before trying that email address again. An unknown "
+        "email address counts the same, so the answer never says whether it has an account.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "auth.password_pause_minutes",
+        15,
+        "int",
+        "PROVISIONAL (P-119-3), to be confirmed before going live: minutes such a pause lasts.",
+        1,
+        1440,
+    ),
+    SettingSpec(
+        "auth.password_failures_per_account_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-119-4), to be confirmed before going live: wrong passwords for one "
+        "email address within an hour, from all addresses together, after which signing in "
+        "with that email address waits until the hour ends. Signing in with Telegram still "
+        "works.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.password_attempts_per_ip_per_hour",
+        60,
+        "int",
+        "PROVISIONAL (P-119-5), to be confirmed before going live: email sign-ins, new "
+        "accounts and recovery codes tried from one network address in an hour, right or "
+        "wrong.",
+        1,
+        10000,
+    ),
+    SettingSpec(
+        "auth.password_attempts_per_network_per_hour",
+        300,
+        "int",
+        "PROVISIONAL (P-119-6), to be confirmed before going live: the same from one network "
+        "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 "
+        "address) in an hour.",
+        1,
+        100000,
+    ),
+    SettingSpec(
+        "auth.registrations_per_ip_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-119-7), to be confirmed before going live: new accounts made with an "
+        "email address from one network address in an hour.",
+        1,
+        10000,
+    ),
+    SettingSpec(
+        "auth.recovery_code_minutes",
+        30,
+        "int",
+        "PROVISIONAL (P-119-8), to be confirmed before going live: minutes a recovery code "
+        "made by MarkX staff works, for a person who forgot their password and has no "
+        "Telegram connected.",
+        5,
+        1440,
+    ),
     SettingSpec(
         "sms.failure_alert_percent",
         20,

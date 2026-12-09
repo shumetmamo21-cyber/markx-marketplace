@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 
 import { StaffSignInForm } from "@/components/admin/StaffSignInForm";
 import { StaffStepForm } from "@/components/admin/StaffStepForm";
+import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { Wordmark } from "@/components/Wordmark";
+import { shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe, getSignInMethods } from "@/lib/session";
@@ -14,7 +16,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // Staff sign in with Telegram, then add their existing second step: the
 // password and the authenticator code (D-101, decision SI-1). Phone,
 // password and code without Telegram only while SMS is switched on, as the
-// backup (P-101-8).
+// backup (P-101-8). Staff keep this stronger sign-in, unchanged, when
+// email and password come for everyone (D-119): the API refuses the staff
+// step on a session signed in with a password, and this page says why.
 export default async function StaffSignInPage({ params }: PageProps<"/[lang]/admin/sign-in">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -23,13 +27,19 @@ export default async function StaffSignInPage({ params }: PageProps<"/[lang]/adm
   if (me?.session_kind === "staff" && me.staff) redirect(`/${lang}/admin`);
   const methods = me ? null : await getSignInMethods();
   const forms = { admin: t.admin, apiErrors: t.apiErrors };
+  const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code";
   return (
     <main id="main" className="mx-auto max-w-sm space-y-5 px-4 py-12">
       <Wordmark label={t.brand.tagline} />
       <h1 className="text-2xl font-extrabold">{me ? t.admin.stepTitle : t.admin.signInTitle}</h1>
-      {me ? (
+      {me && emailSession ? (
         <>
-          <p className="text-slate">{fill(t.admin.stepLead, { phone: me.phone })}</p>
+          <p className="font-semibold">{t.email.staffNeedTelegram}</p>
+          <SignOutButton label={t.auth.signOut} home={`/${lang}/admin/sign-in`} />
+        </>
+      ) : me ? (
+        <>
+          <p className="text-slate">{fill(t.admin.stepLead, { phone: shownAs(me) })}</p>
           <StaffStepForm next={`/${lang}/admin`} t={forms} />
         </>
       ) : (

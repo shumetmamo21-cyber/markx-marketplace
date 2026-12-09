@@ -8,7 +8,7 @@ import { describeNotification } from "./notifications";
 // including the ones a condition chooses, like order.ready_for_collection).
 // A new template in the API needs words here too.
 const TEMPLATES = [
-  "auth.new_sign_in", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
+  "auth.new_sign_in", "auth.phone_changed", "auth.email_added", "auth.password_changed", "auth.recovery_code_issued", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
   "order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller", "order.completed",
   "order.completed_for_seller", "order.delivered", "order.delivery_failed", "order.digital_confirmed", "order.digital_released", "order.expired_unanswered",
   "order.approaching_response_deadline", "order.handover_code_reissued", "order.next_best_offer", "order.out_for_delivery", "order.payment_recorded",

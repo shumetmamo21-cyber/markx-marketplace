@@ -260,6 +260,7 @@ def place_order(
         expected_total_santim=body.expected_total_santim,
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
+        ip=client_ip(request),
     )
     response.status_code = 200 if replayed else 201
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order.id, lang))

@@ -1,0 +1,77 @@
+// Email and password, for everyone (D-119): the words the email forms show.
+// The API decides everything (who may sign in, how many tries, how long a
+// pause lasts, how long a password must be); these only put its answers in
+// the person's language.
+
+import { errorCode } from "@/lib/api/browser";
+import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
+
+type Person = { phone: string | null; email?: string | null; name?: string | null };
+
+/** How the page names the person signed in: their phone number, or, for an
+ * account made with an email address and no number yet, that address. */
+export function shownAs(me: Person): string {
+  return me.phone ?? me.email ?? me.name ?? "";
+}
+
+// The API's pauses (D-119, P-119-2 to P-119-7); each says how long is left.
+const PAUSES = new Set(["password_sign_in_paused", "password_attempts_paused", "registrations_paused"]);
+
+type Texts = ErrorTexts & { email: Pick<Messages["email"], "tooShort" | "pausedFor" | "botCheck"> };
+
+/** The words an email form shows for the API's answer: the shortest password
+ * allowed, and for a pause the minutes left, when the API says them. */
+export function emailProblem(t: Texts, error: unknown): string {
+  const code = errorCode(error);
+  const details = detailsOf(error);
+  if (code === "password_too_short" && isWhole(details.min_length, 1, 1000)) return fill(t.email.tooShort, { min: details.min_length });
+  if (PAUSES.has(code) && isWhole(details.retry_after_seconds, 1, 86_400)) {
+    return fill(t.email.pausedFor, { minutes: Math.ceil(details.retry_after_seconds / 60) });
+  }
+  return apiErrorText(t, code);
+}
+
+function detailsOf(error: unknown): Record<string, unknown> {
+  if (!error || typeof error !== "object" || !("error" in error)) return {};
+  const details = (error as { error?: { details?: unknown } }).error?.details;
+  return details && typeof details === "object" ? (details as Record<string, unknown>) : {};
+}
+
+function isWhole(value: unknown, low: number, high: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
+}
+
+/** The hint under a new password: "At least {min} characters", the API's
+ * own setting (P-119-1). None when the API could not be asked. */
+export function hintFor(e: Pick<Messages["email"], "passwordHint">, minLength: number): string | undefined {
+  return minLength > 0 ? fill(e.passwordHint, { min: minLength }) : undefined;
+}
+
+// The words each email form shows, and no more: a page sends a form only
+// what it shows, so the sign-in page stays within its weight (D-084) and no
+// page carries the texts of the others.
+const SIGN_IN = ["email", "password", "continue", "continuing", "forgot", "tooShort", "pausedFor", "botCheck"] as const;
+const REGISTER = [
+  "name", "email", "password", "passwordHint", "create", "creating", "notConfirmedNote", "notConfirmedNoteNoTelegram",
+  "tooShort", "pausedFor", "botCheck",
+] as const;
+const RECOVER = ["email", "code", "codeHint", "newPassword", "passwordHint", "setPassword", "settingPassword", "tooShort", "pausedFor", "botCheck"] as const;
+
+type EmailWords = Messages["email"];
+export type SignInWords = Pick<EmailWords, (typeof SIGN_IN)[number]>;
+export type RegisterWords = Pick<EmailWords, (typeof REGISTER)[number]>;
+export type RecoverWords = Pick<EmailWords, (typeof RECOVER)[number]>;
+
+function pick<K extends keyof EmailWords>(e: EmailWords, keys: readonly K[]): Pick<EmailWords, K> {
+  return Object.fromEntries(keys.map((key) => [key, e[key]])) as Pick<EmailWords, K>;
+}
+
+export const signInWords = (e: EmailWords): SignInWords => pick(e, SIGN_IN);
+export const registerWords = (e: EmailWords): RegisterWords => pick(e, REGISTER);
+export const recoverWords = (e: EmailWords): RecoverWords => pick(e, RECOVER);
+
+/** A recovery code as typed or read out on the phone: digits only. The API
+ * accepts spaces and dashes too; this keeps the field tidy. */
+export function recoveryCodeDigits(typed: string): string {
+  return typed.replace(/[^0-9]/g, "").slice(0, 8);
+}

@@ -48,7 +48,8 @@ and Part A.00000000000000000000000000000000 on 9 December 2026 by the session th
 founder's decision F-34, founding shops' free months (D-117), and Part
 A.000000000000000000000000000000000 the same day by the session that carried out part 1
 of the founder's request of that day, the header, the side menu and
-"Become a seller" (D-118).
+"Become a seller" (D-118), and Part A.0000000000000000000000000000000000 the same day by the same
+session, part 2, email and password sign-in for everyone (D-119).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -57,6 +58,87 @@ of the founder's request of that day, the header, the side menu and
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.0000000000000000000000000000000000 — Email and password for everyone, Telegram second (9 December 2026, D-119)
+
+Branch `claude/loving-euler-8vhbkr-part2`, from `main` at `f28a9c8` (the
+merge of pull request #26) with the complete history. Part 2 of the
+founder's request of 9 December 2026, in one pull request, **left open and
+not merged**: sign-in is security work, so an independent review comes
+first, as the founder asked. **One migration, `0031`, forward-only: new
+columns, one new table, and `users.phone` may now be empty. No existing row
+is changed and nothing is deleted. MarkX moves no customer's money and
+sends no email. Nothing deployed: no server, account or paid resource.**
+Details: `docs/DECISIONS.md`, D-119, and F-35.
+
+**Pull request #26 (D-118), finished:** its last commit `2e1136a` passed CI
+#217 and Browser journeys #93; it was merged as `f28a9c8`, pinned to that
+commit; `main` passed CI #218 and Browser journeys #94.
+
+**For the founder, in plain words:**
+
+1. **One sign-in page for everyone.** At the top: your email address and
+   password, and the green "Continue with email" button. Under it,
+   "Continue with Telegram", which works as before, then "Create an
+   account". Staff sign in as before; nothing about their sign-in changed.
+2. **Making an account takes a name, an email address and a password**
+   (at least 10 characters). One address is one account, whatever capital
+   letters are typed. Passwords are kept the way staff passwords are
+   (Argon2id): MarkX never stores the password itself. A seller is the
+   same account: "Become a seller", then your approval, then "Your shop".
+3. **Every address says "Not yet confirmed"**, because MarkX cannot send
+   email until it has a real domain. The column is there to confirm them
+   later.
+4. **"Forgot password?" says how to get back in, two ways:** with
+   Telegram, for an account connected to it (sign in with Telegram, then
+   choose a new password); or with MarkX support: a member of staff checks
+   that the account is the person's, then gives them a one-time code from
+   the new "Account recovery" screen. That screen is logged, never works on
+   the staff member's own shop or account, and never on a staff account.
+   **For people to reach support, type MarkX's support contact under
+   Settings** (`support.contact`, P-118-1); until then the page says it is
+   not published yet.
+5. **Someone who signs in with Telegram can add an email address and a
+   password** on their account page, and someone with an email account can
+   connect Telegram there: it stays one account. **What MarkX cannot do:**
+   tell that a Telegram account it has never seen belongs to someone with
+   an email account. If a person, signed out, takes the other way, they
+   get a second account; the sign-in and registration pages warn them
+   first. Whether a Telegram sign-in should also ask before it makes a new
+   account is your question F-35 (a recommendation is given).
+6. **Safety:** a wrong password and an unknown address get exactly the same
+   answer; after 5 wrong passwords for one email address from one network
+   address, that email address waits 15 minutes there, and there are
+   limits per account, per network address and per network, as for the
+   other sign-ins. A real server allows all this while every
+   other safety check stays as it was. An account with no confirmed phone
+   number also has a guest's buying limits until Telegram confirms one,
+   because one person could make many email accounts.
+
+**What needs you:** the twelve draft values P-119-1 to P-119-12
+(`docs/DECISIONS.md`, D-119 section 9), F-35, and the support contact
+(P-118-1). **UNKNOWN:** a native speaker's review of the Amharic, how many
+people share one network address, whether a shop needs a phone number for
+a digital item bought by an account with none, and the invitation switch
+stored on the server.
+
+**For the next engineer:** read D-119. Email sign-in is
+`markx/accounts/passwords.py` (registering, signing in, the account page's
+changes, the recovery codes); the routes are `/auth/email/register`,
+`/auth/email/sign-in`, `/auth/email/recover`, `/me/email`, `/me/password`,
+`/admin/accounts/lookup` and `/admin/accounts/{user_id}/recovery-code`.
+Every session records `sessions.sign_in_method`; `staff_step_up` refuses
+`password` and `recovery_code` sessions. An unknown address does the same
+work as a known one (a stand-in Argon2id hash) and is counted the same.
+Accounts with no phone number: `orders/service.py`, "accounts with no
+confirmed phone number" (P-119-12), with `orders.buyer_network_hash`. The
+website's words are in the `email` section of both message files; each
+form receives only its own words (`signInWords`, `registerWords`,
+`recoverWords`), which keeps the sign-in page under its 210 KB ceiling
+(208.3 KB on this machine). The phone journey is `e2e/email-account.mjs`;
+it needs `MARKX_DEMO_TOTP_SECRET`, as the other staff journeys do.
 
 ---
 
@@ -2094,8 +2176,13 @@ database.
 **5. Task.** Next task: waiting for the founder's choice. The founder's
 four-part request of 3 December 2026 is done (part 1 is D-113, part 2 is
 D-114, part 3 is D-115, part 4 is D-116), and so is the founder's decision
-on F-34 of 8 December 2026 (D-117: founding shops' free months). The open
-work is
+on F-34 of 8 December 2026 (D-117: founding shops' free months). Of the
+founder's two-part request of 9 December 2026, part 1 (D-118: the header,
+the side menu, open applications) is merged as `f28a9c8` (pull request
+#26); part 2 (D-119: email and password sign-in) is on branch
+`claude/loving-euler-8vhbkr-part2`, in its own pull request, **left open
+for an independent review: never merge it without the founder's written
+approval**. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

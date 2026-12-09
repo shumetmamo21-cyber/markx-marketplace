@@ -47,13 +47,23 @@ class StaffStepUpIn(ApiModel):
 
 
 class SignInMethodsOut(ApiModel):
-    """Which ways of signing in this server offers (D-101, decision SI-1)."""
+    """Which ways of signing in this server offers (D-101, decision SI-1;
+    D-119: email and password for everyone, everywhere)."""
 
+    email: bool = Field(
+        default=True,
+        description="Signing in and making an account with an email address and a password "
+        "(D-119). On every server.",
+    )
     telegram: bool = Field(description="Signing in with Telegram is set up and switched on.")
     sms: bool = Field(description="Signing in with an SMS code is switched on (a backup).")
     staff_phone_password: bool = Field(
         description="Staff may sign in with phone, password and code without Telegram. "
         "False while SMS is switched off: staff sign in with Telegram, then add their step."
+    )
+    password_min_length: int = Field(
+        description="The fewest characters a new password may have "
+        "(the setting auth.password_min_length, D-119)."
     )
 
 
@@ -121,7 +131,23 @@ class StaffOut(ApiModel):
 
 class MeOut(ApiModel):
     id: uuid.UUID
-    phone: str
+    # Empty for an account made with an email address until Telegram
+    # confirms a number (D-119).
+    phone: str | None
+    # D-119. Every address is "not yet confirmed" until MarkX can send email.
+    email: str | None = None
+    email_confirmed: bool = False
+    has_password: bool = False
+    sign_in_method: str | None = Field(
+        default=None,
+        description="How this session was signed in: sms, telegram, mini_app, password, "
+        "recovery_code or staff; null for a session from before D-119.",
+    )
+    password_change_needs_current: bool = Field(
+        default=True,
+        description="A new password needs the current one: false only within 30 minutes of "
+        "a sign-in with Telegram (D-119, P-119-11).",
+    )
     name: str | None
     language: str
     session_kind: str
@@ -136,6 +162,82 @@ class SessionOut(ApiModel):
     is_new_account: bool = False
     # Only returned to header-transport clients (the Telegram Mini App).
     session_token: str | None = None
+
+
+# -- email and password (D-119) ----------------------------------------------------------
+
+# Never trimmed: a space is a character of a password like any other.
+Password = Annotated[str, Field(min_length=1, max_length=256)]
+EmailText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=320)]
+RecoveryCodeText = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9][0-9 -]{6,14}[0-9]$")
+]
+
+
+class EmailRegisterIn(ApiModel):
+    """A new account with a name, an email address and a password (D-119)."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    email: EmailText
+    password: Password
+    language: Language = "am"
+    bot_token: str | None = Field(default=None, max_length=4096)
+
+
+class EmailSignInIn(ApiModel):
+    email: EmailText
+    password: Password
+
+
+class EmailRecoverIn(ApiModel):
+    """Forgot password, through MarkX staff (D-119): the one-time code staff
+    gave the person, their email address and a new password."""
+
+    email: EmailText
+    code: RecoveryCodeText
+    new_password: Password
+
+
+class AddEmailIn(ApiModel):
+    """Add an email address and a password to the signed-in account (D-119)."""
+
+    email: EmailText
+    password: Password
+
+
+class ChangePasswordIn(ApiModel):
+    """A new password. `current_password` is needed unless this session was
+    signed in with Telegram (D-119: "Forgot password" through Telegram)."""
+
+    current_password: Password | None = None
+    new_password: Password
+
+
+class AccountLookupIn(ApiModel):
+    email: EmailText
+
+
+class AccountLookupOut(ApiModel):
+    """What the recovery tool shows a member of staff (D-119): enough to
+    check who they are helping, no more."""
+
+    user_id: uuid.UUID
+    name: str | None
+    email: str
+    phone_masked: str | None
+    telegram_connected: bool
+    created_at: datetime
+    shops: list[str]
+    is_staff: bool
+    open_code_expires_at: datetime | None
+
+
+class RecoveryCodeOut(ApiModel):
+    """A one-time recovery code, shown once to the member of staff who made
+    it; never stored or logged (D-119)."""
+
+    code: str
+    expires_at: datetime
 
 
 class ProfileIn(ApiModel):

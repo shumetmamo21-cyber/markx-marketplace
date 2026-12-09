@@ -5,6 +5,7 @@
 `/admin/staff`                   staff accounts and roles (AD-06)    manage_staff_and_settings
 `/admin/dispatch-board`          parts waiting for a rider (AD-05)   intervene_in_orders
 `/admin/dashboard`               the business dashboard (AD-14)      find_orders
+`/admin/accounts`                account recovery codes (D-119)      handle_cases
 """
 
 from __future__ import annotations
@@ -15,8 +16,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 
+from markx.accounts import passwords
 from markx.accounts.deps import AnyStaff, Principal, require_staff
 from markx.accounts.permissions import StaffCapability, staff_can
+from markx.accounts.schemas import AccountLookupIn, AccountLookupOut, RecoveryCodeOut
 from markx.admin import service
 from markx.admin.schemas import (
     AuditEntryOut,
@@ -41,6 +44,8 @@ StaffManager = Annotated[
 ]
 OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INTERVENE_IN_ORDERS))]
 DashboardReader = Annotated[Principal, Depends(require_staff(StaffCapability.FIND_ORDERS))]
+# Account recovery is a support case (D-119): super admin, operations, support.
+CaseHandler = Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))]
 SettingKey = Annotated[str, Path(pattern=r"^[a-z_]+\.[a-z_]+$", max_length=80)]
 
 
@@ -163,3 +168,39 @@ def dashboard(
     return BusinessDashboardOut.model_validate(
         service.dashboard(db, now=datetime.now(UTC), days=days)
     )
+
+
+# -- account recovery (D-119) -------------------------------------------------------------
+
+
+@router.post("/accounts/lookup", response_model=AccountLookupOut)
+def look_up_account(
+    body: AccountLookupIn, staff: CaseHandler, request: Request, db: Db
+) -> AccountLookupOut:
+    """The account with an email address, for a person who forgot their
+    password and has no Telegram (D-119). Written to the audit log. The
+    address travels in the body, never in a web address."""
+    found = passwords.find_account(db, staff.actor(request), raw_email=body.email)
+    return AccountLookupOut(
+        user_id=found.user_id,
+        name=found.name,
+        email=found.email,
+        phone_masked=found.phone_masked,
+        telegram_connected=found.telegram_connected,
+        created_at=found.created_at,
+        shops=found.shops,
+        is_staff=found.is_staff,
+        open_code_expires_at=found.open_code_expires_at,
+    )
+
+
+@router.post("/accounts/{user_id}/recovery-code", response_model=RecoveryCodeOut, status_code=201)
+def make_recovery_code(
+    user_id: uuid.UUID, staff: CaseHandler, request: Request, db: Db
+) -> RecoveryCodeOut:
+    """A one-time recovery code for that account, shown once (D-119). Staff
+    check who the person is first. Logged; refused for your own account, for
+    anyone in a shop you belong to, and for staff accounts. Replaces any
+    earlier code."""
+    issued = passwords.issue_recovery_code(db, staff.actor(request), user_id=user_id)
+    return RecoveryCodeOut(code=issued.code, expires_at=issued.expires_at)

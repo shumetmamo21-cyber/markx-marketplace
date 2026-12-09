@@ -58,6 +58,13 @@ def hit(bucket: str, limit: int, window: timedelta, *, now: datetime | None = No
     return int(count)
 
 
+def seconds_left(window: timedelta, *, now: datetime | None = None) -> int:
+    """Seconds until the current window ends, so a refusal can say how long to wait."""
+    now = now or datetime.now(UTC)
+    window_start = _window_start(now, window)
+    return max(int((window_start + window - now).total_seconds()) + 1, 1)
+
+
 def current(bucket: str, window: timedelta, *, now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
     with get_engine().connect() as connection:

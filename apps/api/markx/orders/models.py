@@ -128,6 +128,12 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     a keyed hash of the network address it came from and the hash of the
     browser's cart secret (as the cart row keeps it), never the address or
     the secret itself.
+
+    An account with no confirmed phone number (made with an email address
+    and a password, Telegram not connected; D-119) is no more known than a
+    guest, so its orders also carry a keyed hash of the network address they
+    came from (`buyer_network_hash`), for the guest limits counted per
+    address. An account with a confirmed number carries none.
     """
 
     __tablename__ = "orders"
@@ -163,6 +169,12 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             f"and (guest_browser_hash is null or octet_length(guest_browser_hash) = {HASH_BYTES})",
             name="guest_key_lengths",
         ),
+        # D-119: only an account's order carries `buyer_network_hash`.
+        CheckConstraint(
+            "buyer_network_hash is null or (buyer_user_id is not null "
+            f"and octet_length(buyer_network_hash) = {HASH_BYTES})",
+            name="buyer_network_hash_of_an_account",
+        ),
         # A digital order (D-115) goes to no address: it has no delivery zone
         # and no delivery fee, and it belongs to an account, because only the
         # signed-in buyer may download what it releases. Everything else is
@@ -197,6 +209,11 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             "guest_network_hash",
             postgresql_where=text("guest_network_hash is not null"),
         ),
+        Index(
+            "ix_orders_buyer_network_hash",
+            "buyer_network_hash",
+            postgresql_where=text("buyer_network_hash is not null"),
+        ),
     )
 
     code: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -211,6 +228,9 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     # (it scopes the idempotency key).
     guest_network_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
     guest_browser_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # D-119: for an account with no confirmed phone number only, a keyed hash
+    # of the network address the order came from; never the address.
+    buyer_network_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
     payment_mode: Mapped[str] = mapped_column(Text, nullable=False)
     currency: Mapped[str] = mapped_column(Text, nullable=False, server_default="ETB")
     items_total_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)

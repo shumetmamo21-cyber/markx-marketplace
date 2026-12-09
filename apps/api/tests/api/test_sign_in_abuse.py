@@ -76,9 +76,11 @@ def test_with_sms_off_no_code_is_sent_or_counted(sms_off: object) -> None:
     assert verify.status_code == 403
     assert error_code(verify) == "sms_sign_in_off"
     assert client.get("/auth/methods").json() == {
+        "email": True,
         "telegram": False,
         "sms": False,
         "staff_phone_password": False,
+        "password_min_length": 10,
     }
 
 

@@ -51,6 +51,9 @@ after "Disconnect Telegram", which only stops messages.
 * The account with T has another number, and P belongs to nobody: the
   account's number becomes P (Telegram confirmed it), recorded in the audit
   log and told to the person in the app.
+* The account with T has no number yet (made with an email address, D-119,
+  then connected to T), and P belongs to nobody: the account gets P, which
+  Telegram confirmed, recorded in the audit log.
 * The account with T has another number and P belongs to a second account:
   refused (one number, one account).
 
@@ -519,12 +522,20 @@ def _settle_account(
             db.refresh(user)
             return TelegramSignInFailure.PHONE_IN_USE
         _reconnect(db, user, telegram_id, now)
-        audit.record_by(
-            db, Actor(type="user", user_id=user.id), "account.phone_changed", "user", user.id,
-            before={"phone": mask_phone(before)},
-            after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
-        )  # fmt: skip
-        notifications.notify(db, user.id, "auth.phone_changed")
+        if before is None:
+            # An account made with an email address (D-119) gets its first
+            # number: nothing changed that the person must be warned about.
+            audit.record_by(
+                db, Actor(type="user", user_id=user.id), "account.phone_added", "user", user.id,
+                after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+            )  # fmt: skip
+        else:
+            audit.record_by(
+                db, Actor(type="user", user_id=user.id), "account.phone_changed", "user",
+                user.id, before={"phone": mask_phone(before)},
+                after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+            )  # fmt: skip
+            notifications.notify(db, user.id, "auth.phone_changed")
     elif by_phone is not None:
         user = by_phone
         if user.telegram_id is not None and user.telegram_id != telegram_id:

@@ -11,7 +11,8 @@ import { Wordmark } from "./Wordmark";
 
 // Who the header is for: no one signed in, or someone signed in, who may
 // also sell (then the menu offers "Your shop" in place of "Become a seller").
-export type HeaderPerson = { phone: string; hasShop: boolean } | null;
+// `who`: the phone number, or for an email account without one, the address (D-119).
+export type HeaderPerson = { who: string; hasShop: boolean } | null;
 
 const BAR_LINK = "inline-flex min-h-12 items-center rounded-card px-3 font-semibold hover:bg-white/10";
 
@@ -37,7 +38,7 @@ export function SiteHeader({ lang, t, query, person = null, categories = [] }: {
               lang={lang}
               categories={categories}
               person={{ signedIn, hasShop: person?.hasShop ?? false }}
-              signedInAs={person ? fill(t.auth.signedInAs, { phone: person.phone }) : null}
+              signedInAs={person ? fill(t.auth.signedInAs, { who: person.who }) : null}
               t={t.menu}
             />
             {/* Named by its own words ("MarkX", the tagline), not by a label that

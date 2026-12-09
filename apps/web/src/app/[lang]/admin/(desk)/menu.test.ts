@@ -24,11 +24,11 @@ const CAPABILITIES: Record<string, string[]> = {
 
 const EXPECTED: Record<string, string[]> = {
   super_admin: [
-    "problems", "orders", "dispatch", "dashboard", "sellers", "invitations", "catalog", "products", "setup", "listings",
+    "problems", "accounts", "orders", "dispatch", "dashboard", "sellers", "invitations", "catalog", "products", "setup", "listings",
     "pictures", "reviews", "reports", "search", "audit", "exports", "bills", "fees", "ops", "delivery", "settings", "staff",
   ],
-  operations: ["problems", "orders", "dispatch", "dashboard", "sellers", "invitations", "listings", "pictures", "reviews", "reports", "ops", "delivery", "settings"],
-  support: ["problems", "orders", "dashboard", "reviews", "reports", "ops"],
+  operations: ["problems", "accounts", "orders", "dispatch", "dashboard", "sellers", "invitations", "listings", "pictures", "reviews", "reports", "ops", "delivery", "settings"],
+  support: ["problems", "accounts", "orders", "dashboard", "reviews", "reports", "ops"],
   catalogue: ["catalog", "products", "setup", "listings", "pictures", "reviews", "reports", "search"],
   finance: ["orders", "dashboard", "audit", "exports", "bills", "fees", "ops"],
 };

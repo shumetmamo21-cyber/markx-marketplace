@@ -26,8 +26,11 @@ const POLL_MS = 2_500;
 const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 text-lg font-bold text-white disabled:opacity-60";
 const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
 
-export function TelegramSignIn({ lang, t, next }: { lang: Locale; t: T; next: string }) {
+// `label` and `quiet`: where email and password come first (D-119), the
+// button reads "Continue with Telegram" and is the second, outlined choice.
+export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: Locale; t: T; next: string; label?: string; quiet?: boolean }) {
   const g = t.auth.telegram;
+  const startLabel = label ?? g.start;
   const router = useRouter();
   const [state, setState] = useState<TelegramSignInState>({ state: "none" });
   const [link, setLink] = useState<string | null>(null);
@@ -88,10 +91,10 @@ export function TelegramSignIn({ lang, t, next }: { lang: Locale; t: T; next: st
 
   return (
     <section aria-labelledby="telegram-sign-in" className="space-y-4 rounded-card border border-line bg-white p-5" data-telegram-sign-in={step.status}>
-      <h2 id="telegram-sign-in" className="sr-only">{g.start}</h2>
+      <h2 id="telegram-sign-in" className="sr-only">{startLabel}</h2>
       {step.status === "start" ? (
-        <button type="button" onClick={start} disabled={starting} className={primary}>
-          {starting ? g.starting : g.start}
+        <button type="button" onClick={start} disabled={starting} className={quiet ? secondary : primary}>
+          {starting ? g.starting : startLabel}
         </button>
       ) : null}
 

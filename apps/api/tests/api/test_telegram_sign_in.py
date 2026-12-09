@@ -80,9 +80,11 @@ def test_off_unless_the_bot_is_configured(monkeypatch: pytest.MonkeyPatch) -> No
 def test_a_new_person_signs_in_with_telegram_and_their_number_is_confirmed(db: Session) -> None:
     browser = ApiClient()
     assert browser.get("/auth/methods").json() == {
+        "email": True,
         "telegram": True,
         "sms": True,
         "staff_phone_password": True,
+        "password_min_length": 10,
     }
     payload = tg.start(browser)
     assert tg.check(browser).json()["state"] == "waiting"

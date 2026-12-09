@@ -304,7 +304,9 @@ def _open_invitation(db: Session, phone: str, *, lock: bool = False) -> SellerIn
 
 def application_eligibility(db: Session, user: User) -> dict[str, bool]:
     invite_only = settings_store.get_bool(db, "sellers.invite_only")
-    invited = _open_invitation(db, user.phone) is not None
+    # Invitations go to phone numbers; an account made with an email address
+    # (D-119) has none until Telegram confirms one, so it holds no invitation.
+    invited = user.phone is not None and _open_invitation(db, user.phone) is not None
     return {
         "invite_only": invite_only,
         "invited": invited,
@@ -372,7 +374,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     _check_pin(data.shop_latitude, data.shop_longitude)
     contact_phone = accounts.parse_phone(data.contact_phone)
 
-    invitation = _open_invitation(db, user.phone, lock=True)
+    invitation = _open_invitation(db, user.phone, lock=True) if user.phone else None
     if invitation is None and settings_store.get_bool(db, "sellers.invite_only"):
         raise PermissionDenied(
             "invitation_required", "MarkX is onboarding sellers by invitation for now."

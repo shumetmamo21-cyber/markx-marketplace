@@ -96,6 +96,13 @@ RISK_LIMITS = frozenset(
         "auth.otp_per_ip_per_hour",
         "auth.sms_daily_budget",
         "auth.otp_resend_cooldown_seconds",
+        # The limits on email sign-in (D-119), like the code limits above.
+        "auth.password_failures_before_pause",
+        "auth.password_pause_minutes",
+        "auth.password_failures_per_account_per_hour",
+        "auth.password_attempts_per_ip_per_hour",
+        "auth.password_attempts_per_network_per_hour",
+        "auth.registrations_per_ip_per_hour",
         "search.requests_per_ip_per_minute",
         "search.suggestions_per_ip_per_minute",
     }
@@ -145,7 +152,8 @@ def staff_rows(db: Session) -> list[dict[str, Any]]:
             "id": staff.id,
             "user_id": user.id,
             "name": user.name,
-            "phone_last4": user.phone[-4:],
+            # Staff accounts are made with a phone number (`create_staff`).
+            "phone_last4": (user.phone or "")[-4:],
             "role": staff.role,
             "is_active": staff.is_active,
             "locked_until": staff.locked_until,

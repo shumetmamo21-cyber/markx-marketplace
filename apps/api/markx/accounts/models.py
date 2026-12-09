@@ -28,6 +28,11 @@ from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
 
 LANGUAGES = ("am", "en")
 PHONE_PATTERN = r"^\+251[79][0-9]{8}$"
+# An email address as stored (D-119): lower case, trimmed, at most 254
+# characters, something@something.something. The API checks more closely
+# (`markx.accounts.passwords.parse_email`); the database keeps the shape.
+EMAIL_MAX_LENGTH = 254
+EMAIL_PATTERN = r"^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$"
 
 
 class UserStatus(StrEnum):
@@ -49,12 +54,57 @@ class SessionKind(StrEnum):
     STAFF = "staff"
 
 
+class SignInMethod(StrEnum):
+    """How a session was signed in (D-119). Sessions from before D-119 have
+    none; they came from Telegram, an SMS code or the staff sign-in."""
+
+    SMS = "sms"  # a six-digit code by SMS (a backup, off unless configured)
+    TELEGRAM = "telegram"  # the website's "Continue with Telegram" (D-101)
+    MINI_APP = "mini_app"  # Telegram's signed Mini App start-up
+    PASSWORD = "password"  # noqa: S105 (a method name: email and password, D-119)
+    RECOVERY_CODE = "recovery_code"  # a one-time code from MarkX staff (D-119)
+    STAFF = "staff"  # a staff session: password and authenticator code on top
+
+
+# Signed in with the account's own Telegram account, which proves who the
+# person is without the password: such a session may choose a new password
+# without the old one (D-119: "Forgot password" through Telegram).
+TELEGRAM_PROVEN = frozenset({SignInMethod.TELEGRAM, SignInMethod.MINI_APP})
+
+
 class User(UUIDPrimaryKey, Timestamps, Base):
-    """One row per person, keyed on the phone number (blueprint C.1)."""
+    """One row per person, keyed on the phone number (blueprint C.1) or,
+    since D-119, the email address: an account made with an email and a
+    password has no phone number until Telegram confirms one. Every account
+    has at least one of the two.
+
+    The email address is stored in lower case and is unique, so two
+    spellings that differ only in capital letters are one address. MarkX
+    cannot send email yet (no domain), so no address is confirmed:
+    `email_confirmed_at` stays empty until email works. An email always
+    comes with a password (Argon2id, as for staff), and the other way round.
+    """
 
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(f"phone ~ '{PHONE_PATTERN}'", name="phone_international_format"),
+        # D-119: an account is a phone number, an email address, or both.
+        CheckConstraint("phone is not null or email is not null", name="phone_or_email"),
+        CheckConstraint(
+            f"email is null or (email = lower(email) and length(email) <= {EMAIL_MAX_LENGTH} "
+            f"and email ~ '{EMAIL_PATTERN}')",
+            name="email_lower_case_format",
+        ),
+        CheckConstraint(
+            "(email is null) = (password_hash is null)", name="email_comes_with_a_password"
+        ),
+        CheckConstraint(
+            "(password_hash is null) = (password_changed_at is null)",
+            name="password_changed_at_with_password",
+        ),
+        CheckConstraint(
+            "email_confirmed_at is null or email is not null", name="confirmed_email_exists"
+        ),
         in_check("language", LANGUAGES),
         in_check("status", UserStatus),
         CheckConstraint(
@@ -75,7 +125,14 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         ),
     )
 
-    phone: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    phone: Mapped[str | None] = mapped_column(Text, unique=True)
+    # D-119: the email address, lower case; unique.
+    email: Mapped[str | None] = mapped_column(Text, unique=True)
+    # Empty until MarkX can send email and the person confirms it (D-119).
+    email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Argon2id, as staff passwords (`markx.core.security.hash_password`).
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The person's Telegram account, set only once they proved they control
     # it (D-093): a signed Mini App start-up or the bot's one-time link.
     # Unique, so one Telegram account belongs to one MarkX account.
@@ -133,6 +190,7 @@ class Session(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         in_check("kind", SessionKind),
         in_check("transport", ("cookie", "header")),
+        in_check("sign_in_method", SignInMethod),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
         Index("ix_sessions_user_id", "user_id"),
     )
@@ -143,6 +201,8 @@ class Session(UUIDPrimaryKey, CreatedAt, Base):
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False, server_default="customer")
     transport: Mapped[str] = mapped_column(Text, nullable=False, server_default="cookie")
+    # How it was signed in (D-119); empty for sessions from before D-119.
+    sign_in_method: Mapped[str | None] = mapped_column(Text)
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -442,3 +502,41 @@ class TelegramInitDataUse(Base):
     used_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):
+    """A one-time code MarkX staff give a person who forgot their password
+    and has no Telegram connected (D-119). With it, their email address and
+    a new password, the person signs in again: staff never see or choose the
+    password. Only a keyed hash of the code is stored; it lasts
+    `auth.recovery_code_minutes`, is used at most once, allows five wrong
+    tries, and a newer code replaces it (one open code per account).
+    """
+
+    __tablename__ = "account_recovery_codes"
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint("octet_length(code_hash) = 32", name="code_hash_length"),
+        CheckConstraint("attempts between 0 and 5", name="attempts_range"),
+        CheckConstraint("used_at is null or revoked_at is null", name="used_or_revoked"),
+        Index("ix_account_recovery_codes_user_id", "user_id"),
+        Index(
+            "uq_account_recovery_codes_one_open_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("used_at is null and revoked_at is null"),
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    # The member of staff who made it (their own account).
+    issued_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

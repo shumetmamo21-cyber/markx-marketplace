@@ -155,7 +155,8 @@ function expect(condition, message) {
   watch(staff, 'staff');
   await staffSignIn(staff, '0911000900', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1', SECRET, /\/en\/admin\/problems$/);
   const items = await menu(staff);
-  expect(items.join('|') === 'Problems|Orders desk|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
+  // D-119: "Account recovery" for the roles that handle cases.
+  expect(items.join('|') === 'Problems|Account recovery|Orders desk|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
   console.log('1 super administrator: lands on problems; menu', items.length, 'queues; role in words');
   const asStaff = caller(staff);
@@ -379,7 +380,7 @@ function expect(condition, message) {
   watch(helper, 'support');
   await staffSignIn(helper, newPhone, 'demo-only-support-password-1', newSecret, /\/en\/admin\/problems$/);
   const supportMenu = await menu(helper);
-  expect(supportMenu.join('|') === 'Problems|Orders desk|Dashboard|Reviews|Reports|Operations', `support menu: ${supportMenu}`);
+  expect(supportMenu.join('|') === 'Problems|Account recovery|Orders desk|Dashboard|Reviews|Reports|Operations', `support menu: ${supportMenu}`);
   const member = staff.locator('main li', { hasText: `Demo Support ${run}` });
   await staff.reload();
   await member.locator('select[name=role]').selectOption('finance');

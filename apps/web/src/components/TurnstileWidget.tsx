@@ -13,6 +13,8 @@ const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
 export const SIGN_IN_ACTION = "sign_in"; // must match markx/core/botcheck.py
 // A guest's order (C-07, D-108); the API refuses a token solved for signing in.
 export const GUEST_CHECKOUT_ACTION = "guest_checkout"; // must match markx/core/botcheck.py
+// A new account made with an email address and a password (D-119).
+export const REGISTER_ACTION = "register"; // must match markx/core/botcheck.py
 
 type RenderOptions = {
   sitekey: string;

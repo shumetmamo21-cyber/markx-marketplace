@@ -10,6 +10,8 @@ export function adminMenu(lang: string, capabilities: readonly string[], t: Pick
   const a = t.admin;
   const items: [string | string[], string, string][] = [
     ["handle_cases", "problems", a.navProblems],
+    // Account recovery for someone without Telegram (D-119).
+    ["handle_cases", "accounts", a.navAccounts],
     ["find_orders", "orders", a.navOrders],
     ["intervene_in_orders", "dispatch", a.navDispatch],
     ["find_orders", "dashboard", a.navDashboard],

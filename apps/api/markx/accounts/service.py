@@ -1,9 +1,12 @@
 """Sign-in, sessions, profiles and addresses (blueprint D.2, F.4, H.2).
 
-Identity is the phone number. Since decision SI-1 (D-101) everyone signs in
-with Telegram (`telegram_sign_in.py`), which also confirms the number; staff
-then add their password and authenticator code (`staff_step_up`). Sign-in by
-SMS code is kept, switched off unless an SMS provider is configured
+Identity is the phone number or, since D-119, the email address. Since the
+founder's decision of 9 December 2026 (D-119, replacing "Telegram only",
+SI-1) everyone may sign in with an email address and a password
+(`passwords.py`), or with Telegram (`telegram_sign_in.py`), which also
+confirms the number; staff then add their password and authenticator code
+(`staff_step_up`), on top of Telegram only, as before. Sign-in by SMS code
+is kept, switched off unless an SMS provider is configured
 (`MARKX_SMS_PROVIDER`), as a later backup.
 """
 
@@ -35,6 +38,7 @@ from markx.accounts.models import (
     OtpLock,
     Session,
     SessionKind,
+    SignInMethod,
     StaffMember,
     StaffRole,
     TelegramInitDataUse,
@@ -94,8 +98,12 @@ SESSION_TOUCH_INTERVAL = timedelta(minutes=1)
 MAX_ACTIVE_ADDRESSES = 10
 
 # Verifying against this when no staff account matches keeps the response time
-# the same whether or not the phone number belongs to staff.
+# the same whether or not the phone number belongs to staff; and, since D-119,
+# whether or not an email address has an account.
 _DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
+# Sessions that may not take the staff step (D-119): the staff step stays on
+# top of Telegram (or an SMS code while SMS is on), exactly as before.
+_NOT_FOR_STAFF = frozenset({SignInMethod.PASSWORD.value, SignInMethod.RECOVERY_CODE.value})
 
 
 def get_or_create_user_by_phone(db: DbSession, phone: str, language: str = "am") -> User:
@@ -416,8 +424,9 @@ def verify_login_code(
         is not None
     )
     token = start_session(
-        db, user, kind=SessionKind.CUSTOMER, transport=transport, ip=ip, user_agent=user_agent
-    )
+        db, user, kind=SessionKind.CUSTOMER, transport=transport, ip=ip, user_agent=user_agent,
+        method=SignInMethod.SMS,
+    )  # fmt: skip
     if not is_new and had_other_sessions:
         notifications.notify(db, user.id, "auth.new_sign_in")
     return user, token, is_new
@@ -434,7 +443,10 @@ def start_session(
     transport: str,
     ip: str | None,
     user_agent: str | None,
+    method: SignInMethod | None = None,
 ) -> str:
+    """A new session. `method` says how it was signed in (D-119); every sign-in
+    of the API passes one (a test helper may leave it out)."""
     config = get_config()
     now = _now()
     if kind == SessionKind.STAFF:
@@ -450,6 +462,7 @@ def start_session(
             token_hash=hash_token(token),
             kind=kind.value,
             transport=transport,
+            sign_in_method=method.value if method is not None else None,
             created_at=now,
             last_seen_at=now,
             idle_expires_at=now + idle,
@@ -648,8 +661,9 @@ def _open_staff_session(
     if previous_session_token:
         end_session_by_token(db, previous_session_token)
     token = start_session(
-        db, user, kind=SessionKind.STAFF, transport="cookie", ip=ip, user_agent=user_agent
-    )
+        db, user, kind=SessionKind.STAFF, transport="cookie", ip=ip, user_agent=user_agent,
+        method=SignInMethod.STAFF,
+    )  # fmt: skip
     audit.record(
         db,
         actor_type="staff",
@@ -761,6 +775,13 @@ def staff_step_up(
     if session.kind != SessionKind.CUSTOMER:
         raise PermissionDenied(
             "customer_session_required", "Sign in with Telegram first, then add your password."
+        )
+    if session.sign_in_method in _NOT_FOR_STAFF:
+        # D-119: staff keep their stronger sign-in, unchanged. An email and a
+        # password (or a recovery code) never stand in for Telegram here.
+        raise PermissionDenied(
+            "staff_telegram_required",
+            "Staff sign in with Telegram first, then with their password and code.",
         )
     ratelimit.hit(f"staff-login:ip:{ip or 'unknown'}", 30, timedelta(minutes=15))
     now = _now()
@@ -908,8 +929,9 @@ def telegram_sign_in(
     # Cookies are unreliable in embedded web views, so the Mini App carries its
     # session in a header, issued afresh at each launch (blueprint F.4).
     token = start_session(
-        db, user, kind=SessionKind.CUSTOMER, transport="header", ip=ip, user_agent=user_agent
-    )
+        db, user, kind=SessionKind.CUSTOMER, transport="header", ip=ip, user_agent=user_agent,
+        method=SignInMethod.MINI_APP,
+    )  # fmt: skip
     return user, token
 
 
