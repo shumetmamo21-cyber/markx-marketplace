@@ -170,7 +170,7 @@ export function RecoverForm({ lang, t, minLength }: { lang: Locale; t: T<Recover
     >
       <EmailField label={e.email} />
       <Field label={e.code} hint={e.codeHint} hintId="code-hint">
-        <input name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={16} aria-describedby="code-hint" className={`${input} tracking-[0.2em]`} />
+        <input name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={32} aria-describedby="code-hint" className={`${input} tracking-[0.2em]`} />
       </Field>
       <Field label={e.newPassword} hint={hint} hintId="new-password-hint">
         <input name="new_password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "new-password-hint" : undefined} className={input} />

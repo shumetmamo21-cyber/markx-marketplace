@@ -103,6 +103,11 @@ RISK_LIMITS = frozenset(
         "auth.password_attempts_per_ip_per_hour",
         "auth.password_attempts_per_network_per_hour",
         "auth.registrations_per_ip_per_hour",
+        # Strangers stop only the place they try from (D-119, review D1).
+        "auth.password_failures_per_network",
+        "auth.sign_in_slow_seconds",
+        "auth.otp_failures_per_network",
+        "auth.otp_failures_per_number_per_hour",
         "search.requests_per_ip_per_minute",
         "search.suggestions_per_ip_per_minute",
     }

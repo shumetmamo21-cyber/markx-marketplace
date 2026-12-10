@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/BottomNav";
+import { RecoveryWarning } from "@/components/RecoveryWarning";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { serverApi } from "@/lib/api/server";
@@ -30,6 +31,7 @@ export default async function ShopLayout({ children, params }: LayoutProps<"/[la
   return (
     <>
       <SiteHeader lang={lang} t={t} person={person} categories={categories} />
+      <RecoveryWarning pending={me?.recovery_pending} lang={lang} t={t.account} />
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         {children}
       </main>

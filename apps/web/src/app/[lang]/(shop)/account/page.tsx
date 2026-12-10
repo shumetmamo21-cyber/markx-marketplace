@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { AddAddress, DataRequestForm, GatePhoto, MarkNotificationsRead, ProfileForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
+import { AddAddress, CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, ProfileForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
 import { AddEmailForm, ChangePasswordForm } from "@/components/EmailSettings";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramConnection } from "@/components/TelegramConnection";
@@ -69,6 +69,15 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
         </p>
       </header>
 
+      {/* A recovery code MarkX staff made waits to start working (D-119, review
+          D2): the warning above every page leads here, where the owner stops it. */}
+      {me.recovery_pending ? (
+        <div id="recovery" className="space-y-3 rounded-card border-2 border-clay bg-white p-4">
+          <p>{a.recoveryAsked}</p>
+          <CancelRecovery t={text} />
+        </div>
+      ) : null}
+
       {me.sellers.length ? null : (
         <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
           <h2 id="sell" className="text-xl font-bold">{a.sellTitle}</h2>
@@ -125,6 +134,10 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
         )}
       </section>
 
+      {/* After a recovery with a staff code, no Telegram account is connected for a while (P-119-20). */}
+      {me.telegram_connect_blocked_until ? (
+        <p className="rounded-card border border-line bg-mint p-3 text-sm" data-telegram-wait="">{fill(a.telegramWaitUntil, { time: formatDateTime(me.telegram_connect_blocked_until, lang) })}</p>
+      ) : null}
       {telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={text} /> : null}
 
       <section aria-labelledby="profile" className="space-y-3 rounded-card border border-line bg-white p-4">

@@ -4,6 +4,15 @@ December 2026), with Telegram as the second way and staff sign-in unchanged.
 Each test here fails on the code before D-119: there the routes, the
 columns and the recovery codes did not exist, and signing in was Telegram
 (or an SMS code) only.
+
+Four tests changed with the founder's rules after the outside review of
+pull request #27 (D-119 section 11, "The fixes of the outside review"; the
+new rules have their own tests in `test_d119_review_fixes.py`): wrong
+passwords from everywhere now slow new tries down instead of locking the
+account (D1), wrong tries no longer end a staff code (D1, N4), and staff
+make a code only after checking details of the account's own orders, which
+works after a waiting period and, when another member of staff could help,
+their approval (D2).
 """
 
 from __future__ import annotations
@@ -26,6 +35,7 @@ from markx.core.config import Config
 from markx.core.settings_am import DESCRIPTIONS_AM
 from markx.notifications.models import Notification
 from markx.orders import service as orders
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order
 from tests import telegram_play
 from tests.api import test_d115_digital as digital_items
@@ -278,15 +288,27 @@ def test_an_unknown_email_is_paused_exactly_like_a_known_one() -> None:
 
 
 def test_wrong_passwords_for_one_account_from_everywhere_are_limited(db: DbSession) -> None:
-    _registered()
+    """Since the outside review of pull request #27 (D1) they slow new tries
+    down and lock nobody out; before, they locked the account for everyone,
+    its owner included."""
+    owner = _registered()
     _set(db, "auth.password_failures_per_account_per_hour", 3)  # PROVISIONAL P-119-4
+    _set(db, "auth.sign_in_slow_seconds", 3600)  # PROVISIONAL P-119-14
     for i in range(3):
         assert (
             _sign_in(ApiClient(ip=f"198.51.100.{70 + i}"), password="guess one").status_code == 401
         )
-    paused = _sign_in(ApiClient(ip="198.51.100.90"))
-    assert paused.status_code == 429
-    assert error_code(paused) == "password_sign_in_paused"
+    # A browser new to the account gets one try from that network, then waits.
+    assert _sign_in(ApiClient(ip="198.51.100.90"), password="guess one").status_code == 401
+    slowed = _sign_in(ApiClient(ip="198.51.100.91"))
+    assert slowed.status_code == 429
+    assert error_code(slowed) == "password_sign_in_slowed"
+    assert slowed.json()["error"]["details"]["retry_after_seconds"] > 0
+    # Another network has its own one try: the owner on a new phone gets in.
+    assert _sign_in(ApiClient(ip="192.0.2.90")).status_code == 200
+    # The owner's own browser is never slowed.
+    for _ in range(3):
+        assert _sign_in(owner).status_code == 200
 
 
 def test_attempts_from_one_address_and_from_one_network_are_limited(db: DbSession) -> None:
@@ -413,8 +435,65 @@ def _lookup(staff: ApiClient, email: str = "abebe@example.com") -> Any:
     return staff.post("/admin/accounts/lookup", json={"email": email})
 
 
-def _code_for(staff: ApiClient, user_id: str) -> Any:
-    return staff.post(f"/admin/accounts/{user_id}/recovery-code")
+def _code_for(staff: ApiClient, user_id: str, check: dict[str, Any] | None = None) -> Any:
+    """Make a recovery code. Since the outside review of pull request #27
+    (D2) staff send what the person told them about one of their own
+    orders (`check`); without it, no code is made."""
+    if check is None:
+        return staff.post(f"/admin/accounts/{user_id}/recovery-code")
+    return staff.post(f"/admin/accounts/{user_id}/recovery-code", json=check)
+
+
+def _ordered_on() -> str:
+    return datetime.now(ADDIS_ABABA).date().isoformat()
+
+
+def _check(
+    order: dict[str, Any], item: str = "Galaxy A16", ordered_on: str | None = None
+) -> dict[str, Any]:
+    """What the person tells staff: an order's code, an item in it, the day."""
+    return {"order_code": order["code"], "item": item, "ordered_on": ordered_on or _ordered_on()}
+
+
+def _buyer_with_an_order(
+    bazaar: Bazaar, email: str = "abebe@example.com", ip: str = "203.0.113.10"
+) -> tuple[ApiClient, dict[str, Any]]:
+    """An account made with email and password that bought one phone."""
+    buyer, address = _email_buyer(bazaar, email, ip)
+    add_to_cart(buyer, bazaar.a128["id"], 1)
+    placed = checkout(buyer, address, RIDER)
+    assert placed.status_code == 201, placed.text
+    return buyer, dict(placed.json())
+
+
+def _let_the_wait_pass(db: DbSession) -> None:
+    """As if the waiting period (PROVISIONAL P-119-19) had passed."""
+    db.execute(
+        update(AccountRecoveryCode)
+        .where(AccountRecoveryCode.used_at.is_(None), AccountRecoveryCode.revoked_at.is_(None))
+        .values(usable_from=datetime.now(UTC) - timedelta(seconds=1))
+    )
+    db.commit()
+
+
+def _usable_code(
+    db: DbSession,
+    staff: ApiClient,
+    approver: ApiClient | None,
+    order: dict[str, Any],
+    email: str = "abebe@example.com",
+) -> str:
+    """A code the person can use now: made after the check, its waiting
+    period passed, and approved by `approver` when it needs that."""
+    made = _code_for(staff, _lookup(staff, email).json()["user_id"], _check(order))
+    assert made.status_code == 201, made.text
+    if made.json()["needs_approval"]:
+        assert approver is not None
+        waiting = approver.get("/admin/accounts/recovery-codes").json()
+        approved = approver.post(f"/admin/accounts/recovery-codes/{waiting[0]['code_id']}/approve")
+        assert approved.status_code == 200, approved.text
+    _let_the_wait_pass(db)
+    return str(made.json()["code"])
 
 
 def _recover(client: ApiClient, code: str, email: str = "abebe@example.com") -> Any:
@@ -423,8 +502,10 @@ def _recover(client: ApiClient, code: str, email: str = "abebe@example.com") -> 
     )
 
 
-def test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password(db: DbSession) -> None:
-    owner = _registered()
+def test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    owner, order = _buyer_with_an_order(bazaar)
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
     found = _lookup(support, "ABEBE@example.com")
     assert found.status_code == 200, found.text
@@ -433,10 +514,18 @@ def test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password(db: Db
     assert account["name"] == "Abebe Kebede"
     assert account["telegram_connected"] is False
     assert account["is_staff"] is False
-    made = _code_for(support, account["user_id"])
+    assert account["refusal"] is None
+    # Since the review of pull request #27 (D2): only after checking details
+    # of one of the account's own orders.
+    made = _code_for(support, account["user_id"], _check(order))
     assert made.status_code == 201, made.text
     code = made.json()["code"]
-    assert re.fullmatch(r"[0-9]{8}", code)
+    assert re.fullmatch(r"[0-9]{16}", code)  # P-119-18; eight digits before the review
+    # It works after the waiting period (P-119-19), once a second member of
+    # staff approved it (P-119-21): the bazaar's administrator could help.
+    waits = datetime.fromisoformat(made.json()["usable_from"]) - datetime.now(UTC)
+    assert timedelta(hours=47, minutes=59) < waits <= timedelta(hours=48)
+    assert made.json()["needs_approval"] is True
     # Logged: who made a code for whom, never the code itself.
     issued = db.scalar(select(AuditLog).where(AuditLog.action == "account.recovery_code_issued"))
     assert issued is not None
@@ -452,7 +541,13 @@ def test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password(db: Db
 
     # The person, on the "Forgot password" page: email, code, new password.
     person = ApiClient(ip="198.51.100.90")
-    recovered = _recover(person, f"{code[:4]} {code[4:]}")
+    spaced = f"{code[:4]} {code[4:8]} {code[8:12]} {code[12:]}"
+    assert error_code(_recover(person, spaced)) == "recovery_code_invalid"  # too early
+    _let_the_wait_pass(db)
+    assert error_code(_recover(person, spaced)) == "recovery_code_invalid"  # not approved
+    approved = bazaar.staff.post(f"/admin/accounts/recovery-codes/{stored.id}/approve")
+    assert approved.status_code == 200, approved.text
+    recovered = _recover(person, spaced)
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["me"]["sign_in_method"] == "recovery_code"
     assert person.get("/me").status_code == 200
@@ -466,46 +561,60 @@ def test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password(db: Db
     assert db.scalar(select(AuditLog).where(AuditLog.action == "account.password_recovered"))
 
 
-def test_a_wrong_or_old_code_gets_one_answer_and_five_wrong_tries_end_a_code(
-    db: DbSession,
+def test_a_wrong_or_old_code_gets_one_answer_and_wrong_tries_never_end_a_code(
+    bazaar: Bazaar, db: DbSession
 ) -> None:
-    _registered()
+    """Before the review of pull request #27 five wrong tries ended a code, so
+    a stranger could spend a person's code (N4); since D1, a valid code
+    always works and wrong tries only pause the place they come from."""
+    _, order = _buyer_with_an_order(bazaar)
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
-    user_id = _lookup(support).json()["user_id"]
-    code = _code_for(support, user_id).json()["code"]
-    wrong = "00000000" if code != "00000000" else "11111111"
+    code = _usable_code(db, support, bazaar.staff, order)
+    wrong = "0" * 16 if code != "0" * 16 else "1" * 16
     unknown = _recover(ApiClient(ip="198.51.100.94"), code, email="nobody@example.com")
     first_wrong = _recover(ApiClient(ip="198.51.100.95"), wrong)
     assert _answer(unknown) == _answer(first_wrong)
     assert error_code(first_wrong) == "recovery_code_invalid"
-    for i in range(4):
+    for i in range(8):
         _recover(ApiClient(ip=f"198.51.100.{100 + i}"), wrong)
-    # Five wrong tries: even the right code no longer works.
-    assert error_code(_recover(ApiClient(ip="198.51.100.110"), code)) == "recovery_code_invalid"
-    # An expired code does not work either.
-    fresh = _code_for(support, user_id).json()["code"]
+    # Nine wrong tries: the right code still works.
+    assert _recover(ApiClient(ip="198.51.100.110"), code).status_code == 200
+    # An expired code does not work.
+    _, second_order = _buyer_with_an_order(bazaar, "second@example.com", "203.0.113.11")
+    fresh = _usable_code(db, support, bazaar.staff, second_order, "second@example.com")
     db.execute(
-        update(AccountRecoveryCode).values(
+        update(AccountRecoveryCode)
+        .where(AccountRecoveryCode.used_at.is_(None))
+        .values(
             expires_at=datetime.now(UTC) - timedelta(seconds=1),
-            created_at=datetime.now(UTC) - timedelta(hours=1),
+            usable_from=datetime.now(UTC) - timedelta(hours=2),
+            created_at=datetime.now(UTC) - timedelta(hours=50),
         )
     )
     db.commit()
-    assert error_code(_recover(ApiClient(ip="198.51.100.111"), fresh)) == "recovery_code_invalid"
+    expired = _recover(ApiClient(ip="198.51.100.111"), fresh, email="second@example.com")
+    assert error_code(expired) == "recovery_code_invalid"
 
 
-def test_the_recovery_tool_follows_the_not_your_own_shop_rule(db: DbSession) -> None:
+def test_the_recovery_tool_follows_the_not_your_own_shop_rule(
+    bazaar: Bazaar, db: DbSession
+) -> None:
     # The shop's owner signs in with a phone code and adds an email address.
     ops = staff_client(db, OPS, StaffRole.OPERATIONS)
     owner, seller_id = make_seller(ops, "0911000010")
     added = owner.post("/me/email", json={"email": "shop@example.com", "password": PASSWORD})
     assert added.status_code == 200, added.text
+    # They have bought something themselves (D2: staff check an order).
+    address = owner.post("/me/addresses", json=address_body(bazaar.area_id))
+    add_to_cart(owner, bazaar.a128["id"], 1)
+    placed = checkout(owner, str(address.json()["id"]), RIDER)
+    assert placed.status_code == 201, placed.text
     # A member of support staff who is also on that shop's team.
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
     joined = owner.post(f"/seller/{seller_id}/members", json={"phone": SUPPORT, "role": "manager"})
     assert joined.status_code == 201, joined.text
     user_id = _lookup(support, "shop@example.com").json()["user_id"]
-    refused = _code_for(support, user_id)
+    refused = _code_for(support, user_id, _check(placed.json()))
     assert refused.status_code == 403
     assert error_code(refused) == "conflict_of_interest"
     entry = db.scalar(select(AuditLog).where(AuditLog.action == "staff.conflict_refused"))
@@ -513,7 +622,7 @@ def test_the_recovery_tool_follows_the_not_your_own_shop_rule(db: DbSession) -> 
     assert entry.after["attempted"] == "account.recovery_code"
     assert db.scalar(select(AccountRecoveryCode)) is None
     # Another member of staff may help.
-    assert _code_for(ops, user_id).status_code == 201
+    assert _code_for(ops, user_id, _check(placed.json())).status_code == 201
 
 
 def test_staff_cannot_make_a_code_for_their_own_or_another_staff_account(db: DbSession) -> None:

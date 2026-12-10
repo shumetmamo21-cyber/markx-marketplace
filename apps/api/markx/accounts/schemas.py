@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
@@ -86,7 +86,11 @@ class TelegramWebSignInStateOut(ApiModel):
     expires_at: datetime | None = None
     reason: (
         Literal[
-            "phone_not_ethiopian", "phone_on_other_telegram", "phone_in_use", "account_inactive"
+            "phone_not_ethiopian",
+            "phone_on_other_telegram",
+            "phone_in_use",
+            "account_inactive",
+            "recently_recovered",
         ]
         | None
     ) = Field(default=None, description="Why it was refused, in the person's own terms.")
@@ -129,6 +133,15 @@ class StaffOut(ApiModel):
     capabilities: list[str]
 
 
+class RecoveryPendingOut(ApiModel):
+    """A staff recovery request waiting for the account (D-119): its code
+    works from `usable_from` unless the owner signs in or cancels it."""
+
+    requested_at: datetime
+    usable_from: datetime
+    expires_at: datetime
+
+
 class MeOut(ApiModel):
     id: uuid.UUID
     # Empty for an account made with an email address until Telegram
@@ -155,6 +168,16 @@ class MeOut(ApiModel):
     staff: StaffOut | None
     sellers: list[SellerMembershipOut]
     unread_notifications: int
+    recovery_pending: RecoveryPendingOut | None = Field(
+        default=None,
+        description="MarkX staff were asked to recover this account (D-119): show a clear "
+        "warning. Signing in, or `POST /me/recovery/cancel`, cancels it.",
+    )
+    telegram_connect_blocked_until: datetime | None = Field(
+        default=None,
+        description="After a recovery with a staff code, no Telegram account can be "
+        "connected until then (D-119, P-119-20).",
+    )
 
 
 class SessionOut(ApiModel):
@@ -169,8 +192,10 @@ class SessionOut(ApiModel):
 # Never trimmed: a space is a character of a password like any other.
 Password = Annotated[str, Field(min_length=1, max_length=256)]
 EmailText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=320)]
+# Sixteen digits since the review of pull request #27 (P-119-18), with the
+# spaces or dashes people type between groups; a shorter code is simply wrong.
 RecoveryCodeText = Annotated[
-    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9][0-9 -]{6,14}[0-9]$")
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9][0-9 -]{6,30}[0-9]$")
 ]
 
 
@@ -217,27 +242,78 @@ class AccountLookupIn(ApiModel):
     email: EmailText
 
 
+class RecoveryRequestOut(ApiModel):
+    """A recovery code staff made for an account, as staff see it: never the code."""
+
+    code_id: uuid.UUID
+    requested_at: datetime
+    usable_from: datetime = Field(description="It works from then (P-119-19).")
+    expires_at: datetime
+    needs_approval: bool = Field(description="A second member of staff must approve it.")
+    approved: bool
+
+
 class AccountLookupOut(ApiModel):
     """What the recovery tool shows a member of staff (D-119): enough to
-    check who they are helping, no more."""
+    help, no more. Never the phone number, which proves nothing (numbers are
+    recycled, rule 2a of D-101), and never the answers to the check."""
 
     user_id: uuid.UUID
     name: str | None
     email: str
-    phone_masked: str | None
     telegram_connected: bool
     created_at: datetime
     shops: list[str]
     is_staff: bool
     open_code_expires_at: datetime | None
+    refusal: (
+        Literal[
+            "staff_account_not_recoverable",
+            "account_blocked",
+            "recovery_through_telegram",
+            "recovery_no_history",
+        ]
+        | None
+    ) = Field(default=None, description="Why staff cannot make a code; null when they may.")
+    request: RecoveryRequestOut | None = None
+    wrong_checks: int = Field(
+        default=0, description="Checks of this account that did not match, in the last 7 days."
+    )
+
+
+class RecoveryCheckIn(ApiModel):
+    """What the person told staff about one of their own orders (D-119)."""
+
+    order_code: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
+    ]
+    item: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    ordered_on: date
 
 
 class RecoveryCodeOut(ApiModel):
     """A one-time recovery code, shown once to the member of staff who made
-    it; never stored or logged (D-119)."""
+    it; never stored or logged (D-119). It works only from `usable_from`, and
+    only once approved when `needs_approval`."""
 
     code: str
+    usable_from: datetime
     expires_at: datetime
+    needs_approval: bool
+
+
+class AwaitingApprovalOut(ApiModel):
+    """A recovery code waiting for a second member of staff (P-119-21)."""
+
+    code_id: uuid.UUID
+    user_id: uuid.UUID
+    email: str
+    issued_by: str | None
+    issued_by_you: bool
+    requested_at: datetime
+    usable_from: datetime
+    expires_at: datetime
+    checked_order: str | None
 
 
 class ProfileIn(ApiModel):

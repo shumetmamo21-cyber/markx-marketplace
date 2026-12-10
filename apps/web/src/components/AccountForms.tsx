@@ -167,3 +167,30 @@ export function SignOutEverywhere({ home, t }: { home: string; t: T }) {
     </div>
   );
 }
+
+/** "Cancel this code": the owner stops a recovery code MarkX staff made for
+ * their account, during its waiting period (D-119, review D2). */
+export function CancelRecovery({ t }: { t: T }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
+  const cancel = async () => {
+    setBusy(true);
+    setProblem(null);
+    const { error } = await browserApi.POST("/api/v1/me/recovery/cancel", {});
+    setBusy(false);
+    if (error) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    setDone(true);
+    router.refresh();
+  };
+  if (done) return <p role="status" className="font-semibold">{t.account.recoveryCancelled}</p>;
+  return (
+    <div className="space-y-1">
+      <button type="button" disabled={busy} onClick={cancel} className="min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60">
+        {t.account.recoveryCancel}
+      </button>
+      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void cancel()} busy={busy} /> : null}
+    </div>
+  );
+}

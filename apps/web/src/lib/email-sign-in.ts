@@ -70,8 +70,9 @@ export const signInWords = (e: EmailWords): SignInWords => pick(e, SIGN_IN);
 export const registerWords = (e: EmailWords): RegisterWords => pick(e, REGISTER);
 export const recoverWords = (e: EmailWords): RecoverWords => pick(e, RECOVER);
 
-/** A recovery code as typed or read out on the phone: digits only. The API
- * accepts spaces and dashes too; this keeps the field tidy. */
+/** A recovery code as typed or read out on the phone: digits only, at most
+ * the 16 of a code (P-119-18). The API accepts spaces and dashes too; this
+ * keeps the field tidy. */
 export function recoveryCodeDigits(typed: string): string {
-  return typed.replace(/[^0-9]/g, "").slice(0, 8);
+  return typed.replace(/[^0-9]/g, "").slice(0, 16);
 }

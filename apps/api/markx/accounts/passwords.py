@@ -28,21 +28,49 @@ in two other ways:
   without the old one (`change_password`): Telegram has just proved who the
   person is. An older session needs the old password, or a new Telegram
   sign-in (PROVISIONAL P-119-11).
-* *Through MarkX staff.* A member of staff who may handle cases checks who
-  the person is, then makes a one-time recovery code (`issue_recovery_code`),
-  which is logged and follows the not-your-own-shop rule (and not your own
-  account); the person enters it with their email address and a new
-  password (`recover_with_code`). Staff never see or choose the password.
+* *Through MarkX staff*, only for an account with no Telegram (the founder's
+  rules after the outside review of pull request #27, D2; rule 2a of D-101:
+  a recycled phone number must never reach another person's account):
+  - A phone number never proves who someone is: the staff tool neither
+    shows it nor suggests it.
+  - An account with a Telegram account, connected or remembered (D-101), is
+    refused: that person recovers through Telegram themselves.
+  - Staff check details from the account's own orders, an order code with
+    one of its items and the day it was placed (`RecoveryCheck`); the tool
+    says what to ask for, never the answers. An account with no orders
+    cannot be recovered by staff.
+  - The code works only after `auth.recovery_wait_hours` (P-119-19). The
+    account shows a warning meanwhile, and the owner signing in cancels it
+    (`recovery_codes`). When another member of staff could help, a second
+    one must approve the code (P-119-21).
+  - The person enters the code with their email address and a new password
+    (`recover_with_code`); staff never see or choose the password. For
+    `auth.recovery_telegram_block_days` (P-119-20) the account then
+    connects no Telegram account.
+  - Every step is in the audit log with the member of staff who took it;
+    the not-your-own-shop rule applies to making and approving a code, and
+    no code is ever made for a staff account.
 
 **Safety.**
 
 * The same answer, the same work (one Argon2id check) and the same counting
   for an unknown email address and a wrong password, so the answer never
   says whether an address has an account.
-* Limits like the other sign-ins': wrong passwords per account (email
-  address) per network address, then per account from everywhere; and every
-  attempt per network address and per network (P-119-2 to P-119-7). An
-  unknown address is counted exactly like a known one.
+* Strangers stop only the place they try from (the outside review's D1, the
+  lesson of M3). Wrong passwords pause one email address for the network
+  address they came from (P-119-2, P-119-3) and for their network (P-119-13).
+  Many wrong passwords from everywhere (P-119-4) only slow new tries down:
+  one try per network every `auth.sign_in_slow_seconds` (P-119-14). Nothing
+  ever locks the whole account.
+* A browser that has signed in to the account before (`browsers`) is never
+  locked out or slowed by other people's attempts: its own attempts are
+  counted on their own, with the same limits.
+* Every attempt also counts per network address and per network (P-119-5,
+  P-119-6), against floods across many accounts; a known browser is again
+  held only to its own attempts.
+* A valid, unused recovery code always works, whatever the lock: it is
+  checked before any limit. It has 16 digits (P-119-18), so guessing it is
+  hopeless even unlimited, and wrong guesses never end it.
 * The session is the same as every other customer session: an HttpOnly
   cookie, a fresh token at every sign-in, and the request-forgery checks
   every request that changes data already passes (`core/http.py`,
@@ -55,16 +83,18 @@ from __future__ import annotations
 import contextlib
 import logging
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, func, literal, select, update
+from sqlalchemy import Text, exists, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import aliased
 
-from markx.accounts import service
+from markx.accounts import browsers, recovery_codes, service
 from markx.accounts.models import (
     EMAIL_MAX_LENGTH,
     TELEGRAM_PROVEN,
@@ -72,15 +102,21 @@ from markx.accounts.models import (
     Session,
     SessionKind,
     SignInMethod,
+    StaffMember,
     User,
     UserStatus,
 )
+from markx.accounts.permissions import STAFF_PERMISSIONS, StaffCapability
+from markx.accounts.recovery_codes import RevokedReason
+from markx.accounts.signed_in import after_sign_in, browser_attempts_bucket, remember_browser
 from markx.audit import service as audit
+from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.botcheck import REGISTER_ACTION, get_bot_check
-from markx.core.codes import new_numeric_code
+from markx.core.codes import new_numeric_code, normalize_order_code
+from markx.core.db import session_scope
 from markx.core.errors import (
     AppError,
     Conflict,
@@ -90,9 +126,10 @@ from markx.core.errors import (
     ValidationFailed,
 )
 from markx.core.ids import uuid7
-from markx.core.phone import mask_phone
 from markx.core.security import constant_time_equal, hash_password, keyed_hash, verify_password
 from markx.notifications import service as notifications
+from markx.orders.deadlines import ADDIS_ABABA
+from markx.orders.models import Order, OrderItem, SellerOrder
 from markx.sellers.models import Seller, SellerMember
 from markx.trust.conflict import refuse_conflict
 
@@ -101,10 +138,11 @@ logger = logging.getLogger("markx.accounts.passwords")
 # Longer than any password a person types; Argon2id itself has no limit.
 MAX_PASSWORD_LENGTH = 256
 MAX_NAME_LENGTH = 100
-# A recovery code: eight digits, easy to read out on the phone. Five wrong
-# tries end it, and it lasts `auth.recovery_code_minutes`.
-RECOVERY_CODE_DIGITS = 8
-RECOVERY_CODE_MAX_ATTEMPTS = 5
+# PROVISIONAL (P-119-18): a recovery code has sixteen digits, read out in
+# four groups of four. A valid code always works, whatever the lock (the
+# founder's rule after the review's D1), so a code must stay out of reach
+# of guessing even without any limit: one in 10^16.
+RECOVERY_CODE_DIGITS = 16
 # Adding an email address or changing a password: tries one account may
 # make in an hour.
 CHANGES_PER_ACCOUNT_PER_HOUR = 10
@@ -182,8 +220,9 @@ def _clean_name(raw: str) -> str:
     return name
 
 
-def _new_password_hash(db: DbSession, password: str, email: str) -> str:
-    """Check a new password and return its Argon2id hash."""
+def _check_new_password(db: DbSession, password: str, email: str) -> int:
+    """Check a new password's rules, without hashing it. Returns the minimum
+    length in force."""
     minimum = settings.get_int(db, "auth.password_min_length")
     if len(password) < minimum:
         raise ValidationFailed(
@@ -201,10 +240,16 @@ def _new_password_hash(db: DbSession, password: str, email: str) -> str:
         raise ValidationFailed(
             "password_too_easy", "That password is too easy to guess. Choose another one."
         )
+    return minimum
+
+
+def _new_password_hash(db: DbSession, password: str, email: str) -> str:
+    """Check a new password and return its Argon2id hash."""
+    minimum = _check_new_password(db, password, email)
     return hash_password(password, min_length=minimum)
 
 
-# -- limits ------------------------------------------------------------------------------
+# -- limits (the lesson of M3: strangers stop only the place they try from) ----------------
 
 
 def _email_ref(email: str) -> str:
@@ -212,60 +257,132 @@ def _email_ref(email: str) -> str:
     return keyed_hash("account-email", email).hex()[:32]
 
 
-def _count_attempt(db: DbSession, ip: str | None) -> None:
+def _known(
+    db: DbSession, user: User | None, browser_token: str | None, now: datetime
+) -> str | None:
+    """The browser's reference when it has signed in to `user` before, else
+    None. The same query runs for an unknown address."""
+    if browser_token is None:
+        return None
+    known = browsers.is_known(db, user.id if user is not None else None, browser_token, now)
+    return browsers.reference(browser_token) if known else None
+
+
+def _attempts_paused(exc: RateLimited) -> RateLimited:
+    return RateLimited(
+        "password_attempts_paused",
+        "Too many tries from here. Please wait and try again, or continue with Telegram.",
+        details=exc.details,
+    )
+
+
+def _count_attempt(db: DbSession, ip: str | None, known: str | None = None) -> None:
     """Every email sign-in, new account and recovery code counts here, right
-    or wrong, per network address and per network (P-119-5, P-119-6)."""
+    or wrong, per network address and per network (P-119-5, P-119-6). A
+    browser known to the account (`known`) is counted there too, but stopped
+    only by its own attempts, held to the same number: other people's
+    attempts from a shared address never lock it out (D-119, review D1)."""
     hour = timedelta(hours=1)
-    try:
-        ratelimit.hit(
-            f"password:ip:{ip or 'unknown'}",
-            settings.get_int(db, "auth.password_attempts_per_ip_per_hour"),
-            hour,
-        )
-        ratelimit.hit(
+    per_ip = settings.get_int(db, "auth.password_attempts_per_ip_per_hour")
+    if known is not None:
+        try:
+            ratelimit.hit(browser_attempts_bucket(known), per_ip, hour)
+        except RateLimited as exc:
+            raise _attempts_paused(exc) from exc
+    for bucket, limit in (
+        (f"password:ip:{ip or 'unknown'}", per_ip),
+        (
             f"password:net:{service._network_of(ip)}",
             settings.get_int(db, "auth.password_attempts_per_network_per_hour"),
-            hour,
-        )
-    except RateLimited as exc:
-        raise RateLimited(
-            "password_attempts_paused",
-            "Too many tries from here. Please wait and try again, or continue with Telegram.",
-            details=exc.details,
-        ) from exc
-
-
-def _failure_buckets(db: DbSession, email: str, ip: str | None) -> list[tuple[str, int, timedelta]]:
-    """Wrong passwords for one address: from this network address (P-119-2,
-    P-119-3), then from everywhere within an hour (P-119-4)."""
-    ref = _email_ref(email)
-    return [
-        (
-            f"password:fail:{ref}:{ip or 'unknown'}",
-            settings.get_int(db, "auth.password_failures_before_pause"),
-            timedelta(minutes=settings.get_int(db, "auth.password_pause_minutes")),
         ),
+    ):
+        try:
+            ratelimit.hit(bucket, limit, hour)
+        except RateLimited as exc:
+            if known is None:
+                raise _attempts_paused(exc) from exc
+
+
+def _pause(db: DbSession) -> timedelta:
+    return timedelta(minutes=settings.get_int(db, "auth.password_pause_minutes"))
+
+
+def _failure_buckets(
+    db: DbSession, email: str, ip: str | None, known: str | None
+) -> list[tuple[str, int, timedelta]]:
+    """The places wrong passwords for one address pause: the network address
+    they came from (P-119-2) and its network (P-119-13), for P-119-3; or, for
+    a browser that has signed in to the account before, that browser alone."""
+    ref = _email_ref(email)
+    before_pause = settings.get_int(db, "auth.password_failures_before_pause")
+    if known is not None:
+        return [(f"password:fail:{ref}:browser:{known}", before_pause, _pause(db))]
+    return [
+        (f"password:fail:{ref}:{ip or 'unknown'}", before_pause, _pause(db)),
         (
-            f"password:fail:{ref}",
-            settings.get_int(db, "auth.password_failures_per_account_per_hour"),
-            timedelta(hours=1),
+            f"password:fail:{ref}:net:{service._network_of(ip)}",
+            settings.get_int(db, "auth.password_failures_per_network"),
+            _pause(db),
         ),
     ]
 
 
-def _refuse_while_paused(db: DbSession, email: str, ip: str | None, now: datetime) -> None:
-    for bucket, limit, window in _failure_buckets(db, email, ip):
+def _account_failures(db: DbSession, email: str) -> tuple[str, int, timedelta]:
+    """Wrong passwords for one address from everywhere in an hour (P-119-4):
+    they slow new tries down, never lock anyone out."""
+    return (
+        f"password:fail:{_email_ref(email)}",
+        settings.get_int(db, "auth.password_failures_per_account_per_hour"),
+        timedelta(hours=1),
+    )
+
+
+def _refuse_while_paused(
+    db: DbSession, email: str, ip: str | None, known: str | None, now: datetime
+) -> None:
+    for bucket, limit, window in _failure_buckets(db, email, ip, known):
         if ratelimit.current(bucket, window, now=now) >= limit:
             raise RateLimited(
                 "password_sign_in_paused",
-                "Too many wrong tries for this email address. Wait a few minutes, or continue "
-                "with Telegram.",
+                "Too many wrong tries for this email address from here. Wait a few minutes, "
+                "or continue with Telegram.",
                 details={"retry_after_seconds": ratelimit.seconds_left(window, now=now)},
             )
 
 
-def _count_failure(db: DbSession, email: str, ip: str | None, now: datetime) -> None:
-    for bucket, limit, window in _failure_buckets(db, email, ip):
+def _slow_down(db: DbSession, email: str, ip: str | None, known: str | None, now: datetime) -> None:
+    """While many wrong passwords are tried for one address from everywhere,
+    each network may try it once every `auth.sign_in_slow_seconds` (P-119-14).
+    A browser that has signed in to the account before is never slowed."""
+    if known is not None:
+        return
+    bucket, limit, window = _account_failures(db, email)
+    if ratelimit.current(bucket, window, now=now) < limit:
+        return
+    seconds = settings.get_int(db, "auth.sign_in_slow_seconds")
+    try:
+        ratelimit.hit(
+            f"password:slow:{_email_ref(email)}:{service._network_of(ip)}",
+            1,
+            timedelta(seconds=seconds),
+            now=now,
+        )
+    except RateLimited as exc:
+        raise RateLimited(
+            "password_sign_in_slowed",
+            "Many wrong passwords were tried for this email address. Please wait a minute, "
+            "then try again.",
+            details=exc.details,
+        ) from exc
+
+
+def _count_failure(
+    db: DbSession, email: str, ip: str | None, known: str | None, now: datetime
+) -> None:
+    for bucket, limit, window in [
+        *_failure_buckets(db, email, ip, known),
+        _account_failures(db, email),
+    ]:
         # The count is what matters; this answer stays "not right".
         with contextlib.suppress(RateLimited):
             ratelimit.hit(bucket, limit, window, now=now)
@@ -278,6 +395,15 @@ def _not_right() -> AppError:
         "That email address or password is not right.",
         status_code=401,
     )
+
+
+def _parse_counted(db: DbSession, raw_email: str, ip: str | None) -> str:
+    """The address; a malformed one still counts as an attempt from here."""
+    try:
+        return parse_email(raw_email)
+    except ValidationFailed:
+        _count_attempt(db, ip)
+        raise
 
 
 def _lock_email(db: DbSession, email: str) -> None:
@@ -331,19 +457,6 @@ def _end_other_sessions(
     db.execute(update(Session).where(*condition).values(revoked_at=now))
 
 
-def _revoke_open_codes(db: DbSession, user_id: uuid.UUID, now: datetime) -> None:
-    db.execute(
-        update(AccountRecoveryCode)
-        .where(
-            AccountRecoveryCode.user_id == user_id,
-            AccountRecoveryCode.used_at.is_(None),
-            AccountRecoveryCode.revoked_at.is_(None),
-        )
-        .values(revoked_at=now)
-        .execution_options(synchronize_session=False)
-    )
-
-
 # -- making an account and signing in -----------------------------------------------------
 
 
@@ -358,6 +471,7 @@ def register(
     user_agent: str | None,
     bot_token: str | None,
     signed_in: bool,
+    browser_token: str | None = None,
 ) -> tuple[User, str]:
     """A new account with a name, an email address and a password, signed in
     at once. The address is not confirmed: MarkX cannot send email yet."""
@@ -414,14 +528,16 @@ def register(
         raise Conflict(
             "email_in_use", "An account with this email address already exists."
         ) from None
+    actor = Actor(type="user", user_id=user.id, ip=ip)
     audit.record_by(
-        db, Actor(type="user", user_id=user.id, ip=ip), "account.created", "user", user.id,
+        db, actor, "account.created", "user", user.id,
         after={"method": "email", "email": mask_email(email)},
     )  # fmt: skip
     token = service.start_session(
         db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.PASSWORD,
     )  # fmt: skip
+    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor)
     return user, token
 
 
@@ -433,20 +549,25 @@ def sign_in(
     ip: str | None,
     user_agent: str | None,
     previous_session_token: str | None,
+    browser_token: str | None = None,
 ) -> tuple[User, str]:
     """Email address and password. A wrong password and an unknown address
-    get the same answer after the same work, and count the same."""
-    _count_attempt(db, ip)
-    email = parse_email(raw_email)
+    get the same answer after the same work, and count the same. Wrong
+    tries stop only the place they come from; a browser that has signed in
+    to the account before is held only to its own (D-119, review D1)."""
+    email = _parse_counted(db, raw_email, ip)
     now = _now()
-    _refuse_while_paused(db, email, ip, now)
     user = db.scalar(select(User).where(User.email == email))
+    known = _known(db, user, browser_token, now)
+    _count_attempt(db, ip, known)
+    _refuse_while_paused(db, email, ip, known, now)
+    _slow_down(db, email, ip, known, now)
     if user is None or user.password_hash is None:
         verify_password(service._DUMMY_PASSWORD_HASH, password)
-        _count_failure(db, email, ip, now)
+        _count_failure(db, email, ip, known, now)
         raise _not_right()
     if not verify_password(user.password_hash, password):
-        _count_failure(db, email, ip, now)
+        _count_failure(db, email, ip, known, now)
         raise _not_right()
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
@@ -460,9 +581,9 @@ def sign_in(
     )  # fmt: skip
     if had_other_sessions:
         notifications.notify(db, user.id, "auth.new_sign_in")
-    audit.record_by(
-        db, Actor(type="user", user_id=user.id, ip=ip), "auth.password_sign_in", "user", user.id
-    )
+    actor = Actor(type="user", user_id=user.id, ip=ip)
+    audit.record_by(db, actor, "auth.password_sign_in", "user", user.id)
+    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor)
     return user, token
 
 
@@ -525,8 +646,9 @@ def change_password(
     """A new password. The current one is needed, unless this session was
     signed in with the account's own Telegram account in the last
     `TELEGRAM_PROOF_MINUTES`, which has just proved who the person is: that is
-    "Forgot password" through Telegram (D-119, P-119-11). Every other session
-    of the account ends."""
+    "Forgot password" through Telegram (D-119, P-119-11). Wrong current
+    passwords pause this session only, never the account (review D1). Every
+    other session of the account ends."""
     _require_customer_session(session)
     ratelimit.hit(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
@@ -542,16 +664,24 @@ def change_password(
                 "current_password_required",
                 "Enter your current password, or continue with Telegram to choose a new one.",
             )
-        _refuse_while_paused(db, user.email, actor.ip, now)
+        bucket = f"password:current:{session.id}"
+        limit = settings.get_int(db, "auth.password_failures_before_pause")
+        if ratelimit.current(bucket, _pause(db), now=now) >= limit:
+            raise RateLimited(
+                "current_password_paused",
+                "Too many wrong tries. Wait a few minutes, then try again.",
+                details={"retry_after_seconds": ratelimit.seconds_left(_pause(db), now=now)},
+            )
         if not verify_password(user.password_hash, current_password):
-            _count_failure(db, user.email, actor.ip, now)
+            with contextlib.suppress(RateLimited):
+                ratelimit.hit(bucket, limit, _pause(db), now=now)
             raise AppError(
                 "current_password_wrong", "Your current password is not right.", status_code=400
             )
     user.password_hash = _new_password_hash(db, new_password, user.email)
     user.password_changed_at = now
     _end_other_sessions(db, user.id, session.id, now)
-    _revoke_open_codes(db, user.id, now)
+    recovery_codes.revoke_open(db, user.id, now, RevokedReason.PASSWORD_CHANGED)
     db.flush()
     audit.record_by(
         db, actor, "account.password_changed", "user", user.id,
@@ -561,7 +691,18 @@ def change_password(
     return user
 
 
-# -- recovery through MarkX staff -----------------------------------------------------------
+# -- recovery through MarkX staff (the founder's rules after the review's D2) -------------
+
+# PROVISIONAL (P-119-22): the day an order was placed may be told one day
+# off (Ethiopian time), and an item is named by words of at least three
+# letters that are all whole words of its name (Amharic or English, with
+# its variant).
+CHECK_DAYS_OFF = 1
+_MIN_WORD = 3
+_WORD = re.compile(r"\w+")
+# Wrong checks shown to staff: those of the last week.
+WRONG_CHECKS_SHOWN = timedelta(days=7)
+_CHECK_FAILED = "account.recovery_check_failed"
 
 
 def _code_hash(code_id: uuid.UUID, code: str) -> bytes:
@@ -569,18 +710,44 @@ def _code_hash(code_id: uuid.UUID, code: str) -> bytes:
 
 
 @dataclass(frozen=True, slots=True)
+class RecoveryRequest:
+    """A code staff made for an account, as staff see it: never the code."""
+
+    code_id: uuid.UUID
+    requested_at: datetime
+    usable_from: datetime
+    expires_at: datetime
+    needs_approval: bool
+    approved: bool
+
+
+@dataclass(frozen=True, slots=True)
 class FoundAccount:
-    """What a member of staff sees to check who they are helping: no more."""
+    """What a member of staff sees to help: what to ask for, never the
+    answers, and never the phone number, which proves nothing (D2)."""
 
     user_id: uuid.UUID
     name: str | None
     email: str
-    phone_masked: str | None
     telegram_connected: bool
     created_at: datetime
     shops: list[str]
     is_staff: bool
     open_code_expires_at: datetime | None
+    # Why staff cannot make a code, or None when they may (after a check).
+    refusal: str | None
+    request: RecoveryRequest | None
+    # Checks that did not match, in the last `WRONG_CHECKS_SHOWN`.
+    wrong_checks: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryCheck:
+    """What the person told staff about one of their orders."""
+
+    order_code: str
+    item: str
+    ordered_on: date
 
 
 def _shops_of(db: DbSession, user_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
@@ -593,6 +760,76 @@ def _shops_of(db: DbSession, user_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
     return [(row.id, row.trade_name) for row in rows]
 
 
+def _has_orders(db: DbSession, user_id: uuid.UUID) -> bool:
+    return db.scalar(select(exists().where(Order.buyer_user_id == user_id))) is True
+
+
+def _refusal(db: DbSession, user: User) -> AppError | None:
+    """Why no code may be made for this account, before any check."""
+    if service.active_staff_for(db, user.id) is not None:
+        # A staff member's own account is never opened with a code another
+        # member of staff made (PROVISIONAL P-119-10).
+        return PermissionDenied(
+            "staff_account_not_recoverable",
+            "This account belongs to a member of MarkX staff. It cannot be recovered with a code.",
+        )
+    if user.status != UserStatus.ACTIVE:
+        return PermissionDenied("account_blocked", "This account cannot sign in.")
+    if user.telegram_id is not None or user.bound_telegram_id is not None:
+        # Connected, or remembered after "Disconnect Telegram" (D-101): only
+        # that Telegram account can sign in, so its owner recovers alone.
+        return Conflict(
+            "recovery_through_telegram",
+            "This account has a Telegram account. The person recovers it themselves: "
+            "“Continue with Telegram”, then choose a new password. Staff make no code for it.",
+        )
+    if not _has_orders(db, user.id):
+        return Conflict(
+            "recovery_no_history",
+            "This account has no orders, so there is nothing only its owner would know. "
+            "Staff cannot recover it.",
+        )
+    return None
+
+
+def _usable(row: AccountRecoveryCode, now: datetime) -> bool:
+    return (
+        row.used_at is None
+        and row.revoked_at is None
+        and row.usable_from <= now < row.expires_at
+        and (not row.needs_approval or row.approved_at is not None)
+    )
+
+
+def _request_of(row: AccountRecoveryCode | None, now: datetime) -> RecoveryRequest | None:
+    if row is None or row.expires_at <= now:
+        return None
+    return RecoveryRequest(
+        code_id=row.id,
+        requested_at=row.created_at,
+        usable_from=row.usable_from,
+        expires_at=row.expires_at,
+        needs_approval=row.needs_approval,
+        approved=row.approved_at is not None,
+    )
+
+
+def _wrong_checks(db: DbSession, user_id: uuid.UUID, now: datetime) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(
+                AuditLog.action == _CHECK_FAILED,
+                AuditLog.target_type == "user",
+                AuditLog.target_id == str(user_id),
+                AuditLog.occurred_at > now - WRONG_CHECKS_SHOWN,
+            )
+        )
+        or 0
+    )
+
+
 def find_account(db: DbSession, actor: Actor, *, raw_email: str) -> FoundAccount:
     """The account with an email address, for the recovery tool. The look-up
     is written to the audit log."""
@@ -601,65 +838,143 @@ def find_account(db: DbSession, actor: Actor, *, raw_email: str) -> FoundAccount
     if user is None:
         raise NotFound("account_not_found", "No account has this email address.")
     now = _now()
-    open_code = db.scalar(
-        select(AccountRecoveryCode.expires_at).where(
-            AccountRecoveryCode.user_id == user.id,
-            AccountRecoveryCode.used_at.is_(None),
-            AccountRecoveryCode.revoked_at.is_(None),
-            AccountRecoveryCode.expires_at > now,
-        )
-    )
+    open_row = recovery_codes.open_code(db, user.id)
+    request = _request_of(open_row, now)
     audit.record_by(db, actor, "account.recovery_lookup", "user", user.id)
+    refusal = _refusal(db, user)
     return FoundAccount(
         user_id=user.id,
         name=user.name,
         email=email,
-        phone_masked=mask_phone(user.phone) if user.phone else None,
         telegram_connected=user.telegram_id is not None,
         created_at=user.created_at,
         shops=[name for _, name in _shops_of(db, user.id)],
         is_staff=service.active_staff_for(db, user.id) is not None,
-        open_code_expires_at=open_code,
+        open_code_expires_at=request.expires_at if request is not None else None,
+        refusal=refusal.code if refusal is not None else None,
+        request=request,
+        wrong_checks=_wrong_checks(db, user.id, now),
     )
+
+
+def _words(text: str) -> list[str]:
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    return [word for word in _WORD.findall(folded) if len(word) >= _MIN_WORD]
+
+
+def _names_an_item(said: str, names: list[str]) -> bool:
+    """Every word of at least three letters the person said is a whole word
+    of the name of one item of the order (Amharic or English, with its
+    variant): "Galaxy A16" names "Samsung Galaxy A16 128 GB"; "Sam" does not."""
+    wanted = set(_words(said))
+    return bool(wanted) and any(wanted <= set(_words(name)) for name in names)
+
+
+def _matching_order(db: DbSession, user_id: uuid.UUID, check: RecoveryCheck) -> Order | None:
+    code = normalize_order_code(check.order_code)
+    if code is None:
+        return None
+    order = db.scalar(select(Order).where(Order.code == code, Order.buyer_user_id == user_id))
+    if order is None:
+        return None
+    placed = order.created_at.astimezone(ADDIS_ABABA).date()
+    if abs((placed - check.ordered_on).days) > CHECK_DAYS_OFF:
+        return None
+    rows = db.execute(
+        select(
+            OrderItem.title_en, OrderItem.title_am, OrderItem.variant_label_en,
+            OrderItem.variant_label_am,
+        )
+        .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
+        .where(SellerOrder.order_id == order.id)
+    ).all()  # fmt: skip
+    names = [f"{row.title_en} {row.variant_label_en}" for row in rows] + [
+        f"{row.title_am} {row.variant_label_am}" for row in rows
+    ]
+    return order if _names_an_item(check.item, names) else None
+
+
+def _staff_who_could_help(
+    db: DbSession, actor: Actor, user_id: uuid.UUID, shop_ids: list[uuid.UUID]
+) -> int:
+    """Other active members of staff who handle cases and could act for this
+    account (not its owner, not in one of its shops)."""
+    roles = [role.value for role in STAFF_PERMISSIONS[StaffCapability.HANDLE_CASES]]
+    query = (
+        select(func.count())
+        .select_from(StaffMember)
+        .where(
+            StaffMember.is_active,
+            StaffMember.role.in_(roles),
+            StaffMember.user_id != actor.user_id,
+            StaffMember.user_id != user_id,
+        )
+    )
+    if shop_ids:
+        query = query.where(
+            ~exists().where(
+                SellerMember.user_id == StaffMember.user_id,
+                SellerMember.seller_id.in_(shop_ids),
+                SellerMember.is_active,
+            )
+        )
+    return int(db.scalar(query) or 0)
 
 
 @dataclass(frozen=True, slots=True)
 class IssuedCode:
     code: str
+    usable_from: datetime
     expires_at: datetime
+    needs_approval: bool
 
 
-def issue_recovery_code(db: DbSession, actor: Actor, *, user_id: uuid.UUID) -> IssuedCode:
+def issue_recovery_code(
+    db: DbSession, actor: Actor, *, user_id: uuid.UUID, check: RecoveryCheck | None = None
+) -> IssuedCode:
     """A one-time recovery code for someone who forgot their password and
-    has no Telegram to recover with (D-119). Staff check who the person is
-    first, outside MarkX. Logged; refused for the staff member's own account
-    and for anyone in a shop the staff member belongs to (not your own shop);
-    never for a staff account. Replaces any earlier code; the person is told
-    in the app."""
+    has no Telegram (D-119), only after staff checked details of one of the
+    account's own orders (`check`). It works after the waiting period, and
+    after a second member of staff approved it when another could help.
+    Logged; refused for the staff member's own account and for anyone in a
+    shop the staff member belongs to (not your own shop); never for a staff
+    account. Replaces any earlier code; the person is told in the app."""
     user = db.get(User, user_id)
     if user is None or user.email is None:
         raise NotFound("account_not_found", "That account has no email address to recover.")
+    shops = [seller_id for seller_id, _ in _shops_of(db, user.id)]
     refuse_conflict(
         db, actor, action="account.recovery_code", target_type="user", target_id=user.id,
-        seller_ids=[seller_id for seller_id, _ in _shops_of(db, user.id)],
-        account_user_id=user.id,
+        seller_ids=shops, account_user_id=user.id,
     )  # fmt: skip
-    if service.active_staff_for(db, user.id) is not None:
-        # A staff member's own account is never opened with a code another
-        # member of staff made (PROVISIONAL P-119-10).
-        raise PermissionDenied(
-            "staff_account_not_recoverable",
-            "This account belongs to a member of MarkX staff. It cannot be recovered with a code.",
+    refusal = _refusal(db, user)
+    if refusal is not None:
+        raise refusal
+    if check is None:
+        raise ValidationFailed(
+            "recovery_check_required",
+            "Ask the person for the code of one of their orders, one item in it and the day "
+            "they placed it, and enter them.",
         )
-    if user.status != UserStatus.ACTIVE:
-        raise PermissionDenied("account_blocked", "This account cannot sign in.")
     assert actor.user_id is not None  # a staff session's own account
+    order = _matching_order(db, user.id, check)
+    if order is None:
+        # Logged even though this request fails; which part was wrong is
+        # never said, to staff or in the log.
+        with session_scope() as side:
+            audit.record_by(side, actor, _CHECK_FAILED, "user", user.id)
+        raise Conflict(
+            "recovery_details_wrong",
+            "Those details do not match this account's orders. Make no code.",
+        )
     user = _lock_user(db, user.id)
     now = _now()
-    _revoke_open_codes(db, user.id, now)
+    recovery_codes.revoke_open(db, user.id, now, RevokedReason.REPLACED)
     code = new_numeric_code(RECOVERY_CODE_DIGITS)
     row_id = uuid7()
-    expires_at = now + timedelta(minutes=settings.get_int(db, "auth.recovery_code_minutes"))
+    usable_from = now + timedelta(hours=settings.get_int(db, "auth.recovery_wait_hours"))
+    expires_at = usable_from + timedelta(minutes=settings.get_int(db, "auth.recovery_code_minutes"))
+    needs_approval = _staff_who_could_help(db, actor, user.id, shops) > 0
     db.add(
         AccountRecoveryCode(
             id=row_id,
@@ -667,24 +982,155 @@ def issue_recovery_code(db: DbSession, actor: Actor, *, user_id: uuid.UUID) -> I
             code_hash=_code_hash(row_id, code),
             issued_by_user_id=actor.user_id,
             created_at=now,
+            usable_from=usable_from,
             expires_at=expires_at,
+            needs_approval=needs_approval,
+            checked_order_id=order.id,
         )
     )
     db.flush()
-    # The code itself is never logged or stored: only who made one, for whom, when.
+    # The code itself is never logged or stored: only who made one, for
+    # whom, when, after checking which order.
     audit.record_by(
         db, actor, "account.recovery_code_issued", "user", user.id,
-        after={"code_id": str(row_id), "expires_at": expires_at.isoformat()},
+        after={
+            "code_id": str(row_id), "usable_from": usable_from.isoformat(),
+            "expires_at": expires_at.isoformat(), "needs_approval": needs_approval,
+            "checked_order": order.code,
+        },
     )  # fmt: skip
     notifications.notify(db, user.id, "auth.recovery_code_issued")
-    return IssuedCode(code=code, expires_at=expires_at)
+    return IssuedCode(
+        code=code, usable_from=usable_from, expires_at=expires_at, needs_approval=needs_approval
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AwaitingApproval:
+    """A code waiting for a second member of staff (P-119-21)."""
+
+    code_id: uuid.UUID
+    user_id: uuid.UUID
+    email: str
+    issued_by: str | None
+    issued_by_you: bool
+    requested_at: datetime
+    usable_from: datetime
+    expires_at: datetime
+    checked_order: str | None
+
+
+def awaiting_approval(db: DbSession, actor: Actor) -> list[AwaitingApproval]:
+    now = _now()
+    issuer = aliased(User, name="issuer")
+    rows = db.execute(
+        select(
+            AccountRecoveryCode,
+            User.email,
+            issuer.name.label("issuer_name"),
+            Order.code.label("order_code"),
+        )
+        .join(User, User.id == AccountRecoveryCode.user_id)
+        .join(issuer, issuer.id == AccountRecoveryCode.issued_by_user_id)
+        .outerjoin(Order, Order.id == AccountRecoveryCode.checked_order_id)
+        .where(
+            AccountRecoveryCode.needs_approval,
+            AccountRecoveryCode.approved_at.is_(None),
+            AccountRecoveryCode.used_at.is_(None),
+            AccountRecoveryCode.revoked_at.is_(None),
+            AccountRecoveryCode.expires_at > now,
+        )
+        .order_by(AccountRecoveryCode.created_at)
+    ).all()
+    return [
+        AwaitingApproval(
+            code_id=row.AccountRecoveryCode.id,
+            user_id=row.AccountRecoveryCode.user_id,
+            email=row.email or "",
+            issued_by=row.issuer_name,
+            issued_by_you=row.AccountRecoveryCode.issued_by_user_id == actor.user_id,
+            requested_at=row.AccountRecoveryCode.created_at,
+            usable_from=row.AccountRecoveryCode.usable_from,
+            expires_at=row.AccountRecoveryCode.expires_at,
+            checked_order=row.order_code,
+        )
+        for row in rows
+    ]
+
+
+def _waiting_code(db: DbSession, code_id: uuid.UUID, now: datetime) -> AccountRecoveryCode:
+    row = db.scalar(
+        select(AccountRecoveryCode)
+        .where(AccountRecoveryCode.id == code_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if (
+        row is None
+        or row.used_at is not None
+        or row.revoked_at is not None
+        or row.expires_at <= now
+    ):
+        raise NotFound("recovery_request_not_found", "That recovery request is not open any more.")
+    return row
+
+
+def _refuse_conflict_for(
+    db: DbSession, actor: Actor, row: AccountRecoveryCode, action: str
+) -> None:
+    refuse_conflict(
+        db, actor, action=action, target_type="user", target_id=row.user_id,
+        seller_ids=[seller_id for seller_id, _ in _shops_of(db, row.user_id)],
+        account_user_id=row.user_id,
+    )  # fmt: skip
+
+
+def approve_recovery_code(db: DbSession, actor: Actor, code_id: uuid.UUID) -> RecoveryRequest:
+    """A second member of staff approves a code (P-119-21): never the one
+    who made it, and the not-your-own-shop rule applies."""
+    now = _now()
+    row = _waiting_code(db, code_id, now)
+    _refuse_conflict_for(db, actor, row, "account.recovery_approve")
+    if row.issued_by_user_id == actor.user_id:
+        raise PermissionDenied(
+            "recovery_approval_by_someone_else",
+            "Another member of staff must approve a code you made.",
+        )
+    if not row.needs_approval or row.approved_at is not None:
+        raise Conflict("recovery_not_waiting_for_approval", "This code needs no approval now.")
+    row.approved_by_user_id = actor.user_id
+    row.approved_at = now
+    db.flush()
+    audit.record_by(
+        db, actor, "account.recovery_code_approved", "user", row.user_id,
+        after={"code_id": str(row.id)},
+    )  # fmt: skip
+    request = _request_of(row, now)
+    assert request is not None
+    return request
+
+
+def reject_recovery_code(db: DbSession, actor: Actor, code_id: uuid.UUID) -> None:
+    """Staff stop a code before it is used: not approved, or withdrawn by
+    whoever made it. The person is told in the app."""
+    now = _now()
+    row = _waiting_code(db, code_id, now)
+    _refuse_conflict_for(db, actor, row, "account.recovery_reject")
+    row.revoked_at = now
+    row.revoked_reason = RevokedReason.REJECTED.value
+    db.flush()
+    audit.record_by(
+        db, actor, "account.recovery_code_rejected", "user", row.user_id,
+        after={"code_id": str(row.id)},
+    )  # fmt: skip
+    notifications.notify(db, row.user_id, "auth.recovery_cancelled")
 
 
 def _recovery_refused() -> AppError:
     return AppError(
         "recovery_code_invalid",
-        "That email address and code do not match, or the code has expired. Ask MarkX staff "
-        "for a new code.",
+        "That email address and code do not match, the code does not work yet, or it has "
+        "expired. Ask MarkX staff when it works.",
         status_code=400,
     )
 
@@ -698,47 +1144,37 @@ def recover_with_code(
     ip: str | None,
     user_agent: str | None,
     previous_session_token: str | None,
+    browser_token: str | None = None,
 ) -> tuple[User, str]:
     """The person's email address, the code staff gave them and a new
     password: the password is replaced, every session of the account ends,
-    and this browser is signed in. One answer for every wrong case."""
-    _count_attempt(db, ip)
-    email = parse_email(raw_email)
-    # The new password is checked first, so a weak one never uses up the code.
-    password_hash = _new_password_hash(db, new_password, email)
+    and this browser is signed in. One answer for every wrong case.
+
+    A valid, unused code always works, whatever the lock (D-119, review D1):
+    it is checked before any limit, and wrong tries never end it. Only a
+    wrong try is counted and may be refused for its place."""
+    email = _parse_counted(db, raw_email, ip)
+    # The new password's rules are checked first, so a weak one never uses
+    # up the code. It is hashed only once the code is right.
+    minimum = _check_new_password(db, new_password, email)
     now = _now()
-    _refuse_while_paused(db, email, ip, now)
     digits = _CODE_SEPARATORS.sub("", code)
     user = db.scalar(select(User).where(User.email == email))
-    row = None
-    if user is not None:
-        row = db.scalar(
-            select(AccountRecoveryCode)
-            .where(
-                AccountRecoveryCode.user_id == user.id,
-                AccountRecoveryCode.used_at.is_(None),
-                AccountRecoveryCode.revoked_at.is_(None),
-            )
-            .with_for_update()
-        )
-    usable = row is not None and row.expires_at > now and row.attempts < RECOVERY_CODE_MAX_ATTEMPTS
+    row = recovery_codes.open_code(db, user.id, lock=True) if user is not None else None
     if (
         user is None
         or row is None
-        or not usable
+        or not _usable(row, now)
         or not constant_time_equal(bytes(row.code_hash), _code_hash(row.id, digits))
     ):
-        if row is not None and usable:
-            row.attempts += 1
-            if row.attempts >= RECOVERY_CODE_MAX_ATTEMPTS:
-                row.revoked_at = now
-            # The wrong try must be remembered even though this request fails.
-            db.commit()
-        _count_failure(db, email, ip, now)
+        known = _known(db, user, browser_token, now)
+        _count_attempt(db, ip, known)
+        _refuse_while_paused(db, email, ip, known, now)
+        _count_failure(db, email, ip, known, now)
         raise _recovery_refused()
-    assert user is not None
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
+    password_hash = hash_password(new_password, min_length=minimum)
     row.used_at = now
     user.password_hash = password_hash
     user.password_changed_at = now
@@ -756,6 +1192,7 @@ def recover_with_code(
         user.id, after={"method": "staff_code", "code_id": str(row.id)},
     )  # fmt: skip
     notifications.notify(db, user.id, "auth.password_changed")
+    remember_browser(db, user, browser_token, now)
     return user, token
 
 

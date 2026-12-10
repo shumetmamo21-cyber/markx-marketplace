@@ -13,7 +13,8 @@ export function signInProblem(
     if (seconds !== null) return fill(t.resendTooSoon, { seconds });
     return t.rateLimited;
   }
-  if (code === "rate_limited") return t.rateLimited;
+  // Many wrong codes for one number slow new browsers down (D-119, review D1).
+  if (code === "rate_limited" || code === "otp_slowed") return t.rateLimited;
   if (code === "bot_check_failed") return t.botCheckFailed;
   return t.failed;
 }

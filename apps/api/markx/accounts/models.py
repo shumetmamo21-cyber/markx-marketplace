@@ -172,14 +172,23 @@ class OtpChallenge(UUIDPrimaryKey, CreatedAt, Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ip: Mapped[str | None] = mapped_column(INET)
+    # The browser that asked for the code (a keyed hash of its
+    # `markx_browser` cookie, D-119): the code works only there, so nobody
+    # else's wrong guesses can use it up. Empty for codes from before.
+    browser_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class OtpLock(Base):
-    """A phone number locked after five wrong codes (blueprint D.2)."""
+    """Wrong SMS codes for one number from one place: a network address, a
+    network or a known browser (`scope`, D-119). Since D-119 no lock ever
+    covers the whole number for everyone: strangers' wrong codes stop only
+    the address and network they came from (the lesson of M3). A lock for
+    the whole number (`scope` "number") is only ever written by hand."""
 
     __tablename__ = "otp_locks"
 
     phone: Mapped[str] = mapped_column(Text, primary_key=True)
+    scope: Mapped[str] = mapped_column(Text, primary_key=True, server_default="number")
     locked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
@@ -339,6 +348,8 @@ class TelegramLinkFailure(StrEnum):
     ALREADY_CONNECTED = "already_connected"  # this account linked another meanwhile
     ACCOUNT_INACTIVE = "account_inactive"  # blocked or deleted since
     SESSION_ENDED = "session_ended"  # the sign-in that asked for it has ended
+    # Recovered with a staff code a few days ago (D-119, P-119-20).
+    RECENTLY_RECOVERED = "recently_recovered"
 
 
 class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
@@ -355,7 +366,8 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
         in_check("status", TelegramLinkStatus),
         CheckConstraint(
             "failure_reason is null or failure_reason in "
-            "('telegram_in_use', 'already_connected', 'account_inactive', 'session_ended')",
+            "('telegram_in_use', 'already_connected', 'account_inactive', 'session_ended', "
+            "'recently_recovered')",
             name="failure_reason_allowed",
         ),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
@@ -420,6 +432,9 @@ class TelegramSignInFailure(StrEnum):
     # number already belongs to a second MarkX account (one number, one account).
     PHONE_IN_USE = "phone_in_use"
     ACCOUNT_INACTIVE = "account_inactive"  # the account is blocked or deleted
+    # The account was recovered with a staff code a few days ago and takes
+    # no new Telegram account yet (D-119, P-119-20).
+    RECENTLY_RECOVERED = "recently_recovered"
 
 
 class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
@@ -504,13 +519,31 @@ class TelegramInitDataUse(Base):
     )
 
 
+# Why a staff recovery code stopped working before it was used (D-119;
+# `recovery_codes.RevokedReason` names them).
+RECOVERY_CODE_REVOKED_REASONS = (
+    "replaced",
+    "password_changed",
+    "owner_signed_in",
+    "owner_cancelled",
+    "rejected",
+    "rules_changed",
+)
+
+
 class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):
     """A one-time code MarkX staff give a person who forgot their password
-    and has no Telegram connected (D-119). With it, their email address and
-    a new password, the person signs in again: staff never see or choose the
-    password. Only a keyed hash of the code is stored; it lasts
-    `auth.recovery_code_minutes`, is used at most once, allows five wrong
-    tries, and a newer code replaces it (one open code per account).
+    and has no Telegram (D-119). With it, their email address and a new
+    password, the person signs in again: staff never see or choose the
+    password. Only a keyed hash of the code is stored.
+
+    Since the review of pull request #27 (D2, rule 2a of D-101): staff make
+    one only after checking details from the account's own orders; it works
+    from `usable_from` (the waiting period, PROVISIONAL), only once a second
+    member of staff approved it when `needs_approval`, until `expires_at`,
+    at most once. The owner signing in cancels it. Wrong tries never end it
+    (D1): a valid code always works. A newer code replaces it (one open code
+    per account). `attempts` is no longer counted.
     """
 
     __tablename__ = "account_recovery_codes"
@@ -519,6 +552,19 @@ class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint("octet_length(code_hash) = 32", name="code_hash_length"),
         CheckConstraint("attempts between 0 and 5", name="attempts_range"),
         CheckConstraint("used_at is null or revoked_at is null", name="used_or_revoked"),
+        CheckConstraint("expires_at > usable_from", name="expires_after_usable"),
+        CheckConstraint(
+            "(approved_by_user_id is null) = (approved_at is null)", name="approved_together"
+        ),
+        CheckConstraint(
+            "approved_by_user_id is null or approved_by_user_id <> issued_by_user_id",
+            name="approved_by_someone_else",
+        ),
+        CheckConstraint("approved_at is null or needs_approval", name="approved_only_when_needed"),
+        CheckConstraint(
+            "(revoked_at is null) = (revoked_reason is null)", name="revoked_with_a_reason"
+        ),
+        in_check("revoked_reason", RECOVERY_CODE_REVOKED_REASONS),
         Index("ix_account_recovery_codes_user_id", "user_id"),
         Index(
             "uq_account_recovery_codes_one_open_per_user",
@@ -540,3 +586,41 @@ class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The waiting period (D-119, P-119-19): the code works from here.
+    usable_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # A second member of staff must approve it (P-119-21).
+    needs_approval: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it stopped working before it was used.
+    revoked_reason: Mapped[str | None] = mapped_column(Text)
+    # The order whose details staff checked (D-119).
+    checked_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT")
+    )
+
+
+class KnownBrowser(UUIDPrimaryKey, CreatedAt, Base):
+    """A browser that has signed in to an account successfully (D-119, the
+    fix of the review's D1). Other people's wrong attempts never lock it out
+    of that account: it is counted on its own. Only a keyed hash of its
+    `markx_browser` cookie is stored, never the cookie. One browser may be
+    known to several accounts (a family computer). Kept
+    `auth.known_browser_days` after its last sign-in (`retention.prune`)."""
+
+    __tablename__ = "known_browsers"
+    __table_args__ = (
+        CheckConstraint("octet_length(browser_hash) = 32", name="browser_hash_length"),
+        UniqueConstraint("user_id", "browser_hash"),
+        Index("ix_known_browsers_last_signed_in_at", "last_signed_in_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    browser_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    last_signed_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

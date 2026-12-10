@@ -28,6 +28,10 @@ LIVE. They are settings, so changing them needs no code.
 * `telegram_init_data_uses`: keyed hashes of Mini App start-up data already
   accepted (D-101, M4), kept `TELEGRAM_INIT_DATA_KEPT` (2 days): data older
   than an hour is refused for its age anyway (`TELEGRAM_AUTH_MAX_AGE`).
+* `known_browsers`: browsers that signed in to an account (D-119, the fix of
+  the outside review's D1), kept `auth.known_browser_days` (365, PROVISIONAL
+  P-119-15) after their last sign-in there. A row holds a keyed hash of the
+  browser's cookie, never the cookie.
 
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.
@@ -41,6 +45,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, delete
 from sqlalchemy.orm import Session
 
+from markx.accounts import browsers
 from markx.accounts.models import (
     TelegramInitDataUse,
     TelegramLinkToken,
@@ -99,7 +104,8 @@ def prune(db: Session, now: datetime) -> int:
             )
         )
     )
-    if searches or counters or updates or links or sign_ins or init_data:
+    known = browsers.forget_old(db, now)
+    if searches or counters or updates or links or sign_ins or init_data or known:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -108,6 +114,7 @@ def prune(db: Session, now: datetime) -> int:
                 "rate_limit_counters_before": counter_cutoff.isoformat(),
                 "telegram_updates": updates, "telegram_link_tokens": links,
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
+                "known_browsers": known,
             },
         )  # fmt: skip
-    return searches + counters + updates + links + sign_ins + init_data
+    return searches + counters + updates + links + sign_ins + init_data + known

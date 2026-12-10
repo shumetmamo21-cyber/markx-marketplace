@@ -1,13 +1,14 @@
 # Development status
 
-**Last updated:** 9 December 2026, by the session carrying out **part 2 of
-the founder's two-part request of 9 December 2026** (D-119: email and
-password sign-in for everyone, Telegram second, staff sign-in unchanged),
-on branch `claude/loving-euler-8vhbkr-part2`, from `main` at `f28a9c8` (the
-merge of pull request #26, D-118, part 1) with the complete history. This
-change's pull request is **left open, not merged**, for an independent
-review, as the founder asked; its number and runs are in the session's
-report. **Main's
+**Last updated:** 10 December 2026, by the session that **fixed the two
+defects the outside review of pull request #27 found** (D-119 section 11),
+on that pull request's own branch, `claude/loving-euler-8vhbkr-part2`, from
+its commit `ece22dc`. Before it: 9 December 2026, by the session carrying
+out **part 2 of the founder's two-part request of 9 December 2026** (D-119:
+email and password sign-in for everyone, Telegram second, staff sign-in
+unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
+request #26, D-118, part 1) with the complete history. The pull request's
+runs and its merge are in the session's report. **Main's
 recent merge commits:** `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
@@ -26,6 +27,42 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The outside review's two defects fixed (10 December 2026, D-119 section 11)
+
+**Pull request #27, on its own branch, from `ece22dc`.** The outside review
+(`docs/reports/2026-12-09-pr27-independent-review.md`, branch
+`claude/stoic-faraday-sncwr1`) found two DEFECTS and passed the rest. The
+founder set the rules; this applies them. **One more migration, `0032`,
+forward-only; nothing deleted. Nothing deployed; no server, account or paid
+resource; MarkX moves no customer's money and sends no email.** Details,
+the PROVISIONAL values P-119-13 to P-119-22 (and P-119-4 and P-119-8,
+changed), what remains and F-36: `docs/DECISIONS.md`, D-119 section 11.
+
+| The founder's rule | What was built | Proof |
+| --- | --- | --- |
+| D1: wrong attempts lock out only the address and network they came from, for that account | 5 wrong passwords from one network address, or 10 from one network (P-119-13), pause that place for that email address for 15 minutes; nothing else | `test_wrong_passwords_pause_the_address_and_network_they_come_from_for_that_account` |
+| D1: a browser that signed in before is never locked out by others | The `markx_browser` cookie (HttpOnly, sent only to the sign-in routes, a keyed hash stored, a year, P-119-15) marks a known browser; it is counted only on its own | `test_a_browser_that_signed_in_before_...`, `test_a_known_browser_is_still_paused_by_its_own_...`, `test_the_browser_cookie_is_private_...`; demonstration 1 turned around |
+| D1: many wrong attempts from many places slow down new browsers, never lock the owner out | 20 wrong passwords an hour from everywhere (P-119-4, changed) allow a new browser one try a minute per network (P-119-14) | `test_many_wrong_passwords_slow_new_browsers_and_never_the_owners_own` |
+| D1: a valid, unused recovery code always works | Checked before every limit; wrong tries never end it; 16 digits (P-119-18) | `test_a_valid_recovery_code_works_whatever_the_lock`; demonstration 2 turned around |
+| D1: the same for SMS codes | A code works only in the browser that asked; wrong codes lock only their browser, address or network (P-119-16); many slow new browsers (P-119-17); a known browser keeps its own allowance | Six SMS tests in `test_d119_review_fixes.py`; every SMS test from before passes unchanged |
+| D2: a phone number is never proof | No number in the staff tool or its guidance | `test_review_3_...`, `test_the_tool_never_shows_a_phone_number_and_never_the_answers` |
+| D2: an account with Telegram recovers through Telegram | No code when Telegram is or was connected | `test_review_3_...` (disconnected too) |
+| D2: otherwise, only after checking the account's own history; none without orders | Staff enter an order's code, one item and the day; the tool shows no answer; wrong checks logged and counted; no orders, no code | `test_staff_make_a_code_only_after_checking_...`, `test_an_account_without_orders_...` |
+| D2: a 48-hour wait with a warning; the owner signing in cancels | `usable_from` (P-119-19); a warning on every shop and dashboard page; "Cancel this code"; any sign-in cancels | `test_a_staff_code_works_only_after_48_hours_...`, `test_the_owner_signing_in_cancels_the_request` (password, SMS, Telegram), `test_the_owner_can_cancel_the_request` |
+| D2: a new password; no other Telegram for 7 days | The code works only with a new password; Telegram link, Mini App and the claim by number wait 7 days (P-119-20) | `test_a_staff_code_never_signs_in_without_a_new_password`, `test_review_4_...`, `test_after_a_staff_code_telegram_waits_seven_days_...` |
+| D2: every step logged with the member of staff; a second one approves when there is one | Look-up, wrong check, code, approval, rejection logged by name; approval by another member of staff who could act (P-119-21) | `test_every_step_is_logged_...`, `test_a_second_member_of_staff_must_approve_...`, `test_a_code_staff_reject_never_works`, `test_with_no_other_member_of_staff_...`, `test_staff_in_the_accounts_own_shop_cannot_approve_its_code` |
+| Search for any other way staff help could reach the wrong person | None open: moving a number to another Telegram account has no tool (F-24 now requires these rules); adding staff by number gives no access by itself; handover codes go to the account. Found outside staff help: a shop owner adds team members by number (F-36, OPEN) | D-119 section 11 |
+| Every new message in English and Amharic | 42 new texts on the website (11 error messages, 1 notice, 7 account texts, 22 staff texts, 1 Telegram refusal) and 9 changed (5 staff texts, a notice, the code hint, and on “Forgot password?” the way through support and the wrong-code answer, which now say what support asks and that the code works only after a wait), each in both languages; 2 staff texts about the phone number removed; every new setting's description in both | `messages.test.ts` (same keys and placeholders), `notifications.test.ts`, `telegram-sign-in.test.ts` |
+
+Four existing API tests and one line of a web test changed, because the
+founder's rules changed what they asserted (D-119 section 11 lists them and
+why); none removed, no check weakened. Results: "Tests executed" below.
+
+**On the server, after the merge** (the founder's or the architect's step,
+not done here): migrations `0031` and `0032` run with the others. People
+signed in before keep their sessions; each browser becomes known at its
+next successful sign-in.
 
 ## Email and password for everyone, Telegram second; staff sign-in unchanged (9 December 2026, D-119)
 
@@ -2464,6 +2501,63 @@ Be careful with these. They were written and never exercised.
 
 ## Tests executed
 
+**The outside review's two defects fixed** (D-119 section 11), on 10
+December 2026, pull request #27's branch `claude/loving-euler-8vhbkr-part2`
+from its commit `ece22dc` (complete history). PostgreSQL 17.12 and MinIO in
+containers, with `MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`,
+the least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI, so
+nothing is skipped; a second PostgreSQL for the runs made beside the whole
+suite and for the old code. The images were built with the session proxy's
+certificate (`MARKX_BUILD_CA`). The journeys were not run on this machine:
+CI's Browser journeys run every journey on the pull request. **Nothing
+reached Telegram, Google, an email service or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider -rs (this branch)    ->  2545 passed, 0 skipped in 29 min 39 s (CI on
+                                                              ece22dc: 2506 passed, 3 skipped, the three that
+                                                              need root, which ran here)
+  tests/api/test_d119_email_sign_in.py again (its wording changed during the whole run)
+                                                          ->  36 passed in 23 s
+  tests/api/test_d119_review_fixes.py (36 tests, new)      ->  36 passed in 55 s
+  the tests nearest the change (accounts, staff, Telegram, SMS, CSRF, retention, the shop team, unit)
+                                                          ->  863 passed in 3 min 27 s
+the new API tests on the old code (ece22dc, with the new test files; the one
+  import that does not exist there, KnownBrowser, replaced by a stand-in)
+                                                          ->  36 failed, 0 passed: the owner refused (429 for 200),
+                                                              no known-browser cookie, wrong codes lock the number
+                                                              (otp_invalid for otp_locked), the new settings do not
+                                                              exist, the staff tool shows "+2519••••7788", makes a
+                                                              code with no check, no wait and no approval (no
+                                                              "refusal", "recovery_pending" or "needs_approval"), a
+                                                              wrong check is accepted (201 for 409), the new routes
+                                                              answer 404, the database has no approval columns
+the review's six demonstrations, unchanged (its appendix), on the old code ece22dc
+                                                          ->  6 passed (each problem present; the timing: 91.3 ms
+                                                              for a wrong password, 89.9 ms for an unknown address,
+                                                              1.5%), as the review found
+the same six, unchanged, on this branch                   ->  5 failed, 1 passed (below: each failure is where the
+                                                              problem used to happen)
+the timing demonstration with one line added, lifting the new pause per
+  network (P-119-13) as it lifts the others              ->  passed: 116.2 ms for a wrong password, 118.8 ms for an
+                                                              unknown address, 2.3% (the review's limit 15%; this
+                                                              machine was building the production images meanwhile)
+ruff check / ruff format --check / mypy markx             ->  passed / 324 files already formatted / no issues in
+                                                              180 files
+alembic upgrade head / alembic check (a fresh database)   ->  0001 to 0032 applied / no new upgrade operations; 83
+                                                              tables (84 with alembic_version)
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+the changed web tests on the old code (ece22dc): email-sign-in, sign-in-problem, notifications,
+  telegram-sign-in                                        ->  4 failed, 32 passed: a code cut at 8 digits, no words
+                                                              for otp_slowed, auth.recovery_cancelled or the
+                                                              refusal recently_recovered (the 32 are unchanged)
+apps/web: npm run gen:api / lint / typecheck / vitest / build
+                                                          ->  no change to schema.d.ts / passed / passed / 321
+                                                              passed in 35 files (ece22dc: 320) / built
+production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, MARKX_BUILD_CA set)
+                                                          ->  169 passed, 0 failed in 12 min 34 s (this change touches
+                                                              no file in infra/; texts changed during the run)
+```
+
 **Email and password for everyone, Telegram second; staff sign-in
 unchanged** (D-119, part 2 of the founder's request of 9 December 2026), on
 9 December 2026, branch `claude/loving-euler-8vhbkr-part2` from `main` at
@@ -4574,8 +4668,10 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0028` | `20261203_1800_commission_and_monthly_bills.py` | MarkX's fee, billed monthly (D-116): the founder's rule (3%, capped at ETB 1,500 per shop's part, P-116-1), one `commission_rules` row added only if no marketplace-wide rule for direct orders exists; `commission_rules` append-only (a trigger); `fee_charges` gains who took a fee back and why; `sellers.bill_paused_at`; the tables `seller_bills` and `seller_bill_lines` (lines append-only, a bill's amounts never change once made). No data changed or deleted (added to this table on 9 December 2026) |
 | `0029` | `20261209_1200_founding_free_months.py` | Founding shops' free months (D-117, the founder's decision F-34): `commission_rules` may hold the scope `founding` (with a shop, 0%, no cap and an end, by the CHECK `ck_commission_rules_founding_is_free_for_a_time`; one per shop, the unique index `uq_commission_rules_one_founding_per_seller`); `fee_charges.free_rule_id` (the founding rule that made a sale free; a foreign key, and the CHECK `ck_fee_charges_free_costs_nothing`). Then every shop approved on or before 31 March 2027 is marked a founding shop (`sellers.is_founding`), and one still inside its free months, counted from its approval day, gets its founding rule from the migration on. A new empty column; no order, fee, bill or ledger entry changed; nothing deleted |
 | `0030` | `20261209_1500_open_seller_applications.py` | Anyone signed in may apply to sell (D-118, the founder's decision): if the server stored `sellers.invite_only = true`, it becomes `false`, with an audit entry (`setting.change`, by the system); a stored `false` or no stored value is left alone. Data only: no table or column; nothing deleted |
+| `0031` | `20261209_1800_email_sign_in.py` | Email and password for everyone (D-119): `users.phone` may be empty (every account keeps a phone number or an email address, `ck_users_phone_or_email`); `users.email` unique and stored in lower case; `users.email_confirmed_at` (empty for every address: MarkX cannot send email yet); `users.password_hash` and `password_changed_at` (Argon2id, as staff passwords; an email always comes with a password); `sessions.sign_in_method`; the table `account_recovery_codes` (keyed hashes only); `orders.buyer_network_hash` (an account with no confirmed number is held to a guest's limits). No existing row changed, nothing deleted (added to this table on 10 December 2026) |
+| `0032` | `20261210_0900_sign_in_lockout_and_staff_recovery_fixes.py` | The fixes of the outside review of pull request #27 (D-119 section 11): the table `known_browsers` (a keyed hash of a browser that signed in to an account, so other people's wrong tries never lock it out); `otp_challenges.browser_hash` (an SMS code works only in the browser that asked) and `otp_locks.scope` (wrong codes lock only the address, network or browser they came from; old rows keep the scope `number` and run out within 15 minutes); `account_recovery_codes` gains `usable_from` (the 48-hour wait), `needs_approval`, who approved and when, the order staff checked and `revoked_reason`; every code still open is revoked (`rules_changed`), since none was made under the new rules; a new refusal reason, `recently_recovered`, for Telegram links and sign-ins. Forward-only; no row deleted |
 
-The schema has 81 tables (82 with `alembic_version`; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 83 tables (84 with `alembic_version`, counted on a fresh database at `0032` on 10 December 2026; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

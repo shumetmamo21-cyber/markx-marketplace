@@ -75,7 +75,7 @@ from sqlalchemy import Text, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import telegram_link
+from markx.accounts import recovery_codes, telegram_link
 from markx.accounts.models import (
     LANGUAGES,
     Session,
@@ -548,6 +548,13 @@ def _settle_account(
             return TelegramSignInFailure.PHONE_ON_OTHER_TELEGRAM
         if user.status != UserStatus.ACTIVE:
             return TelegramSignInFailure.ACCOUNT_INACTIVE
+        if (
+            user.bound_telegram_id is None
+            and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
+        ):
+            # Recovered with a staff code a few days ago: no new Telegram
+            # account takes the account yet (D-119, P-119-20).
+            return TelegramSignInFailure.RECENTLY_RECOVERED
         try:
             with db.begin_nested():
                 user.telegram_id = telegram_id

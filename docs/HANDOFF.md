@@ -49,7 +49,9 @@ founder's decision F-34, founding shops' free months (D-117), and Part
 A.000000000000000000000000000000000 the same day by the session that carried out part 1
 of the founder's request of that day, the header, the side menu and
 "Become a seller" (D-118), and Part A.0000000000000000000000000000000000 the same day by the same
-session, part 2, email and password sign-in for everyone (D-119).
+session, part 2, email and password sign-in for everyone (D-119), and Part
+A.00000000000000000000000000000000000 on 10 December 2026 by the session that fixed the two
+defects the outside review of pull request #27 found (D-119 section 11).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -58,6 +60,73 @@ session, part 2, email and password sign-in for everyone (D-119).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.00000000000000000000000000000000000 — The outside review's two defects fixed (10 December 2026, D-119 section 11)
+
+Pull request #27's own branch, `claude/loving-euler-8vhbkr-part2`, from its
+commit `ece22dc` (nobody had pushed to it since). The outside review
+(`docs/reports/2026-12-09-pr27-independent-review.md`, on branch
+`claude/stoic-faraday-sncwr1`) found two DEFECTS and passed the rest; the
+founder set the rules below and chose to merge without a second outside
+review once the fixes are proved. **One more migration, `0032`,
+forward-only; nothing deleted. Nothing deployed: no server, account or paid
+resource; MarkX moves no customer's money and sends no email.** Details:
+`docs/DECISIONS.md`, D-119 section 11, and F-36.
+
+**For the founder, in plain words:**
+
+1. **Strangers can no longer lock anyone out.** Wrong passwords stop only
+   the place they come from (5 from one network address, 10 from one
+   network, then 15 minutes there), for that account only. A browser that
+   has signed in to the account before is remembered (a private cookie;
+   MarkX keeps only a scrambled copy) and is never stopped by other
+   people's wrong passwords. When many wrong passwords arrive from
+   everywhere, browsers new to the account get one try a minute per
+   network; the owner's own browser is never slowed. A genuine recovery
+   code always works. The older SMS-code sign-in follows the same rules, so
+   it is safe if SMS is ever switched back on.
+2. **Staff recovery can no longer hand an account to a recycled number.**
+   The staff screen shows no phone number and no longer suggests asking for
+   one. An account that has, or ever had, Telegram connected gets no staff
+   code: the person recovers through Telegram. Otherwise staff ask for the
+   code of one of the person's orders, one item in it and the day it was
+   placed, and type what the person says; the screen never shows the
+   answers. An account with no orders cannot be recovered by staff. The
+   code works only 48 hours later; meanwhile the account shows a warning
+   on every page, and if the owner signs in, or presses "Cancel this code",
+   it is cancelled. Whoever uses it must choose a new password and cannot
+   connect a Telegram account for 7 days. Every step is logged with the
+   staff member's name, and when MarkX has another member of staff who
+   could help, that person must approve the code first.
+3. **Searched for other ways:** no other staff tool can reach the wrong
+   person. One shop-owner action can: adding a team member by phone number
+   (your question F-36).
+
+**What needs you:** the values P-119-13 to P-119-22 and the changed P-119-4
+and P-119-8 (`docs/DECISIONS.md`, D-119 section 11), F-36, and, as before,
+P-119-1 to P-119-12, F-35 and the support contact (P-118-1). **UNKNOWN:** a
+native speaker's review of the new Amharic.
+
+**For the next engineer:** read D-119 section 11. The known browser:
+`markx/accounts/browsers.py` (the cookie and its keyed hash) and
+`signed_in.py` (what every successful sign-in does: remember the browser,
+cancel a waiting staff code). Password limits: `passwords.py`
+(`_failure_buckets`, `_slow_down`, `_count_attempt`); SMS limits:
+`service.py` (`_otp_scopes`, `_count_otp_failure`, `_otp_slow_down`).
+Staff recovery: `passwords.py` (`issue_recovery_code`, `_matching_order`,
+`approve_recovery_code`, `reject_recovery_code`, `recover_with_code`) and
+`recovery_codes.py` (open, pending, cancel, the 7-day Telegram wait); the
+Telegram waits are in `telegram_link.py` and `telegram_sign_in.py`. Routes
+added: `POST /me/recovery/cancel`, `GET /admin/accounts/recovery-codes`,
+`POST /admin/accounts/recovery-codes/{code_id}/approve` and `/reject`; the
+code route now takes the check in its body. The web: `admin/AccountRecovery`,
+`RecoveryWarning` (in the shop's and the seller dashboard's layouts) and
+`CancelRecovery` on the account page. Tests: `tests/api/test_d119_review_fixes.py`.
+
+**Checks:** "Tests executed" in `docs/DEVELOPMENT_STATUS.md`; the pull
+request's runs and the merge are in the session's report.
 
 ---
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from markx.accounts import passwords, service, telegram_link
+from markx.accounts import browsers, passwords, recovery_codes, service, telegram_link
 from markx.accounts import telegram_sign_in as web_sign_in
 from markx.accounts.deps import (
     CSRF_COOKIE,
@@ -34,6 +34,7 @@ from markx.accounts.schemas import (
     OtpRequestOut,
     OtpVerifyIn,
     ProfileIn,
+    RecoveryPendingOut,
     SellerMembershipOut,
     SessionOut,
     SignInMethodsOut,
@@ -46,6 +47,8 @@ from markx.accounts.schemas import (
     TelegramWebSignInOut,
     TelegramWebSignInStateOut,
 )
+from markx.accounts.signed_in import after_sign_in
+from markx.audit.service import Actor
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.errors import AppError
@@ -101,6 +104,29 @@ def _clear_session_cookies(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE, path="/")
 
 
+def _browser_token(request: Request) -> str | None:
+    """This browser's `markx_browser` token, if it has a valid one (D-119)."""
+    return browsers.presented(request.cookies.get(browsers.COOKIE))
+
+
+def _browser_token_or_new(request: Request) -> str:
+    return _browser_token(request) or browsers.new_token()
+
+
+def _set_browser_cookie(response: Response, db: Db, token: str) -> None:
+    """Set only by an answer that succeeds: a refused try never gets one.
+    HttpOnly, and sent only to the sign-in routes (`browsers`)."""
+    response.set_cookie(
+        browsers.COOKIE,
+        token,
+        max_age=browsers.kept_days(db) * 24 * 3600,
+        path=browsers.COOKIE_PATH,
+        secure=get_config().cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+
 def _me(
     db: Db,
     user: User,
@@ -112,6 +138,8 @@ def _me(
 ) -> MeOut:
     """The signed-in person. `method` and `signed_in_at` describe the session
     (D-119); a session signed in by this very request leaves the time out."""
+    now = service._now()
+    pending = recovery_codes.pending(db, user.id, now)
     return MeOut(
         id=user.id,
         phone=user.phone,
@@ -133,6 +161,16 @@ def _me(
             SellerMembershipOut(**m) for m in seller_selectors.memberships_for_user(db, user.id)
         ],
         unread_notifications=notifications.unread_count(db, user.id),
+        recovery_pending=(
+            RecoveryPendingOut(
+                requested_at=pending.requested_at,
+                usable_from=pending.usable_from,
+                expires_at=pending.expires_at,
+            )
+            if pending is not None
+            else None
+        ),
+        telegram_connect_blocked_until=recovery_codes.telegram_blocked_until(db, user.id, now),
     )
 
 
@@ -147,14 +185,19 @@ def _previous_token(request: Request) -> str | None:
 
 
 @router.post("/auth/otp/request", response_model=OtpRequestOut, tags=["auth"])
-def request_otp(body: OtpRequestIn, request: Request, db: Db) -> OtpRequestOut:
+def request_otp(body: OtpRequestIn, request: Request, response: Response, db: Db) -> OtpRequestOut:
+    """Send a login code by SMS, while SMS is on. The code works only in this
+    browser (D-119), which keeps a `markx_browser` cookie for it."""
+    browser = _browser_token_or_new(request)
     phone = service.request_login_code(
         db,
         raw_phone=body.phone,
         ip=client_ip(request),
         bot_token=body.bot_token,
+        browser_token=browser,
         language=body.language,
     )
+    _set_browser_cookie(response, db, browser)
     return OtpRequestOut(
         phone_masked=mask_phone(phone), expires_in_seconds=int(service.OTP_TTL.total_seconds())
     )
@@ -172,6 +215,7 @@ def verify_otp(body: OtpVerifyIn, request: Request, response: Response, db: Db) 
         transport="header" if header_session else "cookie",
         language=body.language,
         previous_session_token=_previous_token(request),
+        browser_token=_browser_token(request),
     )
     if not header_session:
         _set_session_cookies(response, token, SessionKind.CUSTOMER)
@@ -254,11 +298,12 @@ def check_telegram_sign_in(
     the person and their phone number, this answer signs the browser in,
     exactly once (D-101)."""
     previous = _previous_token(request)
+    browser = _browser_token_or_new(request)
 
     def open_session(user: User) -> str:
         if previous:
             service.end_session_by_token(db, previous)
-        return service.start_session(
+        token = service.start_session(
             db,
             user,
             kind=SessionKind.CUSTOMER,
@@ -267,6 +312,11 @@ def check_telegram_sign_in(
             user_agent=request.headers.get("user-agent"),
             method=SignInMethod.TELEGRAM,
         )
+        after_sign_in(
+            db, user, browser_token=browser, now=service._now(),
+            actor=Actor(type="user", user_id=user.id, ip=client_ip(request)),
+        )  # fmt: skip
+        return token
 
     checked = web_sign_in.check(
         db,
@@ -283,6 +333,7 @@ def check_telegram_sign_in(
     assert checked.session_token is not None
     response.delete_cookie(TELEGRAM_SIGN_IN_COOKIE, path=_TELEGRAM_SIGN_IN_PATH)
     _set_session_cookies(response, checked.session_token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
     return TelegramWebSignInStateOut(
         state=checked.state.value,
         me=_me(
@@ -360,6 +411,7 @@ def register_with_email(
     in at once (D-119). The address is not confirmed: MarkX cannot send email
     yet. Refused while signed in: an account gets an email address on its
     account page instead, so one person never has two accounts by accident."""
+    browser = _browser_token_or_new(request)
     user, token = passwords.register(
         db,
         name=body.name,
@@ -370,8 +422,10 @@ def register_with_email(
         user_agent=request.headers.get("user-agent"),
         bot_token=body.bot_token,
         signed_in=principal is not None,
+        browser_token=browser,
     )
     _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
     return SessionOut(
         me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.PASSWORD),
         is_new_account=True,
@@ -383,7 +437,10 @@ def sign_in_with_email(
     body: EmailSignInIn, request: Request, response: Response, db: Db
 ) -> SessionOut:
     """Sign in with an email address and a password (D-119). An unknown
-    address and a wrong password get the same answer."""
+    address and a wrong password get the same answer. Wrong tries stop only
+    the place they come from; a browser that has signed in to the account
+    before is never stopped by other people's (D-119)."""
+    browser = _browser_token_or_new(request)
     user, token = passwords.sign_in(
         db,
         raw_email=body.email,
@@ -391,8 +448,10 @@ def sign_in_with_email(
         ip=client_ip(request),
         user_agent=request.headers.get("user-agent"),
         previous_session_token=_previous_token(request),
+        browser_token=browser,
     )
     _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
     return SessionOut(me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.PASSWORD))
 
 
@@ -402,7 +461,10 @@ def recover_with_code(
 ) -> SessionOut:
     """Forgot password, through MarkX staff (D-119): the one-time code staff
     gave the person, their email address and a new password. Every session
-    of the account ends; this browser is signed in."""
+    of the account ends; this browser is signed in. A valid code always
+    works, whatever the limits; it works only after its waiting period and,
+    when needed, a second member of staff's approval (D-119)."""
+    browser = _browser_token_or_new(request)
     user, token = passwords.recover_with_code(
         db,
         raw_email=body.email,
@@ -411,8 +473,10 @@ def recover_with_code(
         ip=client_ip(request),
         user_agent=request.headers.get("user-agent"),
         previous_session_token=_previous_token(request),
+        browser_token=browser,
     )
     _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
     return SessionOut(
         me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.RECOVERY_CODE)
     )
@@ -461,6 +525,17 @@ def change_password(
         db, principal.user, principal.session, current_password=body.current_password,
         new_password=body.new_password, actor=principal.actor(request),
     )  # fmt: skip
+    return _me(
+        db, principal.user, principal.session.kind, principal.token, principal.staff,
+        principal.session.sign_in_method, principal.session.created_at,
+    )  # fmt: skip
+
+
+@router.post("/me/recovery/cancel", response_model=MeOut, tags=["me"])
+def cancel_recovery(request: Request, principal: CurrentPrincipal, db: Db) -> MeOut:
+    """The owner stops a staff recovery request for their account (D-119):
+    its code never works. Nothing happens when there is none."""
+    recovery_codes.cancel_by_owner(db, principal.user.id, service._now(), principal.actor(request))
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
         principal.session.sign_in_method, principal.session.created_at,

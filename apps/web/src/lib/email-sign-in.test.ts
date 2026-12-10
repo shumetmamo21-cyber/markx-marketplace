@@ -101,7 +101,11 @@ describe("the password hint and the recovery code", () => {
   it("keep only the digits of a code read out on the phone", () => {
     expect(recoveryCodeDigits("1234 5678")).toBe("12345678");
     expect(recoveryCodeDigits(" 12-34-56-78 ")).toBe("12345678");
-    expect(recoveryCodeDigits("123456789")).toBe("12345678");
+    // Codes are 16 digits since the review's fixes (P-119-18); this line
+    // cut at 8 when they were 8 (D-119, "The fixes of the outside review").
+    expect(recoveryCodeDigits("123456789")).toBe("123456789");
+    expect(recoveryCodeDigits("1234 5678 9012 3456")).toBe("1234567890123456");
+    expect(recoveryCodeDigits("1234-5678-9012-3456-7")).toBe("1234567890123456");
   });
 });
 
