@@ -127,6 +127,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "founders_open_applications: run with seller applications open to anyone signed in, "
         "as MarkX ships (the founder's decision of 9 December 2026; D-118)",
     )
+    config.addinivalue_line(
+        "markers",
+        "founders_telegram_choice: run with MarkX asking before a Telegram sign-in makes a new "
+        "account, as MarkX ships (F-35, the founder's decision of 10 December 2026; D-120)",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -188,6 +193,29 @@ def _invitations_as_the_older_tests_were_written(
     with migrator_engine.begin() as connection:
         connection.execute(
             text("insert into settings (key, value) values ('sellers.invite_only', 'true')")
+        )
+
+
+@pytest.fixture(autouse=True)
+def _telegram_choice_as_the_older_tests_were_written(
+    request: pytest.FixtureRequest, _clean_slate: None, migrator_engine: Engine
+) -> None:
+    """F-35 (D-120): MarkX ships asking first when someone continues with
+    Telegram and no MarkX account has that Telegram account ("Create a new
+    account" or "Sign in with email and connect Telegram"), and makes nothing
+    until they choose. The tests written before D-120 sign new people in with
+    Telegram in one go, to test other rules. They keep running exactly as
+    they were written, with the question off, so each still checks what it
+    checked. Every test of the question runs as MarkX ships (the
+    `founders_telegram_choice` marker) or sets the switch itself."""
+    if request.node.get_closest_marker("founders_telegram_choice"):
+        return
+    with migrator_engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into settings (key, value) "
+                "values ('auth.telegram_ask_before_new_account', 'false')"
+            )
         )
 
 

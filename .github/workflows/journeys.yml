@@ -234,6 +234,21 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-sign-in.mjs "$RUNNER_TEMP/shots"
+      # D-120 (F-35): a new person is asked first, by the bot and on the page
+      # (English and Amharic), and nobody is signed in before they choose;
+      # "Create a new account" signs them in. A person with an email account
+      # chooses "Sign in with email and connect Telegram" and keeps one
+      # account, now with Telegram and its number. Telegram is played by the
+      # journey; nothing reaches Telegram.
+      - name: Asked before Telegram makes a new account (F-35; Telegram played by the journey)
+        env:
+          MARKX_SMS_PROVIDER: "off"
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/telegram-choice.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always()
         run: $COMPOSE up -d --wait api
