@@ -5,6 +5,7 @@
 `/admin/staff`                   staff accounts and roles (AD-06)    manage_staff_and_settings
 `/admin/dispatch-board`          parts waiting for a rider (AD-05)   intervene_in_orders
 `/admin/dashboard`               the business dashboard (AD-14)      find_orders
+`/admin/accounts`                account recovery codes (D-119)      handle_cases
 """
 
 from __future__ import annotations
@@ -15,8 +16,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 
+from markx.accounts import passwords
 from markx.accounts.deps import AnyStaff, Principal, require_staff
 from markx.accounts.permissions import StaffCapability, staff_can
+from markx.accounts.schemas import (
+    AccountLookupIn,
+    AccountLookupOut,
+    AwaitingApprovalOut,
+    RecoveryCheckIn,
+    RecoveryCodeOut,
+    RecoveryRequestOut,
+)
 from markx.admin import service
 from markx.admin.schemas import (
     AuditEntryOut,
@@ -32,6 +42,7 @@ from markx.admin.schemas import (
 )
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db
+from markx.core.schemas import Ok
 
 router = APIRouter(prefix="/admin", tags=["admin: operations"])
 
@@ -41,6 +52,8 @@ StaffManager = Annotated[
 ]
 OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INTERVENE_IN_ORDERS))]
 DashboardReader = Annotated[Principal, Depends(require_staff(StaffCapability.FIND_ORDERS))]
+# Account recovery is a support case (D-119): super admin, operations, support.
+CaseHandler = Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))]
 SettingKey = Annotated[str, Path(pattern=r"^[a-z_]+\.[a-z_]+$", max_length=80)]
 
 
@@ -163,3 +176,117 @@ def dashboard(
     return BusinessDashboardOut.model_validate(
         service.dashboard(db, now=datetime.now(UTC), days=days)
     )
+
+
+# -- account recovery (D-119) -------------------------------------------------------------
+
+
+def _request_out(request: passwords.RecoveryRequest | None) -> RecoveryRequestOut | None:
+    if request is None:
+        return None
+    return RecoveryRequestOut(
+        code_id=request.code_id,
+        requested_at=request.requested_at,
+        usable_from=request.usable_from,
+        expires_at=request.expires_at,
+        needs_approval=request.needs_approval,
+        approved=request.approved,
+    )
+
+
+@router.post("/accounts/lookup", response_model=AccountLookupOut)
+def look_up_account(
+    body: AccountLookupIn, staff: CaseHandler, request: Request, db: Db
+) -> AccountLookupOut:
+    """The account with an email address, for a person who forgot their
+    password and has no Telegram (D-119). Written to the audit log. The
+    address travels in the body, never in a web address. Never the phone
+    number (it proves nothing: numbers are recycled, D-101 rule 2a), and
+    never the details staff must ask the person for."""
+    found = passwords.find_account(db, staff.actor(request), raw_email=body.email)
+    return AccountLookupOut.model_validate(
+        {
+            "user_id": found.user_id,
+            "name": found.name,
+            "email": found.email,
+            "telegram_connected": found.telegram_connected,
+            "created_at": found.created_at,
+            "shops": found.shops,
+            "is_staff": found.is_staff,
+            "open_code_expires_at": found.open_code_expires_at,
+            "refusal": found.refusal,
+            "request": _request_out(found.request),
+            "wrong_checks": found.wrong_checks,
+        }
+    )
+
+
+@router.post("/accounts/{user_id}/recovery-code", response_model=RecoveryCodeOut, status_code=201)
+def make_recovery_code(
+    user_id: uuid.UUID,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    body: RecoveryCheckIn | None = None,
+) -> RecoveryCodeOut:
+    """A one-time recovery code for that account, shown once (D-119). Only
+    for an account without Telegram and with orders, after the person told
+    staff the code of one of their orders, an item in it and the day it was
+    placed (`body`). It works after the waiting period (P-119-19) and, when
+    another member of staff could help, once they approved it (P-119-21).
+    Logged; refused for your own account, for anyone in a shop you belong
+    to, and for staff accounts. Replaces any earlier code."""
+    check = (
+        passwords.RecoveryCheck(
+            order_code=body.order_code, item=body.item, ordered_on=body.ordered_on
+        )
+        if body is not None
+        else None
+    )
+    issued = passwords.issue_recovery_code(db, staff.actor(request), user_id=user_id, check=check)
+    return RecoveryCodeOut(
+        code=issued.code,
+        usable_from=issued.usable_from,
+        expires_at=issued.expires_at,
+        needs_approval=issued.needs_approval,
+    )
+
+
+@router.get("/accounts/recovery-codes", response_model=list[AwaitingApprovalOut])
+def recovery_codes_awaiting_approval(
+    staff: CaseHandler, request: Request, db: Db
+) -> list[AwaitingApprovalOut]:
+    """Recovery codes waiting for a second member of staff (P-119-21)."""
+    return [
+        AwaitingApprovalOut(
+            code_id=row.code_id,
+            user_id=row.user_id,
+            email=row.email,
+            issued_by=row.issued_by,
+            issued_by_you=row.issued_by_you,
+            requested_at=row.requested_at,
+            usable_from=row.usable_from,
+            expires_at=row.expires_at,
+            checked_order=row.checked_order,
+        )
+        for row in passwords.awaiting_approval(db, staff.actor(request))
+    ]
+
+
+@router.post("/accounts/recovery-codes/{code_id}/approve", response_model=RecoveryRequestOut)
+def approve_recovery_code(
+    code_id: uuid.UUID, staff: CaseHandler, request: Request, db: Db
+) -> RecoveryRequestOut:
+    """A second member of staff approves a recovery code (P-119-21): never
+    the one who made it; the not-your-own-shop rule applies. Logged."""
+    approved = _request_out(passwords.approve_recovery_code(db, staff.actor(request), code_id))
+    assert approved is not None
+    return approved
+
+
+@router.post("/accounts/recovery-codes/{code_id}/reject", response_model=Ok)
+def reject_recovery_code(code_id: uuid.UUID, staff: CaseHandler, request: Request, db: Db) -> Ok:
+    """Stop a recovery code before it is used: not approved, or withdrawn.
+    The person is told in the app. Logged."""
+    passwords.reject_recovery_code(db, staff.actor(request), code_id)
+    return Ok()

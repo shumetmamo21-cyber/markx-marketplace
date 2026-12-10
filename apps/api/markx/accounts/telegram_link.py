@@ -64,6 +64,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
+from markx.accounts import recovery_codes
 from markx.accounts.models import (
     Session,
     SessionKind,
@@ -271,6 +272,23 @@ def connection_status(db: DbSession, user: User, *, now: datetime | None = None)
     return Connection(available=available, messages_on=on, state=ConnectionState.NOT_CONNECTED)
 
 
+def _refuse_while_recently_recovered(db: DbSession, user: User, now: datetime) -> None:
+    """After a recovery with a staff code, the account connects no new
+    Telegram account for `auth.recovery_telegram_block_days` (D-119,
+    PROVISIONAL P-119-20): someone who got in through staff cannot make the
+    account theirs for good (D-101 rule 2a) before the owner can notice."""
+    if user.bound_telegram_id is not None:
+        return  # only its own Telegram account can connect (`_attach`)
+    until = recovery_codes.telegram_blocked_until(db, user.id, now)
+    if until is not None:
+        raise Conflict(
+            "telegram_connect_waiting",
+            "Your password was reset with a code from MarkX staff a few days ago. "
+            "You can connect Telegram after the date shown.",
+            details={"until": until.isoformat()},
+        )
+
+
 def start_link(db: DbSession, user: User, session: Session, actor: Actor) -> Connection:
     """A new one-time link for the signed-in person. Any earlier link that
     was not used yet stops working."""
@@ -289,6 +307,7 @@ def start_link(db: DbSession, user: User, session: Session, actor: Actor) -> Con
             "telegram_already_connected",
             "Your account is already connected to Telegram. Disconnect it first.",
         )
+    _refuse_while_recently_recovered(db, user, now)
     _revoke_pending(db, user.id, now)
     token = new_token()
     expires_at = now + timedelta(minutes=config.telegram_link_ttl_minutes)
@@ -348,6 +367,12 @@ def _attach(
         # after "Disconnect Telegram" (D-101, P-101-6). It is never moved to
         # a different one automatically; support decides (F-24).
         return TelegramLinkFailure.ALREADY_CONNECTED
+    if (
+        user.bound_telegram_id is None
+        and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
+    ):
+        # Recovered with a staff code a few days ago (D-119, P-119-20).
+        return TelegramLinkFailure.RECENTLY_RECOVERED
     owner = db.scalar(
         select(User.id).where(
             (User.telegram_id == telegram_id) | (User.bound_telegram_id == telegram_id),

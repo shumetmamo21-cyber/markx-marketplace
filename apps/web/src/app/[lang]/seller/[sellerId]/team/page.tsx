@@ -35,7 +35,8 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
             <p className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 <span className="block font-semibold">{member.name ?? member.phone}{member.user_id === me?.id ? ` · ${s.memberYou}` : ""}</span>
-                <span className="block text-sm text-slate">{member.phone}</span>
+                {/* An account made with an email address may have no number yet (D-119). */}
+                {member.phone ? <span className="block text-sm text-slate">{member.phone}</span> : null}
               </span>
               <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{codeLabel(t, "sellerRole", member.role)}</span>
             </p>

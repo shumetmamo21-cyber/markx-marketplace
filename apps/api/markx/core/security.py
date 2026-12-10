@@ -3,7 +3,8 @@
 * High-entropy tokens (sessions) are stored as a plain SHA-256 digest.
 * Low-entropy codes (login codes, handover codes) are stored as a keyed HMAC,
   so a database leak alone cannot be brute-forced back to the code.
-* Staff passwords use Argon2id (blueprint H.2).
+* Passwords use Argon2id (blueprint H.2): staff passwords, and since D-119
+  every account's email-and-password sign-in, with the same hasher.
 * Sensitive columns use Fernet with a key held outside the database.
 """
 
@@ -63,9 +64,11 @@ def derive_numeric_code(purpose: str, *parts: str, digits: int = 6) -> str:
     return f"{int.from_bytes(digest[:8], 'big') % 10**digits:0{digits}d}"
 
 
-def hash_password(password: str) -> str:
-    if len(password) < MIN_STAFF_PASSWORD_LENGTH:
-        raise ValueError(f"password must have at least {MIN_STAFF_PASSWORD_LENGTH} characters")
+def hash_password(password: str, *, min_length: int = MIN_STAFF_PASSWORD_LENGTH) -> str:
+    """Argon2id. Staff passwords keep their minimum; an account's own
+    password (D-119) passes the setting `auth.password_min_length`."""
+    if len(password) < min_length:
+        raise ValueError(f"password must have at least {min_length} characters")
     return _password_hasher.hash(password)
 
 

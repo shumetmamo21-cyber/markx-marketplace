@@ -27,7 +27,7 @@ export async function getSignInMethods(): Promise<SignInMethods> {
     // The API is unreachable: the error page and "try again" are for pages
     // that need data; a sign-in page still renders and says so.
   }
-  return { telegram: false, sms: false, staff_phone_password: false };
+  return { email: false, telegram: false, sms: false, staff_phone_password: false, password_min_length: 0 };
 }
 
 export type GuestCheckoutTerms = components["schemas"]["GuestCheckoutTermsOut"];

@@ -32,7 +32,7 @@ describe("Telegram sign-in (D-101)", () => {
   });
 
   it("has words in both languages for every refusal the API may give", () => {
-    for (const reason of ["phone_not_ethiopian", "phone_on_other_telegram", "phone_in_use", "account_inactive"] as const) {
+    for (const reason of ["phone_not_ethiopian", "phone_on_other_telegram", "phone_in_use", "account_inactive", "recently_recovered"] as const) {
       expect(en.auth.telegram[`refused_${reason}`]).toBeTruthy();
       expect(am.auth.telegram[`refused_${reason}`]).toMatch(/[ሀ-፿]/);
     }

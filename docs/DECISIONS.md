@@ -8171,6 +8171,664 @@ files, the generated schema; `e2e/side-menu.mjs` (new),
 new step). Documents: this entry, F-05's note, `docs/DEVELOPMENT_STATUS.md`,
 `docs/HANDOFF.md`.
 
+## D-119 Email and password for everyone, Telegram second; staff sign-in unchanged (the founder's request of 9 December 2026, part 2 of 2)
+
+**The founder's request of 9 December 2026, part 2** (part 1 is D-118,
+merged). **The founder's decision in it: email and password become the
+main way to sign in and to make an account, for buyers and sellers alike,
+until a real domain allows email messages and Google sign-in. It replaces
+"Telegram only" (decision SI-1, D-101); Telegram stays as the second way.
+Staff keep their current, stronger sign-in, unchanged.** It departs from
+blueprint D.2 ("Identify people by phone number ... with no email"; "Sign-in
+by SMS code or by Telegram"); the blueprint file itself is left as it was,
+as AGENTS.md requires, and this entry is the record. **Follows** D-101
+(Telegram sign-in), D-093 (connecting Telegram), D-089 (the sign-in
+limits), D-085 and D-111 (Turnstile), D-098 (the not-your-own-shop rule),
+D-099 (the per-buyer limits), D-108 (guest checkout and its limits per
+network address), D-115 (digital items) and D-118 (anyone signed in may
+apply to sell). **Proposed, NOT merged:** sign-in is security work, so an
+independent review comes first, as the founder asked. 9 December 2026,
+branch `claude/loving-euler-8vhbkr-part2`, from `main` at `f28a9c8` (the
+merge of pull request #26, D-118) with the complete history. **One
+migration, `0031`, forward-only: new columns, one new table, and
+`users.phone` may now be empty. No existing row is changed and nothing is
+deleted. MarkX moves no customer's money. Nothing deployed: no server was
+reached; no account or paid resource was made; MarkX sends no email.**
+Raises F-35 (OPEN; a recommendation given). **Fixed after the outside
+review, 10 December 2026 (section 11):** a stranger could lock a person out
+(D1), and staff recovery could hand an account to a recycled number (D2);
+migration `0032`; P-119-4 and P-119-8 changed, P-119-13 to P-119-22 added.
+
+### What the founder asked (9 December 2026)
+
+1. "One sign-in page and one registration page for everyone, simple and
+   clean: 'Continue with email' (green, the main button), 'Continue with
+   Telegram', and a link to create an account. A seller is the same
+   account, after an approved application."
+2. "Registration: name, email and password. Email addresses are unique and
+   compared without regard to capital letters. Passwords are stored the
+   way the project stores staff passwords, with a sensible minimum length
+   (PROVISIONAL)."
+3. "There is no domain yet, so MarkX cannot send email. Mark every email
+   'not yet confirmed', so it can be confirmed once email works. 'Forgot
+   password' works now through a connected Telegram account, or through
+   staff, with a staff tool that is logged and follows the
+   not-your-own-shop rule. Say clearly on screen how to recover an
+   account."
+4. "Someone who already signs in with Telegram can add an email and
+   password from their account page, and someone with an email account can
+   connect Telegram. One person never ends up with two accounts by
+   accident."
+5. "Safety: the same answer for an unknown email and a wrong password;
+   limits on attempts per account, per address and per network, like the
+   existing sign-in limits; and the existing session and request-forgery
+   protections. A real server must allow email sign-in while every other
+   safety check stays as it is."
+6. "Staff keep their current, stronger sign-in, unchanged."
+
+### 1. One sign-in page and one registration page
+
+- **`/sign-in`**, for a visitor, top to bottom: the email address and the
+  password, **"Continue with email"** (white on the founder's green, the
+  main button) and "Forgot password?"; then, where the server has Telegram,
+  "or", **"Continue with Telegram"** (outlined: the second way, the same
+  Telegram sign-in as D-101) and one line for people whose account was made
+  with an email address (section 4); then **"New to MarkX? Create an
+  account"**. Below them, as before: the SMS form (only while the server
+  has SMS on; it is off on a real server, D-101), "Order as a guest"
+  (D-108) and "Sell on MarkX" (D-118). The line at the top names Telegram
+  only where the server offers it.
+- **`/register`**: "Your name", "Email address" and "Password" (with the
+  shortest length allowed, which the page asks the API), the Turnstile
+  check when the server has a site key (its own action, `register`),
+  **"Create account"**; then "or" and "Continue with Telegram", and
+  "Already have an account? Sign in". Where the server has Telegram, a note
+  before the form tells people who already use MarkX with Telegram that
+  they have an account (section 4). The person is signed in at once and
+  lands on the account page. A note says the address stays "not yet
+  confirmed" and how to recover the account (Telegram where the server has
+  it, MarkX support otherwise).
+- **A seller is the same account:** "Become a seller" (D-118) opens the
+  application from it; once staff approve, the same account has "Your
+  shop". Nothing about shops changed.
+- **Signed in with email and no phone number**, the header, the side menu
+  and the account page name the person by the email address ("Signed in
+  as …"); with a phone number, by the number, as before.
+
+### 2. Registering, and the passwords
+
+- **A name** (1 to 100 characters, spaces tidied), **an email address**
+  (the usual name@example.com form in plain letters and digits; at most 254
+  characters, 64 before the `@`) and **a password** (from the minimum, 10,
+  PROVISIONAL P-119-1, a setting of 8 to 64, up to 256 characters). A
+  password with fewer than three different characters, one of a short list
+  of the commonest passwords, or the address itself (or its part before the
+  `@`) is refused as too easy.
+- **One account per address, whatever its capital letters:** the address
+  is stored in lower case, and the database refuses an address not in
+  lower case and a second account with the same one
+  (`ck_users_email_lower_case_format`, `uq_users_email`).
+- **Stored as staff passwords are:** Argon2id
+  (`markx.core.security.hash_password`), never the password itself; staff
+  passwords keep their own minimum of 12. An address always comes with a
+  password and a password with an address
+  (`ck_users_email_comes_with_a_password`). Every account still has a
+  phone number or an address (`ck_users_phone_or_email`); an account made
+  with email has no phone number until Telegram confirms one.
+- **Registering while signed in is refused** (`already_signed_in`), so
+  nobody makes a second account from inside the first.
+- **Limits:** the Turnstile check when the server has one (the same switch
+  as every other bot check, D-111), and 20 new accounts per network address
+  an hour (P-119-7). Registering says when an address "already has an
+  account" (P-119-9): the person must learn it, and the limits slow anyone
+  trying many addresses.
+- **Audit and notices:** `account.created` (method `email`, the address
+  masked: `a…@example.com`); every email sign-in, `auth.password_sign_in`;
+  a sign-in while another session of the account is open tells the person
+  (`auth.new_sign_in`), as for Telegram and SMS.
+
+### 3. "Not yet confirmed", and "Forgot password"
+
+- **Every address is "not yet confirmed"** (`users.email_confirmed_at`
+  empty, and nothing sets it yet): the account page shows the address with
+  a "Not yet confirmed" badge and says why ("MarkX cannot send email yet.
+  Your address will be confirmed once it can."). The column is there so
+  addresses can be confirmed once email works.
+- **`/forgot-password` says, in two numbered ways, how to recover** ("MarkX
+  cannot send email yet, so no reset link comes by email"):
+  1. **With Telegram:** "If your account is connected to Telegram,
+     continue with Telegram below. You are signed in at once; then, on
+     your account page under 'How you sign in', choose a new password. The
+     old one is not needed." For 30 minutes after a sign-in with the
+     account's own Telegram account (P-119-11), that session may choose a
+     new password without the old one; an older session needs the old
+     password, or a new Telegram sign-in. Where the server has no Telegram,
+     this way says so and points to the second one.
+  2. **With MarkX support:** "No Telegram on your account? Contact MarkX
+     support. A member of staff checks that the account is yours, then
+     gives you a one-time recovery code that works for a short time. Enter
+     it below with your email address and a new password." MarkX's support
+     contact (P-118-1, D-118) is shown when the founder has filled it in;
+     until then the page says it is not published yet.
+- **The staff tool, `/admin/accounts` ("Account recovery")**, as first
+  built (**changed by section 11:** no phone number, the account's own
+  order history checked, no code for an account with Telegram, 16 digits,
+  a 48-hour wait, a second approval, wrong tries no longer end a code), for
+  the roles that handle cases (super administrator, operations, support):
+  find an account by its email address (shown: the name, the phone number
+  masked, whether Telegram is connected, when it was made, its shops,
+  whether it is staff, whether a code is open; the look-up itself is
+  logged, `account.recovery_lookup`), then **"Make a recovery code"**:
+  eight digits, shown once, valid for 30 minutes (P-119-8), five tries, one
+  open code per account (a new code ends the old one). **Logged**
+  (`account.recovery_code_issued`, never the code), and the person is told
+  in the app (`auth.recovery_code_issued`). **The not-your-own-shop rule
+  (D-098):** a member of staff may not make a code for a member of their
+  own shop, nor for their own account. **Never for a staff account**
+  (P-119-10): staff recover through the staff process. Never for a blocked
+  account. Staff never see or choose the password.
+- **A new password ends the other sessions.** Changed on the account page
+  (with the current password, or within the 30 minutes after a Telegram
+  sign-in): every other session ends, any open recovery code ends, it is
+  logged (`account.password_changed`, with how it was proved: the current
+  password or Telegram) and told (`auth.password_changed`). Set with a
+  recovery code: every session of the account ends, this browser is signed
+  in, it is logged (`account.password_recovered`, method `staff_code`) and
+  told (`auth.password_changed`). A wrong or used-up code gets one answer
+  whatever is wrong.
+- The account page names Telegram as the way to recover only where the
+  server can connect Telegram; elsewhere it names MarkX support. Under the
+  password form, "Forgot it?" names a Telegram sign-in only where it opens
+  this same account (its Telegram connected, on a server with Telegram),
+  and MarkX support otherwise.
+
+### 4. One account, two ways in
+
+- **A Telegram account adds an email address and a password** on the
+  account page ("How you sign in"): the same account, now with both ways
+  in (`POST /me/email`; logged, `account.email_added`; told,
+  `auth.email_added`).
+- **An email account connects Telegram** with the existing connection
+  (D-093). Signing in with that Telegram account then opens the same
+  account; Telegram confirms its phone number, which the account takes
+  (`account.phone_added`).
+- **Refused, so the account page never makes a second account:** an
+  address another account has (`email_in_use`), a Telegram account another
+  account has (D-093), an address on an account that has one
+  (`email_already_added`), and making an account while signed in. Adding
+  an address or changing a password: ten tries an account an hour.
+- **Where MarkX cannot tell, the pages say so first.** Nothing ties an
+  email account to a Telegram account MarkX has never seen with it. So a
+  person who, signed out, takes the other way makes a second account: an
+  email account whose owner continues with Telegram before connecting it,
+  or a Telegram user who uses "Create an account". Every account made
+  before D-119 is a Telegram account, so the second case is the likely
+  one. Where the server has Telegram, the registration page tells people
+  who already use MarkX with Telegram, before its form, that they have an
+  account and how to add an email address to it; the sign-in page says,
+  under "Continue with Telegram", that an email account opens with Telegram
+  only once Telegram is connected on its account page. **What this does not
+  stop:** a person who ignores both. Such a second account keeps the
+  Telegram account and its number, or the email address, so it cannot then
+  be added to the first, and no staff tool moves it. F-35 asks the founder
+  whether a Telegram sign-in should ask before it makes a new account, with
+  a staff tool for this case.
+
+### 5. Safety
+
+- **The same answer for an unknown address and a wrong password:** 401,
+  `email_password_invalid`, the same body, the same work (one Argon2id
+  check, against a stand-in hash when the address has no account) and the
+  same counting.
+- **Limits, like the other sign-ins' (D-089, D-101), all PROVISIONAL:**
+  per account per network address, 5 wrong passwords and then a 15-minute
+  pause (P-119-2, P-119-3); per account from everywhere, 20 wrong
+  passwords an hour (P-119-4); per network address, 60 attempts an hour,
+  right or wrong, sign-ins, new accounts and recovery codes together
+  (P-119-5); per network, 300 an hour (P-119-6), a network being the first
+  three parts of an IPv4 address or the /64 of an IPv6 one, as for the SMS
+  share per network (P-101-7). An unknown address is counted exactly like
+  a known one. A wrong current password on the account page counts as a
+  wrong password. (**Changed by section 11:** the count from everywhere
+  slows down instead of pausing, a known browser is never stopped by
+  others, and a wrong current password pauses only its session.)
+- **The existing session and request-forgery protections:** the same
+  customer session as every other sign-in (an HttpOnly cookie, a fresh
+  token at every sign-in, the old one ended), and every request that
+  changes data passes the same request-forgery check. Each new session
+  records how it was signed in (`sessions.sign_in_method`).
+- **A real server allows email sign-in, and every other check stays:**
+  there is no switch for email; with the production settings the other
+  checks (the bot check, Secure cookies, the trusted proxies, SMS off and
+  so on) are exactly as before (tested).
+- **Buying with no confirmed phone number (P-119-12).** Before D-119 every
+  account had a confirmed phone number, so the buying limits were per
+  account and "each account needs its own verified phone number" (D-099,
+  from D.2) stopped one person from multiplying them. An email address is
+  not confirmed, and one person could make many accounts. So **until
+  Telegram confirms a number, an account is held to a guest's limits as
+  well**: it always counts as a brand-new buyer (AD-13; P-108-2 and
+  P-108-3), whatever its age; and the orders of all such accounts from one
+  network address are counted together, with the values guest orders use
+  (D-108): 3 open orders (P-108-4), the units waiting for the shop's
+  answer (5 of one offer, P-099-3; 10 of one shop, P-099-4), and 30
+  checkout attempts an hour (P-108-5). Guest orders keep their own count;
+  an account with a confirmed number counts in neither. The order keeps a
+  keyed hash of the network address (`orders.buyer_network_hash`), never
+  the address. A refusal says nothing about whose orders they are
+  (`unconfirmed_network_limit`, in both languages). Connecting Telegram
+  ends all of this.
+
+### 6. Staff sign-in, unchanged
+
+Staff still sign in exactly as before (D-101): with Telegram, then their
+password and their authenticator code; with their phone number, password
+and code without Telegram only while SMS is on. A session
+signed in with email and password, or with a recovery code, is never
+accepted for the staff step (`staff_telegram_required`); the staff sign-in
+page tells such a session to sign in with Telegram and offers "Sign out". A
+staff account cannot be recovered with a code.
+
+### 7. Messages
+
+Everything new is in English and Amharic: 106 new texts on the website
+(61 for the email screens, 20 for the staff tool, 22 API refusals, 3
+notifications in the app) and the 8 settings' descriptions. Outside the
+app, the three new notices go out as every sign-in notice does (D-092):
+MarkX's general message, the words staying in the app. Three existing
+texts no longer said what is true and now do: "Signed in as {phone}"
+(now an address or a number), Help's "Sign in with your Telegram account
+... no password is needed", and the account page's "Telegram is only for
+messages: you still sign in to MarkX with your phone code". A native
+speaker's review of the Amharic is UNKNOWN.
+
+### 8. What this leaves out, on purpose or for now
+
+- **A digital item bought by an account with no phone number:** the shop
+  sees the buyer's name and no number (D-115 shows a digital order's buyer
+  by their own number), and the shop's list of customers, kept by phone
+  number (S-11), leaves that buyer out. Nothing fails (tested). Whether a
+  shop needs a number for such an order is UNKNOWN; connecting Telegram
+  gives the account one.
+- **Cancelling:** a guest's cancellations also pause their network address
+  (D-108); an account with no confirmed number is paused per account only,
+  as every account is. Its open orders and checkout attempts per network
+  address are limited (section 5).
+- **Seller invitations stay tied to phone numbers:** while invitations are
+  on, an account with no phone number cannot use one. D-118 made them off
+  by default; the value stored on the server is UNKNOWN.
+- **Recovery through staff needs MarkX's support contact** on the page
+  (P-118-1, empty): until the founder fills it in, "Forgot password" says
+  the contact is not published yet.
+- **A second account when someone takes the other way while signed out:**
+  section 4 and F-35.
+
+### 9. PROVISIONAL values (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-119-1 | The shortest password: **10 characters** (`auth.password_min_length`, 8 to 64) | Long enough against guessing, short enough to type on a phone |
+| P-119-2 | **5 wrong passwords** for one address from one network address, then a pause | As the SMS code limits (D-089) |
+| P-119-3 | The pause: **15 minutes** | Long enough to stop guessing, short enough for an honest person |
+| P-119-4 | **20 wrong passwords an hour** for one address from everywhere (**changed by section 11:** they slow down, never pause) | Stops guessing spread over many networks |
+| P-119-5 | **60 attempts an hour** from one network address (sign-ins, new accounts and recovery codes, right or wrong) | Many people share a mobile address |
+| P-119-6 | **300 attempts an hour** from one network | The same, for a whole network |
+| P-119-7 | **20 new accounts an hour** from one network address | Slows making accounts in bulk |
+| P-119-8 | A recovery code is valid for **30 minutes** (**changed by section 11:** a day, once its 48-hour wait is over) | Time for staff to read it out, short if it leaks |
+| P-119-9 | Registering says when an address **already has an account** | The person must learn it; the limits slow anyone trying many addresses |
+| P-119-10 | **No recovery code for a staff account** | Staff recover through the staff process |
+| P-119-11 | A Telegram sign-in stands in for the old password for **30 minutes** | Telegram has just proved who the person is |
+| P-119-12 | An account with **no confirmed phone number** is held to a **guest's limits** too: brand-new whatever its age, and counted per network address with the guest values | Keeps D-099's protection when one person may make many accounts |
+
+Other choices made the cautious way, also PROVISIONAL: a recovery code has
+eight digits and five tries (**changed by section 11:** 16 digits, and wrong
+tries never end it), and an account has one open code at a time; a
+new password ends the account's other sessions; the recovery tool is for
+the roles that handle cases; adding an address or changing a password is
+limited to ten tries an account an hour; an account made with email takes
+the phone number Telegram confirms; the notes where a second account could
+start (section 4).
+
+The founder's own decision is not PROVISIONAL: **email and password are
+the main way in, for everyone; Telegram is the second; staff sign-in is
+unchanged.**
+
+**UNKNOWN:** a native speaker's review of the Amharic; how many people will
+share one network address (P-119-5 to P-119-7, P-119-12); whether a shop
+needs a phone number for a digital item bought by an account with none
+(section 8); the stored invitation switch on the server (D-118).
+
+### 10. Tests, and the existing tests changed
+
+- **New, each failing on the old code (`main` at `f28a9c8`) and passing on
+  the new:** `tests/api/test_d119_email_sign_in.py`, 36 tests: registering
+  (an account signed in at once, the address in lower case and not
+  confirmed, Argon2id, the audit entry; one account whatever the capital
+  letters; the name, the address and the password checked; refused while
+  signed in; the bot check and Turnstile's own action; the limit per
+  network address); signing in (a new session each time); a wrong
+  password; **an unknown address getting exactly a wrong password's
+  answer**; **too many attempts** (per account per address, the pause
+  counted the same for an unknown address, per account from everywhere,
+  per address and per network); **recovery through Telegram** (an email
+  account connects Telegram, signs in with it as the same account, takes
+  the confirmed number, chooses a new password without the old one; the
+  others are signed out; the 30 minutes); a new password needs the old one
+  without Telegram; **recovery through staff** (the code, shown once,
+  logged, told; one answer for a wrong or old code; five tries; the
+  not-your-own-shop rule; never one's own or a staff account; only the
+  roles that handle cases); **adding an email address to a Telegram
+  account** (one account, both ways in); an address or a Telegram account
+  of another person refused; **buying with no confirmed phone number**
+  (counted per network address like guests, brand-new until Telegram
+  confirms a number, the units and the checkout attempts per address; a
+  digital item bought, the shop seeing no number); staff sign-in unchanged
+  (an email session never stands in for the staff step); every server, a
+  real one included, offers email with every other check unchanged; the
+  database's rules; the settings PROVISIONAL in both languages. On the old
+  code the file cannot be loaded (the recovery-code table does not exist);
+  with that one import removed, all 36 fail (the new routes answer 404, the
+  new fields and settings are missing, the database still requires a phone
+  number).
+- **Web unit tests:** `src/lib/email-sign-in.test.ts`, 19 tests: how a
+  person is named, the refusals in words in both languages (the minimum,
+  the pauses, the same words for an unknown address and a wrong password,
+  every refusal code), the password hint, the recovery code, the pages'
+  order (email, then Telegram, then "Create an account"), the green main
+  button, the registration fields and the bot check's action, "not yet
+  confirmed", the two ways to recover, Telegram named only where the server
+  has it, each form sent only its own words, and the notes where a second
+  account could start. On the old code the file cannot be loaded; with only
+  its helper (`src/lib/email-sign-in.ts`) copied in, 16 of the 19 fail, and
+  the 3 that pass test the helper itself.
+- **A browser journey on a 360-pixel phone with a touch screen,**
+  `e2e/email-account.mjs`, in `journeys.yml`: it **registers** (an address
+  typed with capitals), sees "Not yet confirmed" and how to recover; signs
+  out; a wrong password and an unknown address get the same words;
+  "Forgot password?" names both ways; **signs in** (the address in
+  capitals); **orders** the Tecno; **applies to become a seller** from the
+  side menu and sends the application for review; staff approve it through
+  the API, and the same account has "Your shop". axe on every page it
+  opens; each fits 360 px. It cancels its order at the end, so the stock
+  is back for the journeys after it. Its staff sign-in waits for an
+  authenticator code nobody has used yet: CI's first run (Browser journeys
+  #95) showed that otherwise its first attempt can be the fifth refusal in
+  one 15-minute window and lock the demo staff account for that network
+  address (P-101-4). On the old code it stops at its first
+  check (the server offers no email sign-in) and, without that check, at
+  the first screen (no "Continue with email").
+- **Existing tests changed, each only to say more, never less:** the two
+  exact answers of `/auth/methods` (`tests/api/test_telegram_sign_in.py`,
+  `tests/api/test_sign_in_abuse.py`) gain `"email": true` and
+  `"password_min_length": 10`, still compared exactly; the staff menu's
+  exact lists (`menu.test.ts`, and the super administrator's and
+  support's menus in `e2e/admin-queues.mjs`) gain "Account recovery"
+  after "Problems"; `notifications.test.ts` lists four more templates
+  (three new, and `auth.phone_changed`, which existed and was missing from
+  the list); `e2e/telegram-sign-in.mjs` presses "Continue with Telegram"
+  ("በቴሌግራም ቀጥል") on the shop's sign-in page, the button's new name,
+  and also checks that "Continue with email" is offered, the note under
+  the Telegram button and the registration page's note for Telegram users
+  (the staff page keeps "Sign in with Telegram"); `e2e/every-page-a11y.mjs`
+  gains `/register` and `/forgot-password` (visitor) and `/admin/accounts`
+  (staff). No test or check was removed or weakened.
+- Full results: DEVELOPMENT_STATUS, "Tests executed", 9 December 2026
+  (D-119).
+
+**Changed files.** API: `markx/accounts/` (`passwords.py`, new: signing
+in, registering, recovery; `models.py`, `schemas.py`, `router.py`,
+`service.py`, `telegram_sign_in.py`), `markx/admin/` (the recovery tool),
+`markx/orders/` (P-119-12: `service.py`, `router.py`, `models.py`),
+`markx/core/` (`botcheck.py`, `ratelimit.py`, `security.py`,
+`settings_store.py`, `settings_am.py`), `markx/notifications/delivery.py`
+(no phone number, no SMS), `markx/sellers/` (no phone number, no
+invitation), `markx/trust/conflict.py` (one's own account), migration
+`0031` (new), both OpenAPI copies; one new test file and the two exact
+answers above. Web: the sign-in, registration (new), "Forgot password"
+(new), account and staff sign-in pages, the staff recovery page (new), the
+shop's layout, `SiteHeader`, `TelegramSignIn` (its label and an outlined
+look), `TurnstileWidget` (the `register` action), `EmailForms`,
+`EmailSettings` and `admin/AccountRecovery` (new), the staff menu, the team
+page (a member with no phone number), `src/lib/email-sign-in.ts` and its
+test (new), `session.ts`, both message files, the generated schema; the
+tests named above; `e2e/email-account.mjs` (new), and the journeys named
+above; `.github/workflows/journeys.yml` (the new step). Documents: this
+entry, F-35, `docs/DEVELOPMENT_STATUS.md`, `docs/HANDOFF.md`.
+
+### 11. The fixes of the outside review (10 December 2026)
+
+**The outside review** of pull request #27
+(`docs/reports/2026-12-09-pr27-independent-review.md`, on branch
+`claude/stoic-faraday-sncwr1`, with six demonstration tests in its
+appendix) passed everything but **two DEFECTS**. The founder chose the
+rules below, and to merge without a second outside review once the fixes
+are proved. Made on the pull request's own branch, from `ece22dc`. **One
+more migration, `0032`, forward-only:** new columns on
+`account_recovery_codes` and `otp_challenges`, a `scope` in the key of
+`otp_locks` (old locks keep `number`, the whole number, and end within 15
+minutes as before), one new table `known_browsers`; nothing deleted. Open
+recovery codes are revoked (`rules_changed`), as none was made under these
+rules; the table is new in `0031`, of this same pull request, so on a
+server it is still empty then. Nothing deployed; no server, account or
+paid resource; MarkX moves no customer's money and sends no email.
+
+**D1, a stranger could lock a person out.** Twenty wrong passwords for an
+email address from anywhere paused it for everyone for an hour, the
+owner's own browser and a fresh staff recovery code included
+(demonstrations 1 and 2). **The founder's rule (the lesson of M3):**
+wrong attempts lock out only the address and network they came from, for
+that account; a browser that has signed in to the account successfully
+before is never locked out by other people's wrong attempts; many wrong
+attempts from many addresses slow down new attempts on that account but
+never lock out the owner's known browser; a valid, unused recovery code
+always works, whatever the lock; the same for the older SMS-code sign-in,
+so it is safe if SMS is ever switched back on. **What changed:**
+
+- **Wrong passwords stop only their place, for that account:** 5 from one
+  network address (P-119-2) or 10 from one network (P-119-13, new) pause
+  that address or network for that email address for 15 minutes (P-119-3).
+  Other accounts and other places are not affected.
+- **A known browser.** Every successful sign-in (email and password,
+  registering, a recovery code, Telegram on the website, an SMS code) sets
+  the cookie `markx_browser`: a random token, HttpOnly, `SameSite=Lax`,
+  Secure on a real server, sent only to `/api/v1/auth`, kept for a year
+  (P-119-15). MarkX stores only a keyed hash of it (`known_browsers`),
+  forgets it a year after its last sign-in (the nightly clean-up), and it
+  signs nobody in by itself. A known browser is counted on its own: its own
+  5 wrong passwords pause only itself, and its own 60 attempts an hour
+  (P-119-5) are its only attempt limit; other people's wrong passwords and
+  attempts, from anywhere, its own address included, never stop it and
+  never slow it.
+- **Many wrong passwords slow down; they never lock.** After 20 wrong
+  passwords for one email address in an hour from everywhere (P-119-4,
+  changed: it paused the account), each network may try that address once
+  a minute (P-119-14) from a browser new to the account
+  (`password_sign_in_slowed`, 429, in both languages); known browsers are
+  never slowed.
+- **A valid recovery code always works.** It is checked before any limit;
+  only a wrong try is counted, for its place, and wrong tries no longer
+  end a code (they did after five). As a paused place's guesses are still
+  compared, the code's length is what stops guessing: **16 digits**
+  (P-119-18, was 8). Even a thousand guesses a second for its whole day of
+  life would find it about once in a hundred million.
+- **Changing the password on the account page** is no longer refused while
+  strangers guess; wrong current passwords pause only that session (5,
+  then 15 minutes, `current_password_paused`) and no longer count as wrong
+  passwords for the account (section 5 said they did).
+- **SMS codes** (switched off since D-101): a code works only in the
+  browser that asked for it (`otp_challenges.browser_hash`; another
+  browser is told the code has expired); a stranger's request no longer
+  ends the owner's code; wrong codes lock only their place for that number:
+  the browser (5), the network address (5) and the network (10 in 15
+  minutes, P-119-16), 15 minutes each; the whole number is never locked;
+  after 20 wrong codes for one number in an hour (P-119-17) new browsers
+  may try once a minute per network (`otp_slowed`); a known browser is
+  never locked or slowed by others and has its own hourly allowance of
+  codes (5, `auth.otp_per_phone_per_hour`), its own resend cooldown and its
+  own share of the SMS budget, so strangers cannot use them up.
+
+**D2, staff recovery could hand an account to a recycled number.** The
+tool showed the masked phone number and told staff to ask for it, and it
+made codes for accounts with Telegram connected; whoever got in could then
+bind their own Telegram account for good (demonstrations 3 and 4). **The
+founder's rule, rule 2a of D-101:** a recycled phone number must never
+reach another person's account. **What changed:**
+
+- **A phone number is never proof of who someone is:** the tool shows no
+  number (`phone_masked` is gone from the look-up's answer, API and web in
+  one change, D-061) and its guidance no longer mentions one.
+- **An account with Telegram recovers through Telegram:** no code when the
+  account has a Telegram account connected, or ever had one
+  (`bound_telegram_id`, which rule 2a keeps for good, so "Disconnect
+  Telegram" does not open the staff way): `recovery_through_telegram`
+  (409). The look-up says so before staff ask anything.
+- **Staff check the account's own history:** staff enter what the person
+  says about one of the account's own orders: its code, one item in it, and
+  the day it was placed. The tool tells staff what to ask for and shows no
+  order, item or date. The day may be one day out, in Addis Ababa time,
+  and the item is matched on whole words of three letters or more of an
+  item's name, in English or Amharic (P-119-22). Whatever is wrong, one
+  answer (`recovery_details_wrong`), logged (`account.recovery_check_failed`,
+  naming no detail), and the tool shows staff how many wrong checks the
+  account had in the last 7 days. **An account with no orders cannot be
+  recovered by staff** (`recovery_no_history`).
+- **A staff code works only after 48 hours** (P-119-19, the founder's
+  value), then for a day (P-119-8, changed from 30 minutes so the code
+  outlives the wait). Meanwhile every page of the shop and of a seller's
+  dashboard shows a clear warning to the signed-in owner, the account page
+  has "Cancel this code" (`POST /me/recovery/cancel`), and the notice
+  `auth.recovery_code_issued` says how to cancel. **If the owner signs in,
+  the request is cancelled:** by password, SMS code, Telegram on the
+  website, in the bot or in the Mini App. Each cancellation is logged and
+  told (`auth.recovery_cancelled`, new). A session that was already open
+  stays open and shows the warning.
+- **“Forgot password?” says so:** the way through support now names
+  what staff ask (an order's code, one item in it and the day it was
+  placed) and that the code works only after a waiting period they give;
+  a code entered too early gets the wrong-code answer, which now says it
+  may not work yet (both texts in English and Amharic).
+- **After signing in with a staff code** the person must set a new password
+  (the code alone signs nobody in, as before) and every other session
+  ends; and **for 7 days (P-119-20, the founder's value) the account cannot
+  connect a Telegram account** (any it could connect is a different one: an
+  account that has or had Telegram never gets a staff code): starting a
+  link is refused
+  (`telegram_connect_waiting`, with the date, shown on the account page),
+  a link started earlier fails, the Mini App's link is refused, and the
+  rule that the first Telegram account sharing the number of an account
+  that never had Telegram may take it (D-101, section 2) waits too
+  (`recently_recovered`, in words on the website; the bot's usual refusal).
+- **Every step is logged with the member of staff who took it:** the
+  look-up, each wrong check, the code (with the code of the order checked),
+  its approval and its rejection; the owner's cancellation with the owner.
+- **A second member of staff approves** (P-119-21): when another active
+  member of staff who handles cases could act for the account (not its
+  owner, not on one of its shops' teams, not the one who made the code),
+  the code works only once one of them approves it, on the same page
+  ("Waiting for approval"). Nobody approves their own code
+  (`recovery_approval_by_someone_else`); approving follows the
+  not-your-own-shop rule (`conflict_of_interest`); a rejected code never
+  works and the person is told. Where no other member of staff could act,
+  no approval is needed.
+- **The database keeps these rules:** a code is approved by someone else
+  and with a time, or not at all, and only when it needs it; it expires
+  after it becomes usable; a revoked code has one of six reasons; a known
+  browser's hash is 32 bytes.
+
+**Other ways staff help could reach the wrong person (searched):**
+
+1. **The recovery tool:** closed as above, an account that disconnected
+   Telegram included.
+2. **Moving a number to another Telegram account (F-24):** no staff tool
+   exists. Any future tool must follow these rules: never the number as
+   proof (F-24 now says so).
+3. **Adding a member of staff by phone number (`/admin/staff`):** the role
+   goes to the account that has that number, but nobody gets staff access
+   from it alone: the staff password and authenticator secret go to the
+   intended person directly, and staff sign in with the account's own
+   Telegram first. If the number was recycled, the intended person cannot
+   sign in and asks again; nobody else gets in. With SMS switched back on,
+   the phone, password and code sign-in finds staff by number: to review
+   before SMS is switched on. Not changed.
+4. **Handover codes staff re-issue** go to the buyer's account, never to a
+   number. Not changed.
+5. **Outside staff help, found on the way, not changed:** a shop's owner
+   adds a team member by phone number, which can add the old owner of a
+   recycled number to the team (F-36, OPEN). Seller invitations by number
+   are off since D-118.
+
+**What remains, honestly:**
+
+- Whoever saw an order (the shop's team, its rider) knows its code, an item
+  and the day, and could pass the check; so can a member of staff who reads
+  orders on the orders desk. The wait, the warning, the owner's sign-in or
+  cancel, the second approval and the log are the protection.
+- Someone who knows the password can cancel a recovery by signing in (the
+  founder's rule); they could sign in anyway.
+- The attempt limits per network address and per network (P-119-5,
+  P-119-6, and the SMS request limits) are still shared by everyone behind
+  one address; a known browser is not stopped by them.
+- A browser becomes known at its first successful sign-in after the
+  deploy; until then, during an attack, it is slowed (never locked).
+- A client that keeps no cookies cannot finish an SMS sign-in, and SMS
+  codes asked for before the deploy stop working (they last minutes).
+- The owner, too, waits 7 days to connect Telegram after recovering with a
+  staff code.
+
+**PROVISIONAL values of these fixes (THE FOUNDER MUST CONFIRM OR CHANGE
+THEM BEFORE MARKX GOES LIVE):**
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-119-4 (changed) | **20 wrong passwords an hour** for one address from everywhere **slow down** browsers new to the account; it no longer pauses the account | Stops spread-out guessing without locking anyone out |
+| P-119-8 (changed) | A staff recovery code works for **1 day** once its wait is over (`auth.recovery_code_minutes`, 1440; was 30 minutes) | It must outlive the 48-hour wait |
+| P-119-13 | **10 wrong passwords** for one address from one network, then that network waits 15 minutes (`auth.password_failures_per_network`) | A network has many addresses |
+| P-119-14 | While an account is under attack, **one try a minute per network** for browsers new to it (`auth.sign_in_slow_seconds`, 60) | Slows guessing, leaves a way in |
+| P-119-15 | A browser stays known for **365 days** after its last sign-in (`auth.known_browser_days`) | A person signs in now and then |
+| P-119-16 | **10 wrong SMS codes** for one number from one network in 15 minutes lock that network for that number (`auth.otp_failures_per_network`) | As P-119-13 |
+| P-119-17 | **20 wrong SMS codes** for one number in an hour slow new browsers down (`auth.otp_failures_per_number_per_hour`) | As P-119-4 |
+| P-119-18 | A staff recovery code has **16 digits** | A valid code always works, so its length stops guessing |
+| P-119-19 | A staff code works **48 hours** after it is made (`auth.recovery_wait_hours`) | The founder's value: time for the owner to see the warning |
+| P-119-20 | **7 days** after a staff code, no Telegram account can be connected (`auth.recovery_telegram_block_days`) | The founder's value: time for the owner to notice |
+| P-119-21 | A **second member of staff approves** each code when another could act for the account | The founder's rule, when MarkX has more than one |
+| P-119-22 | The check's tolerance: the day **one day out** at most; the item **whole words of 3 letters or more** of an item's name, in either language | People misremember a day; a word must be a real one |
+
+**Found by the pull request's Browser journeys (#97):** the staff settings
+page was 7 pixels wider than a 360-pixel phone, because P-119-14's
+description names `auth.password_failures_per_account_per_hour`, which is
+longer than a phone's line. A setting's description on that page now wraps
+a long word (`apps/web/src/app/[lang]/admin/(desk)/settings/page.tsx`); the
+journey's check is unchanged.
+
+**Tests.** `tests/api/test_d119_review_fixes.py`, 36 tests, new: first the
+review's six demonstrations as real tests (demonstrations 1 to 4 fail on
+`ece22dc` and pass now; 5 and 6 checked what was already right and still
+pass), then a test for each rule above (D1 for passwords, recovery codes,
+the password change and the cookie; D1 for SMS codes; D2: no number and
+no answers shown, the check, no orders, the wait and the warning, the
+owner's sign-in in three ways and the owner's cancel, the new password,
+the 7 days, the log, the approvals, the settings and the database's
+rules). Web: `email-sign-in.test.ts` (16 digits), `sign-in-problem.test.ts`
+(`otp_slowed`), `notifications.test.ts` and `telegram-sign-in.test.ts`
+(the new words). **Existing tests changed, because the founder's rules
+changed what they asserted (none removed, every other check kept):**
+in `tests/api/test_d119_email_sign_in.py`,
+`test_wrong_passwords_for_one_account_from_everywhere_are_limited` (it
+asserted the account-wide pause the review found; it now asserts the
+slow-down, and that the owner's browser and other networks get in),
+`test_staff_give_a_recovery_code_and_the_person_chooses_a_new_password`
+(the code now needs the check, the wait and the approval; it still checks
+that it is shown once, never stored, logged and told, and every session
+ends), `test_a_wrong_or_old_code_gets_one_answer_and_five_wrong_tries_end_a_code`,
+renamed `..._and_wrong_tries_never_end_a_code` (it asserted that five
+wrong tries end a code, the lock the founder's rule forbids; the same
+answer for an unknown address and a wrong code, and an expired code
+refused, are still checked), and
+`test_the_recovery_tool_follows_the_not_your_own_shop_rule` (the account
+first places an order, so the check can pass; the rule's refusal and its
+log are checked as before); in the web's `email-sign-in.test.ts`, the
+line that cut a code at 8 digits now cuts at 16.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -8190,7 +8848,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server).** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -8627,6 +9285,10 @@ deciding, but product pages are shared by every seller."
   Telegram account.
 - **Engineer's recommendation:** (a), with a 72-hour wait and a message to
   the old account, built before launch.
+- **Since D-119's fixes (section 11):** a phone number is never proof of who
+  someone is. Such a tool must check the account's own history (as the
+  recovery tool does), wait, warn the account and have a second member of
+  staff approve, never take the number as proof.
 - **Founder's approval required: yes** (account ownership, support process).
 
 ### F-25 Whether a Telegram sign-in also shows a matching code (D-101)
@@ -8786,6 +9448,47 @@ deciding, but product pages are shared by every seller."
   approved, Samson Mobile among them, count from their approval date; past
   orders and bills never change. Built in D-117, which sets five
   PROVISIONAL values, P-117-1 to P-117-5.
+
+### F-35 Asking before a Telegram sign-in makes a new account (D-119)
+
+- **Today:** MarkX cannot tell that an email account and a Telegram
+  account it has never seen together belong to one person. Signed out, a
+  person with an email account who continues with Telegram before
+  connecting it gets a second, new account; so does a person who uses
+  MarkX with Telegram and then uses "Create an account". Every path
+  through the account page keeps one account (tested), and the pages say
+  what to do where each case can start (D-119, section 4). A second
+  account made this way keeps the Telegram account and its number, or the
+  email address, for ever (D-093, D-101): neither can then be added to the
+  first account, and no staff tool moves them.
+- **Recommendation:** a website Telegram sign-in that would make a new
+  account asks first ("No MarkX account uses this Telegram account yet:
+  make a new account, or sign in with your email address and connect
+  Telegram there"); and a staff tool, logged and under the
+  not-your-own-shop rule, that frees an email address or a Telegram
+  account from an account that has never ordered or sold, so the person
+  can add it to their first account. The first changes D-101's sign-in for
+  new Telegram users by one step.
+- **Founder's approval required: yes**, before many people have both
+  kinds of account.
+
+### F-36 Adding a shop's team member by phone number (D-119, section 11)
+
+- **Today:** a shop's owner adds a manager by typing their phone number
+  (`/seller/{id}/members`); MarkX adds the account that has that number,
+  or makes one with it. If the number was recycled and its old account
+  keeps the old owner's Telegram account (rule 2a of D-101), the old owner
+  joins the shop's team, not the person the owner meant. Found while
+  searching for other ways a number could reach the wrong person (D-119,
+  section 11); it is a shop owner's action, not staff help, and older than
+  D-119, so it is not changed here.
+- **Options:** (a) the person to be added accepts while signed in (a link or
+  a code from the owner), and the number is never the proof; (b) keep the
+  number, and show the owner the account's name before it is added; (c) as
+  today.
+- **Engineer's recommendation:** (a), before a shop has a team in
+  production.
+- **Founder's approval required: yes** (shop teams, account ownership).
 
 ## Open questions carried over from session 1
 

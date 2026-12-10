@@ -1,7 +1,9 @@
 import { BottomNav } from "@/components/BottomNav";
+import { RecoveryWarning } from "@/components/RecoveryWarning";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { serverApi } from "@/lib/api/server";
+import { shownAs } from "@/lib/email-sign-in";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
@@ -25,10 +27,11 @@ export default async function ShopLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [t, me, lite, categories] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang)]);
-  const person = me ? { phone: me.phone, hasShop: me.sellers.length > 0 } : null;
+  const person = me ? { who: shownAs(me), hasShop: me.sellers.length > 0 } : null;
   return (
     <>
       <SiteHeader lang={lang} t={t} person={person} categories={categories} />
+      <RecoveryWarning pending={me?.recovery_pending} lang={lang} t={t.account} />
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         {children}
       </main>

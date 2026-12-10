@@ -30,4 +30,9 @@ describe("signInProblem (D-089: the resend cooldown)", () => {
     expect(signInProblem(en.auth, { error: { code: "otp_invalid" } })).toBe(en.auth.failed);
     expect(signInProblem(en.auth, undefined)).toBe(en.auth.failed);
   });
+
+  it("asks to wait a little when many wrong codes slowed this browser down (D-119, review D1)", () => {
+    expect(signInProblem(en.auth, { error: { code: "otp_slowed" } })).toBe(en.auth.rateLimited);
+    expect(signInProblem(am.auth, { error: { code: "otp_slowed" } })).toBe(am.auth.rateLimited);
+  });
 });

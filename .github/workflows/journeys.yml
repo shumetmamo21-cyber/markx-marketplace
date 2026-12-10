@@ -160,6 +160,19 @@ jobs:
         working-directory: apps/web
         run: node e2e/side-menu.mjs "$RUNNER_TEMP/shots"
 
+      # D-119: email and password for everyone, on a 360 px phone. A visitor
+      # sees "Continue with email" first, in green, and makes an account
+      # (name, email, password), which is "not yet confirmed"; signs out; a
+      # wrong password and an unknown address get the same words; "Forgot
+      # password?" names Telegram and MarkX staff; signs in again, orders the
+      # Tecno, and applies to sell from the side menu. Staff approve the shop
+      # through the API, and the same account then has "Your shop". The order
+      # is cancelled at the end, so the Tecno is back on sale for the
+      # journeys after it.
+      - name: An email account registers, signs in, orders and becomes a seller
+        working-directory: apps/web
+        run: node e2e/email-account.mjs "$RUNNER_TEMP/shots"
+
       # D-100: a purchase with the network cut halfway (offline, a proxy's
       # 502 page, an answer lost after the server took the order), then the
       # API stopped and started again by the journey itself (the error page in

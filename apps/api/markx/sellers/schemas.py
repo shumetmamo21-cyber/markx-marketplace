@@ -154,7 +154,9 @@ class MemberOut(ApiModel):
     id: uuid.UUID
     user_id: uuid.UUID
     name: str | None
-    phone: str
+    # Empty for an owner whose account was made with an email address and
+    # has no phone number yet (D-119).
+    phone: str | None
     role: str
     created_at: datetime
 

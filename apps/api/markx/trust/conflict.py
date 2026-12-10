@@ -1,8 +1,8 @@
 """Staff conflict of interest (blueprint C.5; audit H1; D-098).
 
 Nobody decides their own case. A member of staff may not take a staff action
-on a store they belong to, on an order they placed, or on a review or report
-they wrote themselves. Every staff action that decides or changes something
+on a store they belong to, on an order they placed, on a review or report
+they wrote themselves, or on their own account (D-119: a recovery code). Every staff action that decides or changes something
 about a store, an order, an offer, a review or a report calls
 `refuse_conflict` as soon as it has found the thing and before it changes
 anything, so the person learns that another member of staff must handle it.
@@ -36,6 +36,7 @@ from markx.sellers.models import SellerMember
 OWN_STORE = "own_store"
 OWN_ORDER = "own_order"
 OWN_SUBMISSION = "own_submission"
+OWN_ACCOUNT = "own_account"
 
 _ERRORS: dict[str, tuple[str, str]] = {
     OWN_STORE: (
@@ -49,6 +50,10 @@ _ERRORS: dict[str, tuple[str, str]] = {
     OWN_SUBMISSION: (
         "conflict_own_submission",
         "You wrote this yourself, so another staff member must handle it.",
+    ),
+    OWN_ACCOUNT: (
+        "conflict_own_account",
+        "This is your own account, so another staff member must handle it.",
     ),
 }
 
@@ -82,12 +87,14 @@ def refuse_conflict(
     seller_ids: Iterable[uuid.UUID | None] = (),
     buyer_user_id: uuid.UUID | None = None,
     author_user_ids: Iterable[uuid.UUID | None] = (),
+    account_user_id: uuid.UUID | None = None,
 ) -> None:
     """Raise `PermissionDenied` when `actor` is a party to what they act on.
 
     `seller_ids`: the stores concerned; an active member of any is refused.
     `buyer_user_id`: the person who placed the order concerned.
     `author_user_ids`: who wrote the review or report concerned.
+    `account_user_id`: the account concerned (D-119); its owner is refused.
     """
     if actor.user_id is None:
         return
@@ -99,6 +106,8 @@ def refuse_conflict(
         reason = OWN_ORDER
     elif actor.user_id in set(author_user_ids):
         reason = OWN_SUBMISSION
+    elif account_user_id is not None and account_user_id == actor.user_id:
+        reason = OWN_ACCOUNT
     if reason is None:
         return
     with session_scope() as side:

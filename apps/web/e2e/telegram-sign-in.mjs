@@ -1,5 +1,6 @@
-// Signing in with Telegram and placing an order (D-101, decision SI-1), in a
-// real browser against a running API (8000) and web app (3000) filled by
+// Signing in with Telegram and placing an order (D-101; since D-119 the
+// second choice after email and password, which replaced "Telegram only",
+// SI-1), in a real browser against a running API (8000) and web app (3000) filled by
 // scripts/seed_demo.py (DEMO data):
 //
 //   MARKX_TELEGRAM_WEBHOOK_SECRET=... MARKX_TELEGRAM_BOT_USERNAME=... \
@@ -12,8 +13,9 @@
 // as Telegram would after the person pressed Start and then "Share my phone
 // number". Nothing is sent to or received from Telegram.
 //
-// A new person, phone-sized: the page offers Telegram only (no SMS form);
-// they tap "Sign in with Telegram", open the link, the bot asks for their
+// A new person, phone-sized: the page offers email and password first and
+// Telegram second, and no SMS form; they tap "Continue with Telegram", open
+// the link, the bot asks for their
 // number with Telegram's own button, they share it, and the page signs them
 // in by itself. They then add the Tecno to the cart, add an address and
 // place an order. Then a person whose Telegram has a foreign number is
@@ -71,24 +73,35 @@ async function startAndOpen(page, label, telegramId) {
 const browser = await chromium.launch();
 const errors = [];
 try {
-  // 1. A new person, on a phone. Telegram only: SMS is off on this server.
+  // 1. A new person, on a phone. Email first, Telegram second: SMS is off on
+  // this server.
   const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const page = await context.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/_rsc=|404 \(Not Found\)/.test(m.text())) errors.push(m.text().slice(0, 120)); });
   const methods = await (await fetch(`${API}/api/v1/auth/methods`)).json();
-  expect(methods.telegram === true && methods.sms === false && methods.staff_phone_password === false, `methods: ${JSON.stringify(methods)}`);
+  expect(methods.email === true && methods.telegram === true && methods.sms === false && methods.staff_phone_password === false, `methods: ${JSON.stringify(methods)}`);
   await page.goto(`${BASE}/en/sign-in?next=/en/cart`);
-  await page.getByRole('button', { name: 'Sign in with Telegram' }).waitFor();
+  await page.getByRole('button', { name: 'Continue with Telegram' }).waitFor();
+  await page.getByRole('button', { name: 'Continue with email' }).waitFor();
   expect(await page.locator('input[type=tel]').count() === 0, 'an SMS form is offered while SMS is off');
-  await checkAccessibility(page, 'sign-in, Telegram only (en)');
+  // D-119: an email account opens with Telegram only once it is connected,
+  // said under the Telegram button; and the registration page tells people
+  // who already use Telegram that they have an account, before its form.
+  await page.getByText('Made your account with an email address? Continue with email.').waitFor();
+  await checkAccessibility(page, 'sign-in, email and Telegram (en)');
   await fits(page, '/en/sign-in');
   await shot(page, 'start-en');
-  console.log('1 sign-in page: Telegram only, no SMS form, 360 px');
+  const register = await context.newPage();
+  await register.goto(`${BASE}/en/register`);
+  await register.getByText('Already use MarkX with Telegram? Then you have an account').waitFor();
+  await checkAccessibility(register, 'register, Telegram on (en)');
+  await register.close();
+  console.log('1 sign-in page: email first, Telegram second with the note for email accounts, no SMS form, 360 px; the registration page tells Telegram users they have an account');
 
   // 2. Open Telegram; the bot asks for the number with Telegram's button.
   const telegramId = 800_000_000 + randomInt(100_000_000);
   const phone = `2519${digits(8)}`;
-  await startAndOpen(page, 'Sign in with Telegram', telegramId);
+  await startAndOpen(page, 'Continue with Telegram', telegramId);
   for (const step of ['Tap “Open Telegram”.', 'In Telegram, press Start.']) {
     expect(await page.getByText(step).isVisible(), `step missing: ${step}`);
   }
@@ -130,8 +143,8 @@ try {
 
   // 5. Someone whose Telegram has a foreign number is refused, in words.
   for (const [lang, button, words] of [
-    ['en', 'Sign in with Telegram', 'MarkX needs an Ethiopian mobile number'],
-    ['am', 'በቴሌግራም ግባ', 'ማርክኤክስ የኢትዮጵያ ሞባይል ቁጥር'],
+    ['en', 'Continue with Telegram', 'MarkX needs an Ethiopian mobile number'],
+    ['am', 'በቴሌግራም ቀጥል', 'ማርክኤክስ የኢትዮጵያ ሞባይል ቁጥር'],
   ]) {
     const other = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
     await other.goto(`${BASE}/${lang}/sign-in`);
@@ -149,6 +162,7 @@ try {
   console.log('5 a foreign number is refused in English and Amharic; still signed out');
 
   // 6. The staff page asks for Telegram too; no way around it with SMS off.
+  // Staff sign-in is unchanged by D-119: still "Sign in with Telegram".
   const staff = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
   await staff.goto(`${BASE}/en/admin/sign-in`);
   await staff.getByRole('button', { name: 'Sign in with Telegram' }).waitFor();

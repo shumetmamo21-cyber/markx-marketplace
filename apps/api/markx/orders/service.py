@@ -14,6 +14,10 @@ hold what the other waits for:
 
     cart  ->  sellers  ->  offers  ->  seller orders  ->  stock (by offer id)
 
+A guest's checkout, and that of an account with no confirmed phone number
+(D-119), takes advisory locks on its phone number and network address right
+after the cart, before any seller.
+
 Rows that other rows point at (sellers, offers, seller orders) are locked with
 FOR NO KEY UPDATE, never plain FOR UPDATE (D-027). Stock moves only through
 `markx.offers.service`.
@@ -24,7 +28,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
@@ -1092,6 +1096,9 @@ def _open_orders(db: Session, whose: Any, *, now: datetime) -> int:
 #
 # Several accounts working together are bounded by the same limits on each
 # account, and each account needs its own verified phone number (D.2).
+# Since D-119 an account may have none (email and password, Telegram not
+# connected): such an account is held to the guest limits as well, counted
+# per network address, as the section on guest checkout explains.
 
 
 def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datetime | None:
@@ -1168,11 +1175,12 @@ def _refuse_above_unconfirmed_limits(db: Session, user: User, quote: Quote) -> N
 
 
 def _refuse_above_unconfirmed_for(
-    db: Session, whose: Any, quote: Quote, *, network: bool = False
+    db: Session, whose: Any, quote: Quote, *, network: Callable[[str, int], Conflict] | None = None
 ) -> None:
     """The per-offer and per-shop unit limits (H2, D-099) for any one buyer:
-    an account, a guest's phone number, or (`network`) the network address
-    guest orders came from, which is refused in its own words (D-108)."""
+    an account, a guest's phone number, or a network address, whose refusal
+    `network` words: the guest orders from it (D-108), or the orders of
+    accounts with no confirmed phone number from it (D-119)."""
     per_offer = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
     per_seller = settings_store.get_int(db, "orders.max_unconfirmed_units_per_seller")
     waiting = db.execute(
@@ -1190,8 +1198,8 @@ def _refuse_above_unconfirmed_for(
     for group in quote.groups:
         for line in group.lines:
             if by_offer.get(line.offer.id, 0) + line.item.quantity > per_offer:
-                if network:
-                    raise _guest_network_limit("unconfirmed_offer", per_offer)
+                if network is not None:
+                    raise network("unconfirmed_offer", per_offer)
                 raise Conflict(
                     "unconfirmed_offer_limit",
                     "You have ordered as many of this item as MarkX allows before the shop "
@@ -1200,8 +1208,8 @@ def _refuse_above_unconfirmed_for(
                 )
         units = sum(line.item.quantity for line in group.lines)
         if by_seller.get(group.seller.id, 0) + units > per_seller:
-            if network:
-                raise _guest_network_limit("unconfirmed_store", per_seller)
+            if network is not None:
+                raise network("unconfirmed_store", per_seller)
             raise Conflict(
                 "unconfirmed_store_limit",
                 "You have ordered as many items from this shop as MarkX allows before it "
@@ -1219,6 +1227,75 @@ def _guest_network_limit(kind: str, limit: int) -> Conflict:
         "or sign in with Telegram.",
         details={"limit_kind": kind, "limit": limit},
     )
+
+
+# -- accounts with no confirmed phone number (D-119) -------------------------------------
+#
+# Since the founder's decision of 9 December 2026 anyone may make an account
+# with an email address and a password. MarkX cannot send email yet, so the
+# address is not confirmed, and the account has no confirmed phone number
+# until Telegram confirms one: such an account is no more known than a guest,
+# and one person could make many. So that "each account needs its own
+# verified phone number" (D.2) is not quietly lost, PROVISIONAL P-119-12, to
+# be confirmed before going live: until its number is confirmed, an account
+#
+# - always counts as a brand-new buyer (AD-13), as a guest does, whatever
+#   its age;
+# - is held to the guest limits counted per network address, with the guest
+#   values: open orders (P-108-4), the per-offer and per-shop units waiting
+#   for the shop's answer, and checkout attempts an hour (P-108-5). They
+#   count the orders of every such account from that address; guest orders
+#   keep their own count, and an account with a confirmed number counts in
+#   neither;
+# - keeps every account limit too (open orders, the cancellation cool-down,
+#   the units waiting, 30 checkouts an hour).
+#
+# Connecting Telegram confirms a number and ends all of this.
+
+UNCONFIRMED_NETWORK_PURPOSE = "unconfirmed-account-network-address"
+
+
+def unconfirmed_network_hash(ip: str | None) -> bytes:
+    """A keyed hash of the network address an order by an account with no
+    confirmed phone number came from (D-119), never the address. A caller
+    with no identifiable address shares one count: fail safe, not open."""
+    return keyed_hash(UNCONFIRMED_NETWORK_PURPOSE, ip or "unknown")
+
+
+def _unconfirmed_network_limit(kind: str, limit: int) -> Conflict:
+    """An account with no confirmed phone number refused because of the
+    orders of such accounts from its network address (D-119). It says
+    nothing about whose orders they are."""
+    return Conflict(
+        "unconfirmed_network_limit",
+        "Too many orders from accounts without a confirmed phone number are waiting from your "
+        "connection right now. Try again later, or connect Telegram on your account page to "
+        "confirm your number.",
+        details={"limit_kind": kind, "limit": limit},
+    )
+
+
+def _hold_unconfirmed_account(db: Session, ip: str | None) -> bytes:
+    """Counts this checkout attempt against the network address and locks
+    the address's count, for an account with no confirmed phone number."""
+    ratelimit.hit(
+        f"checkout:unconfirmed:ip:{ip or 'unknown'}",
+        settings_store.get_int(db, "guest_checkout.attempts_per_ip_per_hour"),
+        timedelta(hours=1),
+    )
+    network_hash = unconfirmed_network_hash(ip)
+    _lock_guest(db, "unconfirmed-network", network_hash.hex())
+    return network_hash
+
+
+def _refuse_above_unconfirmed_network_limits(
+    db: Session, network_hash: bytes, quote: Quote, *, now: datetime
+) -> None:
+    by_network = Order.buyer_network_hash == network_hash
+    limit = settings_store.get_int(db, "guest_checkout.max_open_orders_per_ip")
+    if _open_orders(db, by_network, now=now) >= limit:
+        raise _unconfirmed_network_limit("open_orders", limit)
+    _refuse_above_unconfirmed_for(db, by_network, quote, network=_unconfirmed_network_limit)
 
 
 # -- limits for brand-new buyers (AD-13, D-108) ------------------------------------------
@@ -1276,10 +1353,13 @@ def place_order(
     expected_total_santim: int,
     idempotency_key: str,
     channel: str = "web",
+    ip: str | None = None,
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn the buyer's cart into one order with a seller order per seller.
     A cart of digital items (D-115) needs no address (`address_id` None).
+    `ip` is the network address the request came from: it counts only for
+    an account with no confirmed phone number (D-119).
 
     Returns the order and whether it already existed: the same idempotency key
     sent again returns the first order and changes nothing. Any refusal raises,
@@ -1299,6 +1379,8 @@ def place_order(
         return existing, True
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_not_active", "This account cannot place orders.")
+    # D-119: no confirmed phone number, so counted per network address too.
+    network_hash = _hold_unconfirmed_account(db, ip) if user.phone is None else None
 
     quote = build_quote(db, user, cart, address_id=address_id, deliveries=deliveries, lock=True)
     _refuse_changed_quote(quote, expected_total_santim)
@@ -1329,16 +1411,20 @@ def place_order(
     _refuse_above_order_value(db, quote)
     open_orders = open_order_count(db, user.id, now=now)
     _refuse_too_many_open_orders(db, open_orders)
-    # AD-13 (D-108): a brand-new account's own, smaller limits. No account is
-    # brand-new until the founder sets `risk.new_account_days` (P-108-1).
-    if is_brand_new(db, user, now=now):
+    # AD-13 (D-108): a brand-new account's own, smaller limits, for the
+    # days `risk.new_account_days` says (F-27); always, like a guest, for an
+    # account with no confirmed phone number (D-119).
+    if network_hash is not None or is_brand_new(db, user, now=now):
         _refuse_above_new_buyer_caps(db, quote, open_orders=open_orders)
     _refuse_during_cancellation_cooldown(db, user, now)
     _refuse_above_unconfirmed_limits(db, user, quote)
+    if network_hash is not None:
+        _refuse_above_unconfirmed_network_limits(db, network_hash, quote, now=now)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=user.id, guest=None, payment_method=payment_method,
         idempotency_key=idempotency_key, channel=channel, language=user.language,
+        buyer_network_hash=network_hash,
     )  # fmt: skip
     notifications.notify(
         db, user.id, "order.placed",
@@ -1409,6 +1495,7 @@ def _write_order(
     idempotency_key: str,
     channel: str,
     language: str,
+    buyer_network_hash: bytes | None = None,
 ) -> Order:
     """G.5 steps 3 to 7 for a priced, checked quote: the stock holds, then the
     order, its seller orders, lines, reservations, shipments, payment intents
@@ -1445,6 +1532,8 @@ def _write_order(
         guest_phone=guest.phone if guest else None,
         guest_network_hash=guest.network_hash if guest else None,
         guest_browser_hash=guest.browser_hash if guest else None,
+        # D-119: an account with no confirmed phone number, counted per address.
+        buyer_network_hash=buyer_network_hash,
         # Release 1 has only direct payment, at the door; for a guest the
         # database holds it too (`ck_orders_guest_pays_at_the_door`).
         payment_mode=PaymentMode.DIRECT.value,
@@ -1702,7 +1791,7 @@ def place_guest_order(
     # confirmed before going live; P-108-6 extended).
     _refuse_during_guest_cancellation_cooldown(db, by_phone, by_network, now)
     _refuse_above_unconfirmed_for(db, by_phone, quote)
-    _refuse_above_unconfirmed_for(db, by_network, quote, network=True)
+    _refuse_above_unconfirmed_for(db, by_network, quote, network=_guest_network_limit)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=None,

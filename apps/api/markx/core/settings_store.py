@@ -563,6 +563,167 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         100,
     ),
+    # D-119 (the founder's decision of 9 December 2026): email and password
+    # for everyone, with limits like the other sign-ins' (per account, per
+    # network address, per network).
+    SettingSpec(
+        "auth.password_min_length",
+        10,
+        "int",
+        "PROVISIONAL (P-119-1), to be confirmed before going live: the fewest characters a "
+        "password for signing in with an email address may have (staff passwords keep "
+        "their own minimum of 12).",
+        8,
+        64,
+    ),
+    SettingSpec(
+        "auth.password_failures_before_pause",
+        5,
+        "int",
+        "PROVISIONAL (P-119-2), to be confirmed before going live: wrong passwords for one "
+        "email address from one network address, after which that address waits "
+        "auth.password_pause_minutes before trying that email address again. An unknown "
+        "email address counts the same, so the answer never says whether it has an account.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "auth.password_pause_minutes",
+        15,
+        "int",
+        "PROVISIONAL (P-119-3), to be confirmed before going live: minutes such a pause lasts.",
+        1,
+        1440,
+    ),
+    SettingSpec(
+        "auth.password_failures_per_account_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-119-4), to be confirmed before going live: wrong passwords for one "
+        "email address within an hour, from all addresses together, after which new tries "
+        "for that email address slow down: each network may try it once every "
+        "auth.sign_in_slow_seconds. It never locks anyone out: a browser that has signed in "
+        "to the account before is not slowed, and a valid recovery code always works.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.password_attempts_per_ip_per_hour",
+        60,
+        "int",
+        "PROVISIONAL (P-119-5), to be confirmed before going live: email sign-ins, new "
+        "accounts and recovery codes tried from one network address in an hour, right or "
+        "wrong.",
+        1,
+        10000,
+    ),
+    SettingSpec(
+        "auth.password_attempts_per_network_per_hour",
+        300,
+        "int",
+        "PROVISIONAL (P-119-6), to be confirmed before going live: the same from one network "
+        "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 "
+        "address) in an hour.",
+        1,
+        100000,
+    ),
+    SettingSpec(
+        "auth.registrations_per_ip_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-119-7), to be confirmed before going live: new accounts made with an "
+        "email address from one network address in an hour.",
+        1,
+        10000,
+    ),
+    SettingSpec(
+        "auth.recovery_code_minutes",
+        1440,
+        "int",
+        "PROVISIONAL (P-119-8), to be confirmed before going live: minutes a recovery code "
+        "made by MarkX staff keeps working once its waiting period "
+        "(auth.recovery_wait_hours) has passed.",
+        60,
+        10080,
+    ),
+    # The fixes of the review of pull request #27 (D-119): strangers lock out
+    # only the place they try from (D1), and staff recovery waits (D2).
+    SettingSpec(
+        "auth.password_failures_per_network",
+        10,
+        "int",
+        "PROVISIONAL (P-119-13), to be confirmed before going live: wrong passwords for one "
+        "email address from one network (the same first three parts of an IPv4 address, or "
+        "the same /64 of an IPv6 address), after which that network waits "
+        "auth.password_pause_minutes before trying that email address again. A browser that "
+        "has signed in to the account before is not stopped by it.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.sign_in_slow_seconds",
+        60,
+        "int",
+        "PROVISIONAL (P-119-14), to be confirmed before going live: while many wrong "
+        "passwords or SMS codes are tried for one account "
+        "(auth.password_failures_per_account_per_hour, "
+        "auth.otp_failures_per_number_per_hour), each network may try that account once in "
+        "this many seconds. A browser that has signed in to the account before is never "
+        "slowed.",
+        10,
+        3600,
+    ),
+    SettingSpec(
+        "auth.known_browser_days",
+        365,
+        "int",
+        "PROVISIONAL (P-119-15), to be confirmed before going live: days a browser stays "
+        "known to an account after its last successful sign-in there. Other people's wrong "
+        "attempts never lock a known browser out.",
+        30,
+        730,
+    ),
+    SettingSpec(
+        "auth.otp_failures_per_network",
+        10,
+        "int",
+        "PROVISIONAL (P-119-16), to be confirmed before going live: wrong SMS codes for one "
+        "phone number from one network within 15 minutes, after which that network waits 15 "
+        "minutes before trying that number again. Other networks, and a browser that has "
+        "signed in to the account before, are not stopped.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.otp_failures_per_number_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-119-17), to be confirmed before going live: wrong SMS codes for one "
+        "phone number within an hour, from all addresses together, after which new tries for "
+        "that number slow down (auth.sign_in_slow_seconds). Nobody is locked out by them.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.recovery_wait_hours",
+        48,
+        "int",
+        "PROVISIONAL (P-119-19), to be confirmed before going live: hours after MarkX staff "
+        "make a recovery code before it works (the founder chose 48). Meanwhile the account "
+        "shows a warning, and the owner signing in cancels the code.",
+        24,
+        336,
+    ),
+    SettingSpec(
+        "auth.recovery_telegram_block_days",
+        7,
+        "int",
+        "PROVISIONAL (P-119-20), to be confirmed before going live: days after a recovery "
+        "with a code from MarkX staff during which the account cannot connect a Telegram "
+        "account (the founder chose 7).",
+        1,
+        90,
+    ),
     SettingSpec(
         "sms.failure_alert_percent",
         20,

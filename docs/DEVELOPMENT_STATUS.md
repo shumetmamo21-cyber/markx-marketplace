@@ -1,14 +1,16 @@
 # Development status
 
-**Last updated:** 9 December 2026, by the session carrying out **part 1 of
-the founder's two-part request of 9 December 2026** (D-118: the dark green
-header and its side menu, "Become a seller" everywhere, anyone signed in
-may apply to sell), on branch `claude/loving-euler-8vhbkr`, from `main` at
-`5c3b277` (the merge of pull request #25, D-117) with the complete history.
-Part 2 (email and password sign-in) is a separate branch and pull request,
-recorded in its own entry once built. This change's own pull request is
-recorded with its runs and merge commit in the session's report. **Main's
-recent merge commits:** `5c3b277`, pull request #25 (D-117); `248b1c5`,
+**Last updated:** 10 December 2026, by the session that **fixed the two
+defects the outside review of pull request #27 found** (D-119 section 11),
+on that pull request's own branch, `claude/loving-euler-8vhbkr-part2`, from
+its commit `ece22dc`. Before it: 9 December 2026, by the session carrying
+out **part 2 of the founder's two-part request of 9 December 2026** (D-119:
+email and password sign-in for everyone, Telegram second, staff sign-in
+unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
+request #26, D-118, part 1) with the complete history. The pull request's
+runs and its merge are in the session's report. **Main's
+recent merge commits:** `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
 `eeef545`, pull request #20 (D-112);
@@ -25,6 +27,75 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The outside review's two defects fixed (10 December 2026, D-119 section 11)
+
+**Pull request #27, on its own branch, from `ece22dc`.** The outside review
+(`docs/reports/2026-12-09-pr27-independent-review.md`, branch
+`claude/stoic-faraday-sncwr1`) found two DEFECTS and passed the rest. The
+founder set the rules; this applies them. **One more migration, `0032`,
+forward-only; nothing deleted. Nothing deployed; no server, account or paid
+resource; MarkX moves no customer's money and sends no email.** Details,
+the PROVISIONAL values P-119-13 to P-119-22 (and P-119-4 and P-119-8,
+changed), what remains and F-36: `docs/DECISIONS.md`, D-119 section 11.
+
+| The founder's rule | What was built | Proof |
+| --- | --- | --- |
+| D1: wrong attempts lock out only the address and network they came from, for that account | 5 wrong passwords from one network address, or 10 from one network (P-119-13), pause that place for that email address for 15 minutes; nothing else | `test_wrong_passwords_pause_the_address_and_network_they_come_from_for_that_account` |
+| D1: a browser that signed in before is never locked out by others | The `markx_browser` cookie (HttpOnly, sent only to the sign-in routes, a keyed hash stored, a year, P-119-15) marks a known browser; it is counted only on its own | `test_a_browser_that_signed_in_before_...`, `test_a_known_browser_is_still_paused_by_its_own_...`, `test_the_browser_cookie_is_private_...`; demonstration 1 turned around |
+| D1: many wrong attempts from many places slow down new browsers, never lock the owner out | 20 wrong passwords an hour from everywhere (P-119-4, changed) allow a new browser one try a minute per network (P-119-14) | `test_many_wrong_passwords_slow_new_browsers_and_never_the_owners_own` |
+| D1: a valid, unused recovery code always works | Checked before every limit; wrong tries never end it; 16 digits (P-119-18) | `test_a_valid_recovery_code_works_whatever_the_lock`; demonstration 2 turned around |
+| D1: the same for SMS codes | A code works only in the browser that asked; wrong codes lock only their browser, address or network (P-119-16); many slow new browsers (P-119-17); a known browser keeps its own allowance | Six SMS tests in `test_d119_review_fixes.py`; every SMS test from before passes unchanged |
+| D2: a phone number is never proof | No number in the staff tool or its guidance | `test_review_3_...`, `test_the_tool_never_shows_a_phone_number_and_never_the_answers` |
+| D2: an account with Telegram recovers through Telegram | No code when Telegram is or was connected | `test_review_3_...` (disconnected too) |
+| D2: otherwise, only after checking the account's own history; none without orders | Staff enter an order's code, one item and the day; the tool shows no answer; wrong checks logged and counted; no orders, no code | `test_staff_make_a_code_only_after_checking_...`, `test_an_account_without_orders_...` |
+| D2: a 48-hour wait with a warning; the owner signing in cancels | `usable_from` (P-119-19); a warning on every shop and dashboard page; "Cancel this code"; any sign-in cancels | `test_a_staff_code_works_only_after_48_hours_...`, `test_the_owner_signing_in_cancels_the_request` (password, SMS, Telegram), `test_the_owner_can_cancel_the_request` |
+| D2: a new password; no other Telegram for 7 days | The code works only with a new password; Telegram link, Mini App and the claim by number wait 7 days (P-119-20) | `test_a_staff_code_never_signs_in_without_a_new_password`, `test_review_4_...`, `test_after_a_staff_code_telegram_waits_seven_days_...` |
+| D2: every step logged with the member of staff; a second one approves when there is one | Look-up, wrong check, code, approval, rejection logged by name; approval by another member of staff who could act (P-119-21) | `test_every_step_is_logged_...`, `test_a_second_member_of_staff_must_approve_...`, `test_a_code_staff_reject_never_works`, `test_with_no_other_member_of_staff_...`, `test_staff_in_the_accounts_own_shop_cannot_approve_its_code` |
+| Search for any other way staff help could reach the wrong person | None open: moving a number to another Telegram account has no tool (F-24 now requires these rules); adding staff by number gives no access by itself; handover codes go to the account. Found outside staff help: a shop owner adds team members by number (F-36, OPEN) | D-119 section 11 |
+| Every new message in English and Amharic | 42 new texts on the website (11 error messages, 1 notice, 7 account texts, 22 staff texts, 1 Telegram refusal) and 9 changed (5 staff texts, a notice, the code hint, and on “Forgot password?” the way through support and the wrong-code answer, which now say what support asks and that the code works only after a wait), each in both languages; 2 staff texts about the phone number removed; every new setting's description in both | `messages.test.ts` (same keys and placeholders), `notifications.test.ts`, `telegram-sign-in.test.ts` |
+
+Four existing API tests and one line of a web test changed, because the
+founder's rules changed what they asserted (D-119 section 11 lists them and
+why); none removed, no check weakened. The pull request's first Browser
+journeys run (#97) found the staff settings page 7 pixels wider than a
+360-pixel phone (a new setting's description names a long setting); a
+description there now wraps a long word, and the journey's check is
+unchanged. Results: "Tests executed" below.
+
+**On the server, after the merge** (the founder's or the architect's step,
+not done here): migrations `0031` and `0032` run with the others. People
+signed in before keep their sessions; each browser becomes known at its
+next successful sign-in.
+
+## Email and password for everyone, Telegram second; staff sign-in unchanged (9 December 2026, D-119)
+
+**Part 2 of the founder's request of 9 December 2026, not merged:** sign-in
+is security work, so an independent review comes first. The founder's
+decision in it: email and password become the main way to sign in and to
+make an account, for buyers and sellers alike, in place of "Telegram only"
+(SI-1); Telegram stays second; staff keep their sign-in. **One migration,
+`0031`, forward-only: new columns, one new table, and `users.phone` may now
+be empty; no existing row changed, nothing deleted. MarkX moves no
+customer's money and sends no email. Nothing deployed; no server, account
+or paid resource.** Details, twelve PROVISIONAL values (P-119-1 to
+P-119-12) and four points that are UNKNOWN: `docs/DECISIONS.md`, D-119.
+Raises F-35 (asking before a Telegram sign-in makes a new account).
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| One sign-in page and one registration page for everyone: "Continue with email" (green, the main button), "Continue with Telegram", a link to create an account; a seller is the same account after an approved application | `/sign-in`: email and password with "Continue with email" white on green, then (where the server has Telegram) the outlined "Continue with Telegram", then "Create an account"; `/register` (new): name, email, password; "Become a seller" opens the application from the same account | `email-sign-in.test.ts` (the order, the green button, the fields); `e2e/email-account.mjs` on a 360-pixel touch screen: the order and colours, then register, sign in, order, apply to sell, approved, "Your shop" on the same account |
+| Registration: name, email and password; addresses unique whatever their capital letters; passwords stored like staff passwords, with a PROVISIONAL minimum | Stored in lower case, refused twice by the API and by the database; Argon2id, as staff passwords; at least 10 characters (P-119-1); too-easy passwords refused | `test_d119_email_sign_in.py` (registering, one account whatever the capitals, the checks, the database's rules) |
+| Every email "not yet confirmed"; "Forgot password" through a connected Telegram account, or through staff with a logged tool that follows the not-your-own-shop rule; the screen says how to recover | Every address "Not yet confirmed" (shown on the account page); `/forgot-password` (new) with the two ways; for 30 minutes after a Telegram sign-in a new password needs no old one (P-119-11); `/admin/accounts` (new): staff find the account and make a one-time code, logged, refused for their own shop and account and for staff accounts | The tests of recovery through Telegram and through staff, and of the tool's roles and refusals; the journey: "Forgot password?" names both ways; axe on the new pages |
+| A Telegram user adds an email and password on the account page; an email user connects Telegram; never two accounts by accident | "How you sign in" on the account page: add an address and a password, or change the password; Telegram's existing connection; an address or a Telegram account of another account refused; where MarkX cannot tell (signed out, the other way), the sign-in and registration pages warn first; F-35 for the rest | The tests of adding an email to a Telegram account and of the refusals; `email-sign-in.test.ts` and both journeys check the warnings |
+| Safety: the same answer for an unknown email and a wrong password; limits per account, per address and per network; the existing session and request-forgery protections; a real server allows email sign-in with every other check as it is | One answer, the same work and the same counting; limits P-119-2 to P-119-7; the same session cookie and request-forgery check; no switch for email; accounts with no confirmed phone number also held to a guest's buying limits (P-119-12) | The tests of the same answer, of each limit, of the production settings, and of buying with no confirmed phone number (a digital item included) |
+| Staff keep their current, stronger sign-in, unchanged | A session signed in with a password or a recovery code is refused for the staff step; the staff sign-in page says so | The staff-step test; the Telegram sign-in journey's staff page |
+| Tests failing on the old code; no test weakened; every message in English and Amharic | 36 API tests, 19 web unit tests and one journey added; existing tests changed only to say more; 106 new texts on the website, each in both languages | "Tests executed" below |
+
+**After the review and a merge, on the server** (the founder's or the
+architect's step, not done here): migration `0031` runs with the others.
+Type MarkX's support contact under Settings (`support.contact`, P-118-1),
+so "Forgot password" can show it.
 
 ## The dark green header, its side menu, and "Become a seller" for anyone signed in (9 December 2026, D-118)
 
@@ -1206,6 +1277,11 @@ the local folders, MinIO, Amazon S3 or Cloudflare R2 by configuration
 built:** the bot (the founder creates it); Telegram *linking* (D-093)
 and Telegram *sign-in* for everyone (D-101, decision SI-1) are built and
 switched off until it exists; SMS is switched off (D-101); deployment. Nothing is deployed anywhere.
+Since D-119 (the founder's decision of 9 December 2026, which replaces
+SI-1's Telegram only), **email and password are the main way to sign in
+and to make an account, for everyone, with Telegram second**; there is no
+switch for it, and MarkX sends no email, so every address is "not yet
+confirmed". Staff sign-in is unchanged.
 
 ## Sessions so far
 
@@ -2428,6 +2504,180 @@ Be careful with these. They were written and never exercised.
   D-083). Before that they were never deleted.
 
 ## Tests executed
+
+**The outside review's two defects fixed** (D-119 section 11), on 10
+December 2026, pull request #27's branch `claude/loving-euler-8vhbkr-part2`
+from its commit `ece22dc` (complete history). PostgreSQL 17.12 and MinIO in
+containers, with `MARKX_TEST_MINIO_REQUIRED=1`, `MARKX_TEST_BACKUP_REQUIRED=1`,
+the least-privilege MinIO users and PostgreSQL 17.12's tools, as in CI, so
+nothing is skipped; a second PostgreSQL for the runs made beside the whole
+suite and for the old code. The images were built with the session proxy's
+certificate (`MARKX_BUILD_CA`). The journeys were not run on this machine:
+CI's Browser journeys run every journey on the pull request. **Nothing
+reached Telegram, Google, an email service or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider -rs (this branch)    ->  2545 passed, 0 skipped in 29 min 39 s (CI on
+                                                              ece22dc: 2506 passed, 3 skipped, the three that
+                                                              need root, which ran here)
+  tests/api/test_d119_email_sign_in.py again (its wording changed during the whole run)
+                                                          ->  36 passed in 23 s
+  tests/api/test_d119_review_fixes.py (36 tests, new)      ->  36 passed in 55 s
+  the tests nearest the change (accounts, staff, Telegram, SMS, CSRF, retention, the shop team, unit)
+                                                          ->  863 passed in 3 min 27 s
+the new API tests on the old code (ece22dc, with the new test files; the one
+  import that does not exist there, KnownBrowser, replaced by a stand-in)
+                                                          ->  36 failed, 0 passed: the owner refused (429 for 200),
+                                                              no known-browser cookie, wrong codes lock the number
+                                                              (otp_invalid for otp_locked), the new settings do not
+                                                              exist, the staff tool shows "+2519••••7788", makes a
+                                                              code with no check, no wait and no approval (no
+                                                              "refusal", "recovery_pending" or "needs_approval"), a
+                                                              wrong check is accepted (201 for 409), the new routes
+                                                              answer 404, the database has no approval columns
+the review's six demonstrations, unchanged (its appendix), on the old code ece22dc
+                                                          ->  6 passed (each problem present; the timing: 91.3 ms
+                                                              for a wrong password, 89.9 ms for an unknown address,
+                                                              1.5%), as the review found
+the same six, unchanged, on this branch                   ->  5 failed, 1 passed (below: each failure is where the
+                                                              problem used to happen)
+the timing demonstration with one line added, lifting the new pause per
+  network (P-119-13) as it lifts the others              ->  passed: 116.2 ms for a wrong password, 118.8 ms for an
+                                                              unknown address, 2.3% (the review's limit 15%; this
+                                                              machine was building the production images meanwhile)
+ruff check / ruff format --check / mypy markx             ->  passed / 324 files already formatted / no issues in
+                                                              180 files
+alembic upgrade head / alembic check (a fresh database)   ->  0001 to 0032 applied / no new upgrade operations; 83
+                                                              tables (84 with alembic_version)
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+the changed web tests on the old code (ece22dc): email-sign-in, sign-in-problem, notifications,
+  telegram-sign-in                                        ->  4 failed, 32 passed: a code cut at 8 digits, no words
+                                                              for otp_slowed, auth.recovery_cancelled or the
+                                                              refusal recently_recovered (the 32 are unchanged)
+apps/web: npm run gen:api / lint / typecheck / vitest / build
+                                                          ->  no change to schema.d.ts / passed / passed / 321
+                                                              passed in 35 files (ece22dc: 320) / built
+production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, MARKX_BUILD_CA set)
+                                                          ->  169 passed, 0 failed in 12 min 34 s (this change touches
+                                                              no file in infra/; texts changed during the run)
+Browser journeys #97 on GitHub (this change's first push, b74241a)
+                                                          ->  failed in "Admin screens": /en/admin/settings was 7px
+                                                              wider than a 360px screen (P-119-14's description names
+                                                              a long setting); the journeys after it did not run
+every journey, in CI's order and with CI's settings, on this machine (Compose, demo data, the web app's
+  production build), after the fix (a setting's description wraps a long word)
+                                                          ->  all passed, page-weight to turnstile-widget: every page
+                                                              within its budget; every new admin page fits 360px;
+                                                              152 pages in both languages without an accessibility
+                                                              violation; no console errors
+```
+
+**Email and password for everyone, Telegram second; staff sign-in
+unchanged** (D-119, part 2 of the founder's request of 9 December 2026), on
+9 December 2026, branch `claude/loving-euler-8vhbkr-part2` from `main` at
+`f28a9c8` (complete history). PostgreSQL 17.12 in containers (a second one
+for the runs made beside the whole suite and for the old code). **This
+machine had no MinIO and no PostgreSQL 17 client tools, so 126 tests
+skipped here, as for D-118** (`tests/storage`); CI runs them with
+`MARKX_TEST_MINIO_REQUIRED=1` and `MARKX_TEST_BACKUP_REQUIRED=1`. The
+journeys ran against the production build of the web app and the API with
+demo data (`seed_demo`), in CI's order and with CI's settings; CI's Browser
+journeys run every journey on the pull request. **Nothing reached
+Telegram, Google, an email service or any server.**
+
+```text
+uv run pytest -q -p no:cacheprovider (main, f28a9c8, before the change)
+                                                          ->  main's code is D-118's ddc7d1d (the merge added only
+                                                              documents): 2347 passed, 126 skipped on this machine
+                                                              (D-118's run); CI #218 passed on f28a9c8
+uv run pytest -q -p no:cacheprovider (this branch)        ->  2382 passed, 126 skipped in 25 min 13 s (main's 2347
+                                                              and the 35 new tests the file had when the run
+                                                              started; none removed)
+  tests/api/test_d119_email_sign_in.py (36 tests: the 36th, a digital item bought by an account with no phone
+  number, was written during that run)                    ->  36 passed in 31 s; with tests/api/test_d115_digital.py,
+                                                              whose helpers the 36th uses: 47 passed in 49 s
+the new API tests on the old code (f28a9c8, with the new test file)
+                                                          ->  cannot load: AccountRecoveryCode does not exist
+  with that one import replaced by a stand-in             ->  36 failed: the new routes answer 404 (/auth/email/...,
+                                                              /me/email, /admin/accounts/...), GET /me has no
+                                                              "email" or "has_password", the settings do not exist,
+                                                              the database still requires a phone number
+ruff check / ruff format --check / mypy markx             ->  passed / 320 files already formatted / no issues in 177 files
+alembic upgrade head / alembic check                      ->  0030 -> 0031 on a database the old code (f28a9c8)
+                                                              made and filled with its demo data: its 5 accounts and
+                                                              5 sessions keep every old column, phone numbers
+                                                              included (that data has no orders); no address, no
+                                                              recovery code / no new upgrade operations
+check_openapi_copy --exact openapi.json / the web's copy  ->  both match the API exactly
+apps/web: npm run gen:api / lint / typecheck / vitest / build
+                                                          ->  no change to schema.d.ts / passed / passed / 320 passed
+                                                              in 35 files (main: 301 in 34) / built
+the new and changed web tests on the old code (f28a9c8)   ->  email-sign-in.test.ts cannot load (./email-sign-in does
+                                                              not exist); with only that helper copied in, 16 of 19
+                                                              fail (the 3 that pass test the helper itself);
+                                                              menu.test.ts 3 failed (no "Account recovery");
+                                                              notifications.test.ts 1 failed (no words for the new
+                                                              notices)
+page-weight.mjs (ceilings 210 KB before images, 170 KB of script)
+                                                          ->  home 193.4, search 197.1, product 207.0, product
+                                                              (English) 204.6, sign-in 208.3 KB; script at most
+                                                              163.1 KB (D-118's build on this machine: 192.8,
+                                                              196.9, 206.8, 204.5, 198.2 KB; CI measures less, for
+                                                              main's sign-in page 183.7 KB). Each form receives only
+                                                              its own words; sending the whole email section made
+                                                              the sign-in page 209.4 KB
+every journey in CI's order but its last (turnstile-widget, run after the last change, below): page-weight,
+  seller-dashboard, buyer-journey, staff-journey, admin-queues, shop-screens, setup-and-account, side-menu,
+  email-account (new), network-recovery, sign-in-cooldown, telegram-connection (off and on), telegram-sign-in,
+  release1-d107, guest-checkout, own-listing, digital-download, every-page-a11y
+                                                          ->  passed, no console error. Two first runs stopped on
+                                                              this machine: admin-queues, whose exact staff menus
+                                                              did not yet list "Account recovery" (added, then it
+                                                              passed); and release1-d107, because this machine's web
+                                                              app was started without MARKX_PUBLIC_ORIGIN, which CI
+                                                              sets for the whole job, so the shop page had no
+                                                              "Share" link (started with it, it passed)
+after the last change (the notes where a second account could start): page-weight, email-account,
+  telegram-sign-in, every-page-a11y, turnstile-widget (the web app served again with a placeholder site key,
+  as in CI)
+                                                          ->  passed (email-account's first run stopped on one of
+                                                              its own checks, which matched two lines; made exact,
+                                                              it passed); page-weight measured the same sizes as
+                                                              above; turnstile-widget: one widget, the sign_in
+                                                              action, a fresh token each try; every-page-a11y:
+                                                              "152 pages: no accessibility violation, no old
+                                                              yellow, every filled button in the founder's colours
+                                                              (546 green)"; its
+                                                              list adds /register, /forgot-password and
+                                                              /admin/accounts in both languages, and some of its
+                                                              pages depend on the data it finds (an order, a bill),
+                                                              so its count differs from D-118's 140
+CI on the pull request's first commit (28038a5): CI #219 / Browser journeys #95
+                                                          ->  passed / failed in the new journey, at its staff
+                                                              sign-in ("staff sign-in refused"). The staff journeys
+                                                              before it (staff-journey, admin-queues, shop-screens,
+                                                              setup-and-account) each sign in within the half-minute
+                                                              of the one before, so each first code is refused as
+                                                              used already and its retry gets in; each refusal
+                                                              counts towards the lock of that staff account for that
+                                                              network address (5 in one 15-minute window, P-101-4),
+                                                              which then answers like a wrong password. The new
+                                                              journey's first code was the fifth refusal, so its
+                                                              retry was locked out. Fixed in the journey: its first
+                                                              attempt waits for a code nobody has used (no check
+                                                              changed)
+the same situation on this machine (4 refusals counted; the journey before signed in this half-minute)
+                                                          ->  with the fix: signed in at the next half-minute, still
+                                                              4 refusals counted; once a fifth was counted, a fresh,
+                                                              unused code was refused with CI's words ("That did not
+                                                              work. Check the phone, the password and the code.")
+the new journey against main's build (f28a9c8, its own API and demo database)
+                                                          ->  fails at its first check: "methods:
+                                                              {"telegram":false,"sms":true,"staff_phone_password":
+                                                              true}" (no email sign-in); without that check, at the
+                                                              first screen: no "Continue with email" button
+production rehearsal                                      ->  not run: this branch changes no file in infra/
+```
 
 **The dark green header, its side menu, and "Become a seller" for anyone
 signed in** (D-118, part 1 of the founder's request of 9 December 2026), on
@@ -4432,8 +4682,10 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0028` | `20261203_1800_commission_and_monthly_bills.py` | MarkX's fee, billed monthly (D-116): the founder's rule (3%, capped at ETB 1,500 per shop's part, P-116-1), one `commission_rules` row added only if no marketplace-wide rule for direct orders exists; `commission_rules` append-only (a trigger); `fee_charges` gains who took a fee back and why; `sellers.bill_paused_at`; the tables `seller_bills` and `seller_bill_lines` (lines append-only, a bill's amounts never change once made). No data changed or deleted (added to this table on 9 December 2026) |
 | `0029` | `20261209_1200_founding_free_months.py` | Founding shops' free months (D-117, the founder's decision F-34): `commission_rules` may hold the scope `founding` (with a shop, 0%, no cap and an end, by the CHECK `ck_commission_rules_founding_is_free_for_a_time`; one per shop, the unique index `uq_commission_rules_one_founding_per_seller`); `fee_charges.free_rule_id` (the founding rule that made a sale free; a foreign key, and the CHECK `ck_fee_charges_free_costs_nothing`). Then every shop approved on or before 31 March 2027 is marked a founding shop (`sellers.is_founding`), and one still inside its free months, counted from its approval day, gets its founding rule from the migration on. A new empty column; no order, fee, bill or ledger entry changed; nothing deleted |
 | `0030` | `20261209_1500_open_seller_applications.py` | Anyone signed in may apply to sell (D-118, the founder's decision): if the server stored `sellers.invite_only = true`, it becomes `false`, with an audit entry (`setting.change`, by the system); a stored `false` or no stored value is left alone. Data only: no table or column; nothing deleted |
+| `0031` | `20261209_1800_email_sign_in.py` | Email and password for everyone (D-119): `users.phone` may be empty (every account keeps a phone number or an email address, `ck_users_phone_or_email`); `users.email` unique and stored in lower case; `users.email_confirmed_at` (empty for every address: MarkX cannot send email yet); `users.password_hash` and `password_changed_at` (Argon2id, as staff passwords; an email always comes with a password); `sessions.sign_in_method`; the table `account_recovery_codes` (keyed hashes only); `orders.buyer_network_hash` (an account with no confirmed number is held to a guest's limits). No existing row changed, nothing deleted (added to this table on 10 December 2026) |
+| `0032` | `20261210_0900_sign_in_lockout_and_staff_recovery_fixes.py` | The fixes of the outside review of pull request #27 (D-119 section 11): the table `known_browsers` (a keyed hash of a browser that signed in to an account, so other people's wrong tries never lock it out); `otp_challenges.browser_hash` (an SMS code works only in the browser that asked) and `otp_locks.scope` (wrong codes lock only the address, network or browser they came from; old rows keep the scope `number` and run out within 15 minutes); `account_recovery_codes` gains `usable_from` (the 48-hour wait), `needs_approval`, who approved and when, the order staff checked and `revoked_reason`; every code still open is revoked (`rules_changed`), since none was made under the new rules; a new refusal reason, `recently_recovered`, for Telegram links and sign-ins. Forward-only; no row deleted |
 
-The schema has 81 tables (82 with `alembic_version`; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 83 tables (84 with `alembic_version`, counted on a fresh database at `0032` on 10 December 2026; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

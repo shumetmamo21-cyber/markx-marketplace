@@ -51,6 +51,9 @@ after "Disconnect Telegram", which only stops messages.
 * The account with T has another number, and P belongs to nobody: the
   account's number becomes P (Telegram confirmed it), recorded in the audit
   log and told to the person in the app.
+* The account with T has no number yet (made with an email address, D-119,
+  then connected to T), and P belongs to nobody: the account gets P, which
+  Telegram confirmed, recorded in the audit log.
 * The account with T has another number and P belongs to a second account:
   refused (one number, one account).
 
@@ -72,7 +75,7 @@ from sqlalchemy import Text, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import telegram_link
+from markx.accounts import recovery_codes, telegram_link
 from markx.accounts.models import (
     LANGUAGES,
     Session,
@@ -519,12 +522,20 @@ def _settle_account(
             db.refresh(user)
             return TelegramSignInFailure.PHONE_IN_USE
         _reconnect(db, user, telegram_id, now)
-        audit.record_by(
-            db, Actor(type="user", user_id=user.id), "account.phone_changed", "user", user.id,
-            before={"phone": mask_phone(before)},
-            after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
-        )  # fmt: skip
-        notifications.notify(db, user.id, "auth.phone_changed")
+        if before is None:
+            # An account made with an email address (D-119) gets its first
+            # number: nothing changed that the person must be warned about.
+            audit.record_by(
+                db, Actor(type="user", user_id=user.id), "account.phone_added", "user", user.id,
+                after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+            )  # fmt: skip
+        else:
+            audit.record_by(
+                db, Actor(type="user", user_id=user.id), "account.phone_changed", "user",
+                user.id, before={"phone": mask_phone(before)},
+                after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+            )  # fmt: skip
+            notifications.notify(db, user.id, "auth.phone_changed")
     elif by_phone is not None:
         user = by_phone
         if user.telegram_id is not None and user.telegram_id != telegram_id:
@@ -537,6 +548,13 @@ def _settle_account(
             return TelegramSignInFailure.PHONE_ON_OTHER_TELEGRAM
         if user.status != UserStatus.ACTIVE:
             return TelegramSignInFailure.ACCOUNT_INACTIVE
+        if (
+            user.bound_telegram_id is None
+            and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
+        ):
+            # Recovered with a staff code a few days ago: no new Telegram
+            # account takes the account yet (D-119, P-119-20).
+            return TelegramSignInFailure.RECENTLY_RECOVERED
         try:
             with db.begin_nested():
                 user.telegram_id = telegram_id

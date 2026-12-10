@@ -1,6 +1,150 @@
 {
   "components": {
     "schemas": {
+      "AccountLookupIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "AccountLookupIn",
+        "type": "object"
+      },
+      "AccountLookupOut": {
+        "additionalProperties": false,
+        "description": "What the recovery tool shows a member of staff (D-119): enough to\nhelp, no more. Never the phone number, which proves nothing (numbers are\nrecycled, rule 2a of D-101), and never the answers to the check.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "is_staff": {
+            "title": "Is Staff",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "open_code_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Code Expires At"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "staff_account_not_recoverable",
+                  "account_blocked",
+                  "recovery_through_telegram",
+                  "recovery_no_history"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why staff cannot make a code; null when they may.",
+            "title": "Refusal"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecoveryRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shops": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shops",
+            "type": "array"
+          },
+          "telegram_connected": {
+            "title": "Telegram Connected",
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "wrong_checks": {
+            "default": 0,
+            "description": "Checks of this account that did not match, in the last 7 days.",
+            "title": "Wrong Checks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "telegram_connected",
+          "created_at",
+          "shops",
+          "is_staff",
+          "open_code_expires_at"
+        ],
+        "title": "AccountLookupOut",
+        "type": "object"
+      },
+      "AddEmailIn": {
+        "additionalProperties": false,
+        "description": "Add an email address and a password to the signed-in account (D-119).",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "AddEmailIn",
+        "type": "object"
+      },
       "AddressIn": {
         "additionalProperties": false,
         "properties": {
@@ -975,6 +1119,80 @@
           "request_id"
         ],
         "title": "AuditEntryOut",
+        "type": "object"
+      },
+      "AwaitingApprovalOut": {
+        "additionalProperties": false,
+        "description": "A recovery code waiting for a second member of staff (P-119-21).",
+        "properties": {
+          "checked_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Order"
+          },
+          "code_id": {
+            "format": "uuid",
+            "title": "Code Id",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_by_you": {
+            "title": "Issued By You",
+            "type": "boolean"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "usable_from": {
+            "format": "date-time",
+            "title": "Usable From",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code_id",
+          "user_id",
+          "email",
+          "issued_by",
+          "issued_by_you",
+          "requested_at",
+          "usable_from",
+          "expires_at",
+          "checked_order"
+        ],
+        "title": "AwaitingApprovalOut",
         "type": "object"
       },
       "BillDetailOut": {
@@ -2685,6 +2903,36 @@
         "title": "CategoryUpdateIn",
         "type": "object"
       },
+      "ChangePasswordIn": {
+        "additionalProperties": false,
+        "description": "A new password. `current_password` is needed unless this session was\nsigned in with Telegram (D-119: \"Forgot password\" through Telegram).",
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          },
+          "new_password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password"
+        ],
+        "title": "ChangePasswordIn",
+        "type": "object"
+      },
       "CheckInIn": {
         "additionalProperties": false,
         "properties": {
@@ -3452,6 +3700,108 @@
           "individual_enabled"
         ],
         "title": "EligibilityOut",
+        "type": "object"
+      },
+      "EmailRecoverIn": {
+        "additionalProperties": false,
+        "description": "Forgot password, through MarkX staff (D-119): the one-time code staff\ngave the person, their email address and a new password.",
+        "properties": {
+          "code": {
+            "pattern": "^[0-9][0-9 -]{6,30}[0-9]$",
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code",
+          "new_password"
+        ],
+        "title": "EmailRecoverIn",
+        "type": "object"
+      },
+      "EmailRegisterIn": {
+        "additionalProperties": false,
+        "description": "A new account with a name, an email address and a password (D-119).",
+        "properties": {
+          "bot_token": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Token"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "title": "EmailRegisterIn",
+        "type": "object"
+      },
+      "EmailSignInIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "EmailSignInIn",
         "type": "object"
       },
       "FeeReversalIn": {
@@ -4753,6 +5103,27 @@
             "title": "Csrf Token",
             "type": "string"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_confirmed": {
+            "default": false,
+            "title": "Email Confirmed",
+            "type": "boolean"
+          },
+          "has_password": {
+            "default": false,
+            "title": "Has Password",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -4773,9 +5144,33 @@
             ],
             "title": "Name"
           },
+          "password_change_needs_current": {
+            "default": true,
+            "description": "A new password needs the current one: false only within 30 minutes of a sign-in with Telegram (D-119, P-119-11).",
+            "title": "Password Change Needs Current",
+            "type": "boolean"
+          },
           "phone": {
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "recovery_pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecoveryPendingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MarkX staff were asked to recover this account (D-119): show a clear warning. Signing in, or `POST /me/recovery/cancel`, cancels it."
           },
           "sellers": {
             "items": {
@@ -4788,6 +5183,18 @@
             "title": "Session Kind",
             "type": "string"
           },
+          "sign_in_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this session was signed in: sms, telegram, mini_app, password, recovery_code or staff; null for a session from before D-119.",
+            "title": "Sign In Method"
+          },
           "staff": {
             "anyOf": [
               {
@@ -4797,6 +5204,19 @@
                 "type": "null"
               }
             ]
+          },
+          "telegram_connect_blocked_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After a recovery with a staff code, no Telegram account can be connected until then (D-119, P-119-20).",
+            "title": "Telegram Connect Blocked Until"
           },
           "unread_notifications": {
             "title": "Unread Notifications",
@@ -4869,8 +5289,15 @@
             "title": "Name"
           },
           "phone": {
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "role": {
             "title": "Role",
@@ -8094,6 +8521,142 @@
         "title": "RealPhotoOut",
         "type": "object"
       },
+      "RecoveryCheckIn": {
+        "additionalProperties": false,
+        "description": "What the person told staff about one of their own orders (D-119).",
+        "properties": {
+          "item": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Item",
+            "type": "string"
+          },
+          "order_code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Order Code",
+            "type": "string"
+          },
+          "ordered_on": {
+            "format": "date",
+            "title": "Ordered On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_code",
+          "item",
+          "ordered_on"
+        ],
+        "title": "RecoveryCheckIn",
+        "type": "object"
+      },
+      "RecoveryCodeOut": {
+        "additionalProperties": false,
+        "description": "A one-time recovery code, shown once to the member of staff who made\nit; never stored or logged (D-119). It works only from `usable_from`, and\nonly once approved when `needs_approval`.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
+          "usable_from": {
+            "format": "date-time",
+            "title": "Usable From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "usable_from",
+          "expires_at",
+          "needs_approval"
+        ],
+        "title": "RecoveryCodeOut",
+        "type": "object"
+      },
+      "RecoveryPendingOut": {
+        "additionalProperties": false,
+        "description": "A staff recovery request waiting for the account (D-119): its code\nworks from `usable_from` unless the owner signs in or cancels it.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "usable_from": {
+            "format": "date-time",
+            "title": "Usable From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requested_at",
+          "usable_from",
+          "expires_at"
+        ],
+        "title": "RecoveryPendingOut",
+        "type": "object"
+      },
+      "RecoveryRequestOut": {
+        "additionalProperties": false,
+        "description": "A recovery code staff made for an account, as staff see it: never the code.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "code_id": {
+            "format": "uuid",
+            "title": "Code Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "needs_approval": {
+            "description": "A second member of staff must approve it.",
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "usable_from": {
+            "description": "It works from then (P-119-19).",
+            "format": "date-time",
+            "title": "Usable From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code_id",
+          "requested_at",
+          "usable_from",
+          "expires_at",
+          "needs_approval",
+          "approved"
+        ],
+        "title": "RecoveryRequestOut",
+        "type": "object"
+      },
       "RemoveImageIn": {
         "properties": {
           "reason": {
@@ -10438,8 +11001,19 @@
       },
       "SignInMethodsOut": {
         "additionalProperties": false,
-        "description": "Which ways of signing in this server offers (D-101, decision SI-1).",
+        "description": "Which ways of signing in this server offers (D-101, decision SI-1;\nD-119: email and password for everyone, everywhere).",
         "properties": {
+          "email": {
+            "default": true,
+            "description": "Signing in and making an account with an email address and a password (D-119). On every server.",
+            "title": "Email",
+            "type": "boolean"
+          },
+          "password_min_length": {
+            "description": "The fewest characters a new password may have (the setting auth.password_min_length, D-119).",
+            "title": "Password Min Length",
+            "type": "integer"
+          },
           "sms": {
             "description": "Signing in with an SMS code is switched on (a backup).",
             "title": "Sms",
@@ -10459,7 +11033,8 @@
         "required": [
           "telegram",
           "sms",
-          "staff_phone_password"
+          "staff_phone_password",
+          "password_min_length"
         ],
         "title": "SignInMethodsOut",
         "type": "object"
@@ -11751,7 +12326,8 @@
                   "phone_not_ethiopian",
                   "phone_on_other_telegram",
                   "phone_in_use",
-                  "account_inactive"
+                  "account_inactive",
+                  "recently_recovered"
                 ],
                 "type": "string"
               },
@@ -12209,6 +12785,223 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/accounts/lookup": {
+      "post": {
+        "description": "The account with an email address, for a person who forgot their\npassword and has no Telegram (D-119). Written to the audit log. The\naddress travels in the body, never in a web address. Never the phone\nnumber (it proves nothing: numbers are recycled, D-101 rule 2a), and\nnever the details staff must ask the person for.",
+        "operationId": "look_up_account_api_v1_admin_accounts_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountLookupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Look Up Account",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/accounts/recovery-codes": {
+      "get": {
+        "description": "Recovery codes waiting for a second member of staff (P-119-21).",
+        "operationId": "recovery_codes_awaiting_approval_api_v1_admin_accounts_recovery_codes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwaitingApprovalOut"
+                  },
+                  "title": "Response Recovery Codes Awaiting Approval Api V1 Admin Accounts Recovery Codes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recovery Codes Awaiting Approval",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/accounts/recovery-codes/{code_id}/approve": {
+      "post": {
+        "description": "A second member of staff approves a recovery code (P-119-21): never\nthe one who made it; the not-your-own-shop rule applies. Logged.",
+        "operationId": "approve_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Code Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Recovery Code",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/accounts/recovery-codes/{code_id}/reject": {
+      "post": {
+        "description": "Stop a recovery code before it is used: not approved, or withdrawn.\nThe person is told in the app. Logged.",
+        "operationId": "reject_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Code Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Recovery Code",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/accounts/{user_id}/recovery-code": {
+      "post": {
+        "description": "A one-time recovery code for that account, shown once (D-119). Only\nfor an account without Telegram and with orders, after the person told\nstaff the code of one of their orders, an item in it and the day it was\nplaced (`body`). It works after the waiting period (P-119-19) and, when\nanother member of staff could help, once they approved it (P-119-21).\nLogged; refused for your own account, for anyone in a shop you belong\nto, and for staff accounts. Replaces any earlier code.",
+        "operationId": "make_recovery_code_api_v1_admin_accounts__user_id__recovery_code_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RecoveryCheckIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Recovery Code",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
     "/api/v1/admin/audit-log": {
       "get": {
         "description": "Newest first. Page with `before` set to the last id received. `action`\nending in a dot matches every action under it (\"seller.\").",
@@ -16599,9 +17392,135 @@
         ]
       }
     },
+    "/api/v1/auth/email/recover": {
+      "post": {
+        "description": "Forgot password, through MarkX staff (D-119): the one-time code staff\ngave the person, their email address and a new password. Every session\nof the account ends; this browser is signed in. A valid code always\nworks, whatever the limits; it works only after its waiting period and,\nwhen needed, a second member of staff's approval (D-119).",
+        "operationId": "recover_with_code_api_v1_auth_email_recover_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRecoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recover With Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/register": {
+      "post": {
+        "description": "Make an account with a name, an email address and a password, signed\nin at once (D-119). The address is not confirmed: MarkX cannot send email\nyet. Refused while signed in: an account gets an email address on its\naccount page instead, so one person never has two accounts by accident.",
+        "operationId": "register_with_email_api_v1_auth_email_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRegisterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register With Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/sign-in": {
+      "post": {
+        "description": "Sign in with an email address and a password (D-119). An unknown\naddress and a wrong password get the same answer. Wrong tries stop only\nthe place they come from; a browser that has signed in to the account\nbefore is never stopped by other people's (D-119).",
+        "operationId": "sign_in_with_email_api_v1_auth_email_sign_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign In With Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/methods": {
       "get": {
-        "description": "The ways of signing in this server offers (D-101, decision SI-1).",
+        "description": "The ways of signing in this server offers (D-101; D-119: email and\npassword on every server, real ones included).",
         "operationId": "sign_in_methods_api_v1_auth_methods_get",
         "responses": {
           "200": {
@@ -16623,6 +17542,7 @@
     },
     "/api/v1/auth/otp/request": {
       "post": {
+        "description": "Send a login code by SMS, while SMS is on. The code works only in this\nbrowser (D-119), which keeps a `markx_browser` cookie for it.",
         "operationId": "request_otp_api_v1_auth_otp_request_post",
         "requestBody": {
           "content": {
@@ -18794,6 +19714,48 @@
         ]
       }
     },
+    "/api/v1/me/email": {
+      "post": {
+        "description": "Add an email address and a password to the signed-in account (D-119),\nfor someone who signs in with Telegram. An address another account has\nis refused: one person, one account.",
+        "operationId": "add_email_api_v1_me_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Email",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/notifications": {
       "get": {
         "operationId": "list_notifications_api_v1_me_notifications_get",
@@ -19617,6 +20579,70 @@
         "summary": "Add My Problem Photo",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "description": "A new password (D-119). The current one is needed, unless this session\nwas signed in with Telegram: that is \"Forgot password\" through Telegram.\nEvery other session of the account ends.",
+        "operationId": "change_password_api_v1_me_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/recovery/cancel": {
+      "post": {
+        "description": "The owner stops a staff recovery request for their account (D-119):\nits code never works. Nothing happens when there is none.",
+        "operationId": "cancel_recovery_api_v1_me_recovery_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel Recovery",
+        "tags": [
+          "me"
         ]
       }
     },

@@ -142,7 +142,8 @@ async function checkColours(page, label) {
     }
   }
 
-  // 1. A visitor: the shop pages, a product, a shop, the cart and sign-in.
+  // 1. A visitor: the shop pages, a product, a shop, the cart and sign-in;
+  // D-119: making an account and "Forgot password".
   const visitor = await (await browser.newContext(phone)).newPage();
   watch(visitor, 'visitor');
   const product = 'samsung-galaxy-a16';
@@ -150,7 +151,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
-    '/banned-items', '/help',
+    '/banned-items', '/help', '/register', '/forgot-password',
   ]);
   await sweep(visitor, 'visitor', ['/p/no-such-product-for-the-a11y-journey'], { status: 404 });
   if (shots) await visitor.screenshot({ path: `${shots}/a11y-home.png`, fullPage: true });
@@ -205,6 +206,8 @@ async function checkColours(page, label) {
     '/admin/products/new?category=phones', '/admin/setup', '/admin/listings', '/admin/listings?product=xiaomi-redmi-13c',
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff',
+    // D-119: the account recovery tool.
+    '/admin/accounts',
     // D-116: the shops' monthly bills and MarkX's fee.
     '/admin/bills', '/admin/bills?status=draft', '/admin/fees', ...(staffBills.length ? [`/admin/bills/${staffBills[0].id}`] : []),
     ...(staffProducts.length ? [`/admin/products/${staffProducts[0].id}`] : []),

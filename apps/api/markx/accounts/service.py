@@ -1,9 +1,12 @@
 """Sign-in, sessions, profiles and addresses (blueprint D.2, F.4, H.2).
 
-Identity is the phone number. Since decision SI-1 (D-101) everyone signs in
-with Telegram (`telegram_sign_in.py`), which also confirms the number; staff
-then add their password and authenticator code (`staff_step_up`). Sign-in by
-SMS code is kept, switched off unless an SMS provider is configured
+Identity is the phone number or, since D-119, the email address. Since the
+founder's decision of 9 December 2026 (D-119, replacing "Telegram only",
+SI-1) everyone may sign in with an email address and a password
+(`passwords.py`), or with Telegram (`telegram_sign_in.py`), which also
+confirms the number; staff then add their password and authenticator code
+(`staff_step_up`), on top of Telegram only, as before. Sign-in by SMS code
+is kept, switched off unless an SMS provider is configured
 (`MARKX_SMS_PROVIDER`), as a later backup.
 """
 
@@ -27,7 +30,7 @@ from sqlalchemy import CursorResult, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import telegram_link
+from markx.accounts import browsers, telegram_link
 from markx.accounts.models import (
     Address,
     DataRequest,
@@ -35,12 +38,14 @@ from markx.accounts.models import (
     OtpLock,
     Session,
     SessionKind,
+    SignInMethod,
     StaffMember,
     StaffRole,
     TelegramInitDataUse,
     User,
     UserStatus,
 )
+from markx.accounts.signed_in import after_sign_in
 from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
@@ -94,8 +99,12 @@ SESSION_TOUCH_INTERVAL = timedelta(minutes=1)
 MAX_ACTIVE_ADDRESSES = 10
 
 # Verifying against this when no staff account matches keeps the response time
-# the same whether or not the phone number belongs to staff.
+# the same whether or not the phone number belongs to staff; and, since D-119,
+# whether or not an email address has an account.
 _DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
+# Sessions that may not take the staff step (D-119): the staff step stays on
+# top of Telegram (or an SMS code while SMS is on), exactly as before.
+_NOT_FOR_STAFF = frozenset({SignInMethod.PASSWORD.value, SignInMethod.RECOVERY_CODE.value})
 
 
 def get_or_create_user_by_phone(db: DbSession, phone: str, language: str = "am") -> User:
@@ -129,11 +138,141 @@ def _otp_hash(challenge_id: uuid.UUID, code: str) -> bytes:
     return keyed_hash("otp", str(challenge_id), code)
 
 
-def _lock_remaining(db: DbSession, phone: str, now: datetime) -> int | None:
-    lock = db.get(OtpLock, phone)
-    if lock is not None and lock.locked_until > now:
-        return int((lock.locked_until - now).total_seconds()) + 1
+# Wrong SMS codes (D-119; the outside review's D1 and N10, the lesson of M3).
+# A code works only in the browser that asked for it (its `markx_browser`
+# cookie), so nobody else's guesses can use it up, and wrong codes stop only
+# the place they came from, for that number: the network address and the
+# network, or, for a browser that has signed in to the number's account
+# before, that browser alone. MarkX never locks a whole number any more; a
+# "number" lock written by hand is still honoured. Many wrong codes for one
+# number from everywhere slow new tries down (one per network every
+# `auth.sign_in_slow_seconds`); a known browser is never slowed. The same
+# rule as email sign-in (`passwords`), so SMS is safe if it is switched on.
+_WHOLE_NUMBER = "number"
+
+
+def _phone_ref(phone: str) -> str:
+    """The number in a rate-limit bucket's name: part of its keyed hash."""
+    return sms.phone_reference(phone).hex()[:32]
+
+
+def _otp_known(db: DbSession, phone: str, browser_token: str | None, now: datetime) -> str | None:
+    """The browser's reference when it has signed in to the account that has
+    this number before, else None."""
+    if browser_token is None:
+        return None
+    user_id = db.scalar(select(User.id).where(User.phone == phone))
+    known = browsers.is_known(db, user_id, browser_token, now)
+    return browsers.reference(browser_token) if known else None
+
+
+def _otp_scopes(ip: str | None, known: str | None) -> list[str]:
+    """The locks that apply to one try: the place it comes from."""
+    if known is not None:
+        return [_WHOLE_NUMBER, f"browser:{known}"]
+    return [_WHOLE_NUMBER, f"ip:{ip or 'unknown'}", f"net:{_network_of(ip)}"]
+
+
+def _lock_remaining(
+    db: DbSession, phone: str, now: datetime, scopes: list[str] | None = None
+) -> int | None:
+    locked_until = db.scalar(
+        select(func.max(OtpLock.locked_until)).where(
+            OtpLock.phone == phone, OtpLock.scope.in_(scopes or [_WHOLE_NUMBER])
+        )
+    )
+    if locked_until is not None and locked_until > now:
+        return int((locked_until - now).total_seconds()) + 1
     return None
+
+
+def _refuse_while_locked(db: DbSession, phone: str, now: datetime, scopes: list[str]) -> None:
+    remaining = _lock_remaining(db, phone, now, scopes)
+    if remaining is not None:
+        raise RateLimited(
+            "otp_locked",
+            "Too many wrong codes. Try again in a few minutes.",
+            details={"retry_after_seconds": remaining},
+        )
+
+
+def _lock_place(db: DbSession, phone: str, scope: str, now: datetime) -> None:
+    db.execute(
+        pg_insert(OtpLock)
+        .values(phone=phone, scope=scope, locked_until=now + OTP_LOCK)
+        .on_conflict_do_update(
+            index_elements=[OtpLock.phone, OtpLock.scope], set_={"locked_until": now + OTP_LOCK}
+        )
+    )
+
+
+def _number_failures(db: DbSession, phone: str) -> tuple[str, int, timedelta]:
+    """Wrong codes for one number from everywhere in an hour (P-119-17):
+    they slow new tries down, never lock anyone out."""
+    return (
+        f"otp:fail:{_phone_ref(phone)}",
+        settings.get_int(db, "auth.otp_failures_per_number_per_hour"),
+        timedelta(hours=1),
+    )
+
+
+def _otp_slow_down(
+    db: DbSession, phone: str, ip: str | None, known: str | None, now: datetime
+) -> None:
+    if known is not None:
+        return
+    bucket, limit, window = _number_failures(db, phone)
+    if ratelimit.current(bucket, window, now=now) < limit:
+        return
+    try:
+        ratelimit.hit(
+            f"otp:slow:{_phone_ref(phone)}:{_network_of(ip)}",
+            1,
+            timedelta(seconds=settings.get_int(db, "auth.sign_in_slow_seconds")),
+            now=now,
+        )
+    except RateLimited as exc:
+        raise RateLimited(
+            "otp_slowed",
+            "Many wrong codes were tried for this number. Please wait a minute, then try again.",
+            details=exc.details,
+        ) from exc
+
+
+def _count_otp_failure(
+    db: DbSession,
+    phone: str,
+    ip: str | None,
+    known: str | None,
+    now: datetime,
+    *,
+    used_up: bool,
+) -> bool:
+    """Count one wrong code where it came from; lock that place once it has
+    had its share, or when the code itself is used up. Returns whether the
+    place is now locked."""
+    with contextlib.suppress(RateLimited):
+        bucket, limit, window = _number_failures(db, phone)
+        ratelimit.hit(bucket, limit, window, now=now)
+    ref = _phone_ref(phone)
+    places: list[tuple[str, int]] = (
+        [(f"browser:{known}", OTP_MAX_ATTEMPTS)]
+        if known is not None
+        else [
+            (f"ip:{ip or 'unknown'}", OTP_MAX_ATTEMPTS),
+            (f"net:{_network_of(ip)}", settings.get_int(db, "auth.otp_failures_per_network")),
+        ]
+    )
+    locked = False
+    for i, (scope, limit) in enumerate(places):
+        try:
+            count = ratelimit.hit(f"otp:fail:{ref}:{scope}", limit, OTP_LOCK, now=now)
+        except RateLimited:
+            count = limit + 1
+        if count >= limit or (used_up and i == 0):
+            _lock_place(db, phone, scope, now)
+            locked = True
+    return locked
 
 
 def _otp_text(code: str, language: str) -> str:
@@ -148,11 +287,16 @@ def _otp_text(code: str, language: str) -> str:
 _COOLDOWN_STATUSES = tuple(s.value for s in SmsStatus if s is not SmsStatus.FAILED)
 
 
-def _refuse_too_early_resend(db: DbSession, phone: str) -> datetime:
+def _refuse_too_early_resend(
+    db: DbSession, phone: str, known_hash: bytes | None = None
+) -> datetime:
     """The per-number resend cooldown (D-089). The transaction lock makes two
     requests for one number at the same moment wait for each other, so only
     one of them can send. Returns the time read once the lock is held, which
-    the new challenge and its delivery record then carry."""
+    the new challenge and its delivery record then carry. For a browser that
+    has signed in to the number's account before (`known_hash`, D-119), only
+    the codes it asked for itself count: strangers asking for codes for the
+    number never make its owner wait."""
     db.execute(
         text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"otp-cooldown:{phone}"},
@@ -161,14 +305,21 @@ def _refuse_too_early_resend(db: DbSession, phone: str) -> datetime:
     cooldown = settings.get_int(db, "auth.otp_resend_cooldown_seconds")
     if cooldown <= 0:
         return now
-    last = db.scalar(
-        select(func.max(SmsMessage.created_at)).where(
-            SmsMessage.phone_ref == sms.phone_reference(phone),
-            SmsMessage.purpose == SmsPurpose.LOGIN_CODE.value,
-            SmsMessage.status.in_(_COOLDOWN_STATUSES),
-            SmsMessage.created_at > now - timedelta(seconds=cooldown),
+    conditions = [
+        SmsMessage.phone_ref == sms.phone_reference(phone),
+        SmsMessage.purpose == SmsPurpose.LOGIN_CODE.value,
+        SmsMessage.status.in_(_COOLDOWN_STATUSES),
+        SmsMessage.created_at > now - timedelta(seconds=cooldown),
+    ]
+    if known_hash is not None:
+        conditions.append(
+            SmsMessage.otp_challenge_id.in_(
+                select(OtpChallenge.id).where(
+                    OtpChallenge.phone == phone, OtpChallenge.browser_hash == known_hash
+                )
+            )
         )
-    )
+    last = db.scalar(select(func.max(SmsMessage.created_at)).where(*conditions))
     if last is None:
         return now
     wait = math.ceil((last + timedelta(seconds=cooldown) - now).total_seconds())
@@ -213,18 +364,21 @@ def _share(budget: int, percent: int, hourly: int) -> int:
     return max(1, hourly, budget * percent // 100)
 
 
-def _spend_sms_budget(db: DbSession, phone: str, ip: str | None) -> None:
+def _spend_sms_budget(db: DbSession, phone: str, ip: str | None, known: str | None = None) -> None:
     """The daily SMS budget and the shares of it (audit M2, D-101). No one
     phone number, address or network may use more than its share of the
     day's budget, so nobody alone can spend it and stop everyone's codes;
     the budget itself stays the final limit. The worker warns the founder
-    when 80% of it is spent (`ops.checks.sms_budget`)."""
+    when 80% of it is spent (`ops.checks.sms_budget`). A browser that has
+    signed in to the number's account before has the number's share to
+    itself (D-119): strangers cannot spend it for the owner."""
     day = timedelta(days=1)
     budget = settings.get_int(db, "auth.sms_daily_budget")
     per_phone = settings.get_int(db, "auth.otp_per_phone_per_hour")
     per_ip = settings.get_int(db, "auth.otp_per_ip_per_hour")
+    phone_bucket = f"sms:daily:phone:{phone}" + (f":browser:{known}" if known else "")
     for bucket, key, hourly in (
-        (f"sms:daily:phone:{phone}", "auth.sms_daily_share_per_phone_percent", per_phone),
+        (phone_bucket, "auth.sms_daily_share_per_phone_percent", per_phone),
         (f"sms:daily:ip:{ip or 'unknown'}", "auth.sms_daily_share_per_ip_percent", per_ip),
         (f"sms:daily:net:{_network_of(ip)}", "auth.sms_daily_share_per_network_percent", per_ip),
     ):
@@ -248,9 +402,16 @@ def _spend_sms_budget(db: DbSession, phone: str, ip: str | None) -> None:
 
 
 def request_login_code(
-    db: DbSession, *, raw_phone: str, ip: str | None, bot_token: str | None, language: str = "am"
+    db: DbSession,
+    *,
+    raw_phone: str,
+    ip: str | None,
+    bot_token: str | None,
+    browser_token: str,
+    language: str = "am",
 ) -> str:
-    """Send a six-digit login code. Returns the normalised phone number."""
+    """Send a six-digit login code that works only in the browser that asked
+    for it (`browser_token`, D-119). Returns the normalised phone number."""
     _refuse_while_sms_is_off()
     phone = parse_phone(raw_phone)
     now = _now()
@@ -258,28 +419,36 @@ def request_login_code(
     if not get_bot_check().verify(bot_token, ip):
         raise PermissionDenied("bot_check_failed", "We could not confirm you are a person.")
 
-    remaining = _lock_remaining(db, phone, now)
-    if remaining is not None:
-        raise RateLimited(
-            "otp_locked",
-            "Too many wrong codes. Try again in a few minutes.",
-            details={"retry_after_seconds": remaining},
-        )
+    known = _otp_known(db, phone, browser_token, now)
+    _refuse_while_locked(db, phone, now, _otp_scopes(ip, known))
 
-    now = _refuse_too_early_resend(db, phone)
+    this_browser = browsers.browser_hash(browser_token)
+    now = _refuse_too_early_resend(db, phone, this_browser if known else None)
 
     hour = timedelta(hours=1)
-    ratelimit.hit(f"otp:phone:{phone}", settings.get_int(db, "auth.otp_per_phone_per_hour"), hour)
+    # Strangers asking for codes for a number never use up the allowance of
+    # a browser that has signed in to its account before (D-119).
+    ratelimit.hit(
+        f"otp:phone:{phone}" + (f":browser:{known}" if known else ""),
+        settings.get_int(db, "auth.otp_per_phone_per_hour"),
+        hour,
+    )
     # A caller with no identifiable address shares one bucket: fail safe, not open.
     ratelimit.hit(
         f"otp:ip:{ip or 'unknown'}", settings.get_int(db, "auth.otp_per_ip_per_hour"), hour
     )
-    _spend_sms_budget(db, phone, ip)
+    _spend_sms_budget(db, phone, ip, known)
 
-    # Only the newest code for a number is ever valid.
+    # Only the newest code for a number in this browser is valid. Since
+    # D-119 a request elsewhere no longer cancels it: a stranger asking for
+    # a code for the number cannot cancel the owner's.
     db.execute(
         update(OtpChallenge)
-        .where(OtpChallenge.phone == phone, OtpChallenge.consumed_at.is_(None))
+        .where(
+            OtpChallenge.phone == phone,
+            OtpChallenge.browser_hash == this_browser,
+            OtpChallenge.consumed_at.is_(None),
+        )
         .values(consumed_at=now)
     )
     code = new_numeric_code(6)
@@ -292,6 +461,7 @@ def request_login_code(
             code_hash=_otp_hash(challenge_id, code),
             expires_at=now + OTP_TTL,
             ip=ip,
+            browser_hash=this_browser,
         )
     )
     sender = sms.get_sms_sender()
@@ -349,26 +519,32 @@ def verify_login_code(
     transport: str = "cookie",
     language: str = "am",
     previous_session_token: str | None = None,
+    browser_token: str | None = None,
 ) -> tuple[User, str, bool]:
-    """Check a login code. Returns (user, session token, is_new_account)."""
+    """Check a login code, in the browser that asked for it (D-119).
+    Returns (user, session token, is_new_account)."""
     _refuse_while_sms_is_off()
     phone = parse_phone(raw_phone)
     now = _now()
 
-    remaining = _lock_remaining(db, phone, now)
-    if remaining is not None:
-        raise RateLimited(
-            "otp_locked",
-            "Too many wrong codes. Try again in a few minutes.",
-            details={"retry_after_seconds": remaining},
-        )
+    known = _otp_known(db, phone, browser_token, now)
+    _refuse_while_locked(db, phone, now, _otp_scopes(ip, known))
+    _otp_slow_down(db, phone, ip, known, now)
 
-    challenge = db.scalar(
-        select(OtpChallenge)
-        .where(OtpChallenge.phone == phone, OtpChallenge.consumed_at.is_(None))
-        .order_by(OtpChallenge.created_at.desc())
-        .limit(1)
-        .with_for_update()
+    challenge = (
+        db.scalar(
+            select(OtpChallenge)
+            .where(
+                OtpChallenge.phone == phone,
+                OtpChallenge.browser_hash == browsers.browser_hash(browser_token),
+                OtpChallenge.consumed_at.is_(None),
+            )
+            .order_by(OtpChallenge.created_at.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        if browser_token is not None
+        else None
     )
     if challenge is None or challenge.expires_at <= now or challenge.attempts >= OTP_MAX_ATTEMPTS:
         raise AppError("otp_expired", "This code has expired. Ask for a new one.")
@@ -378,16 +554,10 @@ def verify_login_code(
         attempts_left = OTP_MAX_ATTEMPTS - challenge.attempts
         if attempts_left <= 0:
             challenge.consumed_at = now
-            db.execute(
-                pg_insert(OtpLock)
-                .values(phone=phone, locked_until=now + OTP_LOCK)
-                .on_conflict_do_update(
-                    index_elements=[OtpLock.phone], set_={"locked_until": now + OTP_LOCK}
-                )
-            )
+        locked = _count_otp_failure(db, phone, ip, known, now, used_up=attempts_left <= 0)
         # The failed attempt must be remembered even though this request fails.
         db.commit()
-        if attempts_left <= 0:
+        if locked:
             raise RateLimited(
                 "otp_locked",
                 "Too many wrong codes. Try again in a few minutes.",
@@ -416,10 +586,15 @@ def verify_login_code(
         is not None
     )
     token = start_session(
-        db, user, kind=SessionKind.CUSTOMER, transport=transport, ip=ip, user_agent=user_agent
-    )
+        db, user, kind=SessionKind.CUSTOMER, transport=transport, ip=ip, user_agent=user_agent,
+        method=SignInMethod.SMS,
+    )  # fmt: skip
     if not is_new and had_other_sessions:
         notifications.notify(db, user.id, "auth.new_sign_in")
+    after_sign_in(
+        db, user, browser_token=browser_token, now=now,
+        actor=Actor(type="user", user_id=user.id, ip=ip),
+    )  # fmt: skip
     return user, token, is_new
 
 
@@ -434,7 +609,10 @@ def start_session(
     transport: str,
     ip: str | None,
     user_agent: str | None,
+    method: SignInMethod | None = None,
 ) -> str:
+    """A new session. `method` says how it was signed in (D-119); every sign-in
+    of the API passes one (a test helper may leave it out)."""
     config = get_config()
     now = _now()
     if kind == SessionKind.STAFF:
@@ -450,6 +628,7 @@ def start_session(
             token_hash=hash_token(token),
             kind=kind.value,
             transport=transport,
+            sign_in_method=method.value if method is not None else None,
             created_at=now,
             last_seen_at=now,
             idle_expires_at=now + idle,
@@ -648,8 +827,9 @@ def _open_staff_session(
     if previous_session_token:
         end_session_by_token(db, previous_session_token)
     token = start_session(
-        db, user, kind=SessionKind.STAFF, transport="cookie", ip=ip, user_agent=user_agent
-    )
+        db, user, kind=SessionKind.STAFF, transport="cookie", ip=ip, user_agent=user_agent,
+        method=SignInMethod.STAFF,
+    )  # fmt: skip
     audit.record(
         db,
         actor_type="staff",
@@ -761,6 +941,13 @@ def staff_step_up(
     if session.kind != SessionKind.CUSTOMER:
         raise PermissionDenied(
             "customer_session_required", "Sign in with Telegram first, then add your password."
+        )
+    if session.sign_in_method in _NOT_FOR_STAFF:
+        # D-119: staff keep their stronger sign-in, unchanged. An email and a
+        # password (or a recovery code) never stand in for Telegram here.
+        raise PermissionDenied(
+            "staff_telegram_required",
+            "Staff sign in with Telegram first, then with their password and code.",
         )
     ratelimit.hit(f"staff-login:ip:{ip or 'unknown'}", 30, timedelta(minutes=15))
     now = _now()
@@ -908,7 +1095,13 @@ def telegram_sign_in(
     # Cookies are unreliable in embedded web views, so the Mini App carries its
     # session in a header, issued afresh at each launch (blueprint F.4).
     token = start_session(
-        db, user, kind=SessionKind.CUSTOMER, transport="header", ip=ip, user_agent=user_agent
+        db, user, kind=SessionKind.CUSTOMER, transport="header", ip=ip, user_agent=user_agent,
+        method=SignInMethod.MINI_APP,
+    )  # fmt: skip
+    # No browser to remember in the Mini App; a waiting staff recovery
+    # request is still cancelled: the owner is here (D-119).
+    after_sign_in(
+        db, user, browser_token=None, now=_now(), actor=Actor(type="user", user_id=user.id, ip=ip)
     )
     return user, token
 

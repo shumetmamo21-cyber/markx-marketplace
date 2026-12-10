@@ -4,6 +4,118 @@
  */
 
 export interface paths {
+    "/api/v1/admin/accounts/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Account
+         * @description The account with an email address, for a person who forgot their
+         *     password and has no Telegram (D-119). Written to the audit log. The
+         *     address travels in the body, never in a web address. Never the phone
+         *     number (it proves nothing: numbers are recycled, D-101 rule 2a), and
+         *     never the details staff must ask the person for.
+         */
+        post: operations["look_up_account_api_v1_admin_accounts_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recovery Codes Awaiting Approval
+         * @description Recovery codes waiting for a second member of staff (P-119-21).
+         */
+        get: operations["recovery_codes_awaiting_approval_api_v1_admin_accounts_recovery_codes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/recovery-codes/{code_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Recovery Code
+         * @description A second member of staff approves a recovery code (P-119-21): never
+         *     the one who made it; the not-your-own-shop rule applies. Logged.
+         */
+        post: operations["approve_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/recovery-codes/{code_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Recovery Code
+         * @description Stop a recovery code before it is used: not approved, or withdrawn.
+         *     The person is told in the app. Logged.
+         */
+        post: operations["reject_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{user_id}/recovery-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Recovery Code
+         * @description A one-time recovery code for that account, shown once (D-119). Only
+         *     for an account without Telegram and with orders, after the person told
+         *     staff the code of one of their orders, an item in it and the day it was
+         *     placed (`body`). It works after the waiting period (P-119-19) and, when
+         *     another member of staff could help, once they approved it (P-119-21).
+         *     Logged; refused for your own account, for anyone in a shop you belong
+         *     to, and for staff accounts. Replaces any earlier code.
+         */
+        post: operations["make_recovery_code_api_v1_admin_accounts__user_id__recovery_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit-log": {
         parameters: {
             query?: never;
@@ -1352,6 +1464,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/email/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recover With Code
+         * @description Forgot password, through MarkX staff (D-119): the one-time code staff
+         *     gave the person, their email address and a new password. Every session
+         *     of the account ends; this browser is signed in. A valid code always
+         *     works, whatever the limits; it works only after its waiting period and,
+         *     when needed, a second member of staff's approval (D-119).
+         */
+        post: operations["recover_with_code_api_v1_auth_email_recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register With Email
+         * @description Make an account with a name, an email address and a password, signed
+         *     in at once (D-119). The address is not confirmed: MarkX cannot send email
+         *     yet. Refused while signed in: an account gets an email address on its
+         *     account page instead, so one person never has two accounts by accident.
+         */
+        post: operations["register_with_email_api_v1_auth_email_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In With Email
+         * @description Sign in with an email address and a password (D-119). An unknown
+         *     address and a wrong password get the same answer. Wrong tries stop only
+         *     the place they come from; a browser that has signed in to the account
+         *     before is never stopped by other people's (D-119).
+         */
+        post: operations["sign_in_with_email_api_v1_auth_email_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/methods": {
         parameters: {
             query?: never;
@@ -1361,7 +1543,8 @@ export interface paths {
         };
         /**
          * Sign In Methods
-         * @description The ways of signing in this server offers (D-101, decision SI-1).
+         * @description The ways of signing in this server offers (D-101; D-119: email and
+         *     password on every server, real ones included).
          */
         get: operations["sign_in_methods_api_v1_auth_methods_get"];
         put?: never;
@@ -1381,7 +1564,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request Otp */
+        /**
+         * Request Otp
+         * @description Send a login code by SMS, while SMS is on. The code works only in this
+         *     browser (D-119), which keeps a `markx_browser` cookie for it.
+         */
         post: operations["request_otp_api_v1_auth_otp_request_post"];
         delete?: never;
         options?: never;
@@ -2219,6 +2406,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Email
+         * @description Add an email address and a password to the signed-in account (D-119),
+         *     for someone who signs in with Telegram. An address another account has
+         *     is refused: one person, one account.
+         */
+        post: operations["add_email_api_v1_me_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/notifications": {
         parameters: {
             query?: never;
@@ -2461,6 +2670,49 @@ export interface paths {
          * @description The buyer's photo evidence on their own open problem (C-16).
          */
         post: operations["add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description A new password (D-119). The current one is needed, unless this session
+         *     was signed in with Telegram: that is "Forgot password" through Telegram.
+         *     Every other session of the account ends.
+         */
+        post: operations["change_password_api_v1_me_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recovery/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Recovery
+         * @description The owner stops a staff recovery request for their account (D-119):
+         *     its code never works. Nothing happens when there is none.
+         */
+        post: operations["cancel_recovery_api_v1_me_recovery_cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3763,6 +4015,63 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountLookupIn */
+        AccountLookupIn: {
+            /** Email */
+            email: string;
+        };
+        /**
+         * AccountLookupOut
+         * @description What the recovery tool shows a member of staff (D-119): enough to
+         *     help, no more. Never the phone number, which proves nothing (numbers are
+         *     recycled, rule 2a of D-101), and never the answers to the check.
+         */
+        AccountLookupOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /** Is Staff */
+            is_staff: boolean;
+            /** Name */
+            name: string | null;
+            /** Open Code Expires At */
+            open_code_expires_at: string | null;
+            /**
+             * Refusal
+             * @description Why staff cannot make a code; null when they may.
+             */
+            refusal?: ("staff_account_not_recoverable" | "account_blocked" | "recovery_through_telegram" | "recovery_no_history") | null;
+            request?: components["schemas"]["RecoveryRequestOut"] | null;
+            /** Shops */
+            shops: string[];
+            /** Telegram Connected */
+            telegram_connected: boolean;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Wrong Checks
+             * @description Checks of this account that did not match, in the last 7 days.
+             * @default 0
+             */
+            wrong_checks: number;
+        };
+        /**
+         * AddEmailIn
+         * @description Add an email address and a password to the signed-in account (D-119).
+         */
+        AddEmailIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** AddressIn */
         AddressIn: {
             /**
@@ -4105,6 +4414,45 @@ export interface components {
             target_id: string;
             /** Target Type */
             target_type: string;
+        };
+        /**
+         * AwaitingApprovalOut
+         * @description A recovery code waiting for a second member of staff (P-119-21).
+         */
+        AwaitingApprovalOut: {
+            /** Checked Order */
+            checked_order: string | null;
+            /**
+             * Code Id
+             * Format: uuid
+             */
+            code_id: string;
+            /** Email */
+            email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Issued By */
+            issued_by: string | null;
+            /** Issued By You */
+            issued_by_you: boolean;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Usable From
+             * Format: date-time
+             */
+            usable_from: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** BillDetailOut */
         BillDetailOut: {
@@ -4646,6 +4994,17 @@ export interface components {
             /** Position */
             position?: number | null;
         };
+        /**
+         * ChangePasswordIn
+         * @description A new password. `current_password` is needed unless this session was
+         *     signed in with Telegram (D-119: "Forgot password" through Telegram).
+         */
+        ChangePasswordIn: {
+            /** Current Password */
+            current_password?: string | null;
+            /** New Password */
+            new_password: string;
+        };
         /** CheckInIn */
         CheckInIn: {
             /** Offer Ids */
@@ -4938,6 +5297,45 @@ export interface components {
             invited: boolean;
             /** May Apply */
             may_apply: boolean;
+        };
+        /**
+         * EmailRecoverIn
+         * @description Forgot password, through MarkX staff (D-119): the one-time code staff
+         *     gave the person, their email address and a new password.
+         */
+        EmailRecoverIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** New Password */
+            new_password: string;
+        };
+        /**
+         * EmailRegisterIn
+         * @description A new account with a name, an email address and a password (D-119).
+         */
+        EmailRegisterIn: {
+            /** Bot Token */
+            bot_token?: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /** Name */
+            name: string;
+            /** Password */
+            password: string;
+        };
+        /** EmailSignInIn */
+        EmailSignInIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /** FeeReversalIn */
         FeeReversalIn: {
@@ -5388,6 +5786,18 @@ export interface components {
         MeOut: {
             /** Csrf Token */
             csrf_token: string;
+            /** Email */
+            email?: string | null;
+            /**
+             * Email Confirmed
+             * @default false
+             */
+            email_confirmed: boolean;
+            /**
+             * Has Password
+             * @default false
+             */
+            has_password: boolean;
             /**
              * Id
              * Format: uuid
@@ -5397,13 +5807,31 @@ export interface components {
             language: string;
             /** Name */
             name: string | null;
+            /**
+             * Password Change Needs Current
+             * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram (D-119, P-119-11).
+             * @default true
+             */
+            password_change_needs_current: boolean;
             /** Phone */
-            phone: string;
+            phone: string | null;
+            /** @description MarkX staff were asked to recover this account (D-119): show a clear warning. Signing in, or `POST /me/recovery/cancel`, cancels it. */
+            recovery_pending?: components["schemas"]["RecoveryPendingOut"] | null;
             /** Sellers */
             sellers: components["schemas"]["SellerMembershipOut"][];
             /** Session Kind */
             session_kind: string;
+            /**
+             * Sign In Method
+             * @description How this session was signed in: sms, telegram, mini_app, password, recovery_code or staff; null for a session from before D-119.
+             */
+            sign_in_method?: string | null;
             staff: components["schemas"]["StaffOut"] | null;
+            /**
+             * Telegram Connect Blocked Until
+             * @description After a recovery with a staff code, no Telegram account can be connected until then (D-119, P-119-20).
+             */
+            telegram_connect_blocked_until?: string | null;
             /** Unread Notifications */
             unread_notifications: number;
         };
@@ -5433,7 +5861,7 @@ export interface components {
             /** Name */
             name: string | null;
             /** Phone */
-            phone: string;
+            phone: string | null;
             /** Role */
             role: string;
             /**
@@ -6669,6 +7097,99 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * RecoveryCheckIn
+         * @description What the person told staff about one of their own orders (D-119).
+         */
+        RecoveryCheckIn: {
+            /** Item */
+            item: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Ordered On
+             * Format: date
+             */
+            ordered_on: string;
+        };
+        /**
+         * RecoveryCodeOut
+         * @description A one-time recovery code, shown once to the member of staff who made
+         *     it; never stored or logged (D-119). It works only from `usable_from`, and
+         *     only once approved when `needs_approval`.
+         */
+        RecoveryCodeOut: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Needs Approval */
+            needs_approval: boolean;
+            /**
+             * Usable From
+             * Format: date-time
+             */
+            usable_from: string;
+        };
+        /**
+         * RecoveryPendingOut
+         * @description A staff recovery request waiting for the account (D-119): its code
+         *     works from `usable_from` unless the owner signs in or cancels it.
+         */
+        RecoveryPendingOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Usable From
+             * Format: date-time
+             */
+            usable_from: string;
+        };
+        /**
+         * RecoveryRequestOut
+         * @description A recovery code staff made for an account, as staff see it: never the code.
+         */
+        RecoveryRequestOut: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Code Id
+             * Format: uuid
+             */
+            code_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Needs Approval
+             * @description A second member of staff must approve it.
+             */
+            needs_approval: boolean;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Usable From
+             * Format: date-time
+             * @description It works from then (P-119-19).
+             */
+            usable_from: string;
+        };
         /** RemoveImageIn */
         RemoveImageIn: {
             /** Reason */
@@ -7533,9 +8054,21 @@ export interface components {
         };
         /**
          * SignInMethodsOut
-         * @description Which ways of signing in this server offers (D-101, decision SI-1).
+         * @description Which ways of signing in this server offers (D-101, decision SI-1;
+         *     D-119: email and password for everyone, everywhere).
          */
         SignInMethodsOut: {
+            /**
+             * Email
+             * @description Signing in and making an account with an email address and a password (D-119). On every server.
+             * @default true
+             */
+            email: boolean;
+            /**
+             * Password Min Length
+             * @description The fewest characters a new password may have (the setting auth.password_min_length, D-119).
+             */
+            password_min_length: number;
             /**
              * Sms
              * @description Signing in with an SMS code is switched on (a backup).
@@ -8006,7 +8539,7 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered") | null;
             /**
              * State
              * @enum {string}
@@ -8178,6 +8711,156 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    look_up_account_api_v1_admin_accounts_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountLookupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountLookupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recovery_codes_awaiting_approval_api_v1_admin_accounts_recovery_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaitingApprovalOut"][];
+                };
+            };
+        };
+    };
+    approve_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_recovery_code_api_v1_admin_accounts_recovery_codes__code_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_recovery_code_api_v1_admin_accounts__user_id__recovery_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RecoveryCheckIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     audit_log_api_v1_admin_audit_log_get: {
         parameters: {
             query?: {
@@ -10848,6 +11531,105 @@ export interface operations {
             };
         };
     };
+    recover_with_code_api_v1_auth_email_recover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRecoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_with_email_api_v1_auth_email_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRegisterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_with_email_api_v1_auth_email_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sign_in_methods_api_v1_auth_methods_get: {
         parameters: {
             query?: never;
@@ -12308,6 +13090,39 @@ export interface operations {
             };
         };
     };
+    add_email_api_v1_me_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notifications_api_v1_me_notifications_get: {
         parameters: {
             query?: never;
@@ -12761,6 +13576,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_me_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_recovery_api_v1_me_recovery_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
                 };
             };
         };

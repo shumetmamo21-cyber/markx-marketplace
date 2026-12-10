@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { RecoveryWarning } from "@/components/RecoveryWarning";
 import { Wordmark } from "@/components/Wordmark";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -49,6 +50,7 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
         </nav>
         <div className="tibeb" aria-hidden="true" />
       </header>
+      <RecoveryWarning pending={me.recovery_pending} lang={lang} t={t.account} />
       <main id="main" className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-6">{children}</main>
       <nav aria-label={t.seller.title} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${bar.length}, minmax(0, 1fr))` }}>
