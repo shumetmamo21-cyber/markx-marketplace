@@ -9,6 +9,11 @@ before launch (blueprint I.3), as for every Amharic text in MarkX.
 from __future__ import annotations
 
 DESCRIPTIONS_AM: dict[str, str] = {
+    "auth.telegram_ask_before_new_account": (
+        "አንድ ሰው በቴሌግራም ሲቀጥልና ያንን የቴሌግራም መለያ የያዘ የማርክኤክስ መለያ ከሌለ፣ ማርክኤክስ በመጀመሪያ "
+        "ይጠይቃል፦ አዲስ መለያ መፍጠር፣ ወይም በኢሜይል ገብቶ ቴሌግራምን ማገናኘት። እስኪመርጡ ድረስ ምንም አይፈጠርም። "
+        "በርቷል፦ የመሥራቹ ውሳኔ F-35 (D-120)። ሲጠፋ ከD-120 በፊት እንደነበረው አዲሱ መለያ ወዲያውኑ ይፈጠራል።"
+    ),
     "sellers.invite_only": (
         "ማመልከት የሚችሉት የተጋበዙ ሻጮች ብቻ ናቸው። ከመሥራቹ የ9 ዲሴምበር 2026 ውሳኔ ጀምሮ ጠፍቷል "
         "(D-118)፦ የገባ ማንኛውም ሰው ማመልከት ይችላል፤ ሰራተኞች እያንዳንዱን ማመልከቻ ይገመግማሉ።"

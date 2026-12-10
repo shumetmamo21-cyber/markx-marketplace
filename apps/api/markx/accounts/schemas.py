@@ -79,23 +79,44 @@ class TelegramWebSignInOut(ApiModel):
     expires_at: datetime
 
 
+TelegramSignInRefusal = Literal[
+    "phone_not_ethiopian",
+    "phone_on_other_telegram",
+    "phone_in_use",
+    "account_inactive",
+    "recently_recovered",
+    "account_has_other_telegram",
+    "telegram_in_use",
+]
+
+
 class TelegramWebSignInStateOut(ApiModel):
     """Where this browser's Telegram sign-in stands (D-101)."""
 
-    state: Literal["none", "waiting", "waiting_for_phone", "signed_in", "expired", "refused"]
+    state: Literal[
+        "none", "waiting", "waiting_for_phone", "choosing", "signed_in", "expired", "refused"
+    ] = Field(
+        description="`choosing` (F-35, D-120): no MarkX account has this Telegram account; "
+        "nothing is made until the person chooses a new account or their email account."
+    )
     expires_at: datetime | None = None
-    reason: (
-        Literal[
-            "phone_not_ethiopian",
-            "phone_on_other_telegram",
-            "phone_in_use",
-            "account_inactive",
-            "recently_recovered",
-        ]
-        | None
-    ) = Field(default=None, description="Why it was refused, in the person's own terms.")
+    reason: TelegramSignInRefusal | None = Field(
+        default=None, description="Why it was refused, in the person's own terms."
+    )
     me: MeOut | None = Field(default=None, description="The signed-in account, once signed in.")
     is_new_account: bool = False
+
+
+class TelegramEmailConnectOut(ApiModel):
+    """F-35 (D-120): signed in with email and password while a Telegram
+    sign-in waited for the person's choice. Signed in either way; the
+    Telegram account is connected unless `reason` says why not."""
+
+    me: MeOut
+    telegram_connected: bool
+    reason: TelegramSignInRefusal | None = Field(
+        default=None, description="Why the Telegram account was not connected."
+    )
 
 
 class TelegramConnectionOut(ApiModel):

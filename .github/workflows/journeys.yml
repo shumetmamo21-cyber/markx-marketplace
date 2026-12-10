@@ -225,6 +225,19 @@ jobs:
       # The journey plays Telegram by calling the webhook with the secret.
       # No bot exists and nothing reaches Telegram. The API is then recreated
       # as before (SMS fake, Telegram off) for the steps that follow.
+      # D-120 (F-35): MarkX ships asking first when a Telegram sign-in would
+      # make a new account. The D-101 journey below signs a new person in with
+      # Telegram in one go, to test the rest of signing in and ordering: it
+      # runs exactly as it was written, with the question off, and the
+      # question is switched on again straight after it, for the F-35 journey
+      # and every journey that follows.
+      - name: The D-101 Telegram journey runs as written (question off)
+        working-directory: apps/web
+        run: |
+          (cd ../api && uv run python -c "from markx.core import settings_store
+          from markx.core.db import session_scope
+          with session_scope() as db:
+              settings_store.set_setting(db, 'auth.telegram_ask_before_new_account', False)")
       - name: Sign in with Telegram and place an order (SMS off; Telegram played by the journey)
         env:
           MARKX_SMS_PROVIDER: "off"
@@ -234,6 +247,14 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-sign-in.mjs "$RUNNER_TEMP/shots"
+      - name: The question on again, as MarkX ships (D-120)
+        if: always()
+        working-directory: apps/web
+        run: |
+          (cd ../api && uv run python -c "from markx.core import settings_store
+          from markx.core.db import session_scope
+          with session_scope() as db:
+              settings_store.set_setting(db, 'auth.telegram_ask_before_new_account', True)")
       # D-120 (F-35): a new person is asked first, by the bot and on the page
       # (English and Amharic), and nobody is signed in before they choose;
       # "Create a new account" signs them in. A person with an email account

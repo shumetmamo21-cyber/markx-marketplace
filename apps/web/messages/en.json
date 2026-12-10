@@ -236,6 +236,21 @@
       "refused_phone_in_use": "Your Telegram now has a phone number that belongs to another MarkX account. Contact MarkX support.",
       "refused_account_inactive": "This account cannot sign in. Contact MarkX support.",
       "refused_recently_recovered": "This account's password was reset with a code from MarkX support a few days ago, so no Telegram account can be connected to it yet. Try again later, or sign in with email.",
+      "choose_title": "No MarkX account uses this Telegram account yet",
+      "choose_lead": "Nothing is made until you choose. If you already have a MarkX account with an email address, sign in with it, so you do not get a second account.",
+      "choose_create": "Create a new account",
+      "choose_email": "Sign in with email and connect Telegram",
+      "connect_lead": "Sign in with your MarkX account's email address and password. This Telegram account is then connected to that account. No new account is made.",
+      "connect_email": "Email address",
+      "connect_password": "Password",
+      "connect_forgot": "Forgot password?",
+      "connect_submit": "Sign in and connect Telegram",
+      "connecting": "Signing in…",
+      "choose_back": "Back to the two choices",
+      "not_connected": "You are signed in to your account, but this Telegram account was not connected to it.",
+      "continue": "Continue",
+      "refused_account_has_other_telegram": "Your MarkX account belongs to another Telegram account, so this one cannot be connected to it. Contact MarkX support if you need help.",
+      "refused_telegram_in_use": "This Telegram account was just connected to another MarkX account, so it cannot be connected to yours.",
       "refused": "Signing in with Telegram did not work. Start again."
     },
     "sellLead": "Want to sell? Sign in, then apply. MarkX staff review every application before a shop opens.",
@@ -726,7 +741,10 @@
     "account_not_found": "No account has this email address.",
     "staff_account_not_recoverable": "This account belongs to a member of MarkX staff. It cannot be recovered with a code.",
     "conflict_own_account": "This is your own account, so another staff member must handle it.",
-    "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later, or connect Telegram on your account page to confirm your phone number."
+    "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later, or connect Telegram on your account page to confirm your phone number.",
+    "telegram_choice_not_waiting": "Nothing is waiting for your choice here any more. Press “Continue with Telegram” again.",
+    "telegram_sign_in_busy": "Something changed at this very moment. Please try again.",
+    "telegram_not_linked": "No MarkX account uses this Telegram account yet. Create a new account, or sign in with your email address and connect Telegram."
   },
   "seller": {
     "title": "Seller dashboard",

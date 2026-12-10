@@ -54,7 +54,7 @@ describe("asking before Telegram makes a new account (F-35, D-120)", () => {
       expect(en.auth.telegram[key], reason).toBeTruthy();
       expect(am.auth.telegram[key as keyof typeof am.auth.telegram], reason).toMatch(ETHIOPIC);
     }
-    for (const code of ["telegram_choice_not_waiting", "telegram_sign_in_busy"] as const) {
+    for (const code of ["telegram_choice_not_waiting", "telegram_sign_in_busy", "telegram_not_linked"] as const) {
       expect(en.apiErrors[code]).toBeTruthy();
       expect(am.apiErrors[code]).toMatch(ETHIOPIC);
     }

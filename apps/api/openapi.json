@@ -12236,6 +12236,46 @@
         "title": "TelegramConnectionOut",
         "type": "object"
       },
+      "TelegramEmailConnectOut": {
+        "additionalProperties": false,
+        "description": "F-35 (D-120): signed in with email and password while a Telegram\nsign-in waited for the person's choice. Signed in either way; the\nTelegram account is connected unless `reason` says why not.",
+        "properties": {
+          "me": {
+            "$ref": "#/components/schemas/MeOut"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone_not_ethiopian",
+                  "phone_on_other_telegram",
+                  "phone_in_use",
+                  "account_inactive",
+                  "recently_recovered",
+                  "account_has_other_telegram",
+                  "telegram_in_use"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the Telegram account was not connected.",
+            "title": "Reason"
+          },
+          "telegram_connected": {
+            "title": "Telegram Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "me",
+          "telegram_connected"
+        ],
+        "title": "TelegramEmailConnectOut",
+        "type": "object"
+      },
       "TelegramSignInIn": {
         "additionalProperties": false,
         "properties": {
@@ -12327,7 +12367,9 @@
                   "phone_on_other_telegram",
                   "phone_in_use",
                   "account_inactive",
-                  "recently_recovered"
+                  "recently_recovered",
+                  "account_has_other_telegram",
+                  "telegram_in_use"
                 ],
                 "type": "string"
               },
@@ -12339,10 +12381,12 @@
             "title": "Reason"
           },
           "state": {
+            "description": "`choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.",
             "enum": [
               "none",
               "waiting",
               "waiting_for_phone",
+              "choosing",
               "signed_in",
               "expired",
               "refused"
@@ -17848,6 +17892,70 @@
           }
         },
         "summary": "Check Telegram Sign In",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/telegram/sign-in/connect-email": {
+      "post": {
+        "description": "F-35 (D-120): \"Sign in with email and connect Telegram\", while this\nbrowser's Telegram sign-in waits for the person's choice. The email sign-in\nis the usual one, with every limit (D-119); the Telegram account is then\nconnected to that account under the rules of connecting Telegram, or\nrefused with a reason. No account is made.",
+        "operationId": "connect_telegram_sign_in_to_email_api_v1_auth_telegram_sign_in_connect_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramEmailConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Telegram Sign In To Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/telegram/sign-in/create": {
+      "post": {
+        "description": "F-35 (D-120): \"Create a new account\", chosen on the page while this\nbrowser's Telegram sign-in waits for the person's choice. The account is\nmade under the usual rules, checked again now, and this answer signs the\nbrowser in, as the check does.",
+        "operationId": "create_account_from_telegram_sign_in_api_v1_auth_telegram_sign_in_create_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramWebSignInStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Account From Telegram Sign In",
         "tags": [
           "auth"
         ]

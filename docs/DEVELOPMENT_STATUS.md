@@ -1,6 +1,12 @@
 # Development status
 
-**Last updated:** 10 December 2026, by the session that **fixed the two
+**Last updated:** 10 December 2026, by the session that **checked and
+merged pull request #27** (D-119 and its fixes; as `0956778`, after every
+check on its latest commit `5f7d5fb` passed) **and built the founder's
+decision F-35** (D-120: ask before a Telegram sign-in makes a new account),
+on branch `claude/hopeful-archimedes-hsk2o8`, from `main` at `0956778`, as
+pull request #28; its runs and merge are in the session's report. Before
+it: 10 December 2026, by the session that **fixed the two
 defects the outside review of pull request #27 found** (D-119 section 11),
 on that pull request's own branch, `claude/loving-euler-8vhbkr-part2`, from
 its commit `ece22dc`. Before it: 9 December 2026, by the session carrying
@@ -9,7 +15,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -27,6 +33,48 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Asked before Telegram makes a new account (10 December 2026, D-120, F-35)
+
+**The founder's decision F-35.** When someone continues with Telegram, on
+the website, through the bot or in the Mini App, and no MarkX account has
+that Telegram account, MarkX asks first: "Create a new account" or "Sign in
+with email and connect Telegram". Nothing is made until they choose.
+**One migration, `0033`, forward-only: a new state `choosing` and a column
+`phone` (kept only while choosing) on `telegram_sign_ins`; nothing changed
+or deleted. Nothing deployed; no server, account or paid resource; MarkX
+moves no customer's money.** Details, four PROVISIONAL values (P-120-1 to
+P-120-4) and what remains: `docs/DECISIONS.md`, D-120. No new question.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| No account until the person chooses | Where D-101's rules would make a new account, the sign-in waits in `choosing`, keeping the number Telegram confirmed only until the choice; no account, session, Telegram binding or number is made or taken | `test_no_account_is_made_before_the_choice_on_the_website_or_in_the_bot`, `..._expires_and_makes_nothing`, `test_starting_again_forgets_the_number_...`; journey `telegram-choice.mjs` (nobody signed in before choosing) |
+| Asked on the website, in the bot and in the Mini App | The Telegram box asks with two buttons (English and Amharic); the bot asks with two Telegram buttons; the Mini App's sign-in still makes nothing and its refusal names the two choices (`details.choices`). The Mini App's own screen is not built (known gap) | API tests for each; `telegram-choice.test.ts`; the journey in both languages with axe |
+| "Sign in with email and connect Telegram" connects Telegram to that account under every existing rule | `POST /auth/telegram/sign-in/connect-email`: the ordinary email sign-in (every limit), then `telegram_link._attach` (one Telegram account per account and per Telegram account, rule 2a, the 7 days after a staff code); the account takes the Telegram-confirmed number if nobody else has it. The bot's email button sends the person back to the page | `test_the_email_way_connects_telegram_to_the_email_account` and 4 more; the journey: an email account connects Telegram and keeps one account |
+| "Create a new account" still works | `POST /auth/telegram/sign-in/create`, or the bot's button: settled under D-101's rules checked again at that moment | `test_create_a_new_account_on_the_page`, `..._with_the_bots_button`, `test_a_known_telegram_account_is_never_asked`; the journey |
+| Recycled numbers can never reach another person's account | A number on an account tied to another Telegram account is refused before any question; a number or Telegram account taken while the person chose is refused on both ways; an email account remembered by another Telegram account is never connected | `test_a_recycled_number_never_reaches_its_old_account_through_the_question`, `test_an_email_account_that_belongs_to_another_telegram_account_is_never_connected`, `test_a_number_taken_while_the_person_chooses_is_never_moved`, `test_a_telegram_account_taken_while_...`, `test_after_a_staff_recovery_code_...` |
+| Tests fail before the change and pass after; nothing weakened; every new message in English and Amharic | Tests pushed first (commit `f6e1888`), then the change; 19 API tests, 4 web tests, 1 journey; 18 new web messages (the Mini App's refusal included), 3 bot answers, 2 bot buttons and 1 setting description, each in both languages. The older tests and the D-101 journey run as written with the question off (an autouse fixture and two added workflow steps, as D-109, D-117 and D-118 did); no existing test or check changed | "Tests executed" below and the session's report |
+
+**Not changed, needs the founder (with F-36):** D-101's rule that the first
+Telegram account with a number takes an account with that number which has
+never had Telegram (a staff member's or a shop team member's account added
+by number). It makes no new account, so F-35 does not ask there; if such a
+number was recycled, its new holder takes that account. How many such
+accounts exist on the server is UNKNOWN.
+
+**Tests executed (this session).** Locally on PostgreSQL 16 (this machine
+cannot install PostgreSQL 17, CI's version: its download host is blocked
+here): on `main` with only the new tests and the fixture, 18 of the 19 new
+API tests fail and 1 (a guard) passes; with the change, the new tests and
+every Telegram, email, recovery and sign-in test file pass (304 tests).
+Web: `npm run lint`, `npm run typecheck` and `npm test` (36 files, 325
+tests) pass. API: `ruff check`, `ruff format --check`, `mypy markx` pass.
+The full suite, the browser journeys and the production rehearsal ran on
+GitHub only; their results are in the session's report.
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): migration `0033` runs with the others. Nothing else to do:
+the question is on by default.
 
 ## The outside review's two defects fixed (10 December 2026, D-119 section 11)
 
