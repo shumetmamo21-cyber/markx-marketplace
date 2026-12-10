@@ -476,6 +476,15 @@ _SPECS: tuple[SettingSpec, ...] = (
     # value below is the engineer's safe default, a business choice THE
     # FOUNDER MUST CONFIRM OR CHANGE BEFORE MARKX GOES LIVE.
     SettingSpec(
+        "auth.telegram_ask_before_new_account",
+        True,
+        "bool",
+        "When someone continues with Telegram and no MarkX account has that Telegram account, "
+        "MarkX first asks: make a new account, or sign in with email and connect Telegram. "
+        "Nothing is made until they choose. On: the founder's decision F-35 (D-120). Off makes "
+        "the new account at once, as before D-120.",
+    ),
+    SettingSpec(
         "auth.telegram_sign_in_minutes",
         10,
         "int",

@@ -1726,6 +1726,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/telegram/sign-in/connect-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Telegram Sign In To Email
+         * @description F-35 (D-120): "Sign in with email and connect Telegram", while this
+         *     browser's Telegram sign-in waits for the person's choice. The email sign-in
+         *     is the usual one, with every limit (D-119); the Telegram account is then
+         *     connected to that account under the rules of connecting Telegram, or
+         *     refused with a reason. No account is made.
+         */
+        post: operations["connect_telegram_sign_in_to_email_api_v1_auth_telegram_sign_in_connect_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram/sign-in/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account From Telegram Sign In
+         * @description F-35 (D-120): "Create a new account", chosen on the page while this
+         *     browser's Telegram sign-in waits for the person's choice. The account is
+         *     made under the usual rules, checked again now, and this answer signs the
+         *     browser in, as the check does.
+         */
+        post: operations["create_account_from_telegram_sign_in_api_v1_auth_telegram_sign_in_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cart": {
         parameters: {
             query?: never;
@@ -8491,6 +8538,22 @@ export interface components {
              */
             telegram_messages_on: boolean;
         };
+        /**
+         * TelegramEmailConnectOut
+         * @description F-35 (D-120): signed in with email and password while a Telegram
+         *     sign-in waited for the person's choice. Signed in either way; the
+         *     Telegram account is connected unless `reason` says why not.
+         */
+        TelegramEmailConnectOut: {
+            me: components["schemas"]["MeOut"];
+            /**
+             * Reason
+             * @description Why the Telegram account was not connected.
+             */
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use") | null;
+            /** Telegram Connected */
+            telegram_connected: boolean;
+        };
         /** TelegramSignInIn */
         TelegramSignInIn: {
             /** Init Data */
@@ -8539,12 +8602,13 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use") | null;
             /**
              * State
+             * @description `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
              * @enum {string}
              */
-            state: "none" | "waiting" | "waiting_for_phone" | "signed_in" | "expired" | "refused";
+            state: "none" | "waiting" | "waiting_for_phone" | "choosing" | "signed_in" | "expired" | "refused";
         };
         /** TrackingEventOut */
         TrackingEventOut: {
@@ -11889,6 +11953,59 @@ export interface operations {
         };
     };
     check_telegram_sign_in_api_v1_auth_telegram_sign_in_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+        };
+    };
+    connect_telegram_sign_in_to_email_api_v1_auth_telegram_sign_in_connect_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramEmailConnectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_account_from_telegram_sign_in_api_v1_auth_telegram_sign_in_create_post: {
         parameters: {
             query?: never;
             header?: never;

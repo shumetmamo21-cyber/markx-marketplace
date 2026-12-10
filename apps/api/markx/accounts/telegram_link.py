@@ -585,6 +585,11 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     assert isinstance(text, str)
+    if text in telegram_sign_in.CHOICE_BUTTONS:
+        # F-35 (D-120): the person's choice when no MarkX account has their
+        # Telegram account yet.
+        answer = telegram_sign_in.choice_from_telegram(db, text, sender_id)
+        return answer if answer is not None else _ignored("rate_limited")
     match = _START.fullmatch(text) if len(text) <= 4096 else None
     if match is None or match.group(1) is None:
         # A seller bot command, or `/start` alone (the commands, for a

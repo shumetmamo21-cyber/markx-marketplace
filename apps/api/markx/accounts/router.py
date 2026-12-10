@@ -42,6 +42,7 @@ from markx.accounts.schemas import (
     StaffSignInIn,
     StaffStepUpIn,
     TelegramConnectionOut,
+    TelegramEmailConnectOut,
     TelegramSignInIn,
     TelegramWebSignInIn,
     TelegramWebSignInOut,
@@ -297,6 +298,59 @@ def check_telegram_sign_in(
     """Where this browser's Telegram sign-in stands. Once Telegram confirmed
     the person and their phone number, this answer signs the browser in,
     exactly once (D-101)."""
+    return _collect_telegram_sign_in(request, response, db)
+
+
+@router.post(
+    "/auth/telegram/sign-in/create", response_model=TelegramWebSignInStateOut, tags=["auth"]
+)
+def create_account_from_telegram_sign_in(
+    request: Request, response: Response, db: Db
+) -> TelegramWebSignInStateOut:
+    """F-35 (D-120): "Create a new account", chosen on the page while this
+    browser's Telegram sign-in waits for the person's choice. The account is
+    made under the usual rules, checked again now, and this answer signs the
+    browser in, as the check does."""
+    web_sign_in.create_chosen(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE))
+    return _collect_telegram_sign_in(request, response, db)
+
+
+@router.post(
+    "/auth/telegram/sign-in/connect-email", response_model=TelegramEmailConnectOut, tags=["auth"]
+)
+def connect_telegram_sign_in_to_email(
+    body: EmailSignInIn, request: Request, response: Response, db: Db
+) -> TelegramEmailConnectOut:
+    """F-35 (D-120): "Sign in with email and connect Telegram", while this
+    browser's Telegram sign-in waits for the person's choice. The email sign-in
+    is the usual one, with every limit (D-119); the Telegram account is then
+    connected to that account under the rules of connecting Telegram, or
+    refused with a reason. No account is made."""
+    row = web_sign_in.waiting_choice(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE))
+    browser = _browser_token_or_new(request)
+    user, token = passwords.sign_in(
+        db,
+        raw_email=body.email,
+        password=body.password,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        previous_session_token=_previous_token(request),
+        browser_token=browser,
+    )
+    connected = web_sign_in.connect_chosen(db, row, user)
+    response.delete_cookie(TELEGRAM_SIGN_IN_COOKIE, path=_TELEGRAM_SIGN_IN_PATH)
+    _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
+    return TelegramEmailConnectOut(
+        me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.PASSWORD),
+        telegram_connected=connected.connected,
+        reason=connected.reason,
+    )
+
+
+def _collect_telegram_sign_in(
+    request: Request, response: Response, db: Db
+) -> TelegramWebSignInStateOut:
     previous = _previous_token(request)
     browser = _browser_token_or_new(request)
 

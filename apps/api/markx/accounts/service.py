@@ -1083,9 +1083,15 @@ def telegram_sign_in(
     identity = verify_telegram_init_data(init_data, db=db)
     user = db.scalar(select(User).where(User.telegram_id == identity.id))
     if user is None:
+        # Nothing is made here. F-35 (D-120): the person chooses between a
+        # new account (the Telegram sign-in with their number, which asks
+        # again) and signing in with email, then connecting this Telegram
+        # account (`POST /me/telegram`).
         raise Conflict(
             "telegram_not_linked",
-            "Confirm your phone number once to link this Telegram account.",
+            "No MarkX account uses this Telegram account yet. Create a new account, or sign "
+            "in with your email address and connect Telegram.",
+            details={"choices": ["create_account", "sign_in_with_email"]},
         )
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")

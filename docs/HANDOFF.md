@@ -51,7 +51,9 @@ of the founder's request of that day, the header, the side menu and
 "Become a seller" (D-118), and Part A.0000000000000000000000000000000000 the same day by the same
 session, part 2, email and password sign-in for everyone (D-119), and Part
 A.00000000000000000000000000000000000 on 10 December 2026 by the session that fixed the two
-defects the outside review of pull request #27 found (D-119 section 11).
+defects the outside review of pull request #27 found (D-119 section 11), and Part
+A.000000000000000000000000000000000000 the same day by the session that checked and merged pull request
+#27 and built the founder's decision F-35 (D-120).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -60,6 +62,54 @@ defects the outside review of pull request #27 found (D-119 section 11).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.000000000000000000000000000000000000 — Pull request #27 merged; asked before Telegram makes a new account (10 December 2026, D-120)
+
+Branch `claude/hopeful-archimedes-hsk2o8`, from `main` at `0956778`, as pull
+request #28. **One migration, `0033`, forward-only; nothing deleted.
+Nothing deployed: no server, account or paid resource; MarkX moves no
+customer's money.** Details: `docs/DECISIONS.md`, D-120 (and F-35, now
+decided).
+
+**For the founder, in plain words:**
+
+1. **Pull request #27 is merged** (email and password sign-in with the
+   outside review's two fixes), as `0956778`, after every check on its
+   latest commit `5f7d5fb` passed and the rules were checked from outside;
+   main's checks passed after the merge.
+2. **Nothing is made until people choose.** When someone continues with
+   Telegram and no MarkX account has their Telegram account, the page and
+   the bot now ask: "Create a new account" or "Sign in with email and
+   connect Telegram". Until they choose, no account exists and nobody is
+   signed in. The Mini App's sign-in never made accounts; its answer now
+   names the two choices (the Mini App's own screens are still not built).
+3. **"Sign in with email and connect Telegram"** signs the person in with
+   their email account's address and password, then connects their
+   Telegram account and its number to that same account. Every existing
+   rule holds: one Telegram account belongs to one MarkX account, an
+   account keeps the first Telegram account it had, a number on someone
+   else's account is never moved, and after a staff recovery code no
+   Telegram can be connected for 7 days.
+4. **"Create a new account"** works as before.
+5. **One thing that needs you, with F-36:** an account that has a number
+   but has never had Telegram (for example a staff member or a shop's team
+   member added by number) is still taken by the first Telegram account
+   with that number (D-101's rule, unchanged). F-35 does not ask there,
+   because no new account is made. How many such accounts the server has
+   is UNKNOWN.
+
+**For the next engineer:** the question lives in
+`markx/accounts/telegram_sign_in.py` (`choosing`, `create_chosen`,
+`choice_from_telegram`, `connect_chosen`) and its two routes in
+`markx/accounts/router.py`; the box in `apps/web/src/components/TelegramSignIn.tsx`.
+The switch `auth.telegram_ask_before_new_account` is on; the tests written
+before D-120 run with it off through an autouse fixture in
+`tests/conftest.py` (mark a new test `founders_telegram_choice` to run it
+as MarkX ships), and the D-101 browser journey runs with it off between
+two workflow steps. Tests: `tests/api/test_d120_ask_before_new_account.py`,
+`src/lib/telegram-choice.test.ts`, `e2e/telegram-choice.mjs`.
 
 ---
 

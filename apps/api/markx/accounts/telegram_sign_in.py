@@ -38,7 +38,22 @@ the first Telegram account ever attached to it, remembered for ever, even
 after "Disconnect Telegram", which only stops messages.
 
 * An account already has both T and P: that account.
-* Neither exists: a new account with P and T.
+* Neither exists: MarkX asks first (F-35, decided by the founder; D-120).
+  The sign-in waits in the state `choosing`, keeping P only until the
+  choice, and nothing is made until the person chooses, on the page or with
+  the bot's two buttons:
+  - "Create a new account": a new account with P and T, under the rules
+    here, checked again at that moment;
+  - "Sign in with email and connect Telegram": the person signs in with the
+    email address and password of their account (`connect_chosen`, with
+    every limit of `passwords.sign_in`), and T is connected to that account
+    under the rules of connecting Telegram (`telegram_link._attach`: one
+    Telegram account per account and one account per Telegram account,
+    rule 2a of D-101, the wait after a staff recovery code); the account
+    then gets P if nobody else has it, as below; a number on another
+    account refuses it (one number, one account).
+  The setting `auth.telegram_ask_before_new_account` (on) is the founder's
+  decision; off, the new account is made at once, as before D-120.
 * An account has P and has never had any Telegram account (for example it
   was made by SMS, by an invitation, or by staff for a new staff member): T
   is connected to it, and it belongs to T from then on.
@@ -79,6 +94,7 @@ from markx.accounts import recovery_codes, telegram_link
 from markx.accounts.models import (
     LANGUAGES,
     Session,
+    TelegramLinkFailure,
     TelegramSignIn,
     TelegramSignInFailure,
     TelegramSignInStatus,
@@ -113,6 +129,8 @@ class State(StrEnum):
     NONE = "none"  # nothing started in this browser, or it was replaced
     WAITING = "waiting"  # the link was not opened in Telegram yet
     WAITING_FOR_PHONE = "waiting_for_phone"  # opened; the number was not shared yet
+    # No MarkX account has this Telegram account: new account, or email (F-35)
+    CHOOSING = "choosing"
     SIGNED_IN = "signed_in"  # done: the session cookie came with this answer
     EXPIRED = "expired"
     REFUSED = "refused"
@@ -202,9 +220,15 @@ def _revoke(db: DbSession, condition: Any, now: datetime) -> None:
         update(TelegramSignIn)
         .where(
             condition,
-            TelegramSignIn.status.in_((TelegramSignInStatus.PENDING, TelegramSignInStatus.OPENED)),
+            TelegramSignIn.status.in_(
+                (
+                    TelegramSignInStatus.PENDING,
+                    TelegramSignInStatus.OPENED,
+                    TelegramSignInStatus.CHOOSING,
+                )
+            ),
         )
-        .values(status=TelegramSignInStatus.REVOKED, finished_at=now)
+        .values(status=TelegramSignInStatus.REVOKED, finished_at=now, phone=None)
         .execution_options(synchronize_session=False)
     )
 
@@ -239,6 +263,9 @@ def check(
         return Checked(State.WAITING, expires_at=row.expires_at)
     if row.status == TelegramSignInStatus.OPENED:
         return Checked(State.WAITING_FOR_PHONE, expires_at=row.expires_at)
+    if row.status == TelegramSignInStatus.CHOOSING:
+        # Nothing was made: the person has not chosen yet (F-35, D-120).
+        return Checked(State.CHOOSING, expires_at=row.expires_at)
     assert row.status == TelegramSignInStatus.CONFIRMED
     assert row.user_id is not None
     user = db.get(User, row.user_id)
@@ -322,6 +349,30 @@ REPLIES: dict[str, str] = {
     "try_again": (
         "ትንሽ ቆይተው ቁጥርዎን እንደገና ያጋሩ።" + _BOTH + "Please share your number again in a moment."
     ),
+    # F-35 (D-120): no MarkX account has this Telegram account yet.
+    "choose": (
+        "ይህን የቴሌግራም መለያ የሚጠቀም የማርክኤክስ መለያ እስካሁን የለም። «አዲስ መለያ ፍጠር»ን ይምረጡ፤ ወይም "
+        "በኢሜይል አድራሻ የተከፈተ የማርክኤክስ መለያ ካለዎት ሁለተኛ መለያ እንዳይኖርዎ «በኢሜይል ግባና ቴሌግራምን "
+        "አገናኝ»ን ይምረጡ። እስኪመርጡ ድረስ ምንም አይፈጠርም። ከታች ያለውን ቁልፍ ይጫኑ ወይም በማርክኤክስ ገጹ ላይ ይምረጡ።"
+        + _BOTH
+        + "No MarkX account uses this Telegram account yet. Choose “Create a new account”, or, if "
+        "you already have a MarkX account with an email address, “Sign in with email and connect "
+        "Telegram”, so you do not get a second account. Nothing is made until you choose. Press "
+        "a button below, or choose on the MarkX page."
+    ),
+    "created": (
+        "✅ አዲሱ የማርክኤክስ መለያዎ ተፈጥሯል፤ ገብተዋል። አሁን ወደ ማርክኤክስ ገጹ ይመለሱ።"
+        + _BOTH
+        + "✅ Your new MarkX account is made and you are signed in. Go back to the MarkX page now."
+    ),
+    "use_email": (
+        "ወደ ማርክኤክስ ገጹ ይመለሱና በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ። ከዚያ ይህ የቴሌግራም መለያ "
+        "ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም።"
+        + _BOTH
+        + "Go back to the MarkX page and sign in there with your account's email address and "
+        "password. This Telegram account is then connected to that account. No new account "
+        "is made."
+    ),
 }
 
 SHARE_BUTTON = "📱 ስልክ ቁጥሬን አጋራ / Share my phone number"
@@ -331,6 +382,15 @@ _ASK_FOR_PHONE = {
     "one_time_keyboard": True,
 }
 _REMOVE_KEYBOARD = {"remove_keyboard": True}
+# F-35 (D-120): the bot's two choices, as Telegram buttons that send their text.
+CREATE_BUTTON = "🆕 አዲስ መለያ ፍጠር / Create a new account"
+EMAIL_BUTTON = "✉️ በኢሜይል ግባና ቴሌግራምን አገናኝ / Sign in with email and connect Telegram"
+CHOICE_BUTTONS = (CREATE_BUTTON, EMAIL_BUTTON)
+_ASK_FOR_CHOICE = {
+    "keyboard": [[{"text": CREATE_BUTTON}], [{"text": EMAIL_BUTTON}]],
+    "resize_keyboard": True,
+    "one_time_keyboard": True,
+}
 
 
 def _reply(chat_id: int, key: str, markup: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -421,7 +481,7 @@ def contact_from_telegram(
         _refuse(db, row, TelegramSignInFailure.PHONE_NOT_ETHIOPIAN, now)
         return _reply(telegram_id, "not_ethiopian", _REMOVE_KEYBOARD)
     try:
-        failure = _settle_account(db, row, telegram_id, phone, now)
+        failure = _settle_account(db, row, telegram_id, phone, now, create=_may_create_at_once(db))
     except _Changed:
         # Another sign-in for the same number or Telegram account moved
         # something at this very moment. The sign-in stays open.
@@ -429,7 +489,15 @@ def contact_from_telegram(
     if failure is not None:
         _refuse(db, row, failure, now)
         return _reply(telegram_id, "refused", _REMOVE_KEYBOARD)
+    if row.status == TelegramSignInStatus.CHOOSING:
+        return _reply(telegram_id, "choose", _ASK_FOR_CHOICE)
     return _reply(telegram_id, "signed_in", _REMOVE_KEYBOARD)
+
+
+def _may_create_at_once(db: DbSession) -> bool:
+    """Whether a sign-in may make a new account without asking: only with
+    `auth.telegram_ask_before_new_account` off (F-35, D-120)."""
+    return not settings.get_bool(db, "auth.telegram_ask_before_new_account")
 
 
 def _refuse(
@@ -438,6 +506,7 @@ def _refuse(
     row.status = TelegramSignInStatus.REFUSED
     row.failure_reason = failure.value
     row.finished_at = now
+    row.phone = None
     db.flush()
     logger.info("telegram sign-in refused", extra={"outcome": failure.value})
 
@@ -484,12 +553,20 @@ def _ids(db: DbSession, telegram_id: int, phone: str) -> tuple[uuid.UUID | None,
 
 
 def _settle_account(
-    db: DbSession, row: TelegramSignIn, telegram_id: int, phone: str, now: datetime
+    db: DbSession,
+    row: TelegramSignIn,
+    telegram_id: int,
+    phone: str,
+    now: datetime,
+    *,
+    create: bool,
 ) -> TelegramSignInFailure | None:
     """Choose, connect or create the account (the rules in the module's
-    docstring), and mark the sign-in confirmed. Locks in the order used
-    everywhere for Telegram (D-093): users' rows (ascending id), then the
-    Telegram account's advisory lock; then the number's."""
+    docstring), and mark the sign-in confirmed. Where a new account would be
+    made and `create` is false, nothing is made: the sign-in waits for the
+    person's choice (`choosing`, F-35). Locks in the order used everywhere
+    for Telegram (D-093): users' rows (ascending id), then the Telegram
+    account's advisory lock; then the number's."""
     first = _ids(db, telegram_id, phone)
     for user_id in sorted({i for i in first if i is not None}):
         telegram_link._lock_user(db, user_id)
@@ -570,6 +647,13 @@ def _settle_account(
             db, Actor(type="user", user_id=user.id), "telegram.linked", "user", user.id,
             after={"method": "telegram_sign_in"},
         )  # fmt: skip
+    elif not create:
+        # F-35 (D-120): ask first; nothing is made until they choose.
+        row.status = TelegramSignInStatus.CHOOSING
+        row.phone = phone
+        db.flush()
+        logger.info("telegram sign-in waits for a choice", extra={"outcome": "choosing"})
+        return None
     else:
         user = User(
             id=uuid7(),
@@ -595,6 +679,199 @@ def _settle_account(
     row.status = TelegramSignInStatus.CONFIRMED
     row.user_id = user.id
     row.confirmed_at = now
+    row.phone = None
     db.flush()
     logger.info("telegram sign-in confirmed", extra={"outcome": "confirmed"})
     return None
+
+
+# -- F-35 (D-120): the person's choice ------------------------------------------------------
+
+
+def _waiting_choice(db: DbSession, condition: Any, now: datetime) -> TelegramSignIn | None:
+    """The sign-in waiting for this person's choice, locked, if any."""
+    return db.scalar(
+        select(TelegramSignIn)
+        .where(
+            condition,
+            TelegramSignIn.status == TelegramSignInStatus.CHOOSING,
+            TelegramSignIn.expires_at > now,
+        )
+        .order_by(TelegramSignIn.opened_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+
+
+def _no_choice_waiting() -> AppError:
+    return AppError(
+        "telegram_choice_not_waiting",
+        "No Telegram sign-in is waiting for your choice in this browser. Start again with "
+        "“Continue with Telegram”.",
+        status_code=409,
+    )
+
+
+def _busy() -> AppError:
+    return AppError(
+        "telegram_sign_in_busy",
+        "Something changed at this very moment. Please try again.",
+        status_code=409,
+    )
+
+
+def waiting_choice(db: DbSession, browser_secret: str | None) -> TelegramSignIn:
+    """The sign-in this browser started that waits for the person's choice;
+    refused when there is none (expired, finished, or another browser's)."""
+    require_available()
+    row = (
+        _waiting_choice(db, TelegramSignIn.browser_hash == browser_hash(browser_secret), _now())
+        if browser_secret
+        else None
+    )
+    if row is None:
+        raise _no_choice_waiting()
+    return row
+
+
+def _create_chosen(
+    db: DbSession, row: TelegramSignIn, now: datetime
+) -> TelegramSignInFailure | None:
+    """ "Create a new account": settled under the usual rules, checked again
+    now, so whatever changed while the person chose is respected."""
+    assert row.telegram_id is not None
+    assert row.phone is not None
+    failure = _settle_account(db, row, row.telegram_id, row.phone, now, create=True)
+    if failure is not None:
+        _refuse(db, row, failure, now)
+    return failure
+
+
+def create_chosen(db: DbSession, browser_secret: str | None) -> None:
+    """The page's "Create a new account". The browser then collects its
+    session with `check`, as after any Telegram sign-in."""
+    row = waiting_choice(db, browser_secret)
+    try:
+        _create_chosen(db, row, _now())
+    except _Changed:
+        raise _busy() from None
+
+
+def choice_from_telegram(db: DbSession, text: str, telegram_id: int) -> dict[str, Any] | None:
+    """One of the bot's two buttons (`CHOICE_BUTTONS`) from `telegram_id`.
+    Returns the bot's answer, or None past the hourly limit."""
+    if _limited(telegram_id):
+        return None
+    now = _now()
+    row = _waiting_choice(db, TelegramSignIn.telegram_id == telegram_id, now)
+    if row is None:
+        return _reply(telegram_id, "nothing_waiting", _REMOVE_KEYBOARD)
+    if text == EMAIL_BUTTON:
+        # Signing in with email happens on the page, never in Telegram; the
+        # sign-in keeps waiting there.
+        return _reply(telegram_id, "use_email", _REMOVE_KEYBOARD)
+    try:
+        failure = _create_chosen(db, row, now)
+    except _Changed:
+        return _reply(telegram_id, "try_again", _ASK_FOR_CHOICE)
+    if failure is not None:
+        return _reply(telegram_id, "refused", _REMOVE_KEYBOARD)
+    return _reply(telegram_id, "created", _REMOVE_KEYBOARD)
+
+
+# What connecting Telegram refuses, in the terms of a Telegram sign-in.
+_LINK_REFUSALS = {
+    TelegramLinkFailure.ALREADY_CONNECTED: (TelegramSignInFailure.ACCOUNT_HAS_OTHER_TELEGRAM),
+    TelegramLinkFailure.TELEGRAM_IN_USE: TelegramSignInFailure.TELEGRAM_IN_USE,
+    TelegramLinkFailure.RECENTLY_RECOVERED: TelegramSignInFailure.RECENTLY_RECOVERED,
+    TelegramLinkFailure.ACCOUNT_INACTIVE: TelegramSignInFailure.ACCOUNT_INACTIVE,
+}
+
+
+def _connect(
+    db: DbSession, row: TelegramSignIn, user: User, now: datetime
+) -> TelegramSignInFailure | None:
+    telegram_id, phone = row.telegram_id, row.phone
+    assert telegram_id is not None
+    assert phone is not None
+    first = _ids(db, telegram_id, phone)
+    # Locks in the order used everywhere for Telegram (D-093).
+    locked = {
+        i: telegram_link._lock_user(db, i) for i in sorted({user.id, *(i for i in first if i)})
+    }
+    telegram_link._lock_telegram_account(db, telegram_id)
+    _lock_phone(db, phone)
+    if _ids(db, telegram_id, phone) != first:
+        raise _Changed
+    by_telegram_id, by_phone_id = first
+    user = locked[user.id]
+    if by_telegram_id is not None and by_telegram_id != user.id:
+        # Another account took this Telegram account while the person chose.
+        return TelegramSignInFailure.TELEGRAM_IN_USE
+    if by_phone_id is not None and by_phone_id != user.id:
+        # The number is another account's: one number, one account. A
+        # recycled number never reaches another person's account (D-101).
+        return TelegramSignInFailure.PHONE_IN_USE
+    actor = Actor(type="user", user_id=user.id)
+    before = user.phone
+    try:
+        with db.begin_nested():
+            refused = telegram_link._attach(
+                db, user, telegram_id, now, actor, "telegram_sign_in_email"
+            )
+            if refused is not None:
+                return _LINK_REFUSALS.get(refused, TelegramSignInFailure.ACCOUNT_INACTIVE)
+            if before != phone:
+                # Telegram confirmed the number and nobody else has it: the
+                # account's number follows, as when the account signs in with
+                # its own Telegram account (P-101-6).
+                user.phone = phone
+                db.flush()
+    except IntegrityError:
+        db.refresh(user)
+        return TelegramSignInFailure.PHONE_IN_USE
+    if before is None:
+        audit.record_by(
+            db, actor, "account.phone_added", "user", user.id,
+            after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+        )  # fmt: skip
+    elif before != phone:
+        audit.record_by(
+            db, actor, "account.phone_changed", "user", user.id,
+            before={"phone": mask_phone(before)},
+            after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
+        )  # fmt: skip
+        notifications.notify(db, user.id, "auth.phone_changed")
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class Connected:
+    """The email way's outcome: the person is signed in either way."""
+
+    connected: bool
+    reason: str | None = None
+
+
+def connect_chosen(db: DbSession, row: TelegramSignIn, user: User) -> Connected:
+    """ "Sign in with email and connect Telegram": `user` has just signed in
+    with their email address and password (`passwords.sign_in`, every limit
+    included) in the browser that started this sign-in. The Telegram account
+    is connected to that account under the rules of connecting Telegram, or
+    refused with a reason; no account is made either way."""
+    now = _now()
+    try:
+        failure = _connect(db, row, user, now)
+    except _Changed:
+        raise _busy() from None
+    if failure is not None:
+        _refuse(db, row, failure, now)
+        return Connected(connected=False, reason=failure.value)
+    row.status = TelegramSignInStatus.CONSUMED
+    row.user_id = user.id
+    row.confirmed_at = now
+    row.finished_at = now
+    row.phone = None
+    db.flush()
+    logger.info("telegram sign-in connected to an email account", extra={"outcome": "connected"})
+    return Connected(connected=True)

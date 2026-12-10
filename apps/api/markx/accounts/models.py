@@ -416,6 +416,11 @@ class TelegramUpdate(Base):
 class TelegramSignInStatus(StrEnum):
     PENDING = "pending"  # the link was made; not opened in Telegram yet
     OPENED = "opened"  # opened by one Telegram account; waiting for its phone number
+    # Telegram confirmed the number, and no MarkX account has this Telegram
+    # account or the number: the person chooses between a new account and
+    # signing in with email to connect Telegram (F-35, D-120). Nothing is
+    # made until they choose.
+    CHOOSING = "choosing"
     CONFIRMED = "confirmed"  # Telegram confirmed the number; the account is chosen
     CONSUMED = "consumed"  # the browser that started it received its session
     REFUSED = "refused"  # refused once Telegram confirmed the number (failure_reason)
@@ -435,6 +440,14 @@ class TelegramSignInFailure(StrEnum):
     # The account was recovered with a staff code a few days ago and takes
     # no new Telegram account yet (D-119, P-119-20).
     RECENTLY_RECOVERED = "recently_recovered"
+    # F-35 (D-120), the person chose to sign in with email and connect this
+    # Telegram account: the email account belongs to another Telegram
+    # account (connected or remembered, D-101 rule 2a), so it cannot take
+    # this one.
+    ACCOUNT_HAS_OTHER_TELEGRAM = "account_has_other_telegram"
+    # F-35 (D-120): while the person chose, this Telegram account became
+    # another MarkX account's (one Telegram account, one MarkX account).
+    TELEGRAM_IN_USE = "telegram_in_use"
 
 
 class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
@@ -463,7 +476,8 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
         CheckConstraint("octet_length(browser_hash) = 32", name="browser_hash_length"),
         CheckConstraint(
-            "status not in ('opened', 'confirmed', 'consumed') or telegram_id is not null",
+            "status not in ('opened', 'choosing', 'confirmed', 'consumed') "
+            "or telegram_id is not null",
             name="opened_by_a_telegram_account",
         ),
         CheckConstraint(
@@ -471,9 +485,13 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
             name="account_once_confirmed",
         ),
         CheckConstraint(
-            "(finished_at is null) = (status in ('pending', 'opened', 'confirmed'))",
+            "(finished_at is null) = (status in ('pending', 'opened', 'choosing', 'confirmed'))",
             name="finished_once_settled",
         ),
+        # The number Telegram confirmed is kept only while the person
+        # chooses (F-35, D-120), and only in MarkX's format.
+        CheckConstraint("(phone is not null) = (status = 'choosing')", name="phone_while_choosing"),
+        CheckConstraint(f"phone is null or phone ~ '{PHONE_PATTERN}'", name="phone_format"),
         CheckConstraint(
             "(status = 'refused') = (failure_reason is not null)", name="refusal_has_a_reason"
         ),
@@ -495,6 +513,9 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
     ip: Mapped[str | None] = mapped_column(INET)
+    # Only while `choosing` (F-35, D-120): the number Telegram confirmed,
+    # for the account the person may choose to make.
+    phone: Mapped[str | None] = mapped_column(Text)
 
 
 class TelegramInitDataUse(Base):

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -19,11 +20,17 @@ import { ProblemNotice } from "./Resilience";
 // the sign-in is an HttpOnly cookie the page cannot read, so a reloaded tab
 // (a low-memory phone often reloads it on the way back from Telegram)
 // carries on where it was.
+//
+// F-35 (D-120): when no MarkX account has the person's Telegram account,
+// nothing is made yet: this box asks "Create a new account" or "Sign in with
+// email and connect Telegram" (the bot asks the same with two buttons), and
+// the API makes or connects the account only once they choose.
 
 type T = Pick<Messages, "auth" | "apiErrors">;
 
 const POLL_MS = 2_500;
 const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 text-lg font-bold text-white disabled:opacity-60";
+const field = "min-h-12 w-full rounded-card border border-line bg-white px-4 text-lg";
 const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
 
 // `label` and `quiet`: where email and password come first (D-119), the
@@ -39,6 +46,16 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const done = useRef(false);
   const step = signInStep(state);
+  const [choice, setChoice] = useState<"ask" | "email">("ask");
+  const [choosing, setChoosing] = useState(false);
+  const [notConnected, setNotConnected] = useState<string | null>(null);
+
+  const finish = useCallback(() => {
+    done.current = true;
+    // Checked again here, so this is safe whoever renders it (SEC-1).
+    router.replace(safeNext(next, `/${lang}/orders`));
+    router.refresh();
+  }, [lang, next, router]);
 
   const check = useCallback(async () => {
     if (done.current) return;
@@ -46,13 +63,8 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     if (error || !data) return setCheckFailed(true);
     setCheckFailed(false);
     setState(data);
-    if (data.state === "signed_in") {
-      done.current = true;
-      // Checked again here, so this is safe whoever renders it (SEC-1).
-      router.replace(safeNext(next, `/${lang}/orders`));
-      router.refresh();
-    }
-  }, [lang, next, router]);
+    if (data.state === "signed_in") finish();
+  }, [finish]);
 
   // A sign-in this browser had already started (a reloaded tab) carries on.
   useEffect(() => {
@@ -84,7 +96,34 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     setStarting(false);
     if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     setLink(safeTelegramSignInLink(data.link));
+    setChoice("ask");
     setState({ state: "waiting", expires_at: data.expires_at });
+  }
+
+  // F-35: "Create a new account".
+  async function createAccount() {
+    setChoosing(true);
+    setProblem(null);
+    const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/create", {});
+    setChoosing(false);
+    if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    setState(data);
+    if (data.state === "signed_in") finish();
+  }
+
+  // F-35: "Sign in with email and connect Telegram".
+  async function connectWithEmail(form: FormData) {
+    setChoosing(true);
+    setProblem(null);
+    const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/connect-email", {
+      body: { email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") },
+    });
+    setChoosing(false);
+    if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    done.current = true;
+    if (data.telegram_connected) return finish();
+    // Signed in to their account either way; Telegram was refused, in words.
+    setNotConnected(data.reason ? g[`refused_${data.reason}`] : g.refused);
   }
 
   const refusal = state.state === "refused" && state.reason ? g[`refused_${state.reason}`] : g.refused;
@@ -116,6 +155,50 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
           <p className="text-sm text-slate">{state.state === "waiting_for_phone" ? g.waitingForPhone : g.waiting}</p>
           {state.expires_at ? <p className="text-sm text-slate" suppressHydrationWarning>{fill(g.expiresAt, { time: formatDateTime(state.expires_at, lang) })}</p> : null}
           <button type="button" onClick={start} disabled={starting} className={secondary}>{g.startAgain}</button>
+        </div>
+      ) : null}
+
+      {step.status === "choosing" && notConnected === null ? (
+        <div className="space-y-3">
+          <p className="font-semibold">{g.choose_title}</p>
+          <p className="text-sm text-slate">{g.choose_lead}</p>
+          {choice === "ask" ? (
+            <>
+              <button type="button" onClick={createAccount} disabled={choosing} className={primary}>{g.choose_create}</button>
+              <button type="button" onClick={() => setChoice("email")} disabled={choosing} className={secondary}>{g.choose_email}</button>
+            </>
+          ) : (
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void connectWithEmail(new FormData(event.currentTarget));
+              }}
+            >
+              <p className="text-sm">{g.connect_lead}</p>
+              <label className="block space-y-1">
+                <span className="font-semibold">{g.connect_email}</span>
+                <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={320} className={field} />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">{g.connect_password}</span>
+                <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={field} />
+              </label>
+              <button type="submit" disabled={choosing} className={primary}>{choosing ? g.connecting : g.connect_submit}</button>
+              <p>
+                <Link href={`/${lang}/forgot-password`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{g.connect_forgot}</Link>
+              </p>
+              <button type="button" onClick={() => setChoice("ask")} disabled={choosing} className={secondary}>{g.choose_back}</button>
+            </form>
+          )}
+        </div>
+      ) : null}
+
+      {notConnected !== null ? (
+        <div className="space-y-3">
+          <p role="alert" className="font-semibold text-clay">{g.not_connected}</p>
+          <p>{notConnected}</p>
+          <button type="button" onClick={finish} className={primary}>{g.continue}</button>
         </div>
       ) : null}
 

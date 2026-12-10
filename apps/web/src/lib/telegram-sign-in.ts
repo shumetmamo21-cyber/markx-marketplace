@@ -8,13 +8,17 @@ type Answer = components["schemas"]["TelegramWebSignInStateOut"];
 /** What the box needs of the API's answer. */
 export type TelegramSignInState = Pick<Answer, "state"> & Partial<Pick<Answer, "expires_at" | "reason">>;
 
-export type SignInStatus = "start" | "waiting" | "signedIn" | "expired" | "refused";
+export type SignInStatus = "start" | "waiting" | "choosing" | "signedIn" | "expired" | "refused";
 
 export function signInStep(state: Pick<TelegramSignInState, "state">): { status: SignInStatus; poll: boolean } {
   switch (state.state) {
     case "waiting":
     case "waiting_for_phone":
       return { status: "waiting", poll: true };
+    case "choosing":
+      // F-35 (D-120): no MarkX account has this Telegram account; the person
+      // chooses here or with the bot's buttons, so keep asking.
+      return { status: "choosing", poll: true };
     case "signed_in":
       return { status: "signedIn", poll: false };
     case "expired":

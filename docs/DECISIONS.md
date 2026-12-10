@@ -8829,6 +8829,153 @@ first places an order, so the check can pass; the rule's refusal and its
 log are checked as before); in the web's `email-sign-in.test.ts`, the
 line that cut a code at 8 digits now cuts at 16.
 
+## D-120 Asked before a Telegram sign-in makes a new account (F-35, decided by the founder on 10 December 2026)
+
+**The founder's decision (F-35):** when someone continues with Telegram, on
+the website, through the bot or in the Mini App, and no MarkX account is
+connected to that Telegram account, MarkX asks first: "Create a new
+account" or "Sign in with email and connect Telegram". Nothing is created
+until they choose. If they sign in with email, their Telegram is then
+connected to that account, following every existing rule, including that
+one Telegram account belongs to only one MarkX account, and that a recycled
+phone number can never reach another person's account. Built on branch
+`claude/hopeful-archimedes-hsk2o8`, from `main` at `0956778` (the merge of
+pull request #27, D-119). **One migration, `0033`, forward-only: a new
+state and one column on `telegram_sign_ins`, and its checks; no row changed
+or deleted. Nothing deployed; no server, account or paid resource; MarkX
+moves no customer's money.**
+
+**1. When MarkX asks.** A Telegram sign-in settles the account when
+Telegram has confirmed the person's Telegram account (T) and number (P),
+under D-101's rules, which are unchanged. Only in the one case where those
+rules would **make a new account** (no account has T, and no account has
+P) does it now stop and ask. The sign-in then waits in the new state
+`choosing` and keeps P, which Telegram confirmed, only until the choice (a
+database check: a number only while `choosing`, in MarkX's format). No
+account, session, Telegram binding or number is made or taken before the
+choice. Every other case is as before: an account with T signs in at once
+(never asked); a number on an account tied to another Telegram account is
+refused (`phone_on_other_telegram`); and so on (D-101's table).
+
+**2. Where the person chooses.**
+
+- **On the website** (`TelegramSignIn.tsx`, on the sign-in, registration,
+  forgot-password and staff sign-in pages): the box shows "No MarkX
+  account uses this Telegram account yet", says nothing is made until they
+  choose and that someone with an email account should sign in with it,
+  and offers **"Create a new account"** and **"Sign in with email and
+  connect Telegram"**. The second opens an email and password form in the
+  box, with "Forgot password?" and a way back to the two choices. The box
+  keeps asking the API, so a choice made in the bot shows here.
+- **In the bot:** after the shared number, the bot asks the same question
+  in Amharic and English with two Telegram buttons. "Create a new account"
+  makes the account and tells the person to go back to the page, which
+  signs in by itself. "Sign in with email and connect Telegram" tells them
+  to sign in on the page: an email address and password are never typed
+  into Telegram (PROVISIONAL P-120-1). A button pressed when nothing is
+  waiting gets the bot's usual "No sign-in is waiting".
+- **In the Mini App:** its sign-in (`POST /auth/telegram`) never made an
+  account and still does not. Its refusal for a Telegram account no account
+  has (`telegram_not_linked`, unchanged) now says the two choices and lists
+  them (`details.choices`: `create_account`, `sign_in_with_email`). The
+  email way exists already: sign in with email, then connect this Telegram
+  account (`POST /me/telegram`, D-093's rules); tested. **The Mini App's
+  own screen is not built yet** (a known gap since D-093), so how the
+  Mini App shows the question is NOT BUILT; the API side is.
+
+**3. "Create a new account"** (`POST /auth/telegram/sign-in/create`, or
+the bot's button): the account is settled under D-101's rules **checked
+again at that moment**, with T and the kept P, so whatever changed while
+the person chose is respected (another account took P: refused, as D-101
+says; T now has an account: that account). The browser is then signed in
+exactly as after any Telegram sign-in.
+
+**4. "Sign in with email and connect Telegram"**
+(`POST /auth/telegram/sign-in/connect-email`): only in the browser that
+started this Telegram sign-in, only while it waits (otherwise
+`telegram_choice_not_waiting`, and nobody is signed in). The email sign-in
+is the ordinary one (`passwords.sign_in`, every limit and rule of D-119
+and its fixes). A wrong password connects nothing and the question keeps
+waiting. Then, holding the locks in D-093's order (accounts, then the
+Telegram account, then the number) and checking again:
+
+- T already belongs to another account: refused (`telegram_in_use`). One
+  Telegram account, one MarkX account.
+- P belongs to another account: refused (`phone_in_use`). One number, one
+  account; a recycled number never reaches another person's account.
+- The email account belongs to another Telegram account, connected or
+  remembered after "Disconnect Telegram" (D-101 rule 2a): refused
+  (`account_has_other_telegram`).
+- The email account was recovered with a staff code in the last 7 days
+  (D-119, P-119-20): refused (`recently_recovered`).
+- Otherwise T is connected through the same function as every other way of
+  connecting Telegram (`telegram_link._attach`, logged as
+  `telegram.linked`, method `telegram_sign_in_email`), and the account
+  takes P, which Telegram confirmed (logged `account.phone_added`; or, if
+  it had another number, `account.phone_changed` and the person is told,
+  as D-101 does for an account's own Telegram account; PROVISIONAL
+  P-120-2).
+
+Refused or not, the person is signed in to their email account, since
+they proved its password, and the page says in words why Telegram was not
+connected (PROVISIONAL P-120-3). No account is made on this way.
+
+**5. The switch.** `auth.telegram_ask_before_new_account`, on by default
+(the founder's decision), described in English and Amharic. A super
+administrator can switch it off, which makes the new account at once, as
+before D-120. It exists so the tests and the browser journey written
+before D-120, which sign new people in with Telegram in one go to test
+other rules, keep running exactly as they were written, as D-109, D-117
+and D-118 did: an autouse fixture in `tests/conftest.py` switches the
+question off for them, and every test of the question runs as MarkX ships
+(the `founders_telegram_choice` marker). In the browser journeys the
+D-101 journey runs as written with the question off; two new steps switch
+it off before that journey and on again straight after, and the new F-35
+journey runs with it on.
+
+**PROVISIONAL values (to confirm before launch):**
+
+| # | Value | Why |
+| --- | --- | --- |
+| P-120-1 | The bot's "Sign in with email and connect Telegram" sends the person back to the page; the email address and password are typed only on MarkX's page | A password never goes through a chat |
+| P-120-2 | On the email way, the account takes the number Telegram confirmed when nobody else has it, replacing a different number it had (told in the app) | The same rule as D-101's for an account's own Telegram account |
+| P-120-3 | When Telegram is refused on the email way, the person stays signed in to their email account and is told why | They proved the password; the refusal is only about Telegram |
+| P-120-4 | The question waits as long as the sign-in link lives (`auth.telegram_sign_in_minutes`, 10 minutes, P-101-1); the number is kept only while it waits and the row is deleted after 30 days like every sign-in | Nothing kept longer than needed |
+
+**What this does not change, and what remains:**
+
+- **D-101's rule that an account with P which has never had any Telegram
+  account is taken by the first Telegram account with P** is unchanged. It
+  makes no new account, so F-35 does not ask there. It is how a staff
+  member, or a team member a shop added by number, first signs in. If such
+  a number was recycled, its new holder takes that account: this is F-36's
+  case and D-119's N8. How many such accounts exist on the server is
+  UNKNOWN. Not changed here; it is the founder's to decide with F-36.
+- The registration page's own "Create an account" (a Telegram user making
+  a second account by email) is unchanged; the page warns about it (D-119
+  section 4). F-35's second recommendation, a staff tool that frees an
+  email address or a Telegram account from an unused account, was not part
+  of the decision and is not built.
+- A native speaker's review of the new Amharic texts: UNKNOWN, as for every
+  Amharic text.
+
+**Tests.** `tests/api/test_d120_ask_before_new_account.py`, 19 tests, each
+run as MarkX ships: nothing made before the choice (website and bot;
+expired; started again; the Mini App), the email way (connects T and P to
+the email account, then Telegram opens it with no question; a wrong
+password connects nothing; the bot's email button; only in the browser
+that started; the Mini App's email way), the create way (on the page; with
+the bot's button; a known Telegram account is never asked), the rules (a
+recycled number never reaches its old account; an email account that
+belongs to another Telegram account; a number or a Telegram account taken
+while the person chose; the 7 days after a staff code), and the switch. On
+`main` at `0956778` with only these tests and the fixture added, 18 of the
+19 fail; the 19th, the Mini App's email way, passed before and is kept as
+a guard. Web: `src/lib/telegram-choice.test.ts`, 4 tests, new. Journey:
+`e2e/telegram-choice.mjs`, new. **No existing test or check was changed,
+weakened or removed**; `tests/conftest.py` and `journeys.yml` only gained
+the fixture, the marker and the steps described in section 5.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -8848,7 +8995,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given).** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -9471,6 +9618,13 @@ deciding, but product pages are shared by every seller."
   new Telegram users by one step.
 - **Founder's approval required: yes**, before many people have both
   kinds of account.
+- **Decided by the founder (10 December 2026):** when someone continues
+  with Telegram, on the website, through the bot or in the Mini App, and no
+  MarkX account is connected to that Telegram account, MarkX asks first:
+  "Create a new account" or "Sign in with email and connect Telegram".
+  Nothing is created until they choose; the email way connects Telegram
+  under every existing rule. Built in D-120. The staff tool of the
+  recommendation was not part of the decision and is not built.
 
 ### F-36 Adding a shop's team member by phone number (D-119, section 11)
 
