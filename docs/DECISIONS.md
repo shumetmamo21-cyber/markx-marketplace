@@ -8793,6 +8793,13 @@ THEM BEFORE MARKX GOES LIVE):**
 | P-119-21 | A **second member of staff approves** each code when another could act for the account | The founder's rule, when MarkX has more than one |
 | P-119-22 | The check's tolerance: the day **one day out** at most; the item **whole words of 3 letters or more** of an item's name, in either language | People misremember a day; a word must be a real one |
 
+**Found by the pull request's Browser journeys (#97):** the staff settings
+page was 7 pixels wider than a 360-pixel phone, because P-119-14's
+description names `auth.password_failures_per_account_per_hour`, which is
+longer than a phone's line. A setting's description on that page now wraps
+a long word (`apps/web/src/app/[lang]/admin/(desk)/settings/page.tsx`); the
+journey's check is unchanged.
+
 **Tests.** `tests/api/test_d119_review_fixes.py`, 36 tests, new: first the
 review's six demonstrations as real tests (demonstrations 1 to 4 fail on
 `ece22dc` and pass now; 5 and 6 checked what was already right and still

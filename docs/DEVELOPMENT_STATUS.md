@@ -57,7 +57,11 @@ changed), what remains and F-36: `docs/DECISIONS.md`, D-119 section 11.
 
 Four existing API tests and one line of a web test changed, because the
 founder's rules changed what they asserted (D-119 section 11 lists them and
-why); none removed, no check weakened. Results: "Tests executed" below.
+why); none removed, no check weakened. The pull request's first Browser
+journeys run (#97) found the staff settings page 7 pixels wider than a
+360-pixel phone (a new setting's description names a long setting); a
+description there now wraps a long word, and the journey's check is
+unchanged. Results: "Tests executed" below.
 
 **On the server, after the merge** (the founder's or the architect's step,
 not done here): migrations `0031` and `0032` run with the others. People
@@ -2556,6 +2560,16 @@ apps/web: npm run gen:api / lint / typecheck / vitest / build
 production rehearsal (sudo -E infra/production/rehearsal/rehearse.sh, MARKX_BUILD_CA set)
                                                           ->  169 passed, 0 failed in 12 min 34 s (this change touches
                                                               no file in infra/; texts changed during the run)
+Browser journeys #97 on GitHub (this change's first push, b74241a)
+                                                          ->  failed in "Admin screens": /en/admin/settings was 7px
+                                                              wider than a 360px screen (P-119-14's description names
+                                                              a long setting); the journeys after it did not run
+every journey, in CI's order and with CI's settings, on this machine (Compose, demo data, the web app's
+  production build), after the fix (a setting's description wraps a long word)
+                                                          ->  all passed, page-weight to turnstile-widget: every page
+                                                              within its budget; every new admin page fits 360px;
+                                                              152 pages in both languages without an accessibility
+                                                              violation; no console errors
 ```
 
 **Email and password for everyone, Telegram second; staff sign-in
