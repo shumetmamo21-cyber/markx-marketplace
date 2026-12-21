@@ -87,6 +87,7 @@ TelegramSignInRefusal = Literal[
     "recently_recovered",
     "account_has_other_telegram",
     "telegram_in_use",
+    "phone_on_other_account",
 ]
 
 
@@ -117,6 +118,17 @@ class TelegramEmailConnectOut(ApiModel):
     reason: TelegramSignInRefusal | None = Field(
         default=None, description="Why the Telegram account was not connected."
     )
+
+
+class InvitationLinkOut(ApiModel):
+    """A new invitation link (F-36, D-121), made for one person who was
+    added by phone number and has never signed in to MarkX. The link exists
+    only in this answer: MarkX keeps a keyed hash of it. It works once, in
+    Telegram, for the Telegram account that has the number the person was
+    added with; a newer link replaces it."""
+
+    link: str = Field(description="The one-time t.me link to give to the person.")
+    expires_at: datetime
 
 
 class TelegramConnectionOut(ApiModel):

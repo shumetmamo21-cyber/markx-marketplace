@@ -29,8 +29,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from markx.accounts import invitations
 from markx.accounts import service as accounts
-from markx.accounts.models import User
+from markx.accounts.models import AccountInvitationKind, User
 from markx.accounts.permissions import (
     RELEASE_1_SELLER_ROLES,
     SellerCapability,
@@ -1201,12 +1202,29 @@ def add_member(
 
     Release 1 has the owner and manager roles (blueprint D.4), so the only
     role that can be given is manager; ownership is not handed out here.
+
+    A shop adds people once MarkX has approved it, not before (PROVISIONAL
+    P-121-12). A number nobody has an account for is put on a new account
+    made for that person, and keeps its holder from making their own with
+    Telegram (F-36, D-121); anyone signed in may apply to sell (D-118), so
+    without this rule anyone could do that to any number, many times over.
+    The answer is the same for every number: it never says whether a number
+    uses MarkX.
     """
     if role == SellerRole.OWNER or role not in RELEASE_1_SELLER_ROLES:
         raise ValidationFailed("role_not_available", "Only the manager role can be given for now.")
     seller = _lock(db, seller)
+    if seller.status == SellerStatus.CLOSED:
+        # Closed while this request waited for the row: the check before it
+        # (`accounts.deps.seller_membership`) saw the shop as it was.
+        raise PermissionDenied("seller_closed", "This store is closed.")
     if seller.kind == SellerKind.INDIVIDUAL:
         raise Conflict("individual_has_no_team", "An individual seller has no team members.")
+    if seller.review_state != ReviewState.APPROVED:
+        raise Conflict(
+            "member_needs_approved_shop",
+            "MarkX has not approved this shop yet. You can add team members once it is approved.",
+        )
     phone = accounts.parse_phone(raw_phone)
     user = accounts.get_or_create_user_by_phone(db, phone)
     member = db.scalar(
@@ -1238,6 +1256,32 @@ def add_member(
     )  # fmt: skip
     notifications.notify(db, user.id, "seller.member_added", {"seller_id": str(seller.id)})
     return member
+
+
+def member_invitation(
+    db: Session, actor: Actor, seller: Seller, member_id: uuid.UUID
+) -> invitations.Made:
+    """An invitation link for a member of this team who was added by phone
+    number and has never signed in to MarkX (F-36, D-121). A phone number
+    never connects Telegram to an existing account; this link, opened in
+    Telegram by the Telegram account that has that number, does. Its rules
+    are in `markx.accounts.invitations`."""
+    member = db.scalar(
+        select(SellerMember).where(
+            SellerMember.id == member_id,
+            SellerMember.seller_id == seller.id,
+            SellerMember.is_active,
+        )
+    )
+    if member is None:
+        raise NotFound("member_not_found", "That team member was not found.")
+    return invitations.create(
+        db,
+        actor,
+        user_id=member.user_id,
+        kind=AccountInvitationKind.SELLER_MEMBER,
+        seller_id=seller.id,
+    )
 
 
 def remove_member(

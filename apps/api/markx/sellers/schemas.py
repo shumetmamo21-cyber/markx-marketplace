@@ -159,6 +159,12 @@ class MemberOut(ApiModel):
     phone: str | None
     role: str
     created_at: datetime
+    can_invite: bool = Field(
+        default=False,
+        description="This person was added by phone number and nobody has ever signed in to "
+        "their account: an invitation link can be made for them (F-36, D-121). False for "
+        "anyone who signs in already.",
+    )
 
 
 # -- public ----------------------------------------------------------------------

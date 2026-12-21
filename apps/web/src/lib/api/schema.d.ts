@@ -1444,6 +1444,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/staff/{staff_id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite Staff
+         * @description An invitation link for a member of staff whose account was made by
+         *     phone number, when nobody has ever signed in to it (F-36, D-121; the
+         *     list says so with `can_invite`). A phone number never connects Telegram
+         *     to an existing account: the person opens this link in Telegram and
+         *     shares their number there, and only the Telegram account that has the
+         *     number is connected. Their staff step stays the password and the
+         *     authenticator code. The link works once and is shown only here; a newer
+         *     one replaces it. Refused (`invitation_not_available`) for anyone who
+         *     signs in already.
+         */
+        post: operations["invite_staff_api_v1_admin_staff__staff_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/staff/{staff_id}/role": {
         parameters: {
             query?: never;
@@ -3387,6 +3415,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/members/{member_id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite Member
+         * @description An invitation link for a team member the shop added by phone number,
+         *     when nobody has ever signed in to that account (F-36, D-121; the list
+         *     says so with `can_invite`). A phone number never connects Telegram to
+         *     an existing account: the person opens this link in Telegram and shares
+         *     their number there, and only the Telegram account that has the number
+         *     they were added with is connected. The link works once and is shown
+         *     only here; a newer one replaces it. Refused (`invitation_not_available`)
+         *     for anyone who signs in already.
+         */
+        post: operations["invite_member_api_v1_seller__seller_id__members__member_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/offers": {
         parameters: {
             query?: never;
@@ -4001,11 +4056,13 @@ export interface paths {
         /**
          * Telegram Webhook
          * @description Updates from MarkX's Telegram bot (D-093). In a private chat:
-         *     `/start <token>` links or signs in (D-093, D-101); the seller bot's
-         *     commands and buttons answer orders and change listings, with the same
-         *     checks as the website (D-102). Everything else is ignored. Authenticated
-         *     by the secret Telegram sends in X-Telegram-Bot-Api-Secret-Token; switched
-         *     off unless Telegram linking is configured and enabled.
+         *     `/start <token>` links, signs in or opens an invitation link (D-093,
+         *     D-101, D-121); a shared phone number and the two buttons of the first
+         *     sign-in answer it (D-120); the seller bot's commands and buttons answer
+         *     orders and change listings, with the same checks as the website (D-102).
+         *     Everything else is ignored. Authenticated by the secret Telegram sends in
+         *     X-Telegram-Bot-Api-Secret-Token; switched off unless Telegram linking is
+         *     configured and enabled.
          */
         post: operations["telegram_webhook_api_v1_telegram_webhook_post"];
         delete?: never;
@@ -5701,6 +5758,26 @@ export interface components {
             /** Phone */
             phone: string;
         };
+        /**
+         * InvitationLinkOut
+         * @description A new invitation link (F-36, D-121), made for one person who was
+         *     added by phone number and has never signed in to MarkX. The link exists
+         *     only in this answer: MarkX keeps a keyed hash of it. It works once, in
+         *     Telegram, for the Telegram account that has the number the person was
+         *     added with; a newer link replaces it.
+         */
+        InvitationLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Link
+             * @description The one-time t.me link to give to the person.
+             */
+            link: string;
+        };
         /** InvitationOut */
         InvitationOut: {
             /**
@@ -5895,6 +5972,12 @@ export interface components {
         };
         /** MemberOut */
         MemberOut: {
+            /**
+             * Can Invite
+             * @description This person was added by phone number and nobody has ever signed in to their account: an invitation link can be made for them (F-36, D-121). False for anyone who signs in already.
+             * @default false
+             */
+            can_invite: boolean;
             /**
              * Created At
              * Format: date-time
@@ -8146,6 +8229,12 @@ export interface components {
         /** StaffAccountOut */
         StaffAccountOut: {
             /**
+             * Can Invite
+             * @description This staff account was made by phone number and nobody has ever signed in to it: an invitation link can be made for the person (F-36, D-121). False for anyone who signs in already.
+             * @default false
+             */
+            can_invite: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -8550,7 +8639,7 @@ export interface components {
              * Reason
              * @description Why the Telegram account was not connected.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
             /** Telegram Connected */
             telegram_connected: boolean;
         };
@@ -8602,7 +8691,7 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
             /**
              * State
              * @description `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
@@ -11547,6 +11636,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_staff_api_v1_admin_staff__staff_id__invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLinkOut"];
                 };
             };
             /** @description Validation Error */
@@ -14968,6 +15088,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_member_api_v1_seller__seller_id__members__member_id__invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLinkOut"];
                 };
             };
             /** @description Validation Error */

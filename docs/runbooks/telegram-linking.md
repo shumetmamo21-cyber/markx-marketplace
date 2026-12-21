@@ -144,9 +144,13 @@ secret, and names the missing setting without printing any value.
    `remove_keyboard`); both were written without reaching the
    documentation. Then sign the founder in on a phone: "Sign in with
    Telegram", Open Telegram, Start, "Share my phone number", back to the
-   page, which signs in by itself; the founder's MarkX number must be the
-   one Telegram holds. Then the staff page: Telegram, then the password and
-   authenticator code.
+   page. A Telegram account no MarkX account has is asked first (F-35,
+   D-120): choose "Create a new account". A phone number never connects
+   Telegram to an existing account (F-36, D-121), so the founder's staff
+   role is added to the account made here, after this sign-in
+   (`docs/DEPLOYMENT.md`, "After the launch", which also says what to do
+   if the staff account was made first). Then the staff page: Telegram,
+   then the password and authenticator code.
 9. **The seller bot (D-102) comes on with the same switch** (and its
    messages with the push provider). Before switching on, re-read the Bot
    API documentation for `callback_query` (its `from`, `message.chat`,
@@ -194,10 +198,24 @@ comes back is accepted only if its `user_id` is the sender's id and it was
 not forwarded, and only for an Ethiopian mobile number. The browser asks
 `POST /api/v1/auth/telegram/sign-in/check` until it is signed in (once).
 Which account a number and a Telegram account reach, and what happens when
-either changed, is the table in D-101 (PROVISIONAL P-101-6). Staff then add
+either changed, is the table in D-101 (PROVISIONAL P-101-6), as changed by
+D-120 (a Telegram account no MarkX account has is asked before a new
+account is made) and D-121 (a phone number never connects Telegram to an
+existing account). Staff then add
 their password and code at `POST /api/v1/auth/staff/step-up`. Off whenever
 linking is off: `POST /auth/telegram/sign-in` answers 503
 `telegram_sign_in_unavailable` and the page offers no Telegram button.
+
+**Invitation links (D-121)** use the same bot. A shop's team manager (Team
+page) or a super administrator (Staff accounts page) makes
+`https://t.me/<bot>?start=iv-<token>` for someone they added by phone
+number whom nobody has ever signed in as. The bot, on `/start iv-<token>`,
+asks for the person's own number with the same button; when it is the
+number the account was made with, that Telegram account is connected to
+the account, and the person signs in with Telegram as everyone does. A
+link works once, for `auth.invitation_link_hours` (72), and only the first
+Telegram account that opens it can finish it. Off whenever linking is off.
+The rules: `markx/accounts/invitations.py` and D-121.
 
 ## How the webhook is verified
 
@@ -236,6 +254,17 @@ published address ranges.
   reason. Never the token. Deleted 30 days after creation by
   `retention.prune`.
 - `telegram_updates`: update id and time only. Deleted after 7 days.
+- `account_invitations` (D-121): a keyed hash of the link's token, the
+  account, the shop (for a shop's link), who made it, the Telegram account
+  that opened it, times, status, failure reason. Never the token. Deleted
+  30 days after creation by `retention.prune`; the audit log keeps
+  `account.invitation_created`, `account.invitation_opened`,
+  `account.invitation_used` and `account.invitation_refused` (with the
+  reason), each of the last three with a keyed reference to the Telegram
+  account, and `telegram.linked` with `method` `invitation`; never a token
+  or a Telegram id. A seat another shop gave to the same number is switched
+  off when the link is accepted: `seller_member.remove` with the reason
+  `another_invitation_accepted`.
 - `audit_log`: `telegram.link_requested`, `telegram.linked` (with
   `method`: `bot_link` or `mini_app`), `telegram.link_refused` (with the
   reason), `telegram.unlinked`. Never a token, Telegram id or name.

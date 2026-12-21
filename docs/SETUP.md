@@ -397,6 +397,48 @@ with session_scope() as db:
 PY
 ```
 
+On a laptop the fake SMS sender is on, so this account signs in with its
+phone number, password and authenticator code. **On a real server staff
+sign in with Telegram first (D-101), and a phone number never connects
+Telegram to an existing account (F-36, D-121):** there, sign in with
+Telegram on the website before running the snippet, so that it adds the
+staff role to the account you signed in to (`docs/DEPLOYMENT.md`, "After
+the launch").
+
+If a first staff account was made on a server before anyone signed in with
+Telegram, the number alone no longer reaches it, and no member of staff can
+sign in to make its invitation link. Make the link the way the account was
+made, by hand (it needs the bot configured, like signing in with Telegram):
+
+```bash
+uv run python - <<'PY'
+from sqlalchemy import select
+
+from markx import registry
+from markx.accounts import invitations
+from markx.accounts.models import AccountInvitationKind, User
+from markx.audit.service import Actor
+from markx.core.db import session_scope
+from markx.core.phone import normalize_phone
+
+with session_scope() as db:
+    user = db.scalar(select(User).where(User.phone == normalize_phone("0911000200")))
+    made = invitations.create(
+        db, Actor.system(), user_id=user.id, kind=AccountInvitationKind.STAFF
+    )
+    print("invitation link:", made.link)
+    print("works until:", made.expires_at.isoformat())
+PY
+```
+
+Open the printed link in Telegram, with the Telegram account that has that
+phone number, and press the bot's "Share my phone number" button. The link
+works once, only for that number, and only while nobody has ever signed in
+to the account. Any shop's team seat on the account is switched off when the
+link is accepted (that shop can add the person again).
+Later members of staff get their link from a super administrator on the
+Staff accounts page.
+
 Then, in the interactive API description at `/api/v1/docs`: sign in at
 `/auth/staff/sign-in`, invite a phone number at `/admin/sellers/invitations`,
 sign in as that number, and follow `/seller/applications`,

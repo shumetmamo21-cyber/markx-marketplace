@@ -236,6 +236,7 @@
       "refused_phone_in_use": "Your Telegram now has a phone number that belongs to another MarkX account. Contact MarkX support.",
       "refused_account_inactive": "This account cannot sign in. Contact MarkX support.",
       "refused_recently_recovered": "This account's password was reset with a code from MarkX support a few days ago, so no Telegram account can be connected to it yet. Try again later, or sign in with email.",
+      "refused_phone_on_other_account": "This phone number is already on a MarkX account, and a phone number alone never opens an account. If that account is yours and has an email address, sign in with that email address and password, then connect Telegram on your account page. If a shop or MarkX added you by this number, ask them for your invitation link. Otherwise contact MarkX support.",
       "choose_title": "No MarkX account uses this Telegram account yet",
       "choose_lead": "Nothing is made until you choose. If you already have a MarkX account with an email address, sign in with it, so you do not get a second account.",
       "choose_create": "Create a new account",
@@ -581,6 +582,9 @@
     "individual_has_no_team": "An individual seller has no team.",
     "owner_cannot_be_removed": "A shop always keeps its owner.",
     "member_not_found": "That team member was not found.",
+    "staff_not_found": "That staff account was not found.",
+    "member_needs_approved_shop": "MarkX has not approved your shop yet. You can add team members once it is approved.",
+    "invitation_not_available": "An invitation link cannot be made for this account. A link is only for someone added by phone number who has never signed in. Anyone else signs in the usual way; if that does not work, contact MarkX support.",
     "offer_exists": "You already have an offer for this version and condition; change it on your offers.",
     "offer_removed_by_staff": "MarkX took this listing down. Contact MarkX to list it again.",
     "variant_not_found": "That product version was not found.",
@@ -886,7 +890,8 @@
     "docNone": "No documents yet.",
     "docExpiresOn": "Expires {date}",
     "teamTitle": "Team",
-    "teamLead": "People who help run your shop sign in with their own phone number. MarkX tells you if a role is not offered yet.",
+    "teamLead": "Add the people who help run your shop by their phone number. Someone who already has a MarkX account with that number gets access at once. Someone new needs the invitation link you make here: a phone number alone never opens an account. MarkX tells you if a role is not offered yet.",
+    "memberEmailNote": "Someone who already uses MarkX with an email address should first connect Telegram on their account page and sign in with Telegram once: their account then has their phone number, and you can add it here. Otherwise a second, separate account is made for them.",
     "memberPhone": "Phone number",
     "memberRole": "Role",
     "memberAdd": "Add to the team",
@@ -2134,5 +2139,15 @@
     "registerTelegramUsers": "Already use MarkX with Telegram? Then you have an account: continue with Telegram below, then add an email address and a password on your account page. An account made here would be a second, separate one.",
     "telegramEmailNote": "Made your account with an email address? Continue with email. Telegram opens that account only after you connect Telegram on its account page; before that, it makes a second, separate account.",
     "changeForgotNoTelegram": "Forgot it? Sign out, then open “Forgot password?” on the sign-in page: MarkX support can help you back in."
+  },
+  "invitation": {
+    "hint": "Added by phone number and has not signed in yet. A phone number alone never opens an account: send this person their invitation link. Making a new link ends the one made here before.",
+    "make": "Make an invitation link",
+    "title": "Invitation link — give it only to this person",
+    "lead": "They open it in Telegram and share their phone number with the MarkX bot. Their Telegram is connected to this account only if that number is the one you added. If they already have a MarkX account with an email address, this link opens a second, separate one. The link works once, and making a new one here ends it.",
+    "expires": "Works until {time}.",
+    "copy": "Copy the link",
+    "copied": "Copied.",
+    "copyFailed": "Copying did not work. Select the link above and copy it yourself."
   }
 }

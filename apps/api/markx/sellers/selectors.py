@@ -8,7 +8,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import User
+from markx.accounts import invitations as account_invitations
+from markx.accounts.models import AccountInvitationKind, User
 from markx.accounts.permissions import seller_capabilities
 from markx.orders.models import SellerOrder
 from markx.sellers.models import (
@@ -61,6 +62,10 @@ def members_of(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
             "phone": user.phone,
             "role": member.role,
             "created_at": member.created_at,
+            # F-36 (D-121): added by number, never signed in to.
+            "can_invite": account_invitations.can_invite(
+                db, user, AccountInvitationKind.SELLER_MEMBER, seller_id
+            ),
         }
         for member, user in rows
     ]

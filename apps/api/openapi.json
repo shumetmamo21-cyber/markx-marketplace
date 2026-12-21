@@ -4601,6 +4601,28 @@
         "title": "InvitationIn",
         "type": "object"
       },
+      "InvitationLinkOut": {
+        "additionalProperties": false,
+        "description": "A new invitation link (F-36, D-121), made for one person who was\nadded by phone number and has never signed in to MarkX. The link exists\nonly in this answer: MarkX keeps a keyed hash of it. It works once, in\nTelegram, for the Telegram account that has the number the person was\nadded with; a newer link replaces it.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "link": {
+            "description": "The one-time t.me link to give to the person.",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "expires_at"
+        ],
+        "title": "InvitationLinkOut",
+        "type": "object"
+      },
       "InvitationOut": {
         "additionalProperties": false,
         "properties": {
@@ -5267,6 +5289,12 @@
       "MemberOut": {
         "additionalProperties": false,
         "properties": {
+          "can_invite": {
+            "default": false,
+            "description": "This person was added by phone number and nobody has ever signed in to their account: an invitation link can be made for them (F-36, D-121). False for anyone who signs in already.",
+            "title": "Can Invite",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -11069,6 +11097,12 @@
       },
       "StaffAccountOut": {
         "properties": {
+          "can_invite": {
+            "default": false,
+            "description": "This staff account was made by phone number and nobody has ever signed in to it: an invitation link can be made for the person (F-36, D-121). False for anyone who signs in already.",
+            "title": "Can Invite",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -12253,7 +12287,8 @@
                   "account_inactive",
                   "recently_recovered",
                   "account_has_other_telegram",
-                  "telegram_in_use"
+                  "telegram_in_use",
+                  "phone_on_other_account"
                 ],
                 "type": "string"
               },
@@ -12369,7 +12404,8 @@
                   "account_inactive",
                   "recently_recovered",
                   "account_has_other_telegram",
-                  "telegram_in_use"
+                  "telegram_in_use",
+                  "phone_on_other_account"
                 ],
                 "type": "string"
               },
@@ -17377,6 +17413,50 @@
           }
         },
         "summary": "Set Staff Active",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/staff/{staff_id}/invitation": {
+      "post": {
+        "description": "An invitation link for a member of staff whose account was made by\nphone number, when nobody has ever signed in to it (F-36, D-121; the\nlist says so with `can_invite`). A phone number never connects Telegram\nto an existing account: the person opens this link in Telegram and\nshares their number there, and only the Telegram account that has the\nnumber is connected. Their staff step stays the password and the\nauthenticator code. The link works once and is shown only here; a newer\none replaces it. Refused (`invitation_not_available`) for anyone who\nsigns in already.",
+        "operationId": "invite_staff_api_v1_admin_staff__staff_id__invitation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Staff",
         "tags": [
           "admin: operations"
         ]
@@ -22946,6 +23026,60 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/members/{member_id}/invitation": {
+      "post": {
+        "description": "An invitation link for a team member the shop added by phone number,\nwhen nobody has ever signed in to that account (F-36, D-121; the list\nsays so with `can_invite`). A phone number never connects Telegram to\nan existing account: the person opens this link in Telegram and shares\ntheir number there, and only the Telegram account that has the number\nthey were added with is connected. The link works once and is shown\nonly here; a newer one replaces it. Refused (`invitation_not_available`)\nfor anyone who signs in already.",
+        "operationId": "invite_member_api_v1_seller__seller_id__members__member_id__invitation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Member Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Member",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/offers": {
       "get": {
         "operationId": "list_offers_api_v1_seller__seller_id__offers_get",
@@ -25438,7 +25572,7 @@
     },
     "/api/v1/telegram/webhook": {
       "post": {
-        "description": "Updates from MarkX's Telegram bot (D-093). In a private chat:\n`/start <token>` links or signs in (D-093, D-101); the seller bot's\ncommands and buttons answer orders and change listings, with the same\nchecks as the website (D-102). Everything else is ignored. Authenticated\nby the secret Telegram sends in X-Telegram-Bot-Api-Secret-Token; switched\noff unless Telegram linking is configured and enabled.",
+        "description": "Updates from MarkX's Telegram bot (D-093). In a private chat:\n`/start <token>` links, signs in or opens an invitation link (D-093,\nD-101, D-121); a shared phone number and the two buttons of the first\nsign-in answer it (D-120); the seller bot's commands and buttons answer\norders and change listings, with the same checks as the website (D-102).\nEverything else is ignored. Authenticated by the secret Telegram sends in\nX-Telegram-Bot-Api-Secret-Token; switched off unless Telegram linking is\nconfigured and enabled.",
         "operationId": "telegram_webhook_api_v1_telegram_webhook_post",
         "responses": {
           "200": {

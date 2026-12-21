@@ -219,6 +219,54 @@ def _telegram_choice_as_the_older_tests_were_written(
         )
 
 
+# F-36 (D-121): the tests written before D-121 that rely on a Telegram
+# sign-in reaching an account by its phone number alone. Found on 11 and 12
+# December 2026: the first eight by running the code before D-121 with a
+# marker at the line that connected the Telegram account; the ninth, which
+# that rule refused one step earlier (the seven days after a staff recovery
+# code), by running every test file that can share a number with the bot on
+# the new code. Never add a test to this list: a new test runs as MarkX
+# ships.
+NUMBER_CONNECTED_BEFORE_D121 = frozenset(
+    {
+        "tests/api/test_d119_review_fixes.py::test_after_a_staff_code_telegram_waits_seven_days_whichever_way_it_comes",
+        "tests/api/test_d119_review_fixes.py::test_the_owner_signing_in_cancels_the_request[telegram]",
+        "tests/api/test_telegram_recycled_number.py::test_a_recycled_number_cannot_take_over_an_account_after_disconnect",
+        "tests/api/test_telegram_recycled_number.py::test_an_account_that_never_had_telegram_is_claimed_by_the_first_sign_in",
+        "tests/api/test_telegram_sign_in.py::test_an_existing_account_with_that_number_is_the_one_signed_in",
+        "tests/api/test_telegram_sign_in.py::test_five_failed_staff_steps_lock_the_account_for_its_owner",
+        "tests/api/test_telegram_sign_in.py::test_staff_sign_in_with_telegram_then_their_password_and_code",
+        "tests/api/test_telegram_sign_in.py::test_the_staff_step_needs_the_password_and_the_code",
+        "tests/api/test_telegram_sign_in.py::test_the_staff_step_refuses_a_replayed_code",
+    }
+)
+
+
+@pytest.fixture(autouse=True)
+def _number_connects_as_the_older_tests_were_written(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-36 (D-121): MarkX ships with the founder's rule that a phone number
+    never connects Telegram to an existing account. Before D-121 the first
+    Telegram account that shared an account's number was connected to it
+    when the account had never had a Telegram account; nine tests written
+    then rely on that, six to test other rules (the staff step, the recovery
+    tool, "Disconnect Telegram") and three that tested the old rule itself
+    (two that it connected, one that it waited seven days after a staff
+    recovery code). They keep running exactly as they were written, on the old
+    path, so each still checks what it checked. The old path is not a
+    setting: nothing in MarkX can turn it on, only this fixture, and only
+    for the tests listed in `NUMBER_CONNECTED_BEFORE_D121`. Every other
+    test, old or new, runs with the founder's rule on."""
+    if request.node.nodeid not in NUMBER_CONNECTED_BEFORE_D121:
+        return
+    from markx.accounts import telegram_sign_in
+
+    # `raising=False`: on the code before D-121, where these tests were
+    # written, there is nothing to switch and they run as they always did.
+    monkeypatch.setattr(telegram_sign_in, "_NUMBER_CONNECTS_AS_BEFORE_D121", True, raising=False)
+
+
 @pytest.fixture
 def db() -> Iterator[Session]:
     """A session on the application role, for arranging data and asserting on it."""

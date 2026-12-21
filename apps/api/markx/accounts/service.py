@@ -108,8 +108,11 @@ _NOT_FOR_STAFF = frozenset({SignInMethod.PASSWORD.value, SignInMethod.RECOVERY_C
 
 
 def get_or_create_user_by_phone(db: DbSession, phone: str, language: str = "am") -> User:
-    """The account for a normalised phone number, created if the person has
-    never signed in. They prove the number is theirs at their first sign-in."""
+    """The account for a normalised phone number, created if nobody has an
+    account with it. A phone number never connects Telegram to an existing
+    account (F-36, D-121): the person a new account was made for gets in
+    with an invitation link from whoever added them
+    (`markx.accounts.invitations`), or with an SMS code while SMS is on."""
     user, _ = _get_or_create_user(db, phone, language)
     return user
 
