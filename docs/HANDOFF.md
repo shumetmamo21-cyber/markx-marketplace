@@ -53,7 +53,9 @@ session, part 2, email and password sign-in for everyone (D-119), and Part
 A.00000000000000000000000000000000000 on 10 December 2026 by the session that fixed the two
 defects the outside review of pull request #27 found (D-119 section 11), and Part
 A.000000000000000000000000000000000000 the same day by the session that checked and merged pull request
-#27 and built the founder's decision F-35 (D-120).
+#27 and built the founder's decision F-35 (D-120), and Part
+A.0000000000000000000000000000000000000 on 21 December 2026 by the session that carried out the founder's
+four-part request of 11 December 2026, part 1 (D-121).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -62,6 +64,95 @@ A.000000000000000000000000000000000000 the same day by the session that checked 
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.0000000000000000000000000000000000000 — A phone number never connects Telegram to an existing account (21 December 2026, D-121)
+
+Part 1 of the founder's four-part request of 11 December 2026 (part 2 is
+email before the domain exists; parts 3 and 4 are the redesign). Branch
+`claude/dreamy-volta-uplbjm`, from `main` at `b7fd976`. **One migration,
+`0034`, forward-only; nothing deleted. Nothing deployed: no server, account
+or paid resource; MarkX moves no customer's money.** Details:
+`docs/DECISIONS.md`, D-121 (F-36, now decided; F-37, new).
+
+**For the founder, in plain words:**
+
+1. **A phone number alone no longer opens any existing account.** Before,
+   an account that had a number but had never had Telegram (a member of
+   staff or a shop's team member added by number, an old SMS account) was
+   taken by the first Telegram account that shared that number, which could
+   be the new holder of a recycled number. Now nothing is connected and
+   nobody is signed in: MarkX asks, as for anyone new, and "Create a new
+   account" with that number is refused, in words, in both languages.
+2. **The two ways you allowed both work.** Signing in to the account with
+   its email address and password and then connecting Telegram (on the
+   account page, or with "Sign in with email and connect Telegram"); or an
+   **invitation link**.
+3. **The invitation link.** On the Team page, a shop's owner or manager
+   sees "Make an invitation link" beside a member they added by number who
+   has not signed in yet; a super administrator sees the same on the Staff
+   accounts page. They give the link to the person. The person opens it in
+   Telegram and shares their phone number with the bot's button; if it is
+   the number that was typed, their Telegram is connected and they sign in
+   as everyone does. The link works once, for 72 hours (PROVISIONAL), only
+   for that number, only while nobody has ever signed in to the account,
+   and only for what its maker gave (a shop's link never gives staff
+   powers; a place in another shop's team is switched off, and that shop can
+   add the person again; another shop's link never stops this one). A stolen
+   link without the number opens nothing; the number without the link opens
+   nothing. The link opens a new account made for that number, so someone
+   who already uses MarkX with an email address is told, before they share
+   their number, that it would be a second account; the Team page says how
+   to keep one (connect Telegram to their own account first and sign in with
+   Telegram once, then add them).
+4. **Your own first staff account** (`docs/DEPLOYMENT.md`, "After the
+   launch"): sign in with Telegram on the website first, then add the staff
+   role by hand; the role goes to the account you signed in to. If the
+   staff account was already made by number and you have never signed in
+   with Telegram, make its link by hand on the server (the snippet is in
+   `docs/SETUP.md`). Which case the server is in is UNKNOWN to the session.
+5. **A shop adds people to its team once you have approved it,** not
+   before (PROVISIONAL P-121-12). Anyone may apply to sell, and a number
+   typed for someone new is kept from its holder until the invitation link
+   is used, so an application nobody has reviewed must not be able to do
+   that; nor may its answer tell an applicant who uses MarkX.
+6. **What needs you (F-37, new).** Adding a person by typing a number still
+   adds, at once, whatever account has that number (the case F-36 first
+   described); and a number typed for someone new stays on an unused
+   account until its link is used, so a typing mistake can keep that number
+   out of Telegram sign-up. The recommendation is to add people only by
+   invitation, with their acceptance. Also UNKNOWN: how many accounts made
+   by number have no Telegram account on the server (a query that counts
+   them is in `docs/DEPLOYMENT.md`).
+
+**For the next engineer:** the rule is in
+`markx/accounts/telegram_sign_in.py` (`_settle_account`, the branch for an
+account that has the number; the refusal `phone_on_other_account`). The old
+path stays behind `_NUMBER_CONNECTS_AS_BEFORE_D121` (off; not a setting)
+only for the nine tests listed in `tests/conftest.py`
+(`NUMBER_CONNECTED_BEFORE_D121`); never add a test to that list. Invitation
+links: `markx/accounts/invitations.py`, table `account_invitations`, the
+bot's `/start iv-<token>` and the shared contact in
+`telegram_link.handle_update`; the routes
+`POST /seller/{seller_id}/members/{member_id}/invitation` and
+`POST /admin/staff/{staff_id}/invitation`; `can_invite` on `MemberOut` and
+`StaffAccountOut`; the web component `src/components/InvitationLink.tsx`.
+One open link per account and maker (a partial unique index, NULLS NOT
+DISTINCT, because a staff link has no shop); accepting one ends the others.
+`sellers.service.add_member` reads the shop's status again under its lock:
+the check before it (`accounts.deps.seller_membership`) takes none.
+Tests: `tests/api/test_d121_number_never_connects_telegram.py` (51, each
+marked `founders_telegram_choice`; six of them hold several requests at
+once), `src/lib/invitation-link.test.ts` (8), and the browser journey
+`e2e/invitation-link.mjs`, which has a step of its own in
+`.github/workflows/journeys.yml` (the API with the fake SMS sender and the
+bot's test-only values: the demo shop's owner signs in with an SMS code).
+The journey frees the demo shop's one spare seat even when it fails. On a
+laptop the page-weight check counts every link the page prefetches and
+gives about 20 KB more than the pull request's run: the sign-in page
+measures 209.7 KB there against a ceiling of 210 KB (209.6 KB on `main`
+before this part), so anything added to that page needs care.
 
 ---
 
@@ -2302,13 +2393,15 @@ database.
 **5. Task.** Next task: waiting for the founder's choice. The founder's
 four-part request of 3 December 2026 is done (part 1 is D-113, part 2 is
 D-114, part 3 is D-115, part 4 is D-116), and so is the founder's decision
-on F-34 of 8 December 2026 (D-117: founding shops' free months). Of the
-founder's two-part request of 9 December 2026, part 1 (D-118: the header,
-the side menu, open applications) is merged as `f28a9c8` (pull request
-#26); part 2 (D-119: email and password sign-in) is on branch
-`claude/loving-euler-8vhbkr-part2`, in its own pull request, **left open
-for an independent review: never merge it without the founder's written
-approval**. The open work is
+on F-34 of 8 December 2026 (D-117: founding shops' free months). The
+founder's two-part request of 9 December 2026 is merged: part 1 (D-118) as
+`f28a9c8` (pull request #26), part 2 (D-119: email and password sign-in,
+with the outside review's fixes) as `0956778` (pull request #27); and
+F-35 (D-120) as `b7fd976` (pull request #28). Of the founder's four-part
+request of 11 December 2026, part 1 (D-121: F-36, a phone number never
+connects Telegram to an existing account) is on branch
+`claude/dreamy-volta-uplbjm`; its pull request, its checks and its merge
+are in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

@@ -125,10 +125,45 @@ key** in `/root/markx-recovery/` (below).
   (F-19), then delete it from the server (`shred -u`). Every summary reminds
   you while it is there.
 - **The first staff account** is made by hand, once: there is no command for
-  it on a real server yet. The Python snippet in `docs/SETUP.md` ("Become a
-  seller by hand") works inside the API's container
-  (`docker compose ... run --rm -T api python -`), with the founder's own
-  phone number and a long password; it prints the authenticator secret once.
+  it on a real server yet. **First sign in with Telegram on the website**
+  ("Continue with Telegram", then "Create a new account"), with the Telegram
+  account of the founder's own phone number: a phone number never connects
+  Telegram to an existing account (F-36, D-121), so the staff role must go
+  to the account the founder already signed in to. Then run the Python
+  snippet in `docs/SETUP.md` ("Become a seller by hand") inside the API's
+  container (`docker compose ... run --rm -T api python -`), with that same
+  phone number and a long password; it adds the staff role to that account
+  and prints the authenticator secret once. Then open `/en/admin/sign-in`,
+  continue with Telegram, and enter the password and the authenticator
+  code.
+  **If the staff account was made before the founder ever signed in with
+  Telegram** (what this document said until D-121), the number alone no
+  longer reaches it. Make its invitation link by hand, once, with the second
+  snippet in the same section of `docs/SETUP.md`, open it in Telegram and
+  share the number with the bot's button; then sign in as above.
+- **Accounts made by number that have no Telegram account** (D-121). Since
+  D-121 each is reached only by its owner signing in with its email address
+  and password, or by an invitation link (Team page for a shop's member,
+  Staff accounts page for staff). To see how many there are, on the server:
+
+  ```bash
+  docker compose ... exec -T postgres psql -U postgres -d markx -c "
+    select count(*) filter (where s.user_id is not null) as staff_accounts,
+           count(*) filter (where s.user_id is null and m.user_id is not null) as shop_team_members,
+           count(*) filter (where s.user_id is null and m.user_id is null) as other_accounts,
+           count(*) filter (where u.email is not null) as with_an_email_address,
+           count(*) filter (where u.last_seen_at is null) as never_signed_in_to
+    from users u
+    left join staff_members s on s.user_id = u.id
+    left join (select distinct user_id from seller_members where is_active) m on m.user_id = u.id
+    where u.phone is not null and u.telegram_id is null and u.bound_telegram_id is null;"
+  ```
+
+  It prints counts only, no names or numbers. `never_signed_in_to` accounts
+  of staff and team members get an invitation link; an account with an
+  email address signs in with it and connects Telegram on its account page;
+  any other account has no way in while SMS is off, and needs the founder's
+  decision (F-24, F-37).
 - **Alerts** reach only the log until the staff Telegram group exists:
   set `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
   again, then `deploy.sh alert-test`.

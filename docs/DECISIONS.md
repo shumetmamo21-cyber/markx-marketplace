@@ -348,7 +348,10 @@ Staff confirm at approval that the account is in the seller's own name
 
 The owner or a manager types a phone number. If no account exists for it,
 one is created; the person proves the number is theirs at their first
-sign-in, as every user does. Membership gives powers and takes nothing from
+sign-in, as every user does. (**Changed by D-121:** a phone number never
+connects Telegram to an existing account; someone new gets in with an
+invitation link, and a shop adds people once MarkX has approved it.)
+Membership gives powers and takes nothing from
 the person, and they can leave at any time, so there is no accept screen.
 Release 1 gives only the manager role, and two seats in total
 (`sellers.starter_seats`), as blueprint D.4 says.
@@ -4123,7 +4126,7 @@ the Telegram account, P the number Telegram confirmed):
 | --- | --- | --- |
 | An account has both T and P | That account signs in | The normal case |
 | Neither exists | A new account with P and T | A new person |
-| An account has P and has **never had any** Telegram account (made by SMS before SI-1, by an invitation, or by staff for a new staff member) | T is connected to it; it signs in with its history, and belongs to T from then on | Telegram has just confirmed P belongs to this person, as an SMS code did |
+| An account has P and has **never had any** Telegram account (made by SMS before SI-1, by an invitation, or by staff for a new staff member) | T is connected to it; it signs in with its history, and belongs to T from then on | Telegram has just confirmed P belongs to this person, as an SMS code did. (**Changed by D-121:** a phone number never connects Telegram to an existing account; the person gets in with an invitation link, or signs in with email and password first and then connects Telegram.) |
 | An account has P and a **different** Telegram account, **connected or disconnected** | **Refused**; the page says to sign in with that Telegram account or contact support | Ethiopian numbers are recycled: a new owner of an old number must not take over the old owner's account, orders or shop. Support decides (F-24). See section 2a |
 | The account T belongs to was disconnected from Telegram | It signs in, and Telegram is connected again | Only T can; disconnecting stops messages, nothing more |
 | The account with T has another number, and P belongs to nobody | The account's number becomes P; recorded in the audit log (masked numbers) and told to the person in the app (`auth.phone_changed`) | The same person changed number; deliveries need the current one, and Telegram confirmed it |
@@ -4155,7 +4158,8 @@ never take over someone else's account), recorded 21 November 2026:**
   (`phone_on_other_telegram`) and told to contact support (F-24, later).
 - An account that has **never** had any Telegram account (made by an
   invitation, by staff, or by SMS before SI-1) may still be claimed by the
-  first Telegram sign-in with its number, as before.
+  first Telegram sign-in with its number, as before. (**Changed by D-121:**
+  no longer; a phone number never connects Telegram to an existing account.)
 
 **How.** A new column `users.bound_telegram_id` (migration `0021`), the
 Telegram account the account belongs to. It is set the first time **any**
@@ -8976,6 +8980,313 @@ a guard. Web: `src/lib/telegram-choice.test.ts`, 4 tests, new. Journey:
 weakened or removed**; `tests/conftest.py` and `journeys.yml` only gained
 the fixture, the marker and the steps described in section 5.
 
+## D-121 A phone number never connects Telegram to an existing account; invitation links (F-36, decided by the founder on 11 December 2026)
+
+**The founder's decision (F-36):** signing in with Telegram must never
+connect to an existing account just because the phone number matches, even
+for an account that never had Telegram. The only ways to connect Telegram
+to an existing account are signing in to that account first (with email and
+password) and then connecting Telegram, or an invitation link made for that
+person. Everything else asks first, as decided in F-35. Built on branch
+`claude/dreamy-volta-uplbjm`, from `main` at `b7fd976` (the merge of pull
+request #28, D-120), as part 1 of the founder's four-part request of 11
+December 2026. **One migration, `0034`, forward-only: one more refusal
+reason on `telegram_sign_ins` and a new table `account_invitations`; no row
+changed or deleted. Nothing deployed; no server, account or paid resource;
+MarkX moves no customer's money.**
+
+**1. The rule that changed.** Until now (D-101, rule 2), when Telegram
+confirmed a Telegram account (T) and its number (P), no account had T, and
+an account had P and had never had any Telegram account, T was connected to
+that account and the person was signed in to it. That is how a member of
+staff, a shop's team member added by number, or an account made with an SMS
+code first reached their account with Telegram; and it is how the new
+holder of a recycled number would have reached it too. **Now T is never
+connected there.** The sign-in is treated as that of someone whose Telegram
+account has no MarkX account:
+
+- MarkX asks first, exactly as F-35 decided (D-120), with the same words as
+  for a brand-new person: the question does not say that the number has an
+  account. Nobody is signed in and nothing is made or connected.
+- **"Create a new account"** is refused with a new reason,
+  `phone_on_other_account`: one number belongs to one account (a database
+  rule since the first session), so no second account is made with it. The
+  page says, in English and Amharic, that a phone number alone never opens
+  an account, and names the two ways below and MarkX support.
+- **"Sign in with email and connect Telegram"** (D-120, unchanged) connects
+  T when the person signs in with the email address and password of that
+  very account; with any other account it is refused as before
+  (`phone_in_use`).
+- With F-35's question switched off (`auth.telegram_ask_before_new_account`),
+  the refusal comes at once. Nothing connects by number in either case.
+
+Everything else in D-101's table is unchanged: an account that has T signs
+in at once; a number on an account that belongs to another Telegram
+account, connected or disconnected, is refused (`phone_on_other_telegram`,
+rule 2a) before any question.
+
+**2. The two ways the founder allows.**
+
+- **Sign in to the account first, then connect Telegram.** Both existing
+  ways still work and are tested as MarkX ships: the account page's
+  "Connect Telegram" (D-093) for someone signed in with email and password,
+  and "Sign in with email and connect Telegram" when Telegram asks (D-120).
+- **An invitation link made for that person** (new; section 3).
+
+**3. The invitation link** (`markx/accounts/invitations.py`, table
+`account_invitations`). MarkX makes accounts from a typed number in two
+places: a shop's owner or manager adds a team member by number, and a
+super administrator adds a member of staff by number. When nobody has an
+account with that number, the account is new and nobody has ever signed in
+to it. Whoever added the person now makes them a link:
+
+- **Who makes it:** the shop's team manager (owner or manager) on the Team
+  page, for a member of that shop
+  (`POST /seller/{seller_id}/members/{member_id}/invitation`); a super
+  administrator on the Staff accounts page, for a member of staff
+  (`POST /admin/staff/{staff_id}/invitation`). Both pages show "Make an
+  invitation link" only where the API says one can be made (`can_invite`).
+- **What it is:** `https://t.me/<the bot>?start=iv-<a random 256-bit
+  token>`. MarkX keeps only a keyed hash of the token; the link exists only
+  in the answer shown once to its maker, who gives it to the person.
+- **How it is used:** the person opens it in Telegram; the bot asks for
+  their number with Telegram's own "Share my phone number" button; when
+  every rule holds, that Telegram account is connected to the account
+  (through `telegram_link._attach`, like every other way; logged as
+  `telegram.linked`, method `invitation`), and the person signs in with
+  Telegram as everyone does. A member of staff then takes the staff step
+  (password and authenticator code) exactly as before.
+- **The rules, checked when the link is made and again when it is used:**
+  1. The account is active and **nobody has ever signed in to it**: no
+     session ever, no Telegram account ever, no email address or password.
+     An account with a history is never handed over by a link.
+  2. **A link conveys only what its maker gave.** A shop's link is for a
+     team seat in that shop, still active, in a shop that is not closed; a
+     staff link is for an active staff account. Another shop may have added
+     the same number. That never stops a link (a stranger's shop, or one
+     that is closed, could otherwise keep the person out for good), and
+     when the link is accepted every other shop's seat on the account is
+     switched off, so nobody is handed access that someone else gave to the
+     same number; that shop can add the person again. A shop's link never
+     reaches a staff account, and no link reaches an account that owns a
+     shop.
+  3. **The link alone opens nothing:** the number Telegram confirms must be
+     exactly the number the account was made with; only the sender's own
+     number, shared and not forwarded, counts.
+  4. The Telegram account has no MarkX account of its own, connected or
+     remembered (one Telegram account, one MarkX account).
+  5. A link is used up by its first use, accepted or refused; only the
+     first Telegram account to open it can finish it (while it waits, that
+     account may open it again and is asked for the number again: the bot's
+     answer can be lost on the way, and the person cannot start again
+     alone); a newer link from the same shop, or from staff, ends the older
+     one and never another shop's (a database rule: one open link per
+     account and maker); when one is accepted, every other open link for
+     that account ends; it expires (72 hours, PROVISIONAL P-121-1).
+  6. Off unless the bot is configured, like signing in with Telegram.
+- **What is said:** the bot's four answers are in Amharic and English and
+  name no account, shop, number or reason. The inviter is told only that a
+  link cannot be made (`invitation_not_available`), never why: whether a
+  number already uses MarkX, or has access someone else gave, is not the
+  inviter's business.
+- **Someone who already has an account with an email address** would get a
+  second one from the link, and their Telegram account would then belong to
+  that second account for good (rule 4). So the bot says it, in both
+  languages, before the number is shared; the inviter is told with the
+  link; and the Team page says, beside the box where the number is typed,
+  how that person keeps one account: they connect Telegram on their account
+  page and sign in with Telegram once, which puts their number on it, and
+  the shop then adds that account at once (tested).
+- **What is recorded:** `account.invitation_created` (who, for whom, which
+  shop), `account.invitation_opened`, `account.invitation_used`,
+  `account.invitation_refused` (with the reason) and `telegram.linked`,
+  never with the token. Until a link is accepted nobody has proved to be the
+  person it was made for, so opening and refusing are recorded as MarkX's
+  own doing, with a keyed reference to the Telegram account that tried
+  (never its id), not as something the invited account did. Each seat
+  switched off by rule 2 is recorded as `seller_member.remove` with the
+  reason. Rows of `account_invitations` are deleted 30 days after they were
+  made (the daily `retention.prune` job); the audit log keeps the record.
+- **A shop adds people once MarkX has approved it, not before**
+  (`member_needs_approved_shop`, PROVISIONAL P-121-12). Until D-121 a shop
+  could add people while its application waited. Anyone signed in may apply
+  to sell (D-118), and a typed number nobody has an account for is put on a
+  new, unused account, which since D-121 keeps the number's holder from
+  making an account with Telegram; without this rule anyone could have done
+  that to any number, by the hundred, from an application nobody has
+  reviewed. The answer is the same for every number, so an applicant cannot
+  use it to learn who uses MarkX either. The Team page of such a shop says
+  so instead of showing the form. An addition that waits while the shop is
+  being closed is refused too (`seller_closed`): closing an application does
+  not get around the rule.
+
+**4. MarkX's first staff account.** It is made by hand on the server
+(`docs/DEPLOYMENT.md`, "After the launch"). On a server staff sign in with
+Telegram first (D-101), so:
+
+- **From now on:** the founder signs in with Telegram first, which makes
+  their own account; the snippet then adds the staff role to that account,
+  found by its number. Tested.
+- **If the staff account was made by number before the founder ever signed
+  in** (what the documents said until now): the number no longer reaches
+  it, and nobody can sign in to make its link. The link is then made the
+  way the account was, by hand on the server
+  (`invitations.create(db, Actor.system(), ...)`; the snippet is in
+  `docs/SETUP.md`), under every rule above, logged as made by the system.
+  Tested. Whether this is the case on markx-server is UNKNOWN.
+
+**5. The tests written before D-121.** Nine tests written before this
+decision rely on the old rule: six to test other things (four the staff
+step, one the recovery tool, one "Disconnect Telegram"), which reach their
+account by its number as a first step, and three that tested the old rule
+itself (two that it connected, one that it waited seven days after a staff
+recovery code). No existing test may be changed, so they keep running
+exactly as written, as D-109, D-117, D-118 and D-120 did: the old path is
+kept in the code behind `_NUMBER_CONNECTS_AS_BEFORE_D121`, which is off; an
+autouse fixture in `tests/conftest.py` turns it on only for those nine
+tests, listed by name. **It is not a setting:** no setting, environment
+variable or route turns it on, and a new test reads the code to prove it
+(`test_no_setting_and_no_code_path_brings_the_old_rule_back`). Every other
+test, old or new, runs with the founder's rule F-36 on; the tests written
+before D-109, D-117, D-118 and D-120 keep the settings those decisions gave
+them (F-35's question off among them), and the new ones run with the
+question on. The three that tested the old rule, and the recovery-tool one,
+each have a new counterpart that checks the same situation under the
+founder's rule; the staff step is also tested after an invitation link and
+after signing in first; rule 2a after "Disconnect Telegram" is tested with
+the question on by
+`test_a_recycled_number_never_reaches_its_old_account_through_the_question`
+(D-120), and with it off by the other tests of
+`test_telegram_recycled_number.py`.
+
+**PROVISIONAL values (to confirm before launch):**
+
+| # | Value | Why |
+| --- | --- | --- |
+| P-121-1 | An invitation link works for 72 hours (`auth.invitation_link_hours`; staff may set 1 hour to 14 days) | Long enough for someone who is not online every day; a forgotten link dies |
+| P-121-2 | One person may make 20 invitation links an hour | The same as the team members a shop may add in an hour |
+| P-121-3 | Who makes a link: the shop's owner or manager for a member of that shop; a super administrator for a member of staff; by hand on the server for the first staff account | Whoever typed the number knows whom they meant |
+| P-121-4 | A link is only for an account nobody has ever signed in to; an account with a history is reached only by signing in to it | A link must never hand over an account someone has used |
+| P-121-5 | A link conveys only what its maker gave: when it is accepted, every seat another shop gave to the same number is switched off (that shop can add the person again); a shop's link never reaches a staff account, and no link an account that owns a shop | Nobody is handed access that someone else gave to the same number, and no other shop can stop an invitation |
+| P-121-6 | The link is not enough by itself: the Telegram account that opens it must share the number the account was made with | A forwarded or stolen link opens nothing; a recycled number opens nothing without the link |
+| P-121-7 | A link is used up by its first use, accepted or refused; only the first Telegram account that opens it can finish it (and may open it again while it waits); a newer link from the same shop, or from staff, ends the older one, and never another shop's | No second try with another number or another Telegram account; no other shop's link keeps a person out |
+| P-121-8 | While a number is on an account that has no Telegram account, "Create a new account" with that number is refused | One number, one account; see F-37 for what that leaves open |
+| P-121-9 | The person is asked first; the question does not say that the number is on an account. They learn it only after they choose: "Create a new account" (`phone_on_other_account`), or signing in with the email address of a different account (`phone_in_use`) | "Everything else asks first", as F-35 decided |
+| P-121-10 | Invitation rows are deleted 30 days after they were made; the audit log keeps who invited whom | Nothing kept longer than needed; the same as a Telegram sign-in's row |
+| P-121-11 | Signing in with an SMS code is unchanged: with SMS switched on, a code sent to a number signs in to the account that has that number, and Telegram can then be connected on the account page | F-36 is about Telegram; SMS is off on the server (D-101). To decide before SMS is ever switched on (F-37) |
+| P-121-12 | A shop adds team members once MarkX has approved it, not before, and is told so with the same words whatever number it types | Anyone may apply to sell; a number typed for someone new is kept from its holder until the invitation link is used; and an applicant must not learn from the answer who uses MarkX |
+
+**What this does not change, and what remains:**
+
+- **Accounts already connected to Telegram by their number** before this
+  change stay connected; nothing is undone.
+- **Accounts made by number that have no Telegram account today.** How many
+  exist on the server is UNKNOWN (the session has no access to it). After
+  this is deployed each is reached only by: its owner signing in with its
+  email address and password and connecting Telegram (if it has them); an
+  invitation link (a team member or member of staff nobody has signed in
+  as); or, for an account that someone signed in to with an SMS code and
+  that has neither an email address nor Telegram, **no way at all while SMS
+  is off**. Such accounts can exist only where SMS was ever on; whether any
+  exist on the server is UNKNOWN. A query that counts them is in
+  `docs/DEPLOYMENT.md`. A staff tool that moves a number is still not built
+  (F-24).
+- **F-36's original case is narrower than the decision and is not closed
+  by it:** a shop's owner types a number that already has an account, and
+  that account joins the team at once, whoever holds the number today. The
+  decision is about Telegram sign-in, so adding by number is unchanged; the
+  Team page shows the member's name and number, and the owner can remove
+  them. Raised again as **F-37**, with a recommendation.
+- **A number typed for someone stays on that unused account** until its
+  link is used. Removing the team member does not free it: the unused
+  account keeps the number (every account must have a number or an email
+  address, and nothing is deleted without the founder's approval). While it
+  is there the number's real holder cannot make an account with Telegram
+  ("Create a new account" is refused, P-121-8), and if they have an account
+  of their own that Telegram opens, sharing that number is refused too
+  (`phone_in_use`, one number, one account, as since D-101). They can still
+  register and sign in with an email address, and connect Telegram on the
+  account page. Who can cause it is now limited to shops MarkX has approved
+  (P-121-12; 20 additions an hour, each in the audit log) and to super
+  administrators; a typing mistake is enough. Also in F-37.
+- **What the unused account already received goes with it.** Notices MarkX
+  sent to that account before anyone signed in to it are there for whoever
+  accepts the link, as they were for whoever first signed in before D-121.
+  When another shop had added the same number, these can be that shop's
+  notices (a new order's code, its week's numbers); the pages behind them
+  open only for the shop's own team. Nothing is deleted.
+- **Joining a team with the account one already has,** by opening the link
+  while signed in to it, is not built: a link always opens the account made
+  for the number. Someone with an email account is warned (section 3), and
+  the way to keep one account goes through connecting Telegram first. This
+  is F-37's option (a).
+- The Mini App's own screens are still not built (a known gap since D-093);
+  its sign-in never connected by number and still does not.
+- A native speaker's review of the new Amharic texts: UNKNOWN, as for every
+  Amharic text.
+
+**Tests.** `tests/api/test_d121_number_never_connects_telegram.py`, 51
+tests (53 runs: two of them check two cases), with F-35's question on, as
+MarkX ships: a recycled number never reaches a team
+member added by number, a staff account made by number, or an account with
+orders made by SMS (with the question on or off, with the page's or the
+bot's button, a blocked account, after a staff recovery code and after its
+seven days, and without cancelling the owner's recovery request); the
+refused person can still make an account with another number; the number
+alone opens nothing but the password connects Telegram; signing in first
+and connecting on the account page still works; the
+invitation link (connects a team member; works once; needs the number it
+was made for; only the person's own shared number; expires; a newer one
+replaces the older, but never another shop's, and the database keeps one
+open link per maker; none for an account that signs in already; stops once
+the account was signed in to; a Telegram account with its own MarkX account
+is refused; conveys only what its maker gave, and switches off every other
+shop's seat; a seat in a closed shop, or a shop that adds a new member of
+staff, never blocks it; a shop's link never reaches a staff account, and no
+link an account that owns a shop; removing the member ends it; only this
+shop's team manager; a super administrator's staff link, then the staff
+step; a staff link stops with the staff account; the first staff account
+both ways; limits and the bot; the audit log says who tried and never shows
+the link; old rows deleted; a link and a sign-in one after the other; the
+Telegram account that opened a link opens it again; a number shared after
+its link was replaced or ran out is told so; the bot's four answers in both
+languages, among them the warning of a second account, and that it is
+true); someone with an email account keeps one account when they connect
+Telegram first; a shop not yet approved adds nobody, with the same answer
+for every number; six contention tests,
+with several requests open at once, as AGENTS.md asks for anything that
+takes two locks (an addition that waits while its shop is closed adds
+nobody; four links asked for at once leave exactly one that
+works; one link opened by four Telegram accounts at once belongs to one; a
+number shared twice at once connects once; a new link made while the old
+one is used ends one way or the other; a link used while the same Telegram
+account presses "Create a new account" leaves one account); and that no
+setting or code path brings the old rule back. **On `main` at `b7fd976`
+with only this file and the fixture added, all 53 fail.** Web:
+`src/lib/invitation-link.test.ts`, 8 tests, new. Browser journey, new:
+`e2e/invitation-link.mjs` (a demo shop's owner adds a manager by number; a
+stranger with that number is asked, then refused in English and Amharic,
+and is never signed in; the owner makes the link and copies it, or is told
+that copying did not work; a newer one ends the
+older, another number is refused and uses the link up; the invited person
+signs in with Telegram and has the shop; the owner removes them again; an
+applicant whose shop is not approved yet is told when people can be
+added), with axe on each new screen in both languages at 360 pixels.
+**A separate review of the finished change** by four AI reviewers (for
+three of them another reviewer tried to refute every finding) found gaps that
+were fixed before the pull request: an application closed at the same
+moment as an addition got around P-121-12; the refusal told an applicant
+who uses MarkX; another shop's newer link ended this shop's; nobody was
+warned of a second account; a number shared after its link ended was told
+that no sign-in was waiting; and several texts and sentences here were not
+exact. Nine of the tests added for them fail on the code as it was before
+the fixes.
+**No existing
+test or check was changed, weakened or removed**; `tests/conftest.py` only
+gained the list of nine tests and the fixture described in section 5, and
+`.github/workflows/journeys.yml` only gained the step that runs the new
+journey.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -8995,7 +9306,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -9643,6 +9954,52 @@ deciding, but product pages are shared by every seller."
 - **Engineer's recommendation:** (a), before a shop has a team in
   production.
 - **Founder's approval required: yes** (shop teams, account ownership).
+- **Decided by the founder (11 December 2026):** signing in with Telegram
+  never connects to an existing account just because the phone number
+  matches, even for an account that never had Telegram. The only ways to
+  connect Telegram to an existing account are signing in to that account
+  first (with email and password) and then connecting Telegram, or an
+  invitation link made for that person; everything else asks first, as F-35
+  decided. Built in D-121, which sets twelve PROVISIONAL values, P-121-1 to
+  P-121-12. The decision is about Telegram sign-in: the case in "Today"
+  above, where the typed number already has an account and that account
+  joins the team at once, is unchanged and is raised again as F-37.
+
+### F-37 Adding a person by typing their phone number, after D-121
+
+- **Today:** a shop's owner or manager adds a team member, and a super
+  administrator a member of staff, by typing a phone number. (1) If an
+  account has that number, **that account joins at once**, whoever holds
+  the number today (F-36's original case; the Team page shows the member's
+  name and number, and the owner can remove them). (2) If no account has
+  it, MarkX makes an unused account with the number, and since D-121 the
+  person gets in only with the invitation link. Until the link is used the
+  number stays on that unused account, **even after the member is removed**:
+  the number's holder cannot then make an account with Telegram ("Create a
+  new account" is refused, P-121-8), though they can register with an email
+  address. A typing mistake can so keep one number out of Telegram sign-up,
+  and no staff tool frees it (F-24). Only a shop MarkX has approved and a
+  super administrator can do this (P-121-12). Someone who already has an
+  account with an email address and accepts the link has two accounts
+  afterwards, and their Telegram account stays with the second (they are
+  warned first; D-121, section 3). (3) With SMS switched on, a
+  code sent to a number signs in to the account that has it, which is what
+  an SMS code proves and has the same weakness for recycled numbers; whoever
+  signed in that way can then press "Connect Telegram" on the account page
+  (P-121-11). SMS is off on the server (D-101).
+- **Options:** (a) nobody is added by number: the owner or administrator
+  makes an invitation link, the person opens it while signed in to their
+  own account (or makes one), and accepts; no account is ever made from a
+  typed number, nothing is added without the person's acceptance, and nobody
+  ends up with two accounts. (b)
+  Keep adding by number, and delete an unused account made by number when
+  its member is removed or its link expires, which frees the number. (c)
+  As today.
+- **Engineer's recommendation:** (a), before a shop has a team in
+  production; and before SMS is ever switched on, decide whether an SMS
+  code may sign in to an account that has never been signed in to.
+- **Founder's approval required: yes** (shop teams, staff accounts, account
+  ownership).
 
 ## Open questions carried over from session 1
 

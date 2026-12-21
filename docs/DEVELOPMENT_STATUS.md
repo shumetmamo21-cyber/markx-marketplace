@@ -1,6 +1,13 @@
 # Development status
 
-**Last updated:** 10 December 2026, by the session that **checked and
+**Last updated:** 21 December 2026, by the session carrying out **part 1
+of the founder's four-part request of 11 December 2026** (D-121: the
+founder's decision F-36, a phone number never connects Telegram to an
+existing account; invitation links), on branch `claude/dreamy-volta-uplbjm`,
+from `main` at `b7fd976` (the merge of pull request #28, D-120) with the
+complete history. The pull request's runs and its merge are in the
+session's report. Before it: 10 December 2026, by the session that
+**checked and
 merged pull request #27** (D-119 and its fixes; as `0956778`, after every
 check on its latest commit `5f7d5fb` passed) **and built the founder's
 decision F-35** (D-120: ask before a Telegram sign-in makes a new account),
@@ -15,7 +22,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -33,6 +40,69 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A phone number never connects Telegram to an existing account (21 December 2026, D-121, F-36)
+
+**The founder's decision F-36.** Signing in with Telegram never connects
+to an existing account just because the phone number matches, even for an
+account that never had Telegram. The only ways to connect Telegram to an
+existing account are signing in to it first (email and password) and then
+connecting Telegram, or an invitation link made for that person;
+everything else asks first, as F-35 decided. **One migration, `0034`,
+forward-only: one more refusal reason on `telegram_sign_ins` and a new
+table `account_invitations`; nothing changed or deleted. Nothing deployed;
+no server, account or paid resource; MarkX moves no customer's money.**
+Details, twelve PROVISIONAL values (P-121-1 to P-121-12), what remains and
+the new question F-37: `docs/DECISIONS.md`, D-121.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| A phone number never connects Telegram to an existing account, even one that never had Telegram | Where the old rule (D-101, rule 2) connected the first Telegram account that shared an account's number, nothing is connected now: MarkX asks as for anyone new, "Create a new account" is refused (`phone_on_other_account`, one number, one account), and nobody is signed in | `test_a_recycled_number_never_reaches_a_team_member_added_by_number`, `..._a_staff_account_made_by_number`, `..._an_account_with_orders_made_by_sms`, `test_the_bots_create_button_is_refused_too`, `test_with_the_question_switched_off_the_number_is_refused_at_once`, `test_a_blocked_account_with_the_number_is_answered_like_any_other`, `test_after_a_staff_recovery_code_the_number_alone_still_connects_nothing`, `test_a_refused_number_leaves_the_owners_recovery_request_alone` |
+| Signing in first (email and password), then connecting Telegram, still works | Both existing ways, unchanged: "Sign in with email and connect Telegram" when Telegram asks (D-120), and "Connect Telegram" on the account page (D-093) | `test_the_number_alone_opens_nothing_but_the_password_connects_telegram`, `test_signing_in_first_and_connecting_on_the_account_page_still_works` |
+| Or an invitation link made for that person | New: the shop's team manager (Team page) or a super administrator (Staff accounts page) makes a one-time link for someone added by number whom nobody has signed in as; the person opens it in Telegram and shares that number with the bot's button. It conveys only what its maker gave (a seat another shop gave to the same number is switched off, and neither that seat nor that shop's own link ever blocks this one), works once, expires in 72 hours (P-121-1), and a newer link from the same shop, or from staff, ends the older. Someone who already has an account with an email address is warned, before anything happens, that the link opens a second one | 35 tests of the invitation link in the same file, among them `test_an_invitation_link_connects_telegram_to_a_team_member_added_by_number`, `..._needs_the_number_it_was_made_for`, `..._conveys_only_what_its_maker_gave`, `test_another_shops_newer_link_never_ends_this_shops_link`, `test_a_super_administrator_makes_a_staff_members_invitation_link`, `test_the_bot_warns_that_an_invitation_opens_a_second_account`, and five with several requests at the same moment; web `invitation-link.test.ts`; the journey `e2e/invitation-link.mjs` |
+| Everything else asks first, as F-35 decided | The same question, in the same words, whether or not the number has an account; a refusal only after the person has chosen | `_asked_then_refused` in every recycled-number test; `test_a_refused_person_can_still_make_an_account_with_another_number` |
+| MarkX's first staff account can still be reached | Sign in with Telegram first, then add the staff role by hand (the documents now say so); or, for an account made by number earlier, a link made by hand on the server | `test_the_first_member_of_staff_signs_in_with_telegram_before_the_role_is_added`, `test_a_first_staff_account_made_by_number_gets_its_link_by_hand`; both snippets run against a scratch database |
+| (Found while checking the change) Nobody can block other people's numbers from an application nobody has reviewed | A shop adds people to its team once MarkX has approved it, not before (PROVISIONAL P-121-12), with its own message in both languages, the same for every number, so that it does not tell an applicant who uses MarkX either. Closing the application at the same moment does not get around it | `test_a_shop_not_yet_approved_adds_nobody`, `test_a_shop_closed_while_an_addition_waits_adds_nobody`; the journey |
+| Nothing brings the old rule back | It is not a setting. The old path stays in the code only for nine tests written before D-121, switched on by a test fixture alone | `test_no_setting_and_no_code_path_brings_the_old_rule_back` |
+| Tests fail before the change and pass after; nothing weakened; every new message in English and Amharic | 51 API tests (53 runs), 8 web tests and 1 browser journey, new; on `main` at `b7fd976` with only the new test file and the fixture, all 53 fail. 13 new texts on the website (the refusal, 3 error messages, 8 for the invitation link, 1 note on the Team page) and 1 changed (the Team page's first paragraph, which said people sign in with their phone number), 4 bot answers and 1 setting description, each in both languages. No existing test or check changed; `journeys.yml` gained one step | "Tests executed" below and the session's report |
+
+**Needs the founder:** F-37 (new): adding a person by typing a number still
+adds the account that has that number at once, and a number typed for
+someone new stays on an unused account until its link is used. **UNKNOWN:**
+how many accounts made by number have no Telegram account on the server;
+whether the first staff account there was made before anyone signed in
+with Telegram (`docs/DEPLOYMENT.md`, "After the launch", says what to do
+in each case and gives a query that counts them).
+
+**Tests executed (this session).** Locally on PostgreSQL 17, CI's version:
+on `main` at `b7fd976` with only the new test file and the fixture, all 53
+new API test runs fail; on the final code the whole API suite passes (2,618
+passed, none failed, run in three parts at the same time). `ruff check`,
+`ruff format --check` and `mypy markx` pass; every migration up to `0034`
+runs on an empty database and `alembic check` finds nothing left to migrate.
+Web: `npm run lint`, `npm run typecheck`, `npm test` (37 files, 333 tests)
+and `npm run build` pass. In a real browser, here: the new journey
+`e2e/invitation-link.mjs`, the page weight, the seller dashboard, the admin
+queues, the three Telegram journeys and the page sweep with the
+accessibility check pass. The other journeys and the production rehearsal
+ran on GitHub only; their results are in the session's report.
+
+**One older test can fail by bad luck, and was not changed** (found this
+session; it has nothing to do with this change):
+`tests/db/test_buyer_limit_contention.py`,
+`test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together`
+starts two orders at the same moment and lists the refusals it accepts for
+the second one. In one of this session's two whole runs the second order was
+refused with `delivery_choice_unknown`, which is not on the list; the same
+happened once on `main` without this change. The limit it tests held each
+time: only one order was made. Run again it passes. Adding that refusal to
+the test's list would change an existing test, so it waits for the founder's
+approval; until then a failed run of it on GitHub is run again.
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): migration `0034` runs with the others. Then read
+`docs/DEPLOYMENT.md`, "After the launch": the first staff account, and the
+accounts made by number that have no Telegram account.
 
 ## Asked before Telegram makes a new account (10 December 2026, D-120, F-35)
 
@@ -4732,8 +4802,10 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0030` | `20261209_1500_open_seller_applications.py` | Anyone signed in may apply to sell (D-118, the founder's decision): if the server stored `sellers.invite_only = true`, it becomes `false`, with an audit entry (`setting.change`, by the system); a stored `false` or no stored value is left alone. Data only: no table or column; nothing deleted |
 | `0031` | `20261209_1800_email_sign_in.py` | Email and password for everyone (D-119): `users.phone` may be empty (every account keeps a phone number or an email address, `ck_users_phone_or_email`); `users.email` unique and stored in lower case; `users.email_confirmed_at` (empty for every address: MarkX cannot send email yet); `users.password_hash` and `password_changed_at` (Argon2id, as staff passwords; an email always comes with a password); `sessions.sign_in_method`; the table `account_recovery_codes` (keyed hashes only); `orders.buyer_network_hash` (an account with no confirmed number is held to a guest's limits). No existing row changed, nothing deleted (added to this table on 10 December 2026) |
 | `0032` | `20261210_0900_sign_in_lockout_and_staff_recovery_fixes.py` | The fixes of the outside review of pull request #27 (D-119 section 11): the table `known_browsers` (a keyed hash of a browser that signed in to an account, so other people's wrong tries never lock it out); `otp_challenges.browser_hash` (an SMS code works only in the browser that asked) and `otp_locks.scope` (wrong codes lock only the address, network or browser they came from; old rows keep the scope `number` and run out within 15 minutes); `account_recovery_codes` gains `usable_from` (the 48-hour wait), `needs_approval`, who approved and when, the order staff checked and `revoked_reason`; every code still open is revoked (`rules_changed`), since none was made under the new rules; a new refusal reason, `recently_recovered`, for Telegram links and sign-ins. Forward-only; no row deleted |
+| `0033` | `20261210_1500_ask_before_a_new_account_from_telegram.py` | Asked before Telegram makes a new account (D-120, F-35): `telegram_sign_ins` gains the state `choosing` and the column `phone` (the number Telegram confirmed, kept only while the person chooses, by a CHECK) and two refusal reasons for the email way, `account_has_other_telegram` and `telegram_in_use`. No row changed or deleted (added to this table on 21 December 2026) |
+| `0034` | `20261212_0900_a_number_never_connects_telegram.py` | A phone number never connects Telegram to an existing account (D-121, F-36): `telegram_sign_ins` gains the refusal reason `phone_on_other_account`; the table `account_invitations` holds the invitation links (a keyed hash of the token, for whom, by whom, for which shop, the Telegram account that opened it, status, expiry and refusal reason; CHECKs tie each status to its fields; one open link per account and maker). Forward-only; no row changed or deleted |
 
-The schema has 83 tables (84 with `alembic_version`, counted on a fresh database at `0032` on 10 December 2026; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 84 tables (85 with `alembic_version`, counted on a fresh database at `0034` on 21 December 2026; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.
