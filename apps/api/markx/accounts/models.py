@@ -417,9 +417,10 @@ class TelegramSignInStatus(StrEnum):
     PENDING = "pending"  # the link was made; not opened in Telegram yet
     OPENED = "opened"  # opened by one Telegram account; waiting for its phone number
     # Telegram confirmed the number, and no MarkX account has this Telegram
-    # account or the number: the person chooses between a new account and
-    # signing in with email to connect Telegram (F-35, D-120). Nothing is
-    # made until they choose.
+    # account (the number may be on one that never had a Telegram account:
+    # F-36, D-121): the person chooses between a new account and signing in
+    # with email to connect Telegram (F-35, D-120). Nothing is made until
+    # they choose.
     CHOOSING = "choosing"
     CONFIRMED = "confirmed"  # Telegram confirmed the number; the account is chosen
     CONSUMED = "consumed"  # the browser that started it received its session
@@ -448,6 +449,12 @@ class TelegramSignInFailure(StrEnum):
     # F-35 (D-120): while the person chose, this Telegram account became
     # another MarkX account's (one Telegram account, one MarkX account).
     TELEGRAM_IN_USE = "telegram_in_use"
+    # F-36 (D-121): the number is on a MarkX account that never had a
+    # Telegram account. A number alone never connects Telegram to an existing
+    # account, and one number is one account, so no new account is made with
+    # it either. The account's owner signs in with its email address and
+    # password and connects Telegram there, or uses their invitation link.
+    PHONE_ON_OTHER_ACCOUNT = "phone_on_other_account"
 
 
 class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
@@ -516,6 +523,124 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     # Only while `choosing` (F-35, D-120): the number Telegram confirmed,
     # for the account the person may choose to make.
     phone: Mapped[str | None] = mapped_column(Text)
+
+
+class AccountInvitationKind(StrEnum):
+    # Made by a shop's team manager for a member the shop added by number.
+    SELLER_MEMBER = "seller_member"
+    # Made by a super administrator for a staff account made by number.
+    STAFF = "staff"
+
+
+class AccountInvitationStatus(StrEnum):
+    PENDING = "pending"  # made; not opened in Telegram yet
+    OPENED = "opened"  # opened by one Telegram account; waiting for its phone number
+    USED = "used"  # that Telegram account was connected to the account
+    REFUSED = "refused"  # opened, then refused (failure_reason); never usable again
+    # Replaced by a newer link from the same shop (or from staff), or ended
+    # because another link for the same account was accepted.
+    REVOKED = "revoked"
+
+
+class AccountInvitationFailure(StrEnum):
+    # The number Telegram confirmed is not an Ethiopian mobile number.
+    PHONE_NOT_ETHIOPIAN = "phone_not_ethiopian"
+    # The number Telegram confirmed is not the one the link was made for.
+    PHONE_MISMATCH = "phone_mismatch"
+    # The Telegram account already has (or had) a MarkX account of its own.
+    TELEGRAM_IN_USE = "telegram_in_use"
+    # Someone has signed in to the account, or it has an email address or a
+    # Telegram account, since the link was made: its owner signs in.
+    ACCOUNT_IN_USE = "account_in_use"
+    ACCOUNT_INACTIVE = "account_inactive"  # blocked or deleted
+    # The team seat or staff account the link was made for was removed.
+    ACCESS_REMOVED = "access_removed"
+    # The account is a staff account (a shop's link never reaches one) or owns
+    # a shop. Another shop's team seat is no reason: it is switched off when
+    # the link is accepted, so a link conveys only its own.
+    OTHER_ACCESS = "other_access"
+
+
+class AccountInvitation(UUIDPrimaryKey, CreatedAt, Base):
+    """An invitation link made for one person (F-36, D-121).
+
+    A shop adds a team member, and a super administrator a member of staff,
+    by typing a phone number; when nobody has an account with that number,
+    MarkX makes one that nobody has ever signed in to. A phone number never
+    connects Telegram to an existing account, so that person gets in with a
+    link made for them by whoever added them: `https://t.me/<bot>?start=iv-
+    <token>`. Opening it in Telegram and sharing the number with Telegram's
+    own button connects that Telegram account to the account, when the
+    number is the one the link was made for and nobody has used the account.
+
+    Only a keyed hash of the token is stored. A link is used at most once,
+    whatever the outcome; a newer link from the same shop, or from staff,
+    replaces an older one (one open link per account and maker: a partial
+    unique index), and never ends another shop's; it expires after
+    `auth.invitation_link_hours`.
+    """
+
+    __tablename__ = "account_invitations"
+    __table_args__ = (
+        in_check("kind", AccountInvitationKind),
+        in_check("status", AccountInvitationStatus),
+        CheckConstraint(
+            "failure_reason is null or failure_reason in ("
+            + ", ".join(f"'{f.value}'" for f in AccountInvitationFailure)
+            + ")",
+            name="failure_reason_allowed",
+        ),
+        CheckConstraint(
+            "(status = 'refused') = (failure_reason is not null)", name="refusal_has_a_reason"
+        ),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
+        CheckConstraint(
+            "(kind = 'seller_member') = (seller_id is not null)", name="shop_for_a_team_member"
+        ),
+        CheckConstraint(
+            "status not in ('opened', 'used', 'refused') or telegram_id is not null",
+            name="opened_by_a_telegram_account",
+        ),
+        CheckConstraint(
+            "(finished_at is null) = (status in ('pending', 'opened'))",
+            name="finished_once_settled",
+        ),
+        # A staff link has no shop: two of them are one maker's too.
+        Index(
+            "uq_account_invitations_one_open_per_maker",
+            "user_id",
+            "seller_id",
+            unique=True,
+            postgresql_where=text("status in ('pending', 'opened')"),
+            postgresql_nulls_not_distinct=True,
+        ),
+        Index("ix_account_invitations_telegram_status", "telegram_id", "status"),
+        Index("ix_account_invitations_user_created", "user_id", "created_at"),
+    )
+
+    # The account the link is for: made by number, never signed in to.
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # The shop whose team seat the link conveys (kind `seller_member`).
+    seller_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="CASCADE")
+    )
+    # Who made the link. NULL: made by hand on the server, as MarkX's first
+    # staff account is (docs/DEPLOYMENT.md), when nobody can sign in yet.
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    # The Telegram account that opened the link.
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class TelegramInitDataUse(Base):

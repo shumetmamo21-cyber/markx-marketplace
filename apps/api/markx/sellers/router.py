@@ -30,6 +30,7 @@ from markx.accounts.permissions import (
     seller_can,
     seller_capabilities,
 )
+from markx.accounts.schemas import InvitationLinkOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
@@ -330,6 +331,28 @@ def add_member(body: MemberIn, context: TeamManager, request: Request, db: Db) -
     return next(
         MemberOut(**m) for m in selectors.members_of(db, context.seller.id) if m["id"] == member.id
     )
+
+
+@router.post(
+    "/{seller_id}/members/{member_id}/invitation",
+    response_model=InvitationLinkOut,
+    status_code=201,
+)
+def invite_member(
+    member_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+) -> InvitationLinkOut:
+    """An invitation link for a team member the shop added by phone number,
+    when nobody has ever signed in to that account (F-36, D-121; the list
+    says so with `can_invite`). A phone number never connects Telegram to
+    an existing account: the person opens this link in Telegram and shares
+    their number there, and only the Telegram account that has the number
+    they were added with is connected. The link works once and is shown
+    only here; a newer one replaces it. Refused (`invitation_not_available`)
+    for anyone who signs in already."""
+    made = service.member_invitation(
+        db, context.principal.actor(request), context.seller, member_id
+    )
+    return InvitationLinkOut(link=made.link, expires_at=made.expires_at)
 
 
 @router.delete("/{seller_id}/members/{member_id}", response_model=Ok)

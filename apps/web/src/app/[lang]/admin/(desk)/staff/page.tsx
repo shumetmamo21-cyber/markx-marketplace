@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { CreateStaffForm, StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffActions";
+import { InvitationLink } from "@/components/InvitationLink";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -11,6 +12,8 @@ import { getMessages } from "@/lib/messages";
 // creates accounts, changes roles and switches people off. The API refuses
 // changing your own role or switching yourself off, and never lets MarkX lose
 // its last super administrator; this page shows those refusals in words.
+// A phone number never connects Telegram to an existing account (F-36, D-121):
+// a new member of staff who has never signed in gets an invitation link.
 export default async function StaffPage({ params }: PageProps<"/[lang]/admin/staff">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -40,6 +43,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
                 {member.locked_until && !isPast(member.locked_until) ? ` · ${fill(a.lockedUntil, { time: formatDateTime(member.locked_until, lang) })}` : ""}
               </p>
             </div>
+            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors: t.apiErrors }} /> : null}
             <div className="grid gap-4 md:grid-cols-2">
               <StaffRoleForm staffId={member.id} role={member.role} t={text} roleLabels={roles} />
               <StaffActiveForm staffId={member.id} active={member.is_active} t={text} />

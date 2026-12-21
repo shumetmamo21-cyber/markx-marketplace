@@ -528,10 +528,11 @@ def _parse(body: bytes) -> dict[str, Any]:
 def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     """One authenticated Telegram update. Returns the webhook's answer.
 
-    `/start` in a private chat from a person links or signs in (D-093,
-    D-101); the seller bot's commands and buttons (D-102) are answered by
-    `markx.telegram_bot`. Anything else is acknowledged and ignored, so
-    Telegram does not send it again and nothing changes.
+    `/start` in a private chat from a person links, signs in or opens an
+    invitation link (D-093, D-101, D-121); the seller bot's commands and
+    buttons (D-102) are answered by `markx.telegram_bot`. Anything else is
+    acknowledged and ignored, so Telegram does not send it again and nothing
+    changes.
 
     An update is handled once: its id is stored in the same transaction as
     whatever it changed. A repeated bot update changes nothing and is
@@ -578,11 +579,15 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         or chat_id != sender_id
     ):
         return _ignored("not_a_private_chat_with_a_person")
-    # Imported here: the sign-in module builds on this one.
-    from markx.accounts import telegram_sign_in
+    # Imported here: the sign-in and invitation modules build on this one.
+    from markx.accounts import invitations, telegram_sign_in
 
     if contact:
-        answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
+        # An invitation link this Telegram account opened (F-36, D-121)
+        # waits for the number; otherwise the number is for a sign-in.
+        for_invitation, answer = invitations.contact_from_telegram(db, message, sender_id)
+        if not for_invitation:
+            answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     assert isinstance(text, str)
     if text in telegram_sign_in.CHOICE_BUTTONS:
@@ -605,6 +610,11 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     sign_in = telegram_sign_in.PAYLOAD.fullmatch(payload)
     if sign_in is not None:
         answer = telegram_sign_in.open_from_telegram(db, sign_in.group(1), sender_id)
+        return answer if answer is not None else _ignored("rate_limited")
+    invitation = invitations.PAYLOAD.fullmatch(payload)
+    if invitation is not None:
+        # An invitation link made for this person (F-36, D-121).
+        answer = invitations.open_from_telegram(db, invitation.group(1), sender_id)
         return answer if answer is not None else _ignored("rate_limited")
 
     try:

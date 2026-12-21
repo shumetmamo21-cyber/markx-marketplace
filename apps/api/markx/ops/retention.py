@@ -32,6 +32,12 @@ LIVE. They are settings, so changing them needs no code.
   the outside review's D1), kept `auth.known_browser_days` (365, PROVISIONAL
   P-119-15) after their last sign-in there. A row holds a keyed hash of the
   browser's cookie, never the cookie.
+* `account_invitations`: invitation links (F-36, D-121), kept
+  `ACCOUNT_INVITATIONS_KEPT` (30 days) after they were made. A link lives
+  14 days at most (`auth.invitation_link_hours`), so these are all used,
+  refused, replaced or expired. A row holds a keyed hash of the link's
+  token, never the token, and the Telegram account that opened it; who
+  invited whom, and what came of it, stays in the audit log.
 
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.
@@ -47,6 +53,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import browsers
 from markx.accounts.models import (
+    AccountInvitation,
     TelegramInitDataUse,
     TelegramLinkToken,
     TelegramSignIn,
@@ -61,6 +68,7 @@ TELEGRAM_UPDATES_KEPT = timedelta(days=7)
 TELEGRAM_LINKS_KEPT = timedelta(days=30)
 TELEGRAM_SIGN_INS_KEPT = timedelta(days=30)
 TELEGRAM_INIT_DATA_KEPT = timedelta(days=2)
+ACCOUNT_INVITATIONS_KEPT = timedelta(days=30)
 
 
 def _deleted(result: Any) -> int:
@@ -105,7 +113,14 @@ def prune(db: Session, now: datetime) -> int:
         )
     )
     known = browsers.forget_old(db, now)
-    if searches or counters or updates or links or sign_ins or init_data or known:
+    invitations = _deleted(
+        db.execute(
+            delete(AccountInvitation).where(
+                AccountInvitation.created_at < now - ACCOUNT_INVITATIONS_KEPT
+            )
+        )
+    )
+    if searches or counters or updates or links or sign_ins or init_data or known or invitations:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -114,7 +129,7 @@ def prune(db: Session, now: datetime) -> int:
                 "rate_limit_counters_before": counter_cutoff.isoformat(),
                 "telegram_updates": updates, "telegram_link_tokens": links,
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
-                "known_browsers": known,
+                "known_browsers": known, "account_invitations": invitations,
             },
         )  # fmt: skip
-    return searches + counters + updates + links + sign_ins + init_data + known
+    return searches + counters + updates + links + sign_ins + init_data + known + invitations

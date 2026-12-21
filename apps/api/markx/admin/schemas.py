@@ -49,6 +49,12 @@ class StaffAccountOut(BaseModel):
     is_active: bool
     locked_until: datetime | None
     created_at: datetime
+    can_invite: bool = Field(
+        default=False,
+        description="This staff account was made by phone number and nobody has ever signed "
+        "in to it: an invitation link can be made for the person (F-36, D-121). False for "
+        "anyone who signs in already.",
+    )
 
 
 class StaffCreateIn(BaseModel):

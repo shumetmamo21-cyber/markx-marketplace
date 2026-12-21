@@ -19,9 +19,10 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from markx.accounts import invitations
 from markx.accounts import service as accounts
+from markx.accounts.models import AccountInvitationKind, SessionKind, StaffMember, StaffRole, User
 from markx.accounts.models import Session as UserSession
-from markx.accounts.models import SessionKind, StaffMember, StaffRole, User
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor, record_by
@@ -163,9 +164,25 @@ def staff_rows(db: Session) -> list[dict[str, Any]]:
             "is_active": staff.is_active,
             "locked_until": staff.locked_until,
             "created_at": staff.created_at,
+            # F-36 (D-121): made by number, never signed in to.
+            "can_invite": invitations.can_invite(db, user, AccountInvitationKind.STAFF),
         }
         for staff, user in rows
     ]
+
+
+def staff_invitation(db: Session, actor: Actor, staff_id: uuid.UUID) -> invitations.Made:
+    """An invitation link for a member of staff whose account was made by
+    phone number and has never been signed in to (F-36, D-121). The staff
+    step stays their password and authenticator code; the link only lets
+    their own Telegram account reach the account. Its rules are in
+    `markx.accounts.invitations`."""
+    # Read without locking the staff row: `invitations.create` locks the
+    # account's row and reads the staff account again under it.
+    staff = db.scalar(select(StaffMember).where(StaffMember.id == staff_id))
+    if staff is None:
+        raise NotFound("staff_not_found", "That staff account was not found.")
+    return invitations.create(db, actor, user_id=staff.user_id, kind=AccountInvitationKind.STAFF)
 
 
 def _staff(db: Session, staff_id: uuid.UUID) -> StaffMember:

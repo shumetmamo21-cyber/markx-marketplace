@@ -54,9 +54,17 @@ after "Disconnect Telegram", which only stops messages.
     account refuses it (one number, one account).
   The setting `auth.telegram_ask_before_new_account` (on) is the founder's
   decision; off, the new account is made at once, as before D-120.
-* An account has P and has never had any Telegram account (for example it
-  was made by SMS, by an invitation, or by staff for a new staff member): T
-  is connected to it, and it belongs to T from then on.
+* An account has P and has never had any Telegram account (it was made by
+  SMS, or by number for a shop's team member or a new member of staff): T
+  is NOT connected to it (F-36, decided by the founder; D-121). A phone
+  number never connects Telegram to an existing account, because numbers
+  are recycled and a number is not a person. MarkX asks first, exactly as
+  when neither exists, without saying that the number has an account;
+  "Create a new account" is then refused (`phone_on_other_account`: one
+  number, one account), and "Sign in with email and connect Telegram"
+  connects T when the person signs in to that very account with its
+  password. The only other way in is an invitation link made for the
+  person by whoever added them (`markx.accounts.invitations`).
 * An account has P but belongs to a DIFFERENT Telegram account, connected or
   disconnected: refused. A number is never moved from one Telegram account
   to another automatically, because Ethiopian numbers are recycled; the
@@ -121,6 +129,16 @@ PAYLOAD = re.compile(r"si-([A-Za-z0-9_-]{43})")
 ATTEMPTS_PER_TELEGRAM_ACCOUNT_PER_HOUR = 20
 # The first key of the advisory lock taken for one phone number. "MXPH".
 _PHONE_LOCK_SPACE = 0x4D585048
+# F-36, decided by the founder (D-121): a phone number NEVER connects
+# Telegram to an existing account. Before D-121 the first Telegram account
+# that shared an account's number was connected to it when the account had
+# never had a Telegram account. That path is kept below for one reason only:
+# the tests written before D-121 that rely on it (six to test other rules,
+# three that tested the old rule itself) keep running exactly as they were written
+# (`tests/conftest.py`). This switch is off, and nothing in MarkX turns it
+# on: no setting, no environment variable, no route. A test says so
+# (`test_no_setting_and_no_code_path_brings_the_old_rule_back`).
+_NUMBER_CONNECTS_AS_BEFORE_D121 = False
 
 
 class State(StrEnum):
@@ -623,36 +641,21 @@ def _settle_account(
             # to the Telegram account it had. A stranger given the old number
             # never takes it over (P-101-6); support decides (F-24).
             return TelegramSignInFailure.PHONE_ON_OTHER_TELEGRAM
-        if user.status != UserStatus.ACTIVE:
-            return TelegramSignInFailure.ACCOUNT_INACTIVE
-        if (
-            user.bound_telegram_id is None
-            and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
-        ):
-            # Recovered with a staff code a few days ago: no new Telegram
-            # account takes the account yet (D-119, P-119-20).
-            return TelegramSignInFailure.RECENTLY_RECOVERED
-        try:
-            with db.begin_nested():
-                user.telegram_id = telegram_id
-                user.bound_telegram_id = telegram_id
-                user.telegram_linked_at = now
-                user.telegram_unlinked_at = None
-                db.flush()
-        except IntegrityError:
-            db.refresh(user)
-            raise _Changed from None
-        telegram_link._revoke_pending(db, user.id, now)
-        audit.record_by(
-            db, Actor(type="user", user_id=user.id), "telegram.linked", "user", user.id,
-            after={"method": "telegram_sign_in"},
-        )  # fmt: skip
+        if not _NUMBER_CONNECTS_AS_BEFORE_D121:
+            # F-36 (D-121): the account never had a Telegram account, and a
+            # number alone never connects one to it. Ask first, as for anyone
+            # whose Telegram account has no MarkX account (F-35); a new
+            # account cannot have this number (one number, one account).
+            if create:
+                return TelegramSignInFailure.PHONE_ON_OTHER_ACCOUNT
+            _wait_for_the_choice(db, row, phone)
+            return None
+        failure = _connect_by_number_as_before_d121(db, user, telegram_id, now)
+        if failure is not None:
+            return failure
     elif not create:
         # F-35 (D-120): ask first; nothing is made until they choose.
-        row.status = TelegramSignInStatus.CHOOSING
-        row.phone = phone
-        db.flush()
-        logger.info("telegram sign-in waits for a choice", extra={"outcome": "choosing"})
+        _wait_for_the_choice(db, row, phone)
         return None
     else:
         user = User(
@@ -682,6 +685,49 @@ def _settle_account(
     row.phone = None
     db.flush()
     logger.info("telegram sign-in confirmed", extra={"outcome": "confirmed"})
+    return None
+
+
+def _wait_for_the_choice(db: DbSession, row: TelegramSignIn, phone: str) -> None:
+    """Nothing is made or connected: the sign-in waits for the person's
+    choice (F-35, D-120), keeping the number only until then."""
+    row.status = TelegramSignInStatus.CHOOSING
+    row.phone = phone
+    db.flush()
+    logger.info("telegram sign-in waits for a choice", extra={"outcome": "choosing"})
+
+
+def _connect_by_number_as_before_d121(
+    db: DbSession, user: User, telegram_id: int, now: datetime
+) -> TelegramSignInFailure | None:
+    """NOT how MarkX works since D-121 (see `_NUMBER_CONNECTS_AS_BEFORE_D121`,
+    which is off): the old rule, kept only so that the tests written before
+    D-121 run as they were written. It connected the Telegram account to the
+    account that had its number and had never had a Telegram account."""
+    if user.status != UserStatus.ACTIVE:
+        return TelegramSignInFailure.ACCOUNT_INACTIVE
+    if (
+        user.bound_telegram_id is None
+        and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
+    ):
+        # Recovered with a staff code a few days ago: no new Telegram
+        # account takes the account yet (D-119, P-119-20).
+        return TelegramSignInFailure.RECENTLY_RECOVERED
+    try:
+        with db.begin_nested():
+            user.telegram_id = telegram_id
+            user.bound_telegram_id = telegram_id
+            user.telegram_linked_at = now
+            user.telegram_unlinked_at = None
+            db.flush()
+    except IntegrityError:
+        db.refresh(user)
+        raise _Changed from None
+    telegram_link._revoke_pending(db, user.id, now)
+    audit.record_by(
+        db, Actor(type="user", user_id=user.id), "telegram.linked", "user", user.id,
+        after={"method": "telegram_sign_in"},
+    )  # fmt: skip
     return None
 
 

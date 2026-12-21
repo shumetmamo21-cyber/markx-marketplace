@@ -23,6 +23,7 @@ from markx.accounts.schemas import (
     AccountLookupIn,
     AccountLookupOut,
     AwaitingApprovalOut,
+    InvitationLinkOut,
     RecoveryCheckIn,
     RecoveryCodeOut,
     RecoveryRequestOut,
@@ -156,6 +157,23 @@ def set_staff_active(
     )
     (row,) = [r for r in service.staff_rows(db) if r["id"] == changed.id]
     return StaffAccountOut.model_validate(row)
+
+
+@router.post("/staff/{staff_id}/invitation", response_model=InvitationLinkOut, status_code=201)
+def invite_staff(
+    staff_id: uuid.UUID, staff: StaffManager, request: Request, db: Db
+) -> InvitationLinkOut:
+    """An invitation link for a member of staff whose account was made by
+    phone number, when nobody has ever signed in to it (F-36, D-121; the
+    list says so with `can_invite`). A phone number never connects Telegram
+    to an existing account: the person opens this link in Telegram and
+    shares their number there, and only the Telegram account that has the
+    number is connected. Their staff step stays the password and the
+    authenticator code. The link works once and is shown only here; a newer
+    one replaces it. Refused (`invitation_not_available`) for anyone who
+    signs in already."""
+    made = service.staff_invitation(db, staff.actor(request), staff_id)
+    return InvitationLinkOut(link=made.link, expires_at=made.expires_at)
 
 
 @router.get("/dispatch-board", response_model=list[DispatchRowOut])

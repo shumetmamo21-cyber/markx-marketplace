@@ -484,6 +484,23 @@ _SPECS: tuple[SettingSpec, ...] = (
         "Nothing is made until they choose. On: the founder's decision F-35 (D-120). Off makes "
         "the new account at once, as before D-120.",
     ),
+    # F-36, decided by the founder (D-121): a phone number never connects
+    # Telegram to an existing account; an invitation link made for the person
+    # does. PROVISIONAL (P-121-1, D-121): how long a link lives is the
+    # engineer's safe default, a business choice THE FOUNDER MUST CONFIRM OR
+    # CHANGE BEFORE MARKX GOES LIVE.
+    SettingSpec(
+        "auth.invitation_link_hours",
+        72,
+        "int",
+        "PROVISIONAL (P-121-1), to be confirmed before going live: hours an invitation link "
+        "lives. A shop's team manager makes one for a team member added by phone number, and a "
+        "super administrator for a new member of staff, when nobody has ever signed in to that "
+        "account (F-36, D-121). Each link works once, in Telegram, for the Telegram account "
+        "that has the number it was made for.",
+        1,
+        336,
+    ),
     SettingSpec(
         "auth.telegram_sign_in_minutes",
         10,
