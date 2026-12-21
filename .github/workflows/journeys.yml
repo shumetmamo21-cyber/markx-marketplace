@@ -270,6 +270,25 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-choice.mjs "$RUNNER_TEMP/shots"
+      # D-121 (F-36, decided by the founder): a phone number never connects
+      # Telegram to an existing account. A demo shop's owner (signed in with
+      # an SMS code, so SMS is the fake sender here) adds a manager by a
+      # number nobody has an account for; a stranger who holds that number is
+      # asked first and then refused in words, in English and Amharic, and
+      # nobody is signed in; the owner makes the invitation link (a newer
+      # link ends the older one, another number is refused and uses the link
+      # up); the invited person then signs in with Telegram and has the shop,
+      # and the owner removes them again. A shop MarkX has not approved yet is
+      # told when it can add people. Telegram is played by the journey;
+      # nothing reaches Telegram. The step after this one puts the API back.
+      - name: A number alone never opens an account; the invitation link does (F-36; Telegram played by the journey)
+        env:
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/invitation-link.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always()
         run: $COMPOSE up -d --wait api
