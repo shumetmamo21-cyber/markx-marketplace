@@ -101,7 +101,8 @@ export function OrderActions({ orderId, part, done, signIn, cancel, t, types }: 
         >
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{t.problemType}</span>
-            <select name="type" className={FIELD}>
+            {/* The button that opened the form is gone: the reader goes on here. */}
+            <select name="type" autoFocus className={FIELD}>
               {PROBLEM_TYPES.map((type) => <option key={type} value={type}>{types[type]}</option>)}
             </select>
           </label>

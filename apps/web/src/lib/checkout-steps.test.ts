@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { cartChanged, checkoutStage, checkoutSteps, chosenAgain, totalsSoFar, wayOut } from "./checkout-steps";
+import { cartChanged, checkoutStage, checkoutSteps, chosenAgain, NOT_SERVED, notLookedFor, totalsSoFar, wayOut } from "./checkout-steps";
 
 // D-124: checkout's four steps and its running total.
 
@@ -23,10 +23,10 @@ describe("the steps of checkout", () => {
 });
 
 describe("where the delivery and the payment are chosen", () => {
-  const stage = (over: Partial<Parameters<typeof checkoutStage>[0]>) => checkoutStage({ ready: false, failed: false, cartRead: true, digital: false, addressId: "a-1", zone: "bole", ...over });
+  const stage = (over: Partial<Parameters<typeof checkoutStage>[0]>) => checkoutStage({ ready: false, failed: "", cartRead: true, digital: false, addressId: "a-1", zone: "bole", ...over });
   it("stand the choices, or why they are not there", () => {
     expect(stage({ ready: true })).toBe("choices");
-    expect(stage({ cartRead: false, failed: true })).toBe("failed");
+    for (const failed of ["network", "not_authenticated"]) expect(stage({ cartRead: false, failed }), failed).toBe("failed");
     expect(stage({ cartRead: false })).toBe("reading");
     // The address is in another sub-city than the one the cart was read for.
     expect(stage({})).toBe("reading");
@@ -37,7 +37,10 @@ describe("where the delivery and the payment are chosen", () => {
     // Until the cart is there nobody knows whether anything is to be carried.
     expect(stage({ zone: undefined, cartRead: false })).toBe("reading");
     expect(stage({ zone: undefined, digital: true, ready: true })).toBe("choices");
-    expect(stage({ zone: undefined, cartRead: false, failed: true })).toBe("failed");
+    expect(stage({ zone: undefined, cartRead: false, failed: "network" })).toBe("failed");
+    // Or one that was switched off after the page was opened: the cart is not
+    // read for it, whether it was read for another before or not.
+    for (const cartRead of [true, false]) expect(stage({ failed: NOT_SERVED, cartRead }), String(cartRead)).toBe("closed");
   });
 });
 
@@ -57,7 +60,7 @@ describe("an order the API refuses", () => {
   // Every code a checkout may be refused with, as the API's own code names it.
   const folder = fileURLToPath(new URL("../../../api/markx/orders/", import.meta.url));
   const API = readdirSync(folder).filter((name) => name.endsWith(".py")).map((name) => readFileSync(folder + name, "utf8")).join("\n");
-  const CODES = ["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "phone_invalid", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "address_not_served", "out_of_stock", "price_changed", "total_changed", "own_store", "too_many_open_orders", "order_too_large", "new_buyer_order_too_large", "digital_needs_account", "guest_network_cooldown", "bot_check_failed"];
+  const CODES = ["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "phone_invalid", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "address_not_served", "out_of_stock", "price_changed", "total_changed", "own_store", "too_many_open_orders", "order_too_large", "new_buyer_order_too_large", "digital_needs_account", "guest_network_cooldown", "bot_check_failed", "address_required", "digital_payment_method", "zone_not_found"];
 
   it("is put right in the cart, by signing in, or here, and each code is one the API has", () => {
     for (const code of CODES) expect(API, code).toContain(`"${code}"`);
@@ -66,9 +69,16 @@ describe("an order the API refuses", () => {
     for (const code of ["total_changed", "phone_invalid", "network", "something_new"]) expect(wayOut(code), code).toBeNull();
   });
   it("is reviewed again where what it was made of has changed, and stays as it stands where it has not", () => {
-    expect(CODES.filter(cartChanged)).toEqual(["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "out_of_stock", "price_changed", "total_changed", "digital_needs_account"]);
+    expect(CODES.filter(cartChanged)).toEqual(["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "out_of_stock", "price_changed", "total_changed", "digital_needs_account", "address_required", "digital_payment_method"]);
     // A dropped connection keeps the review, and with it the key that stops a second order (G.5).
     for (const code of ["network", "server_unavailable", "bot_check_failed", "something_new"]) expect(cartChanged(code), code).toBe(false);
+  });
+  it("was never placed before either, unless the API answered before it looked for it", () => {
+    expect([...CODES, "not_authenticated", "rate_limited"].filter(notLookedFor)).toEqual(["not_authenticated", "rate_limited"]);
+  });
+  it("is refused for its area in the words of an address, whichever of the two the API names", () => {
+    expect(CODES).toContain(NOT_SERVED);
+    for (const words of [en.apiErrors, am.apiErrors]) expect(words[NOT_SERVED]).not.toBe(words.zone_not_found);
   });
   it("says of a changed price where it is accepted, which a changed delivery fee does not need", () => {
     expect(en.checkout.priceChanged).toContain("cart");

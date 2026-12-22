@@ -1,5 +1,6 @@
 import type { Locale, Messages } from "@/lib/i18n";
 
+import { PageLink } from "./PageLink";
 import { Wordmark } from "./Wordmark";
 
 const LINK = "inline-flex min-h-12 min-w-12 items-center hover:underline";
@@ -18,10 +19,10 @@ export function SiteFooter({ t, lang, lite = false }: { t: Messages; lang?: Loca
         </div>
         {lang ? (
           <ul className="grid grid-cols-2 gap-x-6">
-            <li><a href={`/${lang}/help`} className={LINK}>{t.help.title}</a></li>
-            <li><a href={`/${lang}/seller`} className={LINK}>{t.nav.sell}</a></li>
+            <li><PageLink href={`/${lang}/help`} className={LINK}>{t.help.title}</PageLink></li>
+            <li><PageLink href={`/${lang}/seller`} className={LINK}>{t.nav.sell}</PageLink></li>
             {/* What may never be sold (D-114), for buyers and shops alike. */}
-            <li><a href={`/${lang}/banned-items`} className={LINK}>{t.banned.footer}</a></li>
+            <li><PageLink href={`/${lang}/banned-items`} className={LINK}>{t.banned.footer}</PageLink></li>
             <li>
               {lite ? <span className="block font-semibold">{t.lite.state}</span> : null}
               <a href={`/${lang}/lite?on=${lite ? "0" : "1"}`} rel="nofollow" className={LINK}>{lite ? t.lite.off : t.lite.on}</a>

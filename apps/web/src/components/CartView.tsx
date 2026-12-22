@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
@@ -24,6 +25,10 @@ import { ProblemNotice } from "./Resilience";
 
 type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
+type Answer = Promise<{ data?: Cart; error?: unknown }>;
+
+/** What is typed for a shop that makes the item, as it is saved (D-114). */
+const noteIn = (form: HTMLFormElement) => cleanNote(String(new FormData(form).get("note") ?? ""));
 
 // The cart is read and changed in the browser, because the API keeps a
 // visitor's cart by a cookie it sets on these very responses (D-036). Each
@@ -34,6 +39,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
+  const router = useRouter();
   // After "Remove" the next item stands where the finger is.
   const { busy, act } = useActing({ reads: false });
   // A change that did not reach the server: the cart stays as it was shown.
@@ -67,7 +73,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
     };
   }, [lang]);
 
-  const change = (run: () => Promise<{ data?: Cart; error?: unknown }>, accepts = false) => act(async () => {
+  const change = (run: () => Answer, { accepts = false, then }: { accepts?: boolean; then?: (cart: Cart) => void } = {}) => act(async () => {
     setProblem(null);
     setAccepted(false);
     const { data, error } = await run();
@@ -75,10 +81,36 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
     if (data) {
       setCart(data);
       setAccepted(accepts);
-    } else if (isConnectionProblem(code)) setProblem({ code, retry: () => void change(run, accepts) });
+      then?.(data);
+    } else if (isConnectionProblem(code)) setProblem({ code, retry: () => void change(run, { accepts, then }) });
     else await load();
     return Boolean(data);
   });
+  const put = (item: Item, body: { quantity: number; note?: string | null }): Answer =>
+    browserApi.PUT("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } }, body });
+
+  // Words typed for a shop and not saved are never passed over on the way to
+  // checkout: they are saved first, or the browser says what is missing.
+  const checkOut = (event: MouseEvent) => {
+    const items = new Map(cart?.groups.flatMap((group) => group.items).map((item) => [item.offer_id, item]));
+    const typed = [...document.querySelectorAll<HTMLFormElement>("form[data-note]")].flatMap((form) => {
+      const item = items.get(form.dataset.note ?? "");
+      return item && noteIn(form) !== cleanNote(item.note ?? "") ? [{ form, item }] : [];
+    });
+    if (!typed.length) return;
+    event.preventDefault();
+    if (!typed.every(({ form }) => form.reportValidity())) return;
+    const notes = typed.map(({ form, item }) => ({ item, note: noteIn(form) }));
+    const save = async () => {
+      let answer: Awaited<Answer> = {};
+      for (const { item, note } of notes) {
+        answer = await put(item, { quantity: item.quantity, note });
+        if (!answer.data) break;
+      }
+      return answer;
+    };
+    void change(save, { then: (saved) => saved.can_check_out && router.push(`/${lang}/checkout`) });
+  };
 
   if (failed) {
     return (
@@ -122,13 +154,11 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
           // Made to order (D-114): the buyer's words for the shop, changed here too.
           <form
             className="space-y-2 pt-1"
+            data-note={item.offer_id}
             onSubmit={(event) => {
               event.preventDefault();
-              const words = String(new FormData(event.currentTarget).get("note") ?? "");
-              void change(() => browserApi.PUT("/api/v1/cart/items/{offer_id}", {
-                params: { path: { offer_id: item.offer_id }, query: { lang } },
-                body: { quantity: item.quantity, note: cleanNote(words) },
-              }));
+              const note = noteIn(event.currentTarget);
+              void change(() => put(item, { quantity: item.quantity, note }));
             }}
           >
             <p className="text-sm font-semibold text-pine">{fill(t.madeToOrder, { days: item.made_to_order_days })}</p>
@@ -150,12 +180,11 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
                 aria-describedby={`item-${item.offer_id}`}
                 value={item.quantity}
                 disabled={busy}
-                onChange={(event) =>
-                  change(() => browserApi.PUT("/api/v1/cart/items/{offer_id}", {
-                    params: { path: { offer_id: item.offer_id }, query: { lang } },
-                    body: { quantity: Number(event.target.value) },
-                  }))
-                }
+                onChange={(event) => {
+                  // Read now: by the time of a "try again" it shows the old one.
+                  const quantity = Number(event.target.value);
+                  void change(() => put(item, { quantity }));
+                }}
                 className="min-h-12 rounded-card border border-line bg-white px-3"
               >
                 {Array.from({ length: Math.max(item.quantity, Math.min(item.available, 20)) }, (_, i) => i + 1).map((n) => (
@@ -193,7 +222,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
             <button
               type="button"
               disabled={busy}
-              onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }), true)}
+              onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }), { accepts: true })}
               className={BUTTON}
             >
               {t.acceptChanges}
@@ -230,7 +259,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
           </p>
           {cart.is_digital ? null : <p className="text-sm text-slate max-lg:hidden">{t.deliveryLater}</p>}
           {cart.can_check_out ? (
-            <PageLink href={`/${lang}/checkout`} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
+            <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
           ) : (
             <p className="text-sm font-semibold text-clay">{t.answerFirst}</p>
           )}

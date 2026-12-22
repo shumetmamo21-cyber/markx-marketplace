@@ -8449,6 +8449,13 @@
             "title": "Delivery Method",
             "type": "string"
           },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
@@ -8498,6 +8505,7 @@
           "delivery_method",
           "delivery_fee_santim",
           "promised_hours",
+          "items",
           "items_total_santim",
           "total_santim"
         ],
@@ -8532,6 +8540,61 @@
           "deliveries"
         ],
         "title": "QuoteIn",
+        "type": "object"
+      },
+      "QuoteItemOut": {
+        "additionalProperties": false,
+        "description": "One line of the order as it was priced (D-124): the review lists these,\nso that it never names other goods than the ones its total is for.",
+        "properties": {
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "variant_label": {
+            "title": "Variant Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_id",
+          "product_name",
+          "variant_label",
+          "quantity",
+          "made_to_order_days",
+          "note"
+        ],
+        "title": "QuoteItemOut",
         "type": "object"
       },
       "QuoteOut": {

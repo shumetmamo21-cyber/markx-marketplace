@@ -186,9 +186,9 @@ describe("a shop's part of an order", () => {
 
 describe("checkout", () => {
   const reviewed = (quote: object, over: object = {}, changed = false) =>
-    draw(createElement(ReviewStep, { id: "r", title: "Review", review: { quote: { notice: { version: "1", title: "Before you place your order", points: ["Look first"] }, ...quote } as unknown as Schemas["QuoteOut"], changed }, groups: [], to: null, payment: "", next: "", busy: false, place: () => undefined, lang: "en", t, ...over } as unknown as Parameters<typeof ReviewStep>[0], null));
+    draw(createElement(ReviewStep, { id: "r", title: "Review", review: { quote: { notice: { version: "1", title: "Before you place your order", points: ["Look first"] }, ...quote } as unknown as Schemas["QuoteOut"], changed }, to: null, payment: "", next: "", busy: false, place: () => undefined, lang: "en", t, ...over } as unknown as Parameters<typeof ReviewStep>[0], null));
   it("adds up at the review: each shop with its delivery, then all of them", () => {
-    const group = (name: string, items: number, fee: number) => ({ store_slug: name, store_name: name, seller_legal_name: "", shop_address: "", return_policy: "", items_total_santim: items, delivery_fee_santim: fee, total_santim: items + fee });
+    const group = (name: string, items: number, fee: number) => ({ store_slug: name, store_name: name, seller_legal_name: "", shop_address: "", return_policy: "", items: [], items_total_santim: items, delivery_fee_santim: fee, total_santim: items + fee });
     const review = (quote: object) => amounts(reviewed(quote));
     // The last one stands on the button.
     expect(review({ is_digital: false, groups: [group("a", 100_00, 20_00), group("b", 300_00, 50_00)], grand_total_santim: 470_00 })).toEqual(["ETB 100", "ETB 20", "ETB 120", "ETB 300", "ETB 50", "ETB 350", "ETB 470", "ETB 470"]);
@@ -198,17 +198,16 @@ describe("checkout", () => {
   });
 
   it("names at the review where the order goes, how it is paid, and what comes from each shop and how", () => {
-    const group = (name: string, delivery_method: string) => ({ store_slug: name, store_name: `Shop ${name}`, seller_legal_name: "", shop_address: "", return_policy: "", items_total_santim: 1, delivery_fee_santim: 0, total_santim: 1, delivery_method });
-    const quote = { is_digital: false, groups: [group("a", "seller_rider"), group("b", "shop_collection")], grand_total_santim: 2 };
-    const goods = [
-      { store_slug: "b", items: [{ offer_id: "2", product_name: "Case", variant_label: "", quantity: 3 }] },
-      { store_slug: "a", items: [{ offer_id: "1", product_name: "Galaxy A16", variant_label: "Black", quantity: 1 }] },
-    ];
-    const shown = words(reviewed(quote, { groups: goods, to: "Hana · Bole Atlas · Blue gate", payment: "Cash at the door" }));
+    const group = (name: string, delivery_method: string, ...items: object[]) => ({ store_slug: name, store_name: `Shop ${name}`, seller_legal_name: "", shop_address: "", return_policy: "", items: items.map((item, at) => ({ offer_id: `${name}${at}`, variant_label: "", made_to_order_days: null, note: null, ...item })), items_total_santim: 1, delivery_fee_santim: 0, total_santim: 1, delivery_method });
+    const quote = { is_digital: false, groups: [group("a", "seller_rider", { product_name: "Galaxy A16", variant_label: "Black", quantity: 1 }), group("b", "shop_collection", { product_name: "Case", quantity: 3 })], grand_total_santim: 2 };
+    const shown = words(reviewed(quote, { to: "Hana · Bole Atlas · Blue gate", payment: "Cash at the door" }));
     expect(shown).toContain(`|${en.steps.address}: |Hana · Bole Atlas · Blue gate|${en.steps.payment}: |Cash at the door|`);
     const [, first, second] = shown.split("|Shop ");
     expect(first).toMatch(new RegExp(`^a\\|1 × Galaxy A16 · Black\\|.*\\|${en.checkout.delivery} · ${en.checkout.method_seller_rider}\\|`));
     expect(second).toMatch(new RegExp(`^b\\|3 × Case\\|.*\\|${en.checkout.delivery} · ${en.checkout.method_shop_collection}\\|`));
+    // What is asked of the shop that makes an item is a part of the order.
+    const wallet = group("c", "seller_rider", { product_name: "Wallet", quantity: 1, made_to_order_days: 7, note: "S.B. on the front" });
+    expect(words(reviewed({ ...quote, groups: [wallet] }))).toContain(`1 × Wallet|${en.cart.madeToOrder.replace("{days}", "7")}|${en.cart.note}: S.B. on the front|`);
     // Nothing is carried for a digital item: no address is named.
     expect(words(reviewed({ ...quote, is_digital: true }, { to: null }))).not.toContain(`${en.steps.address}: `);
   });

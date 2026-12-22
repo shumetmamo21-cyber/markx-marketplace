@@ -345,8 +345,18 @@ dialog.side-menu::backdrop {
 
 /* "Add to cart" stays at the bottom of a phone's screen on a product page,
    in place of the bottom bar. A browser without :has() keeps both, one above
-   the other. On a screen too low for it (a phone on its side, or letters
-   twice as large) it stands in its place on the page, like the header. */
+   the other. On a screen too low for them (a phone on its side, or letters
+   twice as large) both stand in their place on the page, like the header. */
+@media (height < 28rem) {
+  .bottom-bar {
+    position: static;
+  }
+}
+/* There is none on the way through checkout, whatever step it stands at: a
+   second tap would else leave the page, and what was typed. */
+:root:has([data-checkout]) .bottom-bar {
+  display: none;
+}
 @media (width < 64rem) and (height >= 28rem) {
   .buy-bar {
     position: fixed;
@@ -364,9 +374,7 @@ dialog.side-menu::backdrop {
       bottom: 0;
       padding-bottom: calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
     }
-    /* Nor is there one on the way through checkout, whatever step it stands
-       at: a second tap would else leave the page, and what was typed. */
-    :root:has(.buy-bar, [data-checkout]) .bottom-bar {
+    :root:has(.buy-bar) .bottom-bar {
       display: none;
     }
     /* The last links of the page end above it, also where no bottom bar is. */

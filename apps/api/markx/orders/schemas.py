@@ -234,6 +234,19 @@ class GuestCheckoutTermsOut(ApiModel):
     shop_collection: bool
 
 
+class QuoteItemOut(ApiModel):
+    """One line of the order as it was priced (D-124): the review lists these,
+    so that it never names other goods than the ones its total is for."""
+
+    offer_id: uuid.UUID
+    product_name: str
+    variant_label: str
+    quantity: int
+    made_to_order_days: int | None
+    # What the buyer asks the shop for with an item made to order (D-114).
+    note: str | None
+
+
 class QuoteGroupOut(ApiModel):
     store_slug: str
     store_name: str
@@ -243,6 +256,7 @@ class QuoteGroupOut(ApiModel):
     delivery_method: str
     delivery_fee_santim: int
     promised_hours: int | None
+    items: list[QuoteItemOut]
     items_total_santim: int
     total_santim: int
 

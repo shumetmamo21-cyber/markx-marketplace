@@ -22,12 +22,15 @@ founder's request of 11 December 2026, part 4).
   signed-in buyer's order ended, or what the buyer wrote to the shop.
 - The list of messages (`GET /me/notifications`): the newest first, also when
   two were written at the same moment.
+- The review of an order (`POST /checkout/quote` and a guest's) names the goods
+  its total is for, each with what is asked of the shop that makes it.
 
 Every test here fails on the code before D-124: neither route existed,
 `show` was no choice of the list of orders, `GET /me` had no `review_note`, the
 shop's own offers had no photo and came only the oldest first, its customers'
-orders did not say how they were handed over, the link gave away the reasons and the buyer's words, and
-messages of one moment stood in whatever order the database found them.
+orders did not say how they were handed over, the link gave away the reasons
+and the buyer's words, messages of one moment stood in whatever order the
+database found them, and the review named no goods.
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ from markx.performance import service as performance
 from markx.sellers.models import Seller
 from tests.api.test_d107_release1_features import _member
 from tests.api.test_d108_guest_checkout import _guest_order, _track
+from tests.api.test_d114_made_to_order import NOTE, _wallet
 from tests.api.test_d116_fees_and_bills import (
     A128,
     A256,
@@ -318,6 +322,50 @@ def test_a_shops_offers_come_page_by_page_the_newest_first(bazaar: Bazaar) -> No
     # Whoever does not ask for it gets them as before.
     assert page() == made
     assert page(after=made[0]) == made[1:]
+
+
+@pytest.mark.parametrize("guest", [False, True], ids=["signed in", "a guest"])
+@pytest.mark.parametrize("language", ["en", "am"])
+def test_the_review_names_the_goods_its_total_is_for(
+    bazaar: Bazaar, guest: bool, language: str
+) -> None:
+    buyer, address = (ApiClient(), "") if guest else bazaar.buyer()
+    wallet = _wallet(bazaar)["offer_id"]
+    add_to_cart(buyer, bazaar.a128["id"], 2)
+    noted = buyer.put(f"/cart/items/{wallet}", json={"quantity": 1, "note": NOTE})
+    assert noted.status_code == 200, noted.text
+    ways = {"alpha": "seller_rider"}
+    where: dict[str, Any] = {"address_id": address}
+    if not guest:  # Beta's goods are collected at the shop: no way for a guest.
+        add_to_cart(buyer, bazaar.b128["id"])
+        ways["beta"] = "shop_collection"
+    else:
+        area = buyer.get("/delivery/zones").json()[0]["areas"][0]["id"]
+        where = {"guest": {
+            "recipient_name": "Hana", "phone": "0911223344", "delivery_area_id": area,
+            "landmark": "Blue gate",
+        }}  # fmt: skip
+    answer = buyer.post(
+        "/checkout/guest/quote" if guest else "/checkout/quote",
+        params={"lang": language},
+        json={
+            **where,
+            "deliveries": [{"store_slug": shop, "method": way} for shop, way in ways.items()],
+        },
+    )
+    assert answer.status_code == 200, answer.text
+    cart = buyer.get("/cart", params={"lang": language}).json()
+    named = ("offer_id", "product_name", "variant_label", "quantity", "made_to_order_days", "note")
+    expected = {
+        group["store_slug"]: [{key: line[key] for key in named} for line in group["items"]]
+        for group in cart["groups"]
+    }
+    assert {group["store_slug"]: group["items"] for group in answer.json()["groups"]} == expected
+    assert set(expected) == set(ways)
+    # What is asked for, and how many: not only that the two answers agree.
+    phone, made = expected["alpha"]
+    assert (phone["offer_id"], phone["quantity"], phone["note"]) == (bazaar.a128["id"], 2, None)
+    assert (made["offer_id"], made["made_to_order_days"], made["note"]) == (wallet, 7, NOTE)
 
 
 def test_a_shops_list_of_customers_says_how_each_order_is_handed_over(bazaar: Bazaar) -> None:

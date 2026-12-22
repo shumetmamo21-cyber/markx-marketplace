@@ -68,6 +68,14 @@ export function useActing({ reads = true }: { reads?: boolean } = {}): { busy: b
   const [coming, start] = useTransition();
   const resting = useSyncExternalStore(subscribe, () => settling, () => false);
   const back = useRef<(() => void) | null>(null);
+  // Whether this part of the page is still there when the answer comes.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const busy = sending || resting;
   useEffect(() => {
     if (!coming) return;
@@ -96,7 +104,8 @@ export function useActing({ reads = true }: { reads?: boolean } = {}): { busy: b
       }
       if (!done) return;
       settle(true);
-      settledIn(reads ? GIVE_UP_MS : PAUSE_MS);
+      // Someone who has gone on to another page waits for nothing there.
+      settledIn(reads && here.current ? GIVE_UP_MS : PAUSE_MS);
       if (reads) start(() => router.refresh());
     },
   };

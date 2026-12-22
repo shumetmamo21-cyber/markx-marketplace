@@ -190,7 +190,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       </section>
 
       <div className="flex flex-wrap items-start gap-x-6 border-t border-line pt-2">
-        {origin ? <a href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</a> : null}
+        {origin ? <PageLink href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</PageLink> : null}
         <ReportForm target={{ type: "store", slug: s.slug }} t={reportText} />
       </div>
     </div>

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { browserApi, errorCode, isConnectionProblem } from "./api/browser";
 import type { components } from "./api/schema";
-import { cartChanged, chosenAgain, totalsSoFar } from "./checkout-steps";
+import { cartChanged, chosenAgain, NOT_SERVED, notLookedFor, totalsSoFar } from "./checkout-steps";
 import type { Locale } from "./i18n";
 
 type Schemas = components["schemas"];
@@ -16,6 +16,9 @@ type Choice = Schemas["DeliveryChoiceIn"];
 export type Method = Choice["method"];
 export type Problem = { code: string; text: string };
 type Answer<Data> = Promise<{ data?: Data; error?: unknown }>;
+type Ways = Record<string, Method>;
+/** An order as it was sent, and is sent again. `facts`: all the buyer gave for it. */
+type Sent<Placed> = { facts: string; send: () => Answer<Placed> };
 /** What an order is placed with, besides where it goes and how it is paid. */
 export type Made = { deliveries: Choice[]; expected_total_santim: number; idempotency_key: string };
 /** A shop's way that was gone when its choices were read again, and the one
@@ -23,7 +26,9 @@ export type Made = { deliveries: Choice[]; expected_total_santim: number; idempo
 export type Gone = { store: string; before: Method; now: Method };
 
 /** The newest of the orders that were never answered, with its key. */
-const newest = <Attempt>(lost: ReadonlyMap<string, Attempt>) => [...lost].at(-1);
+const newest = <Order>(lost: ReadonlyMap<string, Order>) => [...lost].at(-1);
+const choices = (ways: Ways): Choice[] => Object.entries(ways).map(([store_slug, method]) => ({ store_slug, method }));
+const allOf = (given: string, ways: Ways) => JSON.stringify([given, Object.entries(ways).sort()]);
 const getCart = (lang: Locale, zone: string | undefined): Answer<Cart> => browserApi.GET("/api/v1/cart", { params: { query: { lang, zone } } });
 
 /** An order on its way through checkout, for a signed-in buyer and for a guest
@@ -31,10 +36,14 @@ const getCart = (lang: Locale, zone: string | undefined): Answer<Cart> => browse
  * order itself. The browser never sends a price: it sends what and where, the
  * server prices it, and the order is placed with the total the buyer saw,
  * which the server compares (G.5). */
-export function useOrdering<Placed>({ lang, zone, offered, none, price, order, says, done }: {
+export function useOrdering<Placed>({ lang, zone, given, session, offered, none, price, order, says, done }: {
   lang: Locale;
   /** The sub-city the order goes to, once an address is chosen. */
   zone: string | undefined;
+  /** What the buyer gives here, in one text: where it goes and how it is paid. */
+  given: string;
+  /** Asks whether the buyer is still signed in; none for a guest. */
+  session?: () => Answer<unknown>;
   /** How a shop may bring its items to this buyer. */
   offered: (group: Group) => Option[];
   /** The way of a shop that has none. */
@@ -44,18 +53,25 @@ export function useOrdering<Placed>({ lang, zone, offered, none, price, order, s
   order: (made: Made, digital: boolean) => () => Answer<Placed>;
   /** A refusal in words. */
   says: (code: string, gone?: Gone) => Problem;
-  done: (placed: Placed) => void;
+  /** `older`: it is the order as it was sent before something was changed
+   * here, and that change is not in it. */
+  done: (placed: Placed, older: boolean) => void;
 }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The zone the cart was read for: its delivery choices are that zone's.
   const [cartZone, setCartZone] = useState<string | undefined>(undefined);
-  // The cart (and so the delivery choices) could not be read.
-  const [cartFailed, setCartFailed] = useState("");
-  // Only what the buyer chose; for every other shop its first way stands.
-  const [picked, setPicked] = useState<Record<string, Method>>({});
-  // `changed`: it comes to another total than stood there a moment ago.
-  const [review, setReview] = useState<{ quote: Quote; key: string; changed: boolean } | null>(null);
+  // The cart (and so the delivery choices) could not be read for a zone.
+  const [failed, setFailed] = useState<{ code: string; zone: string | undefined } | null>(null);
+  // Only what the buyer chose or has reviewed; for every other shop its first
+  // way stands.
+  const [picked, setPicked] = useState<Ways>({});
+  // The server's price of the order, with the `ways` it was asked for: those
+  // it is placed with. `changed`: it comes to another total than stood there a
+  // moment ago.
+  const [review, setReview] = useState<{ quote: Quote; key: string; changed: boolean; ways: Ways; digital: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // One of the two buttons was used: what has taken its place says so.
+  const [tried, setTried] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   // The newest reading of the cart, and the newest change to the order: an
@@ -64,39 +80,55 @@ export function useOrdering<Placed>({ lang, zone, offered, none, price, order, s
   const changes = useRef(0);
   // The orders that were sent and never answered, by their keys: one of them
   // may have been placed, or may still be.
-  const lost = useRef(new Map<string, () => Answer<Placed>>());
+  const lost = useRef(new Map<string, Sent<Placed>>());
   // The order is there, and the page goes on to it: what was still on its way
   // from before (an empty cart, a price) says nothing any more.
   const over = useRef(false);
 
-  const waysOf = (one: Cart | null) => chosenAgain((one?.groups ?? []).map((group) => ({ store_slug: group.store_slug, delivery_options: offered(group) })), picked, none);
-  const methods = waysOf(cart);
+  const waysOf = (one: Cart | null, wanted: Ways) => chosenAgain((one?.groups ?? []).map((group) => ({ store_slug: group.store_slug, delivery_options: offered(group) })), wanted, none);
+  const methods = waysOf(cart, picked);
   const digital = cart?.is_digital ?? false;
-  const deliveries = Object.entries(methods).map(([store_slug, method]) => ({ store_slug, method }));
+  // All that stands here now, to tell it from what an order was sent with.
+  const facts = allOf(given, review?.ways ?? methods);
+  const latest = useRef(facts);
+  useEffect(() => {
+    latest.current = facts;
+  });
 
-  // `quiet`: what is on the page stays when it cannot be read.
-  async function take({ data, error }: Awaited<Answer<Cart>>, readFor: string | undefined, quiet: boolean): Promise<Cart | null> {
+  // The cart that was read, or null when there is none to go on with: what
+  // there is to say about that is said. `reviewing`: right above the button,
+  // and what is on the page stays.
+  async function take({ data, error }: Awaited<Answer<Cart>>, readFor: string | undefined, reviewing: boolean): Promise<Cart | null> {
     if (over.current) return null;
-    if (!data) {
-      if (!quiet) setCartFailed(errorCode(error));
+    let code = data ? "" : errorCode(error);
+    if (data?.line_count === 0) {
+      // Emptied by an order whose answer was lost.
+      const unanswered = newest(lost.current);
+      if (unanswered) {
+        await send(...unanswered);
+        return null;
+      }
+      // Or a visitor's: the buyer is not signed in any more.
+      const answer = await session?.();
+      if (answer?.error) code = errorCode(answer.error);
+    }
+    if (!data || code) {
+      // The zone was switched off since the page was opened.
+      if (code === "zone_not_found") code = NOT_SERVED;
+      if (reviewing) setProblem(says(code));
+      else setFailed({ code, zone: readFor });
       return null;
     }
-    // Emptied by an order whose answer was lost.
-    const unanswered = newest(lost.current);
-    if (data.line_count === 0 && unanswered) {
-      await send(...unanswered);
-      return null;
-    }
-    setCartFailed("");
+    setFailed(null);
     setCart(data);
     setCartZone(readFor);
     return data;
   }
-  async function read(quiet = false): Promise<Cart | null> {
+  async function read(): Promise<Cart | null> {
     const mine = ++reading.current;
     const answer = await getCart(lang, zone);
     // Else another address was chosen meanwhile.
-    return mine === reading.current ? take(answer, zone, quiet) : null;
+    return mine === reading.current ? take(answer, zone, false) : null;
   }
 
   // Read without an address too: a digital cart (D-115) needs none, and an
@@ -112,8 +144,9 @@ export function useOrdering<Placed>({ lang, zone, offered, none, price, order, s
   // not what stands here any more, it is read again, and the order reviewed
   // again. Else the review stays, with its idempotency key: trying again after
   // a dropped connection can never place the order twice (G.5, D-100).
-  // `asked`: the newest change when the API was asked.
-  async function refused(code: string, asked: number): Promise<void> {
+  // `asked`: the newest change when the API was asked, and the `ways` it was
+  // asked for.
+  async function refused(code: string, asked: number, ways: Ways): Promise<void> {
     if (over.current) return;
     const unanswered = newest(lost.current);
     if (code === "cart_empty" && unanswered) return send(...unanswered);
@@ -124,48 +157,66 @@ export function useOrdering<Placed>({ lang, zone, offered, none, price, order, s
     // here was read for that, and the next review reads it again.
     if (asked !== changes.current) return;
     const now = await read();
-    const after = waysOf(now);
-    const gone = now?.groups.find(({ store_slug: slug }) => methods[slug] && methods[slug] !== after[slug]);
-    if (gone && offered(gone).length) setProblem(says(code, { store: gone.store_name, before: methods[gone.store_slug]!, now: after[gone.store_slug]! }));
+    const after = waysOf(now, ways);
+    const gone = now?.groups.find(({ store_slug: slug }) => ways[slug] && ways[slug] !== after[slug]);
+    if (gone && offered(gone).length) setProblem(says(code, { store: gone.store_name, before: ways[gone.store_slug]!, now: after[gone.store_slug]! }));
   }
 
   // Sends an order, for the first time or again. One whose answer was lost is
   // kept: with the same key the API gives the order it became, if it did. One
-  // that is refused was never placed.
-  async function send(key: string, attempt: () => Answer<Placed>): Promise<void> {
+  // that is refused was never placed, unless the API did not even look for it.
+  async function send(key: string, sent: Sent<Placed>, ways = methods): Promise<void> {
     const asked = changes.current;
     setBusy(true);
+    setTried(true);
     setProblem(null);
-    const { data, error } = await attempt();
+    const { data, error } = await sent.send();
     if (over.current) return;
     if (data) {
       over.current = true;
       setPlaced(true);
-      return done(data);
+      return done(data, sent.facts !== latest.current);
     }
     const code = errorCode(error);
-    if (isConnectionProblem(code)) lost.current.set(key, attempt);
-    else lost.current.delete(key);
-    await refused(code, asked);
+    if (isConnectionProblem(code)) {
+      lost.current.set(key, sent);
+      // Another way to pay was chosen while it was on its way.
+      if (sent.facts !== latest.current) setReview(null);
+    } else if (!notLookedFor(code)) lost.current.delete(key);
+    await refused(code, asked, ways);
     setBusy(false);
   }
 
   async function look(): Promise<void> {
     setBusy(true);
+    setTried(true);
     setProblem(null);
+    // What stands there is what is reviewed, also if a shop offers another
+    // way before it by now.
+    setPicked((before) => ({ ...before, ...methods }));
     const asked = changes.current;
     const before = cart && totalsSoFar(cart.groups, methods).total;
+    reading.current += 1;
     // The cart again too: what a shop has changed since it was read is said
     // now, in the button's place, not after "Place order".
-    const [now, { data, error }] = await Promise.all([read(true), price(deliveries, digital)]);
+    const [answer, { data, error }] = await Promise.all([getCart(lang, zone), price(choices(methods), digital)]);
     if (asked === changes.current && !over.current) {
-      if (!data) await refused(errorCode(error), asked);
-      else if (now?.can_check_out !== false) setReview({ quote: data, key: crypto.randomUUID().replaceAll("-", ""), changed: data.grand_total_santim !== before });
+      const code = data ? "" : errorCode(error);
+      // Not signed in any more: the cart that came is a visitor's.
+      if (code === "not_authenticated") setProblem(says(code));
+      else {
+        const now = await take(answer, zone, true);
+        if (now && !data) await refused(code, asked, methods);
+        else if (now?.can_check_out && data) setReview({ quote: data, key: crypto.randomUUID().replaceAll("-", ""), changed: data.grand_total_santim !== before, ways: methods, digital });
+      }
     }
     setBusy(false);
   }
   async function place(): Promise<void> {
-    if (review) await send(review.key, order({ deliveries, expected_total_santim: review.quote.grand_total_santim, idempotency_key: review.key }, digital));
+    if (!review) return;
+    const { key, quote, ways, digital: nothingCarried } = review;
+    const made = { deliveries: choices(ways), expected_total_santim: quote.grand_total_santim, idempotency_key: key };
+    await send(key, { facts, send: order(made, nothingCarried) }, ways);
   }
   /** Something of the order was changed: it is reviewed again. */
   function change() {
@@ -175,12 +226,16 @@ export function useOrdering<Placed>({ lang, zone, offered, none, price, order, s
   }
 
   return {
-    cart, cartZone, cartFailed, digital, methods, review, problem,
+    cart, cartZone, digital, methods, review, problem, tried,
+    cartFailed: failed && failed.zone === zone ? failed.code : "",
     busy: busy || placed,
     readCart: () => void read(),
     look: () => void look(),
     place: () => void place(),
     change,
+    /** Another way to pay: the sums stay, and the review with them. Not once
+     * an order was sent and never answered: it may be placed as it was. */
+    repay: () => (lost.current.size ? change() : setProblem(null)),
     choose: (store: string, method: Method) => {
       setPicked((ways) => ({ ...ways, [store]: method }));
       change();

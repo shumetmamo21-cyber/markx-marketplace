@@ -98,6 +98,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
     <div className="mx-auto max-w-3xl space-y-4">
       {/* Checkout leads here; said until a shop has done something. */}
       {order.seller_orders.every((part) => part.status === "placed") ? <JustDone what={`placed-${order.id}`} words={fill(t.guest.placed, { code: order.code })} /> : null}
+      {/* The same, where something was changed after it was sent. */}
+      <JustDone what={`older-${order.id}`} words={`${fill(t.guest.placed, { code: order.code })} ${t.guest.asFirstSent}`} className="font-semibold text-clay" />
       <NeedsScript words={t.cart.needsScript} />
       <header>
         <PageLink href={`/${lang}/orders`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{o.title}</PageLink>

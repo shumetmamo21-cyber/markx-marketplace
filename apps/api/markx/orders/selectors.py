@@ -175,7 +175,10 @@ def cart_view(
 
 def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) -> dict[str, Any]:
     """The review step, with the notice the buyer reads before placing the
-    order (C-27, D-110): the same figures the order is placed with."""
+    order (C-27, D-110): the same goods and figures the order is placed with."""
+    products = [line.product for line in quote.lines]
+    names = _names(db, {product.id for product in products}, language)
+    labels = catalog_selectors.variant_labels(db, products, language)
     return {
         "items_total_santim": quote.items_total.amount,
         "delivery_total_santim": quote.delivery_total.amount,
@@ -195,6 +198,17 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
                 "delivery_method": group.delivery.method.value,
                 "delivery_fee_santim": group.delivery.fee.amount,
                 "promised_hours": group.delivery.promised_hours,
+                "items": [
+                    {
+                        "offer_id": line.offer.id,
+                        "product_name": names.get(line.product.id, ""),
+                        "variant_label": labels.get(line.variant.id, ""),
+                        "quantity": line.item.quantity,
+                        "made_to_order_days": line.offer.made_to_order_days,
+                        "note": line.item.note,
+                    }
+                    for line in group.lines
+                ],
                 "items_total_santim": group.items_total.amount,
                 "total_santim": group.total.amount,
             }

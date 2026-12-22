@@ -77,6 +77,11 @@ export function CheckoutLoading({ words }: { words: string }) {
   );
 }
 
+/** What is asked of the shop where an item is made to order (D-114). */
+function MadeNote({ item, t }: { item: { made_to_order_days?: number | null; note?: string | null }; t: CheckoutText }) {
+  return <MadeToOrderLine days={item.made_to_order_days} note={item.note} words={{ madeToOrder: t.cart.madeToOrder, note: `${t.cart.note}: {note}` }} />;
+}
+
 /** What is being bought from one store, each with its photo (D-113), at the
  * delivery step of checkout, signed in or as a guest: with what is asked of
  * the shop where it is made to order (D-114), and what the cart has to answer
@@ -91,7 +96,7 @@ export function CheckoutItems({ items, lite = false, lang, t }: { items: Group["
             <span className="font-semibold">{item.product_name}</span>
             {item.variant_label ? <span className="text-slate"> · {item.variant_label}</span> : null}
             <span className="text-slate"> × {item.quantity}</span>
-            <MadeToOrderLine days={item.made_to_order_days} note={item.note} words={{ madeToOrder: t.cart.madeToOrder, note: `${t.cart.note}: {note}` }} />
+            <MadeNote item={item} t={t} />
             {itemNeeds(t, item, lang).map((words) => <span key={words} className="block font-semibold text-clay">{words}</span>)}
           </span>
         </li>
@@ -181,21 +186,44 @@ export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { prob
     <div ref={box} tabIndex={-1} className="space-y-2" data-checkout-problem="">
       <ProblemNotice code={problem.code} text={problem.text} retry={retry} busy={busy} />
       {way === "cart" ? <PageLink href={`/${lang}/cart`} className={BUTTON_QUIET}>{t.checkout.toCart}</PageLink> : null}
-      {way === "sign_in" ? <PageLink href={`/${lang}/sign-in?next=/${lang}/checkout`} className={BUTTON_QUIET}>{t.checkout.signIn}</PageLink> : null}
+      {way === "sign_in" ? <SignInAgain lang={lang} t={t} /> : null}
     </div>
   );
+}
+
+/** The way back in, for a buyer who is not signed in any more. */
+export function SignInAgain({ lang, t }: { lang: Locale; t: CheckoutText }) {
+  return <PageLink href={`/${lang}/sign-in?next=/${lang}/checkout`} className={BUTTON_QUIET}>{t.checkout.signIn}</PageLink>;
+}
+
+/** Takes the place of the keyboard and of a screen reader when the button they
+ * were on has gone (`tried`: it was used) and nothing else has taken it. */
+function useTaking<Part extends HTMLElement>(tried: boolean) {
+  const part = useRef<Part>(null);
+  useEffect(() => {
+    if (tried && (!document.activeElement || document.activeElement === document.body)) part.current?.focus({ preventScroll: true });
+  }, [tried]);
+  return part;
+}
+
+/** What the page says while nothing is in the cart: read out when that is what
+ * came of a button. */
+export function Emptied({ tried, children }: { tried: boolean; children: ReactNode }) {
+  const part = useTaking<HTMLDivElement>(tried);
+  return <div ref={part} tabIndex={-1} role={tried ? "status" : undefined}>{children}</div>;
 }
 
 /** Something in the cart only the cart puts right (a new price to accept, an
  * item that is gone): what it is and the way there, in the place of the
  * review, before anything is filled in for nothing. `said`: a refusal stands
  * above it. */
-export function CartFirst({ cart, said, lang, t }: { cart: Cart; said: boolean; lang: Locale; t: CheckoutText }) {
+export function CartFirst({ cart, said, tried = false, lang, t }: { cart: Cart; said: boolean; tried?: boolean; lang: Locale; t: CheckoutText }) {
+  const part = useTaking<HTMLParagraphElement>(tried);
   const [first] = cart.groups.flatMap((group) => group.items).flatMap((item) => itemNeeds(t, item, lang).map((words) => `${item.product_name}: ${words}`));
   const words = first ?? (said ? null : t.cart.answerFirst);
   return (
     <>
-      {words ? <p role="alert" className="min-w-0 flex-1 basis-40 text-sm font-semibold wrap-anywhere text-clay">{words}</p> : null}
+      {words ? <p ref={part} tabIndex={-1} role="alert" className="min-w-0 flex-1 basis-40 text-sm font-semibold wrap-anywhere text-clay">{words}</p> : null}
       <PageLink href={`/${lang}/cart`} className={`${BUTTON} basis-40 lg:w-full`}>{t.checkout.toCart}</PageLink>
     </>
   );
@@ -224,14 +252,13 @@ export function GoOn({ busy, onClick, className, children }: { busy: boolean; on
 }
 
 /** The last step, in the place of the total so far: where the order goes and
- * how it is paid, what comes from each shop, how, and what the server says it
- * comes to; then (`children`) what to read before ordering, and the button
- * with the sum on it. */
-export function ReviewStep({ id, title, review: { quote, changed }, groups, to, payment, next, busy, place, lang, t, children }: {
+ * how it is paid, what comes from each shop, how, and what it comes to, all of
+ * it as the server priced it; then (`children`) what to read before ordering,
+ * and the button with the sum on it. */
+export function ReviewStep({ id, title, review: { quote, changed }, to, payment, next, busy, place, lang, t, children }: {
   id: string;
   title: string;
   review: { quote: Quote; changed: boolean };
-  groups: readonly Group[];
   to: string | null;
   payment: string;
   next: string;
@@ -242,7 +269,6 @@ export function ReviewStep({ id, title, review: { quote, changed }, groups, to, 
   children?: ReactNode;
 }) {
   const c = t.checkout;
-  const items = new Map(groups.map((group) => [group.store_slug, group.items]));
   return (
     <Note tone="ask" as="section" className="space-y-3" aria-labelledby={id}>
       <NextHeading id={id}>{title}</NextHeading>
@@ -255,8 +281,11 @@ export function ReviewStep({ id, title, review: { quote, changed }, groups, to, 
         <div key={group.store_slug} className="space-y-1 border-t border-line pt-3">
           <p className="font-semibold">{group.store_name}</p>
           <ul className="text-sm">
-            {items.get(group.store_slug)?.map((item) => (
-              <li key={item.offer_id} className="wrap-anywhere">{item.quantity} × {item.product_name}{item.variant_label ? ` · ${item.variant_label}` : ""}</li>
+            {group.items.map((item) => (
+              <li key={item.offer_id} className="wrap-anywhere">
+                {item.quantity} × {item.product_name}{item.variant_label ? ` · ${item.variant_label}` : ""}
+                <MadeNote item={item} t={t} />
+              </li>
             ))}
           </ul>
           <AmountLine label={t.cart.itemsTotal} amount={formatPrice(group.items_total_santim, lang)} />

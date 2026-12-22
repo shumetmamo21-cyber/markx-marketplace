@@ -60,7 +60,7 @@ function OrdersTile({ href, icon, label, count }: { href: string; icon: string; 
 /** A part's own heading: the page's title where the part stands alone, one
  * of several under the menu. */
 function PartTitle({ id, menu, children }: { id: string; menu: boolean; children: ReactNode }) {
-  return menu ? <h2 id={id} className={HEADING}>{children}</h2> : <h1 id={id} className="text-2xl font-extrabold">{children}</h1>;
+  return menu ? <h2 id={id} className={HEADING}>{children}</h2> : <h1 id={id} className="text-2xl font-extrabold wrap-anywhere">{children}</h1>;
 }
 
 // The buyer's account (blueprint I.5), organized like those of the big shops

@@ -414,7 +414,8 @@
       "guest_network_cooldown": "Several guest orders from your connection were cancelled recently, so guest orders from it are paused for a while. Try again later, or sign in with Telegram.",
       "order_cannot_be_cancelled": "The shop has already answered, so this part can no longer be cancelled. Refresh the page to see where it is.",
       "tracking_link_invalid": "This link is not valid any more."
-    }
+    },
+    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again."
   },
   "orders": {
     "title": "Your orders",

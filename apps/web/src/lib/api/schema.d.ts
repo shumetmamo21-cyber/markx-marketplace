@@ -7464,6 +7464,8 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            /** Items */
+            items: components["schemas"]["QuoteItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
             /** Promised Hours */
@@ -7487,6 +7489,28 @@ export interface components {
             address_id?: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryChoiceIn"][];
+        };
+        /**
+         * QuoteItemOut
+         * @description One line of the order as it was priced (D-124): the review lists these,
+         *     so that it never names other goods than the ones its total is for.
+         */
+        QuoteItemOut: {
+            /** Made To Order Days */
+            made_to_order_days: number | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Variant Label */
+            variant_label: string;
         };
         /** QuoteOut */
         QuoteOut: {

@@ -14,6 +14,7 @@ import { AREA, BUTTON, BUTTON_DANGER, CARD, FIELD, FILE, HEADING, LINK } from "@
 import { AskFirst } from "../AskFirst";
 import { DigitalSteps } from "../DigitalSteps";
 import { DoneLine } from "../DoneLine";
+import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
@@ -259,7 +260,7 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
         <section aria-labelledby="listing-offer" className={`${CARD} space-y-2 p-4`}>
           <h2 id="listing-offer" className={HEADING}>{l.priceAndStock}</h2>
           <p className="text-sm text-slate">{digital ? d.noStock : l.priceAndStockLead}</p>
-          <a href={`/${lang}/seller/${sellerId}/offers`} className={LINK}>{l.openOffers}</a>
+          <PageLink href={`/${lang}/seller/${sellerId}/offers`} className={LINK}>{l.openOffers}</PageLink>
         </section>
       ) : null}
 

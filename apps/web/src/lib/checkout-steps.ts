@@ -21,14 +21,18 @@ export function checkoutSteps({ ready, reviewed }: { ready: boolean; reviewed: b
   ];
 }
 
+/** The refusal of an area MarkX does not deliver to. */
+export const NOT_SERVED = "address_not_served";
+
 /** What stands where the delivery and the payment are chosen: the `choices`,
  * once checkout is `ready` for them; else why they are not there. The cart
- * could not be read (`failed`); MarkX has switched off the sub-city of the
- * chosen address, so that nothing is on its way (`closed`); the cart is still
- * being read for that address (`reading`); or an `address` is chosen first. */
-export function checkoutStage({ ready, failed, cartRead, digital, addressId, zone }: { ready: boolean; failed: boolean; cartRead: boolean; digital: boolean; addressId: string; zone: string | undefined }): "choices" | "failed" | "closed" | "reading" | "address" {
+ * could not be read (`failed`: the code of why); MarkX has switched off the
+ * sub-city of the chosen address, so that nothing is on its way (`closed`);
+ * the cart is still being read for that address (`reading`); or an `address`
+ * is chosen first. */
+export function checkoutStage({ ready, failed, cartRead, digital, addressId, zone }: { ready: boolean; failed: string; cartRead: boolean; digital: boolean; addressId: string; zone: string | undefined }): "choices" | "failed" | "closed" | "reading" | "address" {
   if (ready) return "choices";
-  if (failed) return "failed";
+  if (failed) return failed === NOT_SERVED ? "closed" : "failed";
   if (cartRead && !digital && addressId !== "" && zone === undefined) return "closed";
   return !cartRead || addressId !== "" ? "reading" : "address";
 }
@@ -36,12 +40,18 @@ export function checkoutStage({ ready, failed, cartRead, digital, addressId, zon
 /** Refusals that say the cart, or what its shops offer, is not what the page
  * shows any more: changed in another tab, by a shop, or the last one sold. It
  * is read again, and the order reviewed again. */
-const CHANGED = ["buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "out_of_stock", "price_changed", "total_changed"];
+const CHANGED = ["address_required", "buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "digital_payment_method", "out_of_stock", "price_changed", "total_changed"];
 /** Those that only the cart puts right. */
 const IN_THE_CART = ["buyer_note_required", "cart_item_unavailable", "cart_mixes_digital", "new_buyer_order_too_large", "order_too_large", "out_of_stock", "own_store", "price_changed"];
 
 export function cartChanged(code: string): boolean {
   return CHANGED.includes(code);
+}
+
+/** Refusals given before the API looks whether the same order was placed
+ * already: one that was sent before may be there all the same. */
+export function notLookedFor(code: string): boolean {
+  return code === "not_authenticated" || code === "rate_limited";
 }
 
 /** What the API refused, in words (`other`: its own). `gone`: a shop's way

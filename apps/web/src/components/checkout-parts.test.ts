@@ -10,7 +10,7 @@ import type { Messages } from "@/lib/i18n";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/en/checkout", useSearchParams: () => new URLSearchParams() }));
 
-import { CheckoutItems } from "./CheckoutParts";
+import { CartFirst, CheckoutItems, Emptied } from "./CheckoutParts";
 import { GuestCheckout } from "./GuestCheckout";
 import { NewAddress } from "./NewAddress";
 
@@ -50,6 +50,20 @@ describe("the parts of checkout", () => {
       expect(source(name), name).toContain("onChoose={(method) => choose(group.store_slug, method as Method)}");
       expect(source(name), name).toMatch(/ choose[,} ][^=]*\} = useOrdering</);
     }
+  });
+
+  it("keep the review when another way to pay is chosen, unless an order was sent and never answered", () => {
+    const source = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
+    expect(/\n    repay: \(\) => (.*),\n/.exec(source("../lib/ordering.ts"))?.[1]).toBe("(lost.current.size ? change() : setProblem(null))");
+    for (const name of ["Checkout.tsx", "GuestCheckout.tsx"]) expect(source(name), name).toMatch(/onChoose=\{\(method\) => \{\s+setPayment\(method\);\s+repay\(\);\s+\}\}/);
+  });
+
+  it("say that nothing is left to order as what came of a button, and only then", () => {
+    const shown = (tried: boolean) => renderToStaticMarkup(createElement(Emptied, { tried } as Parameters<typeof Emptied>[0], "Your cart is empty."));
+    expect(shown(true)).toBe('<div tabindex="-1" role="status">Your cart is empty.</div>');
+    expect(shown(false)).toBe('<div tabindex="-1">Your cart is empty.</div>');
+    // Someone who goes by keyboard can be taken to it, as to what the cart has to answer.
+    expect(renderToStaticMarkup(createElement(CartFirst, { cart: { groups: [] } as never, said: false, tried: true, lang: "en", t }))).toMatch(/^<p tabindex="-1" role="alert"/);
   });
 
   it("name what is bought, in which version, and how many", () => {

@@ -17,7 +17,7 @@ import { type Method, useOrdering } from "@/lib/ordering";
 import { CHOICE, LINK } from "@/lib/ui";
 import { zoneOf } from "@/lib/zones";
 
-import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, GoOn, isMade, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
+import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextNeeded, PaymentChoices, ReviewStep, SignInAgain, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { NewAddress } from "./NewAddress";
@@ -53,9 +53,11 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
   const address = addresses.find((a) => a.id === addressId);
   const zone = zoneOf(zones, address?.delivery_area_id);
   const paidBy = (digital: boolean) => (!digital || DIGITAL_PAYMENTS.includes(payment) ? payment : (DIGITAL_PAYMENTS[0] ?? "telebirr"));
-  const { cart, cartZone, cartFailed, digital, methods, review, problem, busy, readCart, look, place, change, choose } = useOrdering<Schemas["OrderOut"]>({
+  const { cart, cartZone, cartFailed, digital, methods, review, problem, tried, busy, readCart, look, place, change, choose, repay } = useOrdering<Schemas["OrderOut"]>({
     lang,
     zone,
+    given: `${addressId} ${payment}`,
+    session: () => browserApi.GET("/api/v1/me"),
     offered: (group) => group.delivery_options ?? [],
     none: "shop_collection",
     price: (deliveries, nothingCarried) => browserApi.POST("/api/v1/checkout/quote", { params: { query: { lang } }, body: { address_id: nothingCarried ? null : addressId, deliveries } }),
@@ -64,9 +66,9 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
       return () => browserApi.POST("/api/v1/checkout", { params: { query: { lang } }, body });
     },
     says: (code, gone) => ({ code, text: refusalWords(t, code, gone, apiErrorText(t, code)) }),
-    done: (order) => {
+    done: (order, older) => {
       void recountCart();
-      tellNextPage(`placed-${order.id}`);
+      tellNextPage(`${older ? "older" : "placed"}-${order.id}`);
       router.push(`/${lang}/orders/${order.id}`);
     },
   });
@@ -86,13 +88,14 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
   };
 
   const ready = checkoutReady({ cart, addressId, zone, readForZone: cartZone });
-  const stage = checkoutStage({ ready, failed: cartFailed !== "", cartRead: cart !== null, digital, addressId, zone });
+  const stage = checkoutStage({ ready, failed: cartFailed, cartRead: cart !== null, digital, addressId, zone });
+  const signedOut = cartFailed === "not_authenticated";
   const area = (a: Address) => (lang === "am" ? a.area_name_am : a.area_name_en);
   const comes = Object.values(methods).some((method) => method !== "shop_collection");
   const paidIn = (method: Payment) => paymentLabels(t, method, Object.values(methods));
 
   // Nothing to order: said at once, before an address is typed for nothing.
-  if (cart?.line_count === 0) return empty;
+  if (cart?.line_count === 0) return <Emptied tried={tried}>{empty}</Emptied>;
 
   // It holds something only the cart puts right.
   const stuck = cart !== null && !cart.can_check_out;
@@ -104,7 +107,6 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
       id="step4"
       title={c.step4}
       review={review}
-      groups={cart.groups}
       to={address && !digital && comes ? `${address.recipient_name} · ${area(address)} · ${address.landmark}` : null}
       payment={paidIn(paidBy(digital))}
       next={digital ? d.next : c.next}
@@ -118,7 +120,7 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
   ) : (
     <SoFar groups={cart.groups} chosen={ready ? methods : {}} digital={digital} lang={lang} t={t} notice={ready || stuck ? notice : null}>
       {stuck ? (
-        <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} lang={lang} t={t} />
+        <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} tried={tried} lang={lang} t={t} />
       ) : ready ? (
         <GoOn busy={busy} onClick={reviewIt} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
       ) : addressId ? null : (
@@ -203,13 +205,22 @@ export function Checkout({ lang, t, addresses: initial, zones, empty, lite = fal
             ))}
           </CheckoutStep>
           <CheckoutStep id="step3" title={c.step3}>
-            <PaymentChoices methods={digital ? DIGITAL_PAYMENTS : PAYMENTS} names={paidIn} chosen={paidBy(digital)} onChoose={setPayment} />
+            <PaymentChoices
+              methods={digital ? DIGITAL_PAYMENTS : PAYMENTS}
+              names={paidIn}
+              chosen={paidBy(digital)}
+              onChoose={(method) => {
+                setPayment(method);
+                repay();
+              }}
+            />
             <p className="text-sm text-slate">{digital ? d.payNote : c.payNote}</p>
           </CheckoutStep>
         </>
       ) : stage === "failed" ? (
         <div className="space-y-2">
-          <ProblemNotice code={cartFailed} text={t.cart.failed} retry={readCart} always />
+          <ProblemNotice code={cartFailed} text={signedOut ? apiErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!signedOut} />
+          {signedOut ? <SignInAgain lang={lang} t={t} /> : null}
         </div>
       ) : stage === "closed" ? (
         <p role="alert" className="font-semibold text-clay">{c.areaClosed}</p>

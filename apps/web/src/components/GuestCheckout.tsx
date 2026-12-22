@@ -5,7 +5,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
-import { cartChanged, refusalWords } from "@/lib/checkout-steps";
+import { cartChanged, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
 import { checkoutReady } from "@/lib/digital";
 import { formatPrice } from "@/lib/format";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
@@ -16,7 +16,7 @@ import { type Method, useOrdering } from "@/lib/ordering";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
-import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
+import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
@@ -59,27 +59,32 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const token = useRef<string | null>(null);
   const phone = useRef<HTMLInputElement>(null);
   const [botReset, setBotReset] = useState(0);
-  const [placed, setPlaced] = useState<{ code: string; href: string } | null>(null);
+  // `sent`: what it was placed with, where that is not what was typed last.
+  const [placed, setPlaced] = useState<{ code: string; href: string; sent: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const place = zones.flatMap((z) => z.areas.map((a) => ({ zone: z.code, id: a.id, name: lang === "am" ? a.name_am : a.name_en }))).find((a) => a.id === form.area);
   const ways = (group: { delivery_options: Schemas["CartOut"]["groups"][number]["delivery_options"] }) => guestDeliveryOptions(group.delivery_options, terms.shop_collection);
-  const { cart, cartZone, cartFailed, methods, review, problem, busy, readCart, look, place: send, change, choose, setProblem } = useOrdering<Schemas["GuestOrderOut"]>({
+  const { cart, cartZone, cartFailed, methods, review, problem, tried, busy, readCart, look, place: send, change, choose, repay, setProblem } = useOrdering<Schemas["GuestOrderOut"] & { sent: string }>({
     lang,
     zone: place?.zone,
+    given: JSON.stringify([guestDetails(form), payment]),
     offered: ways,
     none: "seller_rider",
     price: (deliveries) => browserApi.POST("/api/v1/checkout/guest/quote", { params: { query: { lang } }, body: { guest: guestDetails(form), deliveries } }),
     order: (made) => {
-      const body = { ...made, guest: guestDetails(form), payment_method: payment };
+      const guest = guestDetails(form);
+      const body = { ...made, guest, payment_method: payment };
+      const paid = paymentLabels(t, payment, made.deliveries.map(({ method }) => method));
+      const sent = [guest.recipient_name, guest.phone, place?.name, guest.landmark, guest.driver_notes, paid].filter(Boolean).join(" · ");
       return async () => {
-        const answer = await browserApi.POST("/api/v1/checkout/guest", { params: { query: { lang } }, body: { ...body, ...(token.current ? { bot_token: token.current } : {}) } });
+        const { data, error } = await browserApi.POST("/api/v1/checkout/guest", { params: { query: { lang } }, body: { ...body, ...(token.current ? { bot_token: token.current } : {}) } });
         // A token is good once: ask for a fresh one whatever the answer.
         if (siteKey) {
           token.current = null;
           setBotReset((n) => n + 1);
         }
-        return answer;
+        return { data: data && { ...data, sent }, error };
       };
     },
     says: (answer, gone) => {
@@ -88,9 +93,9 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
       if (code === "phone_invalid") phone.current?.focus();
       return { code, text: refusalWords(t, code, gone, guestErrorText(t, code)) };
     },
-    done: (order) => {
+    done: (order, older) => {
       void recountCart();
-      setPlaced({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "" });
+      setPlaced({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "", sent: older ? order.sent : null });
     },
   });
 
@@ -105,13 +110,22 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
     const link = placed.href && typeof window !== "undefined" ? new URL(placed.href, window.location.origin).toString() : placed.href;
     return (
       <Note tone="ask" as="section" className="mx-auto max-w-2xl space-y-4" aria-labelledby="guest-placed">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-highland text-white">
             <Icon d={CHECK} className="h-7 w-7" />
           </span>
           {/* The link below is shown this once: the reader is taken here. */}
-          <NextHeading id="guest-placed" as="h1">{fill(g.placed, { code: placed.code })}</NextHeading>
+          <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
+            <NextHeading id="guest-placed" as="h1">{fill(g.placed, { code: placed.code })}</NextHeading>
+          </div>
         </div>
+        {placed.sent ? (
+          // Its answer was lost, and something was changed before it came back.
+          <Note tone="problem" role="alert" className="space-y-1" data-as-first-sent="">
+            <p className="font-semibold text-clay">{g.asFirstSent}</p>
+            <p className="text-sm wrap-anywhere">{placed.sent}</p>
+          </Note>
+        ) : null}
         <p role="status" className="font-semibold text-highland">{g.saveLink}</p>
         <Note className="break-all text-sm" data-guest-link="">{link}</Note>
         <div className="flex flex-wrap gap-3">
@@ -136,7 +150,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
     return (
       <>
         {intro}
-        {empty}
+        <Emptied tried={tried}>{empty}</Emptied>
       </>
     );
   }
@@ -159,6 +173,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   // Done once every answer it needs is there; the API judges them (G.5).
   const addressed = ready && looksLikeMobile(form.phone) && [form.recipient, form.landmark].every((answer) => answer.trim() !== "");
 
+  // MarkX has switched off the area's sub-city since the page was opened.
+  const closed = cartFailed === NOT_SERVED;
   const comes = Object.values(methods).some((method) => method !== "shop_collection");
   const paidIn = (method: Payment) => paymentLabels(t, method, Object.values(methods));
 
@@ -172,7 +188,6 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
       id="guest-step4"
       title={g.step4}
       review={review}
-      groups={cart.groups}
       to={comes ? [form.recipient.trim(), place?.name, form.landmark.trim()].filter(Boolean).join(" · ") : null}
       payment={paidIn(payment)}
       next={c.next}
@@ -188,6 +203,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
           action={GUEST_CHECKOUT_ACTION}
           onToken={(value) => {
             token.current = value;
+            // What was asked for is there.
+            if (value) setProblem((now) => (now?.code === "bot_check" ? null : now));
           }}
         />
       ) : null}
@@ -196,7 +213,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   ) : (
     <SoFar groups={cart.groups} chosen={ready ? methods : {}} digital={false} lang={lang} t={t} notice={ready || stuck ? notice : null}>
       {stuck ? (
-        <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} lang={lang} t={t} />
+        <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} tried={tried} lang={lang} t={t} />
       ) : ready ? (
         <GoOn busy={busy} onClick={look} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
       ) : area ? null : (
@@ -260,14 +277,22 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
               })}
             </CheckoutStep>
             <CheckoutStep id="guest-step3" title={g.step3}>
-              <PaymentChoices methods={PAYMENTS} names={paidIn} chosen={payment} onChoose={setPayment} />
+              <PaymentChoices
+                methods={PAYMENTS}
+                names={paidIn}
+                chosen={payment}
+                onChoose={(method) => {
+                  setPayment(method);
+                  repay();
+                }}
+              />
               <p className="text-sm text-slate">{c.payNote}</p>
               <p className="text-sm text-slate">{fill(g.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
             </CheckoutStep>
           </>
         ) : cartFailed ? (
           <div className="space-y-2">
-            <ProblemNotice code={cartFailed} text={t.cart.failed} retry={readCart} always />
+            <ProblemNotice code={cartFailed} text={closed ? guestErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!closed} />
           </div>
         ) : area ? (
           <CheckoutLoading words={t.cart.loading} />
