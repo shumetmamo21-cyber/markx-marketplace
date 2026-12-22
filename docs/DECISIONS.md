@@ -10035,6 +10035,235 @@ most four before one scrolls, one on a product's page).
   are untested. A browser too old for the panel shows the filters in the page.
 - A native speaker's review of the Amharic is UNKNOWN.
 
+## D-125 The API tests run in four parts at the same time, with a guard that no test is lost; the picomatch exception is removed
+
+**Engineering decision at the founder's request, 22 December 2026.** Branch
+`claude/optimistic-ritchie-qnrbbm`, from `main` at `3b15b0c` (the merge of
+pull request #31, D-123) with the complete history; pull request #33.
+**Follows** D-097 (one run per change; "CI result") and D-084 (the npm
+audit's list of exceptions). D-124 is the number of the session that builds
+part 4 of the redesign at the same time. **The CI workflow, one helper for
+it, one new test file and documents only: nothing under `apps/api/markx` or
+`apps/web` changed, and no existing test, check, command, setting or image.
+No migration. Nothing deployed; no account, no paid resource, no money.**
+
+### The problem
+
+The API tests ran one after another as one step of the job "API (lint,
+types, migrations, tests)", whose time limit is 30 minutes. On 22 December
+2026:
+
+- CI run 232 (pull request #31, `efb89ba`): the job passed in 25 minutes
+  34 seconds, 23 minutes 54 seconds of them the tests (2,963 passed, 3
+  skipped).
+- CI run 233 (the same code, merged into `main` as `3b15b0c`): GitHub
+  stopped the job at 30 minutes, twice. The tests stood at 92% the first
+  time and at 87% the second; no test had failed. The machines GitHub gave
+  that run were about a quarter slower (1.25 and 1.26 times, measured at the
+  same place in the tests).
+
+So `main` showed a failed check although nothing was wrong, and part 4 adds
+more tests.
+
+### What changed
+
+1. **Four parts at the same time** (`.github/workflows/ci.yml`, the new job
+   "API tests (part 1 of 4)" to "(part 4 of 4)"). Each part is a job of its
+   own on a machine of its own, with its own PostgreSQL and MinIO. They are
+   the API job's very services and settings: the workflow gives those two
+   blocks a name and the parts use them by that name, so there is no copy
+   that could differ. Each part is prepared by the same five steps and runs
+   the same command as before, `uv run pytest -q -p no:cacheprovider`, with
+   only this after it: which part it is, and where it writes down what it
+   ran. The limit of each part is 30 minutes, as it was. A part that fails
+   does not stop the others.
+2. **Nobody keeps a list of which file runs where.**
+   `.github/scripts/api_test_parts.py` is loaded by pytest. Every part
+   collects every test, as pytest always does, and one rule deals the test
+   FILES out: the longest file first, each to the part with the least to do
+   so far. A file always runs whole, in one part, in the order it always
+   ran. How long a file takes is read from
+   `.github/scripts/api-test-timings.json`, measured on GitHub. A file that
+   is not in it, a new one, counts as an average test for each of its tests.
+   **So a new test file joins a part by itself,** and the timings only
+   decide how even the parts are, never whether a test runs.
+3. **A guard** (the new job "API tests (every test ran exactly once)"). It
+   asks pytest itself, without the helper, for the full list of tests, and
+   compares that list with what the four parts wrote down while they ran.
+   It fails when a test of the list ran in no part, when a test ran twice,
+   when a part was given another list than the full one or did not run all
+   of its share, and when a part did not run to its end or left no record.
+   It runs after a part failed or was stopped too, and names what is
+   missing. A test that failed did run: its own part reports that.
+4. **The other steps of the API job run once, exactly as before:** lint,
+   formatting, types, the migrations, the API description (both copies) and
+   both recovery drills. Only the tests step left that job; its name now
+   ends "recovery drills" instead of "tests". `main` has no rule that names
+   a check (read from GitHub on 22 December 2026), so no name was needed
+   elsewhere.
+5. **"CI result" is still the one final result.** It waits for the four
+   parts, which GitHub gives one result together, and for the guard. It
+   fails when any part failed, was stopped (the time limit too) or was
+   skipped on a code change, and when the guard did. A change to documents
+   only still skips the heavy jobs, these two among them, and passes.
+6. **The picomatch exception is removed** from
+   `.github/security/npm-audit-allowlist.json`. It would have ended by
+   itself on 31 December 2026. The audit no longer reports that weakness
+   (GHSA-fc5q-39xc-vjpf): since CI run 232 the check itself said "allowed
+   but no longer found; remove it". Without the entry the audit passes, here
+   and on GitHub (CI runs 234 to 239): nothing in what visitors get, one
+   notice of low seriousness (minimatch) in the development tools.
+   picomatch itself is the version it was, 4.0.7. **Why the notice is gone
+   is UNKNOWN:** the list of weaknesses changed, not MarkX.
+
+### Why four parts
+
+Measured on GitHub on 22 December 2026 (CI run 234): the tests need 27.4
+minutes when their times are added up, and no single file more than 78
+seconds. Dealt out by the measured times:
+
+| Parts | Each part's tests | On a machine a quarter slower |
+| --- | --- | --- |
+| 2 | 13.7 minutes | 17.3 minutes: over half of the limit |
+| 3 | 9.1 minutes | 11.5 minutes |
+| **4** | **6.9 minutes** | **8.6 minutes** |
+| 5 | 5.5 minutes | 6.9 minutes |
+
+Each part needs about 45 seconds more to start its machine and services.
+With four, a part stays under half of the limit (15 minutes) even on the
+slow machines, and the tests can grow by about two thirds before a part on
+a slow machine reaches that half. Three would leave little room for part 4.
+More than four would not make a run faster: the longest job of a run is the
+production rehearsal (11 to 14 minutes), not the tests.
+
+### Times and numbers, before and after
+
+| | Before (CI run 232) | After (CI run 235, pull request #33, `6f80642`) |
+| --- | --- | --- |
+| The tests | one job, 23 minutes 54 seconds | four parts at the same time: 7.8, 5.0, 8.1 and 7.7 minutes |
+| The longest job with tests in it | 25 minutes 34 seconds (stopped at 30 in run 233) | 8 minutes 55 seconds |
+| The API job's other steps | in the same job | 1 minute 43 seconds |
+| The guard | none | 24 seconds |
+| The whole run, start to "CI result" | 25 minutes 57 seconds | 11 minutes 46 seconds |
+| Tests | 2,966: 2,963 passed, 3 skipped | 3,009: 3,006 passed, 3 skipped |
+
+The 3,009 are the 2,966 of before, with the same result (2,963 passed and
+the same 3 skipped), and 43 new ones of this change. The three skipped need
+to be the machine's administrator, which GitHub's machines are not for the
+tests; the production rehearsal covers that. The parts differ in time
+because GitHub's machines differ: part 2 had a fast one.
+
+### Proved on a trial pull request (#32, closed without merging)
+
+- **A failing test in a part makes "CI result" fail** (CI run 236): one new
+  test file, listed nowhere, with a test that fails. It joined part 3 by
+  itself; part 3 failed; the guard passed, since all 3,010 tests ran exactly
+  once; "CI result" failed. Run again with "Re-run failed jobs", only part 3
+  ran again, in 6 minutes 27 seconds; the guard ran again, found all four
+  records and passed; "CI result" failed again.
+- **A test left out makes the guard fail** (CI run 237): a mistake
+  planted on purpose in the helper left one test,
+  `tests/unit/test_money.py::test_formats_negative_amounts`, out of every
+  part, and no part said so. All four parts passed. The guard failed: it
+  said that one test of the full list ran in no part, and named it. "CI
+  result" failed.
+- **A part that GitHub stops at its limit makes the guard and "CI result"
+  fail** (CI run 238): one new test file, listed nowhere, with a test that
+  never ends. It joined part 3 by itself. GitHub stopped part 3 at 30
+  minutes, as it had stopped the one job in CI run 233. The other three
+  parts passed, in 5.7 to 7.7 minutes. The guard failed: it said that part
+  3 did not run to its end and left no record, and that 802 tests of the
+  full list ran in no part, and named the first of them. "CI result"
+  failed. Unlike in run 233, the results of the other 2,208 tests were
+  there to read (2,206 passed, 2 skipped).
+- The first trial run (CI run 234) measured the timings. One new test
+  failed in it as expected, because the timings did not exist yet, and
+  "CI result" failed with it.
+
+### PROVISIONAL values, four (THE FOUNDER MAY CONFIRM OR CHANGE THEM)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-125-1 | **Four parts** | See "Why four parts". One line of the workflow changes it: the list under `part` |
+| P-125-2 | **The guard warns, and does not fail, when a part's tests need more than half of the limit (15 minutes)** | A slow machine should not fail a correct change; the warning says to measure the timings again or to add a part, long before the limit is near |
+| P-125-3 | **What each part wrote down is kept 30 days** on GitHub | As long as the recovery drill's report; enough to measure the timings again |
+| P-125-4 | **The guard's own time limit is 10 minutes** | It needs about half a minute |
+
+### Checked
+
+- **New:** `apps/api/tests/unit/test_d125_tests_in_parts.py`, 43 tests. They
+  check the rule that deals the files out; they give the guard a test left
+  out, a test that ran twice, a part that left no record or gave up, and a
+  part that saw another list; they run pytest itself in parts on a small
+  suite of its own and the guard on what was written down; they check that
+  the parts have the API job's services, settings, preparation, command and
+  limit; and they run the last job's own script with every result a part
+  can have. **No existing test was changed, removed or skipped.**
+- **On GitHub:** CI runs 234 to 238, above. Every other job passed in each
+  of them: the API job with both recovery drills, the web app, security,
+  containers and the production rehearsal. CI run 239, pull request #33
+  with this record in it (`6049de2`), passed whole in 12 minutes 1 second:
+  the parts' tests took 5.7, 7.1, 7.3 and 7.5 minutes, and the guard
+  counted 3,009 tests, 3,006 passed and 3 skipped. The browser journeys
+  passed on the pull request both times (runs 111 and 115).
+- **Here,** on PostgreSQL 17.12 and MinIO from CI's own images, four parts
+  at the same time, each with its own database and MinIO: 3,009 tests,
+  dealt out two different ways: every test ran exactly once both times.
+  The first time one new test failed as it should, because the timings did
+  not exist yet; the second time one older test failed by bad luck (below)
+  and passed when run again. None is skipped here, because this computer
+  runs the tests as its administrator.
+- `ruff check`, `ruff format --check` (340 files), `infra/check-image-pins.sh`
+  and the npm audit pass here. The helper itself also passes `ruff` and
+  `mypy --strict`.
+
+### What remains, and what is not known
+
+- **The timings grow old** as tests are added. Nothing breaks: a part only
+  takes longer than the others, and the guard warns when one passes 15
+  minutes. To measure again, download the four records of any run
+  (`api-tests-part-1` to `-4`) into a folder and, in `apps/api`, run
+  `uv run python ../../.github/scripts/api_test_parts.py timings --records FOLDER --measured "CI run N, DATE"`.
+- **To run one part on a laptop:** in `apps/api`,
+  `PYTHONPATH=../../.github/scripts uv run pytest -q -p no:cacheprovider -p api_test_parts --part 2/4`.
+  `uv run pytest` alone still runs everything in one go, as before.
+- **A new test file can move other files to another part.** A file runs
+  whole and in its usual order, but beside other files than before. A test
+  that passes only because another file ran before it would show itself
+  then. None was found: the files were dealt out three different ways here
+  and on GitHub, and no test failed for that reason.
+- **Three older tests can fail by bad luck, and were not changed.** Two are
+  named under D-121 and D-122. The third was found here:
+  `tests/api/test_performance.py`,
+  `test_the_weekly_message_goes_once_to_every_trading_store`, fails about
+  once in 3,500 runs, when an identifier made by chance holds the digits
+  `0911` that the test takes for a phone number (the status document has
+  the details). Making it sure would change an existing test, so it waits
+  for the founder's approval. When one of the three fails, "Re-run failed
+  jobs" on GitHub now runs only its part again, about 7 minutes, then the
+  guard and "CI result".
+- **One browser journey failed once on the trial pull request, and was not
+  touched** (Browser journeys run 113): "Browsing" stopped with "the
+  keyboard does not open the panel", at the filters panel on a tablet
+  (`apps/web/e2e/browsing.mjs`). The commit under it changed only the
+  helper of this change, which no journey reads, and the same journey
+  passed on the same website in the six other runs of that day (runs 109
+  to 112, 114 and 115). Why it failed that once is UNKNOWN: it was not
+  looked into, because the website and its journeys were another session's
+  to change. This change does not touch the journeys: they are one job as
+  before, about 12 minutes.
+- **How fast GitHub's machines will be is UNKNOWN.** On 22 December they
+  differed by a quarter within one hour.
+- GitHub prints a notice that `actions/checkout@v4`,
+  `actions/upload-artifact@v4`, `astral-sh/setup-uv@v6` and, new here,
+  `actions/download-artifact@v4` are built for an older Node.js and are run
+  on a newer one. It printed it before this change for the first three;
+  nothing fails. Not touched here.
+
+**Where:** `.github/workflows/ci.yml`; `.github/scripts/api_test_parts.py`
+and `api-test-timings.json`; `.github/security/npm-audit-allowlist.json`;
+`apps/api/tests/unit/test_d125_tests_in_parts.py`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's

@@ -49,6 +49,70 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## The API tests in four parts at the same time (22 December 2026, D-125)
+
+**An engineering change at the founder's request,** made beside part 4 of
+the redesign (D-124, another session's). Branch
+`claude/optimistic-ritchie-qnrbbm`, from `main` at `3b15b0c`; pull request
+#33. **Only the CI workflow, one helper for it, one new test file and
+documents: nothing under `apps/api/markx` or `apps/web`, and no existing
+test, check, command, setting or image, was changed. No migration; nothing
+deployed; no account or paid resource.** Details, the four PROVISIONAL
+values (P-125-1 to P-125-4) and what remains: `docs/DECISIONS.md`, D-125.
+
+**Why.** The API tests ran one after another in one job with a limit of 30
+minutes. CI run 232 needed 25 minutes 34 seconds; CI run 233, the same code
+on `main`, was stopped twice at the limit, at 92% and at 87%, with no test
+failed.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Four parts at the same time, each with its own PostgreSQL and MinIO, each under half of the limit; the limit stays 30 minutes | The job "API tests (part 1 of 4)" to "(part 4 of 4)": the API job's own services and settings by name, the same preparation, the same command | CI run 235: the parts' tests took 7.8, 5.0, 8.1 and 7.7 minutes; the longest part's whole job 8 minutes 55 seconds. `test_each_part_has_the_services_settings_and_limit_the_one_job_had`, `test_each_part_runs_the_command_the_one_job_ran_and_leaves_nothing_out` |
+| Every test runs exactly once; a new test file joins a part by itself, without a list | `.github/scripts/api_test_parts.py` deals the test files out by one rule; `api-test-timings.json` only makes the parts even | `test_a_new_test_file_joins_a_part_by_itself`, `test_a_new_test_file_runs_without_anybody_listing_it`, `test_pytest_runs_every_test_exactly_once_across_the_parts`; on the trial pull request a new file joined part 3 unasked (CI run 236) |
+| A guard that compares the full list with what the parts really ran, and fails on a test missing, a test run twice, a part that did not run | The job "API tests (every test ran exactly once)": pytest's own list, without the helper, against what each part wrote down | `test_a_test_left_out_fails_the_guard`, `test_a_test_that_ran_twice_fails_the_guard`, `test_a_part_that_did_not_run_fails_the_guard`, `test_a_part_that_saw_other_tests_fails_the_guard`; on the trial pull request a test left out of every part made the guard fail though all four parts passed (CI run 237), and a part that GitHub stopped at 30 minutes made the guard and "CI result" fail (CI run 238) |
+| The other steps of the API job still run once, as now | Only the tests step left the job; lint, formatting, types, migrations, the API description and both recovery drills are as they were | The job passed in CI runs 234 to 239, in 1 minute 43 seconds in run 235 |
+| "CI result" stays the one final result | It waits for the parts and the guard; a part failed, stopped or skipped on a code change fails it; documents only still pass | `test_ci_result_fails_when_a_part_failed_was_stopped_or_was_skipped`, `test_ci_result_passes_when_every_job_passed_and_for_documents_only`; CI run 236: one failing test, "CI result" failed |
+| Remove the picomatch exception if the audit passes without it | Removed | The npm audit passes without it, here and in CI runs 234 to 239 |
+
+**Before and after.** One run of all checks took 25 minutes 57 seconds (CI
+run 232) and now takes 11 minutes 46 seconds (CI run 235); the production
+rehearsal is now the longest job. Tests: 2,966 before (2,963 passed, 3
+skipped); 3,009 now, which are those 2,966 with the same result and 43 new
+ones (3,006 passed, 3 skipped).
+
+**Tests executed (this session).** On GitHub: CI runs 234 to 239
+(above and in D-125); run 239, the pull request with these documents in
+it, passed whole in 12 minutes 1 second, and the browser journeys passed on
+the pull request both times. Here, on PostgreSQL 17.12 and MinIO from CI's own
+images: the 3,009 tests in four parts at the same time, each with its own
+database and MinIO, dealt out two different ways; every test ran exactly
+once and passed, but for the test of the next paragraph in one of the two
+runs. `ruff check`, `ruff format --check` (340 files), the image-pin check
+and the npm audit pass. The pull request's own last runs are in the
+session's report.
+
+**A third older test can fail by bad luck, and was not changed** (found
+here; it has nothing to do with this change; the first two are named under
+D-122 and D-121 below): `tests/api/test_performance.py`,
+`test_the_weekly_message_goes_once_to_every_trading_store`. To be sure that
+the weekly message holds no phone number, it looks for the digits `0911` in
+everything the message carries, and that includes two identifiers made by
+chance. About one identifier in 7,000 holds those digits (86 of 600,000
+tried here), so the test fails about once in 3,500 runs although no phone
+number is there. Run again it passes. Making the test sure would change an
+existing test, so it waits for the founder's approval; until then a failed
+run of it on GitHub is run again, which now runs only its part.
+
+**One browser journey failed once on the trial pull request, and was not
+touched** (Browser journeys run 113, "Browsing": "the keyboard does not
+open the panel"). Nothing it reads had changed, and it passed in the six
+other runs of the day. Why is UNKNOWN; D-125, "What remains", has what was
+seen.
+
+**Needs the founder:** nothing must be decided. The four values P-125-1 to
+P-125-4 may be confirmed or changed, and three older tests wait for
+approval to be made sure (this one, and the two under D-122 and D-121).
+
 ## Professional redesign, part one: browsing (22 December 2026, D-123)
 
 **Part 3 of the founder's request of 11 December 2026.** MarkX's browsing
