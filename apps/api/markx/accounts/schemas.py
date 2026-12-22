@@ -157,6 +157,9 @@ class SellerMembershipOut(ApiModel):
     trade_name: str
     status: str
     review_state: str
+    # MarkX's reason, for an application it refused: that shop is closed, and
+    # none of its own pages opens any more to say it (D-124).
+    review_note: str | None
     verification_level: int
     store_slug: str | None
 

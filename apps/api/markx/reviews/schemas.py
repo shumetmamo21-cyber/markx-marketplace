@@ -98,6 +98,8 @@ class ReviewableItemOut(BaseModel):
     order_code: str
     order_item_id: uuid.UUID
     product_id: uuid.UUID
+    # The product's first photo, as a thumbnail link (D-124); null without one.
+    thumb_url: str | None
     title: str
     variant_label: str
     store_slug: str

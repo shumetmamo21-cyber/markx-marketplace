@@ -44,11 +44,14 @@ def notify(
 
 
 def list_for_user(db: Session, user_id: uuid.UUID, limit: int = 50) -> list[Notification]:
+    """The newest first. Messages of one step (a shop declines, another has the
+    same thing) carry one time; their ids, made a moment apart, still say which
+    was written last (D-124)."""
     return list(
         db.scalars(
             select(Notification)
             .where(Notification.user_id == user_id, Notification.channel == "in_app")
-            .order_by(Notification.created_at.desc())
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
             .limit(limit)
         )
     )

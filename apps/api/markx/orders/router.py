@@ -55,6 +55,7 @@ from markx.orders.schemas import (
     GuestQuoteIn,
     HandoverIn,
     OpenProblemOut,
+    OrderCountOut,
     OrderOut,
     PaymentRecordIn,
     ProblemIn,
@@ -388,12 +389,24 @@ def place_guest_order(
 def list_my_orders(
     buyer: Buyer,
     db: Db,
+    show: Literal["all", "to_receive"] = "all",
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     lang: LangQuery = "am",
 ) -> list[OrderOut]:
-    rows = selectors.buyer_orders(db, buyer.user.id, lang, before=before, limit=limit)
+    """Newest first; `to_receive`: only the orders with a part that has not
+    ended."""
+    rows = selectors.buyer_orders(
+        db, buyer.user.id, lang, before=before, limit=limit, to_receive=show == "to_receive"
+    )
     return [OrderOut.model_validate(row) for row in rows]
+
+
+# Declared before `/me/orders/{order_id}` so "count" is not read as an id.
+@router.get("/me/orders/count", response_model=OrderCountOut, tags=["orders"])
+def count_my_orders(buyer: Buyer, db: Db) -> OrderCountOut:
+    """How many orders the buyer still waits for."""
+    return OrderCountOut(to_receive=selectors.orders_to_receive(db, buyer.user.id))
 
 
 @router.get("/me/orders/{order_id}", response_model=OrderOut, tags=["orders"])

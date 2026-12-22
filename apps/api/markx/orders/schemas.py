@@ -68,6 +68,7 @@ class CustomerOrderOut(ApiModel):
     seller_order_id: uuid.UUID
     order_code: str
     status: str
+    delivery_method: str
     placed_at: datetime
     total_santim: int
 
@@ -94,6 +95,8 @@ class CartItemOut(ApiModel):
     product_name: str
     # The product's first photo (D-113).
     thumb_url: str | None
+    # The version in the cart, so that its link opens that one (D-124).
+    variant_id: uuid.UUID
     variant_attributes: dict[str, Any]
     # "Black · 128 GB", as the product page shows it.
     variant_label: str
@@ -421,6 +424,12 @@ class OrderOut(ApiModel):
     # Every line is a digital item (D-115): no address, nothing carried.
     is_digital: bool = False
     seller_orders: list[BuyerSellerOrderOut]
+
+
+class OrderCountOut(ApiModel):
+    """The number on "To receive" of the account page (D-124)."""
+
+    to_receive: int
 
 
 class AlternativeOfferOut(RankedOfferOut):

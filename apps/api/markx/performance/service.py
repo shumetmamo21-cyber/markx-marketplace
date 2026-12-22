@@ -11,6 +11,9 @@ The weekly message: an hourly job finds the last complete week (Monday to
 Sunday, Addis Ababa time), and for every trading store without a report for
 it, stores the figures (one row per store and week, so a second run sends
 nothing twice) and tells the store's members.
+
+`summary` is what the seller centre opens with (D-124): the orders that wait
+for the shop, this month's sales, and MarkX's fees and bills.
 """
 
 from __future__ import annotations
@@ -24,18 +27,28 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
+from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
+from markx.billing import service as billing
 from markx.core import settings_store
 from markx.notifications import service as notifications
 from markx.offers import selectors as offer_selectors
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import ActorType, OrderStatusEvent, SellerOrder, SellerOrderStatus
+from markx.orders.models import (
+    ActorType,
+    Order,
+    OrderStatusEvent,
+    SellerOrder,
+    SellerOrderStatus,
+)
 from markx.performance.models import SellerWeeklyReport
 from markx.reviews.selectors import summary as rating_summary
 from markx.sellers.models import Seller, SellerMember, SellerStatus
-from markx.trust.models import Review, ReviewStatus
+from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage, Review, ReviewStatus
 
 WEEKLY_BATCH = 200
+# Accepted by the shop and not packed yet: the seller centre's "Orders to
+# prepare" (PROVISIONAL P-124-3, D-124).
+_TO_PREPARE = (SellerOrderStatus.CONFIRMED, SellerOrderStatus.PAID)
 
 
 logger = logging.getLogger("markx.performance")
@@ -133,6 +146,113 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
         "prices_to_confirm": offers["prices_to_confirm"],
         "low_stock_offers": offers["low_stock_offers"],
     }
+
+
+# -- the seller centre's first lines (D-124) ----------------------------------------------
+
+
+def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[str, Any] | None]:
+    """The buyers' problems that wait for this shop: not decided yet, and the
+    last word in them not the shop's (PROVISIONAL P-124-7, D-124). How many,
+    and the one that was reported first."""
+    last_word = (
+        select(DisputeMessage.author_type)
+        .where(DisputeMessage.case_id == DisputeCase.id)
+        .order_by(DisputeMessage.created_at.desc(), DisputeMessage.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    first = db.execute(
+        select(SellerOrder.id, Order.code, func.count().over().label("waiting"))
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
+        .where(
+            SellerOrder.seller_id == seller_id,
+            DisputeCase.status != CaseStatus.RESOLVED,
+            # Before anybody has answered, the buyer's report is the last word.
+            func.coalesce(last_word, ActorType.BUYER.value) != ActorType.SELLER.value,
+        )
+        .order_by(DisputeCase.created_at, DisputeCase.id)
+        .limit(1)
+    ).one_or_none()
+    if first is None:
+        return 0, None
+    return int(first.waiting), {"seller_order_id": first.id, "order_code": first.code}
+
+
+def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, Any]:
+    """Each part only for a role that may see it on its own page too (C.3);
+    for any other it is None, and the page leaves it out. The month is the
+    bills': Addis Ababa time. This month's sales are the items of the orders
+    completed in it, without delivery (PROVISIONAL P-124-4). Money given back
+    after that takes back MarkX's fee, not the sale (D-116): a completed order
+    stays completed (G.6)."""
+    month = billing.month_of(now)
+    out: dict[str, Any] = {
+        "month": month,
+        "orders_paused_since": seller.bill_paused_at,
+        "orders": None,
+        "sales": None,
+        "fees": None,
+    }
+    if seller_can(role, SellerCapability.HANDLE_ORDERS):
+        waiting = dict(
+            db.execute(
+                select(SellerOrder.status, func.count())
+                .where(
+                    SellerOrder.seller_id == seller.id,
+                    SellerOrder.status.in_([SellerOrderStatus.PLACED, *_TO_PREPARE]),
+                )
+                .group_by(SellerOrder.status)
+            ).all()
+        )
+        # Of the new orders the one whose time runs out first: after it that
+        # order is lost.
+        first = db.execute(
+            select(SellerOrder.id, Order.code, SellerOrder.response_deadline)
+            .join(Order, Order.id == SellerOrder.order_id)
+            .where(
+                SellerOrder.seller_id == seller.id,
+                SellerOrder.status == SellerOrderStatus.PLACED,
+            )
+            .order_by(SellerOrder.response_deadline, SellerOrder.id)
+            .limit(1)
+        ).one_or_none()
+        problems, problem_first = _problems_to_answer(db, seller.id)
+        out["orders"] = {
+            "problems": problems,
+            "problem_first": problem_first,
+            "new": waiting.get(SellerOrderStatus.PLACED, 0),
+            "answer_first": None
+            if first is None
+            else {
+                "seller_order_id": first.id,
+                "order_code": first.code,
+                "answer_by": first.response_deadline,
+            },
+            "to_prepare": sum(waiting.get(status, 0) for status in _TO_PREPARE),
+        }
+    if seller_can(role, SellerCapability.SEE_PERFORMANCE):
+        start, end = billing.month_bounds(month)
+        completed, value = db.execute(
+            select(func.count(), func.coalesce(func.sum(SellerOrder.items_total_santim), 0)).where(
+                SellerOrder.seller_id == seller.id,
+                SellerOrder.status == SellerOrderStatus.COMPLETED,
+                SellerOrder.completed_at >= start,
+                SellerOrder.completed_at < end,
+            )
+        ).one()
+        out["sales"] = {"completed": int(completed), "value_santim": int(value)}
+    if seller_can(role, SellerCapability.SEE_STATEMENTS):
+        bills, owed, due_at = billing.to_pay(db, seller.id)
+        out["fees"] = {
+            "month_santim": billing.fees_of_month(db, seller.id, month),
+            "bills_to_pay": bills,
+            "to_pay_santim": owed,
+            "due_at": due_at,
+            "founding_free_until": billing.founding_free_until(db, seller.id),
+        }
+    return out
 
 
 # -- the weekly message (S-26) ------------------------------------------------------------

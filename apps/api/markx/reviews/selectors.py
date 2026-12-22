@@ -21,6 +21,7 @@ from markx.catalog.models import Product
 from markx.catalog.selectors import resolve_merged
 from markx.core import settings_store
 from markx.core.errors import NotFound
+from markx.images.selectors import first_thumbnails
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Store
 from markx.sellers.selectors import named_stores, public_store
@@ -300,12 +301,14 @@ def reviewable_items(db: Session, user: User, *, language: str) -> list[dict[str
         )
         .order_by(SellerOrder.completed_at.desc(), OrderItem.id)
     ).all()
+    thumbs = first_thumbnails(db, sorted({item.product_id for item, *_ in rows}))
     return [
         {
             "order_id": order.id,
             "order_code": order.code,
             "order_item_id": item.id,
             "product_id": item.product_id,
+            "thumb_url": thumbs.get(item.product_id),
             "title": item.title_am if language == "am" else item.title_en,
             "variant_label": item.variant_label_am if language == "am" else item.variant_label_en,
             "store_slug": store,
