@@ -1,6 +1,7 @@
 import type { Locale, Messages } from "@/lib/i18n";
 import { fill } from "@/lib/i18n";
 import { type ShareKind, shareLinks } from "@/lib/share";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 import { ShareCards } from "./ShareCards";
 
@@ -13,8 +14,8 @@ export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading }
   const links = shareLinks(origin, lang, kind, slug, name);
   const s = t.share;
   return (
-    <section aria-labelledby={`share-${kind}`} className="space-y-3 rounded-card border border-line bg-white p-4">
-      <h2 id={`share-${kind}`} className="text-lg font-bold">{heading ?? s.title}</h2>
+    <section aria-labelledby={`share-${kind}`} className={`${CARD} space-y-3 p-4`}>
+      <h2 id={`share-${kind}`} className={HEADING}>{heading ?? s.title}</h2>
       <p className="text-sm text-slate">{kind === "store" ? s.storeLead : s.productLead}</p>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         {/* eslint-disable-next-line @next/next/no-img-element -- an SVG drawn by this site's server (D-107) */}
@@ -25,8 +26,8 @@ export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading }
             <input readOnly value={links.page} className="min-h-12 w-full rounded-card border border-line bg-mint px-3" />
           </label>
           <ul className="space-y-1">
-            <li><a href={links.telegram} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center font-semibold underline">{s.telegram}</a></li>
-            <li><a href={`${links.qr}?download=1`} download className="inline-flex min-h-12 items-center underline">{s.qrDownload}</a></li>
+            <li><a href={links.telegram} target="_blank" rel="noopener noreferrer" className={LINK}>{s.telegram}</a></li>
+            <li><a href={`${links.qr}?download=1`} download className={LINK}>{s.qrDownload}</a></li>
           </ul>
           <ShareCards
             text={{ brand: t.brand.wordmark, name, lines, scan: fill(s.scan, { brand: t.brand.wordmark }), link: links.page }}

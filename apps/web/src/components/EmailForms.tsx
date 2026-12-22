@@ -1,14 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { emailProblem, hintFor, type RecoverWords, recoveryCodeDigits, type RegisterWords, type SignInWords } from "@/lib/email-sign-in";
 import type { ErrorTexts, Locale } from "@/lib/i18n";
 import { safeNext } from "@/lib/safe-next";
 
+import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
 import { REGISTER_ACTION, TurnstileWidget } from "./TurnstileWidget";
 
@@ -25,7 +26,7 @@ type T<Words> = ErrorTexts & { email: Words };
 type Problem = { code: string; text: string } | null;
 
 export const input = "min-h-12 w-full rounded-card border border-line bg-white px-4 text-lg";
-export const primary = "min-h-12 w-full rounded-card bg-highland px-5 text-lg font-bold text-white hover:bg-pine disabled:opacity-60";
+export const primary = "min-h-12 w-full rounded-card bg-highland px-5 py-1.5 text-lg font-bold text-white hover:bg-pine disabled:opacity-60";
 
 export function Field({ label, hint, hintId, children }: { label: string; hint?: string; hintId?: string; children: ReactNode }) {
   return (
@@ -83,7 +84,7 @@ export function EmailSignInForm({ lang, t, next }: { lang: Locale; t: T<SignInWo
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="font-semibold text-clay" /> : null}
       <button type="submit" disabled={busy} className={primary}>{busy ? e.continuing : e.continue}</button>
       <p>
-        <Link href={`/${lang}/forgot-password`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{e.forgot}</Link>
+        <PageLink href={`/${lang}/forgot-password`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{e.forgot}</PageLink>
       </p>
     </form>
   );
@@ -171,7 +172,7 @@ export function RecoverForm({ lang, t, minLength }: { lang: Locale; t: T<Recover
           setBusy(false);
           return setProblem({ code: errorCode(error), text: emailProblem(t, error) });
         }
-        router.replace(`/${lang}/account#sign-in-ways`);
+        router.replace(`${accountHref(lang, "security")}#sign-in-ways`);
         router.refresh();
       }}
     >

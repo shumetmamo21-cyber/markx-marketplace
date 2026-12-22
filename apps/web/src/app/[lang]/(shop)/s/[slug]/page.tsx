@@ -10,7 +10,7 @@ import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { one } from "@/lib/browse";
-import { addisDay, formatCount, formatDate, formatRating, formatShare } from "@/lib/format";
+import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { isLite } from "@/lib/lite-server";
@@ -135,7 +135,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             </ul>
           )}
           <p className="text-slate">
-            {fill(t.store.memberSince, { date: formatDate(addisDay(new Date(s.member_since)), lang) })} · {fill(t.store.completed, { count: formatCount(s.completed_orders) })}
+            {fill(t.store.memberSince, { date: formatDay(s.member_since, lang) })} · {fill(t.store.completed, { count: formatCount(s.completed_orders) })}
           </p>
         </div>
         {checks.length ? (

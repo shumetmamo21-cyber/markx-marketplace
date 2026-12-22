@@ -18,9 +18,9 @@ export function ProblemPhotos({ photos, lang, t }: { photos: Photo[]; lang: Loca
           <li key={photo.id} className="space-y-1">
             <a href={photo.url} target="_blank" rel="noopener" className="block">
               {/* eslint-disable-next-line @next/next/no-img-element -- a private, signed link the API serves, already sized */}
-              <img src={photo.url} alt={fill(t.orders.problemPhotoAlt, { author, date: when })} width={photo.width} height={photo.height} className="h-32 w-full rounded-card border border-line bg-white object-contain" />
+              <img src={photo.url} alt={fill(t.orders.problemPhotoAlt, { author, date: when })} width={photo.width} height={photo.height} loading="lazy" className="h-32 w-full rounded-card border border-line bg-white object-contain" />
             </a>
-            <p className="text-xs text-slate">{author} · {when}</p>
+            <p className="text-sm text-slate">{author} · {when}</p>
           </li>
         );
       })}

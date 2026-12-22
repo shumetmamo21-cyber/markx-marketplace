@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ResetPasswordForm } from "@/components/EmailLinks";
@@ -6,8 +5,11 @@ import { resetWords } from "@/lib/email-sign-in";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignInMethods } from "@/lib/session";
+import { titled } from "@/lib/title";
 
-export const metadata: Metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/[lang]/reset-password">) {
+  return { ...(await titled(params, (t) => t.email.resetTitle)), robots: { index: false } };
+}
 
 // Where the link in MarkX's "Forgot password?" email leads (D-122). The link
 // itself stands after the "#", which never reaches a server with the page:

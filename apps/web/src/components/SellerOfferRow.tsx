@@ -1,103 +1,137 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 
+import { PageLink } from "./PageLink";
+import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
+import { Mark } from "./StatusBadge";
 
 type Offer = components["schemas"]["SellerOfferOut"];
 
 // Quick edit (blueprint I.5): price and stock in place, pause and resume.
 // Prices are typed in birr and sent in santim; the API checks the rest. A
 // digital item (D-115) keeps no stock: only its price is edited here.
-export function SellerOfferRow({ sellerId, offer, t, confirmedText, photosHref }: { sellerId: string; offer: Offer; t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital">; confirmedText: string; photosHref: string }) {
+// `hidden`: the shop is not active, and these are the words for it: buyers do
+// not see the offer and the API takes no change, so it is only read (D-124).
+export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confirmedText, photosHref }: {
+  sellerId: string;
+  offer: Offer;
+  hidden: string | null;
+  price: string;
+  lite: boolean;
+  t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital">;
+  confirmedText: string;
+  photosHref: string;
+}) {
   const s = t.seller;
   const digital = offer.digital_delivery ?? null;
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useActing();
+  const [changed, setChanged] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void } | null>(null);
   const path = { params: { path: { seller_id: sellerId, offer_id: offer.id } } };
 
-  const run = async (call: () => Promise<{ error?: unknown }>) => {
-    setBusy(true);
+  const run = (call: () => Promise<{ error?: unknown }>) => act(async () => {
     setNote(null);
     const { error } = await call();
-    setBusy(false);
     if (error) {
       const code = errorCode(error);
       setNote({ ok: false, text: apiErrorText(t, code), code, retry: () => void run(call) });
-      return;
+      return false;
     }
     setNote({ ok: true, text: s.saved, code: "" });
-    router.refresh();
+    setChanged(false);
+    return true;
+  });
+  const typed = (form: HTMLFormElement) => {
+    const answers = new FormData(form);
+    return { price: Math.round(Number(answers.get("price")) * 100), stock: digital ? offer.on_hand : Number(answers.get("stock")) };
   };
 
   const statusText = s[`offer_${offer.status}` as "offer_active"] ?? offer.status;
+  const photos = <PageLink href={photosHref} className={BUTTON_QUIET}>{s.photosLink}</PageLink>;
   return (
-    <li className="space-y-3 rounded-card border border-line bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold">{offer.product_name}</p>
+    <li className={`${CARD} space-y-3 p-4`}>
+      <div className="flex flex-wrap items-start gap-3">
+        <ProductThumb url={offer.thumb_url} lite={lite} size={48} />
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="font-semibold wrap-anywhere">{offer.product_name}</p>
           <p className="text-sm text-slate">
             {[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
           </p>
           {digital ? <p className="text-sm font-semibold text-pine">{t.digital[`badge_${digital}`]}</p> : null}
           <p className="text-sm text-slate">{confirmedText}</p>
         </div>
-        <div className="flex flex-wrap gap-1 text-sm font-semibold">
-          <span className={`rounded-full border px-2 py-0.5 ${offer.status === "active" ? "border-highland" : "border-clay text-clay"}`}>{statusText}</span>
-          {offer.is_low_stock ? <span className="rounded-full border border-clay px-2 py-0.5 text-clay">{s.lowStock}</span> : null}
-          {offer.needs_confirmation ? <span className="rounded-full border border-clay px-2 py-0.5 text-clay">{s.needsConfirmation}</span> : null}
+        <div className="flex flex-wrap gap-1">
+          {hidden ? <Mark tone="ended">{hidden}</Mark> : (
+            <>
+              <Mark tone={offer.status === "active" ? "waiting" : "problem"}>{statusText}</Mark>
+              {offer.is_low_stock ? <Mark tone="problem">{s.lowStock}</Mark> : null}
+              {offer.needs_confirmation ? <Mark tone="problem">{s.needsConfirmation}</Mark> : null}
+            </>
+          )}
         </div>
       </div>
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const birr = Number(form.get("price"));
-          const stock = digital ? offer.on_hand : Number(form.get("stock"));
-          void run(async () => {
-            if (Math.round(birr * 100) !== offer.price_santim) {
-              const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: Math.round(birr * 100) } });
-              if (error) return { error };
-            }
-            if (stock !== offer.on_hand) {
-              return browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
-            }
-            return {};
-          });
-        }}
-      >
-        <label className="space-y-1">
-          <span className="block text-sm font-semibold">{s.price}</span>
-          <input name="price" type="number" min={1} step="0.01" inputMode="decimal" defaultValue={offer.price_santim / 100} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
-        </label>
-        {digital ? null : (
+      {hidden ? (
+        <p className="flex flex-wrap gap-x-4 text-sm">
+          <span className="price font-bold">{price}</span>
+          {offer.made_to_order_days || digital ? null : <span>{s.stock}: {offer.on_hand}</span>}
+        </p>
+      ) : (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onChange={(event) => {
+            const { price, stock } = typed(event.currentTarget);
+            setChanged(price !== offer.price_santim || stock !== offer.on_hand);
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const { price, stock } = typed(event.currentTarget);
+            void run(async () => {
+              if (price !== offer.price_santim) {
+                const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: price } });
+                if (error) return { error };
+              }
+              if (stock !== offer.on_hand) {
+                return browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
+              }
+              return {};
+            });
+          }}
+        >
           <label className="space-y-1">
-            <span className="block text-sm font-semibold">{s.stock}</span>
-            <input name="stock" type="number" min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
+            <span className="block text-sm font-semibold">{s.price}</span>
+            <input name="price" type="number" required min={1} step="0.01" inputMode="decimal" defaultValue={offer.price_santim / 100} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
           </label>
-        )}
-        <button type="submit" disabled={busy} className="min-h-12 rounded-card bg-highland px-4 font-bold text-white disabled:opacity-60">{s.save}</button>
-        {offer.status === "active" || offer.status === "paused" ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(() => browserApi.POST(offer.status === "active" ? "/api/v1/seller/{seller_id}/offers/{offer_id}/pause" : "/api/v1/seller/{seller_id}/offers/{offer_id}/resume", path))}
-            className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60"
-          >
-            {offer.status === "active" ? s.pause : s.resume}
-          </button>
-        ) : null}
-      </form>
+          {digital ? null : (
+            <label className="space-y-1">
+              <span className="block text-sm font-semibold">{s.stock}</span>
+              <input name="stock" type="number" required min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
+            </label>
+          )}
+          {/* One of many on the page: loud only where something waits to be saved. */}
+          <button type="submit" disabled={busy} className={changed ? BUTTON : BUTTON_QUIET}>{s.save}</button>
+          {offer.status === "active" || offer.status === "paused" ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => browserApi.POST(offer.status === "active" ? "/api/v1/seller/{seller_id}/offers/{offer_id}/pause" : "/api/v1/seller/{seller_id}/offers/{offer_id}/resume", path))}
+              className={BUTTON_QUIET}
+            >
+              {offer.status === "active" ? s.pause : s.resume}
+            </button>
+          ) : null}
+          {photos}
+        </form>
+      )}
       {offer.reserved > 0 ? <p className="text-sm text-slate">{fill(s.held, { count: offer.reserved })}</p> : null}
-      <p><Link href={photosHref} className="inline-flex min-h-12 items-center text-sm font-semibold underline">{s.photosLink}</Link></p>
+      {hidden ? <p>{photos}</p> : null}
       {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}
       {note && !note.ok ? <ProblemNotice code={note.code} text={note.text} retry={note.retry} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </li>

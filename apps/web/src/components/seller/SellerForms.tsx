@@ -3,10 +3,14 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, type Messages } from "@/lib/i18n";
+import { tellNextPage } from "@/lib/next-page";
+import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE } from "@/lib/ui";
 
+import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
 
 // The seller dashboard's forms (blueprint I.5, C.3). Each sends what the
@@ -17,47 +21,40 @@ type T = Pick<Messages, "seller" | "apiErrors">;
 type Result = { error?: unknown };
 type Schemas = components["schemas"];
 
-const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const area = "w-full rounded-card border border-line bg-white p-3";
-const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const optional = (form: FormData, name: string) => text(form, name) || null;
 
-/** One form: runs the call, shows the refusal in words, refreshes on success. */
-function SellerForm({ t, onSubmit, children, label, done, reset = false }: {
+/** One form: runs the call, shows the refusal in words, refreshes on success.
+ * `button`: how its button looks where it takes something away. */
+function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON }: {
   t: T;
   onSubmit: (form: FormData) => Promise<Result>;
   children: ReactNode;
   label: string;
   done?: string;
   reset?: boolean;
+  button?: string;
 }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useActing();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
       className="space-y-3"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         const element = event.currentTarget;
-        setBusy(true);
-        setMessage(null);
-        const { error } = await onSubmit(new FormData(element));
-        setBusy(false);
-        if (error) {
-          setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
-          return;
-        }
-        if (reset) element.reset();
-        setMessage({ ok: true, text: done ?? t.seller.saved, code: "" });
-        router.refresh();
+        void act(async () => {
+          setMessage(null);
+          const { error } = await onSubmit(new FormData(element));
+          setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: done ?? t.seller.saved, code: "" });
+          if (!error && reset) element.reset();
+          return !error;
+        });
       }}
     >
       {children}
       <button type="submit" disabled={busy} className={button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
+      {message?.ok ? <DoneLine words={message.text} /> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );
@@ -110,13 +107,13 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds }: { lang: s
           ))}
         </fieldset>
       ) : null}
-      <Field label={s.legalName}><input name="legal_name" required maxLength={200} className={field} /></Field>
-      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} className={field} /></Field>
-      <Field label={s.tin}><input name="tin" inputMode="numeric" minLength={10} maxLength={20} className={field} /></Field>
-      <Field label={s.licence}><input name="licence_number" maxLength={60} className={field} /></Field>
-      <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} className={field} /></Field>
-      <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={area} /></Field>
-      <Field label={s.storeSlug} hint={s.storeSlugHint}><input name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" className={field} /></Field>
+      <Field label={s.legalName}><input name="legal_name" required maxLength={200} className={FIELD} /></Field>
+      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} className={FIELD} /></Field>
+      <Field label={s.tin}><input name="tin" inputMode="numeric" minLength={10} maxLength={20} className={FIELD} /></Field>
+      <Field label={s.licence}><input name="licence_number" maxLength={60} className={FIELD} /></Field>
+      <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
+      <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
+      <Field label={s.storeSlug} hint={s.storeSlugHint}><input name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" className={FIELD} /></Field>
     </SellerForm>
   );
 }
@@ -146,12 +143,12 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
       }}
     >
       <Field label={s.docType}>
-        <select name="doc_type" className={field}>
+        <select name="doc_type" className={FIELD}>
           {(Object.keys(types) as (keyof typeof types)[]).map((type) => <option key={type} value={type}>{types[type]}</option>)}
         </select>
       </Field>
-      <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold" /></Field>
-      <Field label={s.docExpires}><input name="expires_on" type="date" className={field} /></Field>
+      <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className={FILE} /></Field>
+      <Field label={s.docExpires}><input name="expires_on" type="date" className={FIELD} /></Field>
     </SellerForm>
   );
 }
@@ -176,7 +173,7 @@ export function OpenDocumentButton({ sellerId, documentId, t }: { sellerId: stri
       <button
         type="button"
         disabled={busy}
-        className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold disabled:opacity-60"
+        className={`${BUTTON_QUIET} text-sm`}
         onClick={open}
       >
         {t.seller.docOpen}
@@ -209,13 +206,13 @@ export function StoreForm({ sellerId, store, t }: { sellerId: string; store: Sch
         })
       }
     >
-      <Field label={s.storeName}><input name="name" required maxLength={200} defaultValue={store.name} className={field} /></Field>
-      <Field label={s.storeLink} hint={s.storeSlugHint}><input name="slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={store.slug} className={field} /></Field>
-      <Field label={s.storeDescription}><textarea name="description" maxLength={5000} rows={4} defaultValue={store.description} className={area} /></Field>
-      <Field label={s.storeHours}><input name="working_hours" maxLength={300} defaultValue={store.working_hours} className={field} /></Field>
-      <Field label={s.storeAreas}><textarea name="areas_served" rows={3} defaultValue={store.areas_served.join("\n")} className={area} /></Field>
-      <Field label={s.storeReturns}><textarea name="return_policy" maxLength={5000} rows={3} defaultValue={store.return_policy} className={area} /></Field>
-      <Field label={s.storeTelegram}><input name="telegram_channel" pattern="@[A-Za-z0-9_]{5,32}" defaultValue={store.telegram_channel ?? ""} className={field} /></Field>
+      <Field label={s.storeName}><input name="name" required maxLength={200} defaultValue={store.name} className={FIELD} /></Field>
+      <Field label={s.storeLink} hint={s.storeSlugHint}><input name="slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={store.slug} className={FIELD} /></Field>
+      <Field label={s.storeDescription}><textarea name="description" maxLength={5000} rows={4} defaultValue={store.description} className={AREA} /></Field>
+      <Field label={s.storeHours}><input name="working_hours" maxLength={300} defaultValue={store.working_hours} className={FIELD} /></Field>
+      <Field label={s.storeAreas}><textarea name="areas_served" rows={3} defaultValue={store.areas_served.join("\n")} className={AREA} /></Field>
+      <Field label={s.storeReturns}><textarea name="return_policy" maxLength={5000} rows={3} defaultValue={store.return_policy} className={AREA} /></Field>
+      <Field label={s.storeTelegram}><input name="telegram_channel" pattern="@[A-Za-z0-9_]{5,32}" defaultValue={store.telegram_channel ?? ""} className={FIELD} /></Field>
     </SellerForm>
   );
 }
@@ -243,13 +240,34 @@ export function LegalForm({ sellerId, legal, t }: { sellerId: string; legal: Sch
         })
       }
     >
-      <Field label={s.legalName}><input name="legal_name" required maxLength={200} defaultValue={legal.legal_name} className={field} /></Field>
-      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} defaultValue={legal.trade_name} className={field} /></Field>
-      <Field label={s.tin}><input name="tin" inputMode="numeric" minLength={10} maxLength={20} defaultValue={legal.tin ?? ""} className={field} /></Field>
-      <Field label={s.licence}><input name="licence_number" maxLength={60} defaultValue={legal.licence_number ?? ""} className={field} /></Field>
-      <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} defaultValue={legal.contact_phone} className={field} /></Field>
-      <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} defaultValue={legal.shop_address} className={area} /></Field>
+      <Field label={s.legalName}><input name="legal_name" required maxLength={200} defaultValue={legal.legal_name} className={FIELD} /></Field>
+      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} defaultValue={legal.trade_name} className={FIELD} /></Field>
+      <Field label={s.tin}><input name="tin" inputMode="numeric" minLength={10} maxLength={20} defaultValue={legal.tin ?? ""} className={FIELD} /></Field>
+      <Field label={s.licence}><input name="licence_number" maxLength={60} defaultValue={legal.licence_number ?? ""} className={FIELD} /></Field>
+      <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} defaultValue={legal.contact_phone} className={FIELD} /></Field>
+      <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} defaultValue={legal.shop_address} className={AREA} /></Field>
       <LocationFields latitude={legal.shop_latitude ?? null} longitude={legal.shop_longitude ?? null} t={t} />
+    </SellerForm>
+  );
+}
+
+/** The one legal detail that a shop changes by itself once MarkX has the
+ * others for checking (blueprint D.3): the API refuses a request that names
+ * any of them (application_locked). */
+export function ShopPhoneForm({ sellerId, phone, t }: { sellerId: string; phone: string; t: T }) {
+  const s = t.seller;
+  return (
+    <SellerForm
+      t={t}
+      label={s.save}
+      onSubmit={(form) =>
+        browserApi.PATCH("/api/v1/seller/{seller_id}/legal", {
+          params: { path: { seller_id: sellerId } },
+          body: { contact_phone: text(form, "contact_phone") },
+        })
+      }
+    >
+      <Field label={s.contactPhone} hint={s.contactPhoneHint}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} defaultValue={phone} className={FIELD} /></Field>
     </SellerForm>
   );
 }
@@ -261,16 +279,16 @@ function LocationFields({ latitude, longitude, t }: { latitude: number | null; l
   const [lon, setLon] = useState(longitude === null ? "" : String(longitude));
   const [failed, setFailed] = useState(false);
   return (
-    <fieldset className="space-y-2 rounded-card border border-line p-3">
-      <legend className="px-1 text-sm font-semibold">{s.locationTitle}</legend>
+    <fieldset className="space-y-2 rounded-card border border-line p-4">
+      <legend className="text-sm font-semibold">{s.locationTitle}</legend>
       <p className="text-sm text-slate">{s.locationHint}</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Field label={s.latitude}><input name="latitude" type="number" step="any" min={-90} max={90} inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} className={field} /></Field>
-        <Field label={s.longitude}><input name="longitude" type="number" step="any" min={-180} max={180} inputMode="decimal" value={lon} onChange={(e) => setLon(e.target.value)} className={field} /></Field>
+        <Field label={s.latitude}><input name="latitude" type="number" step="any" min={-90} max={90} inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} className={FIELD} /></Field>
+        <Field label={s.longitude}><input name="longitude" type="number" step="any" min={-180} max={180} inputMode="decimal" value={lon} onChange={(e) => setLon(e.target.value)} className={FIELD} /></Field>
       </div>
       <button
         type="button"
-        className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold"
+        className={`${BUTTON_QUIET} text-sm`}
         onClick={() => {
           setFailed(false);
           if (!("geolocation" in navigator)) return setFailed(true);
@@ -298,6 +316,7 @@ export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: s
     <SellerForm
       t={t}
       label={s.closeSend}
+      button={BUTTON_FINAL}
       onSubmit={async () => {
         const { data, error } = await browserApi.POST("/api/v1/seller/{seller_id}/close", { params: { path: { seller_id: sellerId } } });
         if (data) router.push(`/${lang}`);
@@ -330,13 +349,13 @@ export function PayoutForm({ sellerId, t, kinds }: { sellerId: string; t: T; kin
       }
     >
       <Field label={s.payoutKind}>
-        <select name="kind" className={field}>
+        <select name="kind" className={FIELD}>
           {(["bank", "wallet"] as const).map((kind) => <option key={kind} value={kind}>{kinds[kind]}</option>)}
         </select>
       </Field>
-      <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={field} /></Field>
-      <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={field} /></Field>
-      <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={field} /></Field>
+      <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={FIELD} /></Field>
+      <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={FIELD} /></Field>
+      <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={FIELD} /></Field>
     </SellerForm>
   );
 }
@@ -357,9 +376,9 @@ export function AddMemberForm({ sellerId, t, roles }: { sellerId: string; t: T; 
         })
       }
     >
-      <Field label={s.memberPhone}><input name="phone" type="tel" required minLength={9} maxLength={24} className={field} /></Field>
-      <Field label={s.memberRole}>
-        <select name="role" className={field}>
+      <Field label={s.memberPhone}><input name="phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
+      <Field label={s.memberRole} hint={t.apiErrors.role_not_available}>
+        <select name="role" className={FIELD}>
           {(["manager", "catalogue", "orders", "finance"] as const).map((role) => <option key={role} value={role}>{roles[role]}</option>)}
         </select>
       </Field>
@@ -367,23 +386,13 @@ export function AddMemberForm({ sellerId, t, roles }: { sellerId: string; t: T; 
   );
 }
 
-export function RemoveMemberButton({ sellerId, memberId, t }: { sellerId: string; memberId: string; t: T }) {
-  return (
-    <SellerForm
-      t={t}
-      label={t.seller.memberRemove}
-      onSubmit={() => browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", { params: { path: { seller_id: sellerId, member_id: memberId } } })}
-    >
-      {null}
-    </SellerForm>
-  );
-}
-
 // -- a new offer ---------------------------------------------------------------------
 
-export function AddOfferForm({ lang, sellerId, variants, defaultLowStock, t, conditions }: {
+export function AddOfferForm({ lang, sellerId, product, variants, defaultLowStock, t, conditions }: {
   lang: string;
   sellerId: string;
+  /** Its name, for the words the list of offers says it with. */
+  product: string;
   variants: { id: string; label: string }[];
   /** The API's own default, read from its description by the page. */
   defaultLowStock: number | undefined;
@@ -412,31 +421,34 @@ export function AddOfferForm({ lang, sellerId, variants, defaultLowStock, t, con
             low_stock_threshold: Number(text(form, "low_stock_threshold")),
           },
         });
-        if (data) router.push(`/${lang}/seller/${sellerId}/offers`);
+        if (data) {
+          tellNextPage("offer-added", product);
+          router.push(`/${lang}/seller/${sellerId}/offers`);
+        }
         return { error };
       }}
     >
       <Field label={s.addOfferVariant}>
-        <select name="variant_id" className={field}>
+        <select name="variant_id" className={FIELD}>
           {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
         </select>
       </Field>
       <Field label={s.addOfferCondition}>
-        <select name="condition" className={field}>
+        <select name="condition" className={FIELD}>
           {(["new", "open_box", "refurbished", "used"] as const).map((condition) => <option key={condition} value={condition}>{conditions[condition]}</option>)}
         </select>
       </Field>
-      <Field label={s.addOfferPrice}><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={field} /></Field>
-      <Field label={s.addOfferQuantity}><input name="quantity" type="number" required min={0} step={1} inputMode="numeric" className={field} /></Field>
-      <Field label={s.addOfferWarranty}><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={field} /></Field>
-      <Field label={s.addOfferWarrantyNote}><input name="warranty_note" maxLength={300} className={field} /></Field>
+      <Field label={s.addOfferPrice}><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={FIELD} /></Field>
+      <Field label={s.addOfferQuantity}><input name="quantity" type="number" required min={0} step={1} inputMode="numeric" className={FIELD} /></Field>
+      <Field label={s.addOfferWarranty}><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={FIELD} /></Field>
+      <Field label={s.addOfferWarrantyNote}><input name="warranty_note" maxLength={300} className={FIELD} /></Field>
       <fieldset className="space-y-1">
         <legend className="text-sm font-semibold">{s.addOfferDelivery}</legend>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="collection" defaultChecked className="h-5 w-5" />{s.addOfferCollection}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rider" className="h-5 w-5" />{s.addOfferRider}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="courier" className="h-5 w-5" />{s.addOfferCourier}</label>
       </fieldset>
-      <Field label={s.addOfferLowStock}><input name="low_stock_threshold" type="number" required min={0} max={10000} step={1} defaultValue={defaultLowStock} inputMode="numeric" className={field} /></Field>
+      <Field label={s.addOfferLowStock}><input name="low_stock_threshold" type="number" required min={0} max={10000} step={1} defaultValue={defaultLowStock} inputMode="numeric" className={FIELD} /></Field>
     </SellerForm>
   );
 }

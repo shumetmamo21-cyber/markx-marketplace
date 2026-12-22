@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { isConnectionProblem, NETWORK_FAILED } from "@/lib/api/browser";
 import { FALLBACK_TEXT, type ResilienceText } from "@/lib/fallback-text";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
 // What every page needs when the connection or the server fails (D-100): the
 // words for the two failures, the "try again" button and the error pages.
@@ -35,28 +36,38 @@ type Retry = (() => void) | "submit";
  * component says for any other failure. A connection or server failure
  * always shows the shared words instead, and a "try again" button: inside a
  * form `retry="submit"` sends the form again (with what the person typed),
- * elsewhere `retry` repeats the call. The alert itself stays a `<p>`, as
- * before, so screen readers and the journeys read the same element. */
-export function ProblemNotice({ code, text, retry, busy = false, className = "font-semibold text-clay" }: {
+ * elsewhere `retry` repeats the call. `always`: also after any other failure,
+ * where the page shows nothing until the call works. The alert itself stays a
+ * `<p>`, as before, so screen readers and the journeys read the same element. */
+export function ProblemNotice({ code, text, retry, always = false, busy = false, className = "font-semibold text-clay" }: {
   code: string;
   text?: string;
   retry?: Retry;
+  always?: boolean;
   busy?: boolean;
   className?: string;
 }) {
   const r = useResilienceText();
   const connection = isConnectionProblem(code);
   const words = connection ? (code === NETWORK_FAILED ? r.network : r.server) : (text ?? r.unknown);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Never half under a bar, with "try again" out of sight (D-124): the
+    // button that belongs to the words comes into view, then the words.
+    const again = said.current?.nextElementSibling;
+    if (again?.hasAttribute("data-retry")) again.scrollIntoView({ block: "nearest" });
+    said.current?.scrollIntoView({ block: "nearest" });
+  }, [words]);
   return (
     <>
-      <p role="alert" className={className}>{words}</p>
-      {connection && retry ? (
+      <p ref={said} role="alert" className={className}>{words}</p>
+      {(connection || always) && retry ? (
         <button
           type={retry === "submit" ? "submit" : "button"}
           onClick={retry === "submit" ? undefined : retry}
           disabled={busy}
           data-retry=""
-          className="min-h-12 rounded-card border border-highland bg-white px-4 font-semibold text-ink disabled:opacity-60"
+          className={BUTTON_QUIET}
         >
           {busy ? r.retrying : r.tryAgain}
         </button>
@@ -103,11 +114,11 @@ export function ErrorPanel({ retry, home, inside = false }: {
             // stays, so the button is given back.
             setTimeout(() => setTrying(false), 1500);
           }}
-          className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60"
+          className={BUTTON}
         >
           {trying ? r.retrying : r.tryAgain}
         </button>
-        <Link href={target.href} className="inline-flex min-h-12 items-center rounded-card border border-highland px-5 font-semibold">{target.label}</Link>
+        <Link href={target.href} className={BUTTON_QUIET}>{target.label}</Link>
       </div>
     </Frame>
   );

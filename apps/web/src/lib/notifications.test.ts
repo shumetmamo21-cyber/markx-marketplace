@@ -53,6 +53,19 @@ describe("notifications", () => {
     });
     expect(describeNotification(am, "am", { template: "bill.paused", params }).href).toBe("/am/seller/x/bills/b-1");
   });
+  it("lead a message about signing in to the part of the account where it is put right (D-124)", () => {
+    const leads = (template: string, lang: "en" | "am" = "en") => describeNotification(en, lang, { template, params: {} }).href;
+    for (const template of TEMPLATES.filter((one) => one.startsWith("auth."))) expect(leads(template), template).toMatch(/^\/en\/account\?show=security(#security)?$/);
+    // A sign-in the person does not know: straight to "Sign out on every device".
+    expect(leads("auth.new_sign_in", "am")).toBe("/am/account?show=security#security");
+    expect(leads("auth.password_changed")).toBe("/en/account?show=security");
+  });
+  it("blame nobody for an order that ran out of time: the shop, the rider or the buyer may have been late (D-124)", () => {
+    for (const template of ["order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller"]) {
+      expect(describeNotification(en, "en", { template, params: { order_code: "MX-ABC123" } }).text).toBe("Order MX-ABC123 was cancelled because it was not completed in time.");
+      expect(describeNotification(am, "am", { template, params: { order_code: "MX-ABC123" } }).text).not.toMatch(/ሱቁ|ገዢው/);
+    }
+  });
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });
   });

@@ -1,12 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { cancelRefusalText, type CancelWords } from "@/lib/guest-cancel";
 import type { Locale } from "@/lib/i18n";
+import { BUTTON_DANGER } from "@/lib/ui";
 
+import { AskFirst } from "./AskFirst";
+import { useSay } from "./Notices";
 import { ProblemNotice } from "./Resilience";
 
 type Props = {
@@ -16,57 +19,55 @@ type Props = {
   signature: string;
   lang: Locale;
   words: CancelWords;
+  /** Said where the button stood: that it is cancelled, or that the order had
+   * moved on before. */
+  done: string;
+  moved: string;
 };
 
 // A guest's cancel button on one shop's part of the tracking page (F-28,
 // D-109). It appears only when the API says the part may be cancelled (a
 // guest's order the shop has not answered), asks once more, and the API
-// checks again: a shop that answered in the meantime wins, and the guest is
-// told so in words.
-export function GuestCancel({ orderId, partId, expires, signature, lang, words }: Props) {
-  const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+// checks again: a shop that answered in the meantime wins. The page is then
+// read again and says how the order stands; so it does after a first try
+// whose answer was lost.
+export function GuestCancel({ orderId, partId, expires, signature, lang, words, done, moved }: Props) {
+  const { busy, act } = useActing();
+  const say = useSay();
+  // Null until it is asked for the first time.
+  const [asking, setAsking] = useState<boolean | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
-  const cancel = async () => {
-    setBusy(true);
+  const cancel = () => act(async () => {
     setFailed(null);
     const { error } = await browserApi.POST("/api/v1/track/{order_id}/seller-orders/{seller_order_id}/cancel", {
       params: { path: { order_id: orderId, seller_order_id: partId }, query: { expires, signature, lang } },
     });
-    setBusy(false);
-    if (error) {
+    const code = error ? errorCode(error) : "";
+    if (code && code !== "order_cannot_be_cancelled") {
       setAsking(false);
-      setFailed(errorCode(error));
-    } else {
-      router.refresh();
+      setFailed(code);
+      return false;
     }
-  };
+    say?.(code ? moved : done);
+    return true;
+  });
 
   return (
     <div className="space-y-2" data-guest-cancel="">
       <p className="text-sm text-slate">{words.hint}</p>
       {asking ? (
-        <div className="space-y-2 rounded-card border border-clay p-3">
-          <p className="font-semibold">{words.ask}</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => void cancel()} data-cancel-yes="" className="min-h-12 rounded-card bg-clay px-4 font-bold text-white disabled:opacity-60">
-              {busy ? words.cancelling : words.yes}
-            </button>
-            <button type="button" disabled={busy} onClick={() => setAsking(false)} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">
-              {words.no}
-            </button>
-          </div>
-        </div>
+        <AskFirst ask={words.ask} yes={busy ? words.cancelling : words.yes} no={words.no} busy={busy} onYes={() => void cancel()} onNo={() => setAsking(false)} />
       ) : (
         <button
           type="button"
+          autoFocus={asking === false}
+          disabled={busy}
           onClick={() => {
             setFailed(null);
             setAsking(true);
           }}
-          className="min-h-12 rounded-card border border-clay px-4 font-semibold text-clay"
+          className={BUTTON_DANGER}
         >
           {words.cancel}
         </button>

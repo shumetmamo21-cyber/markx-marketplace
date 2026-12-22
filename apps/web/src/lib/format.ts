@@ -69,6 +69,11 @@ export function formatDate(day: string, locale: Locale): string {
   return `${ethiopianDateText(toEthiopian(year, month, date))} (${gregorian})`;
 }
 
+/** The day of a moment ("2026-12-22T06:00:54Z"), as it was in Addis Ababa. */
+export function formatDay(iso: string, locale: Locale): string {
+  return formatDate(addisDay(new Date(iso)), locale);
+}
+
 /** Whether a moment has passed. For server pages rendered per request, where
  * "now" is the moment of that request. */
 export function isPast(iso: string, now: Date = new Date()): boolean {

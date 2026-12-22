@@ -1,16 +1,22 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { EmptyState } from "@/components/EmptyState";
+import { PageLink } from "@/components/PageLink";
 import { Stars } from "@/components/Reviews";
+import { NotAllowed } from "@/components/seller/NotAllowed";
 import { SellerReplyForm } from "@/components/SellerReplyForm";
+import { ShopReply } from "@/components/ShopReply";
+import { Mark } from "@/components/StatusBadge";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { shopTitled } from "@/lib/title";
+import { CARD, LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/reviews">) => shopTitled(params, (t) => t.seller.reviewsTitle);
 
 const PER_PAGE = 20;
 
@@ -24,27 +30,26 @@ export default async function SellerReviewsPage({ params, searchParams }: PagePr
   const before = (Array.isArray(raw) ? raw[0] : raw) ?? "";
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/seller/{seller_id}/reviews", {
+  const reviews = allowed(await api.GET("/api/v1/seller/{seller_id}/reviews", {
     params: { path: { seller_id: sellerId }, query: { lang, limit: PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
-  });
+  }));
   const s = t.seller;
-  if (response.status === 403) return <p role="alert">{t.apiErrors.permission_denied}</p>;
-  const reviews = data ?? [];
+  if (!reviews) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const replyText = { seller: t.seller, apiErrors: t.apiErrors };
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{s.reviewsTitle}</h1>
       <p className="text-slate">{s.reviewsLead}</p>
-      {reviews.length === 0 ? <p>{s.reviewsNone}</p> : null}
+      {reviews.length === 0 ? <EmptyState title={s.reviewsNone} /> : null}
       <ul className="space-y-3">
         {reviews.map((review) => (
-          <li key={review.id} className="space-y-2 rounded-card border border-line bg-white p-4">
+          <li key={review.id} className={`${CARD} space-y-2 p-4`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <p className="font-bold">{review.title}{review.variant_label ? ` (${review.variant_label})` : ""}</p>
                 <p className="text-sm text-slate">{formatDateTime(review.created_at, lang)}</p>
               </div>
-              <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{codeLabel(t, "reviewStatus", review.status)}</span>
+              <Mark>{codeLabel(t, "reviewStatus", review.status)}</Mark>
             </div>
             <p className="flex flex-wrap gap-x-4 text-sm">
               <span>{t.reviews.product} <Stars value={review.product_rating} t={t} /></span>
@@ -54,10 +59,7 @@ export default async function SellerReviewsPage({ params, searchParams }: PagePr
             {review.can_reply ? (
               <SellerReplyForm sellerId={sellerId} reviewId={review.id} current={review.seller_reply} t={replyText} />
             ) : review.seller_reply ? (
-              <div className="rounded-card border-l-4 border-highland bg-mint p-3 text-sm">
-                <p className="font-semibold">{s.replyLabel}</p>
-                <p className="whitespace-pre-line break-words">{review.seller_reply}</p>
-              </div>
+              <ShopReply label={s.replyLabel} words={review.seller_reply} />
             ) : (
               <p className="text-sm text-slate">{s.replyHint}</p>
             )}
@@ -65,7 +67,7 @@ export default async function SellerReviewsPage({ params, searchParams }: PagePr
         ))}
       </ul>
       {reviews.length === PER_PAGE ? (
-        <p><Link href={`/${lang}/seller/${sellerId}/reviews?before=${reviews[reviews.length - 1]?.id}`} className="inline-flex min-h-12 items-center font-semibold underline">{s.olderReviews}</Link></p>
+        <p><PageLink href={`/${lang}/seller/${sellerId}/reviews?before=${reviews[reviews.length - 1]?.id}`} className={LINK}>{s.olderReviews}</PageLink></p>
       ) : null}
     </div>
   );

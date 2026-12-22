@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/help">): Promise<Metadata> {
   const { lang } = await params;
@@ -36,20 +37,20 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
       <ul className="space-y-3">
         {answers.map((answer) =>
           answer.text ? (
-            <li key={answer.id} className="rounded-card border border-line bg-white p-4">
+            <li key={answer.id} className={`${CARD} p-4`}>
               <h2 id={`help-${answer.id}`} className="font-bold">{answer.title}</h2>
               <p className="text-slate">{answer.text}</p>
               {answer.id === "sell" ? (
-                <Link href={`/${lang}/seller`} prefetch={false} className="mt-2 inline-flex min-h-12 items-center font-semibold text-pine underline">
+                <PageLink href={`/${lang}/seller`} className={`${LINK} mt-2`}>
                   {t.menu.becomeSeller}
-                </Link>
+                </PageLink>
               ) : null}
             </li>
           ) : null,
         )}
       </ul>
       <section aria-labelledby="help-contact" className="space-y-1 rounded-card border border-line bg-mint p-4">
-        <h2 id="help-contact" className="font-bold">{h.contactTitle}</h2>
+        <h2 id="help-contact" className={HEADING}>{h.contactTitle}</h2>
         {data?.support_contact ? (
           <p>
             {h.contactLead} <strong className="break-words">{data.support_contact}</strong>

@@ -1,0 +1,22 @@
+/** The shop a person works in: the first of theirs that is not closed. An
+ * application MarkX refused is a closed shop too (D-083); its owner may open
+ * another (D-118), so it never stands in the way of that. */
+export function openShop<T extends { status: string }>(shops: readonly T[]): T | undefined {
+  return shops.find((shop) => shop.status !== "closed");
+}
+
+/** Why a screen of a shop does not work for someone with these shops, or null
+ * when it does: their role does not allow it (blueprint C.3), or, for what
+ * only a trading shop may do, the shop is not active. */
+export function whyNot(shops: readonly { seller_id: string; status: string; capabilities: readonly string[] }[], sellerId: string, capability: string, trading: boolean): "permission_denied" | "seller_not_active" | null {
+  const shop = shops.find((one) => one.seller_id === sellerId);
+  if (!shop?.capabilities.includes(capability)) return "permission_denied";
+  return trading && shop.status !== "active" ? "seller_not_active" : null;
+}
+
+/** Whether an application may still be changed and sent (blueprint D.3): one
+ * not sent yet, or sent back for documents. The API refuses any other
+ * (application_not_editable, application_locked). */
+export function mayChangeApplication(reviewState: string): boolean {
+  return reviewState === "draft" || reviewState === "needs_documents";
+}

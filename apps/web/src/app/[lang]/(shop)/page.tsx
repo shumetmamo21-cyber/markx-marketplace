@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CategoryPicture, Drawing } from "@/components/Drawing";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
+import { JustDone } from "@/components/JustDone";
 import { PageLink } from "@/components/PageLink";
 import { ProductList } from "@/components/ProductList";
 import { serverApi } from "@/lib/api/server";
@@ -55,6 +56,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
 
   return (
     <div className="space-y-5 md:space-y-8">
+      <JustDone what="signed-out-everywhere" words={t.account.signedOutEverywhere} />
       <section className="flex items-center justify-between gap-2 overflow-hidden rounded-card bg-mint pl-4 pr-2 md:pl-10 md:pr-12">
         <div className="min-w-0 space-y-2 py-3 md:space-y-3 md:py-8">
           <h1 className="text-lg font-extrabold wrap-anywhere md:text-3xl">{t.home.heading}</h1>

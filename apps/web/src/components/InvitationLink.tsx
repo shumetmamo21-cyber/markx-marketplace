@@ -6,7 +6,9 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeInvitationLink } from "@/lib/invitation-link";
+import { BUTTON_QUIET } from "@/lib/ui";
 
+import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
 
 // "Make an invitation link" (F-36, D-121), for a team member or a member of
@@ -59,27 +61,27 @@ export function InvitationLink({ target, lang, t }: { target: InvitationTarget; 
   return (
     <div className="space-y-2" data-invitation="">
       <p className="text-sm text-slate">{i.hint}</p>
-      <button type="button" disabled={busy} onClick={() => void make()} className="min-h-12 rounded-card border border-highland bg-white px-4 font-semibold text-ink disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void make()} className={BUTTON_QUIET}>
         {i.make}
       </button>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void make()} busy={busy} /> : null}
       {made ? (
         // Not atomic: "Copied." alone is read out, not the whole link again.
-        <section role="status" aria-atomic="false" className="space-y-2 rounded-card border-2 border-highland bg-white p-3">
+        <Note tone="ask" strong as="section" role="status" aria-atomic="false" className="space-y-2">
           <h3 className="font-bold">{i.title}</h3>
-          <p className="break-all rounded-card border border-line bg-mint p-3 text-sm" data-invitation-link="">{made.link}</p>
+          <Note className="break-all text-sm" data-invitation-link="">{made.link}</Note>
           <p className="text-sm">{i.lead}</p>
           <p className="text-sm text-slate">{fill(i.expires, { time: formatDateTime(made.expiresAt, lang) })}</p>
           <button
             type="button"
-            className="min-h-12 rounded-card border border-highland bg-white px-4 font-semibold text-ink"
+            className={BUTTON_QUIET}
             onClick={() => void copyLink(made.link)}
           >
             {i.copy}
           </button>
           {copy === "copied" ? <p className="text-sm font-semibold text-highland">{i.copied}</p> : null}
           {copy === "failed" ? <p className="text-sm font-semibold">{i.copyFailed}</p> : null}
-        </section>
+        </Note>
       ) : null}
     </div>
   );

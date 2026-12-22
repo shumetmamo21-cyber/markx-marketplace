@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+
+import { isLocale, type Locale, type Messages } from "./i18n";
+import { getMessages } from "./messages";
+
+type Name = (t: Messages, lang: Locale) => string | undefined | Promise<string | undefined>;
+
+/** What a page about a person's own things says of itself (D-124): its name,
+ * in the page's language, for the browser's tab, its history and whoever
+ * hears the page read; and that it is nothing for search engines. A name that
+ * is not known leaves the site's own title. */
+export async function titled(params: Promise<{ lang: string }>, name: Name): Promise<Metadata> {
+  const { lang } = await params;
+  const robots = { index: false };
+  const title = isLocale(lang) ? await name(await getMessages(lang), lang) : undefined;
+  return title ? { robots, title } : { robots };
+}
+
+/** The same for a screen of the Seller centre, which it names too: a shop has
+ * orders and reviews, and so has the person who runs it. */
+export function shopTitled(params: Promise<{ lang: string }>, name: Name): Promise<Metadata> {
+  return titled(params, async (t, lang) => {
+    const own = await name(t, lang);
+    return own && `${own} · ${t.seller.title}`;
+  });
+}

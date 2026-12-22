@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MarkBillPaidForm, SendBillForm } from "@/components/admin/StaffActions";
-import { BillLines, BillSummary, billDay } from "@/components/BillView";
+import { BillLines, BillSummary } from "@/components/BillView";
 import { serverApi } from "@/lib/api/server";
+import { formatDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
@@ -28,8 +29,8 @@ export default async function BillPage({ params }: PageProps<"/[lang]/admin/bill
       <p><Link href={`/${lang}/admin/bills`} className="font-semibold underline">{a.navBills}</Link></p>
       <p className="text-lg font-bold">{bill.shop_name}</p>
       <BillSummary bill={bill} lang={lang} t={t} heading="h1" />
-      {bill.reminded_at ? <p className="text-sm">{fill(a.billReminded, { date: billDay(bill.reminded_at, lang) })}</p> : null}
-      {bill.paused_at && bill.status === "sent" ? <p role="status" className="font-semibold text-clay">{fill(a.billPausedShop, { date: billDay(bill.paused_at, lang) })}</p> : null}
+      {bill.reminded_at ? <p className="text-sm">{fill(a.billReminded, { date: formatDay(bill.reminded_at, lang) })}</p> : null}
+      {bill.paused_at && bill.status === "sent" ? <p role="status" className="font-semibold text-clay">{fill(a.billPausedShop, { date: formatDay(bill.paused_at, lang) })}</p> : null}
       <BillLines bill={bill} lang={lang} t={t} />
       {bill.status === "draft" ? (
         <section className="space-y-2 rounded-card border border-line bg-white p-4">

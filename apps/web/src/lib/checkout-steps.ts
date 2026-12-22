@@ -1,0 +1,86 @@
+import { fill, type Messages } from "./i18n";
+import { deliveryLabel } from "./labels";
+import type { StepState } from "./order-progress";
+
+// Checkout's four steps and its running total (D-124), for a signed-in buyer
+// and for a guest alike. The server prices the order (G.5): what stands here
+// is added up from its own amounts, and the review shows its own total.
+
+export type CheckoutStepId = "address" | "delivery" | "payment" | "review";
+
+/** Which steps are done. `ready`: the address is known (or none is needed),
+ * so each shop's delivery and the payment can be chosen; `reviewed`: the
+ * server has priced the order and its total is on the page. */
+export function checkoutSteps({ ready, reviewed }: { ready: boolean; reviewed: boolean }): { id: CheckoutStepId; state: StepState }[] {
+  const chosen: StepState = reviewed ? "done" : ready ? "now" : "next";
+  return [
+    { id: "address", state: ready ? "done" : "now" },
+    { id: "delivery", state: chosen },
+    { id: "payment", state: chosen },
+    { id: "review", state: ready && reviewed ? "now" : "next" },
+  ];
+}
+
+/** What stands where the delivery and the payment are chosen: the `choices`,
+ * once checkout is `ready` for them; else why they are not there. The cart
+ * could not be read (`failed`); MarkX has switched off the sub-city of the
+ * chosen address, so that nothing is on its way (`closed`); the cart is still
+ * being read for that address (`reading`); or an `address` is chosen first. */
+export function checkoutStage({ ready, failed, cartRead, digital, addressId, zone }: { ready: boolean; failed: boolean; cartRead: boolean; digital: boolean; addressId: string; zone: string | undefined }): "choices" | "failed" | "closed" | "reading" | "address" {
+  if (ready) return "choices";
+  if (failed) return "failed";
+  if (cartRead && !digital && addressId !== "" && zone === undefined) return "closed";
+  return !cartRead || addressId !== "" ? "reading" : "address";
+}
+
+/** Refusals that say the cart, or what its shops offer, is not what the page
+ * shows any more: changed in another tab, by a shop, or the last one sold. It
+ * is read again, and the order reviewed again. */
+const CHANGED = ["buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "out_of_stock", "price_changed", "total_changed"];
+/** Those that only the cart puts right. */
+const IN_THE_CART = ["buyer_note_required", "cart_item_unavailable", "cart_mixes_digital", "new_buyer_order_too_large", "order_too_large", "out_of_stock", "own_store", "price_changed"];
+
+export function cartChanged(code: string): boolean {
+  return CHANGED.includes(code);
+}
+
+/** What the API refused, in words (`other`: its own). `gone`: a shop's way
+ * that was chosen and is not offered any more, and the one that stands chosen
+ * now, which nobody chose. */
+export function refusalWords(t: Pick<Messages, "checkout">, code: string, gone: { store: string; before: string; now: string } | undefined, other: string): string {
+  const c = t.checkout;
+  if (gone) return fill(c.wayGone, { store: gone.store, before: deliveryLabel(t, gone.before), now: deliveryLabel(t, gone.now) });
+  return code === "total_changed" ? c.totalChanged : code === "price_changed" ? c.priceChanged : other;
+}
+
+/** Where a refused order is put right, when that is not on this page. */
+export function wayOut(code: string): "cart" | "sign_in" | null {
+  if (code === "not_authenticated") return "sign_in";
+  return IN_THE_CART.includes(code) ? "cart" : null;
+}
+
+/** How each shop delivers, once its choices were read again: what was chosen
+ * stays while the shop still offers it, else its first; `none` for a shop
+ * that offers nothing. */
+export function chosenAgain<Method extends string>(groups: readonly { store_slug: string; delivery_options?: readonly { method: string }[] | null }[], before: Readonly<Record<string, Method>>, none: Method): Record<string, Method> {
+  return Object.fromEntries(groups.map((group) => {
+    const offered = (group.delivery_options ?? []).map((option) => option.method as Method);
+    const chosen = before[group.store_slug];
+    return [group.store_slug, chosen && offered.includes(chosen) ? chosen : (offered[0] ?? none)];
+  }));
+}
+
+type Group = { store_slug: string; items_total_santim: number; delivery_options?: readonly { method: string; fee_santim: number }[] | null };
+
+/** What the order comes to with the delivery chosen for each shop. `delivery`
+ * and `total` are null while a shop has no delivery chosen that it offers. */
+export function totalsSoFar(groups: readonly Group[], chosen: Readonly<Record<string, string>>): { items: number; delivery: number | null; total: number | null } {
+  const items = groups.reduce((sum, group) => sum + group.items_total_santim, 0);
+  let delivery = 0;
+  for (const group of groups) {
+    const option = group.delivery_options?.find((one) => one.method === chosen[group.store_slug]);
+    if (!option) return { items, delivery: null, total: null };
+    delivery += option.fee_santim;
+  }
+  return { items, delivery, total: items + delivery };
+}

@@ -1,36 +1,39 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { apiErrorText, type Messages } from "@/lib/i18n";
+import { BUTTON_DANGER } from "@/lib/ui";
 
+import { useSay } from "./Notices";
 import { ProblemNotice } from "./Resilience";
 
 // The shop takes its own photo down (D-062); the API checks the role and
-// that the photo is the shop's and still up.
+// that the photo is the shop's and still up. The button goes with it, so what
+// was done is said above the photos (`Notices`, D-124).
 export function WithdrawPhotoButton({ sellerId, imageId, t }: { sellerId: string; imageId: string; t: Pick<Messages, "seller" | "apiErrors"> }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useActing();
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const withdraw = async () => {
-    setBusy(true);
+  const say = useSay();
+  const withdraw = () => act(async () => {
     setProblem(null);
+    say?.("");
     const { error } = await browserApi.POST("/api/v1/seller/{seller_id}/photos/{image_id}/withdraw", {
       params: { path: { seller_id: sellerId, image_id: imageId } },
     });
-    setBusy(false);
     if (error) setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-    else router.refresh();
-  };
+    else say?.(t.seller.photoWithdrawn);
+    return !error;
+  });
   return (
     <div className="space-y-1">
       <button
         type="button"
         disabled={busy}
         onClick={withdraw}
-        className="min-h-12 rounded-card border border-clay px-4 text-sm font-semibold text-clay disabled:opacity-60"
+        className={`${BUTTON_DANGER} text-sm`}
       >
         {t.seller.photoWithdraw}
       </button>

@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PageLink } from "@/components/PageLink";
 import { SharePanel } from "@/components/SharePanel";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { productLines, publicOrigin } from "@/lib/share";
+import { titled } from "@/lib/title";
+import { LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/p/[slug]/share">) => titled(params, (t) => t.share.title);
 
 // Share a product (S-10; D-107): its own page, so the product page itself
 // carries one link and stays within its weight (D.26).
@@ -26,7 +27,7 @@ export default async function ShareProductPage({ params }: PageProps<"/[lang]/p/
   const shops = new Set((offers?.offers ?? []).map((offer) => offer.store_slug)).size;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <p><Link href={`/${lang}/p/${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{product.name}</Link></p>
+      <p><PageLink href={`/${lang}/p/${product.slug}`} className={LINK}>{product.name}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{fill(t.share.titleOf, { name: product.name })}</h1>
       <SharePanel origin={origin} lang={lang} kind="product" slug={product.slug} name={product.name} lines={productLines(t, lang, offers?.lowest_price_santim ?? null, shops)} t={t} />
     </div>

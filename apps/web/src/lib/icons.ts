@@ -27,3 +27,16 @@ export const SHARE = "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8";
 export const CLOCK = "M16.2 4.8a8.4 8.4 0 103.7 4.2M12 7.6V12l-3.1 2.2";
 export const HELP = "M4 4.5h16v11.5h-7.5L8 20v-4H4zM10 8.6a2.1 2.1 0 114 .9c-.5.8-1.9 1-1.9 2.2M12.1 13.6h.01";
 export const LEAVE = "M14 4H5v16h9M10 12h11M17.5 8.5L21 12l-3.5 3.5";
+// The account, the seller centre and buying (D-124).
+export const BELL = "M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15zM10 21h4";
+export const LOCK = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3M12 14.5v2";
+export const PLUS = "M12 5.5v13M5.5 12h13";
+export const CHART = "M4 4v16h16M8.5 16v-4M13 16V8M17.5 16v-6";
+export const MONEY = "M3 7h18v10H3zM12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM6 12h.01M18 12h.01";
+export const WALLET = "M4 8v10a2 2 0 002 2h13V8zM4 8a2 2 0 012-2h11v2M15.5 14h.01";
+export const BOX = "M4 9l2-4.5h12L20 9v10.5H4zM4 9h16M10 9v4.2h4V9";
+export const PENCIL = "M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3";
+export const PEOPLE = "M9 10.8a3.3 3.3 0 100-6.6 3.3 3.3 0 000 6.6zM2.5 19.5l1.2-3.8c.3-.9 1-1.4 1.9-1.4h6.8c.9 0 1.6.5 1.9 1.4l1.2 3.8zM15.8 4.6a3.3 3.3 0 010 5.9M17.8 14.4c.8.1 1.4.6 1.7 1.4l1.2 3.7";
+export const PAPER = "M5.5 3.5h13V15L13 20.5H5.5zM18.5 15H13v5.5M9 8h6M9 11.5h6";
+export const GLOBE = "M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM12 3.5v17M4.9 7.4c4.4 2 9.8 2 14.2 0M4.9 16.6c4.4-2 9.8-2 14.2 0";
+export const DOWN = "M5.5 9.5L12 15l6.5-5.5";

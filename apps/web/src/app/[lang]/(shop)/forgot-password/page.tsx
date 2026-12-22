@@ -1,18 +1,20 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { RecoverForm } from "@/components/EmailForms";
 import { ForgotForm } from "@/components/EmailLinks";
+import { PageLink } from "@/components/PageLink";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
+import { accountHref } from "@/lib/account-parts";
 import { serverApi } from "@/lib/api/server";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { forgotWords, recoverWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
+import { titled } from "@/lib/title";
+import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/forgot-password">) => titled(params, (t) => t.email.forgotTitle);
 
 async function supportContact(): Promise<string | null> {
   try {
@@ -36,15 +38,15 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
   const [me, methods, contact, offer] = await Promise.all([getMe(), getSignInMethods(), supportContact(), getEmailOffer()]);
   const e = t.email;
   const byEmail = offer.on && methods.email;
-  const account = `/${lang}/account#sign-in-ways`;
+  const account = `${accountHref(lang, "security")}#sign-in-ways`;
   return (
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{e.forgotTitle}</h1>
       <p className="text-slate">{byEmail ? e.forgotLeadEmail : e.forgotLead}</p>
 
       {byEmail ? (
-        <section aria-labelledby="way-email" className="space-y-3 rounded-card border border-line bg-white p-5">
-          <h2 id="way-email" className="text-lg font-bold">{e.wayEmailTitle}</h2>
+        <section aria-labelledby="way-email" className={`${CARD} space-y-3 p-5`}>
+          <h2 id="way-email" className={HEADING}>{e.wayEmailTitle}</h2>
           <p>{fill(e.wayEmailText, { minutes: offer.reset_minutes })}</p>
           <ForgotForm
             lang={lang}
@@ -56,11 +58,11 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         </section>
       ) : null}
 
-      <section aria-labelledby="way-telegram" className="space-y-3 rounded-card border border-line bg-white p-5">
-        <h2 id="way-telegram" className="text-lg font-bold">{byEmail ? e.wayTelegramSecond : e.wayTelegramTitle}</h2>
+      <section aria-labelledby="way-telegram" className={`${CARD} space-y-3 p-5`}>
+        <h2 id="way-telegram" className={HEADING}>{byEmail ? e.wayTelegramSecond : e.wayTelegramTitle}</h2>
         <p>{e.wayTelegramText}</p>
         {me ? (
-          <Link href={account} className="inline-flex min-h-12 items-center rounded-card bg-highland px-5 font-bold text-white">{t.account.title}</Link>
+          <PageLink href={account} className={BUTTON}>{t.account.title}</PageLink>
         ) : methods.telegram ? (
           <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors }} next={account} label={e.continueTelegram} quiet />
         ) : (
@@ -68,8 +70,8 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         )}
       </section>
 
-      <section aria-labelledby="way-staff" className="space-y-3 rounded-card border border-line bg-white p-5">
-        <h2 id="way-staff" className="text-lg font-bold">{byEmail ? e.wayStaffThird : e.wayStaffTitle}</h2>
+      <section aria-labelledby="way-staff" className={`${CARD} space-y-3 p-5`}>
+        <h2 id="way-staff" className={HEADING}>{byEmail ? e.wayStaffThird : e.wayStaffTitle}</h2>
         <p>{e.wayStaffText}</p>
         {contact ? (
           <p>
@@ -87,7 +89,7 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
       </section>
 
       <p>
-        <Link href={`/${lang}/sign-in`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{e.backToSignIn}</Link>
+        <PageLink href={`/${lang}/sign-in`} className={LINK}>{e.backToSignIn}</PageLink>
       </p>
     </div>
   );

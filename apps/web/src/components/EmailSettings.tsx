@@ -1,13 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { emailProblem, hintFor } from "@/lib/email-sign-in";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { emailProblem, hintFor, type SettingsWords } from "@/lib/email-sign-in";
+import { type ErrorTexts, fill, type Locale } from "@/lib/i18n";
+import { BUTTON, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
 
+import { DoneLine } from "./DoneLine";
+import { useSay } from "./Notices";
+import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
 
 // "How you sign in" on the account page (D-119): someone who signs in with
@@ -17,36 +20,40 @@ import { ProblemNotice } from "./Resilience";
 // address another account has. Where this server sends email, a link confirms
 // the address, and the page offers to send it (D-122).
 
-type T = Pick<Messages, "email" | "apiErrors">;
+// Each form gets only the words of these forms (`settingsWords`).
+type T = ErrorTexts & { email: SettingsWords };
 
-const input = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-const quietButton = "min-h-12 rounded-card border border-highland bg-white px-4 font-semibold disabled:opacity-60";
-
-function SettingsForm({ t, label, done, onSubmit, children, quiet = false }: { t: T; label: string; done: string; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; quiet?: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+/** `leaves`: the account that has an address needs this form no more, so the
+ * words stand above it (`Notices`). */
+function SettingsForm({ t, label, done, onSubmit, children, quiet = false, leaves = false }: { t: T; label: string; done: string; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; quiet?: boolean; leaves?: boolean }) {
+  const { busy, act } = useActing();
+  const say = useSay();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
       method="post"
       className="space-y-3"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         const element = event.currentTarget;
-        setBusy(true);
-        setMessage(null);
-        const { error } = await onSubmit(new FormData(element));
-        setBusy(false);
-        if (error) return setMessage({ ok: false, text: emailProblem(t, error), code: errorCode(error) });
-        element.reset();
-        setMessage({ ok: true, text: done, code: "" });
-        router.refresh();
+        void act(async () => {
+          setMessage(null);
+          say?.("");
+          const { error } = await onSubmit(new FormData(element));
+          if (error) {
+            setMessage({ ok: false, text: emailProblem(t, error), code: errorCode(error) });
+            return false;
+          }
+          element.reset();
+          if (leaves && say) say(done);
+          else setMessage({ ok: true, text: done, code: "" });
+          return true;
+        });
       }}
     >
       {children}
-      <button type="submit" disabled={busy} className={quiet ? quietButton : button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className={quiet ? BUTTON_QUIET : BUTTON}>{label}</button>
+      {message?.ok ? <DoneLine words={message.text} /> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );
@@ -76,13 +83,14 @@ export function AddEmailForm({ lang, t, minLength }: { lang: Locale; t: T; minLe
       t={t}
       label={e.add}
       done={e.added}
+      leaves
       onSubmit={(form) => browserApi.POST("/api/v1/me/email", { body: { email: value(form, "email"), password: value(form, "password"), language: lang } })}
     >
       <Field label={e.email}>
-        <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={320} className={input} />
+        <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={320} className={FIELD} />
       </Field>
       <Field label={e.password} hint={hint} hintId="add-password-hint">
-        <input name="password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "add-password-hint" : undefined} className={input} />
+        <input name="password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "add-password-hint" : undefined} className={FIELD} />
       </Field>
     </SettingsForm>
   );
@@ -124,19 +132,19 @@ export function ChangePasswordForm({ lang, t, minLength, needsCurrent, telegramR
       <h3 className="font-bold">{e.changeTitle}</h3>
       {needsCurrent ? (
         <Field label={e.currentPassword}>
-          <input name="current_password" type="password" autoComplete="current-password" required maxLength={256} className={input} />
+          <input name="current_password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
         </Field>
       ) : (
         <p className="text-sm font-semibold text-pine">{e.changeWithTelegram}</p>
       )}
       <Field label={e.newPassword} hint={hint} hintId="change-password-hint">
-        <input name="new_password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "change-password-hint" : undefined} className={input} />
+        <input name="new_password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "change-password-hint" : undefined} className={FIELD} />
       </Field>
       {needsCurrent && !emailRecovery ? <p className="text-sm text-slate">{telegramRecovery ? e.changeForgot : e.changeForgotNoTelegram}</p> : null}
       {needsCurrent && emailRecovery ? (
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate">
           <span>{e.changeForgotEmail}</span>
-          <Link href={`/${lang}/forgot-password`} prefetch={false} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{e.forgot}</Link>
+          <PageLink href={`/${lang}/forgot-password`} className={LINK}>{e.forgot}</PageLink>
         </p>
       ) : null}
     </SettingsForm>

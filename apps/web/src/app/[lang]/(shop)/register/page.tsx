@@ -1,17 +1,19 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { RegisterForm } from "@/components/EmailForms";
+import { PageLink } from "@/components/PageLink";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
+import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { registerWords, shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
 import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
+import { titled } from "@/lib/title";
+import { BUTTON, CARD } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/register">) => titled(params, (t) => t.email.registerTitle);
 
 // One registration page for everyone (D-119): name, email and password, or
 // Telegram, which makes the account itself. A seller is this same account,
@@ -30,10 +32,10 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{e.registerTitle}</h1>
       {me ? (
-        <div className="space-y-4 rounded-card border border-line bg-white p-5">
+        <div className={`${CARD} space-y-4 p-5`}>
           <p>{e.signedInAlready}</p>
           <p className="break-words">{fill(t.auth.signedInAs, { who: shownAs(me) })}</p>
-          <Link href={`/${lang}/account`} className="inline-flex min-h-12 items-center rounded-card bg-highland px-5 font-bold text-white">{t.account.title}</Link>
+          <PageLink href={accountHref(lang, "menu")} className={BUTTON}>{t.account.title}</PageLink>
         </div>
       ) : methods?.email ? (
         <>
@@ -42,7 +44,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
               nothing here can tell that this form is theirs: a new account
               made here would be a second one. Said before the form. */}
           {methods.telegram ? <p className="rounded-card border border-line bg-mint p-3 text-sm">{e.registerTelegramUsers}</p> : null}
-          <section aria-labelledby="register" className="space-y-4 rounded-card border border-line bg-white p-5">
+          <section aria-labelledby="register" className={`${CARD} space-y-4 p-5`}>
             <h2 id="register" className="sr-only">{e.create}</h2>
             <RegisterForm
               lang={lang}
@@ -63,7 +65,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
           ) : null}
           <p className="flex flex-wrap items-center gap-x-2">
             <span>{e.haveAccount}</span>
-            <Link href={`/${lang}/sign-in${keep}`} className="inline-flex min-h-12 items-center font-bold text-pine underline">{e.signInInstead}</Link>
+            <PageLink href={`/${lang}/sign-in${keep}`} className="inline-flex min-h-12 items-center font-bold text-pine underline">{e.signInInstead}</PageLink>
           </p>
         </>
       ) : (

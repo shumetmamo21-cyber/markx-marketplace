@@ -5,6 +5,7 @@ import { useState } from "react";
 import { qrMatrix } from "@/lib/qr";
 import { CARD_SIZES, type CardFormat, cardLayout } from "@/lib/share";
 import { COLOURS } from "@/lib/theme";
+import { BUTTON_QUIET } from "@/lib/ui";
 
 export type CardText = {
   brand: string; // the wordmark in the page's language
@@ -140,7 +141,7 @@ export function ShareCards({ text, fileStem, labels }: { text: CardText; fileSte
       <ul className="flex flex-wrap gap-2">
         {(["telegram", "tiktok"] as const).map((format) => (
           <li key={format}>
-            <button type="button" onClick={() => save(format)} disabled={busy !== null} data-card={format} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">
+            <button type="button" onClick={() => save(format)} disabled={busy !== null} data-card={format} className={BUTTON_QUIET}>
               {labels[format]}
             </button>
           </li>

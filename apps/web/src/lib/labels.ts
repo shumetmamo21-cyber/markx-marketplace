@@ -1,8 +1,28 @@
 import type { Messages } from "./i18n";
 
-/** A seller order's or order's status in words; unknown ones as they are. */
-export function statusLabel(t: Messages, status: string): string {
+/** A seller order's or order's status in words; unknown ones as they are.
+ * `delivery`: how it reaches the buyer. What was collected at the shop was not
+ * delivered. */
+export function statusLabel(t: Pick<Messages, "status" | "steps">, status: string, delivery?: string): string {
+  if (status === "delivered" && delivery === "shop_collection") return t.steps.collected;
   return status in t.status ? t.status[status as keyof Messages["status"]] : status;
+}
+
+/** How a shop brings its items, in words. */
+export function deliveryLabel(t: Pick<Messages, "checkout">, method: string): string {
+  return (t.checkout as Record<string, string>)[`method_${method}`] ?? method;
+}
+
+/** How a part of an order is paid, in words. Cash for goods the buyer
+ * collects is paid at the shop, not at a door. */
+export function paymentLabel(t: Pick<Messages, "checkout">, method: string, delivery: string): string {
+  const words: Record<string, string> = t.checkout;
+  return (method === "cash" && delivery === "shop_collection" ? words.pay_cash_shop : words[`pay_${method}`]) ?? method;
+}
+
+/** The same for several shops, each with its own way to bring its items. */
+export function paymentLabels(t: Pick<Messages, "checkout">, method: string, deliveries: readonly string[]): string {
+  return [...new Set(deliveries.map((delivery) => paymentLabel(t, method, delivery)))].join(" · ");
 }
 
 type LabelGroup = keyof Messages["labels"];

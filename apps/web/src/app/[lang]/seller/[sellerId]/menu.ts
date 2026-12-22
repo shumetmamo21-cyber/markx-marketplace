@@ -1,6 +1,8 @@
 import type { Messages } from "@/lib/i18n";
+import { BOX, CHART, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
 
-export type MenuItem = { href: string; label: string; primary: boolean };
+/** `icon`: one of the site's own icons (`lib/icons.ts`, D-124). */
+export type MenuItem = { href: string; label: string; icon: string; primary: boolean };
 
 /** The screens a shop member may open (blueprint I.4), work first. Each is
  * shown only to a role holding its capability (C.3), as /me sends them; the
@@ -10,35 +12,36 @@ export type MenuItem = { href: string; label: string; primary: boolean };
 export function sellerMenu(
   lang: string,
   sellerId: string,
-  membership: { capabilities: readonly string[]; store_slug: string | null },
+  membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
   t: Pick<Messages, "seller">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
   const base = `/${lang}/seller/${sellerId}`;
-  const items: [string | null, string, string, boolean][] = [
-    [null, "", s.navHome, true],
-    ["handle_orders", "/orders", s.navOrders, true],
-    ["manage_offers", "/offers", s.navOffers, true],
+  const items: [string | null, string, string, string, boolean][] = [
+    [null, "", s.navHome, HOME, true],
+    ["handle_orders", "/orders", s.navOrders, RECEIPT, true],
+    ["manage_offers", "/offers", s.navOffers, TAG, true],
     // A shop's own listings of anything legal (D-114).
-    ["manage_offers", "/listings", s.navListings, false],
-    ["reply_to_reviews", "/reviews", s.navReviews, true],
-    ["see_buyer_contact", "/customers", s.navCustomers, false],
-    ["see_performance", "/performance", s.navPerformance, false],
+    ["manage_offers", "/listings", s.navListings, BOX, false],
+    ["reply_to_reviews", "/reviews", s.navReviews, STAR, true],
+    ["see_buyer_contact", "/customers", s.navCustomers, PEOPLE, false],
+    ["see_performance", "/performance", s.navPerformance, CHART, false],
     // MarkX's monthly fee bills (D-116): the owner and finance.
-    ["see_statements", "/bills", s.navBills, false],
-    ["edit_store", "/store", s.navStoreSettings, false],
-    ["manage_staff", "/team", s.navTeam, false],
-    ["change_legal_details", "/documents", s.navDocuments, false],
-    ["change_legal_details", "/legal", s.navLegal, false],
-    ["change_payout_account", "/payout", s.navPayout, false],
+    ["see_statements", "/bills", s.navBills, MONEY, false],
+    ["edit_store", "/store", s.navStoreSettings, SLIDERS, false],
+    ["manage_staff", "/team", s.navTeam, PERSON, false],
+    ["change_legal_details", "/documents", s.navDocuments, PAPER, false],
+    ["change_legal_details", "/legal", s.navLegal, SHIELD, false],
+    ["change_payout_account", "/payout", s.navPayout, WALLET, false],
   ];
   return [
     ...items
       .filter(([capability]) => capability === null || can.has(capability))
-      .map(([, path, label, primary]) => ({ href: `${base}${path}`, label, primary })),
-    ...(membership.store_slug ? [{ href: `/${lang}/s/${membership.store_slug}`, label: s.navStore, primary: false }] : []),
-    { href: `/${lang}`, label: s.navExit, primary: false },
+      .map(([, path, label, icon, primary]) => ({ href: `${base}${path}`, label, icon, primary })),
+    // Buyers see a shop's own page only while it is active.
+    ...(membership.store_slug && (membership.status ?? "active") === "active" ? [{ href: `/${lang}/s/${membership.store_slug}`, label: s.navStore, icon: SHOP, primary: false }] : []),
+    { href: `/${lang}`, label: s.navExit, icon: LEAVE, primary: false },
   ];
 }
 

@@ -22,12 +22,18 @@ const Page = ({ shape, children, wide = true }: { shape: Shape; children: ReactN
   <div data-page={shape} aria-hidden="true" className={`mx-auto space-y-4 px-4 ${wide ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>
 );
 
+const PLACE = {
+  shop: "pt-32 md:pt-24",
+  /** Under a lower bar, and from a tablet on beside the centre's screens. */
+  seller: "pt-20 md:left-[14.5rem] md:pt-24 md:pr-4 md:*:mx-0 md:*:px-0 lg:left-[max(17rem,50%-19rem)]",
+} as const;
+
 /** The placeholders behind `Opening`: each has the outline of the page that is
- * coming, on a phone and on a wide screen. Drawn once in the shop's layout,
- * hidden until a page is asked for. */
-export function OpeningScreen({ label }: { label: string }) {
+ * coming, on a phone and on a wide screen. Drawn once in the layout of the
+ * shop and of the seller centre, hidden until a page is asked for. */
+export function OpeningScreen({ label, place = "shop" }: { label: string; place?: keyof typeof PLACE }) {
   return (
-    <div className="opening fixed inset-0 z-10 overflow-hidden bg-white pt-32 md:pt-24">
+    <div className={`opening fixed inset-0 z-10 overflow-hidden bg-white ${PLACE[place]}`}>
       <p role="status" className="sr-only">{label}</p>
       <Page shape="list">
         <div className="skeleton h-28 md:h-52" />

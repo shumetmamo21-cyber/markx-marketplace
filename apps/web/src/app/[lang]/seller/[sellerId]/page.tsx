@@ -1,120 +1,183 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Icon } from "@/components/Icon";
+import { FoldTitle } from "@/components/Fold";
+import { Note } from "@/components/Note";
+import { NotLoaded } from "@/components/NotLoaded";
+import { PageLink } from "@/components/PageLink";
+import { NotAllowed } from "@/components/seller/NotAllowed";
 import { CloseShopForm, SubmitApplicationForm } from "@/components/seller/SellerForms";
+import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
+import { accountHref } from "@/lib/account-parts";
+import { allowed, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatDay } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
+import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { mayChangeApplication } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
+import { titled } from "@/lib/title";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 import { sellerMenu } from "./menu";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]">) => titled(params, (t) => t.seller.title);
 
-// An application not yet sent, or sent back for documents, offers the send
-// button; the API refuses any other (application_not_editable) and checks
-// that nothing is missing (application_incomplete).
-const ASKS_FOR_REVIEW = new Set(["draft", "needs_documents"]);
-
-// The shop's overview (blueprint I.4, D.3): where the application stands,
-// what MarkX checked, what is still missing (the API's list, for the owner),
-// today's offer counts, and every screen this member's role opens.
+// The seller centre (blueprint I.4, D.3; D-124). A shop that trades reads its
+// summary first: a buyer's problem that waits for its answer, new orders,
+// orders to prepare, this month's sales, fees and bills; then the quick
+// actions. One still applying reads what is missing first (the API's list,
+// for the owner). Below them: the offers' counts, every screen this member's
+// role opens, and what MarkX checked.
 export default async function SellerOverview({ params }: PageProps<"/[lang]/seller/[sellerId]">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const [seller, dashboard, me, telegram] = await Promise.all([
-    api.GET("/api/v1/seller/{seller_id}", { params: { path: { seller_id: sellerId } } }),
-    api.GET("/api/v1/seller/{seller_id}/dashboard", { params: { path: { seller_id: sellerId } } }),
+  const path = { params: { path: { seller_id: sellerId } } };
+  const [seller, dashboard, summary, me, telegram] = await Promise.all([
+    api.GET("/api/v1/seller/{seller_id}", path),
+    tried(api.GET("/api/v1/seller/{seller_id}/dashboard", path)),
+    tried(api.GET("/api/v1/seller/{seller_id}/summary", path)),
     getMe(),
     // The signed-in person's own connection, never a colleague's (D-093).
-    api.GET("/api/v1/me/telegram", {}),
+    tried(api.GET("/api/v1/me/telegram", {})),
   ]);
   const s = t.seller;
-  const shop = seller.data;
-  if (!shop) return <p role="alert">{t.apiErrors.permission_denied}</p>;
+  const shop = allowed(seller);
+  if (!shop) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const base = `/${lang}/seller/${sellerId}`;
   const membership = me?.sellers.find((m) => m.seller_id === sellerId);
-  const screens = membership ? sellerMenu(lang, sellerId, membership, t).filter((item) => item.href !== `/${lang}/seller/${sellerId}`) : [];
+  const screens = membership ? sellerMenu(lang, sellerId, membership, t).filter((item) => item.href !== base) : [];
   const checks = Object.entries(shop.checks).filter(([, done]) => done).map(([key]) => key);
   const d = dashboard.data;
+  const active = shop.status === "active";
+  const applying = shop.status === "applied";
+  const suspended = shop.status === "suspended";
+  const standing = fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) });
+  const levelAndRole = `${fill(s.homeLevel, { level: shop.verification_level })} · ${fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}`;
+  const paused = summary.data?.orders_paused_since;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold">{shop.store.name}</h1>
-        <p>{fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) })}</p>
-        <p className="text-sm text-slate">
-          {fill(s.homeLevel, { level: shop.verification_level })} · {fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}
-        </p>
-        {shop.submitted_at ? <p className="text-sm text-slate">{fill(s.submittedOn, { date: formatDateTime(shop.submitted_at, lang) })}</p> : null}
-        {shop.recheck_due_on ? <p className="text-sm text-slate">{fill(s.recheckDue, { date: formatDate(shop.recheck_due_on, lang) })}</p> : null}
-      </header>
+    <div className="space-y-4">
+      {active ? (
+        // A shop that trades has read this before: one line, and then its work.
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h1 className="text-2xl font-extrabold wrap-anywhere">{shop.store.name}</h1>
+          <p className="text-sm text-slate">{standing}</p>
+        </header>
+      ) : (
+        <header className="space-y-1">
+          <h1 className="text-2xl font-extrabold">{shop.store.name}</h1>
+          <p className="text-sm">{standing}</p>
+          <p className="text-sm text-slate">{levelAndRole}</p>
+          {applying && shop.submitted_at ? <p className="text-sm text-slate">{fill(s.submittedOn, { date: formatDateTime(shop.submitted_at, lang) })}</p> : null}
+        </header>
+      )}
 
-      {shop.review_note ? <p className="rounded-card border border-clay bg-white p-3">{fill(s.reviewNote, { note: shop.review_note })}</p> : null}
+      {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
 
       {shop.missing.length ? (
-        <section aria-labelledby="missing" className="space-y-2 rounded-card border border-highland bg-white p-4">
-          <h2 id="missing" className="font-bold">{s.missingTitle}</h2>
+        <Note tone="ask" as="section" aria-labelledby="missing" className="space-y-2">
+          <h2 id="missing" className={HEADING}>{s.missingTitle}</h2>
           <ul className="list-disc space-y-1 pl-5">
             {shop.missing.map((item) => (
               <li key={item}>
                 {item.startsWith("document:") ? (
-                  <Link href={`/${lang}/seller/${sellerId}/documents`} className="underline">{fill(s.missingDocument, { document: codeLabel(t, "docType", item.slice("document:".length)) })}</Link>
+                  <PageLink href={`${base}/documents`} className="inline-flex min-h-12 items-center underline">{fill(s.missingDocument, { document: codeLabel(t, "docType", item.slice("document:".length)) })}</PageLink>
                 ) : item === "payout_account" ? (
-                  <Link href={`/${lang}/seller/${sellerId}/payout`} className="underline">{s.missingPayout}</Link>
+                  <PageLink href={`${base}/payout`} className="inline-flex min-h-12 items-center underline">{s.missingPayout}</PageLink>
                 ) : (
                   item
                 )}
               </li>
             ))}
           </ul>
-        </section>
+        </Note>
       ) : null}
 
-      {shop.status === "applied" && ASKS_FOR_REVIEW.has(shop.review_state) && shop.capabilities.includes("change_legal_details") ? (
+      {/* The API checks once more that nothing is missing (application_incomplete). */}
+      {applying && mayChangeApplication(shop.review_state) && shop.capabilities.includes("change_legal_details") ? (
         <SubmitApplicationForm sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       ) : null}
 
-      {d ? <p className="text-slate">{fill(s.counts, { active: d.active_offers, paused: d.paused_offers, stale: d.prices_to_confirm, low: d.low_stock_offers })}</p> : null}
-
-      {telegram.data ? (
-        <section aria-labelledby="telegram-alerts" className="space-y-1 rounded-card border border-line bg-white p-4">
-          <h2 id="telegram-alerts" className="font-bold">{s.telegramTitle}</h2>
-          <p>{fill(s.telegramState, { status: t.account.telegram.status[telegramStatus(telegram.data)] })}</p>
-          <Link href={`/${lang}/account#telegram`} className="inline-flex min-h-12 items-center font-semibold underline">{s.telegramManage}</Link>
-        </section>
+      {suspended ? (
+        <Note tone="problem" role="alert" className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
+          <p>{t.notifications.seller_suspended}</p>
+          <PageLink href={`/${lang}/help#help-contact`} className={LINK}>{t.menu.help}</PageLink>
+        </Note>
       ) : null}
+      {/* To everyone who waits for orders; the bill itself only to those who may see it. */}
+      {paused ? <Note tone="problem" role="alert" className="font-semibold">{fill(shop.capabilities.includes("see_statements") ? s.ordersPaused : s.ordersPausedMember, { date: formatDay(paused, lang) })}</Note> : null}
 
-      {checks.length ? (
-        <section aria-labelledby="checked" className="rounded-card border border-line bg-white p-4">
-          <h2 id="checked" className="mb-2 font-bold">{s.checksTitle}</h2>
-          <ul className="grid gap-1 sm:grid-cols-2">
-            {checks.map((key) => <li key={key}>{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</li>)}
+      {/* A shop that may not sell yet has no orders and no sales to sum up, and nothing to add. */}
+      {applying ? null : (
+        <>
+          <ProblemsLine orders={summary.data?.orders} base={base} t={t} />
+          {summary.data ? <SellerSummary summary={summary.data} base={base} lang={lang} t={t} /> : <NotLoaded t={t} />}
+          <QuickActions can={(capability) => shop.capabilities.includes(capability)} active={active} base={base} t={t} />
+        </>
+      )}
+
+      <section aria-labelledby="stock" className={`${CARD} space-y-1 p-4`}>
+        <h2 id="stock" className={HEADING}>
+          {shop.capabilities.includes("manage_offers") ? (
+            <PageLink href={`${base}/offers`} className="flex min-h-12 items-center justify-between gap-2 hover:underline">
+              {s.stockTitle}
+              <Icon d={NEXT} className="h-4 w-4 text-slate" />
+            </PageLink>
+          ) : s.stockTitle}
+        </h2>
+        {!active ? <p className="text-slate">{applying ? s.addWhenActive : s.offersHidden}</p> : d ? <p className="text-slate">{fill(s.counts, { active: d.active_offers, paused: d.paused_offers, stale: d.prices_to_confirm, low: d.low_stock_offers })}</p> : <NotLoaded t={t} />}
+      </section>
+
+      {/* On a wide screen they stand beside the page already. */}
+      <nav aria-labelledby="screens" className="space-y-2 md:hidden">
+        <h2 id="screens" className={HEADING}>{s.screensTitle}</h2>
+        <div className="@container">
+          <ul className="grid grid-cols-2 gap-2 @min-[19rem]:grid-cols-3 @lg:grid-cols-4 @2xl:grid-cols-5">
+            {screens.map((item) => (
+              <li key={item.href} className="min-w-0">
+                <PageLink href={item.href} className={`${CARD} flex h-full min-h-20 flex-col items-center gap-1 px-1 py-3 text-center text-sm font-semibold hover:border-highland`}>
+                  <Icon d={item.icon} className="h-6 w-6 text-highland" />
+                  <span className="max-w-full wrap-anywhere">{item.label}</span>
+                </PageLink>
+              </li>
+            ))}
           </ul>
+        </div>
+      </nav>
+
+      <section aria-labelledby="telegram-alerts" className={`${CARD} space-y-1 p-4`}>
+        <h2 id="telegram-alerts" className={HEADING}>{s.telegramTitle}</h2>
+        {telegram.data ? <p>{fill(s.telegramState, { status: t.account.telegram.status[telegramStatus(telegram.data)] })}</p> : <NotLoaded t={t} />}
+        {/* Where this server has no Telegram there is nothing to set up. */}
+        {telegram.data?.available === false ? null : <PageLink href={`${accountHref(lang, "security")}#telegram`} className={LINK}>{s.telegramManage}</PageLink>}
+      </section>
+
+      {active || checks.length || shop.recheck_due_on ? (
+        <section aria-labelledby="checked" className={`${CARD} space-y-2 p-4`}>
+          <h2 id="checked" className={HEADING}>{s.checksTitle}</h2>
+          {active ? <p className="text-sm text-slate">{levelAndRole}</p> : null}
+          {checks.length ? (
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {checks.map((key) => (
+                <li key={key} className="flex items-start gap-2"><Icon d={CHECK} className="mt-0.5 h-5 w-5 text-highland" /><span>{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</span></li>
+              ))}
+            </ul>
+          ) : null}
+          {shop.recheck_due_on ? <p className="text-sm text-slate">{fill(s.recheckDue, { date: formatDate(shop.recheck_due_on, lang) })}</p> : null}
         </section>
       ) : null}
 
       {shop.capabilities.includes("transfer_or_close") && shop.status !== "closed" ? (
-        <details className="rounded-card border border-clay bg-white p-4">
-          <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-clay">{s.closeTitle}</summary>
+        <details className="rounded-card border border-clay bg-white px-4 py-2">
+          <FoldTitle className="text-clay">{s.closeTitle}</FoldTitle>
           <CloseShopForm lang={lang} sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
         </details>
       ) : null}
-
-      <nav aria-labelledby="screens" className="space-y-2">
-        <h2 id="screens" className="font-bold">{s.screensTitle}</h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {screens.map((item) => (
-            <li key={item.href}>
-              <Link href={item.href} className="flex min-h-12 items-center rounded-card border border-line bg-white px-4 font-semibold hover:border-highland">{item.label}</Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </div>
   );
 }

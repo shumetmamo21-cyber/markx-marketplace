@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
+import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { type EmailLinkKind, emailLink, forgetLink, putAway } from "@/lib/email-link";
 import { type ConfirmWords, emailProblem, type ForgotWords, hintFor, type ResetWords } from "@/lib/email-sign-in";
 import { type ErrorTexts, fill, type Locale } from "@/lib/i18n";
+import { BUTTON_QUIET } from "@/lib/ui";
 
 import { EmailField, Field, input, primary } from "./EmailForms";
+import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
 import { SignOutButton } from "./SignOutButton";
 import { FORGOT_PASSWORD_ACTION, TurnstileWidget } from "./TurnstileWidget";
@@ -24,7 +27,6 @@ type Problem = { code: string; text: string };
 /** A problem and the link it is about. */
 type Said = Problem & { about: string };
 
-const second = "inline-flex min-h-12 items-center rounded-card border border-highland bg-white px-4 font-semibold";
 
 /** "Forgot password?" by email. The API gives one answer whether or not an
  * account has the address, and so does this page. */
@@ -61,10 +63,10 @@ export function ForgotForm({ lang, t, minutes, siteKey }: { lang: Locale; t: T<F
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="font-semibold text-clay" /> : null}
       <button type="submit" disabled={busy} className={primary}>{busy ? e.askingLink : e.askLink}</button>
       {asked ? (
-        <div role="status" className="space-y-2 rounded-card border-2 border-highland bg-mint p-3" data-link-asked="">
+        <Note tone="good" strong role="status" className="space-y-2" data-link-asked="">
           <p className="font-semibold">{fill(e.linkAsked, { minutes })}</p>
           <p className="text-sm">{e.linkAskedNothing}</p>
-        </div>
+        </Note>
       ) : null}
     </form>
   );
@@ -141,7 +143,7 @@ export function ResetPasswordForm({ lang, t, minLength }: { lang: Locale; t: T<R
     return (
       <div className="space-y-4" data-no-link={problem ? undefined : ""}>
         {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : <p>{e.resetNoLink}</p>}
-        <Link href={`/${lang}/forgot-password`} className={second}>{e.askNewLink}</Link>
+        <Link href={`/${lang}/forgot-password`} className={BUTTON_QUIET}>{e.askNewLink}</Link>
       </div>
     );
   }
@@ -175,7 +177,7 @@ export function ResetPasswordForm({ lang, t, minLength }: { lang: Locale; t: T<R
         }
         setSaved(true);
         forgetLink(window, "reset");
-        router.replace(`/${lang}/account#sign-in-ways`);
+        router.replace(`${accountHref(lang, "security")}#sign-in-ways`);
         router.refresh();
       }}
     >
@@ -210,7 +212,7 @@ export function ConfirmEmail({ lang, t, account, signOut }: { lang: Locale; t: T
       <div className="space-y-4" data-email-confirmed="">
         <p role="status" className="text-lg font-bold text-highland">{e.confirmDone}</p>
         {(done ?? account)?.recovers ? <p>{e.confirmDoneLead}</p> : null}
-        <Link href={`/${lang}/account#sign-in-ways`} className={second}>{e.toAccount}</Link>
+        <Link href={`${accountHref(lang, "security")}#sign-in-ways`} className={BUTTON_QUIET}>{e.toAccount}</Link>
       </div>
     );
   }
@@ -219,7 +221,7 @@ export function ConfirmEmail({ lang, t, account, signOut }: { lang: Locale; t: T
     return (
       <div className="space-y-4" data-no-link="">
         <p>{e.confirmNoLink}</p>
-        <Link href={`/${lang}/account#sign-in-ways`} className={second}>{e.toAccount}</Link>
+        <Link href={`${accountHref(lang, "security")}#sign-in-ways`} className={BUTTON_QUIET}>{e.toAccount}</Link>
       </div>
     );
   }
@@ -264,11 +266,11 @@ export function ConfirmEmail({ lang, t, account, signOut }: { lang: Locale; t: T
           keeps the link and leads back here. */}
       {problem?.code === "email_link_invalid" || problem?.code === "customer_session_required" ? (
         <div className="flex flex-wrap items-start gap-3">
-          {problem.code === "email_link_invalid" ? <Link href={`/${lang}/account#sign-in-ways`} className={second}>{e.askNewLink}</Link> : null}
+          {problem.code === "email_link_invalid" ? <Link href={`${accountHref(lang, "security")}#sign-in-ways`} className={BUTTON_QUIET}>{e.askNewLink}</Link> : null}
           <SignOutButton label={signOut} home={here} />
         </div>
       ) : null}
-      {problem?.code === "not_authenticated" ? <Link href={signIn} className={second}>{e.signInInstead}</Link> : null}
+      {problem?.code === "not_authenticated" ? <Link href={signIn} className={BUTTON_QUIET}>{e.signInInstead}</Link> : null}
     </div>
   );
 }
