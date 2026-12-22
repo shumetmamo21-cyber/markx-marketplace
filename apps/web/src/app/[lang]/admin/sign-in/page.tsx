@@ -27,7 +27,7 @@ export default async function StaffSignInPage({ params }: PageProps<"/[lang]/adm
   if (me?.session_kind === "staff" && me.staff) redirect(`/${lang}/admin`);
   const methods = me ? null : await getSignInMethods();
   const forms = { admin: t.admin, apiErrors: t.apiErrors };
-  const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code";
+  const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code" || me?.sign_in_method === "email_link";
   return (
     <main id="main" className="mx-auto max-w-sm space-y-5 px-4 py-12">
       <Wordmark label={t.brand.tagline} />

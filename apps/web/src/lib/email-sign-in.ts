@@ -52,7 +52,17 @@ export function hintFor(e: Pick<Messages["email"], "passwordHint">, minLength: n
 // page carries the texts of the others.
 const SIGN_IN = ["email", "password", "continue", "continuing", "forgot", "tooShort", "pausedFor", "botCheck"] as const;
 const REGISTER = [
-  "name", "email", "password", "passwordHint", "create", "creating", "notConfirmedNote", "notConfirmedNoteNoTelegram",
+  "name", "email", "password", "passwordHint", "create", "creating", "notConfirmedNote", "notConfirmedNoteNoTelegram", "confirmNote",
+  "tooShort", "pausedFor", "botCheck",
+] as const;
+// Links by email (D-122).
+const FORGOT = ["email", "askLink", "askingLink", "linkAsked", "linkAskedNothing", "botCheckForgot", "tooShort", "pausedFor", "botCheck"] as const;
+const RESET = [
+  "resetFor", "resetLead", "resetNoLink", "resetDone", "askingLink", "askNewLink", "newPassword", "passwordHint", "setPassword", "settingPassword",
+  "tooShort", "pausedFor", "botCheck",
+] as const;
+const CONFIRM = [
+  "confirmLead", "confirm", "confirming", "confirmDone", "confirmDoneLead", "confirmSignIn", "confirmNoAddress", "confirmNoLink", "signInInstead", "toAccount", "askingLink", "askNewLink",
   "tooShort", "pausedFor", "botCheck",
 ] as const;
 const RECOVER = ["email", "code", "codeHint", "newPassword", "passwordHint", "setPassword", "settingPassword", "tooShort", "pausedFor", "botCheck"] as const;
@@ -61,6 +71,9 @@ type EmailWords = Messages["email"];
 export type SignInWords = Pick<EmailWords, (typeof SIGN_IN)[number]>;
 export type RegisterWords = Pick<EmailWords, (typeof REGISTER)[number]>;
 export type RecoverWords = Pick<EmailWords, (typeof RECOVER)[number]>;
+export type ForgotWords = Pick<EmailWords, (typeof FORGOT)[number]>;
+export type ResetWords = Pick<EmailWords, (typeof RESET)[number]>;
+export type ConfirmWords = Pick<EmailWords, (typeof CONFIRM)[number]>;
 
 function pick<K extends keyof EmailWords>(e: EmailWords, keys: readonly K[]): Pick<EmailWords, K> {
   return Object.fromEntries(keys.map((key) => [key, e[key]])) as Pick<EmailWords, K>;
@@ -69,6 +82,9 @@ function pick<K extends keyof EmailWords>(e: EmailWords, keys: readonly K[]): Pi
 export const signInWords = (e: EmailWords): SignInWords => pick(e, SIGN_IN);
 export const registerWords = (e: EmailWords): RegisterWords => pick(e, REGISTER);
 export const recoverWords = (e: EmailWords): RecoverWords => pick(e, RECOVER);
+export const forgotWords = (e: EmailWords): ForgotWords => pick(e, FORGOT);
+export const resetWords = (e: EmailWords): ResetWords => pick(e, RESET);
+export const confirmWords = (e: EmailWords): ConfirmWords => pick(e, CONFIRM);
 
 /** A recovery code as typed or read out on the phone: digits only, at most
  * the 16 of a code (P-119-18). The API accepts spaces and dashes too; this

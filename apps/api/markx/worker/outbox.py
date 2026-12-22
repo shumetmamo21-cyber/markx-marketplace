@@ -20,13 +20,17 @@ never has one. The worker handles one row per transaction:
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+import threading
+import time
+from collections.abc import Callable, Collection, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.accounts import email_links
 from markx.core.db import session_scope
 from markx.images import service as images
 from markx.notifications import delivery
@@ -44,6 +48,12 @@ MAX_ATTEMPTS = 8
 RETRY_BASE = timedelta(seconds=30)
 RETRY_MAX = timedelta(hours=1)
 DEFAULT_BATCH = 100
+# Email may keep the worker waiting: a mail server that lets MarkX in and then
+# says nothing costs `MARKX_EMAIL_TIMEOUT_SECONDS` for each one. After so many
+# seconds with it in one pass the other emails stay for the next pass, so
+# that everything else goes out, the jobs run and the worker shows in time
+# that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
+EMAIL_SECONDS_PER_PASS = 60.0
 
 Handler = Callable[[Session, Outbox], None]
 
@@ -79,6 +89,7 @@ HANDLERS: dict[str, Handler] = {
     images.TOPIC_RENDER: images.handle_render,
     ops.TOPIC_ALERT: ops.handle_alert,
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
+    email_links.TOPIC_LINK: email_links.handle,
 }
 
 
@@ -96,13 +107,20 @@ class DrainReport:
         return self.done + self.retried + self.failed
 
 
-def _handle_next(now: datetime, handlers: Mapping[str, Handler]) -> str | None:
-    """Handle one due row in one transaction. Returns what happened to it, or
-    None when no row is due and free."""
+def _handle_next(
+    now: datetime, handlers: Mapping[str, Handler], *, not_now: Collection[str] = ()
+) -> tuple[str, str] | None:
+    """Handle one due row in one transaction. Returns what happened to it and
+    its topic, or None when no row is due and free. Rows of the topics in
+    `not_now` are left alone."""
     with session_scope() as db:
         row = db.scalar(
             select(Outbox)
-            .where(Outbox.status == "pending", Outbox.run_after <= now)
+            .where(
+                Outbox.status == "pending",
+                Outbox.run_after <= now,
+                *([Outbox.topic.not_in(not_now)] if not_now else []),
+            )
             .order_by(Outbox.run_after, Outbox.id)
             .limit(1)
             .with_for_update(skip_locked=True)
@@ -127,7 +145,7 @@ def _handle_next(now: datetime, handlers: Mapping[str, Handler]) -> str | None:
                     exc_info=exc,
                     extra={"outbox_id": str(row.id), "topic": row.topic, "attempts": row.attempts},
                 )
-                return "failed"
+                return "failed", row.topic
             row.run_after = now + retry_delay(row.attempts)
             logger.warning(
                 "outbox message will be retried",
@@ -138,11 +156,17 @@ def _handle_next(now: datetime, handlers: Mapping[str, Handler]) -> str | None:
                     "error": row.last_error,
                 },
             )
-            return "retried"
+            return "retried", row.topic
         row.status = "done"
         row.last_error = None
         row.finished_at = datetime.now(UTC)
-        return "done"
+        return "done", row.topic
+
+
+# A worker that runs until it is told to stop says here how it is told. Once
+# that is set, `drain` takes no further row: each may be an email that takes a
+# while (D-122), and a worker that is told to leave has a minute.
+told_to_stop: ContextVar[threading.Event | None] = ContextVar("told_to_stop", default=None)
 
 
 def drain(
@@ -154,12 +178,21 @@ def drain(
     """Handle due rows, oldest first, until none is left or `limit` rows were
     handled. `limit=None` handles every row due at `now` (D-082). That ends:
     each row is handled once per call, and leaves it done, failed, or due
-    again only after `now` (a retry is always scheduled later than `now`)."""
+    again only after `now` (a retry is always scheduled later than `now`).
+    With a limit, email that keeps the worker waiting is left for the next
+    call after `EMAIL_SECONDS_PER_PASS`."""
     now = now or datetime.now(UTC)
     report = DrainReport()
-    while limit is None or report.handled < limit:
-        outcome = _handle_next(now, handlers)
-        if outcome is None:
+    stop = told_to_stop.get()
+    with_email = 0.0
+    while (limit is None or report.handled < limit) and not (stop is not None and stop.is_set()):
+        enough = limit is not None and with_email >= EMAIL_SECONDS_PER_PASS
+        began = time.monotonic()
+        handled = _handle_next(now, handlers, not_now=(email_links.TOPIC_LINK,) if enough else ())
+        if handled is None:
             break
+        outcome, topic = handled
+        if topic == email_links.TOPIC_LINK:
+            with_email += time.monotonic() - began
         setattr(report, outcome, getattr(report, outcome) + 1)
     return report

@@ -6,8 +6,9 @@ of workers may run side by side; the database decides who does what.
 
 The running worker drains at most one batch (100 messages) per pass, so under
 a backlog the scheduled jobs still run every few seconds; when a batch was
-full it starts the next pass at once. `--once` drains everything that is due
-(D-082).
+full it starts the next pass at once. While a mail server keeps it waiting
+they run at least every minute and a half (`outbox.EMAIL_SECONDS_PER_PASS`,
+D-122). `--once` drains everything that is due (D-082).
 """
 
 from __future__ import annotations
@@ -100,12 +101,16 @@ def run_forever(stop: threading.Event | None = None) -> None:
     stop = stop or threading.Event()
     logger.info("worker started", extra={"poll_seconds": config.worker_poll_seconds})
     touch_heartbeat(config.worker_heartbeat_file)
-    while not stop.is_set():
-        report = run_once()
-        touch_heartbeat(config.worker_heartbeat_file)
-        # A full batch means more is waiting: go again without the pause.
-        if report.outbox.handled < outbox.DEFAULT_BATCH:
-            stop.wait(config.worker_poll_seconds)
+    before = outbox.told_to_stop.set(stop)
+    try:
+        while not stop.is_set():
+            report = run_once()
+            touch_heartbeat(config.worker_heartbeat_file)
+            # A full batch means more is waiting: go again without the pause.
+            if report.outbox.handled < outbox.DEFAULT_BATCH:
+                stop.wait(config.worker_poll_seconds)
+    finally:
+        outbox.told_to_stop.reset(before)
     logger.info("worker stopped")
 
 

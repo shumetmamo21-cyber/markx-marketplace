@@ -32,6 +32,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
   if (step.kind === "phone") {
     return (
       <form
+        method="post"
         className="space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();
@@ -74,6 +75,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
   }
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();

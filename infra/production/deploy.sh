@@ -26,6 +26,9 @@
 #   infra/production/deploy.sh alert-test [--send-heartbeat]
 #                                                 a test alert to the staff Telegram group, and
 #                                                 whether the outside heartbeat is on (BK-4)
+#   infra/production/deploy.sh email-test ADDRESS a test email to ADDRESS, one whose inbox you can
+#                                                 read, with the email settings now in api.env
+#                                                 (D-122; docs/DEPLOYMENT.md, "Email")
 #   infra/production/deploy.sh watch              alert when a container stays unhealthy or stopped
 #   infra/production/deploy.sh watch install-timer
 #                                                 the systemd timer that runs "watch" every 5 minutes
@@ -729,6 +732,19 @@ cmd_alert_test() {
   say "alert-test: PASSED. Confirm on the phone that the message arrived."
 }
 
+# D-122: one test email, from a container of its own, so with the settings that
+# are in api.env now, also before the API and the worker are started with them.
+cmd_email_test() {
+  [[ $# -eq 1 && "$1" == ?*@?* && "$1" != -* ]] \
+    || fail "email-test ADDRESS: one email address whose inbox you can read"
+  export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
+  [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
+  say "== a test email from this server"
+  compose run --rm --no-deps -T worker python -m markx.ops.email_test "$1" \
+    || fail "email-test: FAILED. What to do is said above"
+  say "email-test: PASSED. Confirm in that inbox (or its spam folder) that the email arrived."
+}
+
 # The services that must always be running (migrate is a one-time step).
 watched_services=(postgres api worker web proxy backup)
 
@@ -867,11 +883,12 @@ case "$command" in
   status) export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"; cmd_status ;;
   certificate) cmd_certificate "$@" ;;
   alert-test) cmd_alert_test "$@" ;;
+  email-test) cmd_email_test "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;
            *) fail "watch: (nothing) | install-timer" ;;
          esac ;;
   escrow-secrets) cmd_escrow_secrets ;;
-  *) sed -n '2,50p' "$0"; exit 2 ;;
+  *) sed -n '2,53p' "$0"; exit 2 ;;
 esac

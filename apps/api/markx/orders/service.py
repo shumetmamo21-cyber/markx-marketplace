@@ -1232,10 +1232,10 @@ def _guest_network_limit(kind: str, limit: int) -> Conflict:
 # -- accounts with no confirmed phone number (D-119) -------------------------------------
 #
 # Since the founder's decision of 9 December 2026 anyone may make an account
-# with an email address and a password. MarkX cannot send email yet, so the
-# address is not confirmed, and the account has no confirmed phone number
-# until Telegram confirms one: such an account is no more known than a guest,
-# and one person could make many. So that "each account needs its own
+# with an email address and a password. Such an account has no confirmed
+# phone number until Telegram confirms one, and a confirmed email address
+# (D-122) does not stand in for it, since anyone can have many: the account is
+# no more known than a guest, and one person could make many. So that "each account needs its own
 # verified phone number" (D.2) is not quietly lost, PROVISIONAL P-119-12, to
 # be confirmed before going live: until its number is confirmed, an account
 #

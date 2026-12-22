@@ -1,0 +1,255 @@
+"""What MarkX's emails say (D-122), in English and in Amharic.
+
+Every email carries both languages, the one of the page the person was on
+first, as plain text and as HTML that say the same. Each language's link
+opens that language's page. No picture, no tracking, nothing loaded from
+anywhere. Nothing a person typed is ever in an email MarkX sends, not even
+the name on the account: otherwise anyone could make MarkX send their own
+words to an address that is not theirs. The only text from outside this file
+is MarkX's support contact (the setting `support.contact`), written by staff.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from html import escape
+
+from markx.notifications.email import OutgoingEmail
+
+LANGUAGES = ("en", "am")
+# MarkX's white and green (apps/web/src/lib/theme.ts).
+_GREEN = "#11694e"
+_INK = "#10251c"
+_SOFT = "#4f5f57"
+
+
+@dataclass(frozen=True, slots=True)
+class _Words:
+    """One email in one language. `button` is the link's own words."""
+
+    subject: str
+    before: tuple[str, ...]
+    button: str | None = None
+    after: tuple[str, ...] = ()
+
+
+# In every email, so people learn what a false one looks like.
+_NEVER = {
+    "en": "MarkX never asks for your password by email.",
+    "am": "ማርክኤክስ የይለፍ ቃልዎን በኢሜይል በፍጹም አይጠይቅም።",
+}
+_SUPPORT = {"en": "MarkX support: {contact}", "am": "የማርክኤክስ ድጋፍ፦ {contact}"}
+# While `support.contact` is empty: the Help page, which says so too.
+_HELP_PAGE = {"en": "Help: {url}", "am": "እርዳታ፦ {url}"}
+_COPY = {
+    "en": "If the button does not work, copy this address into your browser:",
+    "am": "ቁልፉ ካልሠራ ይህን አድራሻ ቀድተው በአሳሽዎ ይክፈቱ፦",
+}
+
+
+def _hours(count: int, language: str) -> str:
+    return f"{count} ሰዓት" if language == "am" else f"{count} hour{'' if count == 1 else 's'}"
+
+
+def _minutes(count: int, language: str) -> str:
+    return f"{count} ደቂቃ" if language == "am" else f"{count} minute{'' if count == 1 else 's'}"
+
+
+def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
+    lives = _hours(hours, language)
+    # What a confirmed address is good for. Not for staff: their password is
+    # never chosen by email (P-119-10).
+    good_for = (
+        {
+            "en": (
+                "Once the address is confirmed, MarkX can email you a link to choose a new "
+                "password if you ever forget yours.",
+            ),
+            "am": ("አድራሻው ከተረጋገጠ በኋላ የይለፍ ቃልዎን ቢረሱ፣ አዲስ የሚመርጡበትን ሊንክ ማርክኤክስ በኢሜይል ሊልክልዎ ይችላል።",),
+        }[language]
+        if recovers
+        else ()
+    )
+    if language == "am":
+        return _Words(
+            subject="የኢሜይል አድራሻዎን ያረጋግጡ",
+            before=("ይህ የኢሜይል አድራሻ የእርስዎ መሆኑን እባክዎ ያረጋግጡ።",),
+            button="አድራሻዬን አረጋግጥ",
+            after=(
+                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ "
+                "መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።",
+                *good_for,
+                "ይህን አድራሻ ለማርክኤክስ የሰጡት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ አድራሻው ሳይረጋገጥ ይቆያል።",
+            ),
+        )
+    return _Words(
+        subject="Confirm your email address",
+        before=("Please confirm that this email address is yours.",),
+        button="Confirm my address",
+        after=(
+            f"The link works once, for {lives}. It works only while you are signed in to the "
+            "MarkX account that has this address; if you are not, MarkX asks you to sign in "
+            "first.",
+            *good_for,
+            "If you did not give MarkX this address, ignore this email: the address stays "
+            "unconfirmed.",
+        ),
+    )
+
+
+def _reset_words(language: str, minutes: int) -> _Words:
+    lives = _minutes(minutes, language)
+    if language == "am":
+        return _Words(
+            subject="አዲስ የይለፍ ቃል ይምረጡ",
+            before=(
+                "ይህ የኢሜይል አድራሻ ላለው የማርክኤክስ መለያ አዲስ የይለፍ ቃል ለመምረጥ ተጠይቋል። የጠየቁት እርስዎ "
+                "ከሆኑ ይህን ሊንክ ይክፈቱ።",
+            ),
+            button="አዲስ የይለፍ ቃል ምረጥ",
+            after=(
+                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። አዲስ የይለፍ ቃል ሲመርጡ በዚያው አሳሽ ይገባሉ፤ "
+                "በሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ግን ከመለያዎ ይወጣሉ።",
+                "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ የይለፍ ቃልዎ እንዳለ ይቆያል። ኢሜይልዎን ሌላ ሰው "
+                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።",
+                "ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሠራተኞችም ቢሆን።",
+            ),
+        )
+    return _Words(
+        subject="Choose a new password",
+        before=(
+            "Someone asked to choose a new password for the MarkX account that has this email "
+            "address. If it was you, open this link.",
+        ),
+        button="Choose a new password",
+        after=(
+            f"The link works once, for {lives}. Choosing a new password signs you in there and "
+            "signs you out on every other phone and computer.",
+            "If it was not you, ignore this email: your password stays as it is. If someone else "
+            "may be able to read your email, change your password on your account page: this link "
+            "then stops working.",
+            "Never give this link to anyone, not even to MarkX staff.",
+        ),
+    )
+
+
+_TEST_WORDS = {
+    "en": _Words(
+        subject="Test email",
+        before=(
+            "This is a test email from MarkX. If you can read it, this server can send email. "
+            "There is nothing you need to do.",
+        ),
+    ),
+    "am": _Words(
+        subject="የሙከራ ኢሜይል",
+        before=(
+            "ይህ ከማርክኤክስ የተላከ የሙከራ ኢሜይል ነው። ማንበብ ከቻሉ ይህ ሰርቨር ኢሜይል መላክ ይችላል ማለት ነው። "
+            "ምንም ማድረግ አያስፈልግዎትም።",
+        ),
+    ),
+}
+
+
+def _footer(language: str, contact: str, origin: str) -> tuple[str, str]:
+    contact = " ".join(contact.split())
+    line = (
+        _SUPPORT[language].format(contact=contact)
+        if contact
+        else _HELP_PAGE[language].format(url=f"{origin}/{language}/help")
+    )
+    return _NEVER[language], line
+
+
+def _as_text(words: _Words, link: str | None, footer: tuple[str, str]) -> str:
+    parts = [*words.before]
+    if link is not None:
+        parts.append(f"{words.button}:\n{link}" if words.button else link)
+    parts += [*words.after, "\n".join(footer)]
+    return "\n\n".join(parts)
+
+
+def _as_html(language: str, words: _Words, link: str | None, footer: tuple[str, str]) -> str:
+    paragraph = f'<p style="margin:0 0 14px;color:{_INK}">'
+    small = f'<p style="margin:0 0 6px;font-size:13px;color:{_SOFT}">'
+    parts = [f"{paragraph}{escape(line)}</p>" for line in words.before]
+    if link is not None and words.button is not None:
+        address = escape(link, quote=True)
+        parts.append(
+            f'<p style="margin:0 0 14px"><a href="{address}" style="display:inline-block;'
+            f"padding:12px 20px;border-radius:8px;background:{_GREEN};color:#ffffff;"
+            f'font-weight:bold;text-decoration:none">{escape(words.button)}</a></p>'
+            f"{small}{escape(_COPY[language])}</p>"
+            f'<p style="margin:0 0 14px;font-size:13px;word-break:break-all">'
+            f'<a href="{address}" style="color:{_GREEN}">{address}</a></p>'
+        )
+    parts += [f"{paragraph}{escape(line)}</p>" for line in words.after]
+    parts += [f"{small}{escape(line)}</p>" for line in footer]
+    return f'<div lang="{language}">{"".join(parts)}</div>'
+
+
+def _compose(
+    *,
+    to: str,
+    language: str,
+    words: Mapping[str, _Words],
+    links: Mapping[str, str] | None,
+    contact: str,
+    origin: str,
+) -> OutgoingEmail:
+    first = language if language in LANGUAGES else "am"
+    order = [first, *(other for other in LANGUAGES if other != first)]
+    link = {code: links[code] if links is not None else None for code in order}
+    footers = {code: _footer(code, contact, origin) for code in order}
+    texts = [_as_text(words[code], link[code], footers[code]) for code in order]
+    blocks = [_as_html(code, words[code], link[code], footers[code]) for code in order]
+    rule = f'<hr style="border:0;border-top:1px solid {_GREEN};margin:22px 0">'
+    return OutgoingEmail(
+        to=to,
+        subject="MarkX: " + " / ".join(words[code].subject for code in order),
+        text="MarkX\n\n" + "\n\n----------\n\n".join(texts) + "\n",
+        html=(
+            f'<!doctype html><html lang="{first}"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>MarkX</title></head><body style="margin:0;padding:20px;background:#ffffff">'
+            '<div style="max-width:520px;margin:0 auto;font-family:sans-serif;font-size:16px;'
+            f'line-height:1.55"><p style="margin:0 0 18px;font-size:22px;font-weight:bold;'
+            f'color:{_GREEN}">MarkX</p>{rule.join(blocks)}</div></body></html>'
+        ),
+    )
+
+
+def confirm_email(
+    *,
+    to: str,
+    language: str,
+    links: Mapping[str, str],
+    hours: int,
+    contact: str,
+    origin: str,
+    recovers: bool = True,
+) -> OutgoingEmail:
+    """ "Is this address yours?" `links` holds each language's own link;
+    `recovers`: whether a forgotten password can then be replaced by email."""
+    words = {code: _confirm_words(code, hours, recovers) for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=words, links=links, contact=contact, origin=origin
+    )
+
+
+def reset_email(
+    *, to: str, language: str, links: Mapping[str, str], minutes: int, contact: str, origin: str
+) -> OutgoingEmail:
+    """ "Forgot password?": the link that chooses a new one."""
+    words = {code: _reset_words(code, minutes) for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=words, links=links, contact=contact, origin=origin
+    )
+
+
+def test_email(*, to: str, language: str, contact: str, origin: str) -> OutgoingEmail:
+    """The operator's test (`python -m markx.ops.email_test`)."""
+    return _compose(
+        to=to, language=language, words=_TEST_WORDS, links=None, contact=contact, origin=origin
+    )

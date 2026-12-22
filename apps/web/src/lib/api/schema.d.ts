@@ -1492,6 +1492,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Offer
+         * @description Whether this server sends email (D-122): the website offers links by
+         *     email only then.
+         */
+        get: operations["email_offer_api_v1_auth_email_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Forgot password, by email (D-122): MarkX emails a link that chooses a
+         *     new password, if an account has this address and the address is
+         *     confirmed. The answer is the same whether or not one has. Limited per
+         *     address, per network and in all; 403 `email_sending_off` while this
+         *     server sends no email.
+         */
+        post: operations["forgot_password_api_v1_auth_email_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email/recover": {
         parameters: {
             query?: never;
@@ -1528,11 +1573,58 @@ export interface paths {
         /**
          * Register With Email
          * @description Make an account with a name, an email address and a password, signed
-         *     in at once (D-119). The address is not confirmed: MarkX cannot send email
-         *     yet. Refused while signed in: an account gets an email address on its
-         *     account page instead, so one person never has two accounts by accident.
+         *     in at once (D-119). The address is not yet confirmed; where this server
+         *     sends email, a link that confirms it goes out (D-122). Refused while
+         *     signed in: an account gets an email address on its account page instead,
+         *     so one person never has two accounts by accident.
          */
         post: operations["register_with_email_api_v1_auth_email_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password With Link
+         * @description Choose a new password with the link MarkX emailed (D-122). It works
+         *     once, for a limited time. Every session of the account ends; this browser
+         *     is signed in. A link that does not work gets one answer, whatever the
+         *     reason; one that does always works, whatever the limits.
+         */
+        post: operations["reset_password_with_link_api_v1_auth_email_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email/reset/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Reset Link
+         * @description Which account a link MarkX emailed chooses a new password for (D-122),
+         *     as `a…@example.com`: the page shows it before the person types one. Uses
+         *     nothing up. A link that does not work gets the same answer as when it is
+         *     used.
+         */
+        post: operations["check_reset_link_api_v1_auth_email_reset_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2494,9 +2586,51 @@ export interface paths {
          * Add Email
          * @description Add an email address and a password to the signed-in account (D-119),
          *     for someone who signs in with Telegram. An address another account has
-         *     is refused: one person, one account.
+         *     is refused: one person, one account. Where this server sends email, a
+         *     link that confirms the address goes out (D-122).
          */
         post: operations["add_email_api_v1_me_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Email
+         * @description Confirm the address with the link MarkX emailed to it (D-122), signed in
+         *     to the account that has the address. It works once, for a limited time.
+         */
+        post: operations["confirm_email_api_v1_me_email_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For Confirmation
+         * @description Email me a link that confirms my address (D-122).
+         */
+        post: operations["ask_for_confirmation_api_v1_me_email_confirmation_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4173,6 +4307,11 @@ export interface components {
         AddEmailIn: {
             /** Email */
             email: string;
+            /**
+             * Language
+             * @description The language of the page, for the email that confirms the address (D-122); the account's own when left out.
+             */
+            language?: string | null;
             /** Password */
             password: string;
         };
@@ -5402,6 +5541,58 @@ export interface components {
             /** May Apply */
             may_apply: boolean;
         };
+        /** EmailConfirmIn */
+        EmailConfirmIn: {
+            /** Token */
+            token: string;
+        };
+        /**
+         * EmailConfirmationIn
+         * @description Email me a link that confirms my address (D-122).
+         */
+        EmailConfirmationIn: {
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+        };
+        /**
+         * EmailForgotIn
+         * @description "Forgot password?" by email (D-122).
+         */
+        EmailForgotIn: {
+            /** Bot Token */
+            bot_token?: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+        };
+        /**
+         * EmailOfferOut
+         * @description Whether this server sends email, and how long its links live (D-122).
+         */
+        EmailOfferOut: {
+            /**
+             * Confirm Hours
+             * @description Hours a link that confirms an address works.
+             */
+            confirm_hours: number;
+            /**
+             * On
+             * @description MarkX sends email from this server. While false, no link by email is offered and asking for one is refused with email_sending_off; a link that went out before still works until it expires.
+             */
+            on: boolean;
+            /**
+             * Reset Minutes
+             * @description Minutes a link to choose a new password works.
+             */
+            reset_minutes: number;
+        };
         /**
          * EmailRecoverIn
          * @description Forgot password, through MarkX staff (D-119): the one-time code staff
@@ -5433,6 +5624,32 @@ export interface components {
             name: string;
             /** Password */
             password: string;
+        };
+        /**
+         * EmailResetCheckIn
+         * @description The link from the email, before a new password is typed (D-122).
+         */
+        EmailResetCheckIn: {
+            /** Token */
+            token: string;
+        };
+        /** EmailResetCheckOut */
+        EmailResetCheckOut: {
+            /**
+             * Email
+             * @description The account's address, all but hidden: a…@example.com.
+             */
+            email: string;
+        };
+        /**
+         * EmailResetIn
+         * @description The link from the email and the new password (D-122).
+         */
+        EmailResetIn: {
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token: string;
         };
         /** EmailSignInIn */
         EmailSignInIn: {
@@ -5918,6 +6135,12 @@ export interface components {
              */
             email_confirmed: boolean;
             /**
+             * Email Recovery
+             * @description Whether “Forgot password?” by email works for this account now: this server sends email, the address is confirmed and the account is not a staff account (D-122). Said only here, to the person signed in.
+             * @default false
+             */
+            email_recovery: boolean;
+            /**
              * Has Password
              * @default false
              */
@@ -5947,13 +6170,13 @@ export interface components {
             session_kind: string;
             /**
              * Sign In Method
-             * @description How this session was signed in: sms, telegram, mini_app, password, recovery_code or staff; null for a session from before D-119.
+             * @description How this session was signed in: sms, telegram, mini_app, password, recovery_code, email_link or staff; null for a session from before D-119.
              */
             sign_in_method?: string | null;
             staff: components["schemas"]["StaffOut"] | null;
             /**
              * Telegram Connect Blocked Until
-             * @description After a recovery with a staff code, no Telegram account can be connected until then (D-119, P-119-20).
+             * @description After a recovery with a staff code (D-119, P-119-20) or a link by email (D-122, P-122-9), no Telegram account can be connected until then.
              */
             telegram_connect_blocked_until?: string | null;
             /** Unread Notifications */
@@ -11715,6 +11938,59 @@ export interface operations {
             };
         };
     };
+    email_offer_api_v1_auth_email_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOfferOut"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_email_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailForgotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recover_with_code_api_v1_auth_email_recover_post: {
         parameters: {
             query?: never;
@@ -11768,6 +12044,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_with_link_api_v1_auth_email_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_reset_link_api_v1_auth_email_reset_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailResetCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailResetCheckOut"];
                 };
             };
             /** @description Validation Error */
@@ -13347,6 +13689,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_email_api_v1_me_email_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_confirmation_api_v1_me_email_confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

@@ -39,6 +39,17 @@ LIVE. They are settings, so changing them needs no code.
   token, never the token, and the Telegram account that opened it; who
   invited whom, and what came of it, stays in the audit log.
 
+* `email_messages`: the delivery record of each email (D-122), kept
+  `EMAIL_MESSAGES_KEPT` (30 days, PROVISIONAL P-122-12): long enough to see
+  why an email did not arrive. Never the text, the link or the address.
+  While email is on, the failures since the last email that went out stay
+  until one goes out: they keep the alert `email.failures` open.
+* `email_links`: one-time links by email (D-122), kept `EMAIL_LINKS_KEPT` (35
+  days, P-122-12): longer than the longest wait before a Telegram account can
+  be connected after a new password (`auth.email_reset_telegram_block_days`, 30
+  at most), which is counted from the link's use. A row holds keyed hashes
+  of the link's token and of the address, never either of them.
+
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.
 """
@@ -48,12 +59,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete
+from sqlalchemy import CursorResult, and_, delete, not_
 from sqlalchemy.orm import Session
 
 from markx.accounts import browsers
 from markx.accounts.models import (
     AccountInvitation,
+    EmailLink,
     TelegramInitDataUse,
     TelegramLinkToken,
     TelegramSignIn,
@@ -61,7 +73,10 @@ from markx.accounts.models import (
 )
 from markx.audit.service import Actor, record_by
 from markx.core import ratelimit, settings_store
+from markx.core.config import get_config
 from markx.core.models import RateLimitCounter
+from markx.notifications import email
+from markx.notifications.models import EmailRecord
 from markx.search.models import SearchQuery
 
 TELEGRAM_UPDATES_KEPT = timedelta(days=7)
@@ -69,6 +84,8 @@ TELEGRAM_LINKS_KEPT = timedelta(days=30)
 TELEGRAM_SIGN_INS_KEPT = timedelta(days=30)
 TELEGRAM_INIT_DATA_KEPT = timedelta(days=2)
 ACCOUNT_INVITATIONS_KEPT = timedelta(days=30)
+EMAIL_MESSAGES_KEPT = timedelta(days=30)
+EMAIL_LINKS_KEPT = timedelta(days=35)
 
 
 def _deleted(result: Any) -> int:
@@ -120,7 +137,20 @@ def prune(db: Session, now: datetime) -> int:
             )
         )
     )
-    if searches or counters or updates or links or sign_ins or init_data or known or invitations:
+    needed = [not_(and_(*email.not_sent_since_the_last(db, now)))] if get_config().email_on else []
+    emails = _deleted(
+        db.execute(
+            delete(EmailRecord).where(EmailRecord.created_at < now - EMAIL_MESSAGES_KEPT, *needed)
+        )
+    )
+    email_links = _deleted(
+        db.execute(delete(EmailLink).where(EmailLink.created_at < now - EMAIL_LINKS_KEPT))
+    )
+    total = (
+        searches + counters + updates + links + sign_ins + init_data + known + invitations
+        + emails + email_links
+    )  # fmt: skip
+    if total:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -130,6 +160,7 @@ def prune(db: Session, now: datetime) -> int:
                 "telegram_updates": updates, "telegram_link_tokens": links,
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
                 "known_browsers": known, "account_invitations": invitations,
+                "email_messages": emails, "email_links": email_links,
             },
         )  # fmt: skip
-    return searches + counters + updates + links + sign_ins + init_data + known + invitations
+    return total

@@ -30,6 +30,21 @@ export async function getSignInMethods(): Promise<SignInMethods> {
   return { email: false, telegram: false, sms: false, staff_phone_password: false, password_min_length: 0 };
 }
 
+export type EmailOffer = components["schemas"]["EmailOfferOut"];
+
+/** Whether this server sends email, and how long its links work (D-122). When
+ * the API cannot be asked, it does not: no form is offered that would fail. */
+export async function getEmailOffer(): Promise<EmailOffer> {
+  const api = await serverApi();
+  try {
+    const { data } = await api.GET("/api/v1/auth/email", {});
+    if (data) return data;
+  } catch {
+    // The API is unreachable; the page offers the other ways only.
+  }
+  return { on: false, reset_minutes: 0, confirm_hours: 0 };
+}
+
 export type GuestCheckoutTerms = components["schemas"]["GuestCheckoutTermsOut"];
 
 /** What ordering as a guest offers today (C-07, D-108). When the API cannot

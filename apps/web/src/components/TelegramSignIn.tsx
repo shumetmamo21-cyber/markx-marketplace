@@ -169,6 +169,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
             </>
           ) : (
             <form
+              method="post"
               className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();

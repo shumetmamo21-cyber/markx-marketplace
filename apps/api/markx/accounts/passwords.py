@@ -19,9 +19,11 @@ account has, is refused. Making a new account while signed in is refused.
 (`markx.core.security.hash_password`), with at least
 `auth.password_min_length` characters (PROVISIONAL P-119-1).
 
-**No email can be sent yet** (no domain), so every address stays "not yet
-confirmed" (`users.email_confirmed_at` empty) and "Forgot password" works
-in two other ways:
+**An address is "not yet confirmed"** (`users.email_confirmed_at` empty) until
+the person opens the link MarkX emails to it, on a server that sends email
+(D-122, `email_links`). With a confirmed address "Forgot password" works by
+email. Whether or not the server sends email, it also works in two other
+ways:
 
 * *Through Telegram.* For `TELEGRAM_PROOF_MINUTES` after a sign-in with the
   account's own Telegram account, that session may choose a new password
@@ -116,6 +118,7 @@ from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.botcheck import REGISTER_ACTION, get_bot_check
 from markx.core.codes import new_numeric_code, normalize_order_code
+from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import (
     AppError,
@@ -203,8 +206,24 @@ def parse_email(raw: str) -> str:
     email = raw.strip().lower()
     local = email.split("@", 1)[0]
     if len(email) > EMAIL_MAX_LENGTH or len(local) > 64 or not _EMAIL.fullmatch(email):
-        raise ValidationFailed("email_invalid", "Enter an email address, such as name@example.com.")
+        raise _not_an_email()
     return email
+
+
+def _parse_new_email(raw: str) -> str:
+    """An address for a new account, or one being added to an account: as
+    `parse_email`. A server that sends email (D-122) takes no name with "=?" in
+    it either: in an email that means "encoded text follows" (RFC 2047), so
+    none can be addressed to it. While email is off every address is taken as
+    before, and an account that has such an address signs in with it."""
+    email = parse_email(raw)
+    if get_config().email_on and "=?" in email.split("@", 1)[0]:
+        raise _not_an_email()
+    return email
+
+
+def _not_an_email() -> ValidationFailed:
+    return ValidationFailed("email_invalid", "Enter an email address, such as name@example.com.")
 
 
 def mask_email(email: str) -> str:
@@ -415,11 +434,16 @@ def _lock_email(db: DbSession, email: str) -> None:
     )
 
 
-def _lock_user(db: DbSession, user_id: uuid.UUID) -> User:
+def _lock_user(db: DbSession, user_id: uuid.UUID, *, new_address: bool = False) -> User:
+    """The account's row, always before its links, codes and sessions.
+    FOR NO KEY UPDATE (D-027): rows that only refer to the account can still be
+    written meanwhile, so staff who stop a code and tell its owner never wait
+    for a link that is waiting for that code (D-122). `new_address`: the
+    address is a key, so changing it needs the whole row from the start."""
     user = db.scalar(
         select(User)
         .where(User.id == user_id)
-        .with_for_update()
+        .with_for_update(key_share=not new_address)
         .execution_options(populate_existing=True)
     )
     if user is None:
@@ -474,7 +498,7 @@ def register(
     browser_token: str | None = None,
 ) -> tuple[User, str]:
     """A new account with a name, an email address and a password, signed in
-    at once. The address is not confirmed: MarkX cannot send email yet."""
+    at once. The address is not yet confirmed (`email_links`, D-122)."""
     if signed_in:
         # One person, one account: someone signed in adds an email address
         # to the account they have.
@@ -499,14 +523,14 @@ def register(
             "Too many new accounts from here. Please try again later.",
             details=exc.details,
         ) from exc
-    email = parse_email(raw_email)
+    email = _parse_new_email(raw_email)
     cleaned = _clean_name(name)
     password_hash = _new_password_hash(db, password, email)
     _lock_email(db, email)
     if db.scalar(select(User.id).where(User.email == email)) is not None:
-        # Until MarkX can send email, a new account cannot be made without
-        # saying this (PROVISIONAL P-119-9); the limits above slow anyone
-        # who tries many addresses.
+        # A new account is signed in at once, so it cannot be made without
+        # saying this (PROVISIONAL P-119-9; D-122 leaves it so); the limits
+        # above slow anyone who tries many addresses.
         raise Conflict(
             "email_in_use",
             "An account with this email address already exists. Sign in, or use “Forgot password”.",
@@ -566,7 +590,15 @@ def sign_in(
         verify_password(service._DUMMY_PASSWORD_HASH, password)
         _count_failure(db, email, ip, known, now)
         raise _not_right()
-    if not verify_password(user.password_hash, password):
+    checked = user.password_hash
+    if not verify_password(checked, password):
+        _count_failure(db, email, ip, known, now)
+        raise _not_right()
+    # Checking takes a moment, in which the person may have chosen a new
+    # password: every session ended then, and the old password must not
+    # start another one (D-122).
+    user = _lock_user(db, user.id)
+    if user.password_hash != checked:
         _count_failure(db, email, ip, known, now)
         raise _not_right()
     if user.status != UserStatus.ACTIVE:
@@ -600,10 +632,10 @@ def add_email(
     ratelimit.hit(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
     )
-    email = parse_email(raw_email)
+    email = _parse_new_email(raw_email)
     password_hash = _new_password_hash(db, password, email)
     _lock_email(db, email)
-    user = _lock_user(db, user.id)
+    user = _lock_user(db, user.id, new_address=True)
     if user.email is not None:
         raise Conflict(
             "email_already_added",
@@ -632,6 +664,14 @@ def add_email(
     )
     notifications.notify(db, user.id, "auth.email_added")
     return user
+
+
+def sign_out_everywhere(db: DbSession, user_id: uuid.UUID) -> None:
+    """Every session ends, and with them any link to choose a new password
+    that MarkX emailed: whoever has one open elsewhere is out as well (D-122)."""
+    _lock_user(db, user_id)
+    service.end_all_sessions(db, user_id)
+    recovery_codes.revoke_reset_links(db, user_id, _now())
 
 
 def change_password(
@@ -682,6 +722,7 @@ def change_password(
     user.password_changed_at = now
     _end_other_sessions(db, user.id, session.id, now)
     recovery_codes.revoke_open(db, user.id, now, RevokedReason.PASSWORD_CHANGED)
+    recovery_codes.revoke_reset_links(db, user.id, now)
     db.flush()
     audit.record_by(
         db, actor, "account.password_changed", "user", user.id,
@@ -1135,6 +1176,14 @@ def _recovery_refused() -> AppError:
     )
 
 
+def _code_is_right(row: AccountRecoveryCode | None, digits: str, now: datetime) -> bool:
+    return (
+        row is not None
+        and _usable(row, now)
+        and constant_time_equal(bytes(row.code_hash), _code_hash(row.id, digits))
+    )
+
+
 def recover_with_code(
     db: DbSession,
     *,
@@ -1160,13 +1209,14 @@ def recover_with_code(
     now = _now()
     digits = _CODE_SEPARATORS.sub("", code)
     user = db.scalar(select(User).where(User.email == email))
-    row = recovery_codes.open_code(db, user.id, lock=True) if user is not None else None
-    if (
-        user is None
-        or row is None
-        or not _usable(row, now)
-        or not constant_time_equal(bytes(row.code_hash), _code_hash(row.id, digits))
-    ):
+    row = recovery_codes.open_code(db, user.id) if user is not None else None
+    if user is not None and _code_is_right(row, digits, now):
+        # Now for certain, holding both. The account's row always comes first:
+        # so this never waits for a link by email being used at the same moment
+        # while that waits for this, and a link being made is seen (D-122).
+        user = _lock_user(db, user.id)
+        row = recovery_codes.open_code(db, user.id, lock=True)
+    if user is None or row is None or not _code_is_right(row, digits, now):
         known = _known(db, user, browser_token, now)
         _count_attempt(db, ip, known)
         _refuse_while_paused(db, email, ip, known, now)
@@ -1178,6 +1228,7 @@ def recover_with_code(
     row.used_at = now
     user.password_hash = password_hash
     user.password_changed_at = now
+    recovery_codes.revoke_reset_links(db, user.id, now)
     # Whoever knew the old password is signed out everywhere.
     _end_other_sessions(db, user.id, None, now)
     if previous_session_token:

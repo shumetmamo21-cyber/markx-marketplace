@@ -273,17 +273,18 @@ def connection_status(db: DbSession, user: User, *, now: datetime | None = None)
 
 
 def _refuse_while_recently_recovered(db: DbSession, user: User, now: datetime) -> None:
-    """After a recovery with a staff code, the account connects no new
-    Telegram account for `auth.recovery_telegram_block_days` (D-119,
-    PROVISIONAL P-119-20): someone who got in through staff cannot make the
-    account theirs for good (D-101 rule 2a) before the owner can notice."""
+    """After a recovery with a staff code or with a link by email, the account
+    connects no new Telegram account for `auth.recovery_telegram_block_days`
+    (D-119, PROVISIONAL P-119-20) or `auth.email_reset_telegram_block_days`
+    (D-122, P-122-9): someone who got in that way cannot make the account theirs
+    for good (D-101 rule 2a) before the owner can notice."""
     if user.bound_telegram_id is not None:
         return  # only its own Telegram account can connect (`_attach`)
     until = recovery_codes.telegram_blocked_until(db, user.id, now)
     if until is not None:
         raise Conflict(
             "telegram_connect_waiting",
-            "Your password was reset with a code from MarkX staff a few days ago. "
+            "Your password was reset a few days ago, without Telegram. "
             "You can connect Telegram after the date shown.",
             details={"until": until.isoformat()},
         )

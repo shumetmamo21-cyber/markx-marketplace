@@ -25,6 +25,7 @@ function StaffForm({ t, onSubmit, children, label, danger = false }: { t: T; onS
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
+      method="post"
       className="space-y-3"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -412,6 +413,7 @@ export function CreateStaffForm({ t, roleLabels }: { t: T; roleLabels: Record<St
   return (
     <div className="space-y-3">
       <form
+        method="post"
         className="space-y-3"
         onSubmit={async (event) => {
           event.preventDefault();

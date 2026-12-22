@@ -151,6 +151,65 @@ class SmsMessage(UUIDPrimaryKey, Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class EmailPurpose(StrEnum):
+    """What MarkX sends email for (D-122), and nothing else."""
+
+    CONFIRM = "confirm"  # confirming an email address
+    RESET = "reset"  # "Forgot password?" by email
+    TEST = "test"  # the operator's test email (`markx.ops.email_test`)
+
+
+class EmailStatus(StrEnum):
+    """`pending`: written, the mail server has not answered yet. `accepted`:
+    the mail server took the email (MarkX hears nothing after that). `failed`:
+    it was not sent. `unknown`: the connection broke while the email itself
+    was being handed over, so it may or may not have gone out."""
+
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+
+
+class EmailRecord(UUIDPrimaryKey, Base):
+    """The delivery record of one email (D-122), written and committed before
+    the mail server is called, so the day's total counts it whatever happens
+    next. It never holds the text, the link or the address: `email_ref` is a
+    keyed hash of the address under the server secret."""
+
+    __tablename__ = "email_messages"
+    __table_args__ = (
+        in_check("purpose", EmailPurpose),
+        in_check("status", EmailStatus),
+        CheckConstraint("octet_length(email_ref) = 32", name="email_ref_is_a_keyed_hash"),
+        CheckConstraint("(purpose = 'test') = (user_id is null)", name="a_test_has_no_account"),
+        CheckConstraint(
+            "(status in ('failed', 'unknown')) = (error_code is not null)",
+            name="failure_has_an_error_code",
+        ),
+        CheckConstraint("error_code is null or length(error_code) <= 64", name="error_code_length"),
+        CheckConstraint(
+            "(status = 'pending') = (completed_at is null)", name="completed_once_answered"
+        ),
+        Index("ix_email_messages_created", "created_at"),
+        Index("ix_email_messages_user_created", "user_id", "created_at"),
+    )
+
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    # Whose account the email is about; empty for a test email.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    email_ref: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    error_code: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # When the mail server answered, or the attempt otherwise ended.
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class DeliveryChannel(StrEnum):
     """The channels that leave the server. The in-app list is not one of them:
     it is the `notifications` row itself and never depends on a provider."""

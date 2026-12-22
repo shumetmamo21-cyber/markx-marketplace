@@ -63,6 +63,7 @@ class SignInMethod(StrEnum):
     MINI_APP = "mini_app"  # Telegram's signed Mini App start-up
     PASSWORD = "password"  # noqa: S105 (a method name: email and password, D-119)
     RECOVERY_CODE = "recovery_code"  # a one-time code from MarkX staff (D-119)
+    EMAIL_LINK = "email_link"  # a link MarkX emailed: "Forgot password?" (D-122)
     STAFF = "staff"  # a staff session: password and authenticator code on top
 
 
@@ -79,10 +80,11 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     has at least one of the two.
 
     The email address is stored in lower case and is unique, so two
-    spellings that differ only in capital letters are one address. MarkX
-    cannot send email yet (no domain), so no address is confirmed:
-    `email_confirmed_at` stays empty until email works. An email always
-    comes with a password (Argon2id, as for staff), and the other way round.
+    spellings that differ only in capital letters are one address. It is
+    "not yet confirmed" (`email_confirmed_at` empty) until the person opens
+    the link MarkX emails to it, once this server sends email (D-122). An
+    email always comes with a password (Argon2id, as for staff), and the
+    other way round.
     """
 
     __tablename__ = "users"
@@ -128,7 +130,7 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     phone: Mapped[str | None] = mapped_column(Text, unique=True)
     # D-119: the email address, lower case; unique.
     email: Mapped[str | None] = mapped_column(Text, unique=True)
-    # Empty until MarkX can send email and the person confirms it (D-119).
+    # When the person opened the link MarkX emailed to the address (D-122).
     email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Argon2id, as staff passwords (`markx.core.security.hash_password`).
     password_hash: Mapped[str | None] = mapped_column(Text)
@@ -348,7 +350,8 @@ class TelegramLinkFailure(StrEnum):
     ALREADY_CONNECTED = "already_connected"  # this account linked another meanwhile
     ACCOUNT_INACTIVE = "account_inactive"  # blocked or deleted since
     SESSION_ENDED = "session_ended"  # the sign-in that asked for it has ended
-    # Recovered with a staff code a few days ago (D-119, P-119-20).
+    # Recovered with a staff code (D-119, P-119-20) or a link by email (D-122,
+    # P-122-9) a few days ago.
     RECENTLY_RECOVERED = "recently_recovered"
 
 
@@ -438,8 +441,8 @@ class TelegramSignInFailure(StrEnum):
     # number already belongs to a second MarkX account (one number, one account).
     PHONE_IN_USE = "phone_in_use"
     ACCOUNT_INACTIVE = "account_inactive"  # the account is blocked or deleted
-    # The account was recovered with a staff code a few days ago and takes
-    # no new Telegram account yet (D-119, P-119-20).
+    # The account was recovered with a staff code (D-119, P-119-20) or a link by
+    # email (D-122, P-122-9) a few days ago and takes no new Telegram account yet.
     RECENTLY_RECOVERED = "recently_recovered"
     # F-35 (D-120), the person chose to sign in with email and connect this
     # Telegram account: the email account belongs to another Telegram
@@ -748,6 +751,45 @@ class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):
     checked_order_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT")
     )
+
+
+class EmailLinkPurpose(StrEnum):
+    CONFIRM = "confirm"  # confirms that the address is the account owner's
+    RESET = "reset"  # chooses a new password ("Forgot password?")
+
+
+class EmailLink(UUIDPrimaryKey, CreatedAt, Base):
+    """A one-time link MarkX emailed to an account's own address (D-122).
+
+    Only a keyed hash of the link's token is stored, and of the address it
+    went to. A link works once, until `expires_at`, for its own purpose only.
+    Several may be open at once (someone asks again and opens the first email
+    that arrives); using one ends the others of its kind, and a new password,
+    however it is chosen, ends every open reset link. Kept
+    `retention.EMAIL_LINKS_KEPT`, longer than the wait before Telegram can be
+    connected after a reset, which is counted from `used_at`."""
+
+    __tablename__ = "email_links"
+    __table_args__ = (
+        in_check("purpose", EmailLinkPurpose),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
+        CheckConstraint("octet_length(email_ref) = 32", name="email_ref_is_a_keyed_hash"),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint("used_at is null or revoked_at is null", name="used_or_revoked"),
+        Index("ix_email_links_user_created", "user_id", "created_at"),
+        Index("ix_email_links_created", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    # The address the link went to; it works only while the account has it.
+    email_ref: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class KnownBrowser(UUIDPrimaryKey, CreatedAt, Base):

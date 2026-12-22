@@ -10,7 +10,11 @@
 # own user. Telegram linking (D-093) stays OFF unless the journey steps
 # that test it set these three to test-only values and recreate the API;
 # the Telegram sign-in step (D-101) also switches SMS off, as a server where
-# everyone signs in with Telegram has it. Nothing else differs from a laptop.
+# everyone signs in with Telegram has it. Email (D-122) stays OFF too, unless
+# the step that tests it sets these four to the runner's stand-in mail server.
+# The API only checks that they are set: it never calls a mail server, the
+# worker does, and the journeys' worker runs on the runner. Nothing else
+# differs from a laptop.
 services:
   api:
     user: "${MARKX_UID:?set MARKX_UID to the runner's user id}:${MARKX_GID:?set MARKX_GID}"
@@ -19,5 +23,9 @@ services:
       MARKX_TELEGRAM_BOT_USERNAME: ${MARKX_TELEGRAM_BOT_USERNAME:-}
       MARKX_TELEGRAM_WEBHOOK_SECRET: ${MARKX_TELEGRAM_WEBHOOK_SECRET:-}
       MARKX_SMS_PROVIDER: ${MARKX_SMS_PROVIDER:-fake}
+      MARKX_EMAIL_ADDRESS: ${MARKX_EMAIL_ADDRESS:-}
+      MARKX_EMAIL_SMTP_SERVER: ${MARKX_EMAIL_SMTP_SERVER:-}
+      MARKX_EMAIL_SMTP_PORT: ${MARKX_EMAIL_SMTP_PORT:-}
+      MARKX_EMAIL_SMTP_PASSWORD: ${MARKX_EMAIL_SMTP_PASSWORD:-}
     volumes:
       - ${MARKX_HOST_STORAGE:?set MARKX_HOST_STORAGE to a folder on the runner}:/var/lib/markx/storage

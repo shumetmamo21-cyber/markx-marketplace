@@ -9,7 +9,7 @@ import { registerWords, shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
-import { getMe, getSignInMethods } from "@/lib/session";
+import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -23,7 +23,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
   const t = await getMessages(lang);
   const next = safeNext((await searchParams).next, `/${lang}/account`);
   const me = await getMe();
-  const methods = me ? null : await getSignInMethods();
+  const [methods, offer] = me ? [null, null] : await Promise.all([getSignInMethods(), getEmailOffer()]);
   const keep = next === `/${lang}/account` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;
   return (
@@ -52,6 +52,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
               // The public Turnstile site key (D-085), none while the check is off (D-111).
               siteKey={turnstileSiteKey()}
               telegram={methods.telegram}
+              emailOn={offer.on}
             />
           </section>
           {methods.telegram ? (
