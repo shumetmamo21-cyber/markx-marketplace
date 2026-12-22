@@ -25,6 +25,12 @@ vi.mock("@/lib/session", () => ({
   getEmailOffer: async () => ({ on: false, reset_minutes: 0, confirm_hours: 0 }),
 }));
 vi.mock("./TelegramConnection", () => ({ TelegramConnection: () => createElement("i", null, "TELEGRAM") }));
+/** Whether a tap on "Withdraw this photo" asks first, photo by photo. */
+const photoAsks: boolean[] = [];
+vi.mock("./WithdrawPhotoButton", async (original) => {
+  const { WithdrawPhotoButton } = await original<typeof import("./WithdrawPhotoButton")>();
+  return { WithdrawPhotoButton: (props: Parameters<typeof WithdrawPhotoButton>[0]) => { photoAsks.push(props.asks); return createElement(WithdrawPhotoButton, props); } };
+});
 /** The API's answers by address, or made from what is asked for there: a
  * number refuses with that status, and an address that is not here failed. */
 let answers: Record<string, unknown> = {};
@@ -956,8 +962,11 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     for (const html of open) expect(html).not.toContain(s.offersHidden);
     expect([button(open[1], l.save), button(open[1], l.addPhoto), button(open[1], l.end), button(open[1], l.removePhoto)]).toEqual([true, true, true, true]);
     expect([button(open[2], s.photoUpload), button(open[2], s.photoWithdraw)]).toEqual([true, true]);
+    expect(photoAsks.splice(0)).toEqual([false]);
     suspended();
     const shut = await pages();
+    // It could not add another one: the photo goes only after a question.
+    expect(photoAsks.splice(0)).toEqual([true]);
     for (const html of shut.slice(0, 2)) expect(html).toContain(s.offersHidden);
     // Of the photos not everything is shut: the page says what is, and what is not.
     expect(shut[2]).toContain(s.photosOnlyDown);
