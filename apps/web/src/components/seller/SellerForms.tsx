@@ -185,7 +185,9 @@ export function OpenDocumentButton({ sellerId, documentId, t }: { sellerId: stri
 
 // -- the store, the legal details, the payout account ---------------------------------
 
-export function StoreForm({ sellerId, store, t }: { sellerId: string; store: Schemas["StoreOut"]; t: T }) {
+/** `fixed`: the shop was approved, and its web address stays as it is
+ * (store_slug_locked): it is read here, not typed. */
+export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; store: Schemas["StoreOut"]; fixed: boolean; t: T }) {
   const s = t.seller;
   return (
     <SellerForm
@@ -196,7 +198,7 @@ export function StoreForm({ sellerId, store, t }: { sellerId: string; store: Sch
           params: { path: { seller_id: sellerId } },
           body: {
             name: text(form, "name"),
-            ...(text(form, "slug") !== store.slug ? { slug: text(form, "slug") } : {}),
+            ...(!fixed && text(form, "slug") !== store.slug ? { slug: text(form, "slug") } : {}),
             description: text(form, "description"),
             working_hours: text(form, "working_hours"),
             areas_served: text(form, "areas_served").split("\n").map((line) => line.trim()).filter(Boolean),
@@ -207,7 +209,15 @@ export function StoreForm({ sellerId, store, t }: { sellerId: string; store: Sch
       }
     >
       <Field label={s.storeName}><input name="name" required maxLength={200} defaultValue={store.name} className={FIELD} /></Field>
-      <Field label={s.storeLink} hint={s.storeSlugHint}><input name="slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={store.slug} className={FIELD} /></Field>
+      {fixed ? (
+        <div className="space-y-1">
+          <p className="text-sm font-semibold">{s.storeLink}</p>
+          <p className="wrap-anywhere">{store.slug}</p>
+          <p className="text-sm text-slate">{t.apiErrors.store_slug_locked}</p>
+        </div>
+      ) : (
+        <Field label={s.storeLink} hint={s.storeSlugHint}><input name="slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={store.slug} className={FIELD} /></Field>
+      )}
       <Field label={s.storeDescription}><textarea name="description" maxLength={5000} rows={4} defaultValue={store.description} className={AREA} /></Field>
       <Field label={s.storeHours}><input name="working_hours" maxLength={300} defaultValue={store.working_hours} className={FIELD} /></Field>
       <Field label={s.storeAreas}><textarea name="areas_served" rows={3} defaultValue={store.areas_served.join("\n")} className={AREA} /></Field>

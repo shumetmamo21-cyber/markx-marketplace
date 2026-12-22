@@ -14,7 +14,8 @@ founder's request of 11 December 2026, part 4).
 - What MarkX said when it refused an application stands in `GET /me`: that shop
   is closed, and none of its own pages says it any more.
 - A shop's own offers (`GET /seller/{id}/offers`) carry their product's first
-  photo, by which the shop finds one of them in a long list.
+  photo, by which the shop finds one of them in a long list, and come the
+  newest first when the page asks for them so, on to the oldest.
 - A shop's list of its customers (`GET /seller/{id}/customers`) says how each of
   their orders is handed over, so what was collected is not called delivered.
 - A link to follow an order (`GET /track/{id}`) tells nobody why a part of a
@@ -24,8 +25,8 @@ founder's request of 11 December 2026, part 4).
 
 Every test here fails on the code before D-124: neither route existed,
 `show` was no choice of the list of orders, `GET /me` had no `review_note`, the
-shop's own offers had no photo and its customers' orders did not say how they
-were handed over, the link gave away the reasons and the buyer's words, and
+shop's own offers had no photo and came only the oldest first, its customers'
+orders did not say how they were handed over, the link gave away the reasons and the buyer's words, and
 messages of one moment stood in whatever order the database found them.
 """
 
@@ -296,6 +297,27 @@ def test_a_shop_sees_its_own_offers_with_the_products_photo(bazaar: Bazaar, db: 
     gone = staff.post(f"/admin/catalog/images/{photo['id']}/remove", json={"reason": "Wrong phone"})
     assert gone.status_code == 200, gone.text
     assert shown()[bazaar.product["id"]] == [None, None]
+
+
+def test_a_shops_offers_come_page_by_page_the_newest_first(bazaar: Bazaar) -> None:
+    used = make_offer(bazaar.a, bazaar.a_id, bazaar.v128, condition="used", price_santim=1_200_000)
+    made = [bazaar.a128["id"], bazaar.a256["id"], used["id"]]
+
+    def page(**query: Any) -> list[str]:
+        answer = bazaar.a.get(f"/seller/{bazaar.a_id}/offers", params=query)
+        assert answer.status_code == 200, answer.text
+        return [row["id"] for row in answer.json()]
+
+    assert page(newest_first=True) == made[::-1]
+    # Page by page, down to the oldest, each offer once.
+    assert page(newest_first=True, limit=2) == [made[2], made[1]]
+    assert page(newest_first=True, limit=2, before=made[1]) == [made[0]]
+    assert page(newest_first=True, before=made[0]) == []
+    # Never another shop's, though Beta's offer lies between them in time.
+    assert bazaar.b128["id"] not in page(newest_first=True, before=used["id"])
+    # Whoever does not ask for it gets them as before.
+    assert page() == made
+    assert page(after=made[0]) == made[1:]
 
 
 def test_a_shops_list_of_customers_says_how_each_order_is_handed_over(bazaar: Bazaar) -> None:

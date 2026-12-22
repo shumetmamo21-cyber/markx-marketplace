@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { errorCode, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
-import { LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
+import { alreadyMade, LISTING_CONDITIONS, type ListingIn, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhotos } from "@/lib/shrink-photo";
 import { AREA, BUTTON, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
@@ -16,10 +16,11 @@ import { Note } from "../Note";
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 
-
 type Props = {
   lang: string;
   sellerId: string;
+  /** When the server drew this form. */
+  opened: string;
   categories: { id: string; label: string }[];
   t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital">;
 };
@@ -36,7 +37,11 @@ const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult",
 // delivery the shop says how the buyer gets it: a file MarkX keeps (sent
 // right after the listing is made, as it is, never shrunk), a licence key
 // typed for each buyer, or the shop's own link.
-export function ListingForm({ lang, sellerId, categories, t }: Props) {
+//
+// Where the connection drops before the answer comes, the listing may be there
+// all the same. It is looked for before anything is sent again, so that "Try
+// again" does not publish it twice, each with its own stock (D-124).
+export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
@@ -45,6 +50,14 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
   const [madeToOrder, setMadeToOrder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
+  const lost = useRef<ListingIn | null>(null);
+  const seller = encodeURIComponent(sellerId);
+  /** The listing that was sent before, null when it never arrived; or why that
+   * could not be asked. */
+  const findLost = async (sent: ListingIn) => {
+    const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang: "en", limit: 20 } } });
+    return data ? { id: alreadyMade(data, sent, opened) } : { error };
+  };
 
   return (
     <form
@@ -64,21 +77,36 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
         const upload = new FormData();
         upload.set("listing", JSON.stringify(body));
         for (const photo of form.getAll("photos")) upload.append("photos", photo);
+        const failed = (error: unknown) => {
+          setBusy(false);
+          const code = errorCode(error ?? { error: { code: "unknown" } });
+          setProblem({ text: apiErrorText(t, code), code });
+          return code;
+        };
         setBusy(true);
         setProblem(null);
-        const sent = await sendForm(`/api/v1/seller/${encodeURIComponent(sellerId)}/listings?lang=${lang}`, await withShrunkPhotos(upload));
-        const made = sent.body as { product_id?: string } | null;
-        if (!sent.ok || !made?.product_id) {
-          setBusy(false);
-          const code = errorCode(sent.body ?? { error: { code: "unknown" } });
-          return setProblem({ text: apiErrorText(t, code), code });
+        let productId: string | null = null;
+        if (lost.current) {
+          const before = await findLost(lost.current);
+          if ("error" in before) return void failed(before.error);
+          productId = before.id;
         }
-        const page = `/${lang}/seller/${sellerId}/listings/${made.product_id}?created=1`;
+        const arrived = productId !== null;
+        if (!productId) {
+          lost.current = null;
+          const sent = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, await withShrunkPhotos(upload));
+          productId = (sent.body as { product_id?: string } | null)?.product_id ?? null;
+          if (!sent.ok || !productId) {
+            if (isConnectionProblem(failed(sent.body))) lost.current = body;
+            return;
+          }
+        }
+        const page = `/${lang}/seller/${sellerId}/listings/${productId}?created=${arrived ? "before" : "1"}`;
         if (file instanceof File) {
           // The file the listing sells: it goes on sale once this is in.
           const parts = new FormData();
           parts.set("file", file);
-          const kept = await sendForm(`/api/v1/seller/${encodeURIComponent(sellerId)}/listings/${encodeURIComponent(made.product_id)}/digital-file?lang=${lang}`, parts);
+          const kept = await sendForm(`/api/v1/seller/${seller}/listings/${encodeURIComponent(productId)}/digital-file?lang=${lang}`, parts);
           if (!kept.ok) {
             // The listing exists: its page says why the file was refused and takes it again.
             router.push(`${page}&file=${encodeURIComponent(errorCode(kept.body ?? { error: { code: "unknown" } }))}`);

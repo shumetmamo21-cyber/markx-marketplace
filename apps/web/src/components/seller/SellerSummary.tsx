@@ -17,14 +17,15 @@ type Summary = components["schemas"]["SummaryOut"];
 /** An amount inside a sentence, never broken off from its "ETB". */
 const unbroken = (amount: string) => amount.replaceAll(" ", "\u00a0");
 
-function Tile({ href, icon, label, value, waits = false, children }: { href: string; icon: string; label: string; value: string | number; waits?: boolean; children: ReactNode }) {
+/** `waits`: something is to be done there; `late`: it should have been done. */
+function Tile({ href, icon, label, value, waits = false, late = false, children }: { href: string; icon: string; label: string; value: string | number; waits?: boolean; late?: boolean; children: ReactNode }) {
   return (
     // The last of an odd number has a phone's whole line.
     <li className="odd:last:col-span-full @2xl:odd:last:col-auto">
-      <PageLink href={href} className={`${TILE} h-full ${waits ? "border-highland" : "border-line"}`}>
+      <PageLink href={href} className={`${TILE} h-full ${late ? "border-clay" : waits ? "border-highland" : "border-line"}`}>
         {/* The figures stand on one line across the tiles, however long a name is. */}
         <span className="flex min-h-9 items-center justify-between gap-2">
-          <span className={`price ${figureSize(value)} ${waits ? "text-highland" : ""}`}>{value}</span>
+          <span className={`price ${figureSize(value)} ${late ? "text-clay" : waits ? "text-highland" : ""}`}>{value}</span>
           <Icon d={icon} className="h-5 w-5 text-highland" />
         </span>
         <span className="text-sm font-semibold group-hover:underline">{label}</span>
@@ -79,7 +80,7 @@ export function SellerSummary({ summary, base, lang, t }: { summary: Summary; ba
           </Tile>
         ) : null}
         {fees ? (
-          <Tile href={`${base}/bills`} icon={MONEY} label={s.feesAndBills} value={formatPrice(fees.to_pay_santim, lang)} waits={fees.bills_to_pay > 0}>
+          <Tile href={`${base}/bills`} icon={MONEY} label={s.feesAndBills} value={formatPrice(fees.to_pay_santim, lang)} waits={fees.bills_to_pay > 0} late={owed === "overdue"}>
             {owed === "overdue" ? <span className="block font-semibold text-clay">{s.billStage_overdue}</span> : null}
             {owed !== "nothing" && fees.due_at ? fill(fees.bills_to_pay > 1 ? s.toPayFirstBy : s.toPayBy, { count: fees.bills_to_pay, date: formatDay(fees.due_at, lang) }) : s.nothingToPay}
             <span className="block">
@@ -103,17 +104,17 @@ export function QuickActions({ can, active, base, t }: { can: (capability: strin
     active && can("manage_offers") ? { href: `${base}/listings/new`, icon: PLUS, label: s.quickListing } : null,
     active && can("manage_offers") ? { href: `${base}/offers/new`, icon: TAG, label: s.navAddOffer } : null,
     can("handle_orders") ? { href: `${base}/orders`, icon: RECEIPT, label: s.quickOrders } : null,
-    can("see_statements") ? { href: `${base}/bills`, icon: MONEY, label: s.quickBills } : null,
+    can("see_statements") ? { href: `${base}/bills`, icon: MONEY, label: s.navBills } : null,
   ].filter((action) => action !== null);
   if (!actions.length) return null;
   return (
     <section aria-labelledby="quick" className="space-y-2">
       <h2 id="quick" className={HEADING}>{s.quickTitle}</h2>
       <div className="@container">
-        <ul className="grid grid-cols-2 gap-2 @min-[17rem]:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-1 gap-y-2 @min-[17rem]:grid-cols-4">
           {actions.map((action) => (
             <li key={action.href} className="min-w-0">
-              <PageLink href={action.href} className="group flex min-h-20 flex-col items-center gap-1 rounded-card px-1 py-2 text-center hover:bg-mist">
+              <PageLink href={action.href} className="group flex min-h-20 flex-col items-center gap-1 rounded-card py-2 text-center hover:bg-mist">
                 <span className="grid h-12 w-12 place-items-center rounded-full bg-highland text-white group-hover:bg-pine"><Icon d={action.icon} className="h-6 w-6" /></span>
                 <span className="max-w-full text-sm font-semibold wrap-anywhere">{action.label}</span>
               </PageLink>

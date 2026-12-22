@@ -1,8 +1,5 @@
 import type { Locale, Messages } from "@/lib/i18n";
 
-import { BUTTON_QUIET } from "@/lib/ui";
-
-import { PageLink } from "./PageLink";
 import { Tabs } from "./Tabs";
 
 /** The buyer's orders, all, those to receive and those to review (D-124),
@@ -19,17 +16,5 @@ export function OrderTabs({ lang, here, toReceive, toReview, t }: { lang: Locale
         { href: `/${lang}/reviews`, text: t.account.toReview, here: here === "to_review", count: toReview },
       ]}
     />
-  );
-}
-
-/** Under a page of orders, the buyer's or a shop's: on to the older ones, and
- * from there back to the newest. */
-export function OlderOrders({ newest, older, t }: { newest: string | null; older: string | null; t: Messages["orders"] }) {
-  if (!newest && !older) return null;
-  return (
-    <nav aria-label={t.title} className="flex flex-wrap justify-center gap-3">
-      {newest ? <PageLink href={newest} className={BUTTON_QUIET}>{t.newest}</PageLink> : null}
-      {older ? <PageLink href={older} className={BUTTON_QUIET}>{t.older}</PageLink> : null}
-    </nav>
   );
 }

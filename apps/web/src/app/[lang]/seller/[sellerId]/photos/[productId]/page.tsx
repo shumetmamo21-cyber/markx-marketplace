@@ -61,14 +61,14 @@ export default async function SellerPhotosPage({ params }: PageProps<"/[lang]/se
               </p>
               {photo.status === "removed" && photo.removed_reason ? <p className="text-sm text-clay">{fill(s.photoRemoved, { reason: photo.removed_reason })}</p> : null}
               {photo.status === "failed" && photo.failure_reason ? <p className="text-sm text-clay">{fill(s.photoFailed, { reason: photo.failure_reason })}</p> : null}
-              {photo.status !== "removed" ? <WithdrawPhotoButton sellerId={sellerId} imageId={photo.id} t={text} /> : null}
+              {photo.status !== "removed" ? <WithdrawPhotoButton sellerId={sellerId} imageId={photo.id} asks={!adds} t={text} /> : null}
             </li>
           ))}
         </ul>
         <section aria-labelledby="add-photo" className={`${CARD} space-y-2 p-4`}>
           <h2 id="add-photo" className={HEADING}>{s.photoAdd}</h2>
           {/* Its last words go once another photo has been taken down (`key`). */}
-          {!adds ? <p>{s.offersHidden}</p> : <PhotoUpload key={list.filter((photo) => photo.status === "removed").length} path={`/api/v1/seller/${sellerId}/products/${productId}/photos`} label={s.photoChoose} send={s.photoUpload} sent={s.photoReceived} t={text} />}
+          {!adds ? <p>{s.photosOnlyDown}</p> : <PhotoUpload key={list.filter((photo) => photo.status === "removed").length} path={`/api/v1/seller/${sellerId}/products/${productId}/photos`} label={s.photoChoose} send={s.photoUpload} sent={s.photoReceived} t={text} />}
         </section>
       </Notices>
     </div>

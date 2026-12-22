@@ -5,6 +5,7 @@ import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, Mess
 import { AddEmailForm, ChangePasswordForm, SendConfirmation } from "@/components/EmailSettings";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
+import { JustDone } from "@/components/JustDone";
 import { LanguageChoice } from "@/components/LanguageChoice";
 import { NewAddress } from "@/components/NewAddress";
 import { Note } from "@/components/Note";
@@ -158,6 +159,8 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           {a.title}
         </PageLink>
       )}
+
+      <JustDone what="left-shop" words={t.seller.left} />
 
       {/* A recovery code MarkX staff made waits to start working (D-119, review
           D2): the warning above every page leads here, where the owner stops it. */}

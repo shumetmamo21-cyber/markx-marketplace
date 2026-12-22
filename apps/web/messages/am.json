@@ -1149,7 +1149,6 @@
     "quickListing": "ዝርዝር ጨምር",
     "stockTitle": "ቅናሾችዎ",
     "quickOrders": "ትዕዛዞች",
-    "quickBills": "ሂሳቦች",
     "feesFreeUntil": "እስከ {date} የማርክኤክስ ክፍያ የለም",
     "answerFirst": "መጀመሪያ ይህን ይመልሱ፦ {code}",
     "toDo": "አሁን የሚደረገው",
@@ -1175,7 +1174,21 @@
     "suggestProduct": "ምርት ይጠቁሙ",
     "offersHidden": "ሱቅዎ ንቁ አይደለም። ገዢዎች ቅናሾችዎን አያዩም፤ አሁን እዚህ ምንም መቀየር አይቻልም።",
     "contactPhoneHint": "ትዕዛዛቸውን ከተቀበሉ በኋላ ገዢዎች በዚህ ቁጥር ይደውላሉ።",
-    "locationPin": "ሱቁ ያለበት ቦታ"
+    "locationPin": "ሱቁ ያለበት ቦታ",
+    "olderOffers": "የቆዩ ቅናሾች",
+    "offerNowPaused": "ቆሟል። ገዢዎች አሁን አያዩትም።",
+    "offerNowLive": "እንደገና ንቁ ነው።",
+    "typedNotSaved": "የጻፉት ዋጋ ወይም ክምችት ገና አልተቀመጠም። «አስቀምጥ»ን ይንኩ።",
+    "leave": "ከቡድኑ ውጣ",
+    "leaveAsk": "ከ{shop} ቡድን ይወጣሉ? ከዚያ በኋላ ትዕዛዞቹንና ቅናሾቹን አያዩም። እንደገና ሊጨምርዎት የሚችለው ባለቤቱ ወይም ሥራ አስኪያጅ ብቻ ነው።",
+    "leaveYes": "አዎ፣ እወጣለሁ",
+    "leaveNo": "በቡድኑ እቆያለሁ",
+    "left": "ከ{name} ቡድን ወጥተዋል።",
+    "photoWithdrawAsk": "ይህ ፎቶ ሙሉ በሙሉ ይነሳ? ሱቅዎ ንቁ ስላልሆነ አሁን ሌላ ማከል አይችልም።",
+    "photoWithdrawYes": "አዎ፣ ይነሳ",
+    "photoWithdrawNo": "ይቆይ",
+    "photosOnlyDown": "ሱቅዎ ንቁ ስላልሆነ አሁን ፎቶ ማከል አይቻልም። ያለውን ፎቶ ግን ማንሳት ይቻላል።",
+    "toPayTogether": "አሁን በአንድነት የሚከፈል"
   },
   "admin": {
     "title": "የማርክኤክስ ሰራተኞች",
@@ -2137,7 +2150,9 @@
     "endAsk": "ይህ ዝርዝር ሙሉ በሙሉ ይብቃ?",
     "endYes": "አዎ፣ ይብቃ",
     "publishedSoon": "ገዢዎች ፎቶዎቹ እንደተዘጋጁ ያዩታል፤ አብዛኛውን ጊዜ በአንድ ደቂቃ ውስጥ።",
-    "preparing": "ፎቶዎቹ በመዘጋጀት ላይ ናቸው"
+    "preparing": "ፎቶዎቹ በመዘጋጀት ላይ ናቸው",
+    "older": "የቆዩ ዝርዝሮች",
+    "arrivedBefore": "ግንኙነቱ ሲቋረጥ ዝርዝርዎ አስቀድሞ ደርሶ ነበር። ያኔ የተላከው እንደዚህ ነው።"
   },
   "banned": {
     "title": "በMarkX ፈጽሞ የማይሸጡ ነገሮች",

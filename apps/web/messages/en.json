@@ -1149,7 +1149,6 @@
     "quickListing": "Add a listing",
     "stockTitle": "Your offers",
     "quickOrders": "Orders",
-    "quickBills": "Bills",
     "feesFreeUntil": "No MarkX fee until {date}",
     "answerFirst": "Answer this one first: {code}",
     "toDo": "What to do now",
@@ -1175,7 +1174,21 @@
     "suggestProduct": "Suggest a product",
     "offersHidden": "Your shop is not active. Buyers do not see your offers, and nothing can be changed here now.",
     "contactPhoneHint": "Buyers call this number once you have accepted their order.",
-    "locationPin": "Where the shop is"
+    "locationPin": "Where the shop is",
+    "olderOffers": "Older offers",
+    "offerNowPaused": "Paused. Buyers do not see it now.",
+    "offerNowLive": "Live again.",
+    "typedNotSaved": "The price or stock you typed is not saved yet. Tap “Save”.",
+    "leave": "Leave the team",
+    "leaveAsk": "Leave the team of {shop}? You will not see its orders and offers any more. Only the owner or a manager can add you again.",
+    "leaveYes": "Yes, leave",
+    "leaveNo": "Stay in the team",
+    "left": "You have left the team of {name}.",
+    "photoWithdrawAsk": "Withdraw this photo for good? Your shop is not active and cannot add another one now.",
+    "photoWithdrawYes": "Yes, withdraw it",
+    "photoWithdrawNo": "Keep it",
+    "photosOnlyDown": "Your shop is not active, so no photo can be added now. One that is there can still be withdrawn.",
+    "toPayTogether": "To pay now, together"
   },
   "admin": {
     "title": "MarkX staff",
@@ -2137,7 +2150,9 @@
     "endAsk": "End this listing for good?",
     "endYes": "Yes, end it",
     "publishedSoon": "Buyers see it as soon as its photos are ready, usually within a minute.",
-    "preparing": "Photos being prepared"
+    "preparing": "Photos being prepared",
+    "older": "Older listings",
+    "arrivedBefore": "Your listing had already arrived when the connection dropped. This is how it was sent then."
   },
   "banned": {
     "title": "Things never sold on MarkX",

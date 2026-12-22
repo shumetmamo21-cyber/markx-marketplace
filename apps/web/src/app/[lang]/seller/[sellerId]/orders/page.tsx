@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { Countdown } from "@/components/Countdown";
 import { EmptyState } from "@/components/EmptyState";
-import { OlderOrders } from "@/components/OrderTabs";
+import { Older } from "@/components/Older";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { NotAllowed } from "@/components/seller/NotAllowed";
@@ -12,13 +12,12 @@ import { Tabs } from "@/components/Tabs";
 import { allowed, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import type { operations } from "@/lib/api/schema";
-import { feeLine } from "@/lib/bills";
+import { feeLine, shopKeeps } from "@/lib/bills";
 import { formatDateTime, formatDay, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
-import { isLost } from "@/lib/order-progress";
-import { pageBefore, pageOf } from "@/lib/orders-view";
+import { SHOP_PAGE, pageBefore, pageOf } from "@/lib/orders-view";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
 
@@ -26,8 +25,6 @@ type Status = NonNullable<NonNullable<operations["list_seller_orders_api_v1_sell
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/orders">) => shopTitled(params, (t) => t.seller.navOrders);
 
-/** Orders on one page of a tab (PROVISIONAL P-124-6). */
-const PAGE_SIZE = 50;
 const PHOTOS = 3;
 
 // Tabs over the API's status filter; some combine several: what the summary
@@ -54,24 +51,28 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
   const path = { seller_id: sellerId };
   const [results, summary] = await Promise.all([
     Promise.all((statuses.length ? statuses : [undefined]).map((status) =>
-      api.GET("/api/v1/seller/{seller_id}/orders", { params: { path, query: { lang, status, before, limit: PAGE_SIZE + 1 } } }),
+      api.GET("/api/v1/seller/{seller_id}/orders", { params: { path, query: { lang, status, before, limit: SHOP_PAGE + 1 } } }),
     )),
     // The orders stand without it.
-    tab === "placed" ? tried(api.GET("/api/v1/seller/{seller_id}/summary", { params: { path } })) : null,
+    tried(api.GET("/api/v1/seller/{seller_id}/summary", { params: { path } })),
   ]);
   const lists = results.map(allowed).filter((list) => list !== null);
   if (lists.length < results.length) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   // Each status comes by itself, the newest first (an order's id carries its
   // time); the newest of them all make the page.
   const all = lists.flat().sort((a, b) => (a.id < b.id ? 1 : -1));
-  const { page: orders, older } = pageOf(all, PAGE_SIZE);
+  const { page: orders, older } = pageOf(all, SHOP_PAGE);
   // An older page whose orders have all moved on since is no empty list.
   if (before && orders.length === 0) redirect(newest);
   // The newest stands first, but the time to answer runs out first for
   // another, which may be on an older page: that one is named above them.
-  const first = summary?.data?.orders?.answer_first;
-  const urgent = first && orders[0]?.id !== first.seller_order_id ? first : null;
+  const first = summary.data?.orders?.answer_first;
+  const urgent = tab === "placed" && first && orders[0]?.id !== first.seller_order_id ? first : null;
   const s = t.seller;
+  const keeps = (order: (typeof orders)[number]) => {
+    const amount = shopKeeps(order);
+    return amount === null ? null : <span className="price text-ink">{fill(s.payout, { amount: formatPrice(amount, lang) })}</span>;
+  };
 
   return (
     <div className="space-y-4">
@@ -80,7 +81,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
         label={s.navOrders}
         tabs={Object.keys(TABS).map((key) => ({ href: `/${lang}/seller/${sellerId}/orders?tab=${key}`, text: s[`tab_${key}` as "tab_placed"], here: key === tab }))}
       />
-      <ProblemsLine orders={summary?.data?.orders} base={`/${lang}/seller/${sellerId}`} t={t} />
+      <ProblemsLine orders={summary.data?.orders} base={`/${lang}/seller/${sellerId}`} t={t} />
       {orders.length === 0 ? <EmptyState title={s.empty} /> : null}
       {urgent ? (
         <PageLink href={`/${lang}/seller/${sellerId}/orders/${urgent.seller_order_id}`} className="flex min-h-12 flex-wrap items-center gap-x-3 rounded-card border border-highland bg-mint px-4 py-2 hover:underline">
@@ -110,8 +111,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                 </p>
               </div>
               <p className="flex flex-wrap gap-x-4 text-sm text-slate">
-                {/* What the shop keeps after MarkX's fee (D-116); a sale that came to nothing brings nothing. */}
-                {isLost(order.status) ? null : <span className="price text-ink">{fill(s.payout, { amount: formatPrice(order.total_santim - (["estimate", "charged"].includes(feeLine(order).kind) ? feeLine(order).amount : 0), lang) })}</span>}
+                {keeps(order)}
                 {order.status === "placed" && feeLine(order).kind === "estimate" ? <span>{fill(s.fee, { amount: formatPrice(feeLine(order).amount, lang) })}</span> : null}
                 {order.delivery_method === "digital" ? (
                   // A digital order (D-115) has no area: nothing is carried.
@@ -134,7 +134,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
           </li>
         ))}
       </ul>
-      <OlderOrders newest={before ? newest : null} older={older ? `${newest}&before=${older}` : null} t={t.orders} />
+      <Older list={s.navOrders} newest={before ? newest : null} older={older ? `${newest}&before=${older}` : null} words={t.orders} />
     </div>
   );
 }

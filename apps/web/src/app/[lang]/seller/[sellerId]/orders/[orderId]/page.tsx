@@ -11,13 +11,13 @@ import { SellerOrderActions } from "@/components/SellerOrderActions";
 import { ShopStatusBadge } from "@/components/StatusBadge";
 import { Steps } from "@/components/Steps";
 import { serverApi } from "@/lib/api/server";
-import { feeLine, formatRate, lastFreeDay } from "@/lib/bills";
+import { feeLine, formatRate, lastFreeDay, shopKeeps } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
-import { isLost, orderSteps } from "@/lib/order-progress";
+import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
@@ -82,7 +82,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           free: s.feeFree,
           foundingFree: s.feeFoundingFree,
         }[fee.kind];
-  const youReceive = order.total_santim - (fee.kind === "charged" || fee.kind === "estimate" ? fee.amount : 0);
+  const keeps = shopKeeps(order);
 
   const steps = orderSteps(order);
   // Two of them speak to the buyer; the shop reads them about the buyer.
@@ -164,12 +164,17 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             </p>
           ) : null)}
           <p className="font-semibold" data-testid="fee-before-accept">{feeText}</p>
-          {fee.kind === "estimate" && order.fee_cap_santim ? <p className="text-sm text-slate">{fill(s.feeCapNote, { cap: formatPrice(order.fee_cap_santim, lang) })}</p> : null}
-          {fee.kind === "estimate" || fee.kind === "founding" ? <p className="text-sm text-slate">{s.feeBilledMonthly}</p> : null}
         </Note>
       ) : null}
       {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
-      <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
+      <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
+      {/* The fee of this order stands above the button; what is the same for every order, below it. */}
+      {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (
+        <p className="px-4 text-sm text-slate">
+          {fee.kind === "estimate" && order.fee_cap_santim ? `${fill(s.feeCapNote, { cap: formatPrice(order.fee_cap_santim, lang) })} ` : null}
+          {s.feeBilledMonthly}
+        </p>
+      ) : null}
       {steps ? (
         <div className={`${CARD} p-4`}>
           <Steps
@@ -206,7 +211,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         </div>
         <p className="text-sm">
           {fee.kind === "estimate" || fee.kind === "founding" ? fill(s.fee, { amount: formatPrice(fee.amount, lang) }) : feeText}
-          {isLost(order.status) ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(youReceive, lang) })}</span></>}
+          {keeps === null ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(keeps, lang) })}</span></>}
         </p>
         <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>
         {order.paid_at && order.paid_method ? (

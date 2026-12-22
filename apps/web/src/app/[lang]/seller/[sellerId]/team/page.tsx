@@ -40,7 +40,7 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.teamTitle}</h1>
       <p className="text-slate">{s.teamLead}</p>
-      <TeamList sellerId={sellerId} members={members} myId={me?.id ?? ""} lang={lang} t={{ ...text, invitation: t.invitation, labels: t.labels }} />
+      <TeamList sellerId={sellerId} shop={shop?.trade_name ?? ""} members={members} myId={me?.id ?? ""} lang={lang} t={{ ...text, invitation: t.invitation, labels: t.labels }} />
       <section className={`${CARD} space-y-3 p-4`}>
         {waiting ? <p data-team-after-approval="">{t.apiErrors.member_needs_approved_shop}</p> : (
           <>

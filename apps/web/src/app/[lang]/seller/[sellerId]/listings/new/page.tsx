@@ -35,6 +35,7 @@ export default async function NewListingPage({ params }: PageProps<"/[lang]/sell
       <ListingForm
         lang={lang}
         sellerId={sellerId}
+        opened={new Date().toISOString()}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
         t={{ listings: t.listings, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
       />

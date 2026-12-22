@@ -22,6 +22,11 @@ type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed"
 // Only once the goods are handed over, as the API decides (F-09, D-087): never in advance.
 const PAYABLE = ["delivered", "completed", "disputed"];
 
+/** Refusals that say the order stands elsewhere by now: another tab or another
+ * member was faster, or the answer to the same action was lost and this is its
+ * second try. */
+export const MOVED_ON = ["order_not_awaiting_response", "order_move_not_allowed", "order_not_awaiting_handover", "order_not_dispatched", "payment_not_recordable", "already_paid"];
+
 /** What this seller may do next, by the life cycle (G.6); the API checks again.
  * A digital order (D-115) is never packed or carried: once accepted, the
  * shop records the buyer's payment, which releases the item at once. */
@@ -46,10 +51,12 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
 }
 
 /** `done`: what an action has led to, said once the page has come again.
+ * `movedOn`: said instead where the order was no longer where this page showed
+ * it (`MOVED_ON`): the page is read again then too, and shows how it stands.
  * `trades`: whether the shop is active; another one may not accept an order,
  * and is told so instead of being refused (it may still decline it, and go on
  * with those it has). The answer to a problem stands with the problem. */
-export function SellerOrderActions({ sellerId, order, done, trades, t }: { sellerId: string; order: Order; done: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
+export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
   const s = t.seller;
   const d = t.digital;
   // "Mark as packed" comes to stand where "Accept the order" stood.
@@ -58,7 +65,7 @@ export function SellerOrderActions({ sellerId, order, done, trades, t }: { selle
   // The form that was closed again: its button comes back, and the keyboard
   // with it.
   const [closed, setClosed] = useState<Kind | null>(null);
-  const [acted, setActed] = useState(false);
+  const [acted, setActed] = useState<"done" | "moved" | null>(null);
   const [problem, setProblem] = useState<{ code: string; text: string; retry: () => void } | null>(null);
   // How often a code may still be tried, as the API said of the last wrong
   // one; before that, and once the page has been read again, as the page says.
@@ -66,16 +73,16 @@ export function SellerOrderActions({ sellerId, order, done, trades, t }: { selle
   const path = { params: { path: { seller_id: sellerId, seller_order_id: order.id } } };
 
   const run = (call: () => Promise<{ error?: unknown }>) => act(async () => {
-    setActed(false);
+    setActed(null);
     setProblem(null);
     const { error } = await call();
-    if (!error) {
+    const code = error ? errorCode(error) : "";
+    if (!error || MOVED_ON.includes(code)) {
       setOpen(null);
-      setActed(true);
+      setActed(error ? "moved" : "done");
       return true;
     }
     const body = (error as { error?: { code?: string; details?: { attempts_left?: number } } }).error;
-    const code = errorCode(error);
     // Shown with "try again" only when the connection or the server failed.
     const retry = () => void run(call);
     if (code === "handover_code_wrong") {
@@ -108,7 +115,7 @@ export function SellerOrderActions({ sellerId, order, done, trades, t }: { selle
   // Declining and a failed delivery take something away: red (D-113).
   return (
     <Note tone="ask" as="section" className="space-y-3" aria-label={s.toDo}>
-      {acted && !coming ? <DoneLine words={done} /> : null}
+      {acted && !coming ? <DoneLine words={acted === "done" ? done : movedOn} className={acted === "done" ? undefined : "font-semibold"} /> : null}
       {order.status === "placed" && !trades ? <p className="font-semibold">{t.apiErrors.seller_not_active}</p> : null}
       <div className="flex flex-wrap gap-2 empty:hidden">
         {/* The button that opened a form is gone while the form stands. */}

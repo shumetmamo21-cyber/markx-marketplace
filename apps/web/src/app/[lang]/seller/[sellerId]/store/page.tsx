@@ -8,7 +8,7 @@ import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { shopRefuses } from "@/lib/session";
+import { getMe, shopRefuses } from "@/lib/session";
 import { publicOrigin, storeLines } from "@/lib/share";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
@@ -27,6 +27,7 @@ export default async function SellerStorePage({ params }: PageProps<"/[lang]/sel
   const api = await serverApi();
   const data = allowed(await api.GET("/api/v1/seller/{seller_id}/store", { params: { path: { seller_id: sellerId } } }));
   if (!data) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const status = (await getMe())?.sellers.find((mine) => mine.seller_id === sellerId)?.status;
   // Share cards and the QR code (S-10): only once buyers can open the shop's
   // page, so a printed code never leads nowhere.
   const origin = publicOrigin(process.env);
@@ -37,7 +38,7 @@ export default async function SellerStorePage({ params }: PageProps<"/[lang]/sel
       <StoreLogo sellerId={sellerId} storeName={data.name} logoUrl={data.logo_url} t={{ seller: t.seller, store: t.store, apiErrors: t.apiErrors }} />
       {origin && shown ? <SharePanel origin={origin} lang={lang} kind="store" slug={shown.slug} name={shown.name} lines={storeLines(t, shown.verification_level)} t={t} heading={t.seller.shareTitle} /> : null}
       <section className={`${CARD} p-4`}>
-        <StoreForm sellerId={sellerId} store={data} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
+        <StoreForm sellerId={sellerId} store={data} fixed={status !== "applied"} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       </section>
     </div>
   );

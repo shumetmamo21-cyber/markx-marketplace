@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { CheckInButton } from "@/components/CheckInButton";
 import { EmptyState } from "@/components/EmptyState";
 import { JustDone } from "@/components/JustDone";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
+import { Older } from "@/components/Older";
 import { PageLink } from "@/components/PageLink";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { SellerOfferRow } from "@/components/SellerOfferRow";
@@ -14,13 +15,16 @@ import { formatPrice, timeAgo } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) => shopTitled(params, (t) => t.seller.offersTitle);
 
-export default async function SellerOffersPage({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) {
+// The newest first, as a shop finds what it has just added; the older ones page
+// by page (D-124: before, the list ended at the fifty oldest without a word).
+export default async function SellerOffersPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/offers">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
@@ -29,14 +33,18 @@ export default async function SellerOffersPage({ params }: PageProps<"/[lang]/se
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
   const [api, lite] = await Promise.all([serverApi(), isLite()]);
   const path = { params: { path: { seller_id: sellerId } } };
+  const before = pageBefore((await searchParams).before);
+  const newest = `/${lang}/seller/${sellerId}/offers`;
   const [offers, dashboard] = await Promise.all([
-    api.GET("/api/v1/seller/{seller_id}/offers", { params: { path: { seller_id: sellerId }, query: { lang } } }),
+    api.GET("/api/v1/seller/{seller_id}/offers", { params: { path: { seller_id: sellerId }, query: { lang, newest_first: true, before, limit: SHOP_PAGE + 1 } } }),
     api.GET("/api/v1/seller/{seller_id}/dashboard", path),
   ]);
   const s = t.seller;
   const d = dashboard.data;
-  const list = allowed(offers);
-  if (!list) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const rows = allowed(offers);
+  if (!rows) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const { page: list, older } = pageOf(rows, SHOP_PAGE);
+  if (before && list.length === 0) redirect(newest);
   const rowText = { seller: s, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital };
   return (
     <div className="space-y-4">
@@ -73,6 +81,7 @@ export default async function SellerOffersPage({ params }: PageProps<"/[lang]/se
           />
         ))}
       </ul>
+      <Older list={s.offersTitle} newest={before ? newest : null} older={older ? `${newest}?before=${older}` : null} words={{ newest: t.orders.newest, older: s.olderOffers }} />
     </div>
   );
 }

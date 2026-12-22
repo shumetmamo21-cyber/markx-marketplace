@@ -24134,6 +24134,7 @@
     },
     "/api/v1/seller/{seller_id}/offers": {
       "get": {
+        "description": "The shop's offers: oldest first, on from the offer `after`; or with\n`newest_first` the newest first, on from the offer `before` (D-124).",
         "operationId": "list_offers_api_v1_seller__seller_id__offers_get",
         "parameters": [
           {
@@ -24183,6 +24184,33 @@
                 }
               ],
               "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "newest_first",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Newest First",
+              "type": "boolean"
             }
           },
           {

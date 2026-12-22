@@ -93,12 +93,17 @@ def list_offers(
     db: Db,
     status: Literal["active", "paused", "stale", "removed"] | None = None,
     after: uuid.UUID | None = None,
+    before: uuid.UUID | None = None,
+    newest_first: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     lang: LangQuery = "am",
 ) -> list[SellerOfferOut]:
+    """The shop's offers: oldest first, on from the offer `after`; or with
+    `newest_first` the newest first, on from the offer `before` (D-124)."""
     rows = selectors.seller_offers(
-        db, context.seller.id, lang, status=status, after=after, limit=limit
-    )
+        db, context.seller.id, lang,
+        status=status, after=after, before=before, newest_first=newest_first, limit=limit,
+    )  # fmt: skip
     return [SellerOfferOut.model_validate(row) for row in rows]
 
 

@@ -74,6 +74,7 @@ import { tellNextPage } from "../lib/next-page";
 import { whyNot } from "../lib/shops";
 import * as ui from "../lib/ui";
 import { fill, type Messages } from "../lib/i18n";
+import { alreadyMade } from "../lib/listing";
 import { SellerDecision } from "./admin/StaffActions";
 import { BottomNav } from "./BottomNav";
 import { SellerNav } from "./seller/SellerNav";
@@ -384,6 +385,21 @@ describe("the pages of the account and of a shop", () => {
     // An older page whose orders have all moved on since leads to the newest ones.
     expect(await sentTo(SellerOrdersPage, { tab: "confirmed", before: id(1) })).toBe(`NEXT_REDIRECT replace ${tab}`);
     expect(await sentTo(SellerOrdersPage, { tab: "ready" })).toBeNull();
+    // Its offers and its listings: the newest first, as many to a page, on to the oldest.
+    const offers = down(51, 1).map((n) => ({ id: id(n), product_id: id(n), product_name: `Offer ${n}`, variant_label: "", condition: "new", status: "active", price_santim: 100, on_hand: 1, reserved: 0, is_low_stock: false, needs_confirmation: false, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: null }));
+    const things = down(51, 1).map((n) => ({ product_id: id(n), title: `Offer ${n}`, slug: "s", category_name: "Home", price_santim: 100, available: 1, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "published", offer_status: "active", shown_to_buyers: true, removed_by_staff: false, created_at: "2026-12-01T09:00:00Z" }));
+    answers[`${SHOP}/offers`] = (query: { newest_first?: boolean; limit: number }) => (query.newest_first ? listed(offers as never)(query) : offers.toReversed().slice(0, query.limit));
+    answers[`${SHOP}/listings`] = listed(things.map((thing) => ({ ...thing, id: thing.product_id })) as never);
+    for (const [page, path, more] of [[OffersPage, "offers", s.olderOffers], [ListingsPage, "listings", l.older]] as const) {
+      const names = (html: string) => [...html.matchAll(/>Offer (\d+)</g)].map(([, n]) => Number(n));
+      const newestFirst = await draw(page);
+      expect(names(newestFirst), path).toEqual(down(51, 2));
+      expect(links(newestFirst).at(-1), path).toEqual([`/en/seller/${ID}/${path}?before=${id(2)}`, more]);
+      const last = await draw(page, { before: id(2) });
+      expect(names(last), path).toEqual([1]);
+      expect(links(last).at(-1), path).toEqual([`/en/seller/${ID}/${path}`, o.newest]);
+      expect(await sentTo(page, { before: id(1) }), path).toBe(`NEXT_REDIRECT replace /en/seller/${ID}/${path}`);
+    }
     // Where one status could not be read, the others alone are never called the shop's orders.
     answers[`${SHOP}/orders`] = (query: { status: string; limit: number }) => (query.status === "paid" ? 500 : listed(theirs)(query));
     await expect(draw(SellerOrdersPage, { tab: "confirmed" })).rejects.toThrow("the API answered 500");
@@ -747,6 +763,13 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
       // Before it accepts, the shop reads the same in the words about the fee.
       expect((await draw(SellerOrderPage)).includes("You receive ETB 120"), `the order: ${status}`).toBe(receives);
     }
+    // Completed first, then refunded or brought back: MarkX took its fee back, and nothing is left of the sale.
+    for (const [fee_status, receives] of [["charged", "You receive ETB 117"], ["reversed", null]] as const) {
+      const sold = { ...order("completed"), fee_status, fee_santim: 3_00, fee_rate_bps: 300 };
+      answers[`${SHOP}/orders`] = [sold];
+      answers[`${SHOP}/orders/{seller_order_id}`] = sold;
+      for (const html of [await draw(SellerOrdersPage, { tab: "all" }), await draw(SellerOrderPage)]) expect(/You receive ETB [\d.,]+/.exec(html)?.[0] ?? null, fee_status).toBe(receives);
+    }
   });
 
   it("speak to the shop, not to the buyer, about the last step of an order", async () => {
@@ -778,17 +801,56 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     expect(buyers).not.toContain(s.decisionRefunded);
   });
 
-  it("offer to take each member off the team but the owner and oneself, and say nothing of a change before there was one", async () => {
+  it("offer to take each member off the team but the owner, to leave it to whoever is no owner, and say nothing of a change before there was one", async () => {
     const member = (id: string, role: string) => ({ id, user_id: id === "me" ? me.id : id, name: id, phone: "+251911000777", role, created_at: "2026-12-01T09:00:00Z", can_invite: false });
-    const removable = async (members: object[]) => {
+    const offered = async (members: object[]) => {
       answers[`${SHOP}/members`] = members;
       const rows = (await draw(TeamPage)).split("<li ").slice(1);
       expect(rows.join("")).not.toContain(s.memberBack);
-      return rows.map((row) => [words(`<li ${row}`).split("|")[0], row.includes(s.memberRemove)]);
+      return rows.map((row) => [words(`<li ${row}`).split("|")[0], [s.memberRemove, s.leave].filter((way) => row.includes(`>${way}</button>`))]);
     };
-    expect(await removable([member("me", "owner"), member("Abel", "manager"), member("Sara", "manager")])).toEqual([[`me · ${s.memberYou}`, false], ["Abel", true], ["Sara", true]]);
-    // As somebody else than the owner sees it, should their role ever open this page.
-    expect(await removable([member("Hana", "owner"), member("me", "manager"), member("Sara", "manager")])).toEqual([["Hana", false], [`me · ${s.memberYou}`, false], ["Sara", true]]);
+    expect(await offered([member("me", "owner"), member("Abel", "manager"), member("Sara", "manager")])).toEqual([[`me · ${s.memberYou}`, []], ["Abel", [s.memberRemove]], ["Sara", [s.memberRemove]]]);
+    // As a manager sees it.
+    expect(await offered([member("Hana", "owner"), member("me", "manager"), member("Sara", "manager")])).toEqual([["Hana", []], [`me · ${s.memberYou}`, [s.leave]], ["Sara", [s.memberRemove]]]);
+    // Whoever has left reads it in their account, once.
+    expect(await draw(AccountPage, { show: "menu" })).not.toContain("You have left");
+    tellNextPage("left-shop", "Hana Phones");
+    expect(await draw(AccountPage, { show: "menu" })).toContain(fill(s.left, { name: "Hana Phones" }));
+    tellNextPage(null);
+  });
+
+  it("let the shop choose its web address until it is approved, and then only read it", async () => {
+    answers[`${SHOP}/store`] = { name: "Hana Phones", slug: "hana-phones", description: "", working_hours: "", areas_served: [], return_policy: "", telegram_channel: null, logo_url: null };
+    const typed = async (status: string) => { me.sellers = [shop({ status })]; const html = await draw(StorePage); return [html.includes('name="slug"'), words(html).includes(`${s.storeLink}|hana-phones|${en.apiErrors.store_slug_locked}`)]; };
+    expect(await typed("applied")).toEqual([true, false]);
+    for (const status of ["active", "suspended"]) expect(await typed(status), status).toEqual([false, true]);
+  });
+
+  it("say in red what is overdue, and on the page of bills what several of them come to", async () => {
+    const summary = answers[`${SHOP}/summary`] as { fees: object };
+    const owe = (over: object) => { answers[`${SHOP}/summary`] = { ...summary, fees: { ...summary.fees, bills_to_pay: 1, to_pay_santim: 1_026_00, due_at: "2099-01-05T09:00:00Z", founding_free_until: null, ...over } }; };
+    const tile = async () => /<a [^>]*href="[^"]*\/bills"[^>]*>(?:(?!<\/a>).)*price.*?<\/a>/.exec(await draw(OverviewPage))![0];
+    const colours = (html: string) => [/(?<!hover:)border-(clay|highland|line)/.exec(html)![1], /class="price [^"]*text-(clay|highland)/.exec(html)?.[1]];
+    owe({});
+    expect(colours(await tile())).toEqual(["highland", "highland"]);
+    expect(await draw(BillsPage)).not.toContain(s.toPayTogether);
+    owe({ due_at: "2026-12-05T09:00:00Z", bills_to_pay: 2, to_pay_santim: 1_626_00 });
+    const late = await tile();
+    expect(colours(late)).toEqual(["clay", "clay"]);
+    expect(words(late)).toContain(`ETB 1,626|${s.feesAndBills}|${s.billStage_overdue}|`);
+    expect(words(await draw(BillsPage))).toContain(`${s.toPayTogether}|ETB 1,626|2 bills, the first by 5 Dec 2026|`);
+    owe({ bills_to_pay: 0, to_pay_santim: 0, due_at: null });
+    expect(colours(await tile())).toEqual(["line", undefined]);
+  });
+
+  it("call each screen of the shop by one name, wherever a page leads to it", async () => {
+    const overview = await draw(OverviewPage);
+    for (const [path, name] of [["bills", s.navBills], ["orders", s.navOrders], ["offers/new", s.navAddOffer]] as const) {
+      const names = links(overview).filter(([href]) => href === `/en/seller/${ID}/${path}`).map(([, text]) => text!);
+      expect(names, path).toContain(name);
+      // A tile says its number first, and what it counts.
+      expect(names.filter((text) => text !== name && !text.includes("|")), path).toEqual([]);
+    }
   });
 
   it("say in the title of an address's gate photo whether there is one, and unfold it only on the page with everything", async () => {
@@ -896,7 +958,10 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect([button(open[2], s.photoUpload), button(open[2], s.photoWithdraw)]).toEqual([true, true]);
     suspended();
     const shut = await pages();
-    for (const html of shut) expect(html).toContain(s.offersHidden);
+    for (const html of shut.slice(0, 2)) expect(html).toContain(s.offersHidden);
+    // Of the photos not everything is shut: the page says what is, and what is not.
+    expect(shut[2]).toContain(s.photosOnlyDown);
+    expect(shut[2]).not.toContain(s.offersHidden);
     expect(shut[1]).not.toMatch(/<(input|button|form)[ >]/);
     expect([button(shut[2], s.photoUpload), button(shut[2], s.photoWithdraw)]).toEqual([false, true]);
     // The whole card of a listing leads to it.
@@ -915,12 +980,43 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(await says({ photos: [photo("failed")] })).toEqual([false, false, true]);
   });
 
+  it("say of a listing that had arrived although its answer was lost, that it is the one that was sent then", async () => {
+    answers[`${SHOP}/listings/{product_id}`] = listing({ photos: [photo("ready")] });
+    const says = async (query: Record<string, string>) => { const html = await draw(ListingPage, query); return [html.includes(l.published), html.includes(l.arrivedBefore)]; };
+    expect(await says({})).toEqual([false, false]);
+    expect(await says({ created: "1" })).toEqual([true, false]);
+    expect(await says({ created: "before" })).toEqual([false, true]);
+    // Which one it is: same title, same price, made since the form was opened.
+    const made = (over: object) => ({ product_id: "new", title: "Blue vase", price_santim: 500_00, created_at: "2026-12-22T09:05:00Z", ...over });
+    const sent = { title_en: "Blue vase", price_santim: 500_00 };
+    const found = (...rows: object[]) => alreadyMade(rows as never, sent, "2026-12-22T09:00:00.000Z");
+    expect(found(made({ product_id: "other", title: "Red vase" }), made({}), made({ product_id: "older" }))).toBe("new");
+    expect(found()).toBeNull();
+    expect(found(made({ created_at: "2026-12-22T08:59:00Z" }))).toBeNull();
+    expect(found(made({ price_santim: 400_00 }))).toBeNull();
+  });
+
   it("let a shop that is not active decline an order, not accept it, and say why", async () => {
     answers[`${SHOP}/orders/{seller_order_id}`] = order();
     const buttons = async () => { const html = await draw(SellerOrderPage); return [button(html, s.confirm), button(html, s.decline), html.includes(en.apiErrors.seller_not_active)]; };
     expect(await buttons()).toEqual([true, true, false]);
     suspended();
     expect(await buttons()).toEqual([false, true, true]);
+  });
+
+  it("say the fee of an order before it is accepted, and what is the same for every order after the button", async () => {
+    const at = async (over: object) => {
+      answers[`${SHOP}/orders/{seller_order_id}`] = order({ total_santim: 1_000_00, items_total_santim: 1_000_00, fee_rate_bps: 300, ...over });
+      const html = await draw(SellerOrderPage);
+      return ["MarkX's fee is ETB", `>${s.confirm}<`, s.feeBilledMonthly, "never more than ETB 500"].map((text) => html.indexOf(text));
+    };
+    const [fee, accept, monthly, cap] = await at({ estimated_fee_santim: 30_00, fee_cap_santim: 500_00 });
+    expect([fee! > 0, accept! > fee!, cap! > accept!, monthly! > cap!]).toEqual([true, true, true, true]);
+    // A founding shop, whose words are the longest.
+    const founding = await at({ estimated_fee_santim: 0, fee_free_until: "2027-03-09T21:00:00Z", fee_after_free_santim: 30_00 });
+    expect([founding[0]! > 0, founding[1]! > founding[0]!, founding[2]! > founding[1]!, founding[3]]).toEqual([true, true, true, -1]);
+    // Once it is accepted there is nothing to weigh up any more.
+    expect((await at({ status: "confirmed", estimated_fee_santim: 30_00, fee_cap_santim: 500_00 })).slice(1)).toEqual([-1, -1, -1]);
   });
 
   it("say what the buyer asked for with an item before the order is accepted, not only among the items further down", async () => {
@@ -966,10 +1062,8 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(links(overview)).toContainEqual(line);
     expect(overview.indexOf("MX-WORRY")).toBeLessThan(overview.indexOf(s.newOrders));
     expect(links(await draw(SellerOrdersPage))).toContainEqual(line);
-    // The other lists are read without the summary.
-    asked = [];
-    expect(links(await draw(SellerOrdersPage, { tab: "ready" }))).not.toContainEqual(line);
-    expect(asked).not.toContain(`${SHOP}/summary`);
+    // Whichever list of orders is open.
+    for (const tab of ["confirmed", "ready", "on_the_way", "done", "all"]) expect(links(await draw(SellerOrdersPage, { tab })), tab).toContainEqual(line);
   });
 
   it("speak to the shop of what waits for it, of what was collected, and of why a delivery failed", async () => {

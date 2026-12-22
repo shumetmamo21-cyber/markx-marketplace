@@ -38,6 +38,7 @@ export default async function SellerBillsPage({ params }: PageProps<"/[lang]/sel
   // A founding shop (D-117): no fee on sales completed until its last free day.
   const freeUntil = data.founding_free_until;
   const free = freeUntil ? stillFree(freeUntil) : false;
+  const fees = summary.data?.fees;
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{s.billsTitle}</h1>
@@ -50,9 +51,16 @@ export default async function SellerBillsPage({ params }: PageProps<"/[lang]/sel
       {data.orders_paused_since ? (
         <Note tone="problem" role="alert" className="font-semibold">{fill(s.ordersPaused, { date: formatDay(data.orders_paused_since, lang) })}</Note>
       ) : null}
-      {summary.data?.fees ? (
+      {/* What several unpaid bills come to, as the overview says it. */}
+      {fees && fees.bills_to_pay > 1 && fees.due_at ? (
         <div className={`${CARD} space-y-1 p-4`}>
-          <AmountLine label={formatMonth(summary.data.month, lang)} amount={formatPrice(summary.data.fees.month_santim, lang)} sum="part" />
+          <AmountLine label={s.toPayTogether} amount={formatPrice(fees.to_pay_santim, lang)} sum="part" />
+          <p className="text-sm text-slate">{fill(s.toPayFirstBy, { count: fees.bills_to_pay, date: formatDay(fees.due_at, lang) })}</p>
+        </div>
+      ) : null}
+      {summary.data && fees ? (
+        <div className={`${CARD} space-y-1 p-4`}>
+          <AmountLine label={formatMonth(summary.data.month, lang)} amount={formatPrice(fees.month_santim, lang)} sum="part" />
           <p className="text-sm text-slate">{s.feesMonthNote}</p>
         </div>
       ) : <NotLoaded t={t} />}

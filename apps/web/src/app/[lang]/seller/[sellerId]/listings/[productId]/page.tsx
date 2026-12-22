@@ -25,16 +25,17 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 export default async function ListingPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/listings/[productId]">) {
   const { lang, sellerId, productId } = await params;
   if (!isLocale(lang) || !/^[0-9a-f-]{36}$/.test(productId)) notFound();
-  const query = await searchParams;
-  const created = query.created === "1";
-  const fileRefused = typeof query.file === "string" && /^[a-z_]{1,64}$/.test(query.file) ? query.file : "";
   const t = await getMessages(lang);
+  const l = t.listings;
+  const query = await searchParams;
+  // "before": it was there already when it was sent again.
+  const created = query.created === "1" ? l.published : query.created === "before" ? l.arrivedBefore : "";
+  const fileRefused = typeof query.file === "string" && /^[a-z_]{1,64}$/.test(query.file) ? query.file : "";
   const refused = await shopRefuses(sellerId, "manage_offers");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const api = await serverApi();
   const listing = allowed(await api.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: productId }, query: { lang } } }));
   if (!listing) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
-  const l = t.listings;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
   const state = listingState(listing);
   const stateText = { live: l.live, hidden: l.hidden, ended: l.ended, takenDown: l.takenDown };
@@ -48,7 +49,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
       {fileRefused ? (
         <Note tone="problem" role="alert" className="font-semibold text-clay">{fill(t.digital.fileProblem, { reason: apiErrorText(t, fileRefused) })}</Note>
       ) : created ? (
-        <Note tone="good" role="status" className="font-semibold text-pine">{preparing ? `${l.published} ${l.publishedSoon}` : l.published}</Note>
+        <Note tone="good" role="status" className="font-semibold text-pine">{preparing ? `${created} ${l.publishedSoon}` : created}</Note>
       ) : null}
       {trades ? null : <Note>{t.seller.offersHidden}</Note>}
       <p className="text-slate">

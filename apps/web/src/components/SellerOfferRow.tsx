@@ -37,16 +37,18 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
   const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void } | null>(null);
   const path = { params: { path: { seller_id: sellerId, offer_id: offer.id } } };
 
-  const run = (call: () => Promise<{ error?: unknown }>) => act(async () => {
+  /** `saves`: what is typed is stored by this call. "Pause" and "Resume" store
+   * nothing: a price that is typed still waits then, and the row says so. */
+  const run = (call: () => Promise<{ error?: unknown }>, said: string, saves = false) => act(async () => {
     setNote(null);
     const { error } = await call();
     if (error) {
       const code = errorCode(error);
-      setNote({ ok: false, text: apiErrorText(t, code), code, retry: () => void run(call) });
+      setNote({ ok: false, text: apiErrorText(t, code), code, retry: () => void run(call, said, saves) });
       return false;
     }
-    setNote({ ok: true, text: s.saved, code: "" });
-    setChanged(false);
+    setNote({ ok: true, text: said, code: "" });
+    if (saves) setChanged(false);
     return true;
   });
   const typed = (form: HTMLFormElement) => {
@@ -102,7 +104,7 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
                 return browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
               }
               return {};
-            });
+            }, s.saved, true);
           }}
         >
           <label className="space-y-1">
@@ -121,7 +123,9 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => browserApi.POST(offer.status === "active" ? "/api/v1/seller/{seller_id}/offers/{offer_id}/pause" : "/api/v1/seller/{seller_id}/offers/{offer_id}/resume", path))}
+              onClick={() => (offer.status === "active"
+                ? run(() => browserApi.POST("/api/v1/seller/{seller_id}/offers/{offer_id}/pause", path), s.offerNowPaused)
+                : run(() => browserApi.POST("/api/v1/seller/{seller_id}/offers/{offer_id}/resume", path), s.offerNowLive))}
               className={BUTTON_QUIET}
             >
               {offer.status === "active" ? s.pause : s.resume}
@@ -133,6 +137,7 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
       {offer.reserved > 0 ? <p className="text-sm text-slate">{fill(s.held, { count: offer.reserved })}</p> : null}
       {hidden ? <p>{photos}</p> : null}
       {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}
+      {note?.ok && changed ? <p role="status" className="text-sm font-semibold text-clay">{s.typedNotSaved}</p> : null}
       {note && !note.ok ? <ProblemNotice code={note.code} text={note.text} retry={note.retry} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </li>
   );

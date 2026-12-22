@@ -3660,7 +3660,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Offers */
+        /**
+         * List Offers
+         * @description The shop's offers: oldest first, on from the offer `after`; or with
+         *     `newest_first` the newest first, on from the offer `before` (D-124).
+         */
         get: operations["list_offers_api_v1_seller__seller_id__offers_get"];
         put?: never;
         /** Create Offer */
@@ -15904,6 +15908,8 @@ export interface operations {
             query?: {
                 status?: ("active" | "paused" | "stale" | "removed") | null;
                 after?: string | null;
+                before?: string | null;
+                newest_first?: boolean;
                 limit?: number;
                 lang?: string;
             };

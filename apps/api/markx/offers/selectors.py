@@ -125,17 +125,25 @@ def seller_offers(
     *,
     status: str | None,
     after: uuid.UUID | None,
+    before: uuid.UUID | None = None,
+    newest_first: bool = False,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """The seller's quick-edit list, oldest first, paged by cursor.
-    Removed offers are listed only when asked for."""
-    query = _seller_query(seller_id).order_by(Offer.id).limit(limit)
+    """The seller's quick-edit list, oldest first or newest first, paged by
+    cursor. Removed offers are listed only when asked for."""
+    query = (
+        _seller_query(seller_id)
+        .order_by(Offer.id.desc() if newest_first else Offer.id)
+        .limit(limit)
+    )
     if status is not None:
         query = query.where(Offer.status == status)
     else:
         query = query.where(Offer.status != OfferStatus.REMOVED)
     if after is not None:
         query = query.where(Offer.id > after)
+    if before is not None:
+        query = query.where(Offer.id < before)
     rows = db.execute(query).all()
     names = _product_names(db, {product.id for _, _, _, product in rows}, language)
     labels = variant_labels(db, (product for *_, product in rows), language)

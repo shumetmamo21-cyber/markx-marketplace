@@ -2,8 +2,9 @@ import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { NotForStaff } from "@/components/NotForStaff";
+import { Older } from "@/components/Older";
 import { orderTotalText } from "@/components/OrderParts";
-import { OlderOrders, OrderTabs } from "@/components/OrderTabs";
+import { OrderTabs } from "@/components/OrderTabs";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -81,7 +82,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
           })}
         </ul>
       )}
-      <OlderOrders newest={view.before ? ordersHref(lang, { show: view.show }) : null} older={older ? ordersHref(lang, { show: view.show, before: older }) : null} t={o} />
+      <Older list={t.orders.title} newest={view.before ? ordersHref(lang, { show: view.show }) : null} older={older ? ordersHref(lang, { show: view.show, before: older }) : null} words={o} />
     </div>
   );
 }

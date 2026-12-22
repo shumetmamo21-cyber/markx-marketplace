@@ -4,12 +4,15 @@ import type { Locale } from "./i18n";
 
 export type OrdersView = { show: "all" | "to_receive"; before?: string };
 
+/** Orders, offers or listings on one page of a shop (PROVISIONAL P-124-6). */
+export const SHOP_PAGE = 50;
+
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-/** The last order of the page before, from the address; nothing for what is
- * no order's id. */
+/** The last row of the page before, from the address; nothing for what is no
+ * row's id. */
 export function pageBefore(value: string | string[] | undefined): string | undefined {
   const before = one(value);
   return before && UUID.test(before) ? before : undefined;

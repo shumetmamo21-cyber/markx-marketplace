@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Note } from "@/components/Note";
+import { Older } from "@/components/Older";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { NotAllowed } from "@/components/seller/NotAllowed";
@@ -14,15 +15,16 @@ import { NEXT } from "@/lib/icons";
 import { listingState } from "@/lib/listing";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, CARD } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/listings">) => shopTitled(params, (t) => t.listings.title);
 
-// The shop's own listings of anything legal (D-114), newest first: what is
-// live, what buyers cannot see and why, and what has ended.
-export default async function SellerListingsPage({ params }: PageProps<"/[lang]/seller/[sellerId]/listings">) {
+// The shop's own listings of anything legal (D-114), newest first and page by
+// page: what is live, what buyers cannot see and why, and what has ended.
+export default async function SellerListingsPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/listings">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
@@ -30,10 +32,14 @@ export default async function SellerListingsPage({ params }: PageProps<"/[lang]/
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
   const [api, lite] = await Promise.all([serverApi(), isLite()]);
-  const listings = await api.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang, limit: 200 } } });
+  const before = pageBefore((await searchParams).before);
+  const newest = `/${lang}/seller/${sellerId}/listings`;
+  const listings = await api.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang, before, limit: SHOP_PAGE + 1 } } });
   const l = t.listings;
-  const rows = allowed(listings);
-  if (!rows) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const all = allowed(listings);
+  if (!all) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const { page: rows, older } = pageOf(all.map((row) => ({ ...row, id: row.product_id })), SHOP_PAGE);
+  if (before && rows.length === 0) redirect(newest);
   const stateText = { live: l.live, hidden: l.hidden, ended: l.ended, takenDown: l.takenDown };
   return (
     <div className="space-y-4">
@@ -67,6 +73,7 @@ export default async function SellerListingsPage({ params }: PageProps<"/[lang]/
           );
         })}
       </ul>
+      <Older list={l.title} newest={before ? newest : null} older={older ? `${newest}?before=${older}` : null} words={{ newest: t.orders.newest, older: l.older }} />
     </div>
   );
 }
