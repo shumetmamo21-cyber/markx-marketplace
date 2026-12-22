@@ -24,7 +24,7 @@ const ROOM = {
     list: "@min-[18rem]:flex",
     item: "@min-[18rem]:flex-1 @min-[18rem]:flex-col @min-[18rem]:items-center @min-[18rem]:gap-1 @min-[18rem]:pb-0 @min-[18rem]:text-center",
     line: "@min-[18rem]:left-1/2 @min-[18rem]:top-3.5 @min-[18rem]:h-0.5 @min-[18rem]:w-full @min-[18rem]:translate-x-0",
-    name: "@min-[18rem]:pt-0 @min-[18rem]:text-xs @xl:text-sm",
+    name: "@min-[18rem]:pt-0 @min-[18rem]:text-xs @xl:px-1 @xl:text-sm",
   },
 } as const;
 
