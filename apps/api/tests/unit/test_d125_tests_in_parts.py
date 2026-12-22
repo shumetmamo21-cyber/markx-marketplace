@@ -170,7 +170,7 @@ def test_a_test_left_out_fails_the_guard() -> None:
     record["ran"] = [entry for entry in record["ran"] if entry["test"] != lost]
     failures, _, _ = parts.check(tests, records)
     assert any(
-        "did not run 1 tests of its share" in failure and lost in failure for failure in failures
+        "did not run 1 test of its share" in failure and lost in failure for failure in failures
     )
     assert any("ran in no part" in failure and lost in failure for failure in failures)
     # No part had it in its share: the split itself lost it.
@@ -180,7 +180,7 @@ def test_a_test_left_out_fails_the_guard() -> None:
     record["ran"] = [entry for entry in record["ran"] if entry["test"] != lost]
     failures, _, _ = parts.check(tests, records)
     assert len(failures) == 1
-    assert "1 tests of the full list ran in no part" in failures[0]
+    assert "1 test of the full list ran in no part" in failures[0]
     assert lost in failures[0]
     # Every part was told to leave it out (`--deselect`, `-k`): nobody was given it.
     tests, records = _a_good_run()
@@ -190,7 +190,7 @@ def test_a_test_left_out_fails_the_guard() -> None:
             record["share"].remove(lost)
             record["ran"] = [entry for entry in record["ran"] if entry["test"] != lost]
     failures, _, _ = parts.check(tests, records)
-    assert sum("was not given 1 tests of the full list" in failure for failure in failures) == 4
+    assert sum("was not given 1 test of the full list" in failure for failure in failures) == 4
     assert any("ran in no part" in failure for failure in failures)
 
 
@@ -256,12 +256,12 @@ def test_a_part_that_saw_other_tests_fails_the_guard() -> None:
     records[2]["given"].append(stranger)
     failures, _, _ = parts.check(tests, records)
     assert len(failures) == 1
-    assert "part 3 of 4 was given 1 tests the full list does not have" in failures[0]
+    assert "part 3 of 4 was given 1 test the full list does not have" in failures[0]
     # And one that ran without being in the list.
     records[2]["share"].append(stranger)
     records[2]["ran"].append({"test": stranger, "outcome": "passed", "seconds": 0.5})
     failures, _, _ = parts.check(tests, records)
-    assert any("1 tests ran that the full list does not have" in failure for failure in failures)
+    assert any("1 test ran that the full list does not have" in failure for failure in failures)
 
 
 def test_a_test_that_failed_or_was_skipped_did_run() -> None:
@@ -419,8 +419,8 @@ def test_a_test_left_out_of_the_parts_fails_the_guard_though_every_part_passes(
     status, said = _guard(suite, capsys)
     assert status == 1
     assert "The API tests did NOT each run exactly once:" in said
-    assert "was not given 1 tests of the full list:\n      tests/test_c.py::test_c_4" in said
-    assert "1 tests of the full list ran in no part:\n      tests/test_c.py::test_c_4" in said
+    assert "was not given 1 test of the full list:\n      tests/test_c.py::test_c_4" in said
+    assert "1 test of the full list ran in no part:\n      tests/test_c.py::test_c_4" in said
 
 
 def test_a_part_that_did_not_run_fails_the_guard_on_the_real_records(

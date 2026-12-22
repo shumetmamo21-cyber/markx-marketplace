@@ -70,6 +70,60 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000 — The API tests in four parts at the same time (22 December 2026, D-125)
+
+An engineering change at the founder's request, made beside part 4 of the
+redesign (D-124, another session's). Branch
+`claude/optimistic-ritchie-qnrbbm`, from `main` at `3b15b0c`; pull request
+#33. **Only the CI workflow, one helper, one new test file and documents.
+No product code and no existing test changed. Nothing deployed: no server,
+account or paid resource.** Details: `docs/DECISIONS.md`, D-125.
+
+**For the founder, in plain words:**
+
+1. **The checks on GitHub no longer stop at 30 minutes for no reason.** The
+   API tests had grown to that limit; on 22 December `main` showed a failed
+   check although no test had failed. They now run in four parts at the
+   same time, each about 5 to 9 minutes, and one run of all checks takes
+   about 12 minutes instead of 26.
+2. **No test was changed, weakened or left out.** The same 2,966 tests run
+   with the same result (2,963 passed, 3 skipped), and 43 new ones that
+   watch over the split itself.
+3. **A guard counts.** After the four parts it compares the full list of
+   tests with what really ran, and fails if a test is missing, ran twice,
+   or a part did not run.
+4. **"CI result" is still the one line to look at.** It is red when any
+   part is red, was stopped or did not run.
+5. **New tests need nothing from anybody:** a new test file is given to a
+   part by itself.
+6. **When a test fails by bad luck,** "Re-run failed jobs" now runs only
+   that part again, about 7 minutes, not everything. Three older tests can
+   fail that way; they wait for your approval to be made sure (D-125,
+   "What remains", and the status document).
+7. **The warning about picomatch is gone** and its exception is removed.
+   The exception for Pillow stays until 15 January 2027, as before.
+8. **Four small values are mine for now** (P-125-1 to P-125-4): four parts,
+   a warning when a part needs more than 15 minutes, records kept 30 days,
+   and 10 minutes for the guard.
+
+**For the next engineer:** the parts are the job `api-tests` in
+`.github/workflows/ci.yml`; the number of parts is the list under `part`,
+and nothing else names it. `.github/scripts/api_test_parts.py` is three
+things: a pytest plugin (`--part K/N`, `--part-record FILE`), the guard
+(`check`) and the writer of the timings (`timings`). One part on a laptop,
+in `apps/api`:
+`PYTHONPATH=../../.github/scripts uv run pytest -q -p no:cacheprovider -p api_test_parts --part 2/4`;
+`uv run pytest` alone still runs everything in one go. Five traps: a file
+always runs whole in one part, so one very long file cannot be shared out,
+only split into two files; a new file can move other files to another
+part, so a test that passes only after another file ran would show itself;
+`services: *api-services` and `env: *api-settings` in the workflow are the
+API job's own blocks by name, so a change to the one is a change to both;
+the guard's full list must stay pytest's own (no `-p api_test_parts` in
+that step), or it would guard nothing; and "CI result" must name every new
+job in `needs`, in `env` and in its loop, or that job's failure passes
+unseen: `test_d125_tests_in_parts.py` checks that for the parts and the guard.
+
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 
 Part 3 of the founder's four-part request of 11 December 2026 (parts 1 and 2

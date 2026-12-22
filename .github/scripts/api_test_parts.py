@@ -238,6 +238,10 @@ def read_full_list(text: str) -> list[str]:
     return tests
 
 
+def _tests(count: int) -> str:
+    return "1 test" if count == 1 else f"{count} tests"
+
+
 def _some(tests: list[str] | set[str], limit: int = 10) -> str:
     names = sorted(tests)
     more = f"\n      ... and {len(names) - limit} more" if len(names) > limit else ""
@@ -310,27 +314,27 @@ def check(
             missing, extra = set(wanted - given), set(given - wanted)
             if missing:
                 failures.append(
-                    f"{name} was not given {len(missing)} tests of the full list:{_some(missing)}"
+                    f"{name} was not given {_tests(len(missing))} of the full list:{_some(missing)}"
                 )
             if extra:
                 failures.append(
-                    f"{name} was given {len(extra)} tests the full list does not have:{_some(extra)}"
+                    f"{name} was given {_tests(len(extra))} the full list does not have:{_some(extra)}"
                 )
         share = Counter(record["share"])
         if ran != share:
             not_run, not_its = set(share - ran), set(ran - share)
             if not_run:
                 failures.append(
-                    f"{name} did not run {len(not_run)} tests of its share:{_some(not_run)}"
+                    f"{name} did not run {_tests(len(not_run))} of its share:{_some(not_run)}"
                 )
             if not_its:
                 failures.append(
-                    f"{name} ran {len(not_its)} tests more often than its share says:{_some(not_its)}"
+                    f"{name} ran {_tests(len(not_its))} more often than its share says:{_some(not_its)}"
                 )
 
     never = [test for test in wanted if test not in ran_in]
     if never:
-        failures.append(f"{len(never)} tests of the full list ran in no part:{_some(never)}")
+        failures.append(f"{_tests(len(never))} of the full list ran in no part:{_some(never)}")
     for test, where in sorted(ran_in.items()):
         if len(where) > 1:
             parts = " and ".join(f"part {part}" for part in sorted(set(where)))
@@ -338,7 +342,7 @@ def check(
     unknown = [test for test in ran_in if test not in wanted]
     if unknown:
         failures.append(
-            f"{len(unknown)} tests ran that the full list does not have:{_some(unknown)}"
+            f"{_tests(len(unknown))} ran that the full list does not have:{_some(unknown)}"
         )
 
     counted = ", ".join(f"{totals[o]} {o}" for o in OUTCOMES if totals[o])
