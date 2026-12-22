@@ -54,7 +54,9 @@ const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const [BUYER, MANAGER, GUEST] = ['0924', '0925', '0926'].map((begin) => `${begin}${randomInt(100000, 1000000)}`);
 const NAME = 'Selam Demo';
-const TITLE = `Demo belt ${randomInt(100000, 1000000)}`;
+// One word of each is longer than a phone is wide.
+const TITLE = `Demo belt ${randomInt(100000, 1000000)} cutanddyedandstitchedbyhandinthreecolours`;
+const LINK = 'maps.example/nexttotheoldcinemabehindthebluepharmacy';
 const NOTE = 'Black, with the letters S.D. (DEMO)';
 const [BAKERY, SCHOOL] = ['Beside the demo bakery', 'Behind the demo school'];
 
@@ -280,6 +282,8 @@ try {
   const place = main(page).getByRole('button', { name: 'Place order' });
   await place.tap();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
+  await readOut(page, 'is placed.', 'after an order that went through at once');
+  expect(!(await words(main(page))).includes('as you first sent it'), 'an order that went through at once is said to be as it was before something was changed');
   const orderUrl = page.url();
   const order = await done(call('GET', `/api/v1/me/orders/${orderUrl.split('/').at(-1)}?lang=en`), 'the order');
   const [part] = order.seller_orders;
@@ -386,7 +390,7 @@ try {
   await guest.goto(`${BASE}/en/checkout/guest`);
   await guest.locator('input[name=recipient]').fill(NAME);
   await guest.locator('input[name=phone]').fill(GUEST);
-  await guest.locator('input[name=landmark]').fill(BAKERY);
+  await guest.locator('input[name=landmark]').fill(`${BAKERY}, ${LINK}`);
   const area = guest.locator('select[name=area]');
   const guestAreaBack = await atTheApi(guest, /\/api\/v1\/cart\?.*zone=piassa/, 'GET', switchedOff);
   await area.selectOption(areaOf('piassa'));
@@ -409,7 +413,7 @@ try {
   const placed = main(guest).getByRole('heading', { name: /^Your order MX-[A-Z0-9]{6} is placed\.$/ });
   await placed.waitFor();
   const asSent = await words(main(guest).locator('[data-as-first-sent]'));
-  expect(asSent.includes('It was placed as you first sent it. What you changed after that is not in it.') && [NAME, GUEST.slice(1), BAKERY, 'Cash at the door'].every((said) => asSent.includes(said)) && !asSent.includes(SCHOOL), `a guest who changed the address after an answer was lost reads: ${asSent}`);
+  expect(asSent.includes('It was placed as you first sent it. What you changed after that is not in it.') && [NAME, GUEST.slice(1), BAKERY, LINK, 'Cash at the door'].every((said) => asSent.includes(said)) && !asSent.includes(SCHOOL), `a guest who changed the address after an answer was lost reads: ${asSent}`);
   await fits(guest, "a guest's order that is placed, at 320 pixels with letters twice as large");
   await accessible(guest, "a guest's order as it was first sent (en)");
   await shot(guest, 'guest-as-sent');

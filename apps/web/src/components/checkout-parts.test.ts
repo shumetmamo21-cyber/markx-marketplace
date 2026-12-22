@@ -58,6 +58,15 @@ describe("the parts of checkout", () => {
     for (const name of ["Checkout.tsx", "GuestCheckout.tsx"]) expect(source(name), name).toMatch(/onChoose=\{\(method\) => \{\s+setPayment\(method\);\s+repay\(\);\s+\}\}/);
   });
 
+  it("stop asking a guest to complete the human check once it is done, and take no other words away", () => {
+    const source = readFileSync(new URL("GuestCheckout.tsx", import.meta.url), "utf8");
+    const asked = /setProblem\(\{ code: "(\w+)", text: g\.botCheck \}\)/.exec(source)?.[1];
+    const done = /onToken=\{\(value\) => \{(.*?)\n {10}\}\}/s.exec(source)?.[1];
+    expect(asked).toBeTruthy();
+    expect(done).toContain("token.current = value;");
+    expect(done).toContain(`if (value) setProblem((now) => (now?.code === "${asked}" ? null : now));`);
+  });
+
   it("say that nothing is left to order as what came of a button, and only then", () => {
     const shown = (tried: boolean) => renderToStaticMarkup(createElement(Emptied, { tried } as Parameters<typeof Emptied>[0], "Your cart is empty."));
     expect(shown(true)).toBe('<div tabindex="-1" role="status">Your cart is empty.</div>');

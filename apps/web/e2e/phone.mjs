@@ -62,10 +62,11 @@ export function nothingElseWentWrong(asked) {
 
 /** The accessibility check, once the page has its title. Next.js makes that
  * anew each time a page is read again, and for a third of a second there may
- * be none. */
+ * be none. Axe does not see a page that is wider than the screen. */
 export async function accessible(page, label) {
   await until(page, () => document.title !== '', null, `${label}: the page has no title`);
   await checkAccessibility(page, label);
+  await fits(page, label);
 }
 
 // By the width the page has to stand in: `window.innerWidth` grows with a page

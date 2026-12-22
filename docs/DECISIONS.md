@@ -10410,6 +10410,12 @@ TODO_TESTS4
 - Some fifteen older browser journeys measure the width of a page in a way that
   sees nothing on an emulated phone. No check may be changed; the journeys of
   the new design measure their pages rightly.
+- When a page is read again, as after every action, Next.js makes its title
+  anew, and for a third of a second the browser may show none. That harms
+  nobody and is left as it is: the way to switch it off would hold back the
+  placeholders of D-123 while a page loads. The two new journeys wait for the
+  title before they check a page; an older one whose accessibility check comes
+  just then would fail by chance, and passes when it is run again.
 - For its list of orders the API asks the database eight times for each order,
   as before this change; with twenty orders to a page that is quick enough, and
   it is the first thing to better when it is not.

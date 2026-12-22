@@ -135,7 +135,7 @@ in `lib/ordering.ts`; `e2e/lost-and-changed.mjs` tries them in a browser, with
 answers that are lost, a second tab, and a shop or MarkX changing something in
 between. What its steps and those of `e2e/account-and-seller-centre.mjs` share
 is in `e2e/phone.mjs`. `global-error.tsx` is loaded with every page: keep it
-free of anything the pages do not need. Six traps: no step of an order may be
+free of anything the pages do not need. Seven traps: no step of an order may be
 called "Delivered" or "Completed" as its status is, because older checks wait
 for these words to know that the order has come so far, and a step's name stands
 there before it is reached ("On the way" is both; the check that waits for it
@@ -148,7 +148,10 @@ someone from the team must work with one tap, for the same reason; and a page
 that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
 which some fifteen older journeys measure: on an emulated phone that is always
 0. Compare with `document.documentElement.clientWidth`, as the journeys of the
-new design do.
+new design do. The seventh: Next.js makes the title anew each time a page is
+read again, as after every action, and for a third of a second there may be
+none; an accessibility check that looks just then fails by chance
+("document-title"). `accessible()` in `e2e/phone.mjs` waits for it.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 
