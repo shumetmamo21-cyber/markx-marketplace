@@ -1,8 +1,12 @@
 # Development status
 
-**Last updated:** 22 December 2026, by the session carrying out **part 3
-of the founder's four-part request of 11 December 2026** (D-123: the new
-design of the browsing pages), on branch
+**Last updated:** 22 December 2026, by the session carrying out **part 4,
+the last, of the founder's four-part request of 11 December 2026** (D-124:
+the account, the shop and buying in the new design), on branch
+`claude/dreamy-volta-uplbjm-part4`, from `main` at `3b15b0c` (the merge
+of pull request #31, D-123). The pull request's runs and its merge are
+in the session's report. Before it, the same day and session: **part 3 of
+that request** (D-123: the new design of the browsing pages), on branch
 `claude/dreamy-volta-uplbjm-part3`, from `main` at `6df94a6` (the merge
 of pull request #30, D-122). The pull request's runs and its merge are in
 the session's report. Before it, the same day and session: **part 2 of that
@@ -30,7 +34,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -48,6 +52,32 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Professional redesign, part two: the account, the shop and buying (22 December 2026, D-124)
+
+**Part 4 of the founder's request of 11 December 2026.** The account, the
+seller centre, the cart, checkout and the orders in the design system of
+D-123. **No migration; nothing deployed; no account or paid resource.** The
+page-weight limit is untouched. Details, eight PROVISIONAL values (P-124-1 to
+P-124-8) and what remains: `docs/DECISIONS.md`, D-124. Screenshots of every
+page, phone and desktop, English and Amharic: `docs/design/screenshots/`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Account page: a profile header, then clear sections: Orders (to receive, to review, all), Addresses, Sign-in and security, Notifications, Language, Seller centre (or "Become a seller"), Help and support, Sign out; no long lists of settings | A short menu with exactly these places, each with what stands there now; every place opens alone, with a way back. The orders to receive are counted by the API | `account-and-seller-centre.mjs` steps 1, 2, 5 and 7; `account-parts.test.ts`, `account-words.test.ts`, `orders-view.test.ts`, `title.test.ts`; `test_an_order_is_to_receive_until_the_buyer_has_it_and_says_so`, `test_every_state_of_an_order_counts_as_the_page_says`, `test_what_has_ended_another_way_is_not_to_receive_a_problem_still_is`, `test_an_order_from_two_shops_is_to_receive_until_both_parts_have_ended`, `test_the_orders_to_receive_come_page_by_page_and_are_the_buyers_own`, `test_what_waits_for_a_rating_shows_the_products_first_photo`, `test_messages_of_the_same_moment_stand_newest_first_too` |
+| Seller centre: a summary first (new orders, orders to prepare, this month's sales, fees and bills), then quick actions (add a listing, add an offer, orders, bills) | Four numbers, each the way to the page that shows it, then the four actions; above them a buyer's problem that waits for the shop. The API works the numbers out (`GET /seller/{seller_id}/summary`) and gives each member only what their role may see. The centre goes by how the shop stands: applying, refused, active, paused for a bill, suspended or closed | `account-and-seller-centre.mjs` steps 6, 7, 9, 13 and 14; `account-and-seller-pages.test.ts`, `order-and-shop-figures.test.ts`, `Countdown.test.ts`, `figure.test.ts`, `shops.test.ts`, `site-headers.test.ts`; `test_the_summary_says_which_orders_wait_for_the_shop`, `test_a_problem_waits_for_the_shop_until_it_has_the_last_word`, `test_the_summary_adds_up_this_months_sales_and_what_markx_charges_for_them`, `test_the_month_of_the_summary_begins_at_midnight_in_addis_ababa`, `test_the_summary_says_what_the_shop_has_to_pay_and_by_when`, `test_a_founding_shop_reads_when_its_free_months_end_or_ended`, `test_a_bill_that_comes_to_nothing_is_none_to_pay`, `test_a_shop_reads_nothing_of_another_shops_orders_fees_or_bills`, `test_each_member_sees_only_what_their_role_may_see`, `test_what_markx_said_of_a_refused_application_stands_in_me`, `test_a_shop_sees_its_own_offers_with_the_products_photo`, `test_a_shops_list_of_customers_says_how_each_order_is_handed_over` |
+| Cart, checkout and order pages in the same design system, with clear steps and totals | The total and the way on at the bottom of a phone, in the cart and at checkout; checkout's four steps with the order so far beside them; a new price or something sold out said at once, with the way to the cart; an order's steps with their times, its totals, and where it goes | `account-and-seller-centre.mjs` steps 3 to 5, 8, 10 and 13; `checkout-steps.test.ts`, `checkout-parts.test.ts`, `buying-words.test.ts`, `moments.test.ts`, `order-progress.test.ts`, `order-total.test.ts`, `order-address.test.ts`, `order-reason.test.ts`, `phone.test.ts`; `test_a_line_of_the_cart_says_which_version_it_is`; `design-system.test.ts` |
+| As professional as the big marketplaces, for everyone | One action at a time: a second tap never does the next thing, and what cannot be taken back is asked about. No page says "nothing here" when it could not be read, or "not found" of what is only out of reach. 320 pixels, letters twice as large (nothing is wider than the screen), a tablet, a wide screen, a phone held sideways, no script, the light mode | `account-and-seller-pages.test.ts`, `said-and-asked.test.ts`, `allowed.test.ts`, `session.test.ts`, `class-lists.test.ts`; `account-and-seller-centre.mjs` steps 6, 8, 9 and 11 |
+| A link to follow an order (D-048) | It says less than before: why a part ended is told only to the person who ordered | `test_a_link_to_follow_an_order_tells_nobody_why_a_part_of_it_ended` |
+| Within the page-weight limit; pictures only when needed | TODO_WEIGHT4_SHORT | the browser journeys, "page weight"; `account-and-seller-centre.mjs` steps 12 and 14; `global-error.test.ts` |
+| Every message in English and Amharic | TODO_WORDS4 new texts, each in both languages | `messages.test.ts`; axe on every page in both languages |
+| New tests fail on the old code | TODO_OLDCODE4 | D-124, "Checked" |
+
+**Needs the founder:** the eight values, P-124-1 to P-124-8; and F-39 (new):
+GitHub stops its check of the API after 30 minutes, and with the tests of this
+request that is no longer always enough. May it run for 45?
+
+**Tests executed (this session).** TODO_TESTS4_STATUS
 
 ## Professional redesign, part one: browsing (22 December 2026, D-123)
 
@@ -4965,14 +4995,13 @@ request of 3 December 2026 is done and merged (D-113 to D-116), and so are
 the decision on F-34 (D-117, pull request #25), the two-part request of 9
 December 2026 (D-118 and D-119, pull requests #26 and #27) and the decision
 on F-35 (D-120, pull request #28). Of the four-part request of 11 December
-2026, part 1 (D-121, pull request #29) and part 2 (D-122, pull request #30)
-are merged; part 3 (D-123, the new design of the browsing pages) is this
-branch, merged on the founder's written terms once every check on its last
-commit passes; part 4 (the account, the shop and buying in the same design)
-follows on its own branch and pull request. The session's report gives the
-pull requests, their runs and their merge commits. Before going live the
-founder confirms or changes the PROVISIONAL values of D-113 to D-123
-(P-113-1 to P-123-7; P-116-8 is replaced by D-117), types MarkX's payment
+2026, part 1 (D-121, pull request #29), part 2 (D-122, pull request #30) and
+part 3 (D-123, pull request #31) are merged; part 4 (D-124, the account,
+the shop and buying in the new design) is this branch, merged on the founder's
+written terms once every check on its last commit passes. The session's report
+gives the pull requests, their runs and their merge commits. Before going live
+the founder confirms or changes the PROVISIONAL values of D-113 to D-124
+(P-113-1 to P-124-8; P-116-8 is replaced by D-117), types MarkX's payment
 details into Settings before the first bill is sent, and types MarkX's
 support contact into Settings for the Help page (P-118-1) and for every
 email (D-122).

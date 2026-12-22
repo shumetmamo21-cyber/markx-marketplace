@@ -751,15 +751,18 @@ MARKX_DEMO_TOTP_SECRET=SECRET node e2e/setup-and-account.mjs  # staff setup, tru
                                # actions, the buyer's account, proposals, closing
 node e2e/browsing.mjs          # the pages for finding a product, in the design
                                # of D-123 (`docs/design/DESIGN_SYSTEM.md`)
+node e2e/account-and-seller-centre.mjs  # the account, one purchase and the
+                               # seller centre, in the same design (D-124)
 ```
 
-Each wants the authenticator secret that `seed_demo` printed and computes
-the code itself (`staff-journey.mjs` still accepts a current six-digit code
-as `MARKX_DEMO_TOTP`) (a code works once: two staff
+Those that sign in as staff want the authenticator secret that `seed_demo`
+printed and compute the code themselves (`staff-journey.mjs` still accepts a
+current six-digit code as `MARKX_DEMO_TOTP`) (a code works once: two staff
 sign-ins inside 30 seconds make the second wait for the next code). The
 journeys run `uv run python -m markx.worker --once` from `apps/api` where a
 step needs the worker (pictures, rating totals). Each prints one line per
-step and ends with "console errors: none". They sign demo phones in by code,
+step and ends with "console errors: none" or "all steps passed". They sign
+demo phones in by code,
 and the API allows five codes per phone per clock hour and one a minute
 (D-089); a refused code (`rate_limited`) means waiting for the next hour,
 and `otp_resend_too_soon` a minute. Before replaying several journeys in a

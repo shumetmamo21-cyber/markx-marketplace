@@ -57,8 +57,10 @@ A.000000000000000000000000000000000000 the same day by the session that checked 
 A.0000000000000000000000000000000000000 on 21 December 2026 by the session that carried out the founder's
 four-part request of 11 December 2026, part 1 (D-121), and Part
 A.00000000000000000000000000000000000000 on 22 December 2026 by the same session, part 2, email
-before the domain exists (D-122), and Part A.000000000000000000000000000000000000000 the same day by
-the same session, part 3, the new design of the browsing pages (D-123).
+before the domain exists (D-122), Part A.000000000000000000000000000000000000000 the same day by
+the same session, part 3, the new design of the browsing pages (D-123), and Part
+A.0000000000000000000000000000000000000000 the same day by the same session, part 4, the
+account, the shop and buying in the new design (D-124).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -69,6 +71,75 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.0000000000000000000000000000000000000000 — The new design, part two: the account, the shop and buying (22 December 2026, D-124)
+
+Part 4, the last, of the founder's four-part request of 11 December 2026
+(parts 1 to 3 are below). Branch `claude/dreamy-volta-uplbjm-part4`, from
+`main` at `3b15b0c`. **No migration; nothing deleted. Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-124.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/` now also holds
+   the account, the orders, the cart, checkout and the pages of the seller
+   centre, on a phone and on a computer, in English and in Amharic (DEMO data).
+2. **Your account** opens as a short menu: your name, your orders (to receive,
+   to review, all) with how many wait, then one list: addresses, sign-in and
+   security, notifications, language, the seller centre or "Become a seller",
+   help, and signing out. Each opens alone and leads back.
+3. **The seller centre** begins with what waits for the shop: new orders and
+   by when to answer, orders to prepare, this month's sales, fees and bills.
+   Then the four things a shop does most: add a listing, add an offer, orders,
+   bills. A member of the shop sees only what their role may see.
+4. **Buying** has clear steps: address, delivery, payment, review. On a phone
+   what the order comes to and the button for the next step stay at the bottom
+   of the screen, in the cart and at checkout. When a price has changed or
+   something is sold out, checkout says so at once and leads to the cart.
+5. **An order** says where it is, step by step with the times, what it came to,
+   and where it goes.
+6. **MarkX says the truth when something cannot be read:** never "You have no
+   orders yet" only because the connection failed.
+7. **What needs you:** eight small choices I made for now (P-124-1 to P-124-8 in
+   D-124). The two that matter most: an order counts as "To receive" until the
+   buyer says the goods are right, not only until the hand-over; and "This
+   month's sales" adds up completed orders since the first of the month,
+   without delivery, as MarkX's bill does.
+8. **What did not change:** the pages of MarkX's own staff keep their
+   arrangement, in the same colours and shapes.
+9. **One more decision for you (F-39, new):** may GitHub's check of the API run
+   for 45 minutes instead of 30? The tests have grown, and on `main` after
+   part 3 GitHub stopped them twice because the time was over. No test had
+   failed. I recommend yes.
+
+**For the next engineer:** the parts of the account are named in
+`lib/account-parts.ts`; the page's plain address shows all of them, because
+older checks press on them there. Which steps an order passes stands in
+`lib/order-progress.ts`, checkout's steps and running total in
+`lib/checkout-steps.ts`; the server's total is the one that counts. Checkout for
+a buyer and for a guest are two components (`Checkout`, `GuestCheckout`) drawn
+from one set of parts (`CheckoutParts`). A page that reads one thing goes through
+`found()` (gone only for 404 and 422, trouble otherwise) and a shop's page through
+`allowed()` (a refusal in words); a part of a page that could not be read shows
+`NotLoaded`. `account-and-seller-pages.test.ts` holds every such page to it: a new
+page belongs in its two lists. The summary's numbers come from
+`performance/service.py`, `summary`; a new number there needs its role
+(`seller_can`). A button beside others that change something goes through
+`useActing()` (`lib/acting.ts`): one action at a time, a second's pause, and the
+way back for the keyboard; D-124 section 5 names the few that guard only
+themselves. Checkout's own rules, and what happens when an answer is lost, are
+in `lib/ordering.ts`. `global-error.tsx` is loaded with every page: keep it
+free of anything the pages do not need. Six traps: words that exist as a status ("Delivered") must not
+also name a step, because people and checks look for them; "Grand total" may
+stand on the page once only; the bar at the bottom (`.buy-bar`) hides the
+phone's bottom bar, so a page may have one of them only; the shop's list must
+stay newest first, and no other link that names an order may stand above it with
+the words "Order MX-…", because older checks open the first such link; removing
+someone from the team must work with one tap, for the same reason; and a page
+that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
+which some fifteen older journeys measure: on an emulated phone that is always
+0. Compare with `document.documentElement.clientWidth`, as the two journeys of
+the new design do.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 
@@ -2563,11 +2634,12 @@ with the outside review's fixes) as `0956778` (pull request #27); and
 F-35 (D-120) as `b7fd976` (pull request #28). Of the founder's four-part
 request of 11 December 2026, part 1 (D-121: F-36, a phone number never
 connects Telegram to an existing account) is merged as `6a8b792` (pull
-request #29) and part 2 (D-122: email before the domain exists) as
-`6df94a6` (pull request #30); part 3 (D-123: the new design of the
-browsing pages) is on branch `claude/dreamy-volta-uplbjm-part3`, and part 4
-(the account, the shop and buying in the same design) follows; their pull
-requests, checks and merges are in that session's report. The open work is
+request #29), part 2 (D-122: email before the domain exists) as
+`6df94a6` (pull request #30) and part 3 (D-123: the new design of the
+browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
+account, the shop and buying in the same design) is on branch
+`claude/dreamy-volta-uplbjm-part4`; its pull request, checks and merge are in
+that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made
