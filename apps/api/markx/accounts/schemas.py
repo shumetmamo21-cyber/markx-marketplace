@@ -180,14 +180,21 @@ class MeOut(ApiModel):
     # Empty for an account made with an email address until Telegram
     # confirms a number (D-119).
     phone: str | None
-    # D-119. Every address is "not yet confirmed" until MarkX can send email.
+    # D-119. An address is "not yet confirmed" until the person opens the link
+    # MarkX emails to it (D-122).
     email: str | None = None
     email_confirmed: bool = False
+    email_recovery: bool = Field(
+        default=False,
+        description="Whether “Forgot password?” by email works for this account now: this server "
+        "sends email, the address is confirmed and the account is not a staff account (D-122). "
+        "Said only here, to the person signed in.",
+    )
     has_password: bool = False
     sign_in_method: str | None = Field(
         default=None,
         description="How this session was signed in: sms, telegram, mini_app, password, "
-        "recovery_code or staff; null for a session from before D-119.",
+        "recovery_code, email_link or staff; null for a session from before D-119.",
     )
     password_change_needs_current: bool = Field(
         default=True,
@@ -208,8 +215,8 @@ class MeOut(ApiModel):
     )
     telegram_connect_blocked_until: datetime | None = Field(
         default=None,
-        description="After a recovery with a staff code, no Telegram account can be "
-        "connected until then (D-119, P-119-20).",
+        description="After a recovery with a staff code (D-119, P-119-20) or a link by email "
+        "(D-122, P-122-9), no Telegram account can be connected until then.",
     )
 
 
@@ -256,11 +263,68 @@ class EmailRecoverIn(ApiModel):
     new_password: Password
 
 
+# What stands after the "#" in a link MarkX emailed (D-122). Anything that is not
+# one gets the same answer as a link that was used or has expired.
+LinkToken = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class EmailOfferOut(ApiModel):
+    """Whether this server sends email, and how long its links live (D-122)."""
+
+    on: bool = Field(
+        description="MarkX sends email from this server. While false, no link by email is "
+        "offered and asking for one is refused with email_sending_off; a link that went out "
+        "before still works until it expires."
+    )
+    reset_minutes: int = Field(description="Minutes a link to choose a new password works.")
+    confirm_hours: int = Field(description="Hours a link that confirms an address works.")
+
+
+class EmailForgotIn(ApiModel):
+    """ "Forgot password?" by email (D-122)."""
+
+    email: EmailText
+    language: Language = "am"
+    bot_token: str | None = Field(default=None, max_length=4096)
+
+
+class EmailResetCheckIn(ApiModel):
+    """The link from the email, before a new password is typed (D-122)."""
+
+    token: LinkToken
+
+
+class EmailResetCheckOut(ApiModel):
+    email: str = Field(description="The account's address, all but hidden: a…@example.com.")
+
+
+class EmailResetIn(ApiModel):
+    """The link from the email and the new password (D-122)."""
+
+    token: LinkToken
+    new_password: Password
+
+
+class EmailConfirmationIn(ApiModel):
+    """Email me a link that confirms my address (D-122)."""
+
+    language: Language = "am"
+
+
+class EmailConfirmIn(ApiModel):
+    token: LinkToken
+
+
 class AddEmailIn(ApiModel):
     """Add an email address and a password to the signed-in account (D-119)."""
 
     email: EmailText
     password: Password
+    language: Language | None = Field(
+        default=None,
+        description="The language of the page, for the email that confirms the address (D-122); "
+        "the account's own when left out.",
+    )
 
 
 class ChangePasswordIn(ApiModel):

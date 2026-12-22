@@ -32,6 +32,8 @@
 #   alerts and    (D-105) the secrets copy made by deploy.sh holds no secret in
 #   secrets copy   plain form and opens with the recovery key from the bucket;
 #                  the test alert says nobody was told while alerts are off;
+#                  the test email says that email is off, and what is missing
+#                  (D-122);
 #                  a paused container is found by the watch, which tries to
 #                  alert; the recovery PostgreSQL's socket folder is private
 #                  and a folder that is not its own is left alone
@@ -64,6 +66,11 @@
 #                  backup under the 44-day retention, the real certificate,
 #                  the webhook; the second run makes and changes nothing, and
 #                  neither prints a secret
+#   email          (D-122) on that server, as docs/DEPLOYMENT.md says: the four
+#                  settings written into api.env by hand, `deploy.sh
+#                  email-test` to a stand-in mail server that takes mail only
+#                  encrypted and signed in, and the launch run once more:
+#                  the four lines are kept and the site offers links by email
 #
 # Everything is local: no account, domain, certificate authority or bucket
 # is contacted. It removes its containers, networks, volumes and files at
@@ -122,7 +129,7 @@ cleanup() {
   export MARKX_RELEASE=rehearsal-1
   compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
   # D-111: the launch's stand-ins, their network and the images it built.
-  docker rm -f markx-rehearsal-google markx-rehearsal-telegram >/dev/null 2>&1 || true
+  docker rm -f markx-rehearsal-google markx-rehearsal-telegram markx-rehearsal-mail >/dev/null 2>&1 || true
   docker network rm markx-rehearsal-standins >/dev/null 2>&1 || true
   docker image ls --format '{{.Repository}}:{{.Tag}}' "$prefix/*" 2>/dev/null \
     | grep -v ':rehearsal-' | xargs -r docker image rm -f >/dev/null 2>&1 || true
@@ -568,6 +575,17 @@ else
     && grep -q "outside heartbeat: OFF" "$work/alert-test.txt" \
     && pass "the test alert says nobody was told while alerts and the heartbeat are off" \
     || { fail "alert-test output"; cat "$work/alert-test.txt"; }
+fi
+# D-122: email is off until its four settings are in api.env: the test email
+# must say so, name what is missing, and fail.
+if "$prod/deploy.sh" email-test someone@example.com > "$work/email-test.txt" 2>&1; then
+  fail "email-test passed although no email setting is set"
+else
+  grep -q "NOT SENT: email is OFF on this server" "$work/email-test.txt" \
+    && grep -q "MARKX_EMAIL_ADDRESS, MARKX_EMAIL_SMTP_SERVER, MARKX_EMAIL_SMTP_PORT, MARKX_EMAIL_SMTP_PASSWORD" "$work/email-test.txt" \
+    && leaks_none "$work/email-test.txt" \
+    && pass "the test email says that email is off, and which four settings are missing" \
+    || { fail "email-test output"; cat "$work/email-test.txt"; }
 fi
 # BK-4: the container watch on real containers. A paused container is a
 # problem; seen for longer than the alert time (aged in the watch's state),
@@ -1208,6 +1226,109 @@ env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" "$launch/opt-
 grep -q "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF" "$work/launch-status.txt" \
   && grep -q "«ሰው ነዎት?» የሚለው ማረጋገጫ (Turnstile) ጠፍቷል" "$work/launch-status.txt" \
   && pass "deploy.sh status says the check is off, in English and Amharic" || fail "deploy.sh status banner"
+
+# -- 12. email on that server (D-122), as docs/DEPLOYMENT.md, "Email", says ------------------
+
+echo "== email (D-122): the four settings by hand, a test email, the launch once more"
+offers_email() { https_launch "https://$launch_host:$https_port/api/v1/auth/email"; }
+[[ "$(offers_email)" == *'"on":false'* ]] && pass "email is off after the launch: the site offers no link by email" \
+  || fail "email after the launch: $(offers_email)"
+# A mail server that takes mail only encrypted (STARTTLS) and signed in, with
+# a certificate of this run's authority for its own name.
+mail_host=mail.markx-rehearsal.test
+mail_box=notify@markx-rehearsal.test
+mail_reader=founder@example.com
+# Sixteen letters, as an app password is; api.env gets them as they are shown
+# to people, in groups of four.
+mail_pw="$(head -c 400 /dev/urandom | base64 -w0 | tr -dc 'a-z' | cut -c1-16)"
+mail_pw_shown="${mail_pw:0:4} ${mail_pw:4:4} ${mail_pw:8:4} ${mail_pw:12:4}"
+mail="$launch/mail"; mkdir -p "$mail/taken"; chmod 777 "$mail/taken"
+printf '%s\n' "$mail_pw" > "$mail/password"
+openssl req -newkey rsa:2048 -nodes -subj "/CN=$mail_host" -keyout "$mail/key.pem" -out "$mail/req.csr" 2>/dev/null
+printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$mail_host" > "$mail/ext"
+openssl x509 -req -in "$mail/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
+  -days 30 -extfile "$mail/ext" -out "$mail/certificate.pem" 2>/dev/null
+cp "$ca/ca.crt" "$mail/authority.pem"
+chmod 644 "$mail/key.pem" "$mail/certificate.pem" "$mail/authority.pem" "$mail/password"
+docker run -d --rm --name markx-rehearsal-mail --network "$standins_net" --network-alias "$mail_host" \
+  -v "$repo/apps/api/tests/standins:/standins:ro" -v "$mail:/mail" "$python_image" \
+  python /standins/smtp.py --listen 0.0.0.0:587 --address "$mail_box" --password-file /mail/password \
+  --certificate /mail/certificate.pem --key /mail/key.pem --mail-dir /mail/taken >/dev/null
+for _ in $(seq 1 30); do docker logs markx-rehearsal-mail 2>&1 | grep -q "mail stand-in on" && break; sleep 1; done
+# Only this run's authority vouches for the stand-in: given to the test
+# email's container alone, as a real mail server's is in every system.
+cat > "$launch/compose.mail.yaml" <<MAIL
+services:
+  worker:
+    environment:
+      SSL_CERT_FILE: /run/rehearsal/authority.pem
+    volumes:
+      - $mail/authority.pem:/run/rehearsal/authority.pem:ro
+MAIL
+email_test() { # output file
+  env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" \
+    MARKX_COMPOSE_OVERRIDE="$launch_overrides:$launch/compose.mail.yaml" \
+    "$launch/opt-markx/infra/production/deploy.sh" email-test "$mail_reader" > "$1" 2>&1
+}
+says_no_mail_secret() { # file: neither the app password, nor the mailbox, nor the reader's address
+  ! grep -qF -e "$mail_pw" -e "$mail_pw_shown" -e "$mail_box" -e "$mail_reader" "$1" && prints_no_secret "$1"
+}
+# The architect's four lines, in single quotes as the guide's command writes
+# them, first with a wrong password. Without the quotes Compose would take
+# $Words for a variable, print its name and change the password.
+cat >> "$launch_etc/api.env" <<EOF
+MARKX_EMAIL_ADDRESS='$mail_box'
+MARKX_EMAIL_SMTP_SERVER='$mail_host'
+MARKX_EMAIL_SMTP_PORT='587'
+MARKX_EMAIL_SMTP_PASSWORD='not\$Words of the #app password'
+EOF
+if email_test "$work/email-wrong.txt"; then
+  fail "email-test passed with a wrong app password"
+else
+  grep -q "NOT SENT: the mail server does not accept the mailbox and its app password" "$work/email-wrong.txt" \
+    && ! compgen -G "$mail/taken/*.eml" >/dev/null && says_no_mail_secret "$work/email-wrong.txt" \
+    && ! grep -qF -e "Words" -e "#app" "$work/email-wrong.txt" \
+    && pass "with a wrong app password the test email says so and what to do, and nothing is sent" \
+    || { fail "email-test with a wrong app password"; cat "$work/email-wrong.txt"; }
+fi
+sed -i "s|^MARKX_EMAIL_SMTP_PASSWORD=.*|MARKX_EMAIL_SMTP_PASSWORD='$mail_pw_shown'|" "$launch_etc/api.env"
+if email_test "$work/email-sent.txt" && grep -q "^SENT: the mail server took the test email" "$work/email-sent.txt" \
+   && grep -q "email-test: PASSED" "$work/email-sent.txt" && says_no_mail_secret "$work/email-sent.txt"; then
+  pass "with the four settings the test email is taken, encrypted and signed in; no address or password is printed"
+else
+  fail "email-test"; cat "$work/email-sent.txt"; docker logs markx-rehearsal-mail 2>&1 | tail -20
+fi
+if docker run --rm -v "$mail:/mail:ro" "$python_image" python -c '
+import email, glob, sys
+from email import policy
+box, reader = sys.argv[1:]
+(name,) = glob.glob("/mail/taken/*.eml")
+message = email.message_from_bytes(open(name, "rb").read(), policy=policy.default)
+text = message.get_body(("plain",)).get_content()
+assert message["From"].addresses[0].addr_spec == box and message["To"].addresses[0].addr_spec == reader
+assert "This is a test email from MarkX" in text and "የሙከራ ኢሜይል" in text
+assert "Test email" in message["Subject"] and "የሙከራ ኢሜይል" in message["Subject"]
+' "$mail_box" "$mail_reader"; then
+  pass "one email arrived: from the mailbox in api.env, to the address given, in English and Amharic"
+else
+  fail "the email the stand-in took"
+fi
+# As the guide says: the launch once more starts the site with them.
+before="$(sha256sum "$launch_etc/api.env")"
+if run_launch "$work/launch-3.txt" && [[ "$(sha256sum "$launch_etc/api.env")" == "$before" ]]; then
+  pass "the launch, run once more, keeps the four lines as they are"
+else
+  fail "the launch after the email settings"; tail -40 "$work/launch-3.txt"
+fi
+[[ "$(offers_email)" == *'"on":true'* ]] && pass "and the site now offers links by email" \
+  || fail "email after the third run: $(offers_email)"
+check "the third run printed no secret, nor did its log" prints_no_secret "$work/launch-3.txt" "$launch"/log/*.log
+launch_compose logs > "$work/launch-containers.txt" 2>&1 || true
+if grep -qF -e "$mail_pw" -e "$mail_pw_shown" -e "$mail_box" "$work/launch-3.txt" "$launch"/log/*.log "$work/launch-containers.txt"; then
+  fail "a log holds the app password or the mailbox"
+else
+  pass "no log of the launch or of a container holds the app password or the mailbox"
+fi
 
 echo
 echo "rehearsal: $passed passed, $failed failed"

@@ -62,6 +62,10 @@ def get_engine() -> Engine:
         pool_size=config.db_pool_size,
         max_overflow=config.db_max_overflow,
         pool_pre_ping=True,
+        # A database error leaves out the parameters of its query: they may be
+        # someone's address, number or name (D-122). What PostgreSQL itself
+        # says about a value it refuses is still in it.
+        hide_parameters=True,
         connect_args={"options": "-c timezone=UTC -c statement_timeout=15000"},
     )
 

@@ -21,9 +21,10 @@ current is kept: restoring an older backup needs the secrets of its time
 | --- | --- | --- | --- |
 | A database role's password | `postgres.env` and the URL in `api.env`, `migrate.env` or `backup.env` | 1. `alter role markx_app password '<new>'` as the superuser inside the postgres container. 2. Change the files. 3. Restart. The variable in `postgres.env` only matters for a new volume, a restore or a drill | api, worker (app role); backup (migrator) |
 | `POSTGRES_PASSWORD` | `postgres.env` | `alter role postgres password '<new>'`, then the file | nothing running |
-| `MARKX_SECRET_KEY` | `api.env` | Change it and restart. Signed links already sent (tracking links, document links) stop working; sessions and anti-forgery tokens are reissued at the next sign-in | api, worker |
+| `MARKX_SECRET_KEY` | `api.env` | Change it and restart. Links already sent (tracking links, document links, links by email) stop working; sessions and anti-forgery tokens are reissued at the next sign-in | api, worker |
 | `MARKX_ENCRYPTION_KEY` | `api.env` | **Not by replacing it**: staff authenticator secrets and payout account numbers encrypted with it become unreadable. Re-encryption needs a small tool that does not exist yet; build it before the first rotation | — |
 | Turnstile secret | `api.env` | Rotate in Cloudflare's dashboard, then the file (`docs/SETUP.md`) | api |
+| Email app password (D-122) | `api.env` (`MARKX_EMAIL_SMTP_PASSWORD`) | Make a new app password for the mailbox, change the line (the value stays in single quotes), `deploy.sh email-test ADDRESS`, restart, see that the test email arrived, then take the old app password back at the provider. Changing the mailbox's own password ends every app password: then this is due at once (`docs/DEPLOYMENT.md`, "Email, before the domain exists") | api, worker |
 | SMS API key | `api.env` | The provider's dashboard, then the file | api, worker |
 | Storage access key | `api.env` | Create the new key at the provider scoped to the two buckets, change the file, restart, then delete the old key | api, worker |
 | Telegram bot token | `api.env` | BotFather's `/revoke`, then the file | api, worker |

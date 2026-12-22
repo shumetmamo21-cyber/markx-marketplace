@@ -652,6 +652,34 @@ a real HTTPS server on 127.0.0.1 (a throwaway certificate made by the test);
 no provider is contacted. `node e2e/sign-in-cooldown.mjs` checks the
 cooldown message in a browser; the API must run with the cooldown above 0.
 
+### Email (D-122)
+
+Off on a laptop, as everywhere, until all four are set. The settings are in
+the table of `docs/DEPLOYMENT.md`; no real mailbox, server or password goes
+into this repository, a `.env` you commit, or a test.
+
+**Try it without sending anything to anyone.** The tests' own mail server
+takes mail only encrypted and signed in, keeps every email as a file and
+sends none on. In `apps/api`, in a first terminal:
+
+```bash
+printf 'test-only-app-password' > /tmp/markx-mail-password
+uv run python tests/standins/smtp.py --listen 127.0.0.1:2587 --address notify@example.com --password-file /tmp/markx-mail-password --certificate-dir /tmp/markx-mail --mail-dir /tmp/markx-mail/kept
+```
+
+Then start the API and the worker, each in its own terminal, with these in
+front of the command (`SSL_CERT_FILE` makes them trust the stand-in's
+certificate, and nothing else):
+
+```bash
+export MARKX_EMAIL_ADDRESS=notify@example.com MARKX_EMAIL_SMTP_SERVER=localhost MARKX_EMAIL_SMTP_PORT=2587 MARKX_EMAIL_SMTP_PASSWORD=test-only-app-password SSL_CERT_FILE=/tmp/markx-mail/certificate.pem
+```
+
+`uv run python -m markx.ops.email_test someone@example.com` sends the test
+email; the emails are the `.eml` files in `/tmp/markx-mail/kept`. The browser
+journey `e2e/email-links.mjs` does all of it by itself: its first lines say
+how to run it.
+
 ## Making a schema change
 
 1. Edit the models.

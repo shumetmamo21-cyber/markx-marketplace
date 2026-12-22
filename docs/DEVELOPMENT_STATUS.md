@@ -1,12 +1,16 @@
 # Development status
 
-**Last updated:** 21 December 2026, by the session carrying out **part 1
-of the founder's four-part request of 11 December 2026** (D-121: the
+**Last updated:** 22 December 2026, by the session carrying out **part 2
+of the founder's four-part request of 11 December 2026** (D-122: sending
+email before the domain exists), on branch
+`claude/dreamy-volta-uplbjm-part2`, from `main` at `6a8b792` (the merge of
+pull request #29, D-121). The pull request's runs and its merge are in the
+session's report. Before it, on 21 December 2026, the same session: **part 1
+of that request** (D-121: the
 founder's decision F-36, a phone number never connects Telegram to an
 existing account; invitation links), on branch `claude/dreamy-volta-uplbjm`,
 from `main` at `b7fd976` (the merge of pull request #28, D-120) with the
-complete history. The pull request's runs and its merge are in the
-session's report. Before it: 10 December 2026, by the session that
+complete history. Before it: 10 December 2026, by the session that
 **checked and
 merged pull request #27** (D-119 and its fixes; as `0956778`, after every
 check on its latest commit `5f7d5fb` passed) **and built the founder's
@@ -22,7 +26,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -40,6 +44,88 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Email before the domain exists (22 December 2026, D-122)
+
+**Part 2 of the founder's request of 11 December 2026.** Until the domain
+exists MarkX sends email through the founder's own Gmail mailbox with an app
+password; later through the domain's own mail. For two things only: confirming
+an email address, and "Forgot password?" by email. **Email is OFF until the
+architect writes four secret settings on the server** (`docs/DEPLOYMENT.md`,
+"Email, before the domain exists"); until then everything works as before.
+**One migration, `0035`, forward-only: two new tables and one more way of
+signing in; nothing changed or deleted. Nothing deployed; no account, paid
+resource or email sent.** Details, thirteen PROVISIONAL values (P-122-1 to
+P-122-13), what remains and the new question F-38: `docs/DECISIONS.md`,
+D-122.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| Address, server, port and password only from the server's secret settings, never from the repository; off until they are set | Four settings, `MARKX_EMAIL_ADDRESS`, `MARKX_EMAIL_SMTP_SERVER`, `MARKX_EMAIL_SMTP_PORT`, `MARKX_EMAIL_SMTP_PASSWORD`, with no default; with one missing nothing is offered, asked for or sent | `test_email_is_off_until_all_four_settings_are_there`, `test_while_email_is_off_nothing_is_offered_asked_for_or_sent`, `test_the_example_names_the_four_settings_and_gives_none_of_their_values`; every older test and journey runs with email off |
+| `docs/DEPLOYMENT.md` says exactly which settings, and how to check that a test email arrives | "Email, before the domain exists": how to make the app password, one command that asks for the four settings and writes them, and `deploy.sh email-test ADDRESS`, which says in words what is wrong when the email does not go out | `test_the_guides_command_writes_the_four_settings_and_nothing_else`, `test_the_guides_command_hides_the_password_while_it_is_typed` and `test_the_guides_command_keeps_a_password_whole_or_asks_again` run the guide's own command; the production rehearsal's last section sends the test email from a launched server to a mail server of its own |
+| Confirming an email address: a link that works once and expires | Sent when an account is made with an address or gets one, and again from the account page; 24 hours; works only for someone signed in to that account | `test_a_new_account_gets_a_link_that_confirms_its_address_once`, `test_a_link_confirms_only_from_inside_the_account_that_has_the_address`, `test_a_wrong_used_replaced_or_old_link_gets_one_answer` |
+| "Forgot password" by email: a link that works once and expires, with the safety rules of D-119 | 30 minutes, once; only to a confirmed address; the page says which account it is for; ends every session, every other link and staff code; no Telegram account can be connected for 7 days; never for staff or a blocked account; a valid link always works | `test_a_link_by_email_chooses_a_new_password_once`, `test_a_link_works_for_30_minutes_and_only_for_its_own_purpose`, `test_a_link_works_only_while_the_account_has_the_address_it_went_to`, `test_the_page_says_which_account_a_link_is_for_and_uses_nothing_up`, `test_a_link_never_opens_a_staff_or_a_blocked_account`, `test_after_a_reset_the_account_connects_no_telegram_for_seven_days`, `test_wrong_links_count_where_they_come_from_and_never_stop_a_good_link` |
+| Emails limited per address, per account and per network | 5 an hour and 10 a day for an address (3 and 5 from one network), counted for the inbox when an address is being confirmed; 20 in 24 hours for an account; 20 an hour from one network address and 100 a day from one network; strangers without an account never use up what a signed-in person or the owner's own browser may ask for, and strangers with accounts of the same inbox never stop the account that holds it | `test_links_for_one_address_are_limited_alike_whether_or_not_it_exists`, `test_links_for_one_address_are_limited_over_a_day_as_well`, `test_one_inbox_gets_only_so_many_confirmations_however_it_is_written`, `test_one_inbox_gets_five_confirmations_a_day_from_one_network_and_ten_in_all`, `test_one_account_asks_for_five_confirmations_a_day_from_everywhere_together`, `test_one_account_gets_only_so_many_emails_whoever_asks`, `test_requests_from_one_place_are_limited_whatever_the_address`, `test_strangers_on_the_network_never_stop_a_signed_in_person`, `test_nobody_uses_up_a_network_for_the_people_markx_knows_there`, `test_strangers_with_accounts_of_my_inbox_never_stop_me` |
+| The same answer whether or not an email exists | The request does the same work and answers the same; the worker decides, and nobody is told | `test_the_answer_never_says_whether_an_account_has_the_address` (the answers, the database work and the messages left are compared, for the first request and for the next one after the worker ran); the two moments in which a next answer can differ are in D-122, "What remains" |
+| The daily total under 400 (PROVISIONAL) | At most 399 in any 24 hours, at most 300 of them confirmations; two workers never take the last place twice | `test_never_400_emails_in_any_24_hours`, `test_two_workers_never_take_the_last_place_twice` |
+| Emails in English and Amharic, with the support contact from `support.contact` | Both languages in every email, the page's first; the Help page's address while the setting is empty | `test_every_email_is_in_both_languages_the_pages_own_first`, `test_the_emails_people_get_say_what_the_settings_say`, `test_every_email_shows_the_support_contact_or_the_help_page` |
+| While email is off, everything works exactly as today | No older test, check or journey was weakened or removed: the page sweep only got two pages more, and the security check lets one notice about a package through for a few weeks, which the founder allowed (below). The sweep, the email-account journey and every other older journey run with email off. Three sentences about the days without Telegram after a reset no longer name MarkX support as the only reason (D-122 section 2) | the pull request's runs |
+| Tests fail on the old code and pass on the new | On `6a8b792` all 23 runs of the server's tests fail; the two API files, the contention file and the web file cannot be loaded, because what they test does not exist there. 131 mistakes planted in the finished code one at a time were each noticed, but for one that changes nothing | D-122, "Tests" |
+
+**Needs the founder or the architect:** the four settings and the test email
+on the server; the secrets copy afterwards; keeping the mailbox as safe as a
+staff account, because its "Sent" folder probably keeps every link
+(`docs/DEPLOYMENT.md`, "What to know while it runs"); F-38 (should making an
+account wait for the confirmation link once email works). **UNKNOWN:**
+whether the emails reach the inbox or the spam folder, whether Google asks to
+confirm the first sign-in from the server, and how it answers for a single
+address.
+
+**Three older faults, found in the review and mended here** (D-122 section
+12): a form sent before the page's scripts had run left the password in the
+page's address, and so in the browser's history; an old password could still
+start a session in the moment in which a new one was chosen; and a staff code
+used in the moment of a change of password could end in an error.
+
+**One notice about a package is let through until 15 January 2027,** allowed
+by the founder on 22 December 2026: Pillow 13.0.0, CVE-2026-137940, in a
+part of Pillow that MarkX never uses (D-122 section 13). **To do as soon as
+Pillow 13.1.0 is out:** `uv lock --upgrade-package pillow` in `apps/api`, and
+take the entry out of `.github/security/pip-audit-allowlist.json`. CI fails
+from that day, or from 16 January 2027, until it is done.
+
+**Tests executed (this session).** Locally on PostgreSQL 17, CI's version. On
+`main` at `6a8b792` with only the new tests: as in the last row of the table
+above. On the changed code the whole API suite, run in three parts at the
+same time: 2,895 runs, all passed but one older test that can fail by bad
+luck (next paragraph) and passed when run again; one more test was added
+after that. Then, on the final code, the whole suite but for the server's
+scripts once more (2,691 runs), watching the order in which an account's row
+and its sessions' rows are taken: all passed, and no transaction wrote a
+session's row before it asked for its account's. `ruff check`, `ruff format
+--check` (336 files) and `mypy markx` (185 files) pass; every migration up to
+`0035` runs on an empty database and on one that stood at `0034`, and `alembic
+check` finds nothing left to migrate. Web: `npm run lint`, `npm run
+typecheck`, `npm test` (38 files, 364 tests) and `npm run build` pass. In a
+real browser, here: the new journey `e2e/email-links.mjs`, every older
+journey, the page weight (every page within its limits) and the page sweep
+with the accessibility check in both languages pass. The whole production
+rehearsal ran here too: 178 checks passed, none failed.
+
+**A second older test can fail by bad luck, and was not changed** (it has
+nothing to do with this change; the first is named under D-121 below):
+`tests/storage/test_backup_trust.py`,
+`test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine`. The forged
+backup makes the database start the program `true`, which may end before the
+database has written to it; the database then reports a broken pipe, and the
+test, which expects the restore to come through, stops. That single step
+failed in 110 of 3,000 tries here. Run again it passes. Making the test sure
+would change an existing test, so it waits for the founder's approval; until
+then a failed run of it on GitHub is run again.
+
+**After the merge, on the server** (the founder's or the architect's step,
+not done here): migration `0035` runs with the others. Email stays off until
+`docs/DEPLOYMENT.md`, "Email, before the domain exists", is followed.
 
 ## A phone number never connects Telegram to an existing account (21 December 2026, D-121, F-36)
 
@@ -1398,8 +1484,10 @@ switched off until it exists; SMS is switched off (D-101); deployment. Nothing i
 Since D-119 (the founder's decision of 9 December 2026, which replaces
 SI-1's Telegram only), **email and password are the main way to sign in
 and to make an account, for everyone, with Telegram second**; there is no
-switch for it, and MarkX sends no email, so every address is "not yet
-confirmed". Staff sign-in is unchanged.
+switch for it. MarkX can email a link that confirms an address, and one for a
+forgotten password (D-122), but sends nothing until four secret settings are
+on the server: until then every address is "not yet confirmed". Staff sign-in
+is unchanged.
 
 ## Sessions so far
 
@@ -2242,6 +2330,11 @@ Be careful with these. They were written and never exercised.
 - `stores.logo_key`, `order_items.image_key`: columns with no behaviour.
   (Earlier versions of this list named `offer_price_tiers` and
   `seller_metrics_daily`; neither table exists in the schema. D-073.)
+- **Sending email** (D-122) is tested against a mail server of the tests' own,
+  over a real encrypted connection, never against Google's or any other
+  provider's. Whether the emails arrive, and in which folder, is UNKNOWN until
+  the founder's mailbox is set on the server and the test email is sent
+  (`docs/DEPLOYMENT.md`, "Email, before the domain exists").
 - `TelegramAlertSender` is tested against a stand-in for Telegram's API,
   never against Telegram itself (no bot or group exists yet).
 - **The Telegram linking webhook** (D-093) is tested by calling it the way
@@ -4804,8 +4897,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0032` | `20261210_0900_sign_in_lockout_and_staff_recovery_fixes.py` | The fixes of the outside review of pull request #27 (D-119 section 11): the table `known_browsers` (a keyed hash of a browser that signed in to an account, so other people's wrong tries never lock it out); `otp_challenges.browser_hash` (an SMS code works only in the browser that asked) and `otp_locks.scope` (wrong codes lock only the address, network or browser they came from; old rows keep the scope `number` and run out within 15 minutes); `account_recovery_codes` gains `usable_from` (the 48-hour wait), `needs_approval`, who approved and when, the order staff checked and `revoked_reason`; every code still open is revoked (`rules_changed`), since none was made under the new rules; a new refusal reason, `recently_recovered`, for Telegram links and sign-ins. Forward-only; no row deleted |
 | `0033` | `20261210_1500_ask_before_a_new_account_from_telegram.py` | Asked before Telegram makes a new account (D-120, F-35): `telegram_sign_ins` gains the state `choosing` and the column `phone` (the number Telegram confirmed, kept only while the person chooses, by a CHECK) and two refusal reasons for the email way, `account_has_other_telegram` and `telegram_in_use`. No row changed or deleted (added to this table on 21 December 2026) |
 | `0034` | `20261212_0900_a_number_never_connects_telegram.py` | A phone number never connects Telegram to an existing account (D-121, F-36): `telegram_sign_ins` gains the refusal reason `phone_on_other_account`; the table `account_invitations` holds the invitation links (a keyed hash of the token, for whom, by whom, for which shop, the Telegram account that opened it, status, expiry and refusal reason; CHECKs tie each status to its fields; one open link per account and maker). Forward-only; no row changed or deleted |
+| `0035` | `20261221_2300_email_messages_and_links.py` | Email (D-122): `email_messages`, one delivery record per email, written before it is sent, and `email_links`, the one-time links (keyed hashes of the token and of the address, never the text, the link or the address itself; 12 CHECKs); `sessions.sign_in_method` gains `email_link`. Forward-only; no row changed or deleted |
 
-The schema has 84 tables (85 with `alembic_version`, counted on a fresh database at `0034` on 21 December 2026; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 86 tables (87 with `alembic_version`, counted on a fresh database at `0035` on 22 December 2026; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

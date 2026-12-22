@@ -131,6 +131,19 @@
             "title": "Email",
             "type": "string"
           },
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^(am|en)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language of the page, for the email that confirms the address (D-122); the account's own when left out.",
+            "title": "Language"
+          },
           "password": {
             "maxLength": 256,
             "minLength": 1,
@@ -3702,6 +3715,99 @@
         "title": "EligibilityOut",
         "type": "object"
       },
+      "EmailConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EmailConfirmIn",
+        "type": "object"
+      },
+      "EmailConfirmationIn": {
+        "additionalProperties": false,
+        "description": "Email me a link that confirms my address (D-122).",
+        "properties": {
+          "language": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "title": "EmailConfirmationIn",
+        "type": "object"
+      },
+      "EmailForgotIn": {
+        "additionalProperties": false,
+        "description": "\"Forgot password?\" by email (D-122).",
+        "properties": {
+          "bot_token": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Token"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EmailForgotIn",
+        "type": "object"
+      },
+      "EmailOfferOut": {
+        "additionalProperties": false,
+        "description": "Whether this server sends email, and how long its links live (D-122).",
+        "properties": {
+          "confirm_hours": {
+            "description": "Hours a link that confirms an address works.",
+            "title": "Confirm Hours",
+            "type": "integer"
+          },
+          "on": {
+            "description": "MarkX sends email from this server. While false, no link by email is offered and asking for one is refused with email_sending_off; a link that went out before still works until it expires.",
+            "title": "On",
+            "type": "boolean"
+          },
+          "reset_minutes": {
+            "description": "Minutes a link to choose a new password works.",
+            "title": "Reset Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "reset_minutes",
+          "confirm_hours"
+        ],
+        "title": "EmailOfferOut",
+        "type": "object"
+      },
       "EmailRecoverIn": {
         "additionalProperties": false,
         "description": "Forgot password, through MarkX staff (D-119): the one-time code staff\ngave the person, their email address and a new password.",
@@ -3779,6 +3885,62 @@
           "password"
         ],
         "title": "EmailRegisterIn",
+        "type": "object"
+      },
+      "EmailResetCheckIn": {
+        "additionalProperties": false,
+        "description": "The link from the email, before a new password is typed (D-122).",
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EmailResetCheckIn",
+        "type": "object"
+      },
+      "EmailResetCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "description": "The account's address, all but hidden: a…@example.com.",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EmailResetCheckOut",
+        "type": "object"
+      },
+      "EmailResetIn": {
+        "additionalProperties": false,
+        "description": "The link from the email and the new password (D-122).",
+        "properties": {
+          "new_password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "EmailResetIn",
         "type": "object"
       },
       "EmailSignInIn": {
@@ -5141,6 +5303,12 @@
             "title": "Email Confirmed",
             "type": "boolean"
           },
+          "email_recovery": {
+            "default": false,
+            "description": "Whether “Forgot password?” by email works for this account now: this server sends email, the address is confirmed and the account is not a staff account (D-122). Said only here, to the person signed in.",
+            "title": "Email Recovery",
+            "type": "boolean"
+          },
           "has_password": {
             "default": false,
             "title": "Has Password",
@@ -5214,7 +5382,7 @@
                 "type": "null"
               }
             ],
-            "description": "How this session was signed in: sms, telegram, mini_app, password, recovery_code or staff; null for a session from before D-119.",
+            "description": "How this session was signed in: sms, telegram, mini_app, password, recovery_code, email_link or staff; null for a session from before D-119.",
             "title": "Sign In Method"
           },
           "staff": {
@@ -5237,7 +5405,7 @@
                 "type": "null"
               }
             ],
-            "description": "After a recovery with a staff code, no Telegram account can be connected until then (D-119, P-119-20).",
+            "description": "After a recovery with a staff code (D-119, P-119-20) or a link by email (D-122, P-122-9), no Telegram account can be connected until then.",
             "title": "Telegram Connect Blocked Until"
           },
           "unread_notifications": {
@@ -17516,6 +17684,70 @@
         ]
       }
     },
+    "/api/v1/auth/email": {
+      "get": {
+        "description": "Whether this server sends email (D-122): the website offers links by\nemail only then.",
+        "operationId": "email_offer_api_v1_auth_email_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Email Offer",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/forgot": {
+      "post": {
+        "description": "Forgot password, by email (D-122): MarkX emails a link that chooses a\nnew password, if an account has this address and the address is\nconfirmed. The answer is the same whether or not one has. Limited per\naddress, per network and in all; 403 `email_sending_off` while this\nserver sends no email.",
+        "operationId": "forgot_password_api_v1_auth_email_forgot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailForgotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/email/recover": {
       "post": {
         "description": "Forgot password, through MarkX staff (D-119): the one-time code staff\ngave the person, their email address and a new password. Every session\nof the account ends; this browser is signed in. A valid code always\nworks, whatever the limits; it works only after its waiting period and,\nwhen needed, a second member of staff's approval (D-119).",
@@ -17560,7 +17792,7 @@
     },
     "/api/v1/auth/email/register": {
       "post": {
-        "description": "Make an account with a name, an email address and a password, signed\nin at once (D-119). The address is not confirmed: MarkX cannot send email\nyet. Refused while signed in: an account gets an email address on its\naccount page instead, so one person never has two accounts by accident.",
+        "description": "Make an account with a name, an email address and a password, signed\nin at once (D-119). The address is not yet confirmed; where this server\nsends email, a link that confirms it goes out (D-122). Refused while\nsigned in: an account gets an email address on its account page instead,\nso one person never has two accounts by accident.",
         "operationId": "register_with_email_api_v1_auth_email_register_post",
         "requestBody": {
           "content": {
@@ -17595,6 +17827,90 @@
           }
         },
         "summary": "Register With Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/reset": {
+      "post": {
+        "description": "Choose a new password with the link MarkX emailed (D-122). It works\nonce, for a limited time. Every session of the account ends; this browser\nis signed in. A link that does not work gets one answer, whatever the\nreason; one that does always works, whatever the limits.",
+        "operationId": "reset_password_with_link_api_v1_auth_email_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Password With Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/reset/check": {
+      "post": {
+        "description": "Which account a link MarkX emailed chooses a new password for (D-122),\nas `a…@example.com`: the page shows it before the person types one. Uses\nnothing up. A link that does not work gets the same answer as when it is\nused.",
+        "operationId": "check_reset_link_api_v1_auth_email_reset_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailResetCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailResetCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Reset Link",
         "tags": [
           "auth"
         ]
@@ -19904,7 +20220,7 @@
     },
     "/api/v1/me/email": {
       "post": {
-        "description": "Add an email address and a password to the signed-in account (D-119),\nfor someone who signs in with Telegram. An address another account has\nis refused: one person, one account.",
+        "description": "Add an email address and a password to the signed-in account (D-119),\nfor someone who signs in with Telegram. An address another account has\nis refused: one person, one account. Where this server sends email, a\nlink that confirms the address goes out (D-122).",
         "operationId": "add_email_api_v1_me_email_post",
         "requestBody": {
           "content": {
@@ -19939,6 +20255,90 @@
           }
         },
         "summary": "Add Email",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/email/confirm": {
+      "post": {
+        "description": "Confirm the address with the link MarkX emailed to it (D-122), signed in\nto the account that has the address. It works once, for a limited time.",
+        "operationId": "confirm_email_api_v1_me_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Email",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/email/confirmation": {
+      "post": {
+        "description": "Email me a link that confirms my address (D-122).",
+        "operationId": "ask_for_confirmation_api_v1_me_email_confirmation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailConfirmationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Confirmation",
         "tags": [
           "me"
         ]

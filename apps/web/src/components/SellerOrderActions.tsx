@@ -168,6 +168,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
 
       {open === "handover" ? (
         <form
+          method="post"
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();

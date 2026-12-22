@@ -14,9 +14,14 @@ Meanwhile:
   so a person who got in through staff cannot bind their own Telegram to
   the account for good (D-101 rule 2a) before the owner can notice.
 
+The links MarkX emails for "Forgot password?" (D-122, `email_links`) follow
+the same rules here: a new password, however it is chosen, ends every open
+one (`revoke_reset_links`), and after one is used the account connects no
+Telegram account for `auth.email_reset_telegram_block_days`.
+
 Kept apart from `passwords` so that every sign-in (SMS codes, Telegram, the
 Mini App) can use it without importing the password code. Nothing here
-makes or checks a code: `passwords` does.
+makes or checks a code or a link: `passwords` and `email_links` do.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ from enum import StrEnum
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import AccountRecoveryCode
+from markx.accounts.models import AccountRecoveryCode, EmailLink, EmailLinkPurpose
 from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import settings_store
@@ -132,14 +137,46 @@ def pending(db: Session, user_id: uuid.UUID, now: datetime) -> PendingRecovery |
     )
 
 
+def revoke_reset_links(db: Session, user_id: uuid.UUID, now: datetime) -> int:
+    """End every "Forgot password?" link MarkX emailed that is still open
+    (D-122): called whenever the account gets a new password, and when its
+    owner signs out everywhere. The caller holds the account's row, as the
+    worker does while it makes a link: so no link slips in between."""
+    ended = db.scalars(
+        update(EmailLink)
+        .where(
+            EmailLink.user_id == user_id,
+            EmailLink.purpose == EmailLinkPurpose.RESET.value,
+            EmailLink.used_at.is_(None),
+            EmailLink.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+        .returning(EmailLink.id)
+        .execution_options(synchronize_session=False)
+    ).all()
+    return len(ended)
+
+
 def telegram_blocked_until(db: Session, user_id: uuid.UUID, now: datetime) -> datetime | None:
     """Until when the account may connect no Telegram account, after a
-    recovery with a staff code (P-119-20); None when it may."""
-    last_used = db.scalar(
+    recovery that did not come through Telegram: with a staff code
+    (P-119-20) or a link by email (P-122-9). None when it may."""
+    code_used = db.scalar(
         select(func.max(AccountRecoveryCode.used_at)).where(AccountRecoveryCode.user_id == user_id)
     )
-    if last_used is None:
-        return None
-    days = settings_store.get_int(db, "auth.recovery_telegram_block_days")
-    until: datetime = last_used + timedelta(days=days)
-    return until if until > now else None
+    link_used = db.scalar(
+        select(func.max(EmailLink.used_at)).where(
+            EmailLink.user_id == user_id, EmailLink.purpose == EmailLinkPurpose.RESET.value
+        )
+    )
+    latest: datetime | None = None
+    for used, setting in (
+        (code_used, "auth.recovery_telegram_block_days"),
+        (link_used, "auth.email_reset_telegram_block_days"),
+    ):
+        if used is None:
+            continue
+        until = used + timedelta(days=settings_store.get_int(db, setting))
+        if until > now and (latest is None or until > latest):
+            latest = until
+    return latest

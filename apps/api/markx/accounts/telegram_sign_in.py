@@ -710,8 +710,8 @@ def _connect_by_number_as_before_d121(
         user.bound_telegram_id is None
         and recovery_codes.telegram_blocked_until(db, user.id, now) is not None
     ):
-        # Recovered with a staff code a few days ago: no new Telegram
-        # account takes the account yet (D-119, P-119-20).
+        # Recovered with a staff code or a link by email a few days ago: no new
+        # Telegram account takes the account yet (D-119, P-119-20; D-122, P-122-9).
         return TelegramSignInFailure.RECENTLY_RECOVERED
     try:
         with db.begin_nested():

@@ -164,9 +164,13 @@ key** in `/root/markx-recovery/` (below).
   email address signs in with it and connects Telegram on its account page;
   any other account has no way in while SMS is off, and needs the founder's
   decision (F-24, F-37).
-- **Alerts** reach only the log until the staff Telegram group exists:
-  set `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
+- **Alerts** stand on the staff area's Operations page, but until the staff
+  Telegram group exists they reach nobody's phone, only the log: set
+  `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
   again, then `deploy.sh alert-test`.
+- **Email** stays off until the architect writes its four secret settings
+  into `/etc/markx/api.env`: "Email, before the domain exists" below says
+  which, and how to see that a test email arrives.
 - **Turnstile** stays off until the founder switches it on:
   `MARKX_BOT_CHECK_PROVIDER=turnstile` in `compose.env`, the widget's keys in
   `api.env` and `web.env`, then run the launch again.
@@ -174,6 +178,156 @@ key** in `/root/markx-recovery/` (below).
   `deploy.sh check`, `deploy.sh backup`; with
   `MARKX_COMPOSE_ENV=/etc/markx/compose.env` and the script at
   `/opt/markx/infra/production/deploy.sh`.
+
+### Email, before the domain exists (D-122)
+
+MarkX emails two things, in English and Amharic: a link that confirms an
+email address, and a link that chooses a new password ("Forgot password?").
+Until MarkX has a domain it sends them from the founder's own mailbox at an
+ordinary mail provider (a Gmail account), signed in to with an **app
+password**. Later the domain's own mail takes over: only the four settings
+change, never the code, as long as its mail server is signed in to with the
+mailbox's own address (a sending service with a user name of its own would
+need one setting more).
+
+**Off until it is set up.** While one of the four settings is missing,
+nothing is sent, no page offers a link by email, and everything works as
+before; `docker compose ... logs api` names what is missing when some are set
+and others not. The four values stand **only** in `/etc/markx/api.env` on the
+server (root, mode 600): never in this repository, in chat, in a screenshot
+or on a command line. The founder gives them to the architect.
+
+**On a server that runs an earlier release,** first run the launch once (the
+one-line command above) with the release that has this section: only then does
+the server know the commands below. Email stays off all the while.
+
+**1. Make the app password** (the founder, once, signed in to that mailbox).
+Google asks for 2-Step Verification to be on for the account, and then makes
+app passwords at <https://myaccount.google.com/apppasswords>: 16 letters,
+shown once. It is made for MarkX alone, so it can be taken back without
+changing anything else; Google ends every app password when the account's own
+password is changed (Google's page:
+<https://support.google.com/accounts/answer/185833>).
+
+**2. Write the four settings** (the architect). On the server, this one
+command asks for each of them by name and writes the four lines into
+`/etc/markx/api.env`, in place of older ones. The password is not shown while
+it is typed or pasted:
+
+```bash
+sudo bash -c 'f=/etc/markx/api.env; q=$(printf "\047"); umask 077; new=(); for n in MARKX_EMAIL_ADDRESS MARKX_EMAIL_SMTP_SERVER MARKX_EMAIL_SMTP_PORT MARKX_EMAIL_SMTP_PASSWORD; do s=; [ "$n" != MARKX_EMAIL_SMTP_PASSWORD ] || s=-s; until read -r $s -p "$n: " v || exit 1; [[ "$v" != *[\\$q]* ]]; do printf "\nIt cannot hold %s or \\\\ here. Once more.\n" "$q"; done; new+=("$n=$q$v$q"); done; [ -z "$(tail -c1 "$f")" ] || echo >> "$f"; for l in "${new[@]}"; do sed -i "/^${l%%=*}=/d" "$f"; printf "%s\n" "$l" >> "$f"; done; echo; echo "The four settings are in $f"'
+```
+
+| It asks for | What to answer |
+| --- | --- |
+| `MARKX_EMAIL_ADDRESS` | the mailbox MarkX sends from: the whole address, nothing around it. People see it as the sender, beside the name MarkX, and answers and bounces arrive there |
+| `MARKX_EMAIL_SMTP_SERVER` | the provider's outgoing mail server (SMTP): its host name alone. Gmail's is on Google's page <https://developers.google.com/workspace/gmail/imap/imap-smtp>, "Outgoing Mail (SMTP) Server" |
+| `MARKX_EMAIL_SMTP_PORT` | `587` (STARTTLS) or `465` (TLS from the start), as the same page says; a real server refuses to start with any other. Google Cloud lets both out, and blocks port 25 |
+| `MARKX_EMAIL_SMTP_PASSWORD` | the app password from step 1, never the mailbox's own password. The spaces Google shows it with may stay or go |
+
+Type each value as it is, without quotes. The command puts single quotes
+around it in the file, so that Docker Compose leaves signs such as `$` and `#`
+in a password alone. It asks again for a value with a single quote or a
+backslash in it (no app password has one). It writes only after the last
+answer: stopped before that (Ctrl+C, a lost connection), it has changed
+nothing. The launch never writes, changes or removes these four lines.
+
+**3. Send a test email** to an address whose inbox you can open, before
+anyone can use it:
+
+```bash
+sudo MARKX_COMPOSE_ENV=/etc/markx/compose.env /opt/markx/infra/production/deploy.sh email-test name@example.com
+```
+
+(with your address instead of `name@example.com`). It uses the four lines as
+they stand in the file now. What it prints:
+
+| It says | It means |
+| --- | --- |
+| `SENT: the mail server took the test email` and `email-test: PASSED` | now **open that inbox**, and its spam folder: "MarkX: Test email / የሙከራ ኢሜይል" must be there, in both languages. Only that is the proof. Not there? Look again after a few minutes. In the spam folder? Mark it as "not spam", and tell the founder |
+| `NOT SENT: email is OFF on this server. Not set: ...` | the named lines are missing or empty |
+| `NOT SENT: the mail server does not accept the mailbox and its app password` | make a new app password (step 1); check the address |
+| `NOT SENT: ...` with "could not be reached", "did not answer in time", "could not be encrypted" or "offers no signing in" | check the server's name and the port |
+| `NOT CERTAIN: ...` | the connection broke after the email was handed over: look in the inbox and the spam folder first, and try again only if nothing is there |
+| `NOT SENT: a setting of this server is not right: ...` | which one, and what it must look like, is in the same line: step 2 again |
+| any other `NOT SENT: ...` | what to do is in the same line |
+
+Lines that begin with `{` are MarkX's own log. Nothing it prints holds the
+password, the mailbox or your address, and it ends with `email-test: PASSED`
+only when the mail server took the email. Each test counts as one of the day's
+emails.
+
+**4. Switch it on:** run the launch once more (the one-line command above).
+It keeps the four lines and starts MarkX with them. Then, on the website,
+"Forgot password?" shows "1. By email", and a new account gets its link. To
+try "Forgot password?" itself, use an ordinary account whose address is
+confirmed: a staff account, the founder's own too, never gets such a link
+(P-119-10), and the page does not say so. Then make a new secrets copy, which
+the launch does by itself only when it has made a secret of its own:
+
+```bash
+sudo MARKX_COMPOSE_ENV=/etc/markx/compose.env /opt/markx/infra/production/deploy.sh escrow-secrets
+```
+
+**To switch it off again**, run the command of step 2, answer the last
+question with the Enter key alone, and run the launch again. Links that went
+out keep working until they expire.
+
+**What to know while it runs:**
+
+- **Keep the mailbox as safe as a staff account.** Google's help says that
+  what a mail program sends through Gmail's SMTP server is copied into the
+  mailbox's own "Sent" folder
+  (<https://support.google.com/mail/answer/78892>), so expect a copy of every
+  email there, with the person's address and their link. Whoever can open the
+  mailbox could ask for a link for any customer whose address is confirmed,
+  read it there, and choose a new password for that account. So nobody but
+  the founder opens it, 2-Step Verification stays on, it is on no shared
+  phone or computer, it forwards to nobody, and it is used for nothing else.
+  Empty "Sent" from time to time: customers' addresses would stay there.
+- **Under 400 emails in any 24 hours, all together** (`email.daily_total`,
+  399, PROVISIONAL P-122-1; tests and both kinds of link), of which at most
+  300 confirm an address (`email.daily_confirmations`, P-122-2). Google allows
+  a personal mailbox 500 and stops it for up to a day beyond that. An alert
+  says when most are used, and when they are used up (`email.budget` for all
+  of them, `email.confirmations` for those 300). These alerts and the next one
+  go where every alert goes: they always stand on the staff area's Operations
+  page, and are also sent to the staff's Telegram group, until that exists only
+  to the log.
+- **When the mail server takes nothing from MarkX** (a wrong or ended app
+  password, no answer, the mailbox's own limit), MarkX waits before it tries
+  again, and an alert is raised (`email.failures`: at once for the password,
+  for a server that offers no signing in, and for the mailbox's limit; after
+  three failures otherwise). The alert ends with the next email that goes out,
+  a test email too, or when email is switched off, and never by itself.
+- **A mail server that lets MarkX in and then takes no email** starts no such
+  wait, because each time the trouble may be one address's own: people are
+  still promised a link, and the alert comes after three failures.
+- **What people are told then:** when the total is used up, and all through a
+  wait of more than 5 minutes, whoever asks for a link reads that MarkX cannot
+  send email now. In a shorter wait the link is promised, because MarkX soon
+  tries again; and whoever asks first after a longer wait is the next try, and
+  gets no link if the trouble goes on. Making an account or adding an address
+  goes on; that email goes out by itself if there is room again within 6
+  hours, and otherwise the account page offers the link again. The other ways
+  back into an account keep working. Only `email.daily_total` set to 0 takes
+  the offers off the pages.
+- **When the mail server does not take one person's email** (their address, or
+  no answer to it), nobody else's waits. A confirmation is tried again after 5,
+  15, 45 and 120 minutes, a reset link once more after 5, and then given up.
+  An address the server refuses for good is not tried again.
+- **The links open the site's address of the day** (`MARKX_PUBLIC_ORIGIN`):
+  links sent before the address changes to the real domain lead to the old
+  one, and must be asked for again.
+- **Spam.** The mailbox is a personal one and the links lead to an
+  sslip.io address: some providers may put the emails in the spam folder.
+  How many do is UNKNOWN until it is tried with real addresses; the pages
+  tell people to look there. The domain's own mail (with SPF, DKIM and
+  DMARC records) is the lasting answer.
+- **The app password** is changed as `docs/runbooks/secret-rotation.md` says.
+  Whether Google asks the founder to confirm the first sign-in from the
+  server is UNKNOWN: if the test email is refused though the values are
+  right, sign in to the mailbox in a browser and look for a message there.
 
 ### Risks of this launch, said plainly
 
@@ -346,7 +500,9 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_FILE_STORAGE_PROVIDER` and `MARKX_STORAGE_*` | the access keys | `s3` or `r2`, two different buckets, `https://` endpoint (D-090). Or `gcs` (D-111): Google Cloud Storage as the server's own service account, **no key** (a key is refused), Google's own address only, still two different buckets |
 | `MARKX_GCS_METADATA_URL` | no | `gcs` only: where the machine's token comes from; must be left empty on a real server (Google's metadata server, `http://169.254.169.254`). The backup service reads the same setting |
 | `MARKX_PUBLIC_MEDIA_BASE_URL` | no | `https://` on a host other than the site's (F.6). **Founder** (F-15) |
-| `MARKX_TELEGRAM_BOT_TOKEN`, `MARKX_ALERT_TELEGRAM_CHAT_ID` | the token | optional; without both, alerts reach only the log and the API and worker say so at start-up (new). **Founder** |
+| `MARKX_EMAIL_ADDRESS`, `MARKX_EMAIL_SMTP_SERVER`, `MARKX_EMAIL_SMTP_PORT`, `MARKX_EMAIL_SMTP_PASSWORD` | **all four** | optional: email is off until all four are set, and nothing is sent (D-122; "Email, before the domain exists" above). The port is `587` or `465`, always encrypted; the server is a real host name, not this machine. **Founder**: the mailbox and its app password |
+| `MARKX_EMAIL_TIMEOUT_SECONDS` | no | default 20 (at most 60): the longest one email may keep the worker waiting, from the first connection to the server's last answer |
+| `MARKX_TELEGRAM_BOT_TOKEN`, `MARKX_ALERT_TELEGRAM_CHAT_ID` | the token | optional; without both, alerts stand on the staff area's Operations page and in the log but are sent to nobody, and the API and worker say so at start-up (new). **Founder** |
 | `MARKX_TELEGRAM_PUSH_PROVIDER`, `MARKX_TELEGRAM_PUSH_TIMEOUT_SECONDS` | no (the token above is) | unset or `none` today: no bot exists, every Telegram delivery is recorded `unavailable` and a start-up warning says so; `fake` is refused; `bot_api` needs `MARKX_TELEGRAM_BOT_TOKEN` (D-092). **Founder** (N-1) |
 | `MARKX_TELEGRAM_LINKING_ENABLED` | no | `false` (default): connecting Telegram is off, the webhook answers 404. `true` needs the two below or the API refuses to start (D-093). **Founder** (N-1) |
 | `MARKX_TELEGRAM_BOT_USERNAME` | no | the bot's username without `@`; required when linking is on |

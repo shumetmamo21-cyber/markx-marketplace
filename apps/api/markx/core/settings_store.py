@@ -750,6 +750,114 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         90,
     ),
+    # Email (D-122): only while the server's four email settings are set. The
+    # founder asked for limits per address, account and network and a daily
+    # total under 400; the numbers are the engineer's safe defaults.
+    # PROVISIONAL (P-122-n): THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE
+    # MARKX GOES LIVE.
+    SettingSpec(
+        "email.daily_total",
+        399,
+        "int",
+        "PROVISIONAL (P-122-1), to be confirmed before going live: emails MarkX may send in any "
+        "24 hours, all kinds and test emails together. Never 400 or more (the founder's rule; "
+        "the mailbox's own limit is higher). 0 stops all email.",
+        0,
+        399,
+    ),
+    SettingSpec(
+        "email.daily_confirmations",
+        300,
+        "int",
+        "PROVISIONAL (P-122-2), to be confirmed before going live: of those emails, how many may "
+        "confirm an email address. The rest stays free for people who forgot their password.",
+        0,
+        399,
+    ),
+    SettingSpec(
+        "auth.email_requests_per_ip_per_hour",
+        20,
+        "int",
+        "PROVISIONAL (P-122-3), to be confirmed before going live: requests for an email "
+        "(\u201cForgot password?\u201d, confirming an address, new accounts) from one network address "
+        "in an hour, whether or not an account has the address. People who are signed in, and "
+        "browsers that have signed in to the account before, are counted apart.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "auth.email_requests_per_network_per_day",
+        100,
+        "int",
+        "PROVISIONAL (P-122-3), to be confirmed before going live: the same from one network "
+        "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 address) "
+        "in a day. For people who are signed in, and browsers that have signed in to the "
+        "account before, 50 more a day are kept there, which nobody else touches; after "
+        "those they count here too.",
+        1,
+        10000,
+    ),
+    SettingSpec(
+        "auth.email_per_address_per_hour",
+        5,
+        "int",
+        "PROVISIONAL (P-122-4), to be confirmed before going live: links to choose a new "
+        "password asked for with one email address in an hour, from everywhere together. One "
+        "network may ask for 3 of them; a browser that has signed in to the account before has "
+        "3 of its own. Links that confirm an address are counted apart, in the same way, for "
+        "each inbox, and the inbox's main account always keeps 3 of its own.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "auth.email_per_address_per_day",
+        10,
+        "int",
+        "PROVISIONAL (P-122-4), to be confirmed before going live: the same in a day. One "
+        "network may ask for 5 of them; a browser that has signed in to the account before has "
+        "5 of its own, and so has an inbox's main account for links that confirm its address.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "auth.email_per_account_per_day",
+        20,
+        "int",
+        "PROVISIONAL (P-122-5), to be confirmed before going live: emails MarkX sends one "
+        "account in any 24 hours, whoever asked for them. A browser that has signed in to the "
+        "account before may still get 5 more.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "auth.email_reset_minutes",
+        30,
+        "int",
+        "PROVISIONAL (P-122-8), to be confirmed before going live: minutes a link to choose a "
+        "new password works, once (30, as a sign-in with Telegram proves who someone is for 30 "
+        "minutes, D-119).",
+        10,
+        120,
+    ),
+    SettingSpec(
+        "auth.email_reset_telegram_block_days",
+        7,
+        "int",
+        "PROVISIONAL (P-122-9), to be confirmed before going live: days after a new password "
+        "was chosen with a link by email during which the account cannot connect a Telegram "
+        "account, as after a code from MarkX staff (P-119-20). 0 switches the wait off.",
+        0,
+        30,
+    ),
+    SettingSpec(
+        "auth.email_confirm_hours",
+        24,
+        "int",
+        "PROVISIONAL (P-122-10), to be confirmed before going live: hours a link that confirms "
+        "an email address works, once.",
+        2,
+        72,
+    ),
     SettingSpec(
         "sms.failure_alert_percent",
         20,
@@ -996,6 +1104,13 @@ def get_date(db: Session, key: str) -> date:
     if SETTINGS[key].kind != "date" or not isinstance(value, str):
         raise TypeError(f"setting {key!r} is not a day")
     return date.fromisoformat(value)
+
+
+def get_text(db: Session, key: str) -> str:
+    value = get_setting(db, key)
+    if SETTINGS[key].kind != "str" or not isinstance(value, str):
+        raise TypeError(f"setting {key!r} is not a text")
+    return value.strip()
 
 
 def get_bool(db: Session, key: str) -> bool:

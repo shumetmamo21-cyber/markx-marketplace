@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -316,6 +317,67 @@ def sms_off(monkeypatch: pytest.MonkeyPatch) -> Any:
     for module in (service, router, delivery, sms):
         monkeypatch.setattr(module, "get_config", lambda: config)
     return config
+
+
+# Email (D-122). Placeholders, not a real mailbox: the mail server is the
+# stand-in `tests/standins/smtp.py`, on this machine.
+TEST_MAILBOX = "markx-test@mail.example"
+TEST_MAILBOX_PASSWORD = "abcdefghijklmnop"
+
+
+@pytest.fixture(scope="session")
+def mail_certificate(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """The stand-in's certificate, for "localhost", and its key."""
+    from tests.standins import smtp
+
+    return smtp.make_certificate(tmp_path_factory.mktemp("mail-server"))
+
+
+@pytest.fixture
+def mail_server(mail_certificate: tuple[Path, Path]) -> Iterator[Any]:
+    """A mail server that keeps what it is given. A test may change what it
+    answers (`answers`) or expects (`password`) while it runs."""
+    from tests.standins.smtp import SmtpStandIn
+
+    standin = SmtpStandIn(TEST_MAILBOX, TEST_MAILBOX_PASSWORD, *mail_certificate)
+    standin.start()
+    yield standin
+    standin.stop()
+
+
+@pytest.fixture
+def email_on(
+    mail_server: Any, mail_certificate: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> Any:
+    """Email switched on, as a server whose four settings are set has it
+    (D-122), with `mail_server` as its mail server. The test environment,
+    like every environment, has email off by default.
+
+    MarkX counts by the hours of the clock, and many of these tests ask until
+    they are refused: none starts in the last seconds of an hour."""
+    from pydantic import SecretStr
+
+    from markx.accounts import email_links, passwords
+    from markx.core.config import get_config
+    from markx.notifications import email
+    from markx.ops import checks, email_test, retention
+
+    left = 3600 - time.time() % 3600
+    if left < 20:
+        time.sleep(left + 0.1)
+    config = get_config().model_copy(
+        update={
+            "email_address": TEST_MAILBOX,
+            "email_smtp_server": "localhost",
+            "email_smtp_port": mail_server.port,
+            "email_smtp_password": SecretStr(TEST_MAILBOX_PASSWORD),
+            "email_timeout_seconds": 5.0,
+        }
+    )
+    for module in (email, email_links, passwords, checks, email_test, retention):
+        monkeypatch.setattr(module, "get_config", lambda: config)
+    monkeypatch.setenv("SSL_CERT_FILE", str(mail_certificate[0]))
+    return mail_server
 
 
 class ApiClient:

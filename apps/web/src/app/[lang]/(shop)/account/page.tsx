@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AddAddress, CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, ProfileForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
-import { AddEmailForm, ChangePasswordForm } from "@/components/EmailSettings";
+import { AddEmailForm, ChangePasswordForm, SendConfirmation } from "@/components/EmailSettings";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramConnection } from "@/components/TelegramConnection";
 import { serverApi } from "@/lib/api/server";
@@ -13,7 +13,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { describeNotification } from "@/lib/notifications";
-import { getMe, getSignInMethods } from "@/lib/session";
+import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
 import { zonesWithAreas } from "@/lib/zones";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -31,18 +31,22 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
   if (!me) redirect(`/${lang}/sign-in?next=/${lang}/account`);
   const t = await getMessages(lang);
   const api = await serverApi();
-  const [addresses, zones, notifications, requests, telegram, methods] = await Promise.all([
+  const [addresses, zones, notifications, requests, telegram, methods, offer] = await Promise.all([
     api.GET("/api/v1/me/addresses", {}),
     api.GET("/api/v1/delivery/zones", {}),
     api.GET("/api/v1/me/notifications", {}),
     api.GET("/api/v1/me/data-requests", {}),
     api.GET("/api/v1/me/telegram", {}),
     getSignInMethods(),
+    getEmailOffer(),
   ]);
   const a = t.account;
   const e = t.email;
   const text = { account: t.account, apiErrors: t.apiErrors };
   const emailText = { email: e, apiErrors: t.apiErrors };
+  // The API says it for this person only: not before the address is confirmed,
+  // never for MarkX staff, and not while this server sends no email (D-122).
+  const emailRecovery = me.email_recovery === true;
   const messages = notifications.data ?? [];
   const Message = ({ n }: { n: (typeof messages)[number] }) => {
             const shown = describeNotification(t, lang, n);
@@ -103,38 +107,42 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
         ) : null}
       </section>
 
-      {/* Email and password, or Telegram, on one account (D-119). Every address
-          is "not yet confirmed" until MarkX can send email. */}
+      {/* Email and password, or Telegram, on one account (D-119). An address is
+          "not yet confirmed" until the person opens the link MarkX emails to
+          it (D-122); while this server sends no email, the page says so. */}
       <section id="sign-in-ways" aria-labelledby="sign-in-ways-title" className="space-y-3 rounded-card border border-line bg-white p-4">
         <h2 id="sign-in-ways-title" className="text-xl font-bold">{e.sectionTitle}</h2>
         {me.email ? (
           <>
             <p className="flex flex-wrap items-center gap-2">
               <span className="break-all">{fill(e.yourEmail, { email: me.email })}</span>
-              {me.email_confirmed ? null : <span className="rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">{e.notConfirmed}</span>}
+              <span className="rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-pine">{me.email_confirmed ? e.confirmed : e.notConfirmed}</span>
             </p>
-            {me.email_confirmed ? null : <p className="text-sm text-slate">{e.notConfirmedWhy}</p>}
+            {me.email_confirmed ? null : <p className="text-sm text-slate">{offer.on ? e.confirmWhy : e.notConfirmedWhy}</p>}
+            {offer.on && !me.email_confirmed ? <SendConfirmation lang={lang} t={emailText} hours={offer.confirm_hours} /> : null}
             {/* "Forgot it?" names Telegram only where it opens this same account:
                 its Telegram connected, on a server that has Telegram. Otherwise
                 a Telegram sign-in would make a second account (D-119). */}
-            {me.has_password ? <ChangePasswordForm t={emailText} minLength={methods.password_min_length} needsCurrent={me.password_change_needs_current ?? true} telegramRecovery={telegram.data?.available === true && telegram.data.state === "connected"} /> : null}
+            {me.has_password ? <ChangePasswordForm lang={lang} t={emailText} minLength={methods.password_min_length} needsCurrent={me.password_change_needs_current ?? true} telegramRecovery={telegram.data?.available === true && telegram.data.state === "connected"} emailRecovery={emailRecovery} /> : null}
           </>
         ) : (
           <>
             <p className="text-slate">{e.withTelegramOnly}</p>
             <h3 className="font-bold">{e.addTitle}</h3>
-            <AddEmailForm t={emailText} minLength={methods.password_min_length} />
+            <AddEmailForm lang={lang} t={emailText} minLength={methods.password_min_length} />
           </>
         )}
-        {/* How to recover the account: Telegram where this server can connect it, MarkX support where it cannot. */}
-        {telegram.data?.available ? (
+        {/* How to recover the account: by email once the address is confirmed
+            (D-122); else Telegram where this server can connect it, MarkX
+            support where it cannot. */}
+        {emailRecovery ? <p className="text-sm text-slate">{e.confirmDoneLead}</p> : telegram.data?.available ? (
           telegram.data.state !== "connected" ? <p className="text-sm text-slate">{e.telegramForRecovery}</p> : null
         ) : (
           <p className="text-sm text-slate">{e.staffForRecovery}</p>
         )}
       </section>
 
-      {/* After a recovery with a staff code, no Telegram account is connected for a while (P-119-20). */}
+      {/* After a recovery with a staff code (P-119-20) or a link by email (P-122-9), no Telegram account is connected for a while. */}
       {me.telegram_connect_blocked_until ? (
         <p className="rounded-card border border-line bg-mint p-3 text-sm" data-telegram-wait="">{fill(a.telegramWaitUntil, { time: formatDateTime(me.telegram_connect_blocked_until, lang) })}</p>
       ) : null}

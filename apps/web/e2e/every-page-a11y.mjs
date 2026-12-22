@@ -143,7 +143,8 @@ async function checkColours(page, label) {
   }
 
   // 1. A visitor: the shop pages, a product, a shop, the cart and sign-in;
-  // D-119: making an account and "Forgot password".
+  // D-119: making an account and "Forgot password"; D-122: the two pages a
+  // link by email opens, here without one (e2e/email-links.mjs has the rest).
   const visitor = await (await browser.newContext(phone)).newPage();
   watch(visitor, 'visitor');
   const product = 'samsung-galaxy-a16';
@@ -151,7 +152,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
-    '/banned-items', '/help', '/register', '/forgot-password',
+    '/banned-items', '/help', '/register', '/forgot-password', '/confirm-email', '/reset-password',
   ]);
   await sweep(visitor, 'visitor', ['/p/no-such-product-for-the-a11y-journey'], { status: 404 });
   if (shots) await visitor.screenshot({ path: `${shots}/a11y-home.png`, fullPage: true });

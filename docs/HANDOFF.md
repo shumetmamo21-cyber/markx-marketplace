@@ -55,7 +55,9 @@ defects the outside review of pull request #27 found (D-119 section 11), and Par
 A.000000000000000000000000000000000000 the same day by the session that checked and merged pull request
 #27 and built the founder's decision F-35 (D-120), and Part
 A.0000000000000000000000000000000000000 on 21 December 2026 by the session that carried out the founder's
-four-part request of 11 December 2026, part 1 (D-121).
+four-part request of 11 December 2026, part 1 (D-121), and Part
+A.00000000000000000000000000000000000000 on 22 December 2026 by the same session, part 2, email
+before the domain exists (D-122).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -64,6 +66,90 @@ four-part request of 11 December 2026, part 1 (D-121).
 
 Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
+
+---
+
+# Part A.00000000000000000000000000000000000000 — Email before the domain exists (22 December 2026, D-122)
+
+Part 2 of the founder's four-part request of 11 December 2026 (part 1 is
+below; parts 3 and 4 are the redesign). Branch
+`claude/dreamy-volta-uplbjm-part2`, from `main` at `6a8b792`. **One
+migration, `0035`, forward-only; nothing deleted. Nothing deployed: no
+server, account or paid resource, and no email was sent to anyone.**
+Details: `docs/DECISIONS.md`, D-122.
+
+**For the founder, in plain words:**
+
+1. **MarkX can send email, and it is off** until four secret settings are on
+   the server. You make an app password for the mailbox, once; the
+   architect writes the four settings with one command and sends a test
+   email with another (`docs/DEPLOYMENT.md`, "Email, before the domain
+   exists"). The mailbox's address and password are written nowhere in the
+   repository. When the domain has its own mail, the same four settings
+   change and nothing else, if that mail is signed in to with the mailbox's
+   own address, as Gmail is.
+   **Keep that mailbox as safe as a staff account.** Google's help says that
+   what a program sends through Gmail is copied into the mailbox's own "Sent"
+   folder, so whoever can open the mailbox could read the links that go to
+   customers. Nobody but you should open it, 2-Step Verification stays on,
+   and it is used for nothing else.
+2. **A person confirms their address** with a link that works once, for 24
+   hours, while they are signed in to their account.
+3. **A person who forgot their password** asks for a link, which works once,
+   for 30 minutes, and lets them choose a new one. It goes only to an
+   address that was confirmed, never to a staff account (yours too: try it
+   with an ordinary account). Everyone gets the same answer, whether or not
+   the address has an account. Afterwards they are signed out everywhere
+   else, and for 7 days no Telegram account can be connected, as after a
+   code from MarkX staff. The two older ways (Telegram, MarkX support) stay.
+4. **People who made an account before email was switched on** have an
+   address that is not confirmed yet. They can confirm it on their account
+   page; until then only the two older ways help them if they forget their
+   password.
+5. **At most 399 emails go out in any 24 hours.** An alert says when most are
+   used, and when the mailbox stops taking emails. As every alert, it always
+   stands on the staff area's Operations page; it is also sent to the staff's
+   Telegram group, and until that group exists only to the log.
+6. **Older faults were found and mended on the way.** On a slow phone, a form
+   sent before the page had finished loading left what was typed, the
+   password too, in the page's address and so in that phone's browser history
+   (MarkX's log of visits keeps no such part of an address). An old password
+   could still sign someone in during the moment in which a new one was being
+   chosen. And a code from MarkX staff used in the moment of a change of
+   password could end in an error.
+7. **One warning about the picture library is let through until 15 January
+   2027,** as you allowed on 22 December 2026. It is about a part of Pillow
+   that MarkX never uses. When the repaired Pillow is out, MarkX is upgraded
+   and the exception removed; the check fails until that is done.
+8. **What needs you (F-38, new):** once email works, should making an account
+   wait until the person opens the link? Recommended later, with the
+   domain's own mail. **UNKNOWN** until you try it: whether the emails land
+   in the inbox or the spam folder.
+
+**For the next engineer:** the sender is `markx/notifications/email.py`
+(one attempt per call, one deadline, records committed before sending, the
+total under an advisory lock), the words `email_texts.py`, the links
+`markx/accounts/email_links.py` (requests leave one outbox message,
+`email.link`; the worker decides), what people are told while the mail server
+takes nothing `_refuse_while_none_goes_out`, the operator's test
+`markx/ops/email_test.py` behind `deploy.sh email-test`. Everything hangs on
+`Config.email_on`. Never say to a person what the worker decided, never log
+what a mail server says, never let a limit stop a valid link, and never let
+one address hold up another: a failure is about the mail server only until
+the address was named (`_Stage`). Lock order: the account's row, always
+first, then the link's or the staff code's, then the total's advisory lock,
+then the account's sessions: a sign-in that ends an older session takes the
+account first (`service.end_previous_session`), and when a session was last
+seen is written in a transaction of its own (`service.resolve_session`).
+`GET /auth/email` tells the website what to offer; the website's part is
+`src/components/EmailLinks.tsx`, `src/lib/email-link.ts` and the pages
+`confirm-email` and `reset-password`, which take the token out of the
+browser's address at once. Tests: `tests/api/test_d122_email_sending.py`,
+`tests/api/test_d122_email_links.py`, `tests/db/test_d122_email_contention.py`,
+`tests/deployment/test_d122_email_on_the_server.py`, all against
+`tests/standins/smtp.py`; the journey `e2e/email-links.mjs` has a step of its
+own in `.github/workflows/journeys.yml`, just before the page sweep; the
+rehearsal's section 12.
 
 ---
 

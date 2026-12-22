@@ -104,7 +104,13 @@ MAX_ACTIVE_ADDRESSES = 10
 _DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
 # Sessions that may not take the staff step (D-119): the staff step stays on
 # top of Telegram (or an SMS code while SMS is on), exactly as before.
-_NOT_FOR_STAFF = frozenset({SignInMethod.PASSWORD.value, SignInMethod.RECOVERY_CODE.value})
+_NOT_FOR_STAFF = frozenset(
+    {
+        SignInMethod.PASSWORD.value,
+        SignInMethod.RECOVERY_CODE.value,
+        SignInMethod.EMAIL_LINK.value,  # D-122
+    }
+)
 
 
 def get_or_create_user_by_phone(db: DbSession, phone: str, language: str = "am") -> User:
@@ -575,9 +581,8 @@ def verify_login_code(
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
 
-    # A new session at every sign-in (blueprint F.4): the old one is retired.
     if previous_session_token:
-        end_session_by_token(db, previous_session_token)
+        end_previous_session(db, user, previous_session_token)
     had_other_sessions = (
         db.scalar(
             select(Session.id)
@@ -666,8 +671,19 @@ def resolve_session(db: DbSession, token: str) -> tuple[Session, User] | None:
             if session.kind == SessionKind.STAFF
             else config.customer_session_idle_minutes
         )
-        session.last_seen_at = now
-        session.idle_expires_at = min(now + timedelta(minutes=idle_minutes), session.expires_at)
+        # Written at once, in a transaction of its own. Kept until the request
+        # ends, it would hold the session's row while the request asks for the
+        # account's; "Sign out on every device" holds that one and waits for
+        # this one, and one of the two would end in an error (D-122).
+        db.execute(
+            update(Session)
+            .where(Session.id == session.id)
+            .values(
+                last_seen_at=now,
+                idle_expires_at=min(now + timedelta(minutes=idle_minutes), session.expires_at),
+            )
+        )
+        db.commit()
     return session, user
 
 
@@ -682,6 +698,15 @@ def end_session_by_token(db: DbSession, token: str) -> None:
         .where(Session.token_hash == hash_token(token), Session.revoked_at.is_(None))
         .values(revoked_at=_now())
     )
+
+
+def end_previous_session(db: DbSession, user: User, token: str) -> None:
+    """A new session at every sign-in (blueprint F.4): the old one is retired.
+    The account's row comes first: `start_session` writes it next, and whatever
+    ends every session of an account holds it while it waits for them, so the
+    other way round each would wait for the other (D-122)."""
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    end_session_by_token(db, token)
 
 
 def end_all_sessions(db: DbSession, user_id: uuid.UUID) -> int:
@@ -828,7 +853,7 @@ def _open_staff_session(
     staff.locked_until = None
     staff.totp_last_step = step
     if previous_session_token:
-        end_session_by_token(db, previous_session_token)
+        end_previous_session(db, user, previous_session_token)
     token = start_session(
         db, user, kind=SessionKind.STAFF, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.STAFF,

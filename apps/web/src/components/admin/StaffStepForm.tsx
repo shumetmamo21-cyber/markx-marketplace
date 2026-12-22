@@ -18,6 +18,7 @@ export function StaffStepForm({ next, t }: { next: string; t: Pick<Messages, "ad
   const field = "min-h-12 w-full rounded-card border border-line bg-white px-4";
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();

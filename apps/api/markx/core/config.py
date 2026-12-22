@@ -130,6 +130,22 @@ class Config(BaseSettings):
     # How long to wait for the provider before giving up (fail closed). A
     # login code is never retried automatically.
     sms_timeout_seconds: float = Field(default=8.0, gt=0, le=30)
+    # Email (D-122): the mailbox MarkX sends from, its mail server and port,
+    # and its app password. Until MarkX has a domain this is an ordinary
+    # mailbox at a mail provider; later the domain's own mail: only these
+    # values change. All four come from the server's secret settings file and
+    # are written nowhere else, no default included. Sending is OFF until all
+    # four are set (`email_on`); with some of them missing it stays off and
+    # start-up says which. Port 465 speaks TLS from the first byte; any other
+    # port must offer STARTTLS, or nothing is sent (markx/notifications/email.py).
+    email_address: str | None = None
+    email_smtp_server: str | None = None
+    email_smtp_port: int | None = None
+    email_smtp_password: SecretStr | None = None
+    # The longest one email may keep the worker waiting, from the first
+    # connection to the mail server's last word about it; the goodbye may
+    # take two seconds more.
+    email_timeout_seconds: float = Field(default=20.0, gt=0, le=60)
     # The bot check before any SMS (blueprint D.2, H.3; D-085). "fake" is for a
     # laptop and the tests only and is refused on staging and production;
     # "turnstile" is Cloudflare Turnstile, verified on the server.
@@ -347,6 +363,76 @@ class Config(BaseSettings):
             raise ValueError("SMS provider: " + "; ".join(problems))
         return self
 
+    @field_validator("email_address")
+    @classmethod
+    def _email_address_is_one_address(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        # "=?" would be read as encoded text (RFC 2047), not as this address.
+        if len(value) > 254 or "=?" in value or not _EMAIL_ADDRESS.fullmatch(value):
+            raise ValueError(
+                "MARKX_EMAIL_ADDRESS must be one email address, such as name@example.com, "
+                "with no name or brackets around it"
+            )
+        return value
+
+    @field_validator("email_smtp_server")
+    @classmethod
+    def _email_server_is_a_bare_hostname(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        problem = _hostname_problem(value.strip())
+        if problem is not None:
+            raise ValueError(f"MARKX_EMAIL_SMTP_SERVER {problem}")
+        return value.strip().lower()
+
+    @field_validator("email_smtp_port", mode="before")
+    @classmethod
+    def _email_port_is_a_port(cls, value: object) -> int | None:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        text = str(value).strip()
+        if not _PORT.fullmatch(text) or not 0 < int(text) < 65536:
+            raise ValueError("MARKX_EMAIL_SMTP_PORT must be a port number, such as 587 or 465")
+        return int(text)
+
+    @field_validator("email_smtp_password")
+    @classmethod
+    def _email_password_as_it_is_used(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value().strip():
+            return None
+        password = value.get_secret_value().strip()
+        # An app password is shown as four groups of four letters; the spaces,
+        # whatever kind a web page uses, are only there to read it by. Any
+        # other password is left as it is.
+        grouped = _ANY_SPACE.sub(" ", password).strip()
+        if _GROUPED_APP_PASSWORD.fullmatch(grouped):
+            password = grouped.replace(" ", "")
+        if not password.isascii() or not password.isprintable():
+            raise ValueError("MARKX_EMAIL_SMTP_PASSWORD holds a character no mail password has")
+        return SecretStr(password)
+
+    @model_validator(mode="after")
+    def _email_on_a_real_server(self) -> Config:
+        """On a real server mail goes in at a real mail server's submission
+        port, encrypted: 465 (TLS) or 587 (STARTTLS). Port 25 is for servers
+        among themselves and is closed on most clouds."""
+        if not self.is_real_environment:
+            return self
+        problems: list[str] = []
+        port, server = self.email_smtp_port, self.email_smtp_server
+        if port is not None and port not in EMAIL_SUBMISSION_PORTS:
+            problems.append("MARKX_EMAIL_SMTP_PORT must be 587 or 465")
+        if server is not None and _is_local_hostname(server):
+            problems.append("MARKX_EMAIL_SMTP_SERVER is for local testing only")
+        password = self.email_smtp_password
+        if password is not None and _looks_like_a_placeholder(password.get_secret_value()):
+            problems.append("MARKX_EMAIL_SMTP_PASSWORD must be the real app password")
+        if problems:
+            raise ValueError("Email: " + "; ".join(problems))
+        return self
+
     @model_validator(mode="after")
     def _bot_api_needs_the_token(self) -> Config:
         if self.telegram_push_provider == "bot_api" and not (self.telegram_bot_token or "").strip():
@@ -532,6 +618,25 @@ class Config(BaseSettings):
         return self.sms_provider != "off"
 
     @property
+    def email_settings_missing(self) -> list[str]:
+        """Which of the four email settings are not set (D-122): names only."""
+        return [
+            name
+            for name, value in (
+                ("MARKX_EMAIL_ADDRESS", self.email_address),
+                ("MARKX_EMAIL_SMTP_SERVER", self.email_smtp_server),
+                ("MARKX_EMAIL_SMTP_PORT", self.email_smtp_port),
+                ("MARKX_EMAIL_SMTP_PASSWORD", self.email_smtp_password),
+            )
+            if value is None
+        ]
+
+    @property
+    def email_on(self) -> bool:
+        """Whether MarkX sends email at all (D-122): all four settings are set."""
+        return not self.email_settings_missing
+
+    @property
     def bot_check_off(self) -> bool:
         """The "are you a person" check is switched off on purpose (D-111,
         PROVISIONAL P-111-1): said at start-up and on the status screen."""
@@ -655,6 +760,12 @@ class Config(BaseSettings):
                 "Telegram linking is on but no Telegram push provider is configured: "
                 "people can connect Telegram, yet nothing is sent to it (D-093)"
             )
+        missing = self.email_settings_missing
+        if 0 < len(missing) < 4:
+            warnings.append(
+                "email is OFF: some of its settings are set, but not " + ", ".join(missing) + " "
+                "(all four are needed, D-122)"
+            )
         return warnings
 
 
@@ -700,6 +811,20 @@ _WEBHOOK_SECRET = re.compile(r"[A-Za-z0-9_-]{32,256}")
 def _looks_like_a_placeholder(secret: str) -> bool:
     lowered = secret.lower()
     return any(marker in lowered for marker in (_DEV_ONLY_MARKER, "test-only", "change-me"))
+
+
+# The ports mail is handed in on, encrypted (RFC 8314, RFC 6409).
+EMAIL_SUBMISSION_PORTS = (465, 587)
+_PORT = re.compile(r"[0-9]{1,5}")
+# One plain address: no name, no brackets, nothing that could start a second
+# header. Closer checks of people's own addresses are `accounts.passwords`'.
+_EMAIL_ADDRESS = re.compile(
+    r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]"
+)
+_GROUPED_APP_PASSWORD = re.compile(r"[A-Za-z]{4}(?: [A-Za-z]{4}){3}")
+# Also the no-break space, and the ones that take no room at all.
+_ANY_SPACE = re.compile("[\\s\u200b\u2060\ufeff]+")
 
 
 _SENDER_NAME = re.compile(r"[A-Za-z0-9]{1,11}")

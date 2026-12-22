@@ -16,16 +16,18 @@ import { REGISTER_ACTION, TurnstileWidget } from "./TurnstileWidget";
 // and choosing a new password with a code from MarkX staff. The API sets the
 // session cookie on its answer; the page then moves on and reloads its data.
 // The API decides everything: these forms send what the person typed and
-// show its answer in words.
+// show its answer in words. `method="post"`: a form sent before the page's
+// scripts run (a slow phone that fills in the password by itself) then loads
+// the page again, and never puts the password into its address.
 
 // Each form gets only its own words (`signInWords` and the others).
 type T<Words> = ErrorTexts & { email: Words };
 type Problem = { code: string; text: string } | null;
 
-const input = "min-h-12 w-full rounded-card border border-line bg-white px-4 text-lg";
-const primary = "min-h-12 w-full rounded-card bg-highland px-5 text-lg font-bold text-white hover:bg-pine disabled:opacity-60";
+export const input = "min-h-12 w-full rounded-card border border-line bg-white px-4 text-lg";
+export const primary = "min-h-12 w-full rounded-card bg-highland px-5 text-lg font-bold text-white hover:bg-pine disabled:opacity-60";
 
-function Field({ label, hint, hintId, children }: { label: string; hint?: string; hintId?: string; children: ReactNode }) {
+export function Field({ label, hint, hintId, children }: { label: string; hint?: string; hintId?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
       <span className="font-semibold">{label}</span>
@@ -35,7 +37,7 @@ function Field({ label, hint, hintId, children }: { label: string; hint?: string
   );
 }
 
-function EmailField({ label }: { label: string }) {
+export function EmailField({ label }: { label: string }) {
   return (
     <Field label={label}>
       <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={320} className={input} />
@@ -55,6 +57,7 @@ export function EmailSignInForm({ lang, t, next }: { lang: Locale; t: T<SignInWo
   const e = t.email;
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -88,9 +91,11 @@ export function EmailSignInForm({ lang, t, next }: { lang: Locale; t: T<SignInWo
 
 /** A new account: name, email and password (D-119). With a Turnstile site
  * key the "are you a person" check comes first, solved for this action.
- * `telegram`: whether this server can connect Telegram, the first way to
- * recover an account; without it the note names MarkX support instead. */
-export function RegisterForm({ lang, t, next, minLength, siteKey, telegram }: { lang: Locale; t: T<RegisterWords>; next: string; minLength: number; siteKey?: string; telegram: boolean }) {
+ * `emailOn`: this server sends email, so a link that confirms the address goes
+ * out (D-122). Without it, `telegram` says whether this server can connect
+ * Telegram, the first way to recover an account then; without both the note
+ * names MarkX support instead. */
+export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emailOn }: { lang: Locale; t: T<RegisterWords>; next: string; minLength: number; siteKey?: string; telegram: boolean; emailOn: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
@@ -100,6 +105,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram }: { 
   const hint = hintFor(e, minLength);
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -136,7 +142,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram }: { 
       {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={botReset} onToken={setBotToken} action={REGISTER_ACTION} /> : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="font-semibold text-clay" /> : null}
       <button type="submit" disabled={busy} className={primary}>{busy ? e.creating : e.create}</button>
-      <p className="text-sm text-slate">{telegram ? e.notConfirmedNote : e.notConfirmedNoteNoTelegram}</p>
+      {emailOn ? <p className="text-sm text-slate">{e.confirmNote}</p> : <p className="text-sm text-slate">{telegram ? e.notConfirmedNote : e.notConfirmedNoteNoTelegram}</p>}
     </form>
   );
 }
@@ -151,6 +157,7 @@ export function RecoverForm({ lang, t, minLength }: { lang: Locale; t: T<Recover
   const hint = hintFor(e, minLength);
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();

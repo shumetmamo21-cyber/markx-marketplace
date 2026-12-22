@@ -48,6 +48,9 @@ GUEST_CHECKOUT_ACTION = "guest_checkout"
 # The action the registration page's widget declares (D-119): a new account
 # made with an email address and a password.
 REGISTER_ACTION = "register"
+# The action the "Forgot password?" form's widget declares (D-122): MarkX emails
+# a link when somebody asks for one.
+FORGOT_PASSWORD_ACTION = "forgot_password"  # noqa: S105 (an action's name)
 # Turnstile tokens are at most 2048 characters; anything longer is not one.
 MAX_TOKEN_LENGTH = 2048
 # Cloudflare's answer is a few hundred bytes; never read an unbounded body.

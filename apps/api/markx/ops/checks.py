@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from cryptography import x509
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
@@ -35,8 +35,10 @@ from markx.core.storage import (
     get_private_storage,
     get_public_storage,
 )
+from markx.notifications import email
 from markx.notifications.models import (
     DeliveryStatus,
+    EmailRecord,
     NotificationDelivery,
     Outbox,
     SmsMessage,
@@ -518,6 +520,111 @@ def sms_unfinished(db: Session, now: datetime) -> list[Finding]:
             summary=f"{total} SMS from the last day have had no final status for more than "
             f"{minutes} minutes ({', '.join(f'{s}: {c}' for s, c in by_status.items())}).",
             details={"by_status": by_status, "minutes": minutes},
+        )
+    ]
+
+
+# -- email (D-122) ------------------------------------------------------------------------
+
+# PROVISIONAL (P-122-13): so many emails that did not go out, with none that
+# did in between, are reported; what no waiting mends is at the first one.
+EMAIL_FAILURES_ALERT = 3
+_EMAIL_AT_ONCE = {
+    email.EmailErrorCode.AUTH_FAILED: (
+        "The mail server does not accept MarkX's mailbox or its app password: no email goes "
+        "out. Make a new app password and put it in the server's secret settings "
+        "(docs/DEPLOYMENT.md, Email)."
+    ),
+    email.EmailErrorCode.SIGN_IN_NOT_OFFERED: (
+        "The mail server offers no signing in with a password: no email goes out. Check the "
+        "server and the port in the server's secret settings (docs/DEPLOYMENT.md, Email)."
+    ),
+    email.EmailErrorCode.RATE_LIMITED: (
+        "MarkX's mailbox has sent as much as its provider allows: no email goes out until that "
+        "is over, up to a day. Is the mailbox used for anything else?"
+    ),
+}
+
+
+def email_budget(db: Session, now: datetime) -> list[Finding]:
+    """Most of the emails MarkX may send in 24 hours are used: of all of them
+    (P-122-1), or of those that confirm an address (P-122-2)."""
+    total = settings_store.get_int(db, "email.daily_total")
+    confirmations = min(total, settings_store.get_int(db, "email.daily_confirmations"))
+    used = email.counted(db, now)
+    findings: list[Finding] = []
+    for key, sent, limit, what, used_up in (
+        (
+            "email.budget", used.total, total, "emails MarkX may send in 24 hours",
+            "nobody gets an email until some hours have passed",
+        ),
+        (
+            "email.confirmations", used.confirmations, confirmations,
+            "emails that confirm an address which MarkX may send in 24 hours",
+            "new accounts get none until some hours have passed. “Forgot password?” still works",
+        ),
+    ):  # fmt: skip
+        if limit <= 0 or sent < limit * SMS_WARNING_SHARE:
+            continue
+        severity, words = (
+            ("critical", f"used up: {used_up}") if sent >= limit else ("warning", "nearly used up")
+        )
+        findings.append(
+            Finding(
+                key=key,
+                severity=severity,
+                summary=f"The {what} are {words} ({sent} of {limit}).",
+                details={"sent": sent, "limit": limit},
+            )
+        )
+    return findings
+
+
+def email_failures(db: Session, now: datetime) -> list[Finding]:
+    """Emails do not go out (D-122). Decided by everything since the last one
+    that did, however long ago: it closes with the next email that goes out
+    (or when email is switched off), and never because nobody asked for one.
+    `python -m markx.ops.email_test` sends one."""
+    if not get_config().email_on:
+        return []
+    not_sent = email.not_sent_since_the_last(db, now)
+    failed = {
+        str(code): (int(attempts), int(addresses))
+        for code, attempts, addresses in db.execute(
+            select(
+                EmailRecord.error_code, func.count(), func.count(distinct(EmailRecord.email_ref))
+            )
+            .where(*not_sent)
+            .group_by(EmailRecord.error_code)
+        ).all()
+    }
+    # The newest of the reasons that no waiting mends, if there is one.
+    at_once = db.scalar(
+        select(EmailRecord.error_code)
+        .where(*not_sent, EmailRecord.error_code.in_([code.value for code in _EMAIL_AT_ONCE]))
+        .order_by(EmailRecord.completed_at.desc(), EmailRecord.id.desc())
+        .limit(1)
+    )
+    # A server that takes nothing counts at every try. Other failures may be
+    # about one address: they count once for each address.
+    signs = sum(
+        attempts if code in email.TROUBLE_VALUES else addresses
+        for code, (attempts, addresses) in failed.items()
+    )
+    if at_once is not None:
+        summary = _EMAIL_AT_ONCE[email.EmailErrorCode(at_once)]
+    elif signs >= EMAIL_FAILURES_ALERT:
+        summary = "Emails do not go out: people are not getting their links by email."
+    else:
+        return []
+    return [
+        Finding(
+            key="email.failures",
+            severity="critical",
+            summary=summary,
+            details={
+                "not_sent": {code: attempts for code, (attempts, _) in sorted(failed.items())}
+            },
         )
     ]
 
@@ -1025,6 +1132,8 @@ WATCH: tuple[Check, ...] = (
     sms_budget,
     sms_failures,
     sms_unfinished,
+    email_budget,
+    email_failures,
     staff_sign_in_failures,
     notification_sms_budget,
     notification_delivery_failures,

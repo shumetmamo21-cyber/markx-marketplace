@@ -340,6 +340,28 @@ jobs:
         working-directory: apps/web
         run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
 
+      # D-122: links by email, with the API recreated with four TEST-ONLY
+      # email settings and the journey itself playing the mail server (the
+      # stand-in of the API's tests, on this runner; it sends nothing on). A
+      # new account's address is confirmed with the link from the email, not
+      # while another account is signed in; "Forgot password?" gives the same
+      # answer for an address nobody has, and its link chooses a new password
+      # once, signing the other phone out. English and Amharic. The API is
+      # then recreated with email off, as every server starts, for the page
+      # sweep, which also checks both pages without a link.
+      - name: Confirm an address and choose a new password by email (the mail server played by the journey)
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/email-links.mjs "$RUNNER_TEMP/shots"
+      - name: Email off again
+        if: always()
+        run: $COMPOSE up -d --wait api
+
       # D-113: every page, in English and in Amharic, on a 360 px phone, as a
       # visitor, the demo buyer, a demo shop and staff: axe (WCAG 2.1 A and
       # AA, colour contrast included), nothing in the old yellow, and every

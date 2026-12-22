@@ -9287,6 +9287,455 @@ gained the list of nine tests and the fixture described in section 5, and
 `.github/workflows/journeys.yml` only gained the step that runs the new
 journey.
 
+## D-122 Email before the domain exists: confirming an address, and "Forgot password?" by email (the founder's request of 11 December 2026, part 2)
+
+**The founder's decision:** until the domain exists, MarkX sends email
+through the founder's own Gmail mailbox, using Gmail's mail server with an
+app password; later it uses the domain's own email. The address, server,
+port and password come from the server's secret settings, never from the
+repository, and sending stays switched off until they are set. It is used
+for confirming an email address and for "forgot password" by email, with the
+same safety rules as recovery through Telegram (D-119). Emails are limited
+per address, per account and per network, the answer is the same whether or
+not an email exists, and the daily total stays under 400 (PROVISIONAL).
+Emails are in English and Amharic and show MarkX's support contact. While
+email is switched off, everything works as before. Built on branch
+`claude/dreamy-volta-uplbjm-part2`, from `main` at `6a8b792` (the merge of
+pull request #29, D-121). **One migration, `0035`, forward-only: two new
+tables, `email_messages` and `email_links`, one more way of signing in on
+`sessions` (`email_link`); no row changed or deleted. No email has left MarkX
+yet, no account was made, nothing was deployed, nothing was paid for.** The
+mailbox's address and Gmail's server are not written in this repository: the
+founder has them in this session's report.
+
+**1. What people get, on a server that sends email.**
+
+- **Confirming an address.** Making an account with an email address, or
+  adding one on the account page, sends a link to it. The account page says
+  "Confirmed" or "Not yet confirmed" and offers "Email me the link" again.
+  The link opens a page with one button, "Confirm my address". An address
+  that is not confirmed works as before D-122: sign-in and everything else
+  are the same; only "Forgot password?" by email needs a confirmed one.
+- **"Forgot password?" by email.** The page offers "1. By email" above the
+  two ways of D-119 (Telegram, MarkX support), which are unchanged. The
+  person types their address and gets "If a MarkX account has this address,
+  and the address is confirmed, a link is on its way". The link opens a page
+  that says which account it is for (`a…@example.com`) and where they choose a
+  new password; they are then signed in there and signed out everywhere else.
+
+**2. Off until four secret settings are set** (`markx/core/config.py`):
+`MARKX_EMAIL_ADDRESS`, `MARKX_EMAIL_SMTP_SERVER`, `MARKX_EMAIL_SMTP_PORT`,
+`MARKX_EMAIL_SMTP_PASSWORD`, in the server's `/etc/markx/api.env`. None has a
+default, and a test reads the example file and the Compose files to see that
+no value stands in them. With one missing nothing is sent and nothing is
+offered (`GET /api/v1/auth/email` says `on: false`; asking all the same is
+refused with `email_sending_off`), and the start-up log names what is
+missing when only some are set. A real server refuses a port other than 465
+or 587, a server name of this machine itself, and a placeholder instead of a
+password. `docs/DEPLOYMENT.md`, "Email, before the domain exists", says
+exactly what to fill in and how to see that a test email arrives:
+`infra/production/deploy.sh email-test ADDRESS` (`markx/ops/email_test.py`),
+which works before MarkX itself is started again with the settings. Moving to
+the domain's own mail is a change of these four values, as long as its mail
+server is signed in to with the mailbox's own address, as Gmail's is. A
+sending service with a user name of its own would need one setting more, a
+small change of the code.
+
+With email off, three sentences read differently from before D-122: those
+that say why no Telegram account can be connected for some days after a
+reset. They named a code from MarkX support as the reason, and a link by
+email can now be the reason as well, so they only say that the password was
+reset.
+
+**3. How an email goes out** (`markx/notifications/email.py`, on Python's
+standard library; no new dependency). The connection is always encrypted and
+the server's certificate always checked: TLS from the first byte on port
+465, STARTTLS on any other. A server that offers neither, or shows another
+name's certificate, hears only the greeting with the site's host name: never
+the mailbox, the password, an address or an email. The password is offered
+once. One limit (20 seconds) holds for the whole conversation, not for each
+step of it; only looking up the server's name is left to the system. The
+worker sends, never the API. Each email has a record, written and committed
+before the mail server is called; if the connection breaks while the email
+itself is being handed over, the record says `unknown` and it is never sent
+a second time. What the mail server answers is never logged, because it may
+repeat an address: only its numeric codes are. The password, the links and
+the addresses are in no log. A database error leaves out the parameters of
+its query (`hide_parameters`), though not what PostgreSQL itself says about a
+value it refuses.
+
+**4. The emails** (`markx/notifications/email_texts.py`): plain text and
+HTML that say the same, both languages in each, the page's language first.
+They hold nothing the person typed (not even their name, which someone else
+may have chosen), no picture and nothing that follows who opens them. Each
+says that MarkX never asks for a password by email and shows the support
+contact from the setting `support.contact`, or the Help page's address while
+that is empty.
+
+**5. The link** (`markx/accounts/email_links.py`). It carries 256 random
+bits after a `#`, a part of an address that browsers never send, so no
+server on the way sees it; MarkX keeps a keyed hash of it. It works once,
+until it expires, for its own purpose, and only while the account still has
+the address it went to. Opening the page uses nothing up, because mail
+programs open links by themselves to check them: only the button does. The
+page takes the link out of the browser's address at once and keeps it only in
+that tab. Several may be open at once (someone asks twice and opens the first
+email); using one ends the others of its kind.
+
+**6. Confirming needs a sign-in too (P-122-7).** The link works only for
+someone signed in to the account that has the address; anyone else is asked
+to sign in first and comes back. Otherwise a stranger could make an account
+with another person's address and wait for that person to confirm it for
+them. A link pressed again after it worked says again that the address is
+confirmed, and changes nothing.
+
+**7. "Forgot password?" by email follows recovery through Telegram
+(D-119):**
+
+- The link is proof for 30 minutes, as Telegram's confirmation is, and works
+  once. The new password's rules are checked first, so a weak one never uses
+  the link up.
+- It goes only to an address its owner has confirmed (P-122-6), never for a
+  staff account, whose ways back stay as they were (P-119-10), nor for a
+  blocked one. Nobody is told so: the answer is the same. Someone signed in
+  to their own account sees the link by email offered there only when it
+  would work for them (`email_recovery` in `GET /me`).
+- The page says for which account the link is, before a password is typed
+  (`POST /auth/email/reset/check`): somebody could send a person the link of
+  their own account, to have them use it. A link that does not work says so
+  at once.
+- Choosing the new password ends every session of the account, every other
+  open reset link and any open staff code, is written in the audit log
+  (`account.password_recovered`, method `email_link`) and is told to the
+  person in MarkX. Any other new password, however it is chosen, and "Sign out
+  on every device" end every open reset link too, and a request that is older
+  than the last change of the password is dropped.
+- For 7 days afterwards no Telegram account can be connected (P-122-9), as
+  after a staff code (P-119-20): whoever got into the mailbox cannot bind
+  their own Telegram to the account for good before the owner notices.
+- **A valid link always works, whatever the limits.** Wrong links are counted
+  against the place they come from (D-119's limits for sign-in) and always
+  told that they do not work: no wait brings an old link back. Nothing here
+  ever locks an account.
+- Browsers that had signed in before stay known after a new password is
+  chosen. D-119 lets a stranger's attempts never stop a browser the owner has
+  used; forgetting them all would make every recovery a lock-out for the
+  owner's other devices while someone is trying passwords. A known browser
+  only has a count of its own: it needs the password like any other.
+
+**8. The same answer whether or not an account has the address.** The
+request only checks, counts and leaves one message for the worker; it takes
+the same steps and answers 202 with the same words for every address. What
+the worker then decides (no account, not confirmed, staff, blocked) is said
+to nobody. The message names the account or nobody, never the typed address.
+Refusals (a limit, no email going out now) depend on what was asked before,
+never on whether this address has an account. One answer is given only in a
+browser that has signed in to the account before, which knows that it
+exists: that no link will come, because the account had its share of emails.
+The next answer, after the worker did its part, is the same too, but for two
+moments. They, and what else can be worked out, are under "What remains".
+
+**9. The limits** (all PROVISIONAL, counted alike for every address):
+
+- **Per network address and network:** 20 requests an hour from one network
+  address and 100 a day from one network (P-122-3). People who are signed in,
+  and browsers that have signed in to the account before, have 50 a day kept
+  for them in each network. Strangers never touch those (D-119's rule), and
+  they are counted after the person's own share, so nobody uses them up with
+  one account. Once the 50 are used up, these people count among everyone else
+  there, so nobody MarkX knows is ever worse off than a stranger. Even around
+  midnight UTC, when the days change, one network gets at most 300 of the 399.
+- **Per email address:** 5 requests an hour and 10 a day, of which one
+  network can use at most 3 and 5, so one stranger cannot use them all up;
+  a known browser has a count of its own, 3 an hour and 5 a day (P-122-4).
+  Links that confirm an address are counted apart, in the same way, for each
+  **inbox**: `name+1@`, `name+2@` and, at Gmail, `n.ame@` reach the same person,
+  so many accounts cannot flood one inbox. Nor can they stop its owner: when
+  others have used up the inbox's share, one account, the one whose address has
+  no `+something` in it or else the oldest, still has its own 3 an hour and 5 a
+  day. So one inbox gets at most 15 confirmations a day.
+- **Per account:** at most 20 emails in 24 hours, whoever asked, and up to 5
+  more for a browser that has signed in to it before (P-122-5); 3 an hour and
+  5 a day of the confirmations the person asks for.
+- **All together: at most 399 emails in any 24 hours** (P-122-1), counted
+  over the last 24 hours and not per calendar day, as Google counts (its
+  limit for a personal mailbox is 500). Confirmations stop at 300 (P-122-2),
+  so that new accounts never use up the emails of people who are locked out.
+  Test emails count. Two workers can never take the last place twice (a
+  contention test).
+- The check that a person is asking (`MARKX_BOT_CHECK_PROVIDER`) stands before
+  "Forgot password?", as before registering; asking for a confirmation needs a
+  sign-in instead. The launch on the server runs without that check
+  (P-111-1): there only the limits above stop a robot.
+
+**10. When an email does not go out,** it matters whom that is about: how far
+the email had got decides it.
+
+- **MarkX and its mail server** (no answer, no encryption, the password or
+  the mailbox refused, the mailbox's own limit): nothing else would go out
+  either. The worker waits before it tries again: 1, 2, 4, 8, 16, then 30
+  minutes; at least 10 after a password that is not accepted, and 60 after
+  the mailbox's own limit. A reset link that cannot go out is given up 15
+  minutes after it was asked for, a confirmation after 6 hours (P-122-11).
+- **One email** (anything that goes wrong once its address was named: refused,
+  "not now", silence): nobody else's waits, because strangers choose the
+  addresses. It is tried again after 5, 15, 45 and 120 minutes, within the
+  same 15 minutes or 6 hours, and then given up; one that is refused for good
+  is not tried again.
+- **What people are told.** When the total is used up, and all through a wait
+  of more than 5 minutes after trouble (P-122-11), whoever asks for a link
+  reads "MarkX cannot send email right now. Try again later." instead of a
+  promise nobody keeps; everyone reads the same, whatever address they typed.
+  In a wait of 1, 2 or 4 minutes the link is promised, because the worker soon
+  tries again. Whoever asks first when a longer wait is over is the next try:
+  they are promised a link too, and get none if the trouble goes on. The page
+  says to use another way if nothing comes. Making an account or adding an
+  address goes on: its email goes out by itself if there is room within 6
+  hours, and otherwise the account page offers the link again. Only a total
+  set to 0 takes the offers off the pages.
+- **A mail server that lets MarkX in and then takes no email at all** starts no
+  wait, because each time the trouble may be that one address's own. Links are
+  still promised then; staff hear of it after three emails that did not go
+  out. The worker spends about a minute of each round on email at most, so its
+  other work goes on.
+- **Alerts** (`markx/ops/checks.py`): `email.failures`, at once when no waiting
+  helps (P-122-13), until an email goes out again or email is switched off, and
+  never by itself, however quiet it is; `email.budget` and
+  `email.confirmations`, when most of the 399 or of the 300 are used, and when
+  they are used up. As every alert, they always stand on the staff area's
+  Operations page; they are also sent to the staff's Telegram group, and until
+  that exists only to the log (F-18).
+
+**11. What is kept.** `email_messages` holds a keyed hash of the address,
+the purpose, the account, the outcome and two times: never the text, the
+link or the address (30 days; those of emails that did not go out since the
+last one that did stay until one does, because the alert counts them).
+`email_links` holds keyed hashes of the link
+and the address (35 days, longer than the longest wait before Telegram can
+be connected again, which is counted from a link's use) (P-122-12). **The
+mailbox itself keeps more:** see "What remains".
+
+**12. Three older faults the review found, mended here,** with email on or
+off:
+
+- A form sent before the page's scripts had run (a slow phone) put what was
+  typed, the password too, into the page's address, where the browser's
+  history keeps it. MarkX's log of visits holds only the path of an address,
+  never what follows the "?"; the web server's error log names the whole
+  address, but only of a request that failed. Every form that asks for a
+  password or a secret code (to sign in, to get back into an account, or the
+  one the buyer says at the door) now sends it in the body (`method="post"`).
+- If a new password was chosen in the moment in which the old one was being
+  checked at sign-in, the old one still started a session, which stayed. The
+  password is now compared once more with the account's row held.
+- A code from MarkX staff used in the same moment as a change of the password,
+  or as staff stopped it, could end in an error: each waited for the row the
+  other held. The account's row now always comes first, held as D-027 says.
+  A sign-in that ends the browser's older session keeps to this too, and when
+  a session was last seen is written at once, by itself, instead of at the end
+  of the request: "Sign out on every device" holds the account while it ends
+  its sessions, and would otherwise have met them halfway.
+
+**13. One notice about a package let through for a few weeks (allowed by the
+founder on 22 December 2026).** After this pull request was finished, a
+weakness of Pillow was published (CVE-2026-137940, 22 December 2026): integer
+division and modulo in its `ImageMath` can crash a program. CI's security
+check fails on every known weakness of a Python package, so it failed for
+every change to MarkX, whatever the change was about. No repaired Pillow
+exists yet; it is planned as 13.1.0. MarkX never uses `ImageMath` and opens
+only JPEG, PNG and WebP, so the weakness cannot reach it.
+
+The check stays as strict as it was for everything else. It is now asked by
+`apps/api/scripts/python_audit_gate.py`, which runs the same `pip-audit` over
+the same packages and fails on everything it finds, but for what stands in
+`.github/security/pip-audit-allowlist.json` with a reason: one weakness, in
+one exact version, until **15 January 2027**. The entry also counts for
+nothing from the moment a repaired version exists: the check then fails until
+Pillow is upgraded and the entry removed. A test fails if MarkX ever uses
+`ImageMath` (`tests/unit/test_python_audit_gate.py`).
+
+**PROVISIONAL values, to be confirmed by the founder:**
+
+| # | Value | Why |
+| --- | --- | --- |
+| P-122-1 | At most **399 emails in any 24 hours**, all kinds together (`email.daily_total`, 0 to 399; 0 stops all) | The founder's "under 400"; Google stops a personal mailbox at 500 |
+| P-122-2 | Of these at most **300 confirmations** (`email.daily_confirmations`) | New accounts never use up the emails of people who are locked out |
+| P-122-3 | **20 requests an hour** from one network address, **100 a day** from one network (`auth.email_requests_per_ip_per_hour`, `auth.email_requests_per_network_per_day`); **50 a day** more are kept in each network for people who are signed in and for known browsers, who after that count among everyone else there | Many people share one address in Ethiopia's mobile networks; a robot is stopped and stops nobody else, and one network never takes everyone's emails |
+| P-122-4 | **5 requests an hour and 10 a day** for one email address (`auth.email_per_address_per_hour`, `auth.email_per_address_per_day`); from one network, or one browser that has signed in before, 3 and 5. Confirmations: the same numbers for one inbox, and 3 and 5 for one account; the one account that holds the inbox keeps its own 3 and 5 when others have used up the inbox's, so one inbox gets at most 15 a day | Nobody's inbox is flooded, and strangers cannot use up the owner's share |
+| P-122-5 | At most **20 emails in 24 hours** for one account (`auth.email_per_account_per_day`), and 5 more for browsers that have signed in to it before | A last limit, whatever was asked; strangers never use up the last 5 |
+| P-122-6 | A reset link goes only to a **confirmed** address | An address nobody confirmed may be a stranger's, or mistyped |
+| P-122-7 | Confirming needs the link **and** a sign-in to that account | Section 6 |
+| P-122-8 | A reset link works for **30 minutes** (`auth.email_reset_minutes`, 10 to 120) | As Telegram's proof (P-119-11) |
+| P-122-9 | For **7 days** after a reset by email no Telegram account can be connected (`auth.email_reset_telegram_block_days`, 0 to 30) | As after a staff code (P-119-20) |
+| P-122-10 | A confirmation link works for **24 hours** (`auth.email_confirm_hours`, 2 to 72) | Long enough for the next day |
+| P-122-11 | A reset link that cannot be sent is given up after **15 minutes**, a confirmation after **6 hours**. The waits after trouble with the mail server are 1 to 30 minutes, at least 10 after a refused password, 60 after the mailbox's own limit; people are told of waits of more than **5 minutes**; one email that is not taken waits 5, 15, 45 and 120 minutes | Nobody gets a link long after they stopped waiting; a wrong password is not tried again and again, nobody is sent away for a moment's trouble, and no address holds up another |
+| P-122-12 | Records of emails are deleted after **30 days** (failures since the last email that went out only once one goes out again), links after **35** | Section 11 |
+| P-122-13 | An alert is raised at once when the mailbox or its app password is not accepted, when the server offers no signing in with a password, or when the mailbox has reached its provider's limit, and after **3 emails** that did not go out for another reason; the alert ends with the next email that goes out, or when email is switched off | People are then not getting their links |
+
+**What remains, and what is not known:**
+
+- **UNKNOWN: whether the emails reach the inbox.** Nothing was sent to
+  Google or to anyone: the tests, the journey and the rehearsal use a mail
+  server of their own. An email from a personal mailbox with links to an
+  sslip.io address may land in the spam folder; the pages and the test
+  command tell people to look there. Whether Google asks the founder to
+  confirm the first sign-in from the server is UNKNOWN too, and so is how
+  its server answers for a single address it does not like. The domain's own
+  mail (with SPF, DKIM and DMARC) is the lasting answer.
+- **The mailbox keeps a copy of every email.** Google's help says that what a
+  mail program sends through Gmail's SMTP server is copied into the
+  mailbox's own "Sent" folder; it was not tried. Whoever can open the mailbox
+  could then ask for a link for any customer whose address is confirmed,
+  read it there and choose a new password, and the audit log would show it as
+  the customer's own. MarkX cannot prevent that while it sends from a personal
+  mailbox: `docs/DEPLOYMENT.md` says how to keep the mailbox (nobody else in
+  it, 2-Step Verification on, no forwarding, used for nothing else, "Sent"
+  emptied from time to time). Customers' addresses stand in "Sent" until then.
+- Google itself says app passwords "aren't recommended", because one opens
+  the whole mailbox. MarkX's is kept only in the server's settings file.
+- **Making an account still says when an address already has one**
+  (P-119-9, unchanged): the person is signed in at once, which cannot be done
+  for an address that is taken. The founder's "same answer" is kept for
+  every request that sends an email. With this go two older gaps: a person
+  whose address somebody else registered first cannot use it, and may be
+  sent confirmations they did not ask for (at most 5 a day for one account
+  and 15 for one inbox, and MarkX never acts on them); and a mistyped address
+  cannot be corrected on the account page. Raised as **F-38**, with a
+  recommendation.
+- MarkX cannot know whose inbox an address is. If a stranger made an account
+  with another spelling of a person's Gmail address first (`n.ame@` for
+  `name@`), that account counts as the one that holds the inbox, and while
+  strangers use up the inbox's share the person is refused a confirmation.
+- **What can still be worked out.** (1) Someone who asks for links for their
+  own account and for another address in turn may see from the times of their
+  own emails that the worker was busy with the other one. (2) When exactly one
+  place in the total is left, or the mail server has begun to refuse MarkX,
+  the next answer shows whether the request before it led to an email. (3) On
+  a computer whose requests of the hour are used up, an address that has
+  signed in there before is still served. Each can tell an ordinary account
+  with a confirmed address from none; none opens anything, and registering
+  tells more, at once. (4) Whoever is already signed in to a staff member's
+  own account can tell from the missing offer that it is a staff account.
+- An account whose address was never confirmed gets no reset link and is not
+  told so; the page says "if the address is confirmed" and names the other
+  two ways. Every address given before email was switched on is unconfirmed:
+  its owner can confirm it on the account page.
+- Someone on two or more networks can use up what one address may ask for in
+  a day to choose a new password; the owner then needs a browser that has
+  signed in before, Telegram or MarkX support. Requests for many confirmed
+  addresses from several networks can use up the total for 24 hours; the
+  network limits slow that down (and the check that a person is asking, on a
+  server that has it on), and an alert says when most are used.
+- Someone on the owner's own network, with many accounts of their own, can use
+  up first the 50 a day kept there for people MarkX knows, then the 20 an hour
+  of one network address, and within some hours the 100 a day of everyone: the
+  people there are then refused until the next hour or day. A browser stays
+  known for a year after it signed in: several of them together (a former
+  partner's) can use up an account's emails for 24 hours, the 5 kept for known
+  browsers too. The owner's browser is told so, and has Telegram, MarkX
+  support or, for the first, another network.
+- A mail server that is silent about one address costs the worker up to 20
+  seconds for each of at most five tries, and other emails wait that long.
+- MarkX hears nothing after the mail server took an email: an address that
+  does not exist brings a bounce to the mailbox, not to MarkX.
+- If the worker is killed after the server took an email and before MarkX
+  wrote that down, a second email may follow (it waits as any other message
+  of the outbox does); both links work, and using one ends the other. A
+  worker that is told to stop finishes the email in hand and leaves.
+- **The browser's own history may keep the link,** as it does every address
+  that was opened, until the link is used or expires. The page takes it out
+  of the address bar, and out of what "Back" returns to, at once.
+- Changing `MARKX_SECRET_KEY` or the site's address ends every link already
+  sent; the person asks for a new one.
+- Not tried: browsers other than Chromium.
+- A native speaker's review of the new Amharic texts: UNKNOWN, as for every
+  Amharic text.
+
+**Tests.** All talk to a mail server of the tests' own
+(`tests/standins/smtp.py`), which takes mail only encrypted and signed in.
+
+- `tests/api/test_d122_email_sending.py` (48 tests, 112 runs): off until all
+  four settings are there; the settings that stop a server; the mail server
+  reached only encrypted, with its own certificate, on 465 and 587, and
+  nothing but the greeting said to one that is not, even if it would take
+  everything in the clear; every refusal told apart, and whom it is about;
+  one time limit for everything; never an address, a password or the
+  server's words in a log, wherever it refuses; never 400 emails in any 24
+  hours; the waits after trouble; a mail server with one silent address and a
+  working one; the alerts, and what ends them, also after 30 quiet days; every
+  email in both languages with the support contact, loading nothing; the test
+  command; every shipped number of the table above.
+- `tests/api/test_d122_email_links.py` (73 tests, 102 runs): nothing offered,
+  asked for or sent while email is off; confirming once and only from inside
+  the account; a new password once, within 30 minutes, and only while the
+  account has the address; one answer, the same work and the same messages
+  for an address with and without an account, and so again after the worker
+  ran; every other reset link, staff code and session ended; never for staff
+  or blocked accounts; a blocked account holds no inbox; the seven days
+  before Telegram; every limit of an hour
+  and of a day, and that none stops a valid link, a signed-in person, the
+  owner's own browser or the making of an account; given up after 15 minutes
+  and 6 hours; what people are told in long waits and short ones; one address
+  that fails holds up nobody else, and slow emails hold up nothing else of the
+  worker's; an email that may have gone out is never sent a second time; what
+  the settings say (contact, lifetimes) is what the emails say and the links
+  do; links that went out still work after email was switched off; no link,
+  address or password in any log line of the whole way; each of the 12 rules
+  the database itself keeps for the two tables.
+- `tests/db/test_d122_email_contention.py` (13 tests, 41 runs), with several
+  requests open at once: one link used twice, two links at once, one
+  confirmation twice, the last place in the total, a new link while another
+  is used, a link and a staff code, a link and staff stopping a code, a staff
+  code and a change of password, a link and "Sign out on every device", a link
+  and the old password, and, with email off, "Sign out on every device" beside
+  a changed name and a sign-in by SMS, with Telegram and of staff.
+- `tests/deployment/test_d122_email_on_the_server.py` (11 tests, 23 runs): the
+  operator's command, and the guide's own command run exactly as it is
+  written, once at a terminal, where the password is not shown while it is
+  typed, and stopped halfway, which changes nothing.
+- Web: `src/lib/email-link.test.ts` (31 tests). Browser journey, new:
+  `e2e/email-links.mjs`, against the same stand-in, at 360 pixels. The
+  accessibility check runs on 30 screens of it, some in English, some in
+  Amharic, some in both: making an account; the account page (a link on its
+  way, asked for again, asked for too often, confirmed, after a reset); the
+  confirmation page (signed out, signed in, done, another account's link, an
+  account without an address); "Forgot password?" (by email first, asked for,
+  asked for too often); choosing the new password (also with one that is too
+  short, and without a connection); a used link; and both pages without a
+  link. It also sees that another account's link in the same tab never stands
+  under the first one's address. Looked at once by hand in both languages,
+  with the same accessibility check, but by no journey: "MarkX cannot send
+  email right now" and "Too many emails were asked for from here" (the same
+  box with other words), the confirmation page in a staff session and after
+  the session ended, no connection while the new password is saved, the link
+  of an account that was blocked since, and the request form with the check
+  that a person is asking (with a stand-in for Cloudflare's).
+- The production rehearsal has a new last section: the four settings in the
+  launch's file, a wrong app password, the right one, the email itself, a
+  launch run again that keeps them, and no secret in any log.
+
+**On the old code** (`6a8b792`) every one of these fails: the 23 runs of the
+server's tests each by themselves; the two API files, the contention file and
+the web file cannot even be loaded, because what they test does not exist
+there. **And the other way round:** 131 mistakes were put into the finished
+code, one at a time (a limit left out, or a lock, or the check of the mail
+server's certificate; a rule of the database dropped; a password written to a
+log; the wrong one of two numbers on a page). Each made at least one of these
+tests or the journey fail, but for one that changes nothing: the lock on a
+link's own row is a second safety behind the one on the account's row.
+
+**Reviewed twice before the pull request,** each finding checked by another
+reviewer who tried to refute it. First by four independent reviewers
+(security, sending, the website and its words, documents and completeness):
+61 findings, all confirmed but for one point of one of them. Then, once those
+were mended, by two new ones who had not seen the work before: 21 more, all
+confirmed, 2 of them medium and 19 low. Three of these came from the first
+mending itself: one person with many accounts could use up what is kept for
+people MarkX knows, strangers could keep an owner from confirming their own
+address, and "Sign out on every device" could end in an error beside a
+sign-in. Each was mended, in the code, in a test or in these documents; what
+stays as it is stands under "What remains".
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -9306,7 +9755,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -10000,6 +10449,27 @@ deciding, but product pages are shared by every seller."
   code may sign in to an account that has never been signed in to.
 - **Founder's approval required: yes** (shop teams, staff accounts, account
   ownership).
+
+### F-38 Should an account with an email address wait for the confirmation link, once email works? (D-122)
+
+- **Today:** "Create an account" with an email address signs the person in
+  at once, before they have opened any email (D-119). So (1) the page must
+  say when an address already has an account (P-119-9), which tells anyone
+  who asks that this person uses MarkX; (2) someone can make an account with
+  another person's address: the owner of the address then cannot use it for
+  their own, and may be sent confirmations they did not ask for (at most 15 a
+  day for one inbox); (3) a mistyped address stays on the account, with no way
+  to correct it. Nobody gets into anybody's account by any of these.
+- **Options:** (a) once this server sends email, making an account first
+  sends a link, says the same whether or not the address has an account,
+  and the account is made when the link is opened. (b) As today, and only a
+  page to correct an address that is not confirmed yet. (c) As today.
+- **Engineer's recommendation:** (a), but after MarkX has its own domain
+  and mail, not before: while emails come from a personal mailbox some may
+  land in the spam folder and at most 399 go out in 24 hours, and with (a)
+  those people could not make an account. Until then (b).
+- **What it blocks:** nothing now.
+- **Founder's approval required: yes** (how people make an account).
 
 ## Open questions carried over from session 1
 

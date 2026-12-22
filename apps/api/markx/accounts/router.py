@@ -7,7 +7,14 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from markx.accounts import browsers, passwords, recovery_codes, service, telegram_link
+from markx.accounts import (
+    browsers,
+    email_links,
+    passwords,
+    recovery_codes,
+    service,
+    telegram_link,
+)
 from markx.accounts import telegram_sign_in as web_sign_in
 from markx.accounts.deps import (
     CSRF_COOKIE,
@@ -25,8 +32,15 @@ from markx.accounts.schemas import (
     ChangePasswordIn,
     DataRequestIn,
     DataRequestOut,
+    EmailConfirmationIn,
+    EmailConfirmIn,
+    EmailForgotIn,
+    EmailOfferOut,
     EmailRecoverIn,
     EmailRegisterIn,
+    EmailResetCheckIn,
+    EmailResetCheckOut,
+    EmailResetIn,
     EmailSignInIn,
     MeOut,
     NotificationOut,
@@ -146,6 +160,7 @@ def _me(
         phone=user.phone,
         email=user.email,
         email_confirmed=user.email_confirmed_at is not None,
+        email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
         sign_in_method=method,
         password_change_needs_current=passwords.needs_current_password(method, signed_in_at),
@@ -356,7 +371,7 @@ def _collect_telegram_sign_in(
 
     def open_session(user: User) -> str:
         if previous:
-            service.end_session_by_token(db, previous)
+            service.end_previous_session(db, user, previous)
         token = service.start_session(
             db,
             user,
@@ -445,7 +460,7 @@ def sign_out(principal: CurrentPrincipal, response: Response, db: Db) -> Ok:
 
 @router.post("/auth/sign-out-everywhere", response_model=Ok, tags=["auth"])
 def sign_out_everywhere(principal: CurrentPrincipal, response: Response, db: Db) -> Ok:
-    service.end_all_sessions(db, principal.user.id)
+    passwords.sign_out_everywhere(db, principal.user.id)
     _clear_session_cookies(response)
     return Ok()
 
@@ -462,9 +477,10 @@ def register_with_email(
     db: Db,
 ) -> SessionOut:
     """Make an account with a name, an email address and a password, signed
-    in at once (D-119). The address is not confirmed: MarkX cannot send email
-    yet. Refused while signed in: an account gets an email address on its
-    account page instead, so one person never has two accounts by accident."""
+    in at once (D-119). The address is not yet confirmed; where this server
+    sends email, a link that confirms it goes out (D-122). Refused while
+    signed in: an account gets an email address on its account page instead,
+    so one person never has two accounts by accident."""
     browser = _browser_token_or_new(request)
     user, token = passwords.register(
         db,
@@ -478,6 +494,7 @@ def register_with_email(
         signed_in=principal is not None,
         browser_token=browser,
     )
+    email_links.send_first_confirmation(db, user, language=body.language, ip=client_ip(request))
     _set_session_cookies(response, token, SessionKind.CUSTOMER)
     _set_browser_cookie(response, db, browser)
     return SessionOut(
@@ -536,6 +553,68 @@ def recover_with_code(
     )
 
 
+@router.get("/auth/email", response_model=EmailOfferOut, tags=["auth"])
+def email_offer(db: Db) -> EmailOfferOut:
+    """Whether this server sends email (D-122): the website offers links by
+    email only then."""
+    offer = email_links.offered(db)
+    return EmailOfferOut(
+        on=offer.on, reset_minutes=offer.reset_minutes, confirm_hours=offer.confirm_hours
+    )
+
+
+@router.post("/auth/email/forgot", response_model=Ok, status_code=202, tags=["auth"])
+def forgot_password(body: EmailForgotIn, request: Request, db: Db) -> Ok:
+    """Forgot password, by email (D-122): MarkX emails a link that chooses a
+    new password, if an account has this address and the address is
+    confirmed. The answer is the same whether or not one has. Limited per
+    address, per network and in all; 403 `email_sending_off` while this
+    server sends no email."""
+    email_links.ask_reset(
+        db,
+        raw_email=body.email,
+        language=body.language,
+        ip=client_ip(request),
+        bot_token=body.bot_token,
+        browser_token=_browser_token(request),
+    )
+    return Ok()
+
+
+@router.post("/auth/email/reset/check", response_model=EmailResetCheckOut, tags=["auth"])
+def check_reset_link(body: EmailResetCheckIn, request: Request, db: Db) -> EmailResetCheckOut:
+    """Which account a link MarkX emailed chooses a new password for (D-122),
+    as `a…@example.com`: the page shows it before the person types one. Uses
+    nothing up. A link that does not work gets the same answer as when it is
+    used."""
+    return EmailResetCheckOut(
+        email=email_links.check_reset(db, token=body.token, ip=client_ip(request))
+    )
+
+
+@router.post("/auth/email/reset", response_model=SessionOut, tags=["auth"])
+def reset_password_with_link(
+    body: EmailResetIn, request: Request, response: Response, db: Db
+) -> SessionOut:
+    """Choose a new password with the link MarkX emailed (D-122). It works
+    once, for a limited time. Every session of the account ends; this browser
+    is signed in. A link that does not work gets one answer, whatever the
+    reason; one that does always works, whatever the limits."""
+    browser = _browser_token_or_new(request)
+    user, token = email_links.reset(
+        db,
+        token=body.token,
+        new_password=body.new_password,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        previous_session_token=_previous_token(request),
+        browser_token=browser,
+    )
+    _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
+    return SessionOut(me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.EMAIL_LINK))
+
+
 @router.get("/me", response_model=MeOut, tags=["me"])
 def read_me(principal: CurrentPrincipal, db: Db) -> MeOut:
     return _me(
@@ -557,11 +636,42 @@ def update_me(body: ProfileIn, principal: CurrentPrincipal, db: Db) -> MeOut:
 def add_email(body: AddEmailIn, request: Request, principal: CurrentPrincipal, db: Db) -> MeOut:
     """Add an email address and a password to the signed-in account (D-119),
     for someone who signs in with Telegram. An address another account has
-    is refused: one person, one account."""
+    is refused: one person, one account. Where this server sends email, a
+    link that confirms the address goes out (D-122)."""
     passwords.add_email(
         db, principal.user, principal.session, raw_email=body.email, password=body.password,
         actor=principal.actor(request),
     )  # fmt: skip
+    email_links.send_first_confirmation(
+        db, principal.user, language=body.language or principal.user.language,
+        ip=client_ip(request), signed_in=True,
+    )  # fmt: skip
+    return _me(
+        db, principal.user, principal.session.kind, principal.token, principal.staff,
+        principal.session.sign_in_method, principal.session.created_at,
+    )  # fmt: skip
+
+
+@router.post("/me/email/confirmation", response_model=Ok, status_code=202, tags=["me"])
+def ask_for_confirmation(
+    body: EmailConfirmationIn, request: Request, principal: CurrentPrincipal, db: Db
+) -> Ok:
+    """Email me a link that confirms my address (D-122)."""
+    email_links.ask_confirmation(
+        db, principal.user, principal.session, language=body.language, ip=client_ip(request)
+    )
+    return Ok()
+
+
+@router.post("/me/email/confirm", response_model=MeOut, tags=["me"])
+def confirm_email(
+    body: EmailConfirmIn, request: Request, principal: CurrentPrincipal, db: Db
+) -> MeOut:
+    """Confirm the address with the link MarkX emailed to it (D-122), signed in
+    to the account that has the address. It works once, for a limited time."""
+    email_links.confirm(
+        db, principal.user, principal.session, token=body.token, actor=principal.actor(request)
+    )
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
         principal.session.sign_in_method, principal.session.created_at,

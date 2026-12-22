@@ -15,6 +15,8 @@ export const SIGN_IN_ACTION = "sign_in"; // must match markx/core/botcheck.py
 export const GUEST_CHECKOUT_ACTION = "guest_checkout"; // must match markx/core/botcheck.py
 // A new account made with an email address and a password (D-119).
 export const REGISTER_ACTION = "register"; // must match markx/core/botcheck.py
+// "Forgot password?" by email (D-122).
+export const FORGOT_PASSWORD_ACTION = "forgot_password"; // must match markx/core/botcheck.py
 
 type RenderOptions = {
   sitekey: string;

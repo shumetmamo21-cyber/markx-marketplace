@@ -343,7 +343,8 @@ jobs:
   # D-084: the secret scan and the dependency audits the blueprint's pipeline
   # asks for on every change. D-097: it runs on documents-only changes too,
   # since a document can leak a secret as easily as code. Findings are reviewed, never silently ignored:
-  # see .gitleaks.toml and .github/security/npm-audit-allowlist.json.
+  # see .gitleaks.toml, .github/security/npm-audit-allowlist.json and
+  # .github/security/pip-audit-allowlist.json.
   security:
     name: Security (secret scan, dependency audits)
     runs-on: ubuntu-24.04
@@ -374,7 +375,7 @@ jobs:
         working-directory: apps/api
         run: |
           uv sync --locked
-          uv run pip-audit --progress-spinner off
+          uv run python -m scripts.python_audit_gate
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
