@@ -10375,7 +10375,33 @@ only page. The API leaves them out, not only the page.
 
 ### 9. Page weight
 
-TODO_WEIGHT4
+The limit is untouched (D-084): 210 KB before the pictures, of which at most
+170 KB of scripts. The five pages that the journeys weigh and every page of
+this part were weighed the same way on the finished code, in both languages, on
+this session's computer. **None is over.** The heaviest, in KB as they travel:
+
+| Page | Before the pictures | Of it scripts |
+| --- | --- | --- |
+| Checkout as a guest, Amharic | 207.6 | 168.1 |
+| A shop's order with a problem, Amharic | 206.5 | 162.2 |
+| Checkout, Amharic | 206.1 | 167.9 |
+| An order, Amharic | 204.4 | 164.7 |
+| Checkout as a guest, English | 203.8 | 168.1 |
+| A shop's offers, Amharic | 203.3 | 158.4 |
+| The settings of a shop's page, Amharic | 202.4 | 164.3 |
+| The seller centre, Amharic | 200.5 | 160.0 |
+| Notifications, Amharic | 198.5 | 165.9 |
+| The account, Amharic | 191.6 | 165.9 |
+| The cart, Amharic | 190.0 | 162.3 |
+
+Checkout as a guest in Amharic comes nearest to both limits: 2.4 KB of the page
+and 1.9 KB of its scripts are left. What is added there next has to take
+something away first. The account asks the API only for the part that is shown;
+the pictures of an order wait until they are near the screen; no library was
+added. One thing was taken away from every page of the site: Next.js puts the
+page for a failure of the whole site (`global-error.tsx`) into the script of
+all of them, and that page brought the code for links a second time, about
+3 KB. It has a plain link now, and a test sees to it.
 
 ### 10. PROVISIONAL values, eight (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
 
@@ -10392,7 +10418,31 @@ TODO_WEIGHT4
 
 ### 11. Checked
 
-TODO_TESTS4
+- **New:** `tests/api/test_d124_account_and_seller_centre.py`, 23 tests in 26 runs;
+  250 tests in 25 new files of the website and two more in
+  `notifications.test.ts`; and two browser journeys, which run in `journeys.yml`
+  with the others: `account-and-seller-centre.mjs`, fourteen steps from an empty
+  account to a buyer's problem that the shop answers, and
+  `lost-and-changed.mjs`, nine steps in which answers are lost, a second tab is
+  open, and a shop or MarkX changes something while somebody buys or sells.
+  **No older test, journey or check was changed or removed.**
+- **On the code of before** (part 3's last commit) every one of these tests
+  fails, and both journeys stop at their first step.
+- **Mistakes planted on purpose** in the finished code, one at a time: 58 in
+  the API and 259 in the website. All were noticed but five,
+  and those five change nothing: another part of the code does the same.
+- **Everything together:** 3,036 runs of the API's tests (2,993, then the 43 of
+  D-125 once `main` had them) and 702 of the website's passed, none failed;
+  every browser journey passed, with the accessibility check on 158 pages in
+  both languages. One older journey, `network-recovery.mjs`, had found a fault
+  first: a page without a title (section 7).
+- **An independent review** of the finished code, the last of several, named 27
+  points. What was wrong for buyers, shops, money, stock, privacy, signing in or
+  accessibility is mended, each with a test; the smaller wishes are in
+  section 12.
+- **By eye:** every page of the 156 screenshots, letters at 200 per cent, 320
+  pixels, the keyboard alone, the contrast themes of Windows, and no script at
+  all. Only in Chromium: Safari, Firefox and a real phone are UNKNOWN.
 
 ### 12. What remains, and what is not known
 

@@ -135,16 +135,16 @@ page, phone and desktop, English and Amharic: `docs/design/screenshots/`.
 | Cart, checkout and order pages in the same design system, with clear steps and totals | The total and the way on at the bottom of a phone, in the cart and at checkout; checkout's four steps with the order so far beside them; a new price or something sold out said at once, with the way to the cart; the order is placed as it was reviewed; one whose answer was lost is found again, and the page says when something was changed since; an order's steps with their times, its totals, and where it goes | `account-and-seller-centre.mjs` steps 3 to 5, 8, 10 and 13; `lost-and-changed.mjs` steps 3 to 5, 7 and 8; `checkout-steps.test.ts`, `checkout-parts.test.ts`, `buying-words.test.ts`, `moments.test.ts`, `order-progress.test.ts`, `order-total.test.ts`, `order-address.test.ts`, `order-reason.test.ts`, `phone.test.ts`; `test_a_line_of_the_cart_says_which_version_it_is`, `test_the_review_names_the_goods_its_total_is_for`; `design-system.test.ts` |
 | As professional as the big marketplaces, for everyone | One action at a time: a second tap never does the next thing. Cancelling an order, ending a listing, taking its photo away and leaving a team are asked about first. No page says "nothing here" when it could not be read, or "not found" of what is only out of reach. 320 pixels, letters twice as large on a phone of 360 (nothing is wider than the screen), a tablet, a wide screen, a phone held sideways, no script, the light mode | `account-and-seller-pages.test.ts`, `said-and-asked.test.ts`, `allowed.test.ts`, `session.test.ts`, `class-lists.test.ts`; `account-and-seller-centre.mjs` steps 6, 8, 9 and 11; `lost-and-changed.mjs` steps 5 to 8 |
 | A link to follow an order (D-048) | It says less than before: why a part ended is told only to the person who ordered | `test_a_link_to_follow_an_order_tells_nobody_why_a_part_of_it_ended` |
-| Within the page-weight limit; pictures only when needed | TODO_WEIGHT4_SHORT | the browser journeys, "page weight"; `account-and-seller-centre.mjs` steps 12 and 14; `global-error.test.ts` |
-| Every message in English and Amharic | TODO_WORDS4 new texts, each in both languages | `messages.test.ts`; axe on every page in both languages |
-| New tests fail on the old code | TODO_OLDCODE4 | D-124, "Checked" |
+| Within the page-weight limit; pictures only when needed | No page is over it. The heaviest is checkout as a guest in Amharic: 207.6 of 210 KB before the pictures | the browser journeys, "page weight"; `account-and-seller-centre.mjs` steps 12 and 14; `global-error.test.ts` |
+| Every message in English and Amharic | 149 new texts, each in both languages | `messages.test.ts`; axe on every page in both languages |
+| New tests fail on the old code | On part 3's code every new test fails, and both new journeys stop at their first step | D-124, "Checked" |
 
 **Needs the founder:** the eight values, P-124-1 to P-124-8. Decided by the
 founder on 22 December 2026 (F-39): GitHub's check of the API, which was stopped
 on `main` after its 30 minutes, keeps every test and is divided into parts.
 That is done (D-125); no limit was raised.
 
-**Tests executed (this session).** TODO_TESTS4_STATUS
+**Tests executed (this session).** The whole API suite on PostgreSQL 17 (3,036 runs passed) and the website's (702 passed); every browser journey, with the accessibility check on 158 pages in both languages; 58 mistakes planted in the API and 259 in the website; every page weighed. Details: D-124, "Checked". The pull request's own runs are in the session's report.
 
 ## Professional redesign, part one: browsing (22 December 2026, D-123)
 

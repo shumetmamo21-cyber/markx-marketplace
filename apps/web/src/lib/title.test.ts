@@ -100,12 +100,10 @@ describe("a page's name when MarkX does not answer", () => {
       else expect(said.title, place).toMatch(/^[^{}]{2,}$/);
     }
     expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
-  }, 30_000);
-
-  it("is not taken for that of something that is not there: that has a page of its own", async () => {
-    answers = {};
+    // What is not there is something else: Next.js has a page for that.
+    [away, answers] = [false, {}];
     for (const place of ["(shop)/p/[slug]", "(shop)/c/[slug]"]) await expect(says(place), place).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
-  });
+  }, 30_000);
 });
 
 describe("what a page tells others", () => {
