@@ -378,6 +378,16 @@ def timings_of(records: list[dict[str, Any]], measured: str) -> dict[str, Any]:
     }
 
 
+def timings_as_text(timings: dict[str, Any]) -> str:
+    """The file's text: one line for each test file, so a change is easy to read."""
+    text = json.dumps({**timings, "files": {}}, indent=2, ensure_ascii=False)
+    lines = [
+        f"    {json.dumps(file)}: {json.dumps(entry)}" for file, entry in timings["files"].items()
+    ]
+    files = "{\n" + ",\n".join(lines) + "\n  }"
+    return text.replace('"files": {}', '"files": ' + files) + "\n"
+
+
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The API tests in parts (D-125).")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -398,8 +408,7 @@ def main(arguments: list[str] | None = None) -> int:
         if not records:
             sys.stderr.write(f"no records in {options.records}\n")
             return 1
-        text = json.dumps(timings_of(records, options.measured), indent=1, ensure_ascii=False)
-        options.out.write_text(text + "\n", encoding="utf-8")
+        options.out.write_text(timings_as_text(timings_of(records, options.measured)), "utf-8")
         sys.stdout.write(f"wrote {options.out}\n")
         return 0
 
