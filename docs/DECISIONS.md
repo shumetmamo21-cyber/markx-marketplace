@@ -10351,6 +10351,13 @@ only page. The API leaves them out, not only the page.
 - **A keyboard keeps its place.** When a tap has emptied the page or changed what
   the cart is, the place of the keyboard goes to the words that say so, and they
   are read out; the form for a problem begins at its first answer.
+- **The filters panel of D-123 closed again at once** when the keyboard opened
+  it just after the screen had become narrower: the browser says a moment later
+  that the width has changed, and the panel took that for a screen with room to
+  show it beside the page. It closes now only when there is that room. The
+  journey of D-123 failed once on GitHub for this reason ("the keyboard does not
+  open the panel"; D-125 names it as not known). Here it happened once in 70
+  tries on a busy computer before the change, and never in 400 after it.
 
 ### 8. What it changes in the blueprint
 
