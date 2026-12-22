@@ -9,3 +9,10 @@ computer, not from MarkX's own shops.
 The names say what a picture shows:
 `<page>-<phone or desktop>-<en or am>.png`, for example
 `home-phone-am.png`, the home page on a phone in Amharic.
+
+**To look at them, open one of these; each works on a phone:**
+
+- [Browsing](browsing.md): 12 pages
+- [The account](account.md): 10 pages
+- [Orders, cart and checkout](orders-and-buying.md): 11 pages
+- [The seller centre](seller-centre.md): 18 pages
