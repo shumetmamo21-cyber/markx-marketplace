@@ -10111,7 +10111,7 @@ more tests.
    itself on 31 December 2026. The audit no longer reports that weakness
    (GHSA-fc5q-39xc-vjpf): since CI run 232 the check itself said "allowed
    but no longer found; remove it". Without the entry the audit passes, here
-   and on GitHub (CI runs 234 to 237): nothing in what visitors get, one
+   and on GitHub (CI runs 234 to 239): nothing in what visitors get, one
    notice of low seriousness (minimatch) in the development tools.
    picomatch itself is the version it was, 4.0.7. **Why the notice is gone
    is UNKNOWN:** the list of weaknesses changed, not MarkX.
@@ -10167,9 +10167,15 @@ because GitHub's machines differ: part 2 had a fast one.
   part, and no part said so. All four parts passed. The guard failed: it
   said that one test of the full list ran in no part, and named it. "CI
   result" failed.
-- **A part that GitHub stops at its limit** was tried last, with a test
-  that never ends: started after this was written, so its result is in the
-  session's report.
+- **A part that GitHub stops at its limit makes the guard and "CI result"
+  fail** (CI run 238): one new test file, listed nowhere, with a test that
+  never ends. It joined part 3 by itself. GitHub stopped part 3 at 30
+  minutes, as it had stopped the one job in CI run 233. The other three
+  parts passed, in 5.7 to 7.7 minutes. The guard failed: it said that part
+  3 did not run to its end and left no record, and that 802 tests of the
+  full list ran in no part, and named the first of them. "CI result"
+  failed. Unlike in run 233, the results of the other 2,208 tests were
+  there to read (2,206 passed, 2 skipped).
 - The first trial run (CI run 234) measured the timings. One new test
   failed in it as expected, because the timings did not exist yet, and
   "CI result" failed with it.
@@ -10193,9 +10199,13 @@ because GitHub's machines differ: part 2 had a fast one.
   the parts have the API job's services, settings, preparation, command and
   limit; and they run the last job's own script with every result a part
   can have. **No existing test was changed, removed or skipped.**
-- **On GitHub:** CI runs 234 to 237, above. Every other job passed in each
+- **On GitHub:** CI runs 234 to 238, above. Every other job passed in each
   of them: the API job with both recovery drills, the web app, security,
-  containers and the production rehearsal.
+  containers and the production rehearsal. CI run 239, pull request #33
+  with this record in it (`6049de2`), passed whole in 12 minutes 1 second:
+  the parts' tests took 5.7, 7.1, 7.3 and 7.5 minutes, and the guard
+  counted 3,009 tests, 3,006 passed and 3 skipped. The browser journeys
+  passed on the pull request both times (runs 111 and 115).
 - **Here,** on PostgreSQL 17.12 and MinIO from CI's own images, four parts
   at the same time, each with its own database and MinIO: 3,009 tests,
   dealt out two different ways: every test ran exactly once both times.
@@ -10232,6 +10242,16 @@ because GitHub's machines differ: part 2 had a fast one.
   for the founder's approval. When one of the three fails, "Re-run failed
   jobs" on GitHub now runs only its part again, about 7 minutes, then the
   guard and "CI result".
+- **One browser journey failed once on the trial pull request, and was not
+  touched** (Browser journeys run 113): "Browsing" stopped with "the
+  keyboard does not open the panel", at the filters panel on a tablet
+  (`apps/web/e2e/browsing.mjs`). The commit under it changed only the
+  helper of this change, which no journey reads, and the same journey
+  passed on the same website in the six other runs of that day (runs 109
+  to 112, 114 and 115). Why it failed that once is UNKNOWN: it was not
+  looked into, because the website and its journeys were another session's
+  to change. This change does not touch the journeys: they are one job as
+  before, about 12 minutes.
 - **How fast GitHub's machines will be is UNKNOWN.** On 22 December they
   differed by a quarter within one hour.
 - GitHub prints a notice that `actions/checkout@v4`,

@@ -99,7 +99,9 @@ account or paid resource.** Details: `docs/DECISIONS.md`, D-125.
 6. **When a test fails by bad luck,** "Re-run failed jobs" now runs only
    that part again, about 7 minutes, not everything. Three older tests can
    fail that way; they wait for your approval to be made sure (D-125,
-   "What remains", and the status document).
+   "What remains", and the status document). One browser journey also
+   failed once in seven runs that day, for a reason not known; it is named
+   in the same place and was not touched.
 7. **The warning about picomatch is gone** and its exception is removed.
    The exception for Pillow stays until 15 January 2027, as before.
 8. **Four small values are mine for now** (P-125-1 to P-125-4): four parts,

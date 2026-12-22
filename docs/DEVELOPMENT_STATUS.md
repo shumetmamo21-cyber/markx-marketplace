@@ -69,10 +69,10 @@ failed.
 | --- | --- | --- |
 | Four parts at the same time, each with its own PostgreSQL and MinIO, each under half of the limit; the limit stays 30 minutes | The job "API tests (part 1 of 4)" to "(part 4 of 4)": the API job's own services and settings by name, the same preparation, the same command | CI run 235: the parts' tests took 7.8, 5.0, 8.1 and 7.7 minutes; the longest part's whole job 8 minutes 55 seconds. `test_each_part_has_the_services_settings_and_limit_the_one_job_had`, `test_each_part_runs_the_command_the_one_job_ran_and_leaves_nothing_out` |
 | Every test runs exactly once; a new test file joins a part by itself, without a list | `.github/scripts/api_test_parts.py` deals the test files out by one rule; `api-test-timings.json` only makes the parts even | `test_a_new_test_file_joins_a_part_by_itself`, `test_a_new_test_file_runs_without_anybody_listing_it`, `test_pytest_runs_every_test_exactly_once_across_the_parts`; on the trial pull request a new file joined part 3 unasked (CI run 236) |
-| A guard that compares the full list with what the parts really ran, and fails on a test missing, a test run twice, a part that did not run | The job "API tests (every test ran exactly once)": pytest's own list, without the helper, against what each part wrote down | `test_a_test_left_out_fails_the_guard`, `test_a_test_that_ran_twice_fails_the_guard`, `test_a_part_that_did_not_run_fails_the_guard`, `test_a_part_that_saw_other_tests_fails_the_guard`; on the trial pull request a test left out of every part made the guard fail though all four parts passed (CI run 237) |
-| The other steps of the API job still run once, as now | Only the tests step left the job; lint, formatting, types, migrations, the API description and both recovery drills are as they were | The job passed in CI runs 234 to 237, in 1 minute 43 seconds in run 235 |
+| A guard that compares the full list with what the parts really ran, and fails on a test missing, a test run twice, a part that did not run | The job "API tests (every test ran exactly once)": pytest's own list, without the helper, against what each part wrote down | `test_a_test_left_out_fails_the_guard`, `test_a_test_that_ran_twice_fails_the_guard`, `test_a_part_that_did_not_run_fails_the_guard`, `test_a_part_that_saw_other_tests_fails_the_guard`; on the trial pull request a test left out of every part made the guard fail though all four parts passed (CI run 237), and a part that GitHub stopped at 30 minutes made the guard and "CI result" fail (CI run 238) |
+| The other steps of the API job still run once, as now | Only the tests step left the job; lint, formatting, types, migrations, the API description and both recovery drills are as they were | The job passed in CI runs 234 to 239, in 1 minute 43 seconds in run 235 |
 | "CI result" stays the one final result | It waits for the parts and the guard; a part failed, stopped or skipped on a code change fails it; documents only still pass | `test_ci_result_fails_when_a_part_failed_was_stopped_or_was_skipped`, `test_ci_result_passes_when_every_job_passed_and_for_documents_only`; CI run 236: one failing test, "CI result" failed |
-| Remove the picomatch exception if the audit passes without it | Removed | The npm audit passes without it, here and in CI runs 234 to 237 |
+| Remove the picomatch exception if the audit passes without it | Removed | The npm audit passes without it, here and in CI runs 234 to 239 |
 
 **Before and after.** One run of all checks took 25 minutes 57 seconds (CI
 run 232) and now takes 11 minutes 46 seconds (CI run 235); the production
@@ -80,8 +80,10 @@ rehearsal is now the longest job. Tests: 2,966 before (2,963 passed, 3
 skipped); 3,009 now, which are those 2,966 with the same result and 43 new
 ones (3,006 passed, 3 skipped).
 
-**Tests executed (this session).** On GitHub: CI runs 234 to 237
-(above and in D-125). Here, on PostgreSQL 17.12 and MinIO from CI's own
+**Tests executed (this session).** On GitHub: CI runs 234 to 239
+(above and in D-125); run 239, the pull request with these documents in
+it, passed whole in 12 minutes 1 second, and the browser journeys passed on
+the pull request both times. Here, on PostgreSQL 17.12 and MinIO from CI's own
 images: the 3,009 tests in four parts at the same time, each with its own
 database and MinIO, dealt out two different ways; every test ran exactly
 once and passed, but for the test of the next paragraph in one of the two
@@ -100,6 +102,12 @@ tried here), so the test fails about once in 3,500 runs although no phone
 number is there. Run again it passes. Making the test sure would change an
 existing test, so it waits for the founder's approval; until then a failed
 run of it on GitHub is run again, which now runs only its part.
+
+**One browser journey failed once on the trial pull request, and was not
+touched** (Browser journeys run 113, "Browsing": "the keyboard does not
+open the panel"). Nothing it reads had changed, and it passed in the six
+other runs of the day. Why is UNKNOWN; D-125, "What remains", has what was
+seen.
 
 **Needs the founder:** nothing must be decided. The four values P-125-1 to
 P-125-4 may be confirmed or changed, and three older tests wait for
