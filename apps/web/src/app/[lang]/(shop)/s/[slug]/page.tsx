@@ -17,13 +17,14 @@ import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
+import { ifAnswered } from "@/lib/title";
 import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } });
-  return data ? { title: data.name } : {};
+  const store = await ifAnswered(() => api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }));
+  return store?.data ? { title: store.data.name } : {};
 }
 
 // Judge a seller (blueprint I.5): the level and exactly what was checked,

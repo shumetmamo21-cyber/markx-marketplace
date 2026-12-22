@@ -11,8 +11,13 @@ import en from "../../messages/en.json";
 
 vi.mock("server-only", () => ({}));
 let answers: Record<string, unknown> = {};
+/** MarkX does not answer: every call fails, as `fetch` does. */
+let away = false;
 vi.mock("@/lib/api/server", () => ({
-  serverApi: async () => ({ GET: async (path: string) => (path in answers ? { data: answers[path], response: { status: 200 } } : { error: { error: { code: "unknown" } }, response: { status: 404 } }) }),
+  serverApi: async () => ({ GET: async (path: string) => {
+    if (away) throw new TypeError("fetch failed");
+    return path in answers ? { data: answers[path], response: { status: 200 } } : { error: { error: { code: "unknown" } }, response: { status: 404 } };
+  } }),
 }));
 
 const APP = new URL("../app/%5Blang%5D/", import.meta.url);
@@ -36,6 +41,7 @@ async function says(place: string, lang: "en" | "am" = "en", query: Record<strin
 }
 
 beforeEach(() => {
+  away = false;
   answers = {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", description: "" },
     "/api/v1/catalog/categories/{slug}": { name: "Phones" },
@@ -81,6 +87,24 @@ describe("a page's name", () => {
     answers = {};
     for (const place of ["(shop)/orders/[id]", "(shop)/track/[id]", "(shop)/s/[slug]", "seller/[sellerId]/orders/[orderId]"]) expect(await says(place), place).not.toHaveProperty("title");
     expect(await says("(shop)/track/[id]", "en", {})).not.toHaveProperty("title");
+  });
+});
+
+describe("a page's name when MarkX does not answer", () => {
+  it("is the site's own where it had to be read, and the page's own everywhere else: the page that says so in its place has a name", async () => {
+    away = true;
+    const read = [];
+    for (const [place] of PAGES) {
+      const said = await says(place);
+      if (!("title" in said)) read.push(place);
+      else expect(said.title, place).toMatch(/^[^{}]{2,}$/);
+    }
+    expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
+  }, 30_000);
+
+  it("is not taken for that of something that is not there: that has a page of its own", async () => {
+    answers = {};
+    for (const place of ["(shop)/p/[slug]", "(shop)/c/[slug]"]) await expect(says(place), place).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
   });
 });
 

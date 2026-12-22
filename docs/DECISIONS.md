@@ -10341,7 +10341,11 @@ only page. The API leaves them out, not only the page.
   has the same thing) keep their order, the later one first. Before, they stood
   in whatever order the database found them.
 - The browser's tab names each of these pages, and an order by its code; all
-  of them had the same title before.
+  of them had the same title before. **When MarkX does not answer, the page that
+  says so has a title too:** what a title had to read failed together with the
+  page, and then there was none. The pages of a product, a category and a shop
+  had this fault before; an order's page would have had it from now on
+  (`network-recovery.mjs` found it). Now the site's own title stands.
 - **With letters twice as large** no page is wider than a phone's screen of 360
   pixels, and the words beside a photo or a choice move below it where they
   would have room for a few letters only. The bars at the bottom, the one with

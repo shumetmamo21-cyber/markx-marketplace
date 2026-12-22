@@ -1,9 +1,23 @@
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 
 import { isLocale, type Locale, type Messages } from "./i18n";
 import { getMessages } from "./messages";
 
 type Name = (t: Messages, lang: Locale) => string | undefined | Promise<string | undefined>;
+
+/** What a page reads for its title, or nothing when MarkX does not answer.
+ * Without this the title fails together with the page, and the page that says
+ * so in its place has none at all: whoever hears it read is not told where
+ * they are. "Not found" goes on to Next.js, which has a page for it. */
+export async function ifAnswered<What>(read: () => What | Promise<What>): Promise<What | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    unstable_rethrow(error);
+    return undefined;
+  }
+}
 
 /** What a page about a person's own things says of itself (D-124): its name,
  * in the page's language, for the browser's tab, its history and whoever
@@ -12,7 +26,7 @@ type Name = (t: Messages, lang: Locale) => string | undefined | Promise<string |
 export async function titled(params: Promise<{ lang: string }>, name: Name): Promise<Metadata> {
   const { lang } = await params;
   const robots = { index: false };
-  const title = isLocale(lang) ? await name(await getMessages(lang), lang) : undefined;
+  const title = isLocale(lang) ? await ifAnswered(async () => name(await getMessages(lang), lang)) : undefined;
   return title ? { robots, title } : { robots };
 }
 

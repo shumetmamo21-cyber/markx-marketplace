@@ -22,6 +22,7 @@ import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
+import { ifAnswered } from "@/lib/title";
 import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
 import { versionShown } from "@/lib/versions";
 import { zonesWithAreas } from "@/lib/zones";
@@ -36,8 +37,8 @@ async function load(lang: Locale, slug: string) {
 export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
   if (!isLocale(lang)) return {};
-  const product = await load(lang, slug);
-  return { title: product.name, description: product.description || undefined };
+  const product = await ifAnswered(() => load(lang, slug));
+  return product ? { title: product.name, description: product.description || undefined } : {};
 }
 
 type OfferProps = { offer: RankedOffer; lang: Locale; t: Messages };

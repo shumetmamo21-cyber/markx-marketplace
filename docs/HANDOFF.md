@@ -210,7 +210,10 @@ which some fifteen older journeys measure: on an emulated phone that is always
 new design do. The seventh: Next.js makes the title anew each time a page is
 read again, as after every action, and for a third of a second there may be
 none; an accessibility check that looks just then fails by chance
-("document-title"). `accessible()` in `e2e/phone.mjs` waits for it.
+("document-title"). `accessible()` in `e2e/phone.mjs` waits for it. Before you
+call it chance, look whether the title is missing for good: one that is read
+from the API must go through `ifAnswered()` (`lib/title.ts`), or the page has
+none when MarkX does not answer.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 
