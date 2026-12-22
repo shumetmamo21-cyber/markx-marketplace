@@ -1,6 +1,8 @@
 // What the two journeys of D-124 share: somebody with a 360-pixel phone and a
 // touch screen, against a running API (8000) and web app (3000) filled by
 // scripts/seed_demo.py (DEMO data), and what they can see, hear and do.
+import { checkAccessibility } from './a11y.mjs';
+
 export const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
 export const PHONE = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
 export const SHOPS = { 'merkato-mobile': '0911000901', 'bole-phone-house': '0911000902', 'piassa-electronics': '0911000903' };
@@ -56,6 +58,14 @@ export function nothingElseWentWrong(asked) {
     if (at >= 0) errors.splice(at, 1);
   }
   expect(errors.length === 0, `errors in the browser:\n  ${errors.join('\n  ')}`);
+}
+
+/** The accessibility check, once the page has its title. Next.js makes that
+ * anew each time a page is read again, and for a third of a second there may
+ * be none. */
+export async function accessible(page, label) {
+  await until(page, () => document.title !== '', null, `${label}: the page has no title`);
+  await checkAccessibility(page, label);
 }
 
 // By the width the page has to stand in: `window.innerWidth` grows with a page

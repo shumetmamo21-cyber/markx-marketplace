@@ -25,7 +25,8 @@
 // 5. A shop brings its goods again since the page was opened: what stood
 //    chosen is what is reviewed and ordered. One open order is all somebody
 //    new may have; the refusal goes once another payment is chosen, and the
-//    review stays. A cart that was emptied in another tab is read out.
+//    review stays. It does not stay where that is chosen while the order is on
+//    its way and then lost. A cart that was emptied in another tab is read out.
 // 6. The shop has that order open twice: "Accept the order" stands on the
 //    first screen of a low phone, in both languages; accepted in one tab, the
 //    other says that it had moved on, and goes on from there.
@@ -46,8 +47,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { checkAccessibility } from './a11y.mjs';
-import { BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -135,7 +135,7 @@ try {
   connection.back();
   await listingsBack();
   await main(shop).getByText('Your listing had already arrived when the connection dropped. This is how it was sent then.').waitFor();
-  await checkAccessibility(shop, 'a listing that had arrived before (en)');
+  await accessible(shop, 'a listing that had arrived before (en)');
   await shot(shop, 'listing-found');
   const belts = (await done(shopCalls('GET', `${own}/listings?lang=en`), 'the listings')).filter(({ title }) => title === TITLE);
   expect(sent === 2 && belts.length === 1, `the listing was sent ${sent} times and is there ${belts.length} times`);
@@ -160,7 +160,7 @@ try {
     await waits.waitFor();
     expect((await saved.count()) === 0 && (await typed.inputValue()) === '900' && (await price()) === 85_000, `after "${name}": the typed price is ${await typed.inputValue()}, MarkX has ${await price()}`);
   }
-  await checkAccessibility(shop, 'an offer with a price that is not saved (en)');
+  await accessible(shop, 'an offer with a price that is not saved (en)');
   await shot(shop, 'price-waits');
   await button(row, 'Save').tap();
   await saved.waitFor();
@@ -228,7 +228,7 @@ try {
   await review.waitFor();
   const goods = await words(reviewed);
   for (const said of [`1 × ${phone}`, `1 × ${TITLE}`, 'Made to order · about 5 days', `Your note to the shop: ${NOTE}`, "Delivery · The shop's rider"]) expect(goods.includes(said), `the review does not say "${said}": ${goods}`);
-  await checkAccessibility(page, 'the review of an item that is made to order (en)');
+  await accessible(page, 'the review of an item that is made to order (en)');
   await shot(page, 'review-note');
   await collect.check();
   await review.waitFor({ state: 'detached' });
@@ -239,7 +239,7 @@ try {
   await reviewIt.tap();
   await alert(bar, 'Please sign in again.').waitFor();
   expect((await back.count()) === 1 && (await notEmpty()) && (await review.count()) === 0, 'signed out in another tab: checkout does not lead back in');
-  await checkAccessibility(page, 'checkout, signed out in another tab (en)');
+  await accessible(page, 'checkout, signed out in another tab (en)');
   await shot(page, 'signed-out');
   await address(SCHOOL).check();
   await bar.getByRole('alert').waitFor({ state: 'detached' });
@@ -260,7 +260,7 @@ try {
   await address(SCHOOL).check();
   await alert(main(page), 'MarkX does not deliver to this address right now. Choose another address or add a new one.').waitFor();
   expect(await noAgain(), 'an area that is switched off can be tried again');
-  await checkAccessibility(page, 'checkout, for an area that is switched off (en)');
+  await accessible(page, 'checkout, for an area that is switched off (en)');
   await areaBack();
   await address(BAKERY).check();
   await rider.waitFor();
@@ -276,7 +276,7 @@ try {
   await setRider(true);
   await reviewIt.tap();
   await review.waitFor();
-  expect((await words(reviewed)).includes('Delivery · Collect at the shop'), `the review of what stood chosen: ${await words(reviewed)}`);
+  expect((await words(reviewed)).includes('Delivery · Collect at the shop') && (await collect.isChecked()), `the review of what stood chosen: ${await words(reviewed)}`);
   const place = main(page).getByRole('button', { name: 'Place order' });
   await place.tap();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
@@ -299,11 +299,30 @@ try {
   await rider.waitFor();
   await collect.check();
   await review.waitFor({ state: 'detached' });
+  await reviewIt.tap();
+  await review.waitFor();
+  let giveUp;
+  const given = new Promise((go) => { giveUp = go; });
+  const orderBack = await atTheApi(page, /\/api\/v1\/checkout\?/, 'POST', async (route) => {
+    await given;
+    await lose(route);
+  });
+  connection.drop();
+  await place.tap();
+  await main(page).getByLabel('ETHQR').check();
+  giveUp();
+  await button(bar, 'Try again').waitFor();
+  expect((await review.count()) === 0, 'another payment was chosen while the order was on its way, and the review of before stays');
+  await orderBack();
+  connection.back();
+  await page.goto(`${BASE}/en/checkout`);
+  await address(BAKERY).check();
+  await rider.waitFor();
   await done(caller(other)('DELETE', '/api/v1/cart'), 'the cart, emptied in another tab');
   await reviewIt.tap();
   await readOut(page, 'Your cart is empty.', 'after "Review" with a cart that was emptied in another tab');
   await other.close();
-  console.log(`5 ordered as it was reviewed (${order.code}, to be collected) although the rider was there again; a second order is refused, and the words go with another payment; an emptied cart is read out`);
+  console.log(`5 ordered as it was reviewed (${order.code}, to be collected) although the rider was there again; a second order is refused, and the words go with another payment; one that is lost while another payment is chosen is reviewed again; an emptied cart is read out`);
 
   // 6. The shop, on a low phone and in two tabs.
   const theirOrder = `/seller/${sellerId}/orders/${part.id}`;
@@ -329,7 +348,7 @@ try {
   await readOut(beside, 'The order had already moved on. This page now shows how it stands.', 'after "Accept the order" in a second tab');
   await button(beside, 'Mark as packed').waitFor();
   expect((await button(beside, 'Try again').count()) === 0 && (await button(beside, 'Accept the order').count()) === 0, 'the second tab still offers what is done');
-  await checkAccessibility(beside, 'an order that had moved on (en)');
+  await accessible(beside, 'an order that had moved on (en)');
   await beside.close();
   console.log(`6 "Accept the order" on the first screen of a phone 640 pixels high, in both languages ("${fee}"); accepted in one tab, the other says so and goes on from there`);
 
@@ -392,7 +411,7 @@ try {
   const asSent = await words(main(guest).locator('[data-as-first-sent]'));
   expect(asSent.includes('It was placed as you first sent it. What you changed after that is not in it.') && [NAME, GUEST.slice(1), BAKERY, 'Cash at the door'].every((said) => asSent.includes(said)) && !asSent.includes(SCHOOL), `a guest who changed the address after an answer was lost reads: ${asSent}`);
   await fits(guest, "a guest's order that is placed, at 320 pixels with letters twice as large");
-  await checkAccessibility(guest, "a guest's order as it was first sent (en)");
+  await accessible(guest, "a guest's order as it was first sent (en)");
   await shot(guest, 'guest-as-sent');
   const code = (await placed.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
   const waiting = (await done(shopCalls('GET', `${own}/orders?status=placed&lang=en`), 'the orders')).filter(({ order_code }) => order_code === code);
@@ -420,7 +439,7 @@ try {
   const leave = button(main(manager), 'Leave the team');
   await leave.tap();
   await main(manager).getByText(`Leave the team of ${shopName}?`).waitFor();
-  await checkAccessibility(manager, 'a manager, asked before leaving the team (en)');
+  await accessible(manager, 'a manager, asked before leaving the team (en)');
   await shot(manager, 'leave-team');
   await button(main(manager), 'Stay in the team').tap();
   await until(manager, () => document.activeElement?.textContent === 'Leave the team', null, 'after "Stay in the team" the keyboard is not back on the button');
@@ -429,7 +448,7 @@ try {
   await manager.waitForURL(menu);
   await readOut(manager, `You have left the team of ${shopName}.`, 'after leaving the team');
   await fits(manager, 'the account after leaving a team');
-  await checkAccessibility(manager, 'the account after leaving a team (en)');
+  await accessible(manager, 'the account after leaving a team (en)');
   const { status: shut } = await caller(manager)('GET', `${own}/summary`);
   const { body: { sellers: shops } } = await caller(manager)('GET', '/api/v1/me');
   expect([403, 404].includes(shut) && same(shops, []), `after leaving, the shop's summary answers ${shut}, and the account names ${JSON.stringify(shops)}`);

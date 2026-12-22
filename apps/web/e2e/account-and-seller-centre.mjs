@@ -72,8 +72,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { checkAccessibility } from './a11y.mjs';
-import { BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -178,7 +177,7 @@ try {
     expect((await main(page).getByRole('heading', { level: 1 }).count()) === 1, `${name}: more than one part`);
     await until(page, (own) => document.title.startsWith(own), title, `${name}: the browser's tab does not say so`);
     await fits(page, name);
-    await checkAccessibility(page, `${name} (en)`);
+    await accessible(page, `${name} (en)`);
     await main(page).getByRole('link', { name: 'Your account', exact: true }).tap();
     await page.waitForURL(menu);
     await heading(page, 'Your account');
@@ -228,7 +227,7 @@ try {
   await place(page, 'Language').tap();
   await main(page).getByRole('link', { name: 'አማርኛ' }).tap();
   await page.waitForURL(`${BASE}/am/account?show=language`);
-  await checkAccessibility(page, 'the language (am)');
+  await accessible(page, 'the language (am)');
   // The language chosen last is remembered: MarkX's plain address opens in it
   // (without a choice it opens in Amharic).
   await main(page).getByRole('link', { name: 'English' }).tap();
@@ -255,7 +254,7 @@ try {
   expect(Math.round(box.y + box.height) === 800, `the total and the way on do not stay at the bottom of the screen: ${JSON.stringify(box)}`);
   await fits(page, 'the cart');
   await shot(page, 'cart');
-  await checkAccessibility(page, 'the cart with two phones (en)');
+  await accessible(page, 'the cart with two phones (en)');
   expect((await main(page).getByText(/ each$/).count()) === 0, 'the price of one stands beside a single phone');
   expect((await main(page).getByText('Delivery is added at checkout, for your area.').filter({ visible: true }).count()) === 1, 'the cart does not say when the delivery comes');
   const versions = (await call('GET', '/api/v1/cart?lang=en')).body.groups[0].items;
@@ -321,7 +320,7 @@ try {
   await until(page, (total) => document.querySelector('.buy-bar').textContent.includes(total), birr(goods + fee), `the order so far does not come to ${birr(goods + fee)}`);
   const stands = await bar.boundingBox();
   expect(Math.round(stands.y + stands.height) === 800, `what the order comes to does not stay at the bottom of the screen: ${JSON.stringify(stands)}`);
-  await checkAccessibility(page, 'checkout, before the review (en)');
+  await accessible(page, 'checkout, before the review (en)');
   await shot(page, 'checkout');
   await soFar.getByRole('button', { name: 'Review' }).tap();
   const review = main(page).getByRole('heading', { name: '4. Review and place the order' });
@@ -336,7 +335,7 @@ try {
   expect(!reviewed.includes('changed just now'), 'the review calls the total new that stood there before');
   const total = await main(page).locator('p', { hasText: 'Grand total' }).last().innerText();
   expect(total.includes(birr(goods + fee)), `the grand total is not ${birr(goods + fee)}: ${total}`);
-  await checkAccessibility(page, 'checkout, at the review (en)');
+  await accessible(page, 'checkout, at the review (en)');
   await shot(page, 'review');
   // Another address or another delivery is another order: the review of before
   // goes, and what stands beside it is reviewed again.
@@ -386,7 +385,7 @@ try {
   await page.getByRole('button', { name: 'Place order' }).tap();
   const again = main(page).getByRole('button', { name: 'Try again' });
   await again.waitFor();
-  await checkAccessibility(page, 'checkout, without a connection (en)');
+  await accessible(page, 'checkout, without a connection (en)');
   await again.tap();
   for (let n = 0; n < 50 && keys.length < 2; n += 1) await page.waitForTimeout(100);
   await again.waitFor();
@@ -413,7 +412,7 @@ try {
   expect(same(await steps(page, 'Where this order is'), [['Ordered', 'now'], ['Confirmed', 'next'], ['Packed', 'next'], ['On the way', 'next'], ['Received', 'next']]), `the order's steps: ${JSON.stringify(await steps(page, 'Where this order is'))}`);
   await until(page, (code) => document.title.includes(code), placed.code, "the order's code is not in the browser's tab");
   await fits(page, 'the order');
-  await checkAccessibility(page, 'an order that waits for the shop (en)');
+  await accessible(page, 'an order that waits for the shop (en)');
   await page.goto(menu);
   expect((await tile(page, 'To receive')) === '1' && (await tile(page, 'To review')) === null, 'the menu does not count the order');
   await shot(page, 'menu');
@@ -423,16 +422,16 @@ try {
   await listed.waitFor();
   expect((await listed.innerText()).includes(birr(placed.grand_total_santim)) && (await listed.innerText()).includes(part.store_name), `the order in the list: ${await listed.innerText()}`);
   expect((await main(page).getByRole('navigation', { name: 'Which orders to show' }).locator('[aria-current=page]').innerText()).startsWith('To receive'), 'the list does not say which one it is');
-  await checkAccessibility(page, 'the orders to receive (en)');
+  await accessible(page, 'the orders to receive (en)');
   await page.getByRole('banner').getByRole('button', { name: 'Menu' }).tap();
   // Its address too, for whoever opens it beside this page.
   await page.locator('dialog#side-menu a[hreflang=am][href="/am/orders?show=to_receive"]').tap({ timeout: 5_000 }).catch(() => { throw new Error('the address of the other language in the menu is that of another list'); });
   await page.waitForURL(`${BASE}/am/orders?show=to_receive`, { timeout: 5_000 }).catch(() => { throw new Error(`the other language opens another list: ${page.url()}`); });
   await page.goto(`${BASE}/am/orders`);
-  await checkAccessibility(page, 'all orders (am)');
+  await accessible(page, 'all orders (am)');
   await page.goto(`${BASE}/am/account?show=menu`);
   await fits(page, 'the menu (am)');
-  await checkAccessibility(page, 'the menu of the account (am)');
+  await accessible(page, 'the menu of the account (am)');
   // Nothing is left to buy: said at once, also at checkout.
   for (const path of ['/cart', '/checkout']) {
     await page.goto(`${BASE}/en${path}`);
@@ -476,7 +475,7 @@ try {
   expect(same(quick.map(([, href]) => href), [`${base}/listings/new`, `${base}/offers/new`, `${base}/orders`, `${base}/bills`]), `what a shop does most: ${JSON.stringify(quick)}`);
   await fits(shop, 'the seller centre');
   await shot(shop, 'seller-centre');
-  await checkAccessibility(shop, 'the seller centre (en)');
+  await accessible(shop, 'the seller centre (en)');
   await main(shop).locator('section[aria-labelledby=shop-now] a').first().tap();
   await shop.waitForURL(/orders\?tab=placed/);
   await main(shop).getByRole('link', { name: new RegExp(placed.code) }).tap();
@@ -505,7 +504,7 @@ try {
   agrees(await now(), { ...accepted, orders: { ...accepted.orders, to_prepare: before.orders.to_prepare } }, 'after it was sent');
   await page.goto(orderUrl);
   expect(same((await steps(page, 'Where this order is')).map(([, state]) => state), ['done', 'done', 'done', 'now', 'next']), `an order on its way: ${JSON.stringify(await steps(page, 'Where this order is'))}`);
-  await checkAccessibility(page, 'an order on its way (en)');
+  await accessible(page, 'an order on its way (en)');
   await page.goto(orderUrl);
   await inSight(page, main(page).locator('p.price.text-4xl'), 'the code for the goods');
   const code = (await main(page).locator('p.price.text-4xl').innerText()).trim();
@@ -532,7 +531,7 @@ try {
   await main(page).getByRole('link', { name: /To review$/ }).tap();
   await page.waitForURL(`${BASE}/en/reviews`);
   await main(page).getByText(part.items[0].title).first().waitFor();
-  await checkAccessibility(page, 'the phones to review (en)');
+  await accessible(page, 'the phones to review (en)');
   await shot(page, 'to-review');
   const sold = await summary();
   expect(sold.sales.completed === before.sales.completed + 1 && sold.sales.value_santim === before.sales.value_santim + goods, `this month's sales: ${JSON.stringify(before.sales)} then ${JSON.stringify(sold.sales)}`);
@@ -564,7 +563,7 @@ try {
   const cartFirst = async (when) => {
     await bar.getByRole('link', { name: 'Go to your cart' }).waitFor();
     expect((await toCart.count()) === 1 && (await main(page).getByRole('button', { name: /Review|Place order/ }).count()) === 0, `${when}: checkout offers another way on than the cart`);
-    await checkAccessibility(page, `checkout, ${when} (en)`);
+    await accessible(page, `checkout, ${when} (en)`);
   };
   const toCheckout = async () => {
     await main(page).getByRole('link', { name: 'Continue to checkout' }).tap();
@@ -657,7 +656,7 @@ try {
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
   // It is as it was sent, and the way chosen afterwards is not in it: said.
   await readOut(page, 'It was placed as you first sent it. What you changed after that is not in it.', 'after another way was chosen for an order that was there already');
-  await checkAccessibility(page, 'an order as it was first sent (en)');
+  await accessible(page, 'an order as it was first sent (en)');
   await setPrice(offer.price_santim);
   const secondUrl = page.url();
   const second = (await call('GET', `/api/v1/me/orders/${secondUrl.split('/').at(-1)}?lang=en`)).body;
@@ -680,7 +679,7 @@ try {
   await member.waitFor({ state: 'detached' });
   const gone = `+251${helper} is no longer in the team.`;
   await main(shop).getByRole('status').filter({ hasText: gone }).waitFor();
-  await checkAccessibility(shop, 'the team, somebody just removed (en)');
+  await accessible(shop, 'the team, somebody just removed (en)');
   await shop.getByRole('button', { name: 'Add again' }).tap();
   await member.waitFor();
   await readOut(shop, `+251${helper} is in the team again.`, 'after somebody was put back');
@@ -706,7 +705,7 @@ try {
   await shop.getByRole('button', { name: 'Publish the offer' }).tap();
   await shop.waitForURL(`${overview}/offers`);
   await readOut(shop, `Offer added: ${wantedOffer.name}`, 'after an offer was added');
-  await checkAccessibility(shop, 'the offers, one just added (en)');
+  await accessible(shop, 'the offers, one just added (en)');
   const added = (await shopCalls('GET', `${own}/offers?lang=en`)).body.filter((one) => one.variant_id === wantedOffer.variant_id);
   expect(added.length === 1 && (await shopCalls('DELETE', `${own}/offers/${added[0].id}`)).status === 200, 'the offer could not be taken back');
   const category = await (async () => {
@@ -742,7 +741,7 @@ try {
   await until(shop, () => document.activeElement?.textContent === 'Remove photo', null, 'after "Keep it" the keyboard is not back on the button');
   await removePhoto.tap();
   await until(shop, () => document.activeElement?.textContent === 'Keep it', null, 'the question does not begin at "Keep it"');
-  await checkAccessibility(shop, 'a photo of a listing, asked about (en)');
+  await accessible(shop, 'a photo of a listing, asked about (en)');
   await shot(shop, 'photo-asked');
   await shop.getByRole('button', { name: 'Yes, remove it' }).tap();
   await readOut(shop, 'The photo was removed.', 'after a photo was removed');
@@ -763,7 +762,7 @@ try {
     await guest.locator('select[name=area]').selectOption(area);
     await guest.locator('main input[type=radio][name^=delivery]').first().waitFor();
     await fits(guest, `checkout as a guest (${lang})`);
-    await checkAccessibility(guest, `checkout as a guest, with a phone in the cart (${lang})`);
+    await accessible(guest, `checkout as a guest, with a phone in the cart (${lang})`);
     await shot(guest, `guest-${lang}`);
   }
   await guest.locator('input[name=recipient]').fill(NAME);
@@ -838,7 +837,7 @@ try {
           await fits(view, `${who}, ${what}: /${lang}${path}`);
           await unsqueezed(view, `${who}, ${what}: /${lang}${path}`);
           // Every other page is checked in both languages by every-page-a11y.mjs.
-          if (width === 320 && lang === 'am' && path.includes('?show=')) await checkAccessibility(view, `/am${path}`);
+          if (width === 320 && lang === 'am' && path.includes('?show=')) await accessible(view, `/am${path}`);
           if (width === 320 && lang === 'en') longNames += await fitsLongNames(view, `${who}, ${what}: /en${path}`, names);
         }
       }
@@ -893,7 +892,7 @@ try {
     const sumBox = await desk.locator(beside).boundingBox();
     expect(sumBox.x >= goodsBox.x + goodsBox.width && sumBox.y < goodsBox.y + goodsBox.height, `${path}: the summary does not stand beside: ${JSON.stringify([goodsBox, sumBox])}`);
     await fits(desk, `${path} on a wide screen`);
-    await checkAccessibility(desk, `${path} on a wide screen`);
+    await accessible(desk, `${path} on a wide screen`);
   }
   await wideBuyer.close();
   const wideOwner = await browser.newContext({ ...large, storageState: ownerState });
@@ -905,7 +904,7 @@ try {
   const pageBox = await office.locator('main').boundingBox();
   expect(sideBox && sideBox.x + sideBox.width <= pageBox.x, `the shop's screens do not stand beside the page: ${JSON.stringify([sideBox, pageBox])}`);
   await fits(office, 'the seller centre on a wide screen');
-  await checkAccessibility(office, 'the seller centre on a wide screen');
+  await accessible(office, 'the seller centre on a wide screen');
   if (shots) await office.screenshot({ path: join(shots, 'account-seller-centre-wide.png') });
   await wideOwner.close();
   console.log(`11 ${buyerPages.length + ownerPages.length} pages without anything wider than the screen at 320 pixels, there also with names longer than a line (${longNames} of them), and with letters twice as large; four without a script; on a tablet and a wide screen the shop's screens stand beside, on a wide one the summary too; no bar that stays on a phone held sideways, no photo in the light mode`);
@@ -928,7 +927,7 @@ try {
   await page.goto(secondUrl);
   await main(page).getByText('The last one is damaged (DEMO).').first().waitFor();
   expect((await main(page).getByRole('list', { name: 'Where this order is' }).count()) === 0, 'an order that came to nothing still has steps to come');
-  await checkAccessibility(page, 'an order the shop declined (en)');
+  await accessible(page, 'an order the shop declined (en)');
   await shop.goto(waiting);
   await main(shop).getByText('The last one is damaged (DEMO).').first().waitFor();
   expect(!/You receive/.test(await main(shop).innerText()), 'the shop is told of money that will not come');
@@ -940,7 +939,7 @@ try {
   await main(shop).getByText('End this listing for good?').waitFor();
   await shop.waitForTimeout(1500);
   expect((await shopCalls('GET', `${own}/listings/${listing.body.product_id}?lang=en`)).body.offer_status === 'active', 'two quick taps have ended the listing');
-  await checkAccessibility(shop, 'a listing, asked about before it ends (en)');
+  await accessible(shop, 'a listing, asked about before it ends (en)');
   await shop.getByRole('button', { name: 'Keep it' }).tap();
   await until(shop, () => document.activeElement?.textContent === 'End this listing', null, 'after "Keep it" the keyboard is not back on the button');
   await end.tap();
@@ -1004,12 +1003,12 @@ try {
   };
   await named();
   await fits(shop, 'the orders with a problem');
-  await checkAccessibility(shop, 'the orders of a shop, a problem above them (en)');
+  await accessible(shop, 'the orders of a shop, a problem above them (en)');
   await shop.goto(`${overview}/orders/${thirdPart}`);
   const answered = main(shop).getByLabel('Your answer');
   await inSight(shop, main(shop).getByText('Demo: the box is torn.'), "the buyer's words");
   await fits(shop, 'an order with a problem');
-  await checkAccessibility(shop, 'an order with a problem (en)');
+  await accessible(shop, 'an order with a problem (en)');
   await shot(shop, 'problem');
   await answered.fill('Demo: we bring you another one.');
   await tapTwice(shop, main(shop).getByRole('button', { name: 'Send', exact: true }));
@@ -1026,7 +1025,7 @@ try {
   await page.getByLabel('Add a message').fill('Demo: please ring twice.');
   await page.getByRole('button', { name: 'Send message' }).tap();
   await readOut(page, 'Message sent.', 'after a message about a problem');
-  await checkAccessibility(page, 'an order with a problem, for the buyer (en)');
+  await accessible(page, 'an order with a problem, for the buyer (en)');
   await named();
   const heavy = [await weigh(await context.storageState(), `/am/orders/${third.id}`), await weigh(await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`)];
   expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(kb).join('\n  ')}`);
