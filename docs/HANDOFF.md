@@ -60,7 +60,9 @@ A.00000000000000000000000000000000000000 on 22 December 2026 by the same session
 before the domain exists (D-122), Part A.000000000000000000000000000000000000000 the same day by
 the same session, part 3, the new design of the browsing pages (D-123), and Part
 A.0000000000000000000000000000000000000000 the same day by the same session, part 4, the
-account, the shop and buying in the new design (D-124).
+account, the shop and buying in the new design (D-124), and Part
+A.00000000000000000000000000000000000000000 the same day by a second session, the API tests in
+four parts (D-125).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -71,6 +73,62 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000 — The API tests in four parts at the same time (22 December 2026, D-125)
+
+An engineering change at the founder's request, made beside part 4 of the
+redesign (D-124, another session's). Branch
+`claude/optimistic-ritchie-qnrbbm`, from `main` at `3b15b0c`; pull request
+#33. **Only the CI workflow, one helper, one new test file and documents.
+No product code and no existing test changed. Nothing deployed: no server,
+account or paid resource.** Details: `docs/DECISIONS.md`, D-125.
+
+**For the founder, in plain words:**
+
+1. **The checks on GitHub no longer stop at 30 minutes for no reason.** The
+   API tests had grown to that limit; on 22 December `main` showed a failed
+   check although no test had failed. They now run in four parts at the
+   same time, each about 5 to 9 minutes, and one run of all checks takes
+   about 12 minutes instead of 26.
+2. **No test was changed, weakened or left out.** The same 2,966 tests run
+   with the same result (2,963 passed, 3 skipped), and 43 new ones that
+   watch over the split itself.
+3. **A guard counts.** After the four parts it compares the full list of
+   tests with what really ran, and fails if a test is missing, ran twice,
+   or a part did not run.
+4. **"CI result" is still the one line to look at.** It is red when any
+   part is red, was stopped or did not run.
+5. **New tests need nothing from anybody:** a new test file is given to a
+   part by itself.
+6. **When a test fails by bad luck,** "Re-run failed jobs" now runs only
+   that part again, about 7 minutes, not everything. Three older tests can
+   fail that way; they wait for your approval to be made sure (D-125,
+   "What remains", and the status document). One browser journey also
+   failed once in seven runs that day, for a reason not known; it is named
+   in the same place and was not touched.
+7. **The warning about picomatch is gone** and its exception is removed.
+   The exception for Pillow stays until 15 January 2027, as before.
+8. **Four small values are mine for now** (P-125-1 to P-125-4): four parts,
+   a warning when a part needs more than 15 minutes, records kept 30 days,
+   and 10 minutes for the guard.
+
+**For the next engineer:** the parts are the job `api-tests` in
+`.github/workflows/ci.yml`; the number of parts is the list under `part`,
+and nothing else names it. `.github/scripts/api_test_parts.py` is three
+things: a pytest plugin (`--part K/N`, `--part-record FILE`), the guard
+(`check`) and the writer of the timings (`timings`). One part on a laptop,
+in `apps/api`:
+`PYTHONPATH=../../.github/scripts uv run pytest -q -p no:cacheprovider -p api_test_parts --part 2/4`;
+`uv run pytest` alone still runs everything in one go. Five traps: a file
+always runs whole in one part, so one very long file cannot be shared out,
+only split into two files; a new file can move other files to another
+part, so a test that passes only after another file ran would show itself;
+`services: *api-services` and `env: *api-settings` in the workflow are the
+API job's own blocks by name, so a change to the one is a change to both;
+the guard's full list must stay pytest's own (no `-p api_test_parts` in
+that step), or it would guard nothing; and "CI result" must name every new
+job in `needs`, in `env` and in its loop, or that job's failure passes
+unseen: `test_d125_tests_in_parts.py` checks that for the parts and the guard.
 
 # Part A.0000000000000000000000000000000000000000 — The new design, part two: the account, the shop and buying (22 December 2026, D-124)
 
@@ -113,7 +171,8 @@ server, account or paid resource.** Details: `docs/DECISIONS.md`, D-124.
 9. **The time limit of GitHub's check of the API (F-39):** on `main` after part 3
    GitHub stopped it twice because its 30 minutes were over; no test had
    failed. You decided that every test stays and that the tests are divided
-   into parts that run at the same time (D-125).
+   into parts that run at the same time. That is done (D-125, above); no limit
+   was raised.
 
 **For the next engineer:** the parts of the account are named in
 `lib/account-parts.ts`; the page's plain address shows all of them, because

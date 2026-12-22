@@ -91,13 +91,18 @@ jobs:
             echo "Documents only: the heavy jobs are skipped; the secret scan still runs."
           fi
 
+  # D-125: the tests were one step of this job until 22 December 2026. They
+  # now run in the next job, "API tests", in parts at the same time; every
+  # other step is here as it was, once. "&api-services" and "&api-settings"
+  # give the two blocks below a name, so that the parts use these very
+  # services and settings ("*api-services", "*api-settings"), not a copy.
   api:
-    name: API (lint, types, migrations, tests)
+    name: API (lint, types, migrations, recovery drills)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
+    services: &api-services
       postgres:
         # BK-17: a pinned PostgreSQL 17 release, the production image's own.
         image: postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
@@ -130,7 +135,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
-    env:
+    env: &api-settings
       PGHOST: 127.0.0.1
       PGUSER: postgres
       PGPASSWORD: postgres_dev_only
@@ -176,8 +181,6 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
-      - name: Tests (one session; they share one test database)
-        run: uv run pytest -q -p no:cacheprovider
       # D-061: the back end's own description must match the API exactly, so
       # every API change is visible in review; the web app's copy may lag
       # behind additions (another session regenerates it) but never changes.
@@ -308,6 +311,96 @@ jobs:
             ${{ runner.temp }}/offsite-drill.txt
           if-no-files-found: warn
           retention-days: 30
+
+  # D-125: the API tests, in parts that run at the same time. As one step of
+  # the job above they had grown to its limit of 30 minutes: CI run 233 was
+  # stopped twice at the limit, and no test had failed. Each part is a job of
+  # its own, with its own PostgreSQL and MinIO, prepared as the job above
+  # prepares its own, and runs the same command on its share of the test
+  # files. Nobody keeps a list of the files: .github/scripts/api_test_parts.py
+  # deals them out, so a new test file joins a part by itself. To change the
+  # number of parts, change the list under "part" and nothing else.
+  api-tests:
+    name: API tests (part ${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # A part that fails never stops the others: every test still runs.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services: *api-services
+    env: *api-settings
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install the locked dependencies
+        run: uv sync --locked
+      - name: Create the MarkX roles and database
+        run: ../../infra/postgres/bootstrap.sh markx
+      - name: Least-privilege MinIO users for the backup (development values only)
+        run: MC="docker exec -i ${{ job.services.minio.id }} mc" ../../infra/backup/minio-least-privilege.sh
+      # The command the one job ran, and after it only what names this part
+      # and where it writes down what it ran. PYTHONPATH is how pytest finds
+      # the helper; the helper takes it out again before any test runs.
+      - name: Tests (this part's share, in one session; each part has its own test database)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.github/scripts
+        run: uv run pytest -q -p no:cacheprovider -p api_test_parts --part ${{ matrix.part }}/${{ strategy.job-total }} --part-record "$RUNNER_TEMP/api-tests-part-${{ matrix.part }}.json"
+      - name: Keep what this part wrote down, for the guard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-tests-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/api-tests-part-${{ matrix.part }}.json
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: true # a part that is run again replaces its own record
+
+  # D-125: the guard of the parts. It asks pytest itself, without the helper
+  # that makes the parts, for the full list of tests, and compares that list
+  # with what the parts wrote down while they ran. It fails when a test of
+  # the list ran in no part or ran twice, when a part was given another list
+  # or did not run all of its share, and when a part did not run to its end.
+  # It runs after a part failed or was stopped too, and says what is missing.
+  api-tests-guard:
+    name: API tests (every test ran exactly once)
+    needs: [changes, api-tests]
+    if: ${{ always() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install the locked dependencies
+        run: uv sync --locked
+      - name: The full list of tests, as pytest itself collects them
+        run: uv run pytest --collect-only -q -p no:cacheprovider > "$RUNNER_TEMP/api-tests-full-list.txt"
+      - name: What each part wrote down
+        uses: actions/download-artifact@v4
+        with:
+          pattern: api-tests-part-*
+          path: ${{ runner.temp }}/api-tests-records
+          merge-multiple: true
+      - name: Every test ran exactly once, in exactly one part
+        if: always()
+        run: uv run python ../../.github/scripts/api_test_parts.py check --full-list "$RUNNER_TEMP/api-tests-full-list.txt" --records "$RUNNER_TEMP/api-tests-records" --limit-minutes 30
 
   web:
     name: Web app (lint, types, unit tests, build)
@@ -488,11 +581,13 @@ jobs:
   # to run passed: all of them for a code change; "What changed" and the
   # security job for a documents-only change, whose skipped heavy jobs count
   # as passed. Anything else (a failure, a cancellation, a heavy job skipped
-  # on a code change) fails it.
+  # on a code change) fails it. D-125: the parts of the API tests count as
+  # one job here, which passed only when every part passed, and their guard
+  # as another: a part that failed, was stopped or was skipped fails it.
   result:
     name: CI result
     if: always()
-    needs: [changes, api, web, security, containers, production-rehearsal]
+    needs: [changes, api, api-tests, api-tests-guard, web, security, containers, production-rehearsal]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -502,16 +597,18 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SECURITY: ${{ needs.security.result }}
           API: ${{ needs.api.result }}
+          API_TESTS: ${{ needs.api-tests.result }}
+          API_TESTS_GUARD: ${{ needs.api-tests-guard.result }}
           WEB: ${{ needs.web.result }}
           CONTAINERS: ${{ needs.containers.result }}
           REHEARSAL: ${{ needs.production-rehearsal.result }}
         run: |
           echo "code changed: ${CODE:-unknown}"
-          echo "changes=$CHANGES security=$SECURITY api=$API web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL"
+          echo "changes=$CHANGES security=$SECURITY api=$API api-tests=$API_TESTS api-tests-guard=$API_TESTS_GUARD web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL"
           ok=true
           [[ "$CHANGES" == success ]] || ok=false
           [[ "$SECURITY" == success ]] || ok=false
-          for result in "$API" "$WEB" "$CONTAINERS" "$REHEARSAL"; do
+          for result in "$API" "$API_TESTS" "$API_TESTS_GUARD" "$WEB" "$CONTAINERS" "$REHEARSAL"; do
             if [[ "$CODE" == false ]]; then
               [[ "$result" == skipped || "$result" == success ]] || ok=false
             else
