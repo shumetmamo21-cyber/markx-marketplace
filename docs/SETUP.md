@@ -753,6 +753,8 @@ node e2e/browsing.mjs          # the pages for finding a product, in the design
                                # of D-123 (`docs/design/DESIGN_SYSTEM.md`)
 node e2e/account-and-seller-centre.mjs  # the account, one purchase and the
                                # seller centre, in the same design (D-124)
+node e2e/lost-and-changed.mjs  # an answer that is lost, another tab, and what
+                               # changes while somebody is buying or selling
 ```
 
 Those that sign in as staff want the authenticator secret that `seed_demo`

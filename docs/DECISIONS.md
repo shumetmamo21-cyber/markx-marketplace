@@ -10156,7 +10156,11 @@ page-weight limit, and load pictures only when needed."
   goods with their delivery, what the server says each part and the whole order
   come to, what to read before ordering, and "Place order". When that is not
   what stood on the page a moment before, it says that a price or fee has
-  changed. A buyer with an account and a guest see the same.
+  changed. A buyer with an account and a guest see the same. **What is placed is
+  what was reviewed:** the ways of delivery are those the server worked the
+  total out with, and the goods in the review are the ones it counted
+  (`items` of each shop in the quote, new in the API), not those the page
+  still showed.
 - **An address that has been typed is not passed over:** "Review" saves it
   first, and says so. An address typed at checkout is used at once, with the
   first way of delivery its shop offers there.
@@ -10168,10 +10172,15 @@ page-weight limit, and load pictures only when needed."
   the delivery the buyer had chosen stays chosen where the shop still offers
   it; where it does not, checkout names what is gone and what stands chosen
   instead.
-- An address in a sub-city where MarkX does not deliver any more says so.
-  Before, checkout stopped at its first step there, without a word.
+- An address in a sub-city where MarkX does not deliver any more says so, also
+  when the sub-city is switched off while checkout is open. Before, checkout
+  stopped at its first step there, without a word.
 - An empty cart says so at checkout at once. Before, one could type an address
-  and press "Review" to be told.
+  and press "Review" to be told. Whoever has signed out in another tab meanwhile
+  is asked to sign in again, and never reads that the cart is empty: it is not.
+- **The cart keeps what was typed:** the note for an item made to order is saved
+  with "Continue to checkout" too, not only with its own button. When a new
+  number is lost with the connection, "Try again" sends that number.
 - A phone number too short or too long to be one is named as the reason, and
   the field for it is chosen; before, the page said only that an answer was
   not valid. A message goes away once something is changed.
@@ -10187,17 +10196,19 @@ page-weight limit, and load pictures only when needed."
   months, until when there is none. What waits for the shop has a green number
   and a green frame. **Each number opens the page that shows it:** the lists of
   orders, the figures, which now begin with this month's sales, and the bills,
-  which now begin with this month's fee. **Then the quick actions:** "Add a
+  which now begin with what several unpaid ones come to together and with this
+  month's fee. **Then the quick actions:** "Add a
   listing", "Add an offer", "Orders", "Bills". A new route,
   `GET /seller/{seller_id}/summary`, gives the four numbers; it only reads.
   **Each member of a shop sees only what their role may see** (blueprint C.3):
   someone who handles orders sees no bills, and the page has no empty place for
   them.
 - **A buyer's problem stands above everything else** (P-124-7), in the seller
-  centre and above the orders: which order it is about, and the way to it, until
-  the shop has had the last word or MarkX has decided. On that order's page the
-  buyer's words, the photos and the form for the answer come first. Before, it
-  was one order among the others in the list.
+  centre and above the shop's orders, whichever of their lists is open: which
+  order it is about, and the way to it, until the shop has had the last word or
+  MarkX has decided. On that order's page the buyer's words, the photos and the
+  form for the answer come first. Before, it was one order among the others in
+  the list.
 - **It goes by how the shop stands.** An applicant reads first what is missing,
   as before, and no numbers of orders there cannot be. A refused application
   says so with MarkX's reason, word for word (P-124-8; `review_note`, new on
@@ -10205,22 +10216,36 @@ page-weight limit, and load pictures only when needed."
   applicant reads it. A closed shop says that it is closed. Both offer the way
   to open another (D-118) and MarkX's help. Before, both said that the member's
   role did not open the page. A suspended shop reads so and whom to ask.
-- **What a shop may not do now is not offered.** While a shop may not trade, its
-  offers, listings and photos can be read and not changed, a new order can only
-  be declined, and each page says why. Once an application is sent, the legal
-  details are read, and only the telephone number has a form. Before, every such
-  button led to a refusal. **When MarkX has paused a shop's orders for a bill,
-  every member is told,** the reason only to who may see the bills.
-- **The orders:** newest first, fifty to a page with "Older orders" at the end;
-  before, the list ended at the newest fifty without a word. Where another
-  order wants its answer first, one line above the list names it and leads to
-  it. The list itself keeps its order, which the older checks read.
-- **An order's page** begins with what the shop is to do, above the steps, so
-  that it stands on the first screen of a phone. While an order is new, what
-  the buyer asked for with an item stands above "Accept the order" too, not
-  only among the items further down. An order that came to nothing never says
-  "You receive" an amount. The steps, a refund and the history speak to the
-  shop, not to the buyer ("You refunded the buyer").
+- **A shop that may not trade is not offered what it would be refused:** its
+  offers and listings can be read and not changed, no photo can be added (one
+  can be taken down, after a question), a new order can only be declined, and
+  each page says why. Once an application is sent, the legal details are read,
+  and only the telephone number has a form; once it is approved, the shop's web
+  address is read too. Before, every such button led to a refusal. Four things
+  are still offered and then refused in words; section 12 names them. **When
+  MarkX has paused a shop's orders for a bill, every member is told,** the
+  reason only to who may see the bills.
+- **The orders, the offers and the listings:** newest first, fifty to a page
+  with the way to the older ones at the end; before, each list ended at fifty
+  without a word, the offers at the oldest fifty, so that a new one could not
+  be reached (`newest_first` and `before`, new on the API's list of offers).
+  Where another order wants its answer first, one line above the list names it
+  and leads to it. The list itself keeps its order, which the older checks read.
+- **An order's page** begins with what the shop is to do, above the steps:
+  "Accept the order" stands on the first screen of a phone, also of one 360
+  pixels wide and 640 high, in both languages. Above it stand MarkX's fee on
+  this order and what the buyer asked for with an item (a long note pushes the
+  button down); what is the same for every order stands below it. An order that
+  came to nothing never says "You receive" an amount, nor does one the shop has
+  given the money back for. The steps, a refund and the history speak to the
+  shop, not to the buyer ("You refunded the buyer"). When an order has moved on
+  in another window, or the answer to a tap was lost, the page is read again and
+  says so.
+- **"Saved" is said only of what was saved.** Whoever types a new price and then
+  pauses the offer, or puts it on sale again, reads that the price is not saved
+  yet, and "Save" stays green.
+- **A listing is made once.** When the answer to "Publish listing" is lost, "Try
+  again" first looks whether it has arrived, and then leads to it.
 - **A frame of its own:** the dark green bar with the shop's name; the shop's
   screens beside the page from a tablet's width on (768 pixels); on a phone the
   four most used at the bottom and, as the fifth place, "More", which leads to
@@ -10231,8 +10256,9 @@ page-weight limit, and load pictures only when needed."
 - **The team:** one tap takes someone off it, as before; who that was is then
   said above the list, with "Add again". A question before it would be the
   usual way, but two older checks press the button once and wait for the
-  person to be gone, and no check may be changed. Nobody takes themselves off
-  the team. **A photo of a listing** goes only after a question, and so does the
+  person to be gone, and no check may be changed. A manager can leave the shop
+  themselves, after a question, and their account then says so; the owner
+  cannot. **A photo of a listing** goes only after a question, and so does the
   whole listing.
 - "Use my phone's location" on the form for legal details worked for nobody:
   the site's own rules for the browser forbade it. They now allow it to MarkX's
@@ -10257,7 +10283,8 @@ page-weight limit, and load pictures only when needed."
   soon as the page came, and a second tap on "Accept the order" marked it as
   packed, which nobody can take back. A question before something that cannot be
   taken back takes no "yes" in its first second, and the keyboard stands on
-  "no".
+  "no". Whoever goes on to another page while an action is on its way finds its
+  buttons ready a second after the answer.
 - Buttons with nothing beside them that a second tap could reach guard only
   themselves: the forms for signing in and those the emails open, "Add to cart",
   asking for a product, reporting one, a link that invites someone, opening a
@@ -10296,25 +10323,34 @@ only page. The API leaves them out, not only the page.
   looked empty. Someone signed in as MarkX staff who opens a buyer's orders is
   told that staff have none, with a way to sign out; the page said "You have no
   orders yet".
-- An empty list says so in words, and the lists a person opens on their own
-  have a drawing and a way on.
+- An empty list says so in words, with a drawing where it has the page to
+  itself. A buyer's has a way on there too; a shop's has none: what fills it
+  comes from buyers, or the button for it stands above it.
 - **After a lost connection, "Try again" at checkout goes by what is chosen
   now.** Before, it ordered with the address, the delivery and the payment
   chosen when the connection was lost, also when the buyer had chosen others
   since. An order is still placed only once (D-100): if the lost one had arrived
   after all, or arrives while the buyer orders again, whatever they press next
-  leads to that order, as it was placed. Before, "Review" then said that the
-  cart was empty, and nothing of the order.
+  leads to that order. **If something was changed in between, the page says that
+  it was placed as it was first sent,** that the change is not in it, and what
+  to do: cancel it before the shop answers, and order again. A guest reads the
+  name, the telephone, the place and the payment of that order there. Before,
+  "Review" then said that the cart was empty, and nothing of the order.
 - **Two messages written at the same moment** (a shop declines, another shop
   has the same thing) keep their order, the later one first. Before, they stood
   in whatever order the database found them.
 - The browser's tab names each of these pages, and an order by its code; all
   of them had the same title before.
-- **With letters twice as large** no page is wider than a phone's screen, and
-  the words beside a photo or a choice move below it where they would have room
-  for a few letters only. The bars at the bottom go with the page where the
-  screen is low, such as on a phone held sideways, instead of covering it. **A
-  name longer than the screen** goes on in the next line.
+- **With letters twice as large** no page is wider than a phone's screen of 360
+  pixels, and the words beside a photo or a choice move below it where they
+  would have room for a few letters only. The bars at the bottom, the one with
+  the sum and the site's own, go with the page where the screen is low, such as
+  on a phone held sideways, instead of covering it; at checkout the site's own
+  is away on every screen. **A name longer than the screen** goes on in the next
+  line.
+- **A keyboard keeps its place.** When a tap has emptied the page or changed what
+  the cart is, the place of the keyboard goes to the words that say so, and they
+  are read out; the form for a problem begins at its first answer.
 
 ### 8. What it changes in the blueprint
 
@@ -10338,7 +10374,7 @@ TODO_WEIGHT4
 | P-124-3 | **Orders to prepare** are the ones the shop has accepted, paid or not, and not marked as packed yet | The shop's next piece of work |
 | P-124-4 | **This month's sales** are the items of the orders completed since the first day of the month, Addis Ababa time, without the delivery. An order the shop refunds after it was completed still counts; only MarkX's fee on it is taken back (D-116) | The month of MarkX's bill (D-116), and the same sum as long as every sale has a line on it; a sale with no fee for another reason than the free months has none (P-116-3) |
 | P-124-5 | **Fees and bills** shows first what the bills already sent and not paid come to; below it MarkX's fee on this month's sales so far, or the day the free founding months end | What has to be paid now comes first; the rest is no debt yet |
-| P-124-6 | **Twenty orders** to a page of the buyer's list, fifty to a page of a shop's | The numbers the pages showed before |
+| P-124-6 | **Twenty orders** to a page of the buyer's list; fifty to a page of a shop's orders, offers and listings | The numbers the pages showed before |
 | P-124-7 | **A buyer's problem** stands at the top of the seller centre and of the shop's orders until the shop has had the last word in it, or MarkX has decided it; a new message of the buyer brings it back | The buyer waits, and MarkX decides with what both have said |
 | P-124-8 | **A refused applicant reads the reason** MarkX's staff wrote, word for word, and may apply again (P-118-2) | They can put right what was wrong; and staff are told so where they write it |
 
@@ -10360,8 +10396,20 @@ TODO_TESTS4
 - **A guest who loads the page again after ordering loses the link to the
   order,** as before (D-108): it is shown once, with the words "Save this link
   now."
+- **Four things are still offered to a shop and then refused in words:** the
+  roles in a team that cannot be given yet (an older test holds that list), a
+  place in the team when none is free, the team of an individual seller, and
+  "Send my application" while something is missing.
+- "Mark as packed" and the steps after it have no question before them. They
+  cannot be taken back; the second's pause (section 5) is all that guards them.
 - A message about a problem, sent again after a lost connection, may arrive
-  twice: only orders have a key against that (D-100).
+  twice: only orders have a key against that (D-100), and a new listing is
+  looked for (section 4). What happens to a suggested product was not tried.
+- A shop's answer to a problem that MarkX has decided meanwhile is refused in
+  words, but the page is not read again by itself.
+- Some fifteen older browser journeys measure the width of a page in a way that
+  sees nothing on an emulated phone. No check may be changed; the journeys of
+  the new design measure their pages rightly.
 - For its list of orders the API asks the database eight times for each order,
   as before this change; with twenty orders to a page that is quick enough, and
   it is the first thing to better when it is not.

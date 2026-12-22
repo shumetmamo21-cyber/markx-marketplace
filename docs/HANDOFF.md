@@ -91,13 +91,16 @@ server, account or paid resource.** Details: `docs/DECISIONS.md`, D-124.
 3. **The seller centre** begins with what waits for the shop: new orders and
    by when to answer, orders to prepare, this month's sales, fees and bills.
    Then the four things a shop does most: add a listing, add an offer, orders,
-   bills. A member of the shop sees only what their role may see.
+   bills. A member of the shop sees only what their role may see, and a manager
+   can leave the team themselves.
 4. **Buying** has clear steps: address, delivery, payment, review. On a phone
    what the order comes to and the button for the next step stay at the bottom
    of the screen, in the cart and at checkout. When a price has changed or
    something is sold out, checkout says so at once and leads to the cart.
 5. **An order** says where it is, step by step with the times, what it came to,
-   and where it goes.
+   and where it goes. When the connection drops while somebody orders, the order
+   is placed once at most; and if they changed something before they tried again,
+   MarkX says that the order went in as it was first sent.
 6. **MarkX says the truth when something cannot be read:** never "You have no
    orders yet" only because the connection failed.
 7. **What needs you:** eight small choices I made for now (P-124-1 to P-124-8 in
@@ -128,18 +131,24 @@ page belongs in its two lists. The summary's numbers come from
 `useActing()` (`lib/acting.ts`): one action at a time, a second's pause, and the
 way back for the keyboard; D-124 section 5 names the few that guard only
 themselves. Checkout's own rules, and what happens when an answer is lost, are
-in `lib/ordering.ts`. `global-error.tsx` is loaded with every page: keep it
-free of anything the pages do not need. Six traps: words that exist as a status ("Delivered") must not
-also name a step, because people and checks look for them; "Grand total" may
-stand on the page once only; the bar at the bottom (`.buy-bar`) hides the
+in `lib/ordering.ts`; `e2e/lost-and-changed.mjs` tries them in a browser, with
+answers that are lost, a second tab, and a shop or MarkX changing something in
+between. What its steps and those of `e2e/account-and-seller-centre.mjs` share
+is in `e2e/phone.mjs`. `global-error.tsx` is loaded with every page: keep it
+free of anything the pages do not need. Six traps: no step of an order may be
+called "Delivered" or "Completed" as its status is, because older checks wait
+for these words to know that the order has come so far, and a step's name stands
+there before it is reached ("On the way" is both; the check that waits for it
+then needs the buyer's code, which only an order on its way has); "Grand total"
+may stand on the page once only; the bar at the bottom (`.buy-bar`) hides the
 phone's bottom bar, so a page may have one of them only; the shop's list must
 stay newest first, and no other link that names an order may stand above it with
 the words "Order MX-…", because older checks open the first such link; removing
 someone from the team must work with one tap, for the same reason; and a page
 that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
 which some fifteen older journeys measure: on an emulated phone that is always
-0. Compare with `document.documentElement.clientWidth`, as the two journeys of
-the new design do.
+0. Compare with `document.documentElement.clientWidth`, as the journeys of the
+new design do.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 

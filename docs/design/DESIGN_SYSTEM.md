@@ -116,7 +116,7 @@ Prices are bold, with digits of equal width (`price`).
 | `SellerSummary`, `QuickActions` | What the shop's owner reads first, and what a shop does most; only what the member's role and the shop's state allow |
 | `SellerNav` | The shop's screens: beside the page from a tablet's width on (768 pixels); on a phone the four most used at the bottom and, as the fifth place, "More" with the list of all |
 | `PRODUCT_GRID`, `RESULTS_GRID` | Product cards side by side: two across on a phone; six on a wide screen, four beside the filters |
-| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Only the staff's pages, the two that open from an email, the side menu (which shows the shape itself) and the notices of trouble have the plain kind |
+| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Only the staff's pages, the two that open from an email, the side menu (which shows the shape itself), the notices of trouble, the other language, the switch for the light mode and what leads out of the page or down it have the plain kind |
 | `ProductCard` | A product as one shop offers it: photo, name in up to two lines, that shop's price, the total to the door once the buyer has chosen an area, the rating if there is one, the shop, and how many more have it. The same everywhere |
 | `ProductList` | Product cards side by side, two across on a phone; or one row that a finger swipes (`row`) |
 | `FilterPanel` | Filters and sorting. It slides up on a phone (`.sheet`, with the panel itself in `.sheet-box`) and stands beside the results on a wide screen. A tap beside it closes it (`PanelManners`) |
@@ -175,8 +175,9 @@ Prices are bold, with digits of equal width (`price`).
 - Drawn first for a phone 360 pixels wide. No page for finding a product, of
   the account, of buying or of the seller centre is wider than the screen from
   320 pixels up, nor at 360 pixels with letters twice as large as usual; the
-  browser journeys measure it. The pages of MarkX's staff are measured with the
-  usual letters.
+  browser journeys measure it (`e2e/browsing.mjs`,
+  `e2e/account-and-seller-centre.mjs`). The pages of MarkX's staff are measured
+  with the usual letters.
 - Everything a person taps is at least 48 pixels high (on a wide screen, with
   a mouse, the chips of the filter panel and the links beside a shop's pages
   are 36).

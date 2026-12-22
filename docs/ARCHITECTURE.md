@@ -140,8 +140,9 @@ account, of buying and of the seller centre, goes through `useActing()`
 has been read again and a second longer, and the way back for the keyboard.
 D-124, section 5, names the few buttons that guard only themselves. Checkout, for
 a buyer and for a guest, goes through `useOrdering()` (`src/lib/ordering.ts`): the
-price of the review, and the key that keeps an order whose answer was lost from
-being placed twice (D-100).
+price of the review, with the ways of delivery it was worked out for, which are
+the ones the order is placed with; and the key that keeps an order whose answer
+was lost from being placed twice (D-100).
 
 ## The seller centre on the web
 
@@ -155,10 +156,14 @@ phone's bottom bar, and `sellerLanding` picks where `/seller` sends a
 member. `menu.test.ts` fixes the screens of each of the five roles. The
 overview begins with `GET /seller/{seller_id}/summary`: a buyer's problem that
 waits for the shop, the orders that wait, this month's sales, fees and bills;
-the API leaves out what a role may not see (D-124, `performance/service.py`). A
-page that changes something asks `shopRefuses()` (`src/lib/session.ts`) first
-whether this member, and this shop as it stands now, may do so, and is read only
-where they may not; the API checks every call again. The
+the API leaves out what a role may not see (D-124, `performance/service.py`). The
+pages for an order, the offers, the listings, the photos, suggesting a product
+and the shop's own page ask `shopRefuses()` (`src/lib/session.ts`) first whether
+this member, and this shop as it stands now, may change something there, and are
+read only where they may not. The legal details go by the state of the
+application (`mayChangeApplication()`, `src/lib/shops.ts`); the team, the
+documents, the payout account and the reviews by the member's role alone, which
+the API answers with. The API checks every call again. The
 forms are in `src/components/seller/SellerForms.tsx`; photos and documents
 upload through `sendForm`. Where a page must know whether a person may act
 on something, the API says so in the response (`can_edit`, `can_reply` on
