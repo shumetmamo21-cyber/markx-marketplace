@@ -234,7 +234,7 @@ def product_out(
         db.scalars(
             select(ProductVariant)
             .where(ProductVariant.product_id == product.id)
-            .order_by(ProductVariant.position)
+            .order_by(ProductVariant.position, ProductVariant.id)
         )
     )
     out: dict[str, Any] = {

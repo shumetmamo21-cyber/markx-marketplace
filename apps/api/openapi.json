@@ -2364,6 +2364,140 @@
         "title": "CancelIn",
         "type": "object"
       },
+      "CardFactsOut": {
+        "additionalProperties": false,
+        "description": "What a product card shows beside its name and photo (D-123), read at\nthis moment: the price, the shop whose price it is, that shop's own level\nand how old the price is, all of one offer; and the product's rating, as\nits own page shows it. The offer is the one with the lowest price; with\n`zone`, the one that costs least brought to the door there. With a\ncondition or a seller level chosen, it is one that has it. A product no\nshop offers names none; one nobody has rated has no average.",
+        "properties": {
+          "door_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Door Hours"
+          },
+          "is_digital": {
+            "title": "Is Digital",
+            "type": "boolean"
+          },
+          "other_shops": {
+            "title": "Other Shops",
+            "type": "integer"
+          },
+          "price_is_fresh": {
+            "title": "Price Is Fresh",
+            "type": "boolean"
+          },
+          "price_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "prices_differ": {
+            "title": "Prices Differ",
+            "type": "boolean"
+          },
+          "product_id": {
+            "format": "uuid",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "rating_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Average"
+          },
+          "rating_count": {
+            "title": "Rating Count",
+            "type": "integer"
+          },
+          "store_level": {
+            "title": "Store Level",
+            "type": "integer"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          },
+          "store_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Slug"
+          },
+          "variant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Id"
+          }
+        },
+        "required": [
+          "product_id",
+          "price_santim",
+          "prices_differ",
+          "price_is_fresh",
+          "store_slug",
+          "store_name",
+          "store_level",
+          "other_shops",
+          "variant_id",
+          "is_digital",
+          "door_hours",
+          "rating_average",
+          "rating_count"
+        ],
+        "title": "CardFactsOut",
+        "type": "object"
+      },
+      "CartCountOut": {
+        "additionalProperties": false,
+        "description": "How many items the cart holds: the quantities of its lines, added up.",
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CartCountOut",
+        "type": "object"
+      },
       "CartGroupOut": {
         "additionalProperties": false,
         "properties": {
@@ -2419,6 +2553,17 @@
       "CartItemIn": {
         "additionalProperties": false,
         "properties": {
+          "keep_larger": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Larger"
+          },
           "note": {
             "anyOf": [
               {
@@ -5776,6 +5921,31 @@
         "title": "MyReviewOut",
         "type": "object"
       },
+      "NamedStoreOut": {
+        "additionalProperties": false,
+        "description": "A shop behind a product's reviews or photos (D-123): the name it trades\nunder, and whether it has a page to open now.",
+        "properties": {
+          "has_page": {
+            "title": "Has Page",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "has_page"
+        ],
+        "title": "NamedStoreOut",
+        "type": "object"
+      },
       "NewStaffOut": {
         "description": "The authenticator secret is shown here once and never again: the new\nmember scans `provisioning_uri` into their authenticator app.",
         "properties": {
@@ -7000,6 +7170,10 @@
             "title": "Price Confirmed At",
             "type": "string"
           },
+          "price_is_fresh": {
+            "title": "Price Is Fresh",
+            "type": "boolean"
+          },
           "price_santim": {
             "title": "Price Santim",
             "type": "integer"
@@ -7011,6 +7185,21 @@
           "product_slug": {
             "title": "Product Slug",
             "type": "string"
+          },
+          "rating_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Average"
+          },
+          "rating_count": {
+            "title": "Rating Count",
+            "type": "integer"
           },
           "seller_verification_level": {
             "title": "Seller Verification Level",
@@ -7086,7 +7275,10 @@
           "product_name",
           "variant_attributes",
           "variant_label",
-          "thumb_url"
+          "thumb_url",
+          "price_is_fresh",
+          "rating_average",
+          "rating_count"
         ],
         "title": "PriceListItemOut",
         "type": "object"
@@ -7465,6 +7657,13 @@
             },
             "title": "Real Photos",
             "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/NamedStoreOut"
+            },
+            "title": "Stores",
+            "type": "array"
           }
         },
         "required": [
@@ -7816,6 +8015,13 @@
               "$ref": "#/components/schemas/PublicReviewOut"
             },
             "title": "Reviews",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/NamedStoreOut"
+            },
+            "title": "Stores",
             "type": "array"
           },
           "summary": {
@@ -9313,6 +9519,13 @@
               "$ref": "#/components/schemas/ProductCardOut"
             },
             "title": "Did You Mean",
+            "type": "array"
+          },
+          "on_cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardFactsOut"
+            },
+            "title": "On Cards",
             "type": "array"
           },
           "query": {
@@ -11027,6 +11240,48 @@
           "may_change"
         ],
         "title": "SettingOut",
+        "type": "object"
+      },
+      "ShelvesOut": {
+        "additionalProperties": false,
+        "description": "The home page's rows of products a buyer can order now (D-123).",
+        "properties": {
+          "best_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Best Prices",
+            "type": "array"
+          },
+          "newest": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Newest",
+            "type": "array"
+          },
+          "on_cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardFactsOut"
+            },
+            "title": "On Cards",
+            "type": "array"
+          },
+          "popular": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Popular",
+            "type": "array"
+          }
+        },
+        "required": [
+          "popular",
+          "newest",
+          "best_prices",
+          "on_cards"
+        ],
+        "title": "ShelvesOut",
         "type": "object"
       },
       "ShipmentOut": {
@@ -18506,6 +18761,28 @@
         ]
       }
     },
+    "/api/v1/cart/count": {
+      "get": {
+        "description": "How many items the caller's cart holds, for the page header (D-123).\nIt only reads: no cart is made, a visitor's cart is not moved and no\ncookie is set, because the page's server asks, not the browser.",
+        "operationId": "count_cart_items_api_v1_cart_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Count Cart Items",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
     "/api/v1/cart/items/{offer_id}": {
       "delete": {
         "operationId": "remove_cart_item_api_v1_cart_items__offer_id__delete",
@@ -18857,7 +19134,7 @@
     },
     "/api/v1/catalog/products/{slug}/offers": {
       "get": {
-        "description": "Every seller's live offer for a product, ranked for the buyer's zone.",
+        "description": "Every seller's live offer for a product, ranked for the buyer's zone,\nof one version or, without `variant_id`, of all of them. `is_default`\nmarks the best offer of each version that can be ordered now.",
         "operationId": "product_offers_api_v1_catalog_products__slug__offers_get",
         "parameters": [
           {
@@ -21688,7 +21965,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock. Every first page is logged with its result count.\n\nWith `zone` (a delivery zone's code), `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).",
+        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock, with `condition` or `min_level` the lowest among the\noffers that have it. Every first page is logged with its result count.\n\nWith `zone` (a delivery zone's code), `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).\n\n`on_cards` gives, for each card, one offer's own price, shop and level,\nand the product's rating (D-123). That offer is the cheapest; with\n`zone`, the one that costs least brought to the door there, and\n`min_price`, `max_price` and `sort=price` go by its price. `sort=newest`\nputs first what a shop first offered last.",
         "operationId": "search_products_api_v1_search_get",
         "parameters": [
           {
@@ -21881,7 +22158,8 @@
                 "relevance",
                 "price",
                 "freshness",
-                "total"
+                "total",
+                "newest"
               ],
               "title": "Sort",
               "type": "string"
@@ -21946,6 +22224,51 @@
           }
         },
         "summary": "Search Products",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/shelves": {
+      "get": {
+        "description": "The home page's rows of products that can be ordered now (D-123):\npopular (most sold), newly added (first offered last) and the best prices\n(the lowest that a shop confirmed lately), at most twelve each.",
+        "operationId": "home_shelves_api_v1_search_shelves_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Home Shelves",
         "tags": [
           "search"
         ]

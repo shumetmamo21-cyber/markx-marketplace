@@ -1,0 +1,215 @@
+// The browsing pages (D-123), drawn without a browser from answers of the API
+// that stand here: what they say of money, whose offer is bought, where their
+// links lead, and that nothing which could not be read is called empty.
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import en from "../../messages/en.json";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
+vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
+vi.mock("./AddToCart", () => ({ AddToCart: ({ offerId, price }: { offerId: string; price?: string }) => createElement("i", null, `BUY ${offerId}${price ? ` BAR ${price}` : ""}`) }));
+/** The API's answers by address: a function refuses with a 404 and its code,
+ * and what is not here failed. */
+let answers: Record<string, unknown> = {};
+/** What was asked for last at each address. */
+let asked: Record<string, Record<string, unknown> | undefined> = {};
+vi.mock("@/lib/api/server", () => ({
+  serverApi: async () => ({
+    GET: async (path: string, options?: { params?: { query?: Record<string, unknown> } }) => {
+      asked[path] = options?.params?.query;
+      const answer = answers[path];
+      if (answer === undefined) return { error: {}, response: { status: 500 } };
+      if (typeof answer === "function") return { error: { error: { code: answer() as string } }, response: { status: 404 } };
+      return { data: answer, response: { status: 200 } };
+    },
+  }),
+}));
+
+import CategoryPage from "../app/[lang]/(shop)/c/[slug]/page";
+import HomePage from "../app/[lang]/(shop)/page";
+import ProductPage from "../app/[lang]/(shop)/p/[slug]/page";
+import ShopPage from "../app/[lang]/(shop)/s/[slug]/page";
+import SearchPage from "../app/[lang]/(shop)/search/page";
+
+type Page = (props: never) => Promise<ReactElement>;
+const draw = async (page: unknown, slug = "", query: Record<string, string> = {}) =>
+  renderToStaticMarkup(await (page as Page)({ params: Promise.resolve({ lang: "en", slug }), searchParams: Promise.resolve(query) } as never)).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
+const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/(\|\s*)+/g, "|");
+/** Where a page sends the browser instead of being shown. */
+const sentTo = async (page: unknown, slug: string, query: Record<string, string>) => draw(page, slug, query).then(() => "nowhere", (error: { digest?: string }) => error.digest?.split(";")[2]);
+/** The part of the page from one heading on. */
+const from = (html: string, id: string) => html.slice(html.indexOf(`id="${id}"`));
+
+const API = "/api/v1/catalog/products/{slug}";
+const zone = { id: "z", code: "bole", name_en: "Bole", name_am: "ቦሌ", is_active: true, areas: [{ is_active: true }] };
+const offer = {
+  id: "best", variant_id: "v2", condition: "new", currency: "ETB", price_santim: 1000000, total_santim: 1015000, delivery_fee_santim: 15000, delivery_promised_hours: 24, delivery_method: "seller_rider",
+  store_slug: "a", store_name: "Shop A", seller_verification_level: 2, in_stock: true, available: 3, is_default: true, default_reason: "lowest_total_delivered", offers_shop_collection: false,
+  price_is_fresh: true, price_confirmed_at: new Date().toISOString(), warranty_months: 0, warranty_note: null, digital_delivery: null, made_to_order_days: null, delivers_by_seller_rider: true, delivers_by_partner_courier: false,
+};
+const other = { ...offer, id: "other", price_santim: 1020000, total_santim: 1020000, delivery_fee_santim: 0, delivery_promised_hours: 48, store_slug: "b", store_name: "Shop B", is_default: false, default_reason: null, offers_shop_collection: true };
+const review = (n: number, store_slug: string) => ({ id: `r${n}`, product_rating: 5, seller_rating: 5, created_at: new Date().toISOString(), variant_label: "", body: "", seller_reply: null, store_slug });
+const card = { product_id: "p1", slug: "tecno", name: "Tecno", thumb_url: null, min_price_santim: 1000000, price_is_fresh: true, in_stock: true };
+const nothing = { query: "", total: 0, results: [], did_you_mean: [], delivered: [], on_cards: [], zone_code: null };
+
+beforeEach(() => {
+  asked = {};
+  answers = {
+    [API]: { id: "p1", slug: "tecno", name: "Tecno", description: "", category: { slug: "phones", name: "Phones" }, brand: null, sold_by: null, specs: [], variants: [{ id: "v1", label: "64 GB", is_active: true }, { id: "v2", label: "128 GB", is_active: true }] },
+    [`${API}/offers`]: { zone_code: "bole", offers: [offer, other] },
+    [`${API}/images`]: { catalogue: [], real_photos: [], stores: [] },
+    [`${API}/reviews`]: { summary: { count: 1, average: 5, stars: { 5: 1 } }, reviews: Array.from({ length: 10 }, (_, n) => review(n, n ? "shop-a" : "gone")), stores: [{ slug: "shop-a", name: "Shop A", has_page: true }, { slug: "gone", name: "Gone Shop", has_page: false }] },
+    "/api/v1/delivery/zones": [zone],
+    "/api/v1/catalog/categories": [],
+    "/api/v1/catalog/categories/{slug}": { slug: "phones", name: "Phones", breadcrumbs: [], children: [] },
+    "/api/v1/search/shelves": { popular: [card], newest: [card], best_prices: [card], on_cards: [] },
+    "/api/v1/search": nothing,
+    "/api/v1/catalog/stores/{slug}": { slug: "a", name: "Shop A", checks: {}, areas_served: [], verification_level: 2, shop_address: "", working_hours: "", return_policy: "", member_since: new Date().toISOString(), completed_orders: 0, figures_days: 90, confirmation_share: null, delivery_success_share: null, median_minutes_to_confirm: null },
+    "/api/v1/catalog/stores/{slug}/offers": [{ ...offer, product_slug: "tecno", product_name: "Tecno", variant_label: "128 GB", thumb_url: null }],
+    "/api/v1/catalog/stores/{slug}/reviews": { summary: { count: 0, average: null, stars: {} }, reviews: [], stores: [] },
+  };
+});
+
+describe("a product's page in the buyer's area", () => {
+  const at = { variant: "v2", zone: "bole" };
+  it("says the fee, the time and the total of each offer, and keeps the version and the area on every way on", async () => {
+    const html = await draw(ProductPage, "tecno", at);
+    expect(plain(from(html, "delivery"))).toContain("|Delivered to Bole for ETB 150, within 24 hours|Total to your door: ETB 10,150|");
+    expect(plain(from(html, "offers"))).toContain("|Delivered to Bole at no charge, within 48 hours|Total to your door: ETB 10,200|");
+    expect(html).toContain('<input type="hidden" name="variant" value="v2"/>');
+    expect(html).toContain('href="/en/p/tecno?variant=v1&zone=bole"');
+    expect(html).toContain('href="/en/p/tecno?variant=v2&zone=bole&reviews=r9#reviews"');
+  });
+  it("says whether the best offer's shop can be collected from", async () => {
+    expect(plain(await draw(ProductPage, "tecno", at))).toContain(`|${en.product.deliveryOnly}|`);
+  });
+  it('sells each offer by its own "Add to cart", and the best one from the bar', async () => {
+    expect([...(await draw(ProductPage, "tecno", at)).matchAll(/BUY [^<]*/g)].map(([words]) => words)).toEqual(["BUY best BAR ETB 10,000", "BUY other"]);
+  });
+  it("names the shop of every review, with a link only where there is a page", async () => {
+    const html = await draw(ProductPage, "tecno", at);
+    expect(plain(html)).toContain("Shop: Gone Shop");
+    expect(plain(html)).toContain("|Shop: Shop A|");
+    expect(html).toMatch(/<a [^>]*wrap-anywhere[^>]*>Shop: Shop A</); // a name of one long word goes on in the next line
+    expect(html).not.toContain("/en/s/gone");
+    expect(plain(html).match(/\|1 review\|/g)).toHaveLength(2); // at the top and beside the stars
+  });
+});
+
+describe("the version a product's page shows", () => {
+  const smaller = { ...offer, id: "smaller", variant_id: "v1", price_santim: 800000 };
+  const shown = async (query: Record<string, string> = {}) => /aria-current="true"[^>]*>([^<]*)</.exec(await draw(ProductPage, "tecno", query))?.[1];
+  const sells = (...offers: object[]) => { answers[`${API}/offers`] = { zone_code: null, offers }; };
+
+  it("is one that can be bought, and the prices are that version's", async () => {
+    sells(offer, { ...smaller, in_stock: false, is_default: false });
+    expect(await shown()).toBe("128 GB");
+    expect(await draw(ProductPage, "tecno")).toContain("BUY best BAR ETB 10,000");
+    sells(offer, smaller);
+    expect(await shown()).toBe("64 GB");
+    expect(await draw(ProductPage, "tecno")).toContain("BUY smaller BAR ETB 8,000");
+  });
+  it("is the one the address names, and says when it is sold out", async () => {
+    sells(offer, { ...smaller, in_stock: false, is_default: false });
+    expect(await shown({ variant: "v1" })).toBe("64 GB");
+    const html = await draw(ProductPage, "tecno", { variant: "v1" });
+    expect(plain(html)).toContain(`|${en.product.outOfStock}|`);
+    expect(html).not.toContain("BUY");
+    // Nothing is promised about bringing what cannot be bought.
+    expect(plain(html)).not.toContain(en.product.deliveryTitle);
+  });
+});
+
+describe("what could not be read", () => {
+  it("is never called empty", async () => {
+    answers = { [API]: answers[API], "/api/v1/catalog/categories/{slug}": answers["/api/v1/catalog/categories/{slug}"], "/api/v1/catalog/stores/{slug}": answers["/api/v1/catalog/stores/{slug}"] };
+    expect(plain(await draw(HomePage))).toContain(`|${en.home.notLoaded}|`);
+    await expect(draw(SearchPage)).rejects.toThrow();
+    await expect(draw(CategoryPage, "phones")).rejects.toThrow();
+  });
+  it("is never called empty on a product's page", async () => {
+    delete answers[`${API}/offers`];
+    expect(await draw(ProductPage, "tecno").catch(() => "the error page")).not.toContain(en.product.noOffers);
+  });
+  it("is never called empty on a shop's page", async () => {
+    delete answers["/api/v1/catalog/stores/{slug}/offers"];
+    expect(await draw(ShopPage, "a").catch(() => "the error page")).not.toContain(en.store.noOffers);
+  });
+  it("is never called gone: only what the API does not know is", async () => {
+    const all = answers;
+    for (const [page, slug, path] of [[ProductPage, "tecno", API], [ShopPage, "a", "/api/v1/catalog/stores/{slug}"], [CategoryPage, "phones", "/api/v1/catalog/categories/{slug}"]] as const) {
+      answers = Object.fromEntries(Object.entries(all).filter(([address]) => address !== path));
+      const thrown = await draw(page, slug).then(() => null, (error: { digest?: string }) => error);
+      expect(thrown, path).not.toBeNull();
+      expect(thrown?.digest ?? "", path).not.toContain("404");
+    }
+  });
+});
+
+describe("the ways on", () => {
+  it('open from "See all" what the group on the home page shows', async () => {
+    const html = await draw(HomePage);
+    for (const [id, href] of [["popular", "/en/search?stock=1"], ["newest", "/en/search?stock=1&sort=newest"], ["best-prices", "/en/search?stock=1&sort=price"]]) expect(from(html, id!)).toMatch(new RegExp(`^[^]{0,400}href="${href!.replace(/[?]/g, "\\?")}"`));
+  });
+  it("tell an empty category from filters that leave nothing", async () => {
+    expect(plain(await draw(CategoryPage, "phones"))).toContain(`|${en.search.categoryEmpty}|`);
+    expect(plain(await draw(CategoryPage, "phones", { condition: "used" }))).toContain(`|${en.search.noneTitle}|`);
+  });
+  it("lead round a category or an area that MarkX has no more", async () => {
+    answers["/api/v1/search"] = () => "zone_not_found";
+    expect(await sentTo(SearchPage, "", { q: "tecno", zone: "gone", sort: "price" })).toBe("/en/search?q=tecno&sort=price");
+    expect(await sentTo(CategoryPage, "phones", { zone: "gone", stock: "1" })).toBe("/en/c/phones?stock=1");
+    answers["/api/v1/search"] = () => "category_not_found";
+    expect(await sentTo(SearchPage, "", { q: "tecno", category: "pagers" })).toBe("/en/search?q=tecno");
+  });
+  it("end with the last page of the results", async () => {
+    answers["/api/v1/search"] = { ...nothing, total: 60 };
+    expect(await sentTo(SearchPage, "", { q: "tecno", page: "900" })).toBe("/en/search?q=tecno&page=3");
+    expect(await sentTo(CategoryPage, "phones", { page: "4" })).toBe("/en/c/phones?page=3");
+  });
+  it("say how many there are, in thousands too", async () => {
+    answers["/api/v1/search"] = { ...nothing, total: 1234 };
+    expect(plain(await draw(SearchPage, "", { q: "tecno" }))).toContain("|1,234 products for “tecno”|");
+    expect(plain(await draw(CategoryPage, "phones"))).toContain("|1,234 products|");
+  });
+  it("of a category go by the category, never by the words of an earlier search", async () => {
+    await draw(CategoryPage, "phones", { q: "nokia", sort: "price" });
+    expect(asked["/api/v1/search"]).toMatchObject({ category: "phones", sort: "price" });
+    expect(asked["/api/v1/search"]!.q ?? "").toBe("");
+    await draw(SearchPage, "", { q: "nokia" });
+    expect(asked["/api/v1/search"]).toMatchObject({ q: "nokia" });
+  });
+
+  it("clear the filters and keep the words", async () => {
+    expect(from(await draw(SearchPage, "", { q: "tecno", stock: "1" }), "filters-title").split("</form>")[1]).toMatch(/href="\/en\/search\?q=tecno"[^>]*>Clear filters/);
+  });
+  it("open from a shop's page the version whose price stands there", async () => {
+    expect(await draw(ShopPage, "a")).toContain('href="/en/p/tecno?variant=v2"');
+  });
+});
+
+describe("the groups of the home page", () => {
+  it("show six of twelve on a phone where they stand below each other, and all of them in the row that is swiped", async () => {
+    const twelve = (group: string) => Array.from({ length: 12 }, (_, n) => ({ ...card, product_id: `${group}${n}`, slug: `${group}-${n}`, name: `${group} ${n}` }));
+    answers["/api/v1/search/shelves"] = { popular: twelve("popular"), newest: twelve("new"), best_prices: twelve("best"), on_cards: [] };
+    const html = await draw(HomePage);
+    const items = [...html.matchAll(/<li( class="[^"]*")?>(?:(?!<li).)*?href="\/en\/p\/(popular|new|best)-(\d+)"/g)];
+    expect(items).toHaveLength(36);
+    const hidden = items.filter(([, how]) => how?.includes("max-md:hidden")).map(([, , group, n]) => `${group}-${n}`);
+    expect(hidden).toEqual(["popular", "best"].flatMap((group) => [6, 7, 8, 9, 10, 11].map((n) => `${group}-${n}`)));
+  });
+});
+
+describe("the offers of a product", () => {
+  const list = 'id="offers"';
+  it("stand in a list of their own from two shops on: the only one is not said twice", async () => {
+    expect(await draw(ProductPage, "tecno")).toContain(list);
+    answers[`${API}/offers`] = { zone_code: null, offers: [offer] };
+    const html = await draw(ProductPage, "tecno");
+    expect(html).not.toContain(list);
+    expect(html.match(/BUY best/g)).toHaveLength(1);
+  });
+});

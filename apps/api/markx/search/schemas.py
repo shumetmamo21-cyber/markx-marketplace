@@ -42,6 +42,42 @@ class DeliveredToZoneOut(ApiModel):
     fastest_hours: int
 
 
+class CardFactsOut(ApiModel):
+    """What a product card shows beside its name and photo (D-123), read at
+    this moment: the price, the shop whose price it is, that shop's own level
+    and how old the price is, all of one offer; and the product's rating, as
+    its own page shows it. The offer is the one with the lowest price; with
+    `zone`, the one that costs least brought to the door there. With a
+    condition or a seller level chosen, it is one that has it. A product no
+    shop offers names none; one nobody has rated has no average."""
+
+    product_id: uuid.UUID
+    # Null when nobody can order it now.
+    price_santim: int | None
+    # It costs more in another version or shop, and less in none: the price is
+    # a "from".
+    prices_differ: bool
+    # Confirmed by that shop lately (`offers.sink_after_days`).
+    price_is_fresh: bool
+    store_slug: str | None
+    store_name: str | None
+    # That shop's own seller level; 0 without a shop.
+    store_level: int
+    # In how many more shops it can be ordered now.
+    other_shops: int
+    # The version it is the price of, when the product's page opens with
+    # another one.
+    variant_id: uuid.UUID | None
+    # Nothing is brought to a door: the buyer gets it on MarkX (D-115).
+    is_digital: bool
+    # With `zone`: within how many hours the delivery is promised whose total
+    # `delivered` gives (`fastest_hours` may be a dearer one's).
+    door_hours: int | None
+    # Two places, or null with no review.
+    rating_average: float | None
+    rating_count: int
+
+
 class SearchOut(ApiModel):
     query: str
     total: int
@@ -53,6 +89,18 @@ class SearchOut(ApiModel):
     results: list[ProductCardOut]
     # Offered when nothing matched (D.8): the nearest products by spelling.
     did_you_mean: list[ProductCardOut]
+    # For each card above, in its order: its price, shop and rating (D-123).
+    on_cards: list[CardFactsOut] = Field(default_factory=list)
+
+
+class ShelvesOut(ApiModel):
+    """The home page's rows of products a buyer can order now (D-123)."""
+
+    popular: list[ProductCardOut]
+    newest: list[ProductCardOut]
+    best_prices: list[ProductCardOut]
+    # Each product of the rows once: its price, shop and rating.
+    on_cards: list[CardFactsOut]
 
 
 class SuggestionOut(ApiModel):

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { itemsIn, tellCartCount } from "@/lib/cart-count";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
@@ -26,7 +27,8 @@ function problemText(t: Messages["cart"], digital: Messages["digital"], problem:
 
 // The cart is read and changed in the browser, because the API keeps a
 // visitor's cart by a cookie it sets on these very responses (D-036).
-export function CartView({ lang, t, conditions, digital, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; lite?: boolean }) {
+// `empty`: what the page says while nothing is in it, drawn by the server.
+export function CartView({ lang, t, conditions, digital, empty, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; empty: ReactNode; lite?: boolean }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -42,6 +44,11 @@ export function CartView({ lang, t, conditions, digital, lite = false }: { lang:
       setCart(data);
     }
   }, [lang]);
+
+  // The number on the header's cart follows every reading and change here.
+  useEffect(() => {
+    if (cart) tellCartCount(itemsIn(cart));
+  }, [cart]);
 
   useEffect(() => {
     let live = true;
@@ -74,14 +81,7 @@ export function CartView({ lang, t, conditions, digital, lite = false }: { lang:
     );
   }
   if (!cart) return <p role="status" className="text-slate">{t.loading}</p>;
-  if (cart.line_count === 0) {
-    return (
-      <div className="space-y-4">
-        <p>{t.empty}</p>
-        <Link href={`/${lang}/search`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.browse}</Link>
-      </div>
-    );
-  }
+  if (cart.line_count === 0) return empty;
 
   const row = (item: Item) => (
     <li key={item.offer_id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-4 first:border-t-0">

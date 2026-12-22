@@ -10,6 +10,7 @@ import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm, ReviewNotices } from "@/components/ReviewForm";
+import { addToCartLabels } from "@/lib/add-to-cart";
 import { serverApi } from "@/lib/api/server";
 import { digitalStage } from "@/lib/digital";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
@@ -229,7 +230,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                           offerId={offer.id}
                           quantity={alternative.quantity}
                           cartHref={`/${lang}/cart`}
-                          labels={{ add: o.alternativeAdd, adding: t.product.adding, added: t.product.added, failed: t.product.addFailed, cart: t.nav.cart }}
+                          labels={addToCartLabels(t, o.alternativeAdd)}
                         />
                       </div>
                     </li>

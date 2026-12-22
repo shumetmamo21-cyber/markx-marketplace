@@ -27,6 +27,9 @@ class CartItemIn(ApiModel):
     note: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=NOTE_MAX_CHARS)] | None
     ) = None
+    # "Add to cart" on the product page (D-123): a line already in the cart
+    # keeps the larger quantity. The cart itself sets the exact number.
+    keep_larger: bool | None = None
 
 
 class ReorderLineOut(ApiModel):
@@ -138,6 +141,12 @@ class CartOut(ApiModel):
     # Every line is a digital item (D-115): checkout needs no address.
     is_digital: bool = False
     groups: list[CartGroupOut]
+
+
+class CartCountOut(ApiModel):
+    """How many items the cart holds: the quantities of its lines, added up."""
+
+    items: int
 
 
 class DeliveryChoiceIn(ApiModel):

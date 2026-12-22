@@ -492,10 +492,16 @@ address (D-059).
   aliases, variants or sellers, queue the rebuild in the same transaction.**
   Also the synonym tool and the product-request form.
 - `selectors.py` answers queries (D-052): normalise, expand synonyms, match
-  by words, sound or letters, filter, rank, log the query.
+  by words, sound or letters, filter, rank, log the query. `card_facts`
+  (D-123) adds what each product card says about one offer: its price, shop
+  and version, and how it is rated. It reads the offers as they are now, not
+  the search document, so a change of price is on the card at once.
+  `shelves` gives the home page's three groups.
 - Tests: `tests/api/test_search_index.py` (the document follows every kind
   of change) and `tests/api/test_search.py` (matching in three scripts,
-  filters, ranking, the log, staff tools, the request form).
+  filters, ranking, the log, staff tools, the request form), and
+  `tests/api/test_d123_browsing.py` (the cards, the home page's groups, the
+  cart's number).
 
 ## Database
 

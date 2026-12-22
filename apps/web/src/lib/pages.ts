@@ -1,0 +1,33 @@
+/** The first word, after the language, of every address MarkX has a page for.
+ * `pages.test.ts` keeps the list in step with the folders of `app/[lang]`. */
+const PAGES = new Set([
+  "account",
+  "admin",
+  "banned-items",
+  "c",
+  "cart",
+  "categories",
+  "checkout",
+  "confirm-email",
+  "forgot-password",
+  "help",
+  "lite",
+  "orders",
+  "p",
+  "register",
+  "reset-password",
+  "reviews",
+  "s",
+  "search",
+  "seller",
+  "sign-in",
+  "track",
+]);
+
+/** The proxy says with this header that it has answered "not found" itself. */
+export const NOT_FOUND_HEADER = "x-markx-not-found";
+
+/** Whether some page may be at `/am/<word>…`; the home page has no word. */
+export function hasPage(word: string): boolean {
+  return !word || PAGES.has(word);
+}

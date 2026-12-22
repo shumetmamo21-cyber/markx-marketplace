@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
@@ -23,7 +23,7 @@ from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Store
-from markx.sellers.selectors import public_store
+from markx.sellers.selectors import named_stores, public_store
 from markx.trust.models import RatingSummary, Review, ReviewStatus
 
 
@@ -44,6 +44,44 @@ def summary(db: Session, subject_type: str, subject_ids: Sequence[uuid.UUID]) ->
         "count": count,
         "average": round(total / count, 2) if count else None,
         "stars": stars,
+    }
+
+
+def card_ratings(
+    db: Session, product_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, tuple[float, int]]:
+    """Each rated product's average, to two places, and how many reviews, for
+    the product cards (D-123): the same totals its own page shows, with the
+    reviews of the products merged into it. An unrated product is left out."""
+    if not product_ids:
+        return {}
+    family = (
+        select(Product.id.label("shown"), Product.id.label("member"))
+        .where(Product.id.in_(list(product_ids)))
+        .cte("family", recursive=True)
+    )
+    family = family.union_all(
+        select(family.c.shown, Product.id).where(Product.merged_into_id == family.c.member)
+    )
+    rows = db.execute(
+        select(
+            family.c.shown,
+            func.sum(RatingSummary.rating_sum),
+            func.sum(RatingSummary.review_count),
+        )
+        .join(
+            RatingSummary,
+            and_(
+                RatingSummary.subject_type == "product",
+                RatingSummary.subject_id == family.c.member,
+            ),
+        )
+        .group_by(family.c.shown)
+    ).all()
+    return {
+        product_id: (round(int(total) / int(count), 2), int(count))
+        for product_id, total, count in rows
+        if count
     }
 
 
@@ -97,10 +135,12 @@ def product_reviews(
     family = select(Product.id).where(Product.id == survivor.id).cte("family", recursive=True)
     family = family.union_all(select(Product.id).where(Product.merged_into_id == family.c.id))
     ids = list(db.scalars(select(family.c.id)))
+    rows = _rows(db, _published(Review.product_id.in_(ids), before, limit), language)
     return {
         "product_slug": survivor.slug,
         "summary": summary(db, "product", ids),
-        "reviews": _rows(db, _published(Review.product_id.in_(ids), before, limit), language),
+        "reviews": rows,
+        "stores": named_stores(db, {row["store_slug"] for row in rows}),
     }
 
 

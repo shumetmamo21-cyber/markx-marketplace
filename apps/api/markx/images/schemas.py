@@ -5,6 +5,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from markx.sellers.schemas import NamedStoreOut
+
 
 class PublicImageOut(BaseModel):
     id: uuid.UUID
@@ -25,6 +27,8 @@ class ProductImagesOut(BaseModel):
     product_slug: str
     catalogue: list[PublicImageOut]
     real_photos: list[RealPhotoOut]
+    # The shops of the real photos, each once, by name (D-123).
+    stores: list[NamedStoreOut] = Field(default_factory=list)
 
 
 class ImageOut(BaseModel):

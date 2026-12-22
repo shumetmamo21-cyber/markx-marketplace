@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/BottomNav";
+import { OpeningScreen } from "@/components/OpeningScreen";
 import { RecoveryWarning } from "@/components/RecoveryWarning";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -7,7 +8,7 @@ import { shownAs } from "@/lib/email-sign-in";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
-import { getMe } from "@/lib/session";
+import { getCartCount, getMe } from "@/lib/session";
 import { menuCategories } from "@/lib/side-menu";
 import { notFound } from "next/navigation";
 
@@ -26,17 +27,19 @@ async function categoriesFor(lang: Locale) {
 export default async function ShopLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, me, lite, categories] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang)]);
+  const [t, me, lite, categories, cartItems] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang), getCartCount()]);
   const person = me ? { who: shownAs(me), hasShop: me.sellers.length > 0 } : null;
   return (
-    <>
-      <SiteHeader lang={lang} t={t} person={person} categories={categories} />
+    // The footer stands at the bottom of the screen when a page is short.
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader lang={lang} t={t} person={person} categories={categories} cartItems={cartItems} />
       <RecoveryWarning pending={me?.recovery_pending} lang={lang} t={t.account} />
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 md:py-6">
         {children}
       </main>
       <SiteFooter t={t} lang={lang} lite={lite} />
       <BottomNav lang={lang} t={t} />
-    </>
+      <OpeningScreen label={t.nav.opening} />
+    </div>
   );
 }

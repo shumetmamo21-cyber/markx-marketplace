@@ -19,11 +19,25 @@ products, never listings. Every first-page query is logged with its count.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import Select, Text, and_, case, false, func, literal, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Select,
+    Text,
+    and_,
+    case,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+)
+from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
+from sqlalchemy.orm import Session, aliased
 
 from markx.catalog import visibility
 from markx.catalog.models import (
@@ -39,14 +53,18 @@ from markx.core.ethiopic import detect_script, normalize_text, skeleton_key
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
+from markx.reviews.selectors import card_ratings
 from markx.search.models import SearchDocument, SearchQuery, SearchSynonym
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import RatingSummary
 
-Sort = Literal["relevance", "price", "freshness", "total"]
+Sort = Literal["relevance", "price", "freshness", "total", "newest"]
 
 MAX_QUERY_LENGTH = 100
 MAX_WORDS = 8
+# How many products a row of the home page has (PROVISIONAL P-123-1, D-123):
+# twelve fill a wide screen's lines of six, of four, of three and of two.
+SHELF_SIZE = 12
 # word_similarity() at or above this counts as a typo-level match. Chosen on
 # the test catalogue; the golden set of real queries (P8) will tune it.
 LETTER_MATCH = 0.45
@@ -146,19 +164,60 @@ def _zone_id(db: Session, code: str | None) -> uuid.UUID | None:
     return found
 
 
-def _delivered(db: Session, zone_id: uuid.UUID, max_hours: int | None) -> Any:
-    """Per product, the cheapest total to the buyer's door in one zone and the
-    fastest promised delivery there (C-03; D-107). Computed on every read,
-    never stored, from exactly the offers the product page lists (D-029): an
-    active offer in stock, from a trading shop verified to the publishing
-    level, on an active version. A total is the offer's price plus the fee of
-    one active delivery method the offer uses into the zone (the shop's rider
-    or the partner courier); the cheapest pair is the product page's own
-    total (`offers.selectors.product_offers`). PROVISIONAL (P-107-1,
-    D-107): collection at the shop is not delivery to the door and counts
-    for neither. With `max_hours`, only
-    methods promised within that many hours count, so the total is the
-    cheapest way to have it within that time."""
+def _offered(db: Session, *columns: Any) -> Select[Any]:
+    """The offers a buyer may see now, exactly those the product page lists
+    (D-029): active, on an active version, from a trading shop verified to
+    the publishing level whose new orders are not paused (D-116)."""
+    return (
+        select(*columns)
+        .select_from(Offer)
+        .join(Inventory, Inventory.offer_id == Offer.id)
+        .join(Seller, Seller.id == Offer.seller_id)
+        .join(Store, Store.seller_id == Seller.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(
+            Offer.status == OfferStatus.ACTIVE,
+            Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),
+            Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
+            ProductVariant.is_active,
+        )
+    )
+
+
+def _can_be_ordered() -> Any:
+    """In stock, or needing none: made to order (D-114) or digital (D-115)."""
+    return or_(
+        Inventory.on_hand - Inventory.reserved > 0,
+        Offer.made_to_order_days.is_not(None),
+        Offer.digital_delivery.is_not(None),
+    )
+
+
+def _asked_of_an_offer(condition: str | None, min_level: int | None) -> list[Any]:
+    """The buyer's choices that one offer either meets or does not (D-123).
+    With "Used" chosen, the price, the shop and the total to the door are
+    those of a used one, never a new one's."""
+    wanted: list[Any] = []
+    if condition is not None:
+        wanted.append(Offer.condition == condition)
+    if min_level is not None:
+        wanted.append(Seller.verification_level >= min_level)
+    return wanted
+
+
+def _to_the_door(
+    db: Session,
+    zone_id: uuid.UUID,
+    max_hours: int | None,
+    wanted: Sequence[Any],
+    *columns: Any,
+) -> Select[Any]:
+    """Every way to have something brought to one zone: an offer that can be
+    ordered, with one active delivery method it uses into the zone (the
+    shop's rider or the partner courier). PROVISIONAL (P-107-1, D-107):
+    collection at the shop is not delivery to the door. With `max_hours`,
+    only methods promised within that many hours count."""
     method_matches = or_(
         and_(
             DeliveryRate.method == DeliveryMode.SELLER_RIDER.value, Offer.delivers_by_seller_rider
@@ -169,34 +228,68 @@ def _delivered(db: Session, zone_id: uuid.UUID, max_hours: int | None) -> Any:
         ),
     )
     statement = (
-        select(
-            ProductVariant.product_id.label("product_id"),
-            func.min(Offer.price_santim + DeliveryRate.fee_santim).label("total"),
-            func.min(DeliveryRate.promised_hours).label("hours"),
-        )
-        .select_from(Offer)
-        .join(Inventory, Inventory.offer_id == Offer.id)
-        .join(Seller, Seller.id == Offer.seller_id)
-        .join(Store, Store.seller_id == Seller.id)
-        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        _offered(db, *columns)
         .join(
             DeliveryRate,
             and_(DeliveryRate.zone_id == zone_id, DeliveryRate.is_active, method_matches),
         )
-        .where(
-            Offer.status == OfferStatus.ACTIVE,
-            Seller.status == SellerStatus.ACTIVE,
-            Seller.bill_paused_at.is_(None),  # D-116: new orders paused
-            Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
-            ProductVariant.is_active,
-            # In stock, or made to order (D-114).
-            or_(Inventory.on_hand - Inventory.reserved > 0, Offer.made_to_order_days.is_not(None)),
-        )
-        .group_by(ProductVariant.product_id)
+        .where(_can_be_ordered(), *wanted)
     )
     if max_hours is not None:
         statement = statement.where(DeliveryRate.promised_hours <= max_hours)
-    return statement.subquery("delivered")
+    return statement
+
+
+def _cheapest_there(db: Session) -> tuple[Any, ...]:
+    """The order of the ways there (`_to_the_door`): the cheapest total, then
+    the faster one, then as the product page orders its offers."""
+    return (
+        Offer.price_santim + DeliveryRate.fee_santim,
+        DeliveryRate.promised_hours,
+        *_product_page_order(db),
+    )
+
+
+def _delivered(
+    db: Session, zone_id: uuid.UUID, max_hours: int | None, wanted: Sequence[Any]
+) -> Any:
+    """Per product, the cheapest total to the buyer's door in one zone and the
+    fastest promised delivery there (C-03; D-107). Computed on every read,
+    never stored, from exactly the offers the product page lists. A total is
+    the offer's price plus the fee of one delivery method; the cheapest pair
+    is the product page's own total (`offers.selectors.product_offers`). With
+    `max_hours` the total is the cheapest way to have it within that time.
+    `price` is that of the offer whose total it is (D-123)."""
+    prices = func.array_agg(
+        aggregate_order_by(Offer.price_santim, *_cheapest_there(db)), type_=ARRAY(BigInteger)
+    )
+    return (
+        _to_the_door(
+            db, zone_id, max_hours, wanted,
+            ProductVariant.product_id.label("product_id"),
+            func.min(Offer.price_santim + DeliveryRate.fee_santim).label("total"),
+            func.min(DeliveryRate.promised_hours).label("hours"),
+            prices[1].label("price"),
+        )
+        .group_by(ProductVariant.product_id)
+        .subquery("delivered")
+    )  # fmt: skip
+
+
+def _first_offered() -> Any:
+    """Per product, when a shop first offered it (D-123): from then on a buyer
+    could buy it here. Not when staff wrote its page: that may lie waiting for
+    months before anyone sells it."""
+    return (
+        select(
+            ProductVariant.product_id.label("product_id"),
+            func.min(Offer.created_at).label("at"),
+        )
+        .select_from(Offer)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .group_by(ProductVariant.product_id)
+        .subquery("first_offered")
+    )
 
 
 def _public_documents() -> Select[Any]:
@@ -211,9 +304,15 @@ def _public_documents() -> Select[Any]:
     )
 
 
-def _cards(db: Session, docs: list[SearchDocument], language: str) -> list[dict[str, Any]]:
+def _cards(
+    db: Session,
+    docs: list[SearchDocument],
+    language: str,
+    prices: dict[uuid.UUID, int | None] | None = None,
+) -> list[dict[str, Any]]:
     """The product card used everywhere (D.9): name, "from" price, sellers,
-    best seller level, freshness."""
+    best seller level, freshness. `prices`: the lowest price of the offers
+    the buyer asked for (`_asked_of_an_offer`), in place of the lowest of all."""
     if not docs:
         return []
     ids = [doc.product_id for doc in docs]
@@ -240,17 +339,216 @@ def _cards(db: Session, docs: list[SearchDocument], language: str) -> list[dict[
             or names.get(doc.product_id, {}).get(other, ""),
             "brand": brands.get(doc.brand_id) if doc.brand_id else None,
             "category_path": doc.category_path,
-            "min_price_santim": doc.min_price_santim,
+            "min_price_santim": doc.min_price_santim if prices is None else prices[doc.product_id],
             "offer_count": doc.offer_count,
             "seller_count": doc.seller_count,
             "best_seller_level": doc.best_seller_level,
-            "in_stock": doc.in_stock,
+            "in_stock": doc.in_stock if prices is None else prices[doc.product_id] is not None,
             "price_is_fresh": doc.freshest_price_at is not None
             and doc.freshest_price_at >= sink_before,
             "thumb_url": thumbs.get(doc.product_id),
         }
         for doc in docs
     ]
+
+
+def _product_page_order(db: Session) -> tuple[Any, ...]:
+    """Offers that cost the same stand in the product page's order (D.7): a
+    price confirmed lately before one that has sunk, the higher seller level,
+    the price confirmed last."""
+    return (
+        (Offer.price_confirmed_at >= _sink_before(db)).desc(),
+        Seller.verification_level.desc(),
+        Offer.price_confirmed_at.desc(),
+        Offer.id,
+    )
+
+
+def card_facts(
+    db: Session,
+    cards: list[dict[str, Any]],
+    *,
+    condition: str | None = None,
+    min_level: int | None = None,
+    zone_id: uuid.UUID | None = None,
+    max_hours: int | None = None,
+) -> list[dict[str, Any]]:
+    """What the cards say beside themselves (D-123): each product once, in the
+    cards' order, with one offer's own price, shop, level and age, never the
+    best of each from different shops, and the product's rating.
+
+    That offer is, among those the buyer asked for, one that can be ordered
+    before one that is sold out, then the lowest price. With a zone it is the
+    one that costs least brought to the door there, whose total `_delivered`
+    gives: a lower price that nobody brings there would stand beside another
+    shop's total, or another version's. All of it is read now: the search
+    document is rebuilt a little after a change, and a card must not say one
+    shop's name beside another's price."""
+    product_ids = list(dict.fromkeys(card["product_id"] for card in cards))
+    if not product_ids:
+        return []
+    wanted = _asked_of_an_offer(condition, min_level)
+    of_these = ProductVariant.product_id.in_(product_ids)
+    one_each = distinct_on(ProductVariant.product_id)
+    price = case((_can_be_ordered(), Offer.price_santim))
+    # What a card says of its one offer.
+    offer_facts = (
+        ProductVariant.product_id,
+        Offer.variant_id,
+        price.label("price"),
+        (Offer.price_confirmed_at >= _sink_before(db)).label("fresh"),
+        Offer.digital_delivery.is_not(None).label("digital"),
+        Store.slug,
+        Store.name,
+        Seller.verification_level.label("level"),
+    )
+    # Where it can be ordered now, and between which prices.
+    shops = {
+        row.product_id: row
+        for row in db.execute(
+            _offered(
+                db,
+                ProductVariant.product_id,
+                func.count(case((_can_be_ordered(), Offer.seller_id)).distinct()).label(
+                    "open_shops"
+                ),
+                func.min(price).label("lowest"),
+                func.max(price).label("highest"),
+            )
+            .where(of_these, *wanted)
+            .group_by(ProductVariant.product_id)
+        )
+    }
+    shown = {
+        row.product_id: row
+        for row in db.execute(
+            _offered(db, *offer_facts)
+            .where(of_these, *wanted)
+            .order_by(
+                ProductVariant.product_id,
+                _can_be_ordered().desc(),
+                Offer.price_santim,
+                *_product_page_order(db),
+            )
+            .ext(one_each)
+        )
+    }
+    # The version each product's own page opens with: the first that can be
+    # ordered now, or the first of all.
+    version = aliased(ProductVariant)
+    on_offer = (
+        _offered(db, Offer.id)
+        .where(Offer.variant_id == version.id, _can_be_ordered())
+        .correlate(version)
+        .exists()
+    )
+    opens_with = dict(
+        db.execute(
+            select(version.product_id, version.id)
+            .where(version.product_id.in_(product_ids), version.is_active)
+            .order_by(version.product_id, on_offer.desc(), version.position, version.id)
+            .ext(distinct_on(version.product_id))
+        ).all()
+    )
+    to_the_door: dict[uuid.UUID, Any] = {}
+    if zone_id is not None:
+        to_the_door = {
+            row.product_id: row
+            for row in db.execute(
+                _to_the_door(
+                    db, zone_id, max_hours, wanted,
+                    *offer_facts, DeliveryRate.promised_hours.label("hours"),
+                )
+                .where(of_these)
+                .order_by(ProductVariant.product_id, *_cheapest_there(db))
+                .ext(one_each)
+            )
+        }  # fmt: skip
+    ratings = card_ratings(db, product_ids)
+    facts = []
+    for product_id in product_ids:
+        sold, door = shops.get(product_id), to_the_door.get(product_id)
+        offer = door or shown.get(product_id)
+        average, count = ratings.get(product_id, (None, 0))
+        facts.append(
+            {
+                "product_id": product_id,
+                "price_santim": offer.price if offer else None,
+                "prices_differ": bool(
+                    offer
+                    and sold
+                    and offer.price is not None
+                    and sold.lowest == offer.price < sold.highest
+                ),
+                "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
+                "store_slug": offer.slug if offer else None,
+                "store_name": offer.name if offer else None,
+                "store_level": offer.level if offer else 0,
+                "other_shops": max(sold.open_shops - 1, 0) if sold else 0,
+                "variant_id": offer.variant_id
+                if offer and offer.variant_id != opens_with.get(product_id)
+                else None,
+                "is_digital": bool(offer and offer.digital),
+                "door_hours": door.hours if door else None,
+                "rating_average": average,
+                "rating_count": count,
+            }
+        )
+    return facts
+
+
+def shelves(db: Session, language: str) -> dict[str, Any]:
+    """The home page's rows (D-123), each of products that can be ordered now:
+
+    - popular: the most sold first (completed orders); where as many were
+      sold, the one that more shops sell (PROVISIONAL P-123-2); the order of
+      a search without words, so that "See all" goes on where the row ends;
+    - newest: the product that a shop first offered last (PROVISIONAL
+      P-123-5);
+    - best prices: the lowest price first, where the shop that asks it has
+      confirmed it lately (PROVISIONAL P-123-3: a price that has sunk is not
+      called a best one, and another shop's fresh price does not refresh it).
+
+    One call instead of three searches: many phones share one network
+    address here, and the search limit counts per address (D-059)."""
+    sink_before = _sink_before(db)
+    fresh = SearchDocument.freshest_price_at >= sink_before
+    in_stock = _public_documents().where(SearchDocument.in_stock)
+    first_offered = _first_offered()
+    confirmed_lately = (
+        _offered(db, Offer.id)
+        .where(
+            ProductVariant.product_id == SearchDocument.product_id,
+            Offer.price_santim == SearchDocument.min_price_santim,
+            Offer.price_confirmed_at >= sink_before,
+            _can_be_ordered(),
+        )
+        .correlate(SearchDocument)
+        .exists()
+    )
+    rows = {
+        "popular": in_stock.order_by(
+            SearchDocument.popularity.desc(),
+            SearchDocument.seller_count.desc(),
+            fresh.desc().nulls_last(),
+            SearchDocument.best_seller_level.desc(),
+            SearchDocument.min_price_santim.asc().nulls_last(),
+            SearchDocument.product_id,
+        ),
+        "newest": in_stock.join(
+            first_offered, first_offered.c.product_id == SearchDocument.product_id
+        ).order_by(first_offered.c.at.desc(), SearchDocument.product_id.desc()),
+        "best_prices": in_stock.where(confirmed_lately).order_by(
+            SearchDocument.min_price_santim.asc().nulls_last(),
+            SearchDocument.popularity.desc(),
+            SearchDocument.product_id,
+        ),
+    }
+    cards = {
+        name: _cards(db, list(db.scalars(statement.limit(SHELF_SIZE))), language)
+        for name, statement in rows.items()
+    }
+    return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
 
 
 def search(
@@ -273,6 +571,7 @@ def search(
     offset: int = 0,
     user_id: uuid.UUID | None = None,
     log: bool = True,
+    names_only: bool = False,
 ) -> dict[str, Any]:
     if zone is None and (sort == "total" or max_delivery_hours is not None):
         # A total to the door and a delivery time exist only for a place
@@ -308,12 +607,52 @@ def search(
     brand_id = _brand_id(db, brand)
     if brand_id is not None:
         statement = statement.where(SearchDocument.brand_id == brand_id)
+    # The price that is compared, sorted by and shown: the product's lowest in
+    # stock; with a condition or a seller level chosen, the lowest of the
+    # offers that have it (D-123). Before, "New" showed and compared the price
+    # of a used one, and "Level 3" that of a shop of level 1.
+    wanted = _asked_of_an_offer(condition, min_level)
+    lowest: Any = SearchDocument.min_price_santim
+    in_stock: Any = SearchDocument.in_stock
+    if wanted:
+        asked_for = (
+            _offered(
+                db,
+                ProductVariant.product_id.label("product_id"),
+                func.min(Offer.price_santim).label("price"),
+            )
+            .where(_can_be_ordered(), *wanted)
+            .group_by(ProductVariant.product_id)
+            .subquery("asked_for")
+        )
+        lowest, in_stock = asked_for.c.price, asked_for.c.price.is_not(None)
+        statement = statement.join(
+            asked_for,
+            asked_for.c.product_id == SearchDocument.product_id,
+            # A condition is one of the goods in stock (`facets`); a shop of the
+            # level asked for may be sold out, and stays with "Out of stock".
+            isouter=condition is None,
+        )
+    price = lowest
+    delivered: Any = None
+    if zone_id is not None:
+        delivered = _delivered(db, zone_id, max_delivery_hours, wanted)
+        statement = statement.join(
+            delivered,
+            delivered.c.product_id == SearchDocument.product_id,
+            # The speed filter keeps only what arrives in time; without it
+            # every product stays, those that do not deliver there last.
+            isouter=max_delivery_hours is None,
+        )
+        # There, the price on the card is that of the offer that costs least
+        # brought to the door (`card_facts`).
+        price = func.coalesce(delivered.c.price, lowest)
     if condition is not None:
         statement = statement.where(SearchDocument.facets.contains({"condition": [condition]}))
     if min_price is not None:
-        statement = statement.where(SearchDocument.min_price_santim >= min_price)
+        statement = statement.where(price >= min_price)
     if max_price is not None:
-        statement = statement.where(SearchDocument.min_price_santim <= max_price)
+        statement = statement.where(price <= max_price)
     if min_level is not None:
         statement = statement.where(SearchDocument.best_seller_level >= min_level)
     if min_rating is not None:
@@ -331,34 +670,32 @@ def search(
             .exists()
         )
     if in_stock_only:
-        statement = statement.where(SearchDocument.in_stock)
-    delivered: Any = None
-    if zone_id is not None:
-        delivered = _delivered(db, zone_id, max_delivery_hours)
-        statement = statement.join(
-            delivered,
-            delivered.c.product_id == SearchDocument.product_id,
-            # The speed filter keeps only what arrives in time; without it
-            # every product stays, those that do not deliver there last.
-            isouter=max_delivery_hours is None,
-        )
+        statement = statement.where(in_stock)
 
     total = int(db.scalar(select(func.count()).select_from(statement.subquery())) or 0)
 
     fresh = SearchDocument.freshest_price_at >= _sink_before(db)
+    # Without words, the order of the home page's "Popular" (P-123-2).
     relevance = (
-        tier.desc() if normalized else SearchDocument.popularity.desc(),
-        SearchDocument.in_stock.desc(),
+        *(
+            (tier.desc(), in_stock.desc())
+            if normalized
+            else (
+                SearchDocument.popularity.desc(),
+                in_stock.desc(),
+                SearchDocument.seller_count.desc(),
+            )
+        ),
         fresh.desc().nulls_last(),
         SearchDocument.best_seller_level.desc(),
-        SearchDocument.min_price_santim.asc().nulls_last(),
+        price.asc().nulls_last(),
         SearchDocument.popularity.desc(),
         closeness.desc() if normalized else SearchDocument.product_id,
     )
     if sort == "price":
         order: tuple[Any, ...] = (
-            SearchDocument.in_stock.desc(),
-            SearchDocument.min_price_santim.asc().nulls_last(),
+            in_stock.desc(),
+            price.asc().nulls_last(),
             *relevance,
         )
     elif sort == "freshness":
@@ -366,13 +703,23 @@ def search(
     elif sort == "total":
         # Total cost to the door (C-03): never changed by a paid placement.
         order = (delivered.c.total.asc().nulls_last(), *relevance)
+    elif sort == "newest":
+        # The product that a shop first offered last (PROVISIONAL P-123-5).
+        first_offered = _first_offered()
+        statement = statement.join(
+            first_offered, first_offered.c.product_id == SearchDocument.product_id, isouter=True
+        )
+        order = (in_stock.desc(), first_offered.c.at.desc().nulls_last(), *relevance)
     else:
         order = relevance
-    docs = list(
-        db.scalars(
-            statement.order_by(*order, SearchDocument.product_id).limit(limit).offset(offset)
-        )
-    )
+    found = db.execute(
+        statement.add_columns(lowest.label("lowest"))
+        .order_by(*order, SearchDocument.product_id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    docs: list[SearchDocument] = [row[0] for row in found]
+    prices = {row[0].product_id: row.lowest for row in found} if wanted else None
     totals: dict[uuid.UUID, dict[str, Any]] = {}
     if delivered is not None and docs:
         totals = {
@@ -416,13 +763,20 @@ def search(
             )
         )
         db.flush()
+    results = _cards(db, docs, language, prices)
+    # What was chosen speaks of the results; "did you mean" is about words only.
+    facts = [] if names_only else card_facts(
+        db, results, condition=condition, min_level=min_level, zone_id=zone_id,
+        max_hours=max_delivery_hours,
+    ) or card_facts(db, did_you_mean)  # fmt: skip
     return {
         "query": raw,
         "total": total,
         "zone_code": zone if zone_id is not None else None,
         "delivered": [totals[doc.product_id] for doc in docs if doc.product_id in totals],
-        "results": _cards(db, docs, language),
+        "results": results,
         "did_you_mean": did_you_mean,
+        "on_cards": facts,
     }
 
 
@@ -430,7 +784,7 @@ def suggest(db: Session, query: str, *, language: str, limit: int = 8) -> list[d
     """Names as the buyer types: the same matching, nothing logged."""
     if not normalize_text(query.strip()[:MAX_QUERY_LENGTH]):
         return []
-    found = search(db, query, language=language, limit=limit, log=False)
+    found = search(db, query, language=language, limit=limit, log=False, names_only=True)
     return [{"slug": card["slug"], "name": card["name"]} for card in found["results"]]
 
 

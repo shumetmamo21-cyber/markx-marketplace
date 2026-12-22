@@ -170,6 +170,15 @@ class MemberOut(ApiModel):
 # -- public ----------------------------------------------------------------------
 
 
+class NamedStoreOut(ApiModel):
+    """A shop behind a product's reviews or photos (D-123): the name it trades
+    under, and whether it has a page to open now."""
+
+    slug: str
+    name: str
+    has_page: bool
+
+
 class PublicStoreOut(ApiModel):
     """The store page (S-03). No phone number: buyer and seller see each
     other's number only after the seller confirms an order (blueprint C.5)."""

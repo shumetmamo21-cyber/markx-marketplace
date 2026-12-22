@@ -13,6 +13,8 @@ export const COLOURS = {
   highland: "#11694e", // the green: buttons, links, chosen chips, success
   pine: "#0b4f3a", // darker green: hover, the footer, the shop and staff bars
   mint: "#e7f4ee", // light green: notes, badges, highlighted panels
+  mist: "#f3f9f6", // the faintest green: behind photos and placeholders (D-123)
+  sage: "#8fc4ae", // a middle green for MarkX's own drawings, never for words (D-123)
   clay: "#b93a26", // danger and errors only
   slate: "#4f5f57", // quieter words
   line: "#d3e3da", // borders and dividers

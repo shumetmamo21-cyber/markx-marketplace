@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from markx.sellers.schemas import NamedStoreOut
+
 
 class ReviewIn(BaseModel):
     product_rating: int = Field(ge=1, le=5)
@@ -50,6 +52,8 @@ class ProductReviewsOut(BaseModel):
     product_slug: str
     summary: RatingSummaryOut
     reviews: list[PublicReviewOut]
+    # The shops these reviews are about, each once, by name (D-123).
+    stores: list[NamedStoreOut] = Field(default_factory=list)
 
 
 class StoreReviewsOut(BaseModel):

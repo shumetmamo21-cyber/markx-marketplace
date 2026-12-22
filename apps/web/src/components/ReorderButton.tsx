@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { Reorder } from "@/lib/api/types";
+import { recountCart } from "@/lib/cart-count";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 
@@ -34,6 +35,7 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
       setFailed(errorCode(error));
       return;
     }
+    void recountCart();
     if (data.missing.length === 0 && data.added.every((line) => line.unit_price_santim === line.paid_unit_price_santim)) {
       router.push(cart);
       return;

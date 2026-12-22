@@ -40,6 +40,7 @@ from markx.offers.models import (
     OfferPriceHistory,
     OfferStatus,
 )
+from markx.reviews.selectors import card_ratings
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import Report, ReportStatus, ReportTarget
 
@@ -354,14 +355,17 @@ def product_offers(
         ranked.append((key, row))
     ranked.sort(key=lambda pair: pair[0])
     offers = [row for _, row in ranked]
-    for index, row in enumerate(offers):
-        row["is_default"] = index == 0 and row["in_stock"]
+    # The best offer of each version, and why: every version is bought by itself.
+    versions: set[uuid.UUID] = set()
+    for row in offers:
+        row["is_default"] = row["in_stock"] and row["variant_id"] not in versions
         row["default_reason"] = None
-    if offers and offers[0]["is_default"]:
-        offers[0]["default_reason"] = (
-            "lowest_total_delivered" if offers[0]["delivery_fee_santim"] is not None
-            else "lowest_price"
-        )  # fmt: skip
+        if row["is_default"]:
+            row["default_reason"] = (
+                "lowest_total_delivered" if row["delivery_fee_santim"] is not None
+                else "lowest_price"
+            )  # fmt: skip
+        versions.add(row["variant_id"])
     in_stock_prices = [row["price_santim"] for row in offers if row["in_stock"]]
     return {
         "product_slug": product.slug,
@@ -416,9 +420,12 @@ def store_price_list(
         .order_by(Offer.id)
         .limit(limit)
     ).all()
-    names = _product_names(db, {product.id for *_, product in rows}, language)
+    product_ids = {product.id for *_, product in rows}
+    names = _product_names(db, product_ids, language)
     labels = variant_labels(db, (product for *_, product in rows), language)
-    thumbs = first_thumbnails(db, sorted({product.id for *_, product in rows}))
+    thumbs = first_thumbnails(db, sorted(product_ids))
+    ratings = card_ratings(db, sorted(product_ids))
+    sink_before = _sink_before(db)
     out = []
     for offer, inventory, seller, store, variant, product in rows:
         row = _public_row(offer, inventory, seller, store)
@@ -427,6 +434,8 @@ def store_price_list(
         row["thumb_url"] = thumbs.get(product.id)
         row["variant_attributes"] = variant.attribute_values
         row["variant_label"] = labels.get(variant.id, "")
+        row["price_is_fresh"] = offer.price_confirmed_at >= sink_before
+        row["rating_average"], row["rating_count"] = ratings.get(product.id, (None, 0))
         out.append(row)
     return out
 

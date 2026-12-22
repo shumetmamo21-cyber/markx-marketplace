@@ -59,3 +59,16 @@ export async function getGuestCheckoutTerms(): Promise<GuestCheckoutTerms> {
   }
   return { enabled: false, max_order_value_santim: 0, shop_collection: false };
 }
+
+/** How many items the visitor's cart holds, for the header (D-123). Without
+ * an answer the header simply shows no number: no page waits for it or fails
+ * over it. */
+export async function getCartCount(): Promise<number> {
+  const api = await serverApi();
+  try {
+    const { data } = await api.GET("/api/v1/cart/count", {});
+    return data?.items ?? 0;
+  } catch {
+    return 0;
+  }
+}

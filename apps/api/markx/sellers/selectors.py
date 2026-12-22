@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import func, select
@@ -168,3 +169,22 @@ def public_store(db: Session, slug: str) -> tuple[Seller, Store] | None:
         .where(Store.slug == slug, Seller.status == SellerStatus.ACTIVE)
     ).first()
     return (row[0], row[1]) if row is not None else None
+
+
+def named_stores(db: Session, slugs: Collection[str]) -> list[dict[str, Any]]:
+    """The shops behind what a product page shows, its reviews and the shops'
+    own photos (D-123): each once, by the name it trades under, and whether it
+    has a page to open now (`public_store`'s rule). A shop that has stopped
+    trading keeps its buyers' reviews and has no page."""
+    if not slugs:
+        return []
+    rows = db.execute(
+        select(Store.slug, Store.name, Seller.status)
+        .join(Seller, Seller.id == Store.seller_id)
+        .where(Store.slug.in_(set(slugs)))
+        .order_by(Store.slug)
+    ).all()
+    return [
+        {"slug": slug, "name": name, "has_page": status == SellerStatus.ACTIVE}
+        for slug, name, status in rows
+    ]

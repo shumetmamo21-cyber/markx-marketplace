@@ -9736,6 +9736,305 @@ address, and "Sign out on every device" could end in an error beside a
 sign-in. Each was mended, in the code, in a test or in these documents; what
 stays as it is stands under "What remains".
 
+## D-123 Professional redesign, part one: browsing (the founder's request of 11 December 2026, part 3 of 4)
+
+**The founder's request of 11 December 2026, part 3 of 4** (part 4 is the
+account, the shop and buying). **It replaces, in the blueprint's design
+chapter,** "no shadows in lists" and words of 16 pixels or more (I.3: on a card,
+two across on a phone, the name has 14 pixels and the shop 12), "a text label
+on every icon" (I.2: the three lines, and on a phone the account and the cart,
+are icons alone, each with a name for screen readers), the seller's level and
+the freshness mark on every card (I.5, I.8: a card has a tick for a shop of
+level 2 or higher and says only when a price has **not** been confirmed lately;
+the product's own page says both in full), and the word beside the menu button
+that D-118 had chosen. The blueprint file itself is left as it was, as
+AGENTS.md requires; this entry is the record. **Follows** D-062 (the two sizes
+of a photo), D-084 (the page-weight limit), D-100 (axe in the journeys), D-107
+(the total to the door, lite mode), D-113 (white and green), D-114 (the
+category tree) and D-118
+(the header and its menu). **Accepted.** 22 December 2026, branch
+`claude/dreamy-volta-uplbjm-part3`, from `main` at `6df94a6` (the merge of
+part 2) with the complete history. **No migration: no table or column is added
+or changed. MarkX moves no customer's money. Nothing deployed: no server was
+reached; no account or paid resource was made.**
+
+### What the founder asked
+
+"The founder wants MarkX to look and feel as professional as the big
+marketplaces, with its own white-and-green identity. Follow the proven layout
+patterns of the major shopping apps, but never copy any company's logo, icons,
+images or exact design.
+
+1. A design system: one set of colours (white and green), type sizes, spacing,
+   corners, shadows and icons, used everywhere.
+2. Header: a dark green bar with the three-line button, the MarkX logo, a large
+   search box, and the account and cart icons with the number of items in the
+   cart. Remove the word "Menu" or any text beside the three lines.
+3. Home page: products first, not words. A simple banner, category shortcuts
+   with pictures, then rows or grids of product cards: popular, newly added,
+   and the best prices. Every card has a photo, a name of up to two lines, a
+   price, a rating if any, and the shop.
+4. Category and search pages: a product grid (two cards across on phones), the
+   number of results, and filters and sorting in a panel that slides up.
+5. Product page: swipeable photos, price, every shop's offer, delivery or
+   collection information, reviews, and a sticky "Add to cart" bar on phones.
+6. Loading placeholders instead of blank space, and friendly empty states."
+
+And for the pages of parts 3 and 4: "Keep every page within the existing
+page-weight limit, and load pictures only when needed."
+
+### 1. The design system
+
+`docs/design/DESIGN_SYSTEM.md` describes it, with the place of each part in the
+code. The colours are the founder's of D-113 with two more greens: mist
+(`#f3f9f6`, every second line of a table) and sage (`#8fc4ae`, only inside
+MarkX's drawings). Eight type sizes, spacing in steps of 4 pixels, one corner
+for boxes and one for the panel, three shadows, 22 icons and 13 drawings. **It
+is used everywhere, not only on the pages of this part:** Tailwind's own sizes,
+corners and shadows are switched off, and a test (`design-system.test.ts`)
+fails when any page, the shop's and the staff's too, uses a colour, size,
+corner, shadow or icon that is not in it, or one written by hand beside it.
+
+**Nothing is borrowed.** The layouts are the ones people know from the big
+shopping apps; no logo, icon, picture or exact design of a company is copied.
+The icons were drawn for MarkX (seven of them stood on MarkX's pages before
+this change; some of those were redrawn) and then compared, line by line, with
+52,241 pictures of sixteen well-known free icon sets: none is the same line. A
+cross, an arrow, a tick or three lines look much alike everywhere. The drawings
+of the categories, the banner and the empty box are new; the mark is the one of
+blueprint I.3. Nothing of an icon set, font or photo collection is in MarkX.
+
+### 2. The header
+
+- A dark green bar that stays at the top: the three lines, alone; the mark; the
+  language; the account; the cart with the number of items in it; and a large
+  white search box, on a phone on a line of its own. On a wide screen the icons
+  have their words below them, and someone signed in also has "Orders" there.
+  On a phone held sideways, or with very large letters, the bar goes away with
+  the page: it would cover up to half of the screen there.
+- The search box keeps the words that were searched, on the page of results
+  only. Its suggestions can now be reached with the keyboard too.
+- **No word stands beside the three lines.** Their name, "Menu", is there for
+  screen readers only.
+- **The number counts items, not lines** (two of one phone and three of another
+  are 5; above 99 it says "99+"). The server puts it into the page; adding,
+  changing, removing, ordering and "Order again" change it at once, without
+  asking for the page again, and so does signing in or out: it is always the
+  number of whoever is there. The other tabs of the same browser follow. An
+  empty cart shows none. A new route, `GET /cart/count`, gives it: it only
+  reads, makes no cart, and moves nothing. Staff have no cart and no number.
+- The phone's bottom bar keeps its five words and now marks the page shown,
+  with a filled shape behind its icon.
+
+### 3. The home page
+
+- **A still banner** (blueprint I.5's "no banner carousel" stays): the
+  existing "Compare prices from trusted shops", a drawing of price tags and
+  "See all products".
+- **The broad categories with their pictures**, in one row a finger swipes.
+- **Three groups of products, all of which can be ordered now: popular, newly
+  added, the best prices**, twelve at most in each (P-123-1). "Popular" is what
+  sold most often on MarkX (P-123-2), and "See all" goes on in the same order.
+  "Newly added" is what a shop first offered last, also when the product itself
+  is an old one (P-123-5). "Best prices" are the lowest prices that their own
+  shop confirmed lately (P-123-3). One new route, `GET /search/shelves`, gives
+  all three; it counts as one search towards the limit per network, as the
+  page's one search did before.
+- **Every card shows one shop's one offer, never the best of two:** the photo,
+  the name in up to two lines, the price, the rating if somebody rated it, and
+  the shop whose price it is, with a tick when MarkX has verified it to level 2
+  or higher (a screen reader says the level), and how many more shops have it
+  ("+2 shops"). "From" stands
+  before a price only where the offers really differ. A price its shop has not
+  confirmed lately says so. A tap opens the version of the product that the
+  price is for. The rating is the one the product's own page shows, with the
+  reviews of merged products. The API gives all this beside the cards of every
+  search (`on_cards`).
+- **With the buyer's area chosen, the card is about the offer that costs least
+  brought to the door there** (P-123-7): its shop, its price, the total to the
+  door and how long it takes. "Lowest price" and the highest price in the
+  filters go by that offer too, so that no card says one price and is sorted by
+  another. A digital item says that nothing is delivered.
+- The three lines on protection stay, at the end.
+- **Not built, because the founder's list does not name them and MarkX never
+  had them:** the "price drops of the week", "verified stores" and "recent
+  orders" that the blueprint (D.1, I.5) also wants on the home page.
+
+### 4. Categories and search
+
+- Both show the number of products and **two cards across on a phone**, three or
+  four on a wide screen, 24 to a page (P-123-4).
+- **"Filter and sort"** opens a panel that slides up from the bottom of a phone
+  and stands beside the products on a wide screen: the order (with "Newly
+  added", new), the category, the highest price, condition, rating, seller
+  level, the buyer's area, the speed of delivery, and only what is in stock:
+  the filters that were there before, now on every category's page too. What is
+  chosen stands in the page's address and beside the button, and each choice
+  goes away with one tap. After "back" and "forward" the panel marks what the
+  page shown was asked for.
+- **With a condition or a seller level chosen, the price on every card is that
+  of an offer that has it:** with "Used" chosen, a new phone's price is never
+  shown, sorted by or added up to the door.
+- **The panel needs no script:** it is the browser's own popover with a plain
+  form in it. A tap beside it closes it and never reaches the page behind. It
+  closes by itself when a tablet is turned to the wide form, or when the
+  keyboard goes on to the page.
+- **An address with an area or a category that MarkX does not have** (an old
+  link, an area that is no longer served) shows the same page without it,
+  instead of "MarkX could not answer just now". A page past the last one is the
+  last one.
+- **A page of all categories**, `/categories`, with a picture for each broad one
+  and the ones inside it. The bottom bar's "Categories" opens it (it opened the
+  search before).
+
+### 5. The product page
+
+- **Photos** in a strip that a finger swipes, one at a time, with "1 of 3"; two
+  round buttons and small pictures on a wide screen. Only the first is fetched
+  with the page.
+- **The price**, the shop, its level, the condition and the warranty, then
+  "Add to cart". **On a phone the price and "Add to cart" stay at the bottom of
+  the screen**, in place of the bottom bar; after adding, the same bar says
+  "Added to your cart" and leads there. When something goes wrong the bar says
+  what, in words (no connection, a full cart, a digital item beside things that
+  are delivered), and offers "Try again" where that can help. On a low screen,
+  such as a phone held sideways, the bar stands in its place on the page, so
+  that it never covers what is read.
+- **"Add to cart" once more never lowers what the cart already holds**
+  (P-123-6). Before this change it set four of something back to one, which
+  the new number on the cart made plain to see.
+- **The page opens with the first version of the product that can be ordered
+  now** (it opened with the first of all, also when no shop sold it). Each
+  version has a best offer of its own, with the reason why, and "Added to your
+  cart" is said of the version that was added, not of the next one looked at.
+- **Delivery and collection:** the buyer chooses an area and reads the fee, the
+  time and the total to the door, and whether the shop can be collected from.
+- **Every shop's offer**, in the order of before (D.7). The first one is the
+  offer at the top of the page and says so; every other one that is in stock
+  has its own "Add to cart". The links "Compare 3 offers" and "4 reviews" at
+  the top stop below the header, where the heading can be read.
+- Then the words and figures, the price history, the shops' own photos and the
+  reviews. **Each photo and review now names its shop** ("Bole Phone House"),
+  also when that shop does not sell the product today: the page had shown the
+  short name of its address there ("bole-phone-house"). A shop that has stopped
+  trading is named without a link, because it has no page. (`stores`, beside
+  the reviews and beside the photos in the API's answers.)
+
+### 6. Waiting, nothing and trouble
+
+- **While the next page is on its way** its shape stands in its place, in the
+  faintest greens, after 0.15 seconds, so that a quick page never flashes it:
+  a product, a page of products, products with their filters, or lines one
+  below the other. The phone's Back button then takes back the tap and leaves
+  one where one was; before, it left the page one was still reading, too.
+- **Nothing found, an empty category, an empty cart, no products yet:** a
+  drawing, what it means in words, and a way on. A page that could not be read
+  says so and offers to try again; it never says "no products".
+- **A product that is gone, or an address that never was,** has a page of its
+  own in the reader's language, with the header, a drawing and two ways on. It
+  was a bare line before, for an unknown address in English only. An unknown
+  address says its words with the first answer, before any script has loaded
+  (`proxy.ts`, `lib/pages.ts`).
+- Someone who asked their phone for less movement gets none.
+- **Letters twice as large** (a setting of many phones) fit the screen on every
+  one of these pages; a card stands alone on its line where two would cut a
+  price off, the words beside a picture or a choice move below it where they
+  would have room for a few letters only, a long name in the bottom bar goes on
+  in a second line, and nothing stays over the page.
+- **A word longer than the screen,** which anybody can write into a review, or
+  a shop into its opening hours, goes on in the next line. Such a word in its
+  opening hours made a shop's page far wider than a phone before.
+- In the contrast themes of Windows, buttons, fields and the search box keep
+  their frames, and what is chosen is marked in the theme's colours.
+
+### 7. Page weight
+
+The limit is untouched (D-084): 210 KB before the pictures, of which at most
+170 KB of scripts. The journeys' own check weighs the same five pages as
+before; the finished code on this session's computer, in KB as they travel:
+
+| Page | Before the pictures | Of it scripts | Pictures before scrolling |
+| --- | --- | --- | --- |
+| Home | 189.4 | 158.6 | 3.2 |
+| Search | 187.5 | 160.6 | 1.7 |
+| Product, Amharic | 190.5 | 162.1 | 2.1 |
+| Product, English | 188.6 | 162.1 | 2.1 |
+| Sign in | 203.3 | 165.5 | 0 |
+
+The pull request's run prints GitHub's own numbers. Every page of this part was
+also weighed in both languages with 29 made-up products, more than the journeys
+have: none is over. The heaviest is the home page in Amharic (196.5 KB, of it
+158.6 KB of scripts); the empty cart needs the most scripts (162.8 KB).
+
+How it fits: the icons and drawings are lines in the page itself, not files;
+there is no new library; a picture is fetched when it is near the screen (at
+most four before one scrolls, one on a product's page).
+
+### 8. PROVISIONAL values, seven (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-123-1 | **Twelve products** in each group of the home page (`SHELF_SIZE`); of "Popular" and "Best prices" a phone shows the first six, three lines of two | Twelve fill lines of two, three, four and six; a phone's page stays short |
+| P-123-2 | **Popular** means sold most often on MarkX (completed orders, all of them since MarkX began); where as many were sold, the product that more shops sell comes first | The only popularity MarkX can prove. Before the first sales it shows what most shops sell |
+| P-123-3 | **Best prices** means the lowest prices that can be ordered now and that their own shop confirmed in the last 3 days (`offers.sink_after_days`); of two equal ones, the product that sells more | MarkX knows no "former price", so it promises no discount. Cheap kinds of goods come first by nature |
+| P-123-4 | **24 products** to a page of results (search had 20) | Whole lines of two, three and four |
+| P-123-5 | **Newly added** counts from the day a shop first offered the product on MarkX | A product in the catalogue that no shop sells is of no use to a buyer |
+| P-123-6 | **"Add to cart" for something the cart already holds keeps the larger number**: it neither adds one more nor lowers it. The cart is where the number is changed | A tap repeated on a bad connection must not order two; the same rule as "Order again" (P-106-3) |
+| P-123-7 | **With the buyer's area chosen, the cards, "Lowest price" and the highest price in the filters go by the offer that costs least brought to the door there**, delivery included, even where another shop asks less at its counter | That is what the buyer pays. A card then says one shop, one price and one total that belong together |
+
+### 9. Checked
+
+- **New:** `tests/api/test_d123_browsing.py`, 44 tests in 45 runs; 86 tests in
+  eleven new files of the website; and the browser journey `browsing.mjs`, ten
+  sections, which runs in `journeys.yml` with the others. The sweep of every
+  page got one more address, `/categories`. **No older test, journey or check
+  was changed or removed.**
+- **On the code of before** (`562d2fc`, part 2 without its last commit, which
+  touches the security check only) all 45 runs fail, every one of the eleven
+  files fails, and the journey stops at its first step: "the three lines have
+  words beside them: Menu".
+- **Mistakes planted on purpose** in the finished code, one at a time: 98 in
+  the API and 110 in the website. Every one was noticed but one in the API,
+  which nobody could see: what is sold out has no price and stands last either
+  way.
+- **Everything together:** 2,966 runs of the API's tests and 450 of the
+  website's passed, none failed; every browser journey passed, with the
+  accessibility check on 158 pages in both languages.
+- **By eye:** every page of the 48 screenshots, letters at 125, 150 and 200 per
+  cent, 320 pixels, a phone held sideways, a word longer than the screen in
+  names, reviews and opening hours, the keyboard alone, dark mode and the
+  contrast themes of Windows, no script at all, and a slow connection. Only in
+  Chromium: Safari, Firefox and a real phone are UNKNOWN.
+- **Speed,** measured on this session's computer with 8,000 products and
+  15,680 offers: the home page asks the database 28 questions, however many
+  products there are, and takes 84 to 99 ms (before: 9 questions and 34 ms); a
+  search asks 17 to 24 and takes 33 to 140 ms (before: 9 or 10, and 22 to
+  117 ms); the suggestions while somebody types ask 10 and take 24 ms.
+
+### 10. What remains, and what is not known
+
+- "Best prices" cannot mean "cheaper than last week" yet: that needs a rule of
+  the founder for what counts as a deal (the blueprint's "this week's price
+  drops", I.5). Until then a shop that asks 1 birr for something stands first
+  there. Staff can take such an offer down; no rule stops it by itself.
+- On a phone, the Back button while "Filter and sort" is open leaves the page,
+  as with every panel the browser itself draws. The cross, a tap beside the
+  panel and "Show products" close it.
+- The product page shows every offer on one page. With very many shops for one
+  product it would become long; the most in the demo data are three.
+- While MarkX has few products, the same ones stand in all three groups of the
+  home page: each group is one of the founder's three lists, whole.
+- A card on a shop's own page opens the product's page with that shop's
+  version, where a cheaper shop's offer may stand first, as always on that page
+  (D.7).
+- A product, category or shop that is gone still answers with an empty page
+  until its scripts are there, as before: the page only finds out while it is
+  being made. Without any script it stays empty.
+- Whether real phones with little memory scroll as smoothly as the test browser
+  is UNKNOWN: no such phone was at hand. Nor was an iPhone: Safari and Firefox
+  are untested. A browser too old for the panel shows the filters in the page.
+- A native speaker's review of the Amharic is UNKNOWN.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -9755,7 +10054,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

@@ -15,6 +15,11 @@ export function formatPrice(santim: number, locale: Locale): string {
   return locale === "am" ? `${digits} ብር` : `ETB ${digits}`;
 }
 
+/** How many: "1,234" in both languages, like the prices. */
+export function formatCount(count: number): string {
+  return new Intl.NumberFormat("en-US").format(count);
+}
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86_400],
   ["hour", 3_600],

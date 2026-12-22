@@ -1,56 +1,106 @@
-import Link from "next/link";
+import type { CardFacts, DeliveredToZone, ProductCard as Card } from "@/lib/api/types";
+import { productAddress } from "@/lib/browse";
+import { formatCount, formatPrice, formatRating } from "@/lib/format";
+import { around, fill, type Locale, type Messages } from "@/lib/i18n";
+import { CHECK, SHOP, STAR } from "@/lib/icons";
+import { CARD } from "@/lib/ui";
 
-import type { DeliveredToZone, ProductCard as Card } from "@/lib/api/types";
-import { formatPrice } from "@/lib/format";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { Icon } from "./Icon";
+import { PageLink } from "./PageLink";
 
-// The same card everywhere (blueprint D.9, I.5): photo, name, "from ETB",
-// number of sellers, best seller level and a freshness mark. The photo is the
-// API's small thumbnail (within 320 px and 30 KB, D-062), loaded lazily, and
-// left out when the product has none; the text never waits for it. In lite
-// mode (C-12) there is no photo at all. When the search names the buyer's
-// area (C-03), the card also says the total to their door and how fast, from
-// the API: `door` is that, `null` when it does not deliver there.
-export function ProductCard({ card, lang, t, lite = false, door }: { card: Card; lang: Locale; t: Messages; lite?: boolean; door?: DeliveredToZone | null }) {
-  const sellers = card.seller_count === 1 ? t.card.sellerOne : fill(t.card.sellerCount, { count: card.seller_count });
+/** A product's photo at the top of its card: the API's small thumbnail
+ * (within 320 px and 30 KB, D-062) in a square. It is fetched when the square
+ * comes near the screen: `loading="lazy"` alone fetches four screens ahead,
+ * and sideways too; a square the browser does not draw yet
+ * (`content-visibility`) asks for nothing. `eager`: the few seen at once. */
+function CardPhoto({ url, eager }: { url: string; eager: boolean }) {
   return (
-    <Link
-      href={`/${lang}/p/${card.slug}`}
-      className="flex h-full flex-col gap-2 rounded-card border border-line bg-card p-4 hover:border-highland"
-    >
-      {card.thumb_url && !lite ? (
-        <span className="flex h-28 items-center justify-center overflow-hidden rounded-card bg-white">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the worker already made it small (D-062) */}
-          <img src={card.thumb_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
-        </span>
-      ) : null}
-      {card.brand ? <span className="text-xs font-semibold uppercase tracking-wide text-slate">{card.brand}</span> : null}
-      <span className="font-semibold leading-snug">{card.name}</span>
-      <span className="mt-auto">
-        {card.in_stock && card.min_price_santim !== null ? (
-          <span className="price text-lg">{fill(t.card.from, { price: formatPrice(card.min_price_santim, lang) })}</span>
+    <span className="block aspect-square border-b border-line bg-white [content-visibility:auto]">
+      {/* eslint-disable-next-line @next/next/no-img-element -- the worker already made it small (D-062) */}
+      <img src={url} alt="" width={320} height={320} loading={eager ? "eager" : "lazy"} decoding="async" className="h-full w-full object-contain" />
+    </span>
+  );
+}
+
+// The same card everywhere (blueprint D.9, I.5; the founder's form of it,
+// D-123): a photo, the name in up to two lines, the price, the rating if
+// there is one, and the shop whose price it is, with how many more sell it.
+// What stands beside each other lines up: the name always takes two lines,
+// and the shop is always the last line. In lite mode (C-12) there is no photo
+// at all. `facts` is one offer as it is now: its price, its shop, that shop's
+// level, and how old the price is. When the search names the buyer's area
+// (C-03), that is the offer which costs least brought to their door, and the
+// card says the total and how fast it arrives: `door` is that, `null` when
+// nobody delivers it there. On a shop's own page the last line is the
+// `version` it offers, in place of its name.
+export function ProductCard({ card, facts, lang, t, lite = false, door, zone, eager = false, version }: {
+  card: Pick<Card, "slug" | "name" | "thumb_url" | "min_price_santim" | "price_is_fresh">;
+  facts?: Omit<CardFacts, "product_id">;
+  lang: Locale;
+  t: Messages;
+  lite?: boolean;
+  door?: DeliveredToZone | null;
+  zone?: string | null;
+  eager?: boolean;
+  version?: string;
+}) {
+  const santim = facts ? facts.price_santim : card.min_price_santim;
+  const price = santim === null ? null : formatPrice(santim, lang);
+  const [before, after] = facts?.prices_differ ? around(t.card.from, "price") : ["", ""];
+  const more = facts?.other_shops ?? 0;
+  return (
+    <PageLink href={productAddress(lang, card.slug, facts?.variant_id, zone)} className={`relative flex h-full flex-col overflow-hidden ${CARD} hover:border-highland`}>
+      {card.thumb_url && !lite ? <CardPhoto url={card.thumb_url} eager={eager} /> : null}
+      <span className="flex flex-1 flex-col gap-1 p-2.5">
+        <span className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere">{card.name}</span>
+        {price ? (
+          <span className="price text-base">
+            {before ? <span className="text-xs font-normal">{before}</span> : null}
+            <span className="inline-block">{price}</span>
+            {after ? <span className="text-xs font-normal">{after}</span> : null}
+          </span>
         ) : (
-          <span className="font-semibold text-clay">{t.card.outOfStock}</span>
+          <span className="text-sm font-semibold text-clay">{t.card.outOfStock}</span>
         )}
-      </span>
-      {door ? (
-        <span className="space-y-0.5 text-sm">
-          <span className="block font-semibold">{fill(t.card.toDoor, { price: formatPrice(door.total_santim, lang) })}</span>
-          <span className="block text-slate">{fill(t.card.arrivesWithin, { hours: door.fastest_hours })}</span>
-        </span>
-      ) : door === null ? (
-        <span className="text-sm text-slate">{t.card.noDelivery}</span>
-      ) : null}
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate">
-        <span>{sellers}</span>
-        {card.best_seller_level >= 2 ? (
-          <span className="inline-flex items-center gap-1 font-semibold text-highland">
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-            {fill(t.card.level, { level: card.best_seller_level })}
+        {price && !(facts ?? card).price_is_fresh ? <span className="text-xs text-slate">{t.card.stale}</span> : null}
+        {door ? (
+          <span className="text-xs">
+            <span className="block font-semibold">{fill(t.card.toDoor, { price: formatPrice(door.total_santim, lang) })}</span>
+            <span className="block text-slate">{fill(t.card.arrivesWithin, { hours: facts?.door_hours ?? door.fastest_hours })}</span>
+          </span>
+        ) : door === null ? (
+          <span className="text-xs text-slate">{facts?.is_digital ? t.digital.noDelivery : t.card.noDelivery}</span>
+        ) : null}
+        {facts?.rating_average || more > 0 ? (
+          <span className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+            {facts?.rating_average ? (
+              <span className="flex items-center gap-1">
+                <Icon d={STAR} solid className="h-4 w-4 text-highland" />
+                <span className="sr-only">{fill(t.reviews.stars, { stars: formatRating(facts.rating_average) })}</span>
+                <span aria-hidden="true" className="font-semibold">{formatRating(facts.rating_average)}</span>
+                <span className="text-slate">({formatCount(facts.rating_count)})</span>
+              </span>
+            ) : null}
+            {more > 0 ? <span className="font-semibold text-slate">{more === 1 ? t.card.moreShop : fill(t.card.moreShops, { count: more })}</span> : null}
           </span>
         ) : null}
-        <span>{card.price_is_fresh ? t.card.fresh : t.card.stale}</span>
+        {version !== undefined ? (
+          <span className="mt-auto pt-1 text-xs text-slate">{version}</span>
+        ) : (
+          // The shop's name has the line to itself on a phone: its icon would
+          // take a fifth of it.
+          <span className="mt-auto flex items-center gap-1 pt-1 text-xs text-slate">
+            <Icon d={SHOP} className="h-4 w-4 max-md:hidden" />
+            <span className="truncate">{facts?.store_name ?? t.card.noShop}</span>
+            {facts && facts.store_level >= 2 ? (
+              <>
+                <Icon d={CHECK} className="h-4 w-4 text-highland" />
+                <span className="sr-only">{fill(t.card.level, { level: facts.store_level })}</span>
+              </>
+            ) : null}
+          </span>
+        )}
       </span>
-    </Link>
+    </PageLink>
   );
 }

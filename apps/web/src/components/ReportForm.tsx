@@ -28,7 +28,7 @@ export function ReportForm({ target, t }: Props) {
   if (message?.ok) return <p role="status" className="text-sm font-semibold text-highland">{message.text}</p>;
   return (
     <details className="text-sm">
-      <summary className="inline-flex min-h-12 cursor-pointer items-center text-slate underline">{title}</summary>
+      <summary className="flex min-h-12 w-fit cursor-pointer items-center text-slate underline">{title}</summary>
       <form
         className="mt-2 space-y-3 rounded-card border border-line bg-white p-3"
         aria-label={title}

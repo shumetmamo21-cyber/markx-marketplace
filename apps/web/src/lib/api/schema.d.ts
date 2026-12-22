@@ -1934,6 +1934,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cart/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Cart Items
+         * @description How many items the caller's cart holds, for the page header (D-123).
+         *     It only reads: no cart is made, a visitor's cart is not moved and no
+         *     cookie is set, because the page's server asks, not the browser.
+         */
+        get: operations["count_cart_items_api_v1_cart_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cart/items/{offer_id}": {
         parameters: {
             query?: never;
@@ -2050,7 +2072,9 @@ export interface paths {
         };
         /**
          * Product Offers
-         * @description Every seller's live offer for a product, ranked for the buyer's zone.
+         * @description Every seller's live offer for a product, ranked for the buyer's zone,
+         *     of one version or, without `variant_id`, of all of them. `is_default`
+         *     marks the best offer of each version that can be ordered now.
          */
         get: operations["product_offers_api_v1_catalog_products__slug__offers_get"];
         put?: never;
@@ -3122,7 +3146,8 @@ export interface paths {
         /**
          * Search Products
          * @description Products, never listings (D.8). Prices in santim; the "from" price is
-         *     the lowest in stock. Every first page is logged with its result count.
+         *     the lowest in stock, with `condition` or `min_level` the lowest among the
+         *     offers that have it. Every first page is logged with its result count.
          *
          *     With `zone` (a delivery zone's code), `delivered` gives, for each result
          *     delivered there, the cheapest total to the door and the fastest promised
@@ -3130,8 +3155,36 @@ export interface paths {
          *     `max_delivery_hours` keeps only products delivered there within that
          *     time, and `sort=total` orders by the total to the door. Both need
          *     `zone` (`zone_required` otherwise).
+         *
+         *     `on_cards` gives, for each card, one offer's own price, shop and level,
+         *     and the product's rating (D-123). That offer is the cheapest; with
+         *     `zone`, the one that costs least brought to the door there, and
+         *     `min_price`, `max_price` and `sort=price` go by its price. `sort=newest`
+         *     puts first what a shop first offered last.
          */
         get: operations["search_products_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/shelves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Shelves
+         * @description The home page's rows of products that can be ordered now (D-123):
+         *     popular (most sold), newly added (first offered last) and the best prices
+         *     (the lowest that a shop confirmed lately), at most twelve each.
+         */
+        get: operations["home_shelves_api_v1_search_shelves_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5040,6 +5093,55 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /**
+         * CardFactsOut
+         * @description What a product card shows beside its name and photo (D-123), read at
+         *     this moment: the price, the shop whose price it is, that shop's own level
+         *     and how old the price is, all of one offer; and the product's rating, as
+         *     its own page shows it. The offer is the one with the lowest price; with
+         *     `zone`, the one that costs least brought to the door there. With a
+         *     condition or a seller level chosen, it is one that has it. A product no
+         *     shop offers names none; one nobody has rated has no average.
+         */
+        CardFactsOut: {
+            /** Door Hours */
+            door_hours: number | null;
+            /** Is Digital */
+            is_digital: boolean;
+            /** Other Shops */
+            other_shops: number;
+            /** Price Is Fresh */
+            price_is_fresh: boolean;
+            /** Price Santim */
+            price_santim: number | null;
+            /** Prices Differ */
+            prices_differ: boolean;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Rating Average */
+            rating_average: number | null;
+            /** Rating Count */
+            rating_count: number;
+            /** Store Level */
+            store_level: number;
+            /** Store Name */
+            store_name: string | null;
+            /** Store Slug */
+            store_slug: string | null;
+            /** Variant Id */
+            variant_id: string | null;
+        };
+        /**
+         * CartCountOut
+         * @description How many items the cart holds: the quantities of its lines, added up.
+         */
+        CartCountOut: {
+            /** Items */
+            items: number;
+        };
         /** CartGroupOut */
         CartGroupOut: {
             /** Delivery Options */
@@ -5057,6 +5159,8 @@ export interface components {
         };
         /** CartItemIn */
         CartItemIn: {
+            /** Keep Larger */
+            keep_larger?: boolean | null;
             /** Note */
             note?: string | null;
             /** Quantity */
@@ -6326,6 +6430,19 @@ export interface components {
             variant_label: string;
         };
         /**
+         * NamedStoreOut
+         * @description A shop behind a product's reviews or photos (D-123): the name it trades
+         *     under, and whether it has a page to open now.
+         */
+        NamedStoreOut: {
+            /** Has Page */
+            has_page: boolean;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * NewStaffOut
          * @description The authenticator secret is shown here once and never again: the new
          *     member scans `provisioning_uri` into their authenticator app.
@@ -6825,12 +6942,18 @@ export interface components {
              * Format: date-time
              */
             price_confirmed_at: string;
+            /** Price Is Fresh */
+            price_is_fresh: boolean;
             /** Price Santim */
             price_santim: number;
             /** Product Name */
             product_name: string;
             /** Product Slug */
             product_slug: string;
+            /** Rating Average */
+            rating_average: number | null;
+            /** Rating Count */
+            rating_count: number;
             /** Seller Verification Level */
             seller_verification_level: number;
             /** Store Name */
@@ -7015,6 +7138,8 @@ export interface components {
             product_slug: string;
             /** Real Photos */
             real_photos: components["schemas"]["RealPhotoOut"][];
+            /** Stores */
+            stores?: components["schemas"]["NamedStoreOut"][];
         };
         /** ProductIn */
         ProductIn: {
@@ -7130,6 +7255,8 @@ export interface components {
             product_slug: string;
             /** Reviews */
             reviews: components["schemas"]["PublicReviewOut"][];
+            /** Stores */
+            stores?: components["schemas"]["NamedStoreOut"][];
             summary: components["schemas"]["RatingSummaryOut"];
         };
         /** ProductTextIn */
@@ -7758,6 +7885,8 @@ export interface components {
             delivered?: components["schemas"]["DeliveredToZoneOut"][];
             /** Did You Mean */
             did_you_mean: components["schemas"]["ProductCardOut"][];
+            /** On Cards */
+            on_cards?: components["schemas"]["CardFactsOut"][];
             /** Query */
             query: string;
             /** Results */
@@ -8365,6 +8494,20 @@ export interface components {
             may_change: boolean;
             /** Value */
             value: boolean | number | string;
+        };
+        /**
+         * ShelvesOut
+         * @description The home page's rows of products a buyer can order now (D-123).
+         */
+        ShelvesOut: {
+            /** Best Prices */
+            best_prices: components["schemas"]["ProductCardOut"][];
+            /** Newest */
+            newest: components["schemas"]["ProductCardOut"][];
+            /** On Cards */
+            on_cards: components["schemas"]["CardFactsOut"][];
+            /** Popular */
+            popular: components["schemas"]["ProductCardOut"][];
         };
         /**
          * ShipmentOut
@@ -12581,6 +12724,26 @@ export interface operations {
             };
         };
     };
+    count_cart_items_api_v1_cart_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartCountOut"];
+                };
+            };
+        };
+    };
     set_cart_item_api_v1_cart_items__offer_id__put: {
         parameters: {
             query?: {
@@ -14615,7 +14778,7 @@ export interface operations {
                 in_stock?: boolean;
                 zone?: string | null;
                 max_delivery_hours?: number | null;
-                sort?: "relevance" | "price" | "freshness" | "total";
+                sort?: "relevance" | "price" | "freshness" | "total" | "newest";
                 limit?: number;
                 offset?: number;
                 lang?: string;
@@ -14633,6 +14796,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_shelves_api_v1_search_shelves_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelvesOut"];
                 };
             };
             /** @description Validation Error */

@@ -34,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy import ColumnElement, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -210,6 +210,32 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
     db.execute(delete(Cart).where(Cart.id == anonymous.id))
 
 
+def cart_item_count(db: Session, user_id: uuid.UUID | None, token: str | None) -> int:
+    """How many items the caller's cart holds, for the page header (D-123):
+    the quantities added up. It only reads. For someone who filled a cart as
+    a visitor and then signed in, it is the number their cart will have once
+    it is opened and the visitor's lines have moved into it, by the same
+    rules (`merge_anonymous_cart`)."""
+
+    def lines(owner: ColumnElement[bool]) -> list[tuple[uuid.UUID, int]]:
+        rows = db.execute(
+            select(CartItem.offer_id, CartItem.quantity)
+            .join(Cart, Cart.id == CartItem.cart_id)
+            .where(owner)
+            .order_by(CartItem.created_at)
+        ).all()
+        return [(offer_id, quantity) for offer_id, quantity in rows]
+
+    held = dict(lines(Cart.user_id == user_id)) if user_id is not None else {}
+    if token:
+        for offer_id, quantity in lines(Cart.anon_token_hash == hash_token(token)):
+            if offer_id in held:
+                held[offer_id] = max(held[offer_id], quantity)
+            elif len(held) < MAX_CART_LINES:
+                held[offer_id] = quantity
+    return sum(held.values())
+
+
 def _min_level(db: Session) -> int:
     return settings_store.get_int(db, "sellers.min_level_to_publish")
 
@@ -239,9 +265,15 @@ def set_cart_item(
     quantity: int,
     *,
     note: str | EllipsisType | None = ...,
+    keep_larger: bool = False,
 ) -> None:
     """Put an offer in the cart, or change how many. The price recorded is the
     offer's price now: that is what the buyer is looking at.
+
+    With `keep_larger`, a line already in the cart keeps the larger quantity,
+    as when two carts meet: pressing "Add to cart" once more, or again after
+    an answer that got lost, neither doubles nor lowers it.
+    PROVISIONAL (P-123-6).
 
     `note` is the buyer's words for an item made to order (D-114): what they
     want made (size, colour, text). Left out (`...`), a line already in the
@@ -289,7 +321,10 @@ def set_cart_item(
     in_cart = set(db.scalars(select(CartItem.offer_id).where(CartItem.cart_id == cart.id)))
     if offer_id not in in_cart and len(in_cart) >= MAX_CART_LINES:
         raise Conflict("cart_full", f"A cart holds up to {MAX_CART_LINES} different items.")
-    changes: dict[str, Any] = {"quantity": quantity, "price_seen_santim": price}
+    changes: dict[str, Any] = {
+        "quantity": func.greatest(CartItem.quantity, quantity) if keep_larger else quantity,
+        "price_seen_santim": price,
+    }
     if note is not ...:
         changes["note"] = cleaned
     db.execute(

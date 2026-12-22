@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { recountCart } from "@/lib/cart-count";
 import { formatPrice } from "@/lib/format";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
@@ -163,6 +164,7 @@ export function GuestCheckout({ lang, t, zones, terms, siteKey, lite = false }: 
     }
     setBusy(false);
     if (data) {
+      void recountCart();
       setPlaced({ code: data.order_code, href: trackPageHref(data.tracking_path, lang) ?? "" });
       return;
     }
