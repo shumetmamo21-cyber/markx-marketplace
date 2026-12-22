@@ -340,6 +340,18 @@ jobs:
         working-directory: apps/web
         run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
 
+      # D-123: browsing in the new design, on a 360 px phone with a touch
+      # screen: the header with the cart's number, the home page's rows, a
+      # category with "Filter and sort", nothing found, a product whose
+      # photos are swiped and whose "Add to cart" stays at the bottom, the
+      # shape of a page on its way, and the same pages without any script;
+      # 320 px and a wide screen; axe in English and in Amharic. After the
+      # journeys that order, before the page sweep; the item it lists is
+      # ended again.
+      - name: Browsing (the header, the home page, filters, photos and the cart's number)
+        working-directory: apps/web
+        run: node e2e/browsing.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A
