@@ -1,6 +1,7 @@
 """Search routes (blueprint D.8, F.7, AD-07).
 
 `/search`              products for a query, with filters and sorting
+`/search/shelves`      the home page's rows: popular, newest, best prices (D-123)
 `/search/suggest`      names as the buyer types
 `/product-requests`    "can't find it? ask for it"
 `/admin/search/...`    the zero-result report and the synonym tool
@@ -27,6 +28,7 @@ from markx.search.schemas import (
     ProductRequestIn,
     ProductRequestOut,
     SearchOut,
+    ShelvesOut,
     SuggestionOut,
     SynonymIn,
     SynonymOut,
@@ -71,20 +73,27 @@ def search_products(
     in_stock: bool = False,
     zone: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$", max_length=40)] = None,
     max_delivery_hours: Annotated[int | None, Query(ge=1, le=720)] = None,
-    sort: Literal["relevance", "price", "freshness", "total"] = "relevance",
+    sort: Literal["relevance", "price", "freshness", "total", "newest"] = "relevance",
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
     lang: LangQuery = "am",
 ) -> SearchOut:
     """Products, never listings (D.8). Prices in santim; the "from" price is
-    the lowest in stock. Every first page is logged with its result count.
+    the lowest in stock, with `condition` or `min_level` the lowest among the
+    offers that have it. Every first page is logged with its result count.
 
     With `zone` (a delivery zone's code), `delivered` gives, for each result
     delivered there, the cheapest total to the door and the fastest promised
     delivery (C-03);
     `max_delivery_hours` keeps only products delivered there within that
     time, and `sort=total` orders by the total to the door. Both need
-    `zone` (`zone_required` otherwise)."""
+    `zone` (`zone_required` otherwise).
+
+    `on_cards` gives, for each card, one offer's own price, shop and level,
+    and the product's rating (D-123). That offer is the cheapest; with
+    `zone`, the one that costs least brought to the door there, and
+    `min_price`, `max_price` and `sort=price` go by its price. `sort=newest`
+    puts first what a shop first offered last."""
     # Throttled per network address (`search.requests_per_ip_per_minute`).
     _throttle(db, request, "search", "search.requests_per_ip_per_minute")
     return SearchOut.model_validate(
@@ -96,6 +105,16 @@ def search_products(
             user_id=principal.user.id if principal else None,
         )
     )  # fmt: skip
+
+
+@router.get("/search/shelves", response_model=ShelvesOut)
+def home_shelves(db: Db, request: Request, lang: LangQuery = "am") -> ShelvesOut:
+    """The home page's rows of products that can be ordered now (D-123):
+    popular (most sold), newly added (first offered last) and the best prices
+    (the lowest that a shop confirmed lately), at most twelve each."""
+    # One request of the searching limit, as the home page's one search was.
+    _throttle(db, request, "search", "search.requests_per_ip_per_minute")
+    return ShelvesOut.model_validate(selectors.shelves(db, lang))
 
 
 @router.get("/search/suggest", response_model=list[SuggestionOut])

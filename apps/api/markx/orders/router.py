@@ -40,6 +40,7 @@ from markx.orders.models import Cart
 from markx.orders.schemas import (
     AlternativeOut,
     CancelIn,
+    CartCountOut,
     CartItemIn,
     CartOut,
     CheckoutIn,
@@ -148,6 +149,20 @@ def read_cart(
     return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=zone))
 
 
+@router.get("/cart/count", response_model=CartCountOut, tags=["cart"])
+def count_cart_items(request: Request, principal: OptionalPrincipal, db: Db) -> CartCountOut:
+    """How many items the caller's cart holds, for the page header (D-123).
+    It only reads: no cart is made, a visitor's cart is not moved and no
+    cookie is set, because the page's server asks, not the browser."""
+    if principal is not None and principal.session.kind == SessionKind.STAFF:
+        return CartCountOut(items=0)  # staff do not shop in a staff session
+    return CartCountOut(
+        items=service.cart_item_count(
+            db, principal.user.id if principal else None, request.cookies.get(CART_COOKIE)
+        )
+    )
+
+
 @router.put("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
 def set_cart_item(
     offer_id: uuid.UUID,
@@ -163,6 +178,7 @@ def set_cart_item(
     service.set_cart_item(
         db, cart, offer_id, body.quantity,
         note=body.note if "note" in body.model_fields_set else ...,
+        keep_larger=body.keep_larger is True,
     )  # fmt: skip
     return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
 

@@ -204,6 +204,12 @@ class PriceListItemOut(PublicOfferOut):
     variant_label: str
     # The product's first photo (D-113).
     thumb_url: str | None
+    # As on the product's card everywhere else (D-123): whether the price was
+    # confirmed lately (`offers.sink_after_days`), and the product's rating
+    # to two places, null with no review.
+    price_is_fresh: bool
+    rating_average: float | None
+    rating_count: int
 
 
 class ModerationIn(ApiModel):

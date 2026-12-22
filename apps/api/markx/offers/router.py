@@ -438,7 +438,9 @@ def product_offers(
     zone: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,39}$")] = None,
     variant_id: uuid.UUID | None = None,
 ) -> ProductOffersOut:
-    """Every seller's live offer for a product, ranked for the buyer's zone."""
+    """Every seller's live offer for a product, ranked for the buyer's zone,
+    of one version or, without `variant_id`, of all of them. `is_default`
+    marks the best offer of each version that can be ordered now."""
     response.headers["Cache-Control"] = PUBLIC_CACHE
     return ProductOffersOut.model_validate(
         selectors.product_offers(db, slug, zone_code=zone, variant_id=variant_id)

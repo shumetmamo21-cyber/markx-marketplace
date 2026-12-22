@@ -17,6 +17,7 @@ from markx.core.errors import NotFound
 from markx.core.storage import public_url
 from markx.images.service import main_key, thumb_key
 from markx.sellers.models import Seller, SellerStatus, Store
+from markx.sellers.selectors import named_stores
 
 
 def _urls(image: ProductImage) -> dict[str, str | None]:
@@ -72,6 +73,7 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
             {"id": i.id, "store_slug": store, "width": i.width, "height": i.height, **_urls(i)}
             for i, store in real
         ],
+        "stores": named_stores(db, {store for _image, store in real}),
     }
 
 
