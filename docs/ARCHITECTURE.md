@@ -470,8 +470,8 @@ run side by side; PostgreSQL decides who does what. One pass of its loop
 
 Tests drive the worker by calling `run_once(now)` with a clock they control.
 D-034 and D-035 record the guarantees and the one limit. Topics today:
-`notify.push`, `search.rebuild`, `images.render`, `ops.alert` and
-`reviews.recount`. Jobs: order
+`notify.push`, `search.rebuild`, `images.render`, `ops.alert`,
+`reviews.recount` and `email.link` (D-122: a link by email). Jobs: order
 expiry, the once-only reminder before a seller's answer is due (D-092), completion after the problem window (each order in its own
 savepoint, D-060), overdue holds, stale offers, payout accounts, the hourly
 `search.rebuild_all`, the hourly `sellers.weekly_report`, the daily
@@ -554,7 +554,33 @@ code only, never a name, phone number, address or handover code.
 
 Monitoring (`ops/checks.py`): `notifications.sms_budget`,
 `notifications.delivery_failures`, `notifications.channel_unavailable` and
-`notifications.stale`, next to the existing `sms.*` and `outbox.*` checks.
+`notifications.stale`, next to the existing `sms.*` and `outbox.*` checks;
+for email (D-122) `email.budget`, `email.confirmations` and `email.failures`.
+
+### Email (D-122)
+
+Two things only: a link that confirms an address, and "Forgot password?".
+Notifications do not go out by email. `Config.email_on` is true when the four
+`MARKX_EMAIL_*` settings are set; while it is false nothing is offered, asked
+for or sent.
+
+A request (`accounts/email_links.py`: `ask_reset`, `ask_confirmation`) checks
+the bot check and the limits and leaves one outbox message, `email.link`,
+naming the account or nobody; it answers 202 alike for every address. The
+worker (`email_links.handle`) decides whether anything is sent, makes the
+link (256 random bits after `#`; `email_links` keeps a keyed hash) and takes a
+place in the total for 24 hours (`notifications/email.py`, `reserve`, under
+an advisory lock); both are committed before the mail server is called.
+`SmtpEmailSender` signs in and hands over the email only over TLS with the
+certificate checked, once per call. The outcome goes to `email_messages`;
+`unknown` (the connection broke while the email was handed over) is never
+sent again. How far the email got decides what a failure means: before its
+address was named it is about the mail server, and all sending waits
+(`pause`); after that it is about this one email, which alone is tried
+again later (`DEFERRED_WAITS`). Using a link: `POST /me/email/confirm` (signed
+in) and `POST /auth/email/reset`, both under the account's row lock and then
+the link's; `POST /auth/email/reset/check` says which account a link is for
+and uses nothing up. The operator's test: `python -m markx.ops.email_test`.
 
 ### Connecting Telegram (D-093)
 
@@ -603,6 +629,7 @@ Each sits behind an adapter with a fake used in tests (blueprint F.0).
 | Telegram push | `markx/notifications/push.py` | Fake, and a Bot API adapter tested against stand-ins only (D-092). **No bot exists**; a real server uses none and records every Telegram delivery `unavailable` |
 | Bot check | `markx/core/botcheck.py` | **Cloudflare Turnstile** built and tested against stand-ins, **not yet against Cloudflare** (no keys yet; D-085). The development check on a laptop and in tests only; a real server refuses to start with it (D-084). `MARKX_BOT_CHECK_PROVIDER=off` (one setting in `compose.env`, D-111, PROVISIONAL P-111-1) switches it off on purpose, said at every start and on the staff Operations page. Widget: `apps/web/src/components/TurnstileWidget.tsx` |
 | Telegram sign-in | `markx/accounts/service.py` | Signature check built; no bot |
+| Email | `markx/notifications/email.py` | Built and OFF (D-122): sends over SMTP when the server's four `MARKX_EMAIL_*` settings are set. Tested against a mail server of the tests' own; nothing was ever sent to a real one |
 | Telegram linking webhook | `markx/accounts/telegram_link.py` | Built and OFF (D-093); tested by calling it as Telegram would, never by Telegram. No webhook registered |
 | Private file storage | `markx/core/storage.py` | Local disk, MinIO, Amazon S3, Cloudflare R2 (D-090), Google Cloud Storage (`gcs`, D-111: the server's own account, no key; `markx/core/gcs.py`). Tested against MinIO and a Google stand-in. A real server refuses to start without `s3`, `r2` or `gcs` |
 | Public picture storage | `markx/core/storage.py` | The same adapters, a second bucket. On Google the pictures bucket is public and Google serves it from its own host (D-111, F-31); no CDN or domain of MarkX's (F-15) |
