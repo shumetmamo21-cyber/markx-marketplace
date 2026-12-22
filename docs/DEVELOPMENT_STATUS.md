@@ -1,8 +1,12 @@
 # Development status
 
-**Last updated:** 22 December 2026, by the session carrying out **part 2
-of the founder's four-part request of 11 December 2026** (D-122: sending
-email before the domain exists), on branch
+**Last updated:** 22 December 2026, by the session carrying out **part 3
+of the founder's four-part request of 11 December 2026** (D-123: the new
+design of the browsing pages), on branch
+`claude/dreamy-volta-uplbjm-part3`, from `main` at `6df94a6` (the merge
+of pull request #30, D-122). The pull request's runs and its merge are in
+the session's report. Before it, the same day and session: **part 2 of that
+request** (D-122: sending email before the domain exists), on branch
 `claude/dreamy-volta-uplbjm-part2`, from `main` at `6a8b792` (the merge of
 pull request #29, D-121). The pull request's runs and its merge are in the
 session's report. Before it, on 21 December 2026, the same session: **part 1
@@ -26,7 +30,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -44,6 +48,39 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Professional redesign, part one: browsing (22 December 2026, D-123)
+
+**Part 3 of the founder's request of 11 December 2026.** MarkX's browsing
+pages in one design system of the founder's white and green: the header, the
+home page, categories, search, the product page, the shop's page and the empty
+cart; the shape of a page while it is on its way. **No migration; nothing
+deployed; no account or paid resource.** The page-weight limit is untouched.
+Details, seven PROVISIONAL values (P-123-1 to P-123-7) and what remains:
+`docs/DECISIONS.md`, D-123. How everything looks and why:
+`docs/design/DESIGN_SYSTEM.md`. Screenshots of every page, phone and desktop,
+English and Amharic: `docs/design/screenshots/`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| One set of colours, type sizes, spacing, corners, shadows and icons, used everywhere | `docs/design/DESIGN_SYSTEM.md`; the sizes of Tailwind that are not in it are switched off, for the shop's and the staff's pages too | `design-system.test.ts` reads every page's code and fails on anything outside the system; `theme.test.ts` |
+| Never copy any company's logo, icons, images or exact design | Every icon, drawing and shape was drawn for MarkX and is written in its own code (`icons.ts`, `drawings.ts`) | The icons compared line by line with 52,241 pictures of sixteen free icon sets: none is the same (D-123, section 1); `design-system.test.ts`, "draws every icon from the one set, each with its own line" |
+| Header: dark green, the three lines, the logo, a large search box, account and cart icons, the number of items; no word beside the three lines | As asked. The name "Menu" stays for screen readers. The number counts items, not lines, belongs to whoever is there, and follows every change at once, in the browser's other tabs too | `browsing.mjs` steps 1, 5 and 6; `cart-count.test.ts`; `header.test.ts`; `test_the_number_of_items_in_a_visitors_cart`, `test_the_number_after_signing_in_is_the_carts_own_and_reading_it_moves_nothing`, `test_the_number_never_counts_more_lines_than_a_cart_holds`, `test_staff_have_no_cart_and_no_number` |
+| Home page: products first; a simple banner, category shortcuts with pictures, popular, newly added, best prices | A still banner, eleven drawings, three groups of up to twelve products that can be ordered now | `browsing.mjs` step 2; `test_the_three_rows_of_the_home_page`, `test_popular_goes_on_where_see_all_begins`, `test_newly_added_counts_from_the_day_a_shop_first_offered_it`, `test_a_best_price_is_one_its_own_shop_has_confirmed_lately`, `test_a_shop_that_has_none_left_confirms_no_best_price`, `test_the_rows_show_only_what_can_be_bought_now`, `test_a_product_taken_down_leaves_the_rows_at_once` |
+| Every card: a photo, a name of up to two lines, a price, a rating if any, the shop | One card for every page. It shows one shop's one offer, never the best of two, and opens the version its price is for; with the buyer's area chosen, the offer that costs least brought to the door; the rating is the product page's own | `browsing.mjs` step 2; `product-results.test.ts`; `test_a_card_shows_one_shops_offer_never_the_best_of_two`, `test_every_result_says_whose_price_it_is_and_how_it_is_rated`, `test_the_card_opens_the_version_its_price_is_for`, `test_a_change_of_price_is_on_the_card_at_once_with_the_right_shop`, `test_two_shops_with_the_same_price_are_told_apart_as_on_the_product_page`, `test_with_an_area_chosen_a_card_is_about_the_offer_that_costs_least_there`, `test_with_an_area_chosen_prices_are_compared_as_the_cards_say_them`, `test_the_rating_on_the_card_is_the_product_pages_own` |
+| Category and search pages: a grid, two cards across on phones, the number of results, filters and sorting in a panel that slides up | Both pages use the same parts; the panel is the browser's own, so it works without any script; what is chosen can be taken away with one tap; with a condition or a seller level chosen, every price is that of such an offer. New: a page of all categories | `browsing.mjs` steps 3, 8 and 9; `browse.test.ts`; `test_with_a_condition_chosen_the_price_is_one_of_that_condition`, `test_with_a_seller_level_chosen_the_price_is_such_a_shops`, `test_newest_first_is_an_order_of_the_search_too` |
+| Product page: swipeable photos, price, every shop's offer, delivery or collection, reviews, a sticky "Add to cart" bar on phones | As asked. The page opens with a version one can order, and each version has its best offer. The bar says in words what went wrong; "Add to cart" once more never lowers what the cart holds. Reviews and shops' photos name the shop, also one that does not sell the product today | `browsing.mjs` step 5; `add-to-cart.test.ts`; `versions.test.ts`; `browsing-pages.test.ts`; `test_each_version_has_a_best_offer_of_its_own`; `test_add_to_cart_once_more_lowers_nothing`, `test_a_products_reviews_name_the_shops_they_are_about`, `test_a_products_pictures_name_the_shops_that_took_them` |
+| Loading placeholders instead of blank space; friendly empty states | The shape of the next page after 0.15 seconds; a drawing, words and a way on where there is nothing, and for a page that is not there; the truth and "Try again" where a page could not be read | `browsing.mjs` steps 4, 7 and 8; `opening.test.ts`; `found.test.ts`; `pages.test.ts` |
+| As professional as the big marketplaces, for everyone | Letters twice as large, a phone held sideways, a keyboard, a contrast theme and no script at all: every page can be read and used | `browsing.mjs` steps 8 to 10 |
+| Within the page-weight limit; pictures only when needed | Limit untouched. Heaviest page of this part 196.5 KB of 210, most scripts 162.8 KB of 170 (sign-in: 203.3 and 165.5); at most four pictures before one scrolls | the browser journeys, "page weight"; `browsing.mjs` steps 2 and 5 |
+| Every message in English and Amharic | 50 new texts, each in both languages | `messages.test.ts`; axe on every page in both languages |
+| New tests fail on the old code | On part 2's code all 45 runs of the API's tests fail, each of the eleven new files of the website fails, and the journey stops at its first step | D-123, "Checked" |
+
+**Needs the founder:** the seven values, P-123-1 to P-123-7, and a rule for what
+counts as a deal, if "Best prices" shall one day mean more than the lowest
+prices.
+
+**Tests executed (this session).** The whole API suite on PostgreSQL 17 (2,966 runs passed) and the website's (450 passed); every browser journey, with the accessibility check on 158 pages in both languages; 98 mistakes planted in the API and 110 in the website; every page weighed. Details: D-123, "Checked". The pull request's own runs are in the session's report.
 
 ## Email before the domain exists (22 December 2026, D-122)
 
@@ -4924,18 +4961,21 @@ These are written reminders; nothing in the code fires them.
 ## Next task
 
 **Next task: waiting for the founder's choice.** The founder's four-part
-request of 3 December 2026 is done and merged (D-113 to D-116), and so is
-the decision on F-34 (D-117, pull request #25). The founder's two-part
-request of 9 December 2026: part 1 (D-118, the header, the side menu and
-"Become a seller") is this branch, merged on the founder's written terms
-once every check on its last commit passes; part 2 (email and password
-sign-in) follows on its own branch and pull request and is **not** merged
-until an independent review. The session's report gives both pull
-requests, their runs and part 1's merge commit. Before going live the
-founder confirms or changes the PROVISIONAL values of D-113 to D-118
-(P-113-1 to P-118-2; P-116-8 is replaced by D-117), types MarkX's payment
+request of 3 December 2026 is done and merged (D-113 to D-116), and so are
+the decision on F-34 (D-117, pull request #25), the two-part request of 9
+December 2026 (D-118 and D-119, pull requests #26 and #27) and the decision
+on F-35 (D-120, pull request #28). Of the four-part request of 11 December
+2026, part 1 (D-121, pull request #29) and part 2 (D-122, pull request #30)
+are merged; part 3 (D-123, the new design of the browsing pages) is this
+branch, merged on the founder's written terms once every check on its last
+commit passes; part 4 (the account, the shop and buying in the same design)
+follows on its own branch and pull request. The session's report gives the
+pull requests, their runs and their merge commits. Before going live the
+founder confirms or changes the PROVISIONAL values of D-113 to D-123
+(P-113-1 to P-123-7; P-116-8 is replaced by D-117), types MarkX's payment
 details into Settings before the first bill is sent, and types MarkX's
-support contact into Settings for the Help page (P-118-1).
+support contact into Settings for the Help page (P-118-1) and for every
+email (D-122).
 
 **Ready to launch (D-111), by the founder's architect, not by an AI
 session:** the one command in `docs/DEPLOYMENT.md` ("Launching on the

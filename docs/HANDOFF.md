@@ -57,7 +57,8 @@ A.000000000000000000000000000000000000 the same day by the session that checked 
 A.0000000000000000000000000000000000000 on 21 December 2026 by the session that carried out the founder's
 four-part request of 11 December 2026, part 1 (D-121), and Part
 A.00000000000000000000000000000000000000 on 22 December 2026 by the same session, part 2, email
-before the domain exists (D-122).
+before the domain exists (D-122), and Part A.000000000000000000000000000000000000000 the same day by
+the same session, part 3, the new design of the browsing pages (D-123).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -68,6 +69,82 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
+
+Part 3 of the founder's four-part request of 11 December 2026 (parts 1 and 2
+are below; part 4 is the account, the shop and buying). Branch
+`claude/dreamy-volta-uplbjm-part3`, from `main` at `6df94a6`. **No
+migration; nothing deleted. Nothing deployed: no server, account or paid
+resource.** Details: `docs/DECISIONS.md`, D-123.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/` holds every
+   redesigned page, on a phone and on a computer, in English and in Amharic.
+   The products in them are DEMO data with drawings instead of photos.
+2. **The header** is a dark green bar with the three lines (no word beside
+   them), the logo, the language, your account and the cart with the number of
+   items in it, and a large search box.
+3. **The home page** begins with a small banner and the categories with their
+   pictures, then products: popular, newly added, the best prices.
+4. **Every product card** shows the photo, the name, the price, the stars if
+   somebody rated it, and the shop whose price it is: always one shop's one
+   offer, never the best of two.
+5. **Categories and search** show two products side by side on a phone.
+   "Filter and sort" slides up from the bottom.
+6. **The product page** has photos to swipe, the price, delivery and
+   collection, every shop's offer, the reviews, and on a phone "Add to cart"
+   always at the bottom of the screen.
+7. **One design for everything.** The colours, sizes, corners, shadows and
+   icons are written down in `docs/design/DESIGN_SYSTEM.md`, and a test stops
+   any page from leaving them. Every icon and drawing is MarkX's own.
+8. **What needs you:** seven small choices I made for now (P-123-1 to P-123-7 in
+   D-123): twelve products in each group of the home page; "Popular" means sold
+   most often on MarkX, and until there are sales what most shops sell; "Best
+   prices" means the lowest prices that their shop confirmed in the last 3
+   days; 24 products to a page; "Newly added" counts from the day a shop first
+   offered the product; "Add to cart" for something already in the cart keeps
+   the larger number instead of adding one more; and once a buyer has chosen
+   their area, cards and "Lowest price" go by what the thing costs brought to
+   the door. If "Best prices" shall one day mean real deals, MarkX needs your
+   rule for what a deal is.
+9. **While MarkX has few products,** the same ones stand in all three groups of
+   the home page. That changes by itself as shops add more.
+10. **What gives way to your design:** five small points of the blueprint's
+    design chapter, such as "no shadows in lists"; they are listed at the end
+    of the design document. The blueprint file itself is unchanged.
+
+**For the next engineer:** start with `docs/design/DESIGN_SYSTEM.md`; it says
+where each part is. The parts of a page are class lists in
+`apps/web/src/lib/ui.ts` and small components (`ProductCard`, `ProductList`,
+`ProductResults`, `FilterPanel` with its `PanelManners`, `Gallery`,
+`EmptyState`, `PageNotFound`, `Opening`, `CartBadge`). A new icon is one line
+in `lib/icons.ts`. What the pages read: `GET /search/shelves` (the home page's
+three groups), `on_cards` beside the cards of every search
+(`search/selectors.py`, `card_facts`: one offer's own facts), `GET /cart/count`
+(reads only) and `stores` beside a product's reviews and photos. The number on
+the cart is told through `lib/cart-count.ts`, to the browser's other tabs too:
+any code that changes the cart calls `tellCartCount` or `recountCart`. What the
+"Add to cart" button says when the server refuses stands in
+`lib/add-to-cart.ts`. Which version a product's page opens with is decided
+twice, by the same rule, in `search/selectors.py` (the card's link) and in
+`lib/versions.ts` (the page). Pages for finding a product link with `PageLink`
+and send forms with `PageForm`: they show the next page's shape and give the
+tap a step of its own in the browser's history, which the page then takes. A
+new folder in `app/[lang]` needs its name in `lib/pages.ts`, or the proxy
+answers "not found"; `pages.test.ts` says so. Six traps: Tailwind's `space-y-*`
+puts a margin on children that are fixed to the screen too; the filter panel is
+a popover, so a page has one element with that name only, and a tap on its
+`::backdrop` never arrives (the panel fills the screen itself, `.sheet`, and
+only `.sheet-box` slides); a link to a part of a page, and the keyboard, need
+the room of the header above them (`scroll-padding` and `top-bar` in
+`globals.css`); a page that calls `notFound()` answers with an empty body until
+its scripts are there; a component that remembers what was done, such as
+`AddToCart`, needs a `key` that changes with the offer, because a page that
+only changes its address keeps it; and `ProductCardOut` keeps its exact keys,
+because an older test compares a card as a whole: new facts go into
+`CardFactsOut`.
 
 # Part A.00000000000000000000000000000000000000 — Email before the domain exists (22 December 2026, D-122)
 
@@ -2485,9 +2562,12 @@ founder's two-part request of 9 December 2026 is merged: part 1 (D-118) as
 with the outside review's fixes) as `0956778` (pull request #27); and
 F-35 (D-120) as `b7fd976` (pull request #28). Of the founder's four-part
 request of 11 December 2026, part 1 (D-121: F-36, a phone number never
-connects Telegram to an existing account) is on branch
-`claude/dreamy-volta-uplbjm`; its pull request, its checks and its merge
-are in that session's report. The open work is
+connects Telegram to an existing account) is merged as `6a8b792` (pull
+request #29) and part 2 (D-122: email before the domain exists) as
+`6df94a6` (pull request #30); part 3 (D-123: the new design of the
+browsing pages) is on branch `claude/dreamy-volta-uplbjm-part3`, and part 4
+(the account, the shop and buying in the same design) follows; their pull
+requests, checks and merges are in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

@@ -749,6 +749,8 @@ MARKX_DEMO_TOTP_SECRET=SECRET node e2e/seller-dashboard.mjs  # a new shop from i
                                # application to its first offer
 MARKX_DEMO_TOTP_SECRET=SECRET node e2e/setup-and-account.mjs  # staff setup, trust
                                # actions, the buyer's account, proposals, closing
+node e2e/browsing.mjs          # the pages for finding a product, in the design
+                               # of D-123 (`docs/design/DESIGN_SYSTEM.md`)
 ```
 
 Each wants the authenticator secret that `seed_demo` printed and computes
