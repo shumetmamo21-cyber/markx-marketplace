@@ -107,10 +107,10 @@ server, account or paid resource.** Details: `docs/DECISIONS.md`, D-124.
    without delivery, as MarkX's bill does.
 8. **What did not change:** the pages of MarkX's own staff keep their
    arrangement, in the same colours and shapes.
-9. **One more decision for you (F-39, new):** may GitHub's check of the API run
-   for 45 minutes instead of 30? The tests have grown, and on `main` after
-   part 3 GitHub stopped them twice because the time was over. No test had
-   failed. I recommend yes.
+9. **The time limit of GitHub's check of the API (F-39):** on `main` after part 3
+   GitHub stopped it twice because its 30 minutes were over; no test had
+   failed. You decided that every test stays and that the tests are divided
+   into parts that run at the same time (D-125).
 
 **For the next engineer:** the parts of the account are named in
 `lib/account-parts.ts`; the page's plain address shows all of them, because

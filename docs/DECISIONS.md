@@ -10367,8 +10367,9 @@ TODO_TESTS4
   it is the first thing to better when it is not.
 - An order placed before this change has the same steps; a time that MarkX did
   not note then is left out.
-- **GitHub's check of the API needs nearly all the time it may take,** or more
-  than that on a slow machine. No limit was changed; the founder decides (F-39).
+- **GitHub's check of the API** needed nearly all the time it might take, or
+  more than that on a slow machine. The founder has decided what is done about
+  it (F-39).
 - Whether Safari and Firefox show these pages the same is UNKNOWN: neither was
   at hand. Nor was a real phone. A native speaker's review of the Amharic is
   UNKNOWN.
@@ -11110,24 +11111,20 @@ deciding, but product pages are shared by every seller."
 
 ### F-39 May the API's check on GitHub run longer than 30 minutes? (D-124)
 
-- **Today:** GitHub stops the job "API (lint, types, migrations, tests)" after
-  30 minutes (`timeout-minutes` in `.github/workflows/ci.yml`), and a stopped
-  check counts as failed. Before the founder's request of 11 December 2026
-  the job took 19 to 21 minutes. With the tests of parts 1 to 3 it takes
-  between 25 and more than 30, because GitHub's machines differ in speed. On
-  `main` after part 3 it was stopped twice, with 92 and 87 per cent of the
-  tests done and none failed; the same files had passed every check on the
-  pull request. Part 4 adds about one minute.
-- **Options:** (a) 45 minutes. (b) The tests divided between two jobs. (c) As
-  today: a stopped check is run again, and may be stopped again.
-- **Engineer's recommendation:** (a) now, and (b) once the job comes near 40
-  minutes. Making the tests faster was tried first: nearly all of the time
-  goes into building shops, listings and orders through the API before each
-  test, and one lasting connection for that saves about 5 per cent.
-- **What it blocks:** as long as it stays, nobody can count on the checks of a
-  pull request, or of `main` after its merge, to finish.
-- **Founder's approval required: yes** (the request says that no check may be
-  changed).
+- **Why it was asked:** GitHub stopped the job "API (lint, types, migrations,
+  tests)" after 30 minutes (`timeout-minutes` in `.github/workflows/ci.yml`),
+  and a stopped check counts as failed. Before the founder's request of
+  11 December 2026 the job took 19 to 21 minutes; with the tests of parts 1 to
+  3 it took between 25 and more than 30, because GitHub's machines differ in
+  speed. On `main` after part 3 it was stopped twice, with 92 and 87 per cent
+  of the tests done and none failed; the same files had passed every check on
+  the pull request. Making the tests faster was tried first: nearly all of the
+  time goes into building shops, listings and orders through the API before
+  each test, and one lasting connection for that saves about 5 per cent.
+- **Decided by the founder on 22 December 2026:** every test stays. The API's
+  tests are divided into parts that run at the same time (D-125, a second
+  session's work). Only if that is not on `main` yet when part 4 is ready, part
+  4 raises the limit of this one check from 30 to 60 minutes.
 
 ## Open questions carried over from session 1
 

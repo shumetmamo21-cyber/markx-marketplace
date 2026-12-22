@@ -73,9 +73,10 @@ page, phone and desktop, English and Amharic: `docs/design/screenshots/`.
 | Every message in English and Amharic | TODO_WORDS4 new texts, each in both languages | `messages.test.ts`; axe on every page in both languages |
 | New tests fail on the old code | TODO_OLDCODE4 | D-124, "Checked" |
 
-**Needs the founder:** the eight values, P-124-1 to P-124-8; and F-39 (new):
-GitHub stops its check of the API after 30 minutes, and with the tests of this
-request that is no longer always enough. May it run for 45?
+**Needs the founder:** the eight values, P-124-1 to P-124-8. Decided by the
+founder on 22 December 2026 (F-39): GitHub's check of the API, which was stopped
+on `main` after its 30 minutes, keeps every test and is divided into parts
+(D-125).
 
 **Tests executed (this session).** TODO_TESTS4_STATUS
 
