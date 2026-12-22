@@ -1,39 +1,51 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState } from "react";
 
+import type { AddToCartLabels } from "@/lib/add-to-cart";
 import { browserApi, errorCode } from "@/lib/api/browser";
+import { itemsIn, tellCartCount } from "@/lib/cart-count";
+import { CHECK } from "@/lib/icons";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
+import { Icon } from "./Icon";
+import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
 
-type Labels = { add: string; adding: string; added: string; failed: string; cart: string };
 /** An item made to order (D-114): the buyer says what to make. */
 type Note = { label: string; hint: string };
 
 // The cart lives on the server (D-036); a visitor gets one through a cookie.
+// Pressed again, it never lowers what the cart already holds.
 // An item made to order goes in with the buyer's note (size, colour, text),
-// which the shop reads before it confirms.
-export function AddToCart({ offerId, cartHref, labels, quantity = 1, note }: { offerId: string; cartHref: string; labels: Labels; quantity?: number; note?: Note }) {
+// which the shop reads before it confirms. With `price`, the button stands
+// with it in the bar that stays at the bottom of a phone's screen (`.buy-bar`,
+// D-123), and so does what came of pressing it.
+export function AddToCart({ offerId, cartHref, labels, quantity = 1, note, price }: { offerId: string; cartHref: string; labels: AddToCartLabels; quantity?: number; note?: Note; price?: string }) {
   const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
   const [code, setCode] = useState("unknown");
   const [words, setWords] = useState("");
   const noteId = useId();
   const add = async () => {
     setState("adding");
-    const { error } = await browserApi.PUT("/api/v1/cart/items/{offer_id}", {
+    const { data, error } = await browserApi.PUT("/api/v1/cart/items/{offer_id}", {
       params: { path: { offer_id: offerId } },
-      body: note ? { quantity, note: cleanNote(words) } : { quantity },
+      body: { quantity, keep_larger: true, ...(note ? { note: cleanNote(words) } : {}) },
     });
+    if (data) tellCartCount(itemsIn(data));
     setCode(errorCode(error));
     setState(error ? "failed" : "added");
   };
+  const bar = price === undefined ? "" : "buy-bar";
   if (state === "added") {
     return (
-      <p role="status" className="text-sm font-semibold text-highland">
-        {labels.added} · <Link href={cartHref} className="underline">{labels.cart}</Link>
-      </p>
+      <div className={bar}>
+        <p role="status" className="flex items-center justify-between gap-3 font-semibold text-highland">
+          <span className="flex items-center gap-2"><Icon d={CHECK} /><span>{labels.added}</span></span>
+          <PageLink href={cartHref} className={BUTTON_QUIET}>{labels.cart}</PageLink>
+        </p>
+      </div>
     );
   }
   return (
@@ -47,18 +59,20 @@ export function AddToCart({ offerId, cartHref, labels, quantity = 1, note }: { o
       {note ? (
         <div className="space-y-1">
           <label htmlFor={noteId} className="block text-sm font-semibold">{note.label}</label>
-          <textarea id={noteId} value={words} onChange={(event) => setWords(event.target.value)} required maxLength={NOTE_MAX_CHARS} rows={3} aria-describedby={`${noteId}-hint`} className="w-full rounded-card border border-line bg-white p-3" />
+          <textarea id={noteId} value={words} onChange={(event) => setWords(event.target.value)} required maxLength={NOTE_MAX_CHARS} rows={3} aria-describedby={`${noteId}-hint`} className="w-full scroll-mt-16 rounded-card border border-line bg-white p-3" />
           <p id={`${noteId}-hint`} className="text-sm text-slate">{note.hint}</p>
         </div>
       ) : null}
-      <button
-        type="submit"
-        disabled={state === "adding"}
-        className="min-h-12 w-full rounded-card bg-highland text-white px-4 font-bold disabled:opacity-60"
-      >
-        {state === "adding" ? labels.adding : labels.add}
-      </button>
-      {state === "failed" ? <ProblemNotice code={code} text={labels.failed} retry={add} className="text-sm text-clay" /> : null}
+      {/* What went wrong stands above; "Try again", if that may help, takes the
+          place of the price, so that the bar stays low. */}
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${bar}`}>
+        {state === "failed" ? (
+          <ProblemNotice code={code} text={labels.refused[code] ?? labels.failed} retry={add} className="basis-full text-sm font-semibold text-clay" />
+        ) : price === undefined ? null : (
+          <span aria-hidden="true" className="price text-lg lg:hidden">{price}</span>
+        )}
+        <button type="submit" disabled={state === "adding"} className={`${BUTTON} flex-1`}>{state === "adding" ? labels.adding : labels.add}</button>
+      </div>
     </form>
   );
 }

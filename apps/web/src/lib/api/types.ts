@@ -4,6 +4,7 @@ type Schemas = components["schemas"];
 
 export type ProductCard = Schemas["ProductCardOut"];
 export type SearchResult = Schemas["SearchOut"];
+export type CardFacts = Schemas["CardFactsOut"];
 export type DeliveredToZone = Schemas["DeliveredToZoneOut"];
 export type GatePhotoLink = Schemas["GatePhotoLinkOut"];
 export type Product = Schemas["ProductOut"];

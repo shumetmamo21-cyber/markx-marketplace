@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ProductThumb } from "@/components/ProductThumb";
+import { EmptyState } from "@/components/EmptyState";
+import { Icon } from "@/components/Icon";
+import { PageLink } from "@/components/PageLink";
+import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime, formatPrice, formatShare } from "@/lib/format";
+import { one } from "@/lib/browse";
+import { addisDay, formatCount, formatDate, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
+import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
+import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -27,120 +33,142 @@ const REVIEWS_PER_PAGE = 10;
 export default async function StorePage({ params, searchParams }: PageProps<"/[lang]/s/[slug]">) {
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
-  const raw = (await searchParams).reviews;
-  const before = (Array.isArray(raw) ? raw[0] : raw) ?? "";
+  const before = one((await searchParams).reviews);
   const t = await getMessages(lang);
   const lite = await isLite();
   const api = await serverApi();
-  const [store, offers, reviews] = await Promise.all([
+  const [store, prices, reviews] = await Promise.all([
     api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }),
     api.GET("/api/v1/catalog/stores/{slug}/offers", { params: { path: { slug }, query: { lang } } }),
     api.GET("/api/v1/catalog/stores/{slug}/reviews", {
       params: { path: { slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
   ]);
-  if (!store.data) notFound();
-  const s = store.data;
+  const s = found(store);
+  const offers = found(prices);
   const reportText = reportTexts(t);
+  const rating = reviews.data?.summary;
   const shown = reviews.data?.reviews ?? [];
   const origin = publicOrigin(process.env);
   const checks = Object.entries(s.checks).filter(([, done]) => done).map(([key]) => key);
+  const facts = [
+    [t.store.hours, s.working_hours],
+    [t.store.areas, s.areas_served.join(", ")],
+    [t.store.returns, s.return_policy],
+  ].filter(([, value]) => value);
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <div className="flex items-center gap-3">
-          {s.logo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the shop's own logo, drawn within 256 px and 40 KB (S-03, D-106)
-            <img src={s.logo_url} alt={fill(t.store.logoAlt, { name: s.name })} width={64} height={64} className="h-16 w-16 shrink-0 rounded-card border border-line bg-white object-contain" />
-          ) : null}
-          <h1 className="text-2xl font-extrabold">{s.name}</h1>
+    <div className="space-y-8">
+      <header className="space-y-4 rounded-card bg-mint p-4 md:p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-white text-highland md:h-20 md:w-20">
+            {s.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the shop's own logo, drawn within 256 px and 40 KB (S-03, D-106)
+              <img src={s.logo_url} alt={fill(t.store.logoAlt, { name: s.name })} width={80} height={80} className="h-full w-full object-contain" />
+            ) : <Icon d={SHOP} className="h-9 w-9" />}
+          </span>
+          <div className="min-w-0 flex-1 basis-40 space-y-1">
+            <h1 className="text-xl font-extrabold wrap-anywhere md:text-2xl">{s.name}</h1>
+            <p className="flex flex-wrap items-center gap-x-3 text-sm">
+              <span className="inline-flex items-center gap-1 font-semibold text-highland"><Icon d={SHIELD} />{fill(t.store.level, { level: s.verification_level })}</span>
+              {rating?.count && rating.average != null ? (
+                <a href="#reviews" className="inline-flex min-h-12 items-center gap-1 font-semibold hover:underline">
+                  <Icon d={STAR} solid className="h-4 w-4 text-highland" />
+                  <span className="sr-only">{fill(t.reviews.stars, { stars: formatRating(rating.average) })}</span>
+                  <span aria-hidden="true">{formatRating(rating.average)}</span>
+                  <span className="font-normal text-slate">({formatCount(rating.count)})</span>
+                </a>
+              ) : null}
+            </p>
+          </div>
         </div>
-        <p className="font-semibold text-highland">{fill(t.store.level, { level: s.verification_level })}</p>
-        <p className="text-slate">{s.shop_address}</p>
-        {s.shop_latitude !== null && s.shop_longitude !== null && s.shop_latitude !== undefined && s.shop_longitude !== undefined ? (
-          <p>
+        {s.description ? <p className="max-w-prose break-words">{s.description}</p> : null}
+        <div className="flex flex-wrap items-center gap-x-4 text-sm">
+          <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address}</span>
+          {s.shop_latitude !== null && s.shop_longitude !== null && s.shop_latitude !== undefined && s.shop_longitude !== undefined ? (
             <a
               href={`https://www.openstreetmap.org/?mlat=${s.shop_latitude}&mlon=${s.shop_longitude}#map=18/${s.shop_latitude}/${s.shop_longitude}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center font-semibold underline"
+              className={LINK}
             >
               {t.store.directions}
             </a>
-          </p>
-        ) : null}
-        <p className="text-sm text-slate">
-          {fill(t.store.memberSince, { date: formatDateTime(s.member_since, lang) })} · {fill(t.store.completed, { count: s.completed_orders })}
-        </p>
-        {s.description ? <p className="max-w-prose">{s.description}</p> : null}
-        <div className="rounded-card border border-line bg-white p-3 text-sm">
-          <p className="font-semibold">{fill(t.store.trackTitle, { days: s.figures_days })}</p>
-          {s.confirmation_share === null && s.delivery_success_share === null ? (
-            <p className="text-slate">{t.store.noTrack}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-x-4">
-              {s.confirmation_share !== null ? <li>{fill(t.store.confirmShare, { share: formatShare(s.confirmation_share) })}</li> : null}
-              {s.median_minutes_to_confirm !== null ? <li>{s.median_minutes_to_confirm < 1 ? t.store.confirmTimeFast : fill(t.store.confirmTime, { minutes: Math.round(s.median_minutes_to_confirm) })}</li> : null}
-              {s.delivery_success_share !== null ? <li>{fill(t.store.deliveryShare, { share: formatShare(s.delivery_success_share) })}</li> : null}
-            </ul>
-          )}
+          ) : null}
         </div>
-        <ReportForm target={{ type: "store", slug: s.slug }} t={reportText} />
       </header>
 
-      {checks.length ? (
-        <section aria-labelledby="checked" className="rounded-card border border-line bg-white p-4">
-          <h2 id="checked" className="mb-2 font-bold">{t.store.checked}</h2>
-          <ul className="grid gap-1 sm:grid-cols-2">
-            {checks.map((key) => (
-              <li key={key} className="flex items-center gap-2">
-                <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 text-highland"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-                {t.store[`check_${key}` as keyof Messages["store"]] ?? key}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <dl className="grid gap-3 sm:grid-cols-3">
-        {[
-          [t.store.hours, s.working_hours],
-          [t.store.areas, s.areas_served.join(", ")],
-          [t.store.returns, s.return_policy],
-        ].filter(([, value]) => value).map(([label, value]) => (
-          <div key={label} className="rounded-card border border-line bg-white p-3">
-            <dt className="text-sm text-slate">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
       <section aria-labelledby="offers" className="space-y-3">
-        <h2 id="offers" className="text-lg font-bold">{t.store.offers}</h2>
-        {(offers.data ?? []).length === 0 ? <p className="text-slate">{t.store.noOffers}</p> : null}
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {(offers.data ?? []).map((offer) => (
+        <h2 id="offers" className={HEADING}>{t.store.offers}</h2>
+        {offers.length === 0 ? <EmptyState title={t.store.noOffers} /> : null}
+        <ul className={PRODUCT_GRID}>
+          {offers.map((offer, index) => (
             <li key={offer.id}>
-              <Link href={`/${lang}/p/${offer.product_slug}`} className="flex h-full items-start gap-3 rounded-card border border-line bg-white p-4 hover:border-highland">
-                <ProductThumb url={offer.thumb_url} lite={lite} size={56} />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="font-semibold">{offer.product_name}</span>
-                  <span className="text-sm text-slate">{offer.variant_label} · {t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition}</span>
-                  {offer.in_stock ? <span className="price">{formatPrice(offer.price_santim, lang)}</span> : <span className="font-semibold text-clay">{t.card.outOfStock}</span>}
-                </span>
-              </Link>
+              {/* One card for each version it offers, at its own price. */}
+              <ProductCard
+                card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim, price_is_fresh: offer.price_is_fresh }}
+                facts={{
+                  price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_is_fresh: offer.price_is_fresh, variant_id: offer.variant_id,
+                  store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
+                  is_digital: false, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
+                }}
+                version={[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
+                lang={lang}
+                t={t}
+                lite={lite}
+                eager={index < 2}
+              />
             </li>
           ))}
         </ul>
       </section>
 
-      {origin ? <p><a href={`/${lang}/s/${s.slug}/share`} className="inline-flex min-h-12 items-center font-semibold underline">{t.share.title}</a></p> : null}
+      <section aria-labelledby="track" className="grid gap-3 md:grid-cols-2">
+        <div className={`space-y-2 p-4 text-sm ${CARD}`}>
+          <h2 id="track" className="text-base font-bold">{fill(t.store.trackTitle, { days: s.figures_days })}</h2>
+          {s.confirmation_share === null && s.delivery_success_share === null ? (
+            <p className="text-slate">{t.store.noTrack}</p>
+          ) : (
+            <ul className="space-y-1">
+              {s.confirmation_share !== null ? <li>{fill(t.store.confirmShare, { share: formatShare(s.confirmation_share) })}</li> : null}
+              {s.median_minutes_to_confirm !== null ? <li>{s.median_minutes_to_confirm < 1 ? t.store.confirmTimeFast : fill(t.store.confirmTime, { minutes: Math.round(s.median_minutes_to_confirm) })}</li> : null}
+              {s.delivery_success_share !== null ? <li>{fill(t.store.deliveryShare, { share: formatShare(s.delivery_success_share) })}</li> : null}
+            </ul>
+          )}
+          <p className="text-slate">
+            {fill(t.store.memberSince, { date: formatDate(addisDay(new Date(s.member_since)), lang) })} · {fill(t.store.completed, { count: formatCount(s.completed_orders) })}
+          </p>
+        </div>
+        {checks.length ? (
+          <div className={`space-y-2 p-4 text-sm ${CARD}`}>
+            <h2 className="text-base font-bold">{t.store.checked}</h2>
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {checks.map((key) => (
+                <li key={key} className="flex items-center gap-2">
+                  <Icon d={CHECK} className="h-5 w-5 text-highland" />
+                  {t.store[`check_${key}` as keyof Messages["store"]] ?? key}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
+
+      {facts.length ? (
+        <dl className="grid gap-3 md:grid-cols-3">
+          {facts.map(([label, value]) => (
+            <div key={label} className={`p-4 ${CARD}`}>
+              <dt className="text-sm text-slate">{label}</dt>
+              <dd className="font-semibold break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
 
       <section aria-labelledby="reviews" className="space-y-3">
-        <h2 id="reviews" className="text-lg font-bold">{t.reviews.storeTitle}</h2>
-        {reviews.data ? <RatingSummary summary={reviews.data.summary} t={t} /> : null}
+        <h2 id="reviews" className={HEADING}>{t.reviews.storeTitle}</h2>
+        {rating ? <RatingSummary summary={rating} t={t} /> : null}
         {shown.length ? (
-          <ul className="space-y-3">
+          <ul className="grid gap-3 lg:grid-cols-2">
             {shown.map((review) => (
               <ReviewItem
                 key={review.id}
@@ -148,19 +176,23 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
                 lang={lang}
                 t={t}
                 shopName={s.name}
-                linkShop={false}
                 report={<ReportForm target={{ type: "review", id: review.id }} t={reportText} />}
               />
             ))}
           </ul>
         ) : null}
         <p className="flex flex-wrap gap-4">
-          {before ? <Link href={`/${lang}/s/${s.slug}#reviews`} className="inline-flex min-h-12 items-center font-semibold underline">{t.reviews.newest}</Link> : null}
+          {before ? <PageLink href={`/${lang}/s/${s.slug}#reviews`} className={LINK}>{t.reviews.newest}</PageLink> : null}
           {shown.length === REVIEWS_PER_PAGE ? (
-            <Link href={`/${lang}/s/${s.slug}?reviews=${shown[shown.length - 1]?.id}#reviews`} className="inline-flex min-h-12 items-center font-semibold underline">{t.reviews.older}</Link>
+            <PageLink href={`/${lang}/s/${s.slug}?reviews=${shown[shown.length - 1]?.id}#reviews`} className={LINK}>{t.reviews.older}</PageLink>
           ) : null}
         </p>
       </section>
+
+      <div className="flex flex-wrap items-start gap-x-6 border-t border-line pt-2">
+        {origin ? <a href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</a> : null}
+        <ReportForm target={{ type: "store", slug: s.slug }} t={reportText} />
+      </div>
     </div>
   );
 }

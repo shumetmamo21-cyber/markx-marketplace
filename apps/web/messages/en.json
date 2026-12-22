@@ -17,7 +17,12 @@
     "language": "አማርኛ",
     "languageLabel": "Switch to Amharic",
     "skip": "Skip to content",
-    "sell": "Sell on MarkX"
+    "sell": "Sell on MarkX",
+    "pages": "Main pages",
+    "you": "You and your cart",
+    "cartItem": "1 item",
+    "cartItems": "{count} items",
+    "opening": "Opening the page…"
   },
   "menu": {
     "button": "Menu",
@@ -56,15 +61,12 @@
   },
   "search": {
     "label": "Search products",
-    "placeholder": "Search phones, brands, models…",
+    "placeholder": "Search products and brands",
     "submit": "Search",
     "results": "{count} products for “{query}”",
-    "resultsAll": "{count} products",
     "noResults": "Nothing found for “{query}”.",
     "didYouMean": "Did you mean",
     "tryAgain": "Check the spelling, try fewer words, or browse a category.",
-    "filters": "Filters",
-    "apply": "Apply",
     "clear": "Clear filters",
     "category": "Category",
     "anyCategory": "Any category",
@@ -85,7 +87,6 @@
     "requestSend": "Send request",
     "requestSent": "Thank you. Your request was sent.",
     "requestFailed": "We could not send that. Check the phone number and try again.",
-    "categoryAll": "Filter and sort",
     "categoryEmpty": "Nothing in this category yet.",
     "suggestions": "Suggestions",
     "rating": "Rating",
@@ -100,7 +101,22 @@
     "anySpeed": "Any speed",
     "speedWithin": "Within {hours} hours",
     "sortTotal": "Lowest total to my door",
-    "needZone": "Choose your area to sort by the total to your door or to filter by delivery speed."
+    "needZone": "Choose your area to sort by the total to your door or to filter by delivery speed.",
+    "found": "{count} products",
+    "foundOne": "1 product",
+    "resultOne": "1 product for “{query}”",
+    "filterAndSort": "Filter and sort",
+    "filtersOn": "{count} on",
+    "closeFilters": "Close",
+    "show": "Show products",
+    "sortNewest": "Newly added",
+    "upTo": "Up to {price}",
+    "remove": "Remove: {filter}",
+    "noneTitle": "Nothing found",
+    "noneFiltered": "No product fits everything you chose. Remove a filter or two.",
+    "pageOf": "Page {page} of {pages}",
+    "pages": "Pages of results",
+    "categoryEmptyLead": "Shops have not listed anything here yet. Look in the other categories."
   },
   "card": {
     "from": "from {price}",
@@ -108,11 +124,13 @@
     "sellerCount": "{count} sellers",
     "sellerOne": "1 seller",
     "level": "Level {level} seller",
-    "fresh": "Prices recently confirmed",
-    "stale": "Prices not confirmed lately",
+    "stale": "Price not confirmed lately",
     "toDoor": "{price} to your door",
     "arrivesWithin": "Arrives within {hours} hours",
-    "noDelivery": "Not delivered to your area"
+    "noDelivery": "Not delivered to your area",
+    "moreShop": "+1 shop",
+    "moreShops": "+{count} shops",
+    "noShop": "No shop right now"
   },
   "condition": {
     "new": "New",
@@ -128,7 +146,16 @@
     "protectionTitle": "Buy with confidence",
     "protection1": "Every shop is checked by MarkX before it can sell.",
     "protection2": "See the total with delivery before you order.",
-    "protection3": "Pay after you inspect, and give your code only when the goods are right."
+    "protection3": "Pay after you inspect, and give your code only when the goods are right.",
+    "shopAll": "See all products",
+    "allCategories": "All categories",
+    "newest": "Newly added",
+    "bestPrices": "Best prices",
+    "seeAll": "See all",
+    "nothingYet": "No products yet",
+    "nothingYetLead": "Shops are adding theirs. Please come back soon.",
+    "notLoaded": "The products did not load",
+    "notLoadedLead": "Please try again in a moment."
   },
   "product": {
     "specs": "Specifications",
@@ -137,7 +164,6 @@
     "offersCount": "{count} offers",
     "noOffers": "No shop offers this version right now.",
     "zone": "Deliver to",
-    "zoneAny": "Choose your area to see delivery",
     "zoneApply": "Show totals",
     "seller": "Shop",
     "price": "Price",
@@ -148,7 +174,6 @@
     "noWarranty": "No warranty",
     "confirmed": "Price confirmed {ago}",
     "collection": "Collect at the shop",
-    "freeCollection": "Collection only",
     "best": "Best offer",
     "bestReasonTotal": "Lowest total delivered",
     "bestReasonPrice": "Lowest price",
@@ -172,7 +197,19 @@
     "handmade": "Handmade",
     "madeToOrder": "Made to order: ready about {days} days after the shop confirms.",
     "note": "What do you want made? Size, colour, text…",
-    "noteHint": "The shop reads this before it confirms. Up to 300 characters."
+    "noteHint": "The shop reads this before it confirms. Up to 300 characters.",
+    "about": "About this product",
+    "deliveryTitle": "Delivery and collection",
+    "deliveredTo": "Delivered to {area} for {fee}, within {hours} hours",
+    "totalToDoor": "Total to your door: {price}",
+    "notDelivered": "This shop does not deliver to {area}.",
+    "deliveryAsk": "Choose your area to see the delivery fee and the total to your door.",
+    "collect": "You can collect it at the shop, with no delivery fee.",
+    "deliveryOnly": "Delivery only: this shop does not offer collection.",
+    "bestHere": "This is the offer at the top of the page.",
+    "toOffers": "Compare {count} offers",
+    "deliveredFree": "Delivered to {area} at no charge, within {hours} hours",
+    "cartFull": "Your cart is full. Order what is in it or remove something, then add this."
   },
   "footer": {
     "about": "MarkX compares prices from verified shops in Addis Ababa. MarkX never holds your money.",
@@ -188,7 +225,8 @@
     "pageLead": "Something went wrong on our side or with the connection. Please try again.",
     "offlineLead": "You seem to be offline. Check your internet connection, then try again.",
     "goSeller": "Go to the seller area",
-    "goAdmin": "Go to the staff area"
+    "goAdmin": "Go to the staff area",
+    "notFoundLead": "It may have been taken away, or there is a mistake in its address."
   },
   "auth": {
     "title": "Sign in",
@@ -279,7 +317,8 @@
     "madeToOrder": "Made to order · about {days} days",
     "note": "Your note to the shop",
     "saveNote": "Save note",
-    "problem_note": "Tell the shop what you want made."
+    "problem_note": "Tell the shop what you want made.",
+    "emptyLead": "When you find something you like, add it here."
   },
   "checkout": {
     "title": "Checkout",
@@ -1701,7 +1740,8 @@
     "empty": "You have not written a review yet.",
     "star": "{stars} stars",
     "shopLink": "Shop: {store}",
-    "countOne": "1 review"
+    "countOne": "1 review",
+    "starRowOne": "{stars} star: {count}"
   },
   "report": {
     "product": "Report this product",
@@ -1719,7 +1759,10 @@
     "realPhotosLead": "Taken by the shop of what it sells, not by MarkX.",
     "catalogueAlt": "{name}, picture {number}",
     "realAlt": "{name}, photo by {store}",
-    "by": "By {store}"
+    "by": "By {store}",
+    "of": "{number} of {count}",
+    "before": "Previous picture",
+    "after": "Next picture"
   },
   "account": {
     "title": "Your account",

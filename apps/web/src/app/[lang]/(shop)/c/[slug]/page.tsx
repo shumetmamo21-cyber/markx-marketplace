@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
-import { ProductCard } from "@/components/ProductCard";
+import { CategoryPicture } from "@/components/Drawing";
+import { EmptyState } from "@/components/EmptyState";
+import { Icon } from "@/components/Icon";
+import { PageLink } from "@/components/PageLink";
+import { ProductResults } from "@/components/ProductResults";
+import { errorCode } from "@/lib/api/code";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { isLocale } from "@/lib/i18n";
+import { address, chosen, pageCount, readFilters, searchQuery, withoutGone } from "@/lib/browse";
+import { formatCount } from "@/lib/format";
+import { fill, isLocale } from "@/lib/i18n";
+import { NEXT } from "@/lib/icons";
+import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { BUTTON_QUIET, CHIP } from "@/lib/ui";
+import { zonesWithAreas } from "@/lib/zones";
 
 async function load(lang: "am" | "en", slug: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) notFound();
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/catalog/categories/{slug}", { params: { path: { slug }, query: { lang } } });
-  if (!data) notFound();
-  return data;
+  return found(await api.GET("/api/v1/catalog/categories/{slug}", { params: { path: { slug }, query: { lang } } }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/c/[slug]">): Promise<Metadata> {
@@ -21,43 +30,70 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/c/[slug]">
   return { title: (await load(lang, slug)).name };
 }
 
-// A category on its own page (blueprint I.5): where it sits, its
-// subcategories, and its products as cards (the API's search, which already
-// covers a category's children); filters and sorting live on search.
-export default async function CategoryPage({ params }: PageProps<"/[lang]/c/[slug]">) {
+// A category on its own page (blueprint I.5, D-123): where it sits, its
+// subcategories, and its products (those of its subcategories included) with
+// the same filters and sorting as search.
+export default async function CategoryPage({ params, searchParams }: PageProps<"/[lang]/c/[slug]">) {
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getMessages(lang);
-  const category = await load(lang, slug);
-  const api = await serverApi();
-  const { data } = await api.GET("/api/v1/search", { params: { query: { q: "", lang, category: slug, limit: 24 } } });
-  const cards = data?.results ?? [];
+  const [t, lite, category, raw, api] = await Promise.all([getMessages(lang), isLite(), load(lang, slug), searchParams, serverApi()]);
+  // The words of a search and another category are not this page's to keep.
+  const filters = readFilters({ ...raw, q: "", category: category.slug });
+  const [answer, zones] = await Promise.all([
+    api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang) } }),
+    api.GET("/api/v1/delivery/zones", {}),
+  ]);
+  const s = t.search;
+  const path = `/${lang}/c/${category.slug}`;
+  const inAddress = { ...filters, category: "" };
+  const gone = withoutGone(inAddress, errorCode(answer.error));
+  if (gone) redirect(address(path, inAddress, gone));
+  const result = found(answer);
+  const last = pageCount(result.total);
+  if (filters.page > last) redirect(address(path, inAddress, { page: last }));
+  const filtered = chosen(inAddress).some(({ key }) => key !== "sort");
   return (
-    <div className="space-y-5">
-      <nav aria-label={t.search.category} className="text-sm text-slate">
+    <div className="space-y-4">
+      <nav aria-label={s.category} className="-my-2 flex flex-wrap items-center gap-x-1 text-sm text-slate">
+        <PageLink href={`/${lang}/categories`} className="inline-flex min-h-12 items-center hover:underline">{t.home.allCategories}</PageLink>
         {category.breadcrumbs.map((crumb) => (
-          <span key={crumb.id}><Link href={`/${lang}/c/${crumb.slug}`} className="underline">{crumb.name}</Link> / </span>
+          <span key={crumb.id} className="inline-flex items-center gap-1">
+            <Icon d={NEXT} className="h-3 w-3" />
+            <PageLink href={`/${lang}/c/${crumb.slug}`} className="inline-flex min-h-12 min-w-12 items-center hover:underline">{crumb.name}</PageLink>
+          </span>
         ))}
       </nav>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{category.name}</h1>
-        <Link href={`/${lang}/search?category=${category.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{t.search.categoryAll}</Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <CategoryPicture slugs={[category.slug, ...category.breadcrumbs.map((crumb) => crumb.slug).reverse()]} className="h-14 w-14" />
+        <div className="min-w-0 flex-1 basis-40">
+          <h1 className="text-xl font-extrabold wrap-anywhere md:text-2xl">{category.name}</h1>
+          <p className="text-sm text-slate" aria-live="polite">{result.total === 1 ? s.foundOne : fill(s.found, { count: formatCount(result.total) })}</p>
+        </div>
       </div>
       {category.children.length ? (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="rail md:flex-wrap">
           {category.children.map((child) => (
-            <li key={child.id}>
-              <Link href={`/${lang}/c/${child.slug}`} className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-4 font-semibold hover:border-highland">{child.name}</Link>
-            </li>
+            <li key={child.id}><PageLink href={`/${lang}/c/${child.slug}`} className={CHIP}>{child.name}</PageLink></li>
           ))}
         </ul>
       ) : null}
-      {cards.length === 0 ? <p className="text-slate">{t.search.categoryEmpty}</p> : null}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => (
-          <li key={card.product_id}><ProductCard card={card} lang={lang} t={t} /></li>
-        ))}
-      </ul>
+      <ProductResults
+        path={path}
+        filters={filters}
+        result={result}
+        categories={[]}
+        ownCategory
+        zones={zonesWithAreas(zones.data ?? [])}
+        lang={lang}
+        t={t}
+        lite={lite}
+        empty={
+          <EmptyState title={filtered ? s.noneTitle : s.categoryEmpty} lead={filtered ? s.noneFiltered : s.categoryEmptyLead}>
+            {filtered ? <PageLink href={path} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
+            <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
+          </EmptyState>
+        }
+      />
     </div>
   );
 }

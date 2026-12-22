@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { recountCart } from "@/lib/cart-count";
 import { checkoutReady, DIGITAL_PAYMENTS } from "@/lib/digital";
 import { formatPrice } from "@/lib/format";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
@@ -125,6 +126,7 @@ export function Checkout({ lang, t, addresses: initial, zones, lite = false }: {
       body: { address_id: digital ? null : addressId, deliveries, payment_method: paidBy, expected_total_santim: quote.grand_total_santim, idempotency_key: key },
     });
     if (data) {
+      void recountCart();
       router.push(`/${lang}/orders/${data.id}`);
       return;
     }

@@ -17,7 +17,12 @@
     "language": "English",
     "languageLabel": "ወደ እንግሊዝኛ ቀይር",
     "skip": "ወደ ይዘቱ ዝለል",
-    "sell": "በማርክኤክስ ይሽጡ"
+    "sell": "በማርክኤክስ ይሽጡ",
+    "pages": "ዋና ገጾች",
+    "you": "እርስዎና ጋሪዎ",
+    "cartItem": "1 ዕቃ",
+    "cartItems": "{count} ዕቃዎች",
+    "opening": "ገጹ በመከፈት ላይ ነው…"
   },
   "menu": {
     "button": "ምናሌ",
@@ -56,15 +61,12 @@
   },
   "search": {
     "label": "ምርቶችን ይፈልጉ",
-    "placeholder": "ስልክ፣ ብራንድ ወይም ሞዴል ይፈልጉ…",
+    "placeholder": "ምርት ወይም ብራንድ ይፈልጉ",
     "submit": "ፈልግ",
     "results": "ለ“{query}” {count} ምርቶች",
-    "resultsAll": "{count} ምርቶች",
     "noResults": "ለ“{query}” ምንም አልተገኘም።",
     "didYouMean": "ይህን ማለትዎ ነው?",
     "tryAgain": "ፊደሉን ያረጋግጡ፣ ጥቂት ቃላት ይሞክሩ ወይም ምድብ ይመልከቱ።",
-    "filters": "ማጣሪያዎች",
-    "apply": "ተግብር",
     "clear": "ማጣሪያዎችን አጥፋ",
     "category": "ምድብ",
     "anyCategory": "ሁሉም ምድቦች",
@@ -85,7 +87,6 @@
     "requestSend": "ጥያቄ ላክ",
     "requestSent": "እናመሰግናለን። ጥያቄዎ ተልኳል።",
     "requestFailed": "መላክ አልቻልንም። ስልክ ቁጥሩን አረጋግጠው እንደገና ይሞክሩ።",
-    "categoryAll": "አጣራና ደርድር",
     "categoryEmpty": "በዚህ ምድብ ውስጥ ገና ምንም የለም።",
     "suggestions": "ጥቆማዎች",
     "rating": "ደረጃ",
@@ -100,7 +101,22 @@
     "anySpeed": "ማንኛውም ፍጥነት",
     "speedWithin": "በ{hours} ሰዓት ውስጥ",
     "sortTotal": "እስከ በሬ ዝቅተኛው ጠቅላላ ዋጋ",
-    "needZone": "እስከ በርዎ ባለው ጠቅላላ ዋጋ ለመደርደር ወይም በማድረሻ ፍጥነት ለማጣራት አካባቢዎን ይምረጡ።"
+    "needZone": "እስከ በርዎ ባለው ጠቅላላ ዋጋ ለመደርደር ወይም በማድረሻ ፍጥነት ለማጣራት አካባቢዎን ይምረጡ።",
+    "found": "{count} ምርቶች",
+    "foundOne": "1 ምርት",
+    "resultOne": "ለ“{query}” 1 ምርት",
+    "filterAndSort": "አጣራና ደርድር",
+    "filtersOn": "የተመረጡ፦ {count}",
+    "closeFilters": "ዝጋ",
+    "show": "ምርቶቹን አሳይ",
+    "sortNewest": "አዲስ የተጨመሩ",
+    "upTo": "እስከ {price}",
+    "remove": "አስወግድ፦ {filter}",
+    "noneTitle": "ምንም አልተገኘም",
+    "noneFiltered": "የመረጡትን ሁሉ የሚያሟላ ምርት የለም። አንድ ወይም ሁለት ማጣሪያ ያስወግዱ።",
+    "pageOf": "ገጽ {page} ከ{pages}",
+    "pages": "የውጤት ገጾች",
+    "categoryEmptyLead": "ሱቆች እዚህ እስካሁን ምንም አልዘረዘሩም። ሌሎች ምድቦችን ይመልከቱ።"
   },
   "card": {
     "from": "ከ{price} ጀምሮ",
@@ -108,11 +124,13 @@
     "sellerCount": "{count} ሻጮች",
     "sellerOne": "1 ሻጭ",
     "level": "ደረጃ {level} ሻጭ",
-    "fresh": "ዋጋዎቹ በቅርቡ ተረጋግጠዋል",
-    "stale": "ዋጋዎቹ በቅርቡ አልተረጋገጡም",
+    "stale": "ዋጋው በቅርቡ አልተረጋገጠም",
     "toDoor": "{price} እስከ በርዎ",
     "arrivesWithin": "በ{hours} ሰዓት ውስጥ ይደርሳል",
-    "noDelivery": "ወደ አካባቢዎ አይደርስም"
+    "noDelivery": "ወደ አካባቢዎ አይደርስም",
+    "moreShop": "+1 ሱቅ",
+    "moreShops": "+{count} ሱቆች",
+    "noShop": "አሁን ሱቅ የለም"
   },
   "condition": {
     "new": "አዲስ",
@@ -128,7 +146,16 @@
     "protectionTitle": "በልበ ሙሉነት ይግዙ",
     "protection1": "እያንዳንዱ ሱቅ ከመሸጡ በፊት በማርክኤክስ ይረጋገጣል።",
     "protection2": "ከማዘዝዎ በፊት ማድረሻን ጨምሮ ጠቅላላውን ዋጋ ይዩ።",
-    "protection3": "ዕቃውን ፈትሸው ይክፈሉ፤ ኮድዎን የሚሰጡት ዕቃው ትክክል ሲሆን ብቻ ነው።"
+    "protection3": "ዕቃውን ፈትሸው ይክፈሉ፤ ኮድዎን የሚሰጡት ዕቃው ትክክል ሲሆን ብቻ ነው።",
+    "shopAll": "ሁሉንም ምርቶች ይመልከቱ",
+    "allCategories": "ሁሉም ምድቦች",
+    "newest": "አዲስ የተጨመሩ",
+    "bestPrices": "ምርጥ ዋጋዎች",
+    "seeAll": "ሁሉንም ይመልከቱ",
+    "nothingYet": "እስካሁን ምርት የለም",
+    "nothingYetLead": "ሱቆች ምርቶቻቸውን በመጨመር ላይ ናቸው። እባክዎ በቅርቡ ይመለሱ።",
+    "notLoaded": "ምርቶቹ አልተጫኑም",
+    "notLoadedLead": "እባክዎ ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።"
   },
   "product": {
     "specs": "ዝርዝር መግለጫ",
@@ -137,7 +164,6 @@
     "offersCount": "{count} ቅናሾች",
     "noOffers": "አሁን ይህን ዓይነት የሚሸጥ ሱቅ የለም።",
     "zone": "የሚደርስበት",
-    "zoneAny": "ማድረሻን ለማየት አካባቢዎን ይምረጡ",
     "zoneApply": "ጠቅላላውን አሳይ",
     "seller": "ሱቅ",
     "price": "ዋጋ",
@@ -148,7 +174,6 @@
     "noWarranty": "ዋስትና የለውም",
     "confirmed": "ዋጋው {ago} ተረጋግጧል",
     "collection": "ከሱቁ ይውሰዱ",
-    "freeCollection": "ከሱቁ መውሰድ ብቻ",
     "best": "ምርጥ ቅናሽ",
     "bestReasonTotal": "ማድረሻን ጨምሮ ዝቅተኛው",
     "bestReasonPrice": "ዝቅተኛው ዋጋ",
@@ -172,7 +197,19 @@
     "handmade": "በእጅ የተሠራ",
     "madeToOrder": "በትዕዛዝ የሚሠራ፦ ሱቁ ካረጋገጠ በኋላ በግምት በ{days} ቀናት ዝግጁ ይሆናል።",
     "note": "ምን እንዲሠራልዎ ይፈልጋሉ? መጠን፣ ቀለም፣ ጽሑፍ…",
-    "noteHint": "ሱቁ ከማረጋገጡ በፊት ይህን ያነባል። እስከ 300 ፊደላት።"
+    "noteHint": "ሱቁ ከማረጋገጡ በፊት ይህን ያነባል። እስከ 300 ፊደላት።",
+    "about": "ስለዚህ ምርት",
+    "deliveryTitle": "ማድረስና ከሱቅ መውሰድ",
+    "deliveredTo": "ወደ {area} በ{fee}፣ በ{hours} ሰዓት ውስጥ ይደርሳል",
+    "totalToDoor": "እስከ በርዎ ጠቅላላ፦ {price}",
+    "notDelivered": "ይህ ሱቅ ወደ {area} አያደርስም።",
+    "deliveryAsk": "የማድረሻ ክፍያውንና እስከ በርዎ ያለውን ጠቅላላ ዋጋ ለማየት አካባቢዎን ይምረጡ።",
+    "collect": "ያለ ማድረሻ ክፍያ ከሱቁ መውሰድ ይችላሉ።",
+    "deliveryOnly": "በማድረስ ብቻ፦ ይህ ሱቅ ከሱቁ መውሰድን አያቀርብም።",
+    "bestHere": "ይህ በገጹ አናት ላይ ያለው ቅናሽ ነው።",
+    "toOffers": "{count} ቅናሾችን ያወዳድሩ",
+    "deliveredFree": "ወደ {area} ያለ ክፍያ፣ በ{hours} ሰዓት ውስጥ ይደርሳል",
+    "cartFull": "ጋሪዎ ሞልቷል። በውስጡ ያለውን ይዘዙ ወይም የሆነ ዕቃ ያስወግዱ፤ ከዚያ ይህን ይጨምሩ።"
   },
   "footer": {
     "about": "ማርክኤክስ በአዲስ አበባ ካሉ የተረጋገጡ ሱቆች ዋጋዎችን ያወዳድራል። ማርክኤክስ ገንዘብዎን አይይዝም።",
@@ -188,7 +225,8 @@
     "pageLead": "በእኛ በኩል ወይም በግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     "offlineLead": "ከኢንተርኔት ጋር ያልተገናኙ ይመስላል። ግንኙነትዎን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
     "goSeller": "ወደ ሻጭ ክፍል ይሂዱ",
-    "goAdmin": "ወደ ሠራተኞች ክፍል ይሂዱ"
+    "goAdmin": "ወደ ሠራተኞች ክፍል ይሂዱ",
+    "notFoundLead": "ተነስቶ ሊሆን ይችላል፣ ወይም በአድራሻው ላይ ስህተት ይኖራል።"
   },
   "auth": {
     "title": "ግባ",
@@ -279,7 +317,8 @@
     "madeToOrder": "በትዕዛዝ የሚሠራ · በግምት {days} ቀናት",
     "note": "ለሱቁ ማስታወሻዎ",
     "saveNote": "ማስታወሻውን አስቀምጥ",
-    "problem_note": "ምን እንዲሠራልዎ እንደሚፈልጉ ለሱቁ ይንገሩ።"
+    "problem_note": "ምን እንዲሠራልዎ እንደሚፈልጉ ለሱቁ ይንገሩ።",
+    "emptyLead": "የሚወዱትን ዕቃ ሲያገኙ ወደዚህ ያክሉ።"
   },
   "checkout": {
     "title": "ክፍያ",
@@ -1701,7 +1740,8 @@
     "empty": "እስካሁን ግምገማ አልጻፉም።",
     "star": "{stars} ኮከብ",
     "shopLink": "ሱቅ፦ {store}",
-    "countOne": "1 ግምገማ"
+    "countOne": "1 ግምገማ",
+    "starRowOne": "{stars} ኮከብ፦ {count}"
   },
   "report": {
     "product": "ይህን ምርት ሪፖርት ያድርጉ",
@@ -1719,7 +1759,10 @@
     "realPhotosLead": "በማርክኤክስ ሳይሆን ሱቁ የሚሸጠውን ዕቃ ያነሳቸው።",
     "catalogueAlt": "{name}፣ ፎቶ {number}",
     "realAlt": "{name}፣ ፎቶ በ{store}",
-    "by": "በ{store}"
+    "by": "በ{store}",
+    "of": "{number} ከ{count}",
+    "before": "ቀዳሚው ፎቶ",
+    "after": "ቀጣዩ ፎቶ"
   },
   "account": {
     "title": "መለያዎ",

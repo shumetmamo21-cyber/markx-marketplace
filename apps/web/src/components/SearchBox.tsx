@@ -1,25 +1,43 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { PageLink } from "./PageLink";
 
 type Suggestion = { name: string; slug: string };
 
 // The search field with product suggestions as the person types (blueprint
 // D.8: suggestions from two letters). The form around it still works without
-// script; the suggestions are links straight to the product.
-export function SearchBox({ lang, query, labels }: { lang: string; query: string; labels: { label: string; placeholder: string; suggestions: string } }) {
-  const [value, setValue] = useState(query);
+// script; the suggestions are links straight to the product. On the page of
+// results it holds the words that were searched, to mend or to add to.
+export function SearchBox({ lang, labels }: { lang: string; labels: { label: string; placeholder: string; suggestions: string } }) {
+  const here = usePathname();
+  const searched = useSearchParams().get("q") ?? "";
+  const asked = here === `/${lang}/search` ? searched : "";
+  const [value, setValue] = useState(asked);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
-  const typed = useRef(false);
+  const [typed, setTyped] = useState(false);
+  const [typing, setTyping] = useState(false);
+  // The header stays from page to page: another page, other words. Who is
+  // typing again by the time it comes keeps theirs.
+  const place = `${here}?${asked}`;
+  const [settled, setSettled] = useState(place);
+  if (place !== settled) {
+    setSettled(place);
+    if (!typing) {
+      setValue(asked);
+      setTyped(false);
+      setItems([]);
+      setOpen(false);
+    }
+  }
+  const words = value.trim();
+  const suggesting = typed && words.length >= 2;
 
   useEffect(() => {
-    const words = value.trim();
-    if (!typed.current || words.length < 2) {
-      setItems([]);
-      return;
-    }
+    if (!suggesting) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -33,11 +51,17 @@ export function SearchBox({ lang, query, labels }: { lang: string; query: string
       clearTimeout(timer);
       controller.abort();
     };
-  }, [value, lang]);
+  }, [suggesting, words, lang]);
 
-  const shown = open && items.length > 0;
+  const shown = suggesting && items.length > 0;
   return (
-    <div className="relative min-w-0 flex-1">
+    <div
+      className="relative min-w-0 flex-1"
+      onBlur={(event) => {
+        // Not when the keyboard only goes on to the suggestions.
+        if (!event.currentTarget.contains(event.relatedTarget)) setTimeout(() => setOpen(false), 150);
+      }}
+    >
       <label htmlFor="q" className="sr-only">{labels.label}</label>
       <input
         id="q"
@@ -45,12 +69,15 @@ export function SearchBox({ lang, query, labels }: { lang: string; query: string
         type="search"
         value={value}
         onChange={(event) => {
-          typed.current = true;
+          setTyped(true);
           setValue(event.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={() => {
+          setTyping(true);
+          setOpen(true);
+        }}
+        onBlur={() => setTyping(false)}
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
         }}
@@ -60,13 +87,16 @@ export function SearchBox({ lang, query, labels }: { lang: string; query: string
         // Only while the list exists: a reference to a missing element is
         // invalid ARIA (axe: aria-valid-attr-value, D-100).
         aria-controls={shown ? "q-suggestions" : undefined}
-        className="min-h-12 w-full min-w-0 rounded-card border border-line bg-white px-4 text-base text-ink placeholder:text-slate"
+        className="min-h-12 w-full min-w-0 rounded-l-card border border-transparent text-ellipsis bg-white px-4 text-base text-ink placeholder:text-slate"
       />
       {shown ? (
-        <ul id="q-suggestions" aria-label={labels.suggestions} className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-card border border-line bg-white text-ink shadow-lg">
+        // Hidden, not gone: the link just tapped still shows that its page is
+        // on the way.
+        <ul id="q-suggestions" aria-label={labels.suggestions} hidden={!open} className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-card border border-line bg-white text-ink shadow-raised">
           {items.map((item) => (
             <li key={item.slug}>
-              <Link href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</Link>
+              {/* Fetched when pressed, not one page for every suggestion shown (D-084). */}
+              <PageLink href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</PageLink>
             </li>
           ))}
         </ul>

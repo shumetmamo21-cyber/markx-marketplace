@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
-import { inLanguage, type MenuCategory, type MenuPerson, menuItems } from "@/lib/side-menu";
+import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
+import { shapeOf } from "@/lib/opening";
+import { inLanguage, type MenuCategory, type MenuItemId, type MenuPerson, menuItems } from "@/lib/side-menu";
 
+import { Icon } from "./Icon";
+import { Opening, useOpening } from "./Opening";
 import { ProblemNotice } from "./Resilience";
 
 // While the menu is open it has a history entry of its own, at the same
@@ -31,7 +35,8 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
-const ITEM = "flex min-h-12 items-center px-4 font-semibold hover:bg-mint focus-visible:bg-mint";
+const ITEM = "flex min-h-12 items-center gap-3 px-4 font-semibold hover:bg-mint focus-visible:bg-mint";
+const ICONS: Record<MenuItemId, string> = { account: PERSON, orders: RECEIPT, cart: CART, becomeSeller: SHOP, yourShop: SHOP, help: HELP, signIn: PERSON, signOut: LEAVE };
 
 // The side menu (D-118): a native modal dialog, so the page behind is inert,
 // focus stays inside and Escape closes it. A tap outside it, the close
@@ -51,6 +56,8 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
   const [failed, setFailed] = useState("");
   const pathname = usePathname();
   const router = useRouter();
+  const [moving, start] = useTransition();
+  useOpening(moving, shapeOf(pathname));
 
   const show = () => {
     const element = dialog.current;
@@ -111,7 +118,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
     if (!plainClick(event)) return;
     event.preventDefault();
     leave();
-    router.replace(inLanguage(target, window.location.pathname, window.location.search));
+    start(() => router.replace(inLanguage(target, window.location.pathname, window.location.search)));
   };
 
   const signOut = async () => {
@@ -128,26 +135,28 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
   const items = menuItems(lang, person);
   const before = items.filter((item) => item.id !== "help" && item.id !== "signIn" && item.id !== "signOut");
   const after = items.filter((item) => !before.includes(item));
-  const link = (href: string, label: string, extra = "") => (
-    <Link href={href} replace prefetch={false} onClick={(event) => follow(event, href)} className={`${ITEM} ${extra}`}>
-      {label}
+  const link = (id: MenuItemId, href: string) => (
+    <Link href={href} replace prefetch={false} onClick={(event) => follow(event, href)} className={ITEM}>
+      <Icon d={ICONS[id]} className="h-5 w-5 text-highland" />
+      {t[id]}
+      <Opening page={shapeOf(href)} />
     </Link>
   );
 
   return (
     <>
+      {/* Three lines and no word beside them (the founder, D-123): the name is
+          for screen readers. */}
       <button
         type="button"
         onClick={show}
+        aria-label={t.button}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={MENU_ID}
-        className="inline-flex min-h-12 items-center gap-2 rounded-card px-2 font-semibold text-white hover:bg-white/10"
+        className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-card text-white hover:bg-white/10"
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-        <span>{t.button}</span>
+        <Icon d="M4 7h16M4 12h16M4 17h16" className="h-7 w-7" />
       </button>
       <dialog
         ref={dialog}
@@ -169,9 +178,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
           <div className="flex items-center justify-between gap-2 bg-pine px-4 py-1 text-white">
             <h2 id={`${MENU_ID}-title`} className="text-lg font-bold">{t.title}</h2>
             <button type="button" onClick={close} className="inline-flex min-h-12 items-center gap-1 rounded-card px-3 font-semibold hover:bg-white/10 focus-visible:outline-white">
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <Icon d={CLOSE} />
               <span>{t.close}</span>
             </button>
           </div>
@@ -189,16 +196,18 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
                       prefetch={false}
                       onClick={(event) => follow(event, category.href)}
                       style={{ paddingInlineStart: `${1 + category.depth * 1.25}rem` }}
-                      className={`flex min-h-12 items-center pe-4 hover:bg-mint focus-visible:bg-mint ${category.depth === 0 ? "font-semibold" : ""}`}
+                      className={`flex min-h-12 items-center justify-between gap-2 pe-4 hover:bg-mint focus-visible:bg-mint ${category.depth === 0 ? "font-semibold" : ""}`}
                     >
                       {category.name}
+                      {category.depth === 0 ? <Icon d={NEXT} className="h-4 w-4 text-slate" /> : null}
+                      <Opening page="results" />
                     </Link>
                   </li>
                 ))}
               </ul>
             </section>
             <ul className="border-b border-line py-2">
-              {before.map((item) => <li key={item.id}>{link(item.href ?? `/${lang}`, t[item.id])}</li>)}
+              {before.map((item) => <li key={item.id}>{link(item.id, item.href ?? `/${lang}`)}</li>)}
             </ul>
             <section aria-labelledby={`${MENU_ID}-language`} className="border-b border-line py-2">
               <h3 id={`${MENU_ID}-language`} className="px-4 py-2 text-sm font-bold uppercase tracking-wide text-slate">{t.language}</h3>
@@ -215,7 +224,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
                     >
                       <span>{code === "en" ? t.english : t.amharic}</span>
                       {code === lang ? (
-                        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 text-highland"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+                        <Icon d={CHECK} className="h-5 w-5 text-highland" />
                       ) : null}
                     </a>
                   </li>
@@ -227,10 +236,11 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
                 <li key={item.id}>
                   {item.id === "signOut" ? (
                     <button type="button" disabled={busy} onClick={() => void signOut()} className={`${ITEM} w-full text-left disabled:opacity-60`}>
+                      <Icon d={LEAVE} className="h-5 w-5 text-highland" />
                       {t.signOut}
                     </button>
                   ) : (
-                    link(item.href ?? `/${lang}`, t[item.id])
+                    link(item.id, item.href ?? `/${lang}`)
                   )}
                 </li>
               ))}

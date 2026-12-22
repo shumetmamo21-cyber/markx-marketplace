@@ -2,7 +2,7 @@
 // step line, its end and its hover areas go, in the chart's own units. Pure,
 // so it is unit-tested; PriceHistoryChart.tsx draws it.
 
-export const CHART = { width: 320, height: 132, top: 16, bottom: 112, right: 8 } as const;
+export const CHART = { width: 320, height: 108, top: 6, bottom: 102, right: 8 } as const;
 
 type Step = { day: string; price_santim: number };
 
@@ -38,7 +38,8 @@ export function chartGeometry(steps: Step[], fromDay: string, toDay: string) {
     spans,
     end: { x: plotWidth, y: y(prices[prices.length - 1] ?? low) },
     gridlines: flat ? [y(high)] : [CHART.top, CHART.bottom],
-    highLabelY: round((flat ? y(high) : CHART.top) - 5),
-    lowLabelY: CHART.bottom + 14,
+    // How much of it is shown, from where: a price that never changed is one
+    // line, and needs no more room than that.
+    view: flat ? { y: y(high) - CHART.top, height: 2 * CHART.top } : { y: 0, height: CHART.height },
   };
 }

@@ -1,0 +1,98 @@
+import type { ReactNode } from "react";
+
+import type { CategoryNode, SearchResult, Zone } from "@/lib/api/types";
+import { address, chosen, type Chosen, type Filters, needsArea, pageCount } from "@/lib/browse";
+import { flattenCategories } from "@/lib/categories";
+import { formatPrice } from "@/lib/format";
+import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { BACK, CLOSE, NEXT, PIN, SLIDERS } from "@/lib/icons";
+import { BADGE, BUTTON_QUIET, RESULTS_GRID } from "@/lib/ui";
+
+import { FilterPanel, PANEL_ID, sortWords } from "./FilterPanel";
+import { Icon } from "./Icon";
+import { PageLink } from "./PageLink";
+import { ProductList } from "./ProductList";
+
+function chosenWords(key: Chosen["key"], filters: Filters, lang: Locale, t: Messages, categories: CategoryNode[], zones: Zone[]): string {
+  const s = t.search;
+  const zone = zones.find((z) => z.code === filters.zone);
+  switch (key) {
+    case "sort": return sortWords(t, filters.sort);
+    case "category": return flattenCategories(categories).find((c) => c.slug === filters.category)?.name ?? s.category;
+    case "condition": return t.condition[filters.condition as keyof Messages["condition"]];
+    case "max": return fill(s.upTo, { price: formatPrice(Number(filters.max) * 100, lang) });
+    case "stock": return s.inStock;
+    case "rating": return fill(s.ratingAtLeast, { stars: filters.rating });
+    case "level": return fill(s.levelAtLeast, { level: filters.level });
+    case "zone": return zone ? (lang === "am" ? zone.name_am : zone.name_en) : s.zone;
+    case "speed": return fill(s.speedWithin, { hours: filters.speed });
+  }
+}
+
+/** A page of products with its filters (D-123), for search and for every
+ * category: the panel of filters and sorting, what is chosen now (each with
+ * its own way out), the products, and the pages. `empty` is what the page
+ * says when nothing matches. */
+export function ProductResults({ path, filters, result, categories, ownCategory = false, zones, lang, t, lite, empty }: {
+  path: string;
+  filters: Filters;
+  result: SearchResult;
+  categories: CategoryNode[];
+  /** A category's own page: the category is the page, not a choice. */
+  ownCategory?: boolean;
+  zones: Zone[];
+  lang: Locale;
+  t: Messages;
+  lite: boolean;
+  empty: ReactNode;
+}) {
+  const s = t.search;
+  const inAddress = ownCategory ? { ...filters, category: "" } : filters;
+  const choices = chosen(inAddress);
+  const pages = pageCount(result.total);
+  return (
+    <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:items-start lg:gap-8">
+      <FilterPanel path={path} filters={inAddress} categories={ownCategory ? null : categories} zones={zones} lang={lang} t={t} />
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {result.total || choices.length ? (
+            <button type="button" popoverTarget={PANEL_ID} className={`opens-sheet flex-wrap lg:hidden ${BUTTON_QUIET}`}>
+              <Icon d={SLIDERS} />
+              {s.filterAndSort}
+              {choices.length ? <span className={BADGE}>{fill(s.filtersOn, { count: choices.length })}</span> : null}
+            </button>
+          ) : null}
+          {choices.map(({ key, without }) => {
+            const words = chosenWords(key, filters, lang, t, categories, zones);
+            return (
+              <PageLink key={key} href={address(path, inAddress, without)} aria-label={fill(s.remove, { filter: words })} className="inline-flex min-h-12 items-center gap-1 rounded-full bg-mint px-3 text-sm font-semibold text-pine hover:underline">
+                {words}
+                <Icon d={CLOSE} className="h-4 w-4" />
+              </PageLink>
+            );
+          })}
+        </div>
+        {needsArea(filters) ? (
+          <p role="status" className="flex items-start gap-2 rounded-card border border-line bg-mint p-3 text-sm font-semibold">
+            <Icon d={PIN} className="h-5 w-5 text-highland" />
+            <span>{s.needZone}</span>
+          </p>
+        ) : null}
+        {result.results.length ? (
+          <ProductList cards={result.results} facts={result.on_cards ?? []} zone={result.zone_code} doors={result.delivered} lang={lang} t={t} lite={lite} eager={4} columns={RESULTS_GRID} />
+        ) : empty}
+        {pages > 1 ? (
+          <nav aria-label={s.pages} className="flex items-center justify-between gap-2 pt-2">
+            {filters.page > 1 ? (
+              <PageLink href={address(path, inAddress, { page: filters.page - 1 })} className={BUTTON_QUIET}><Icon d={BACK} />{s.previous}</PageLink>
+            ) : <span />}
+            <span className="text-sm text-slate">{fill(s.pageOf, { page: filters.page, pages })}</span>
+            {filters.page < pages ? (
+              <PageLink href={address(path, inAddress, { page: filters.page + 1 })} className={BUTTON_QUIET}>{s.next}<Icon d={NEXT} /></PageLink>
+            ) : <span />}
+          </nav>
+        ) : null}
+      </div>
+    </div>
+  );
+}

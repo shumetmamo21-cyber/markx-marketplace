@@ -1,20 +1,20 @@
 import type { Locale, Messages } from "@/lib/i18n";
+import { SEARCH } from "@/lib/icons";
 
+import { Icon } from "./Icon";
+import { PageForm } from "./PageForm";
 import { SearchBox } from "./SearchBox";
 
-// A plain form: search works before any script loads (blueprint F.1); the
-// box adds suggestions once it does. On the dark green header (D-118) the
-// button is white, so it stands out from the bar.
-export function SearchForm({ lang, t, query = "", onDark = false }: { lang: Locale; t: Messages; query?: string; onDark?: boolean }) {
+// The search box of the header (D-118, D-123): large, white, with its button
+// inside at the end. Without a script it is a plain form: search works before
+// any script loads (blueprint F.1); the box adds suggestions once it does.
+export function SearchForm({ lang, t }: { lang: Locale; t: Messages }) {
   return (
-    <form action={`/${lang}/search`} method="get" role="search" className="flex w-full gap-2">
-      <SearchBox lang={lang} query={query} labels={{ label: t.search.label, placeholder: t.search.placeholder, suggestions: t.search.suggestions }} />
-      <button
-        type="submit"
-        className={onDark ? "min-h-12 shrink-0 rounded-card bg-white px-4 font-bold text-pine hover:bg-mint" : "min-h-12 shrink-0 rounded-card bg-highland px-4 font-bold text-white hover:bg-pine"}
-      >
-        {t.search.submit}
+    <PageForm action={`/${lang}/search`} role="search" className="flex w-full">
+      <SearchBox lang={lang} labels={{ label: t.search.label, placeholder: t.search.placeholder, suggestions: t.search.suggestions }} />
+      <button type="submit" aria-label={t.search.submit} title={t.search.submit} className="flex min-h-12 w-14 shrink-0 items-center justify-center rounded-r-card border border-transparent bg-mint text-pine hover:bg-white">
+        <Icon d={SEARCH} className="h-6 w-6" />
       </button>
-    </form>
+    </PageForm>
   );
 }

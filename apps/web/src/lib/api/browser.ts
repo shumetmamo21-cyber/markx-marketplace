@@ -2,7 +2,10 @@
 
 import createClient, { type Middleware } from "openapi-fetch";
 
+import { errorCode } from "./code";
 import type { paths } from "./schema";
+
+export { errorCode };
 
 const CSRF_COOKIE = "markx_csrf";
 
@@ -125,15 +128,6 @@ export function createBrowserApi(timeoutMs = REQUEST_TIMEOUT_MS, baseUrl = "") {
 }
 
 export const browserApi = createBrowserApi();
-
-/** The API's error code, for showing the right message. */
-export function errorCode(error: unknown): string {
-  if (error && typeof error === "object" && "error" in error) {
-    const inner = (error as { error?: { code?: unknown } }).error;
-    if (inner && typeof inner.code === "string") return inner.code;
-  }
-  return "unknown";
-}
 
 /** A multipart upload (a photo) with the same headers as every other change.
  * The browser sets the multipart boundary itself. Never throws (D-100). */

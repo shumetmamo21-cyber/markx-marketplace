@@ -1,0 +1,122 @@
+// The cards, the filter panel and the pages of results (D-123), drawn without
+// a browser: what a buyer reads must be what the API said and what they chose.
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import en from "../../messages/en.json";
+import type { CardFacts, DeliveredToZone, ProductCard as Card, SearchResult } from "@/lib/api/types";
+import { PAGE_SIZE, readFilters, searchQuery } from "@/lib/browse";
+import type { Messages } from "@/lib/i18n";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+
+import { ProductList } from "./ProductList";
+import { ProductResults } from "./ProductResults";
+
+const t = en as unknown as Messages;
+const card: Card = { product_id: "p1", slug: "tecno", name: "Tecno", brand: null, category_path: "/phones/", thumb_url: "/t.webp", min_price_santim: 980000, price_is_fresh: true, in_stock: true, offer_count: 3, seller_count: 3, best_seller_level: 2 };
+const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_hours: 48, rating_average: 4.5, rating_count: 4 };
+const door: DeliveredToZone = { product_id: "p1", total_santim: 1185000, fastest_hours: 24 };
+const zones = [{ code: "bole", name_en: "Bole", name_am: "ቦሌ" }] as ComponentProps<typeof ProductResults>["zones"];
+const categories = [{ id: "c1", slug: "phones", name: "Phones", is_active: true, children: [] }] as unknown as ComponentProps<typeof ProductResults>["categories"];
+
+const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/(\|\s*)+/g, "|").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
+const draw = (one: Partial<CardFacts> = {}, more: { zone?: string | null; doors?: DeliveredToZone[]; eager?: number; card?: Partial<Card> } = {}) =>
+  renderToStaticMarkup(createElement(ProductList, { cards: [{ ...card, ...more.card }], facts: [{ ...facts, ...one }], lang: "en", t, lite: false, zone: more.zone, doors: more.doors, eager: more.eager }));
+
+describe("a product card", () => {
+  it('says "from" only where the prices differ', () => {
+    expect(plain(draw())).toContain("|from |ETB 9,800|");
+    expect(plain(draw({ prices_differ: false }))).toMatch(/\|Tecno\|ETB 9,800\|/);
+  });
+  it("names the shop of the price, and how many more have it", () => {
+    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toMatch(/\|\+2 shops\|Shop A\|/);
+    expect(plain(draw({ other_shops: 1 }))).toContain("|+1 shop|");
+    expect(plain(draw({ other_shops: 0 }))).not.toContain("|+");
+  });
+  it("marks only a shop of level 2 or higher", () => {
+    expect(plain(draw())).toContain("|Level 2 seller|");
+    for (const store_level of [0, 1]) expect(plain(draw({ store_level })), String(store_level)).not.toContain("seller|");
+  });
+  it("says the total to the door and the hours of the same offer, as the API gave them", () => {
+    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toContain("|ETB 11,850 to your door|Arrives within 48 hours|");
+    expect(plain(draw())).not.toContain("to your door");
+  });
+  it("says that nobody delivers there, only when an area is chosen", () => {
+    expect(plain(draw({ door_hours: null }, { zone: "bole", doors: [] }))).toContain(`|${en.card.noDelivery}|`);
+    expect(plain(draw())).not.toContain(en.card.noDelivery);
+  });
+  it("says of a digital item that nothing has to be delivered", () => {
+    const html = plain(draw({ door_hours: null, is_digital: true }, { zone: "bole", doors: [] }));
+    expect(html).toContain(`|${en.digital.noDelivery}|`);
+    expect(html).not.toContain(en.card.noDelivery);
+  });
+  it("says how old its own price is, not the product's", () => {
+    expect(plain(draw({ price_is_fresh: false }))).toContain(`|${en.card.stale}|`);
+    expect(plain(draw({ price_is_fresh: true }, { card: { price_is_fresh: false } }))).not.toContain(en.card.stale);
+    expect(plain(draw({ price_santim: null, price_is_fresh: false }))).not.toContain(en.card.stale);
+  });
+  it("opens the version of its price, in the buyer's area", () => {
+    expect(draw({}, { zone: "bole", doors: [door] })).toContain('href="/en/p/tecno?variant=v2&amp;zone=bole"');
+  });
+  it("shows the rating, and fetches a photo at once only where it is seen at once", () => {
+    expect(plain(draw())).toContain("|4.5|(4)|");
+    expect(plain(draw({ rating_count: 1234 }))).toContain("|(1,234)|");
+    expect(plain(draw({ rating_average: null, rating_count: 0 }))).not.toContain("(0)");
+    expect(draw()).toContain('loading="lazy"');
+    expect(draw({}, { eager: 1 })).toContain('loading="eager"');
+  });
+});
+
+const chosen = { q: "tecno", category: "phones", condition: "used", max: "9000", stock: "1", rating: "4", level: "2", zone: "bole", speed: "48", sort: "price" };
+const page = (raw: Record<string, string>, total = 1, path = "/en/search") => {
+  const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], zone_code: null };
+  return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, zones, lang: "en", t, lite: false, empty: "EMPTY" }));
+};
+/** What the form of the panel would send, as a browser reads the page. */
+const sent = (html: string) => {
+  const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+  const out: Record<string, string> = {};
+  for (const [tag] of form.matchAll(/<input[^>]*>/g)) {
+    const at = (name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "";
+    if (!/type="(radio|checkbox)"/.test(tag) || / checked=""/.test(tag)) out[at("name")] = at("value");
+  }
+  for (const [, name, inside] of form.matchAll(/<select[^>]*name="([^"]*)"[^>]*>(.*?)<\/select>/g)) out[name!] = inside!.match(/<option value="([^"]*)" selected=""/)?.[1] ?? "";
+  return out;
+};
+
+describe("the filter panel", () => {
+  it("asks the API for everything chosen", () => {
+    expect(searchQuery(readFilters({ ...chosen, page: "2" }), "en")).toEqual({ q: "tecno", lang: "en", sort: "price", limit: PAGE_SIZE, offset: PAGE_SIZE, category: "phones", condition: "used", max_price: 900000, in_stock: true, min_rating: 4, min_level: 2, zone: "bole", max_delivery_hours: 48 });
+  });
+  it("has everything chosen marked, so that the next filter does not lose it", () => {
+    expect(sent(page(chosen))).toEqual(chosen);
+  });
+  it("sends nothing that was not chosen", () => {
+    expect(Object.fromEntries(Object.entries(sent(page({}))).filter(([, value]) => value))).toEqual({ sort: "relevance" });
+  });
+});
+
+describe("what is chosen", () => {
+  it("stands beside the button in words, each with the address without it", () => {
+    const html = page(chosen);
+    for (const words of ["Phones", "Used", "Up to ETB 9,000", en.search.inStock, "4 stars and up", "Level 2 and up", "Bole", "Within 48 hours", en.search.sortPrice]) expect(html, words).toContain(`aria-label="Remove: ${words}"`);
+    expect(html).toMatch(/aria-label="Remove: Up to ETB 9,000"[^>]* href="\/en\/search\?q=tecno&amp;category=phones&amp;condition=used&amp;rating=4&amp;level=2&amp;zone=bole&amp;speed=48&amp;stock=1&amp;sort=price"/);
+  });
+  it("says why a total or a speed needs the buyer's area", () => {
+    expect(page({ sort: "total" })).toContain(en.search.needZone);
+    expect(page({ sort: "total", zone: "bole" })).not.toContain(en.search.needZone);
+  });
+});
+
+describe("the pages of results", () => {
+  const links = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]*page=[^"]*|[^"]*)"[^>]*>(?:<svg.*?<\/svg>)?(Next|Previous)/g)].map(([, href, words]) => [words, href!.replaceAll("&amp;", "&")]);
+  it("keep the words and the filters", () => {
+    expect(links(page({ q: "tecno", zone: "bole", stock: "1", page: "2" }, 3 * PAGE_SIZE))).toEqual([["Previous", "/en/search?q=tecno&zone=bole&stock=1"], ["Next", "/en/search?q=tecno&zone=bole&stock=1&page=3"]]);
+  });
+  it("end with the last one", () => {
+    expect(links(page({ page: "3" }, 3 * PAGE_SIZE))).toEqual([["Previous", "/en/search?page=2"]]);
+    expect(links(page({}, PAGE_SIZE))).toEqual([]);
+  });
+});

@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
-/* The founder's colours, white and green (D-113), replacing blueprint I.3's
+/* THE DESIGN SYSTEM (D-123; docs/design/DESIGN_SYSTEM.md). Every page of the
+   site takes its colours, type sizes, spacing, corners and shadows from here
+   and its icons from `src/lib/icons.ts`. Tailwind's own sizes, corners and
+   shadows are cleared below, so a class outside this list draws nothing, and
+   `design-system.test.ts` fails when a page uses one.
+
+   The founder's colours, white and green (D-113), replacing blueprint I.3's
    yellow and dark accents. Defined once; `src/lib/theme.ts` holds the same
    values for code that draws, and a test keeps the two equal. Green
    (highland) is every positive action and every success; clay red is for
@@ -12,6 +18,8 @@
   --color-highland: #11694e;
   --color-pine: #0b4f3a;
   --color-mint: #e7f4ee;
+  --color-mist: #f3f9f6;
+  --color-sage: #8fc4ae;
   --color-clay: #b93a26;
   --color-slate: #4f5f57;
   --color-line: #d3e3da;
@@ -20,19 +28,97 @@
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Ethiopic",
     "Nyala", "Abyssinica SIL", sans-serif;
 
+  /* Type sizes: small print, words beside words, words, then headings. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.2;
+
+  /* Corners: everything drawn as a box has the one corner; a panel that
+     slides up has a rounder top. Pills and round buttons are `rounded-full`. */
+  --radius-*: initial;
   --radius-card: 12px;
+  --radius-sheet: 20px;
+
+  /* Shadows, in the ink colour: a card on the page, something above the
+     page, and a bar fixed to an edge of the screen. */
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px rgb(16 37 28 / 0.06), 0 1px 4px rgb(16 37 28 / 0.05);
+  --shadow-raised: 0 8px 24px rgb(16 37 28 / 0.18);
+  --shadow-bar: 0 0 12px rgb(16 37 28 / 0.12);
 }
 
 @layer base {
+  /* Ethiopic letters are taller: their lines stand further apart (I.3). */
+  :root:lang(am) {
+    --text-xs--line-height: 1.55;
+    --text-sm--line-height: 1.6;
+    --text-base--line-height: 1.6;
+    --text-lg--line-height: 1.5;
+    --text-xl--line-height: 1.45;
+    --text-2xl--line-height: 1.4;
+    --text-3xl--line-height: 1.35;
+    --text-4xl--line-height: 1.3;
+  }
   html {
     background: var(--color-paper);
     color: var(--color-ink);
+    /* What is ticked or chosen in a form is MarkX's green, not the browser's blue. */
+    accent-color: var(--color-highland);
     -webkit-text-size-adjust: 100%;
+    /* What a link jumps to, or a form points at, stands clear of the bars that
+       stay on the screen: below, the bottom bar or "Add to cart", and above,
+       where it stays, the header (`top-bar`; two lines high on a phone). */
+    scroll-padding-block: 1rem 5.5rem;
+  }
+  @media (width >= 20rem) and (height >= 28rem) {
+    html {
+      scroll-padding-top: 7.75rem;
+    }
+    /* What stands in the header itself is always in view: going to it with the
+       keyboard, or typing in the search box, leaves the page where it is. Its
+       place counts as if it were below the header; for the text being typed a
+       browser asks the page alone, which then keeps nothing clear. (The side
+       menu, inside the header, has a scroll of its own.) */
+    .top-bar :where(a, button, input):not(dialog *) {
+      scroll-margin-block: -7.75rem 7.75rem;
+    }
+    html:has(.top-bar input:focus) {
+      scroll-padding-block: 0;
+    }
+  }
+  @media (width >= 48rem) and (height >= 28rem) {
+    html {
+      scroll-padding-top: 5.25rem;
+    }
   }
   body {
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.5;
+    /* A word longer than its line breaks instead of widening the page: a name
+       or an address somebody typed, or any word in very large letters. */
+    overflow-wrap: break-word;
+  }
+  /* Browsers never make a group of choices, or what stands in a grid, narrower
+     than its longest word: one long word in a review would make the whole page
+     three times as wide as a phone. */
+  fieldset,
+  :where(.grid) > * {
+    min-width: 0;
   }
   :lang(am) body {
     line-height: 1.6;
@@ -62,6 +148,18 @@ dialog.side-menu::backdrop {
   font-weight: 700;
 }
 
+/* The header stays at the top of the screen while there is room for it: not on
+   a phone held sideways, nor with letters so large that the header would take
+   half of the screen from what one came to read. */
+@utility top-bar {
+  position: relative;
+  z-index: 20;
+  @media (width >= 20rem) and (height >= 28rem) {
+    position: sticky;
+    top: 0;
+  }
+}
+
 /* The tibeb line: a thin woven-border motif in the two greens and white,
    used sparingly as a divider. */
 @utility tibeb {
@@ -73,4 +171,223 @@ dialog.side-menu::backdrop {
     var(--color-pine) 10px 16px,
     var(--color-paper) 16px 18px
   );
+}
+
+/* A row that is swiped sideways on a phone: it runs to the edges of the
+   screen, stops at whole items and shows no scroll bar. What scrolls also cuts
+   off what stands outside it: the 5 px above and below are for the ring around
+   the item the keyboard is on. (The space below the row is its place's to
+   give.) A wider screen shows all of it. */
+@utility rail {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  @media (width < 48rem) {
+    margin-block-start: -5px;
+    padding-block: 5px;
+    margin-inline: calc(var(--spacing) * -4);
+    padding-inline: calc(var(--spacing) * 4);
+    scroll-padding-inline: calc(var(--spacing) * 4);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+  }
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  & > * {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
+/* A placeholder: the shape of what is coming, with a slow shine. */
+@utility skeleton {
+  border-radius: var(--radius-card);
+  background: linear-gradient(100deg, var(--color-mint) 40%, var(--color-mist) 50%, var(--color-mint) 60%) 0 0 / 300% 100%;
+  animation: shine 1.6s linear infinite;
+}
+@keyframes shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The next page's shape while it is on its way (`Opening`), after a moment,
+   so a quick page never flashes it. The header and the bottom bar stay. */
+.opening {
+  display: none;
+}
+:root[data-opening] .opening {
+  display: block;
+  animation: appear 0.15s 0.15s both;
+}
+:root[data-opening="product"] .opening > [data-page]:not([data-page="product"]),
+:root[data-opening="list"] .opening > [data-page]:not([data-page="list"]),
+:root[data-opening="results"] .opening > [data-page]:not([data-page="results"]),
+:root[data-opening="rows"] .opening > [data-page]:not([data-page="rows"]) {
+  display: none;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The panel of filters and sorting. On a phone it is a native popover, as
+   large as the screen and clear, with its box at the bottom, which slides up,
+   with no script; on a wide screen the same box stands beside the results. A
+   browser too old for popovers shows it in the page, and its buttons are not
+   needed. */
+@media (width < 64rem) {
+  @supports selector(:popover-open) {
+    .sheet {
+      flex-direction: column;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      border: 0;
+      padding: 0;
+      background: none;
+      transition:
+        overlay 0.22s allow-discrete,
+        display 0.22s allow-discrete;
+    }
+    .sheet:popover-open {
+      display: flex;
+    }
+    .sheet-box {
+      width: 100%;
+      max-width: 40rem;
+      max-height: 88%;
+      margin-inline: auto;
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      box-shadow: var(--shadow-raised);
+      transform: translateY(100%);
+      transition: transform 0.22s ease-out;
+    }
+    .sheet:popover-open .sheet-box {
+      transform: none;
+    }
+    @starting-style {
+      .sheet:popover-open .sheet-box {
+        transform: translateY(100%);
+      }
+    }
+    .sheet::backdrop {
+      background: rgb(16 37 28 / 0.55);
+    }
+    :root:has(.sheet:popover-open) {
+      overflow: hidden;
+    }
+  }
+}
+@supports not selector(:popover-open) {
+  .opens-sheet {
+    display: none;
+  }
+}
+@media (width >= 64rem) {
+  /* Its button stays at the bottom of the window: what the keyboard goes to
+     stops above it. */
+  .sheet :is(input, select) {
+    scroll-margin-block-end: 7rem;
+  }
+  .sheet[popover] {
+    display: block;
+    position: static;
+    margin: 0;
+    width: auto;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    overflow: visible;
+  }
+}
+
+/* The product page's photos, swiped sideways one at a time. */
+.gallery {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.gallery::-webkit-scrollbar {
+  display: none;
+}
+.gallery > * {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gallery {
+    scroll-behavior: smooth;
+  }
+}
+
+/* "Add to cart" stays at the bottom of a phone's screen on a product page,
+   in place of the bottom bar. A browser without :has() keeps both, one above
+   the other. On a screen too low for it (a phone on its side, or letters
+   twice as large) it stands in its place on the page, like the header. */
+@media (width < 64rem) and (height >= 28rem) {
+  .buy-bar {
+    position: fixed;
+    inset: auto 0 calc(3.5rem + env(safe-area-inset-bottom));
+    z-index: 20;
+    /* What stands in a stack of things gets a margin below it; the bar has none. */
+    margin: 0;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-bar);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  }
+  @supports selector(:has(*)) {
+    .buy-bar {
+      bottom: 0;
+      padding-bottom: calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
+    }
+    :root:has(.buy-bar) .bottom-bar {
+      display: none;
+    }
+    /* The last links of the page end above it, also where no bottom bar is. */
+    :root:has(.buy-bar) .site-footer {
+      padding-bottom: calc(var(--spacing) * 20);
+    }
+  }
+}
+
+/* With a contrast theme the colours are the computer's own: what is chosen
+   shows in its colour for that. */
+@media (forced-colors: active) {
+  :is([aria-current="true"], [aria-current="page"], .peer:checked + span, label:has(input:checked:not(.peer))) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  [aria-current] > span {
+    background: none;
+  }
+  /* The words in it too, also those that are grey elsewhere. */
+  :is([aria-current="true"], [aria-current="page"], .peer:checked + span, label:has(input:checked:not(.peer))) * {
+    color: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .sheet,
+  .sheet-box {
+    animation: none;
+    transition: none;
+  }
 }
