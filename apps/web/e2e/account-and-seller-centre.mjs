@@ -21,10 +21,13 @@
 //    and takes the reader to the review, which names the address, the way, the
 //    payment and the phones; the total is that of the cart and the delivery.
 //    A price that comes too late, after another choice, shows nothing, and a
-//    total that has changed meanwhile is called new. After the order its page
-//    says that it is placed, and the cart has no number.
+//    total that has changed meanwhile is called new. The connection drops:
+//    "Try again" sends the same order with the same key, and whatever is
+//    chosen after that, the payment too, is reviewed again. After the order
+//    its page says that it is placed, and the cart has no number.
 // 5. The buyer's account counts what is to receive; the order says where it
-//    is, step by step. The other language in the menu opens the same list.
+//    is, step by step. The other language in the menu opens the same list,
+//    and has its address.
 // 6. The shop's owner reads first what waits: new orders and until when, the
 //    orders to prepare, this month's sales, fees and bills, as the API counts
 //    them, then what a shop does most. Each number leads to its list, and
@@ -39,8 +42,8 @@
 //    checkout is open, then a phone that is sold out at the last step: checkout
 //    says so at once and leads to the cart, where it is put right. A rider the
 //    shop does not send any more is named, with what is chosen now. An order
-//    whose answer was lost: whatever is changed afterwards leads to it, and
-//    there is no second one.
+//    whose answer was lost: whatever is changed afterwards leads to it, there
+//    is no second one, and its page says that it is as it was sent first.
 // 9. The team, an offer and a listing's photos: of two quick taps the second
 //    does nothing; someone taken off the team is put back with one tap, a new
 //    offer is named above the list, and a photo goes only after a question.
@@ -49,14 +52,16 @@
 // 11. The same pages without any script, at 320 pixels, there also with names
 //    longer than a line, with letters twice as large, on a tablet and on a
 //    wide screen, where the summary stands beside the cart and the shop's
-//    screens beside the page, on a phone held sideways, and in the light mode,
-//    which shows no photo.
+//    screens beside the page, on a phone held sideways, where no bar covers
+//    the page, and in the light mode, which shows no photo.
 // 12. Each of them within the limits of e2e/page-weight.mjs.
 // 13. An order the shop declines: the buyer is told so, and the shop is not
 //    told of money that will not come. The listing is ended, after a question.
 // 14. A buyer's problem with the goods stands above everything else, in the
 //    seller centre and on the order, with the shop's answer under it, until
 //    the shop has answered, and again once the buyer has written more.
+//
+// What is lost or changes on the way is in e2e/lost-and-changed.mjs.
 //
 // The pages are checked by axe in English and in Amharic. Each run makes one
 // new account, an order of two phones, which it completes, two of a single
@@ -68,58 +73,16 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
+import { BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const SHOPS = { 'merkato-mobile': '0911000901', 'bole-phone-house': '0911000902', 'piassa-electronics': '0911000903' };
 const BUYER = `0922${randomInt(100000, 1000000)}`;
 const NAME = 'Selam Demo';
-const PHONE = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
-
-function expect(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-function caller(page) {
-  return (method, path, body) => page.evaluate(async ([m, p, b]) => {
-    const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
-    const r = await fetch(p, { method: m, cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-MarkX-Client': 'web', 'X-CSRF-Token': csrf }, body: b ? JSON.stringify(b) : undefined });
-    return { status: r.status, body: await r.json().catch(() => null) };
-  }, [method, path, body]);
-}
-
-const texted = async (call, phone) => (await call('GET', `/api/v1/dev/sms-inbox?phone=${phone}`)).body.at(-1).text.match(/\b\d{6}\b/)[0];
-
-/** On the sign-in page, as a person does it: the number, the code, the button. */
-async function signIn(page, phone) {
-  await page.fill('input[type=tel]', phone);
-  await page.getByRole('button', { name: 'Send code' }).tap();
-  await page.getByText('We sent a code').waitFor();
-  await page.fill('input[name=code]', await texted(caller(page), phone));
-  await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
-}
-
-const errors = [];
-let cutOff = false; // the journey itself has taken the connection away
-const watch = (page, who) => {
-  page.on('console', (m) => {
-    if (cutOff && /ERR_CONNECTION_FAILED/.test(m.text())) return;
-    if (m.type() === 'error' && !/_rsc=|404 \(Not Found\)/.test(m.text())) errors.push(`${who}: ${m.text().slice(0, 160)}`);
-  });
-  page.on('pageerror', (error) => errors.push(`${who}: ${String(error).slice(0, 160)}`));
-};
 
 async function shot(page, name) {
   if (shots) await page.screenshot({ path: join(shots, `account-${name}.png`) });
-}
-
-// By the width the page has to stand in: `window.innerWidth` grows with a page
-// that is too wide for a phone, so that nothing would ever be.
-async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(wide <= 0, `${label}: ${wide}px wider than the screen`);
 }
 
 /** Every one of the `names` that people have typed, written as one word longer
@@ -154,43 +117,6 @@ async function unsqueezed(page, label) {
   expect(squeezed.length === 0, `${label}: squeezed to a few letters in a line: ${squeezed.slice(0, 6).join(', ')}`);
 }
 
-/** Two quick taps of a finger at one place, by someone who is not sure of the
- * first. The page is not scrolled for them: what is tapped must be in sight. */
-async function tapTwice(page, button) {
-  await button.tap({ trial: true }); // in view, and no action is still settling
-  const { x, y, width, height } = await button.boundingBox();
-  const at = [x + width / 2, y + height / 2];
-  await page.touchscreen.tap(...at);
-  await page.waitForTimeout(250);
-  await page.touchscreen.tap(...at);
-}
-
-/** That something stands on the first screen, above the bar at its bottom. */
-async function inSight(page, part, label) {
-  await part.waitFor();
-  const { y, height } = await part.boundingBox();
-  const { y: end } = await page.locator('.bottom-bar').boundingBox();
-  expect(y >= 0 && y + height <= end, `${label} is not on the first screen: it ends at ${Math.round(y + height)} px, the bar begins at ${Math.round(end)}`);
-}
-
-/** That what has just been said has the place of the keyboard, so that a
- * screen reader reads it: that line itself, not the whole page around it. */
-const readOut = (page, words, label) => until(page, (said) => {
-  const at = document.activeElement;
-  return at?.getAttribute('role') === 'status' && at.textContent.includes(said);
-}, words, `${label}: nobody who listens is told "${words}"`);
-
-/** How many milliseconds pass on a page from one moment to another; each is a
- * function that says whether it has come. */
-const between = (page, from, to) => page.evaluate(`(async () => {
-  const moment = async (come) => {
-    for (const end = performance.now() + 15_000; !come(); await new Promise((go) => setTimeout(go, 20))) if (performance.now() > end) return NaN;
-    return performance.now();
-  };
-  const began = await moment(${from});
-  return Math.round(await moment(${to}) - began);
-})()`);
-
 /** What a page sends to a phone that has never been here, before pictures, in
  * KB: counted as in e2e/page-weight.mjs. */
 async function weigh(state, path) {
@@ -213,10 +139,7 @@ async function weigh(state, path) {
   return sent;
 }
 
-const birr = (santim) => `ETB ${(santim / 100).toLocaleString('en', { minimumFractionDigits: santim % 100 ? 2 : 0 })}`;
-const until = async (page, ready, arg, message) => page.waitForFunction(ready, arg, { timeout: 10_000 }).catch(() => { throw new Error(message); });
 const cartSays = (page, items, when) => until(page, (wanted) => (document.querySelector('header [data-cart-count]')?.textContent ?? null) === wanted, items, `${when}: the cart does not say ${items ?? 'nothing'}`);
-const main = (page) => page.getByRole('main');
 const heading = (page, words, level = 1) => main(page).getByRole('heading', { name: words, exact: true, level }).waitFor();
 const place = (page, name) => main(page).getByRole('navigation', { name: 'The parts of your account' }).getByRole('link', { name: new RegExp(`^${name}`) });
 /** One of the three ways into the orders: its number, or none. */
@@ -226,8 +149,6 @@ const steps = (page, label) => main(page).getByRole('list', { name: label }).loc
   item.lastElementChild.firstChild.textContent.trim(),
   item.getAttribute('aria-current') === 'step' ? 'now' : item.querySelector('.sr-only') ? 'done' : 'next',
 ]));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const menu = `${BASE}/en/account?show=menu`;
 
 const browser = await chromium.launch();
 try {
@@ -318,17 +239,10 @@ try {
   console.log('2 the name, an address and the language, each in its own place; the menu says them, and the language is remembered');
 
   // 3. The cart: two versions of one phone from one shop.
-  const pair = await (async () => {
-    for (const { slug } of (await call('GET', '/api/v1/search?q=&lang=en&limit=50')).body.results) {
-      const { offers } = (await call('GET', `/api/v1/catalog/products/${slug}/offers`)).body;
-      for (const store of Object.keys(SHOPS)) {
-        const own = offers.filter((offer) => offer.store_slug === store && offer.in_stock && !offer.digital_delivery && offer.made_to_order_days === null && offer.delivers_by_seller_rider);
-        const second = own.find((offer) => offer.variant_id !== own[0].variant_id);
-        if (second && own[0].price_santim + second.price_santim < 4_500_000) return { slug, store, offers: [own[0], second] };
-      }
-    }
-    throw new Error('no demo shop sells two versions of one product');
-  })();
+  const pair = await findOffers(call, ([one, ...more]) => {
+    const second = more.find((offer) => offer.variant_id !== one.variant_id);
+    return second && one.price_santim + second.price_santim < 4_500_000 ? [one, second] : null;
+  });
   for (const offer of pair.offers) expect((await call('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 })).status === 200, 'the cart refused a phone');
   await page.goto(`${BASE}/en/cart`);
   const lines = main(page).locator('section li');
@@ -457,37 +371,43 @@ try {
   }, { times: 1 });
   await soFar.getByRole('button', { name: 'Review' }).tap();
   await main(page).getByRole('alert').filter({ hasText: 'A price or fee changed just now. This is the new total.' }).waitFor();
-  // The connection drops; then something else is chosen: "Try again" goes by
-  // that, not by what was chosen when it failed.
+  // The connection drops: "Try again" sends the same order, with the same key.
+  // Whatever is chosen after that is another order, the payment too, for the
+  // one that was sent may be placed as it was: it is reviewed again. Before
+  // anything was sent, another payment leaves the sums as they are.
   const keys = [];
   page.on('request', (sent) => {
     if (sent.method() === 'POST' && new URL(sent.url()).pathname === '/api/v1/checkout') keys.push(sent.postDataJSON().idempotency_key);
   });
   await main(page).getByLabel('telebirr').check();
-  cutOff = true;
+  await main(page).locator('section[aria-labelledby=step4]').getByText('Payment: telebirr').waitFor();
+  connection.drop();
   await page.route('**/api/v1/checkout?*', (route) => route.abort('connectionfailed'));
   await page.getByRole('button', { name: 'Place order' }).tap();
   const again = main(page).getByRole('button', { name: 'Try again' });
   await again.waitFor();
   await checkAccessibility(page, 'checkout, without a connection (en)');
+  await again.tap();
+  for (let n = 0; n < 50 && keys.length < 2; n += 1) await page.waitForTimeout(100);
+  await again.waitFor();
   await chosenAnew(addresses.nth(1), addresses.first(), 'address');
   await page.getByRole('button', { name: 'Place order' }).tap();
   await again.waitFor();
   await page.unroute('**/api/v1/checkout?*');
-  cutOff = false;
-  await main(page).getByLabel('Cash at the door').check();
-  await again.tap();
+  connection.back();
+  await chosenAnew(main(page).getByLabel('ETHQR'), main(page).getByLabel('Cash at the door'), 'payment, after an order that was never answered,');
+  await page.getByRole('button', { name: 'Place order' }).tap();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
   // What is asked for twice is one order; what was reviewed again, another.
-  expect(keys.length === 3 && keys[0] !== keys[1] && keys[1] === keys[2], `the keys that keep an order from being placed twice: ${keys.join(', ')}`);
+  expect(keys.length === 4 && keys[0] === keys[1] && new Set(keys).size === 3, `the keys that keep an order from being placed twice: ${keys.join(', ')}`);
   await readOut(page, 'is placed.', 'after the order');
   await cartSays(page, null, 'after the order');
   const orderUrl = page.url();
   const order = async () => (await call('GET', `/api/v1/me/orders/${orderUrl.split('/').at(-1)}?lang=en`)).body;
   const placed = await order();
   const part = placed.seller_orders[0];
-  expect(part.payment_method === 'cash', `"Try again" ordered with the payment chosen before: ${part.payment_method}`);
-  console.log(`4 checkout: the first address brings the rider, "Review" saves the second; four steps, ${birr(goods)} and ${birr(fee)} for the way, the same total at the review; after a lost connection "Try again" goes by what is chosen now; ordered as ${placed.code}`);
+  expect(part.payment_method === 'cash', `ordered with a payment chosen before: ${part.payment_method}`);
+  console.log(`4 checkout: the first address brings the rider, "Review" saves the second; four steps, ${birr(goods)} and ${birr(fee)} for the way, the same total at the review; after a lost connection "Try again" sends the same order, and what is chosen then is reviewed again; ordered as ${placed.code}`);
 
   // 5. The order in the buyer's account.
   expect(same(await steps(page, 'Where this order is'), [['Ordered', 'now'], ['Confirmed', 'next'], ['Packed', 'next'], ['On the way', 'next'], ['Received', 'next']]), `the order's steps: ${JSON.stringify(await steps(page, 'Where this order is'))}`);
@@ -505,7 +425,8 @@ try {
   expect((await main(page).getByRole('navigation', { name: 'Which orders to show' }).locator('[aria-current=page]').innerText()).startsWith('To receive'), 'the list does not say which one it is');
   await checkAccessibility(page, 'the orders to receive (en)');
   await page.getByRole('banner').getByRole('button', { name: 'Menu' }).tap();
-  await page.locator('dialog#side-menu').getByRole('link', { name: 'አማርኛ' }).tap();
+  // Its address too, for whoever opens it beside this page.
+  await page.locator('dialog#side-menu a[hreflang=am][href="/am/orders?show=to_receive"]').tap({ timeout: 5_000 }).catch(() => { throw new Error('the address of the other language in the menu is that of another list'); });
   await page.waitForURL(`${BASE}/am/orders?show=to_receive`, { timeout: 5_000 }).catch(() => { throw new Error(`the other language opens another list: ${page.url()}`); });
   await page.goto(`${BASE}/am/orders`);
   await checkAccessibility(page, 'all orders (am)');
@@ -722,7 +643,7 @@ try {
   await toReview();
   // This order arrives, its answer does not; and then the buyer chooses
   // another way. What was ordered is not forgotten, and not ordered again.
-  cutOff = true;
+  connection.drop();
   await page.route('**/api/v1/checkout?*', async (route) => {
     await route.fetch();
     await route.abort('connectionfailed');
@@ -730,10 +651,13 @@ try {
   await page.getByRole('button', { name: 'Place order' }).tap();
   await again.waitFor();
   await page.unroute('**/api/v1/checkout?*');
-  cutOff = false;
+  connection.back();
   await collect.check();
   await soFar.getByRole('button', { name: 'Review' }).tap();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
+  // It is as it was sent, and the way chosen afterwards is not in it: said.
+  await readOut(page, 'It was placed as you first sent it. What you changed after that is not in it.', 'after another way was chosen for an order that was there already');
+  await checkAccessibility(page, 'an order as it was first sent (en)');
   await setPrice(offer.price_santim);
   const secondUrl = page.url();
   const second = (await call('GET', `/api/v1/me/orders/${secondUrl.split('/').at(-1)}?lang=en`)).body;
@@ -862,14 +786,14 @@ try {
   await main(guest).getByRole('heading', { name: '4. Review and place the order' }).waitFor({ state: 'detached', timeout: 5_000 }).catch(() => { throw new Error("a guest's other address keeps the review of before"); });
   await toGuestReview();
   let sent = 0;
-  cutOff = true;
+  connection.drop();
   await guest.route('**/api/v1/checkout/guest?*', (route) => { sent += 1; return route.abort('connectionfailed'); });
   await guest.getByRole('button', { name: 'Place order' }).tap();
   await main(guest).getByRole('button', { name: 'Try again' }).tap();
   for (let n = 0; n < 50 && sent < 2; n += 1) await guest.waitForTimeout(100);
   expect(sent === 2, `"Try again" of a guest has sent the order ${sent} times instead of twice`);
   await main(guest).getByRole('button', { name: 'Try again' }).waitFor();
-  cutOff = false;
+  connection.back();
   // A new price: for a guest too only the cart puts it right.
   await setPrice(dearer);
   await guest.goto(`${BASE}/en/checkout/guest`);
@@ -885,7 +809,8 @@ try {
   const ownerState = await shopContext.storageState();
   expect((await call('PUT', `/api/v1/cart/items/${pair.offers[0].id}`, { quantity: 1 })).status === 200, 'the cart refused a phone');
   const buyerPages = ['/account?show=menu', '/account?show=addresses', '/account?show=security', '/account?show=messages', '/account?show=language', '/account?show=help', '/account', '/orders', '/reviews', new URL(orderUrl).pathname.slice(3), new URL(secondUrl).pathname.slice(3), '/cart', '/checkout'];
-  const ownerPages = ['', '/orders?tab=placed', '/orders?tab=done', new URL(waiting).pathname.slice(base.length), '/offers', '/listings', new URL(listingPage).pathname.slice(base.length), '/performance', '/bills', '/store', '/team'].map((path) => `${base.slice(3)}${path}`);
+  const { body: { bills: [bill] } } = await shopCalls('GET', `${own}/bills`);
+  const ownerPages = ['', '/orders?tab=placed', '/orders?tab=done', new URL(waiting).pathname.slice(base.length), '/offers', `/offers/new?product=${pair.slug}`, '/offers/propose?category=phones', '/listings', '/listings/new', new URL(listingPage).pathname.slice(base.length), `/photos/${listing.body.product_id}`, '/reviews', '/customers', '/performance', '/bills', ...(bill ? [`/bills/${bill.id}`] : []), '/store', '/documents', '/legal', '/payout', '/team'].map((path) => `${base.slice(3)}${path}`);
   const plain = { viewport: PHONE.viewport, javaScriptEnabled: false };
   for (const [who, state, path, words] of [
     ['buyer', buyerState, '/en/account?show=menu', NAME],
@@ -901,12 +826,12 @@ try {
   const offered = (await shopCalls('GET', `${own}/offers?lang=en`)).body.map((one) => one.product_name);
   const names = [...new Set([...offered, part.store_name, NAME, 'Beside the demo bakery'])];
   let longNames = 0;
-  for (const [what, width, letters] of [['at 320 pixels', 320, 1], ['with letters twice as large', 360, 2]]) {
+  for (const [what, width, times] of [['at 320 pixels', 320, 1], ['with letters twice as large', 360, 2]]) {
     await Promise.all([['buyer', buyerState, buyerPages], ['owner', ownerState, ownerPages]].map(async ([who, state, paths]) => {
       const small = await browser.newContext({ ...PHONE, viewport: { width, height: 800 }, storageState: state });
       const view = await small.newPage();
       watch(view, `${who} ${what}`);
-      if (letters > 1) await (await small.newCDPSession(view)).send('Page.setFontSizes', { fontSizes: { standard: 16 * letters, fixed: 13 * letters } });
+      if (times > 1) await letters(view, times);
       for (const lang of ['en', 'am']) {
         for (const path of paths) {
           await view.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
@@ -917,6 +842,10 @@ try {
           if (width === 320 && lang === 'en') longNames += await fitsLongNames(view, `${who}, ${what}: /en${path}`, names);
         }
       }
+      // Large letters make the bar at the bottom high as well: it goes with
+      // the page then, instead of covering it.
+      await view.goto(`${BASE}/en${paths[0]}`);
+      expect((await view.locator('.bottom-bar').evaluate((el) => getComputedStyle(el).position)) === (times > 1 ? 'static' : 'fixed'), `${who}, ${what}: the bar at the bottom does not stand where it should`);
       await small.close();
     }));
   }
@@ -938,11 +867,14 @@ try {
   // Held sideways a phone has no room for a bar that stays.
   const sideways = await browser.newContext({ ...PHONE, viewport: { width: 780, height: 360 }, storageState: buyerState });
   const low = await sideways.newPage();
-  for (const path of ['/en/cart', '/en/checkout']) {
+  for (const [path, bars] of [['/en/cart', ['.buy-bar', '.bottom-bar']], ['/en/checkout', ['.buy-bar']]]) {
     await low.goto(`${BASE}${path}`);
     await low.locator('.buy-bar').waitFor();
-    expect((await low.locator('.buy-bar').evaluate((el) => getComputedStyle(el).position)) === 'static', `${path}, sideways: the bar covers the page`);
+    for (const bar of bars) expect((await low.locator(bar).evaluate((el) => getComputedStyle(el).position)) === 'static', `${path}, sideways: ${bar} covers the page`);
   }
+  // Checkout has one way on, and no bar with others that a second tap on a
+  // button that has just gone would land on.
+  expect(!(await low.locator('.bottom-bar').isVisible()), 'at checkout, sideways, the bar of the whole site stands at the bottom');
   await sideways.close();
   const sparing = await browser.newContext({ ...PHONE, extraHTTPHeaders: { 'Save-Data': 'on' }, storageState: buyerState });
   const light = await sparing.newPage();
@@ -1030,7 +962,7 @@ try {
   await page.goto(`${BASE}/en/cart`);
   await toReview();
   const onTheWay = [];
-  cutOff = true;
+  connection.drop();
   await page.route('**/api/v1/checkout?*', async (route) => {
     onTheWay.push(route.request().postDataJSON());
     await route.abort('connectionfailed');
@@ -1042,7 +974,7 @@ try {
   await review.waitFor();
   await page.getByRole('button', { name: 'Place order' }).tap();
   await again.waitFor();
-  cutOff = false;
+  connection.back();
   const third = await done(call('POST', '/api/v1/checkout?lang=en', onTheWay[0]), 'the order that arrives late');
   await again.tap();
   await page.waitForURL(`${BASE}/en/orders/${third.id}`);
@@ -1055,6 +987,7 @@ try {
   const { problems } = (await summary()).orders;
   await page.goto(`${BASE}/en/orders/${third.id}`);
   await main(page).getByRole('button', { name: 'Report a problem' }).tap();
+  await until(page, () => document.activeElement?.name === 'type', null, 'the form for a problem does not begin at its first answer');
   await page.locator('select[name=type]').selectOption('damaged');
   await page.getByLabel('Tell us what happened').fill('Demo: the box is torn.');
   await page.getByRole('button', { name: 'Send report' }).tap();
@@ -1104,12 +1037,7 @@ try {
   // number that is too short (2 and 10), a wrong code (6), a rider that is gone
   // and, twice, a phone that was sold out (8), and a cart that an order whose
   // answer was lost has emptied (8 and 14).
-  const [refusedAsTyped, refusedAsItStands] = [/^buyer: .*status of 422/, /^buyer: .*status of 409/];
-  for (const asked of [refusedAsTyped, refusedAsTyped, refusedAsTyped, /^shop: .*status of 409/, refusedAsItStands, refusedAsItStands, refusedAsItStands, /^guest: .*status of 422/]) {
-    const at = errors.findIndex((line) => asked.test(line));
-    if (at >= 0) errors.splice(at, 1);
-  }
-  expect(errors.length === 0, `errors in the browser:\n  ${errors.join('\n  ')}`);
+  nothingElseWentWrong([['buyer', 422], ['buyer', 422], ['buyer', 422], ['shop', 409], ['buyer', 409], ['buyer', 409], ['buyer', 409], ['guest', 422]]);
   console.log('the account, buying and the seller centre: all steps passed');
 } finally {
   await browser.close();
