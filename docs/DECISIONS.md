@@ -9536,6 +9536,24 @@ off:
   of the request: "Sign out on every device" holds the account while it ends
   its sessions, and would otherwise have met them halfway.
 
+**13. One notice about a package let through for a few weeks (allowed by the
+founder on 22 December 2026).** After this pull request was finished, a
+weakness of Pillow was published (CVE-2026-137940, 22 December 2026): integer
+division and modulo in its `ImageMath` can crash a program. CI's security
+check fails on every known weakness of a Python package, so it failed for
+every change to MarkX, whatever the change was about. No repaired Pillow
+exists yet; it is planned as 13.1.0. MarkX never uses `ImageMath` and opens
+only JPEG, PNG and WebP, so the weakness cannot reach it.
+
+The check stays as strict as it was for everything else. It is now asked by
+`apps/api/scripts/python_audit_gate.py`, which runs the same `pip-audit` over
+the same packages and fails on everything it finds, but for what stands in
+`.github/security/pip-audit-allowlist.json` with a reason: one weakness, in
+one exact version, until **15 January 2027**. The entry also counts for
+nothing from the moment a repaired version exists: the check then fails until
+Pillow is upgraded and the entry removed. A test fails if MarkX ever uses
+`ImageMath` (`tests/unit/test_python_audit_gate.py`).
+
 **PROVISIONAL values, to be confirmed by the founder:**
 
 | # | Value | Why |

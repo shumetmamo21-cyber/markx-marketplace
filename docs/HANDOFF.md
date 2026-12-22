@@ -117,7 +117,11 @@ Details: `docs/DECISIONS.md`, D-122.
    could still sign someone in during the moment in which a new one was being
    chosen. And a code from MarkX staff used in the moment of a change of
    password could end in an error.
-7. **What needs you (F-38, new):** once email works, should making an account
+7. **One warning about the picture library is let through until 15 January
+   2027,** as you allowed on 22 December 2026. It is about a part of Pillow
+   that MarkX never uses. When the repaired Pillow is out, MarkX is upgraded
+   and the exception removed; the check fails until that is done.
+8. **What needs you (F-38, new):** once email works, should making an account
    wait until the person opens the link? Recommended later, with the
    domain's own mail. **UNKNOWN** until you try it: whether the emails land
    in the inbox or the spam folder.

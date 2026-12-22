@@ -69,7 +69,7 @@ D-122.
 | The same answer whether or not an email exists | The request does the same work and answers the same; the worker decides, and nobody is told | `test_the_answer_never_says_whether_an_account_has_the_address` (the answers, the database work and the messages left are compared, for the first request and for the next one after the worker ran); the two moments in which a next answer can differ are in D-122, "What remains" |
 | The daily total under 400 (PROVISIONAL) | At most 399 in any 24 hours, at most 300 of them confirmations; two workers never take the last place twice | `test_never_400_emails_in_any_24_hours`, `test_two_workers_never_take_the_last_place_twice` |
 | Emails in English and Amharic, with the support contact from `support.contact` | Both languages in every email, the page's first; the Help page's address while the setting is empty | `test_every_email_is_in_both_languages_the_pages_own_first`, `test_the_emails_people_get_say_what_the_settings_say`, `test_every_email_shows_the_support_contact_or_the_help_page` |
-| While email is off, everything works exactly as today | No older test, check or journey was weakened or removed: the page sweep only got two pages more. It, the email-account journey and every other older journey run with email off. Three sentences about the days without Telegram after a reset no longer name MarkX support as the only reason (D-122 section 2) | the pull request's runs |
+| While email is off, everything works exactly as today | No older test, check or journey was weakened or removed: the page sweep only got two pages more, and the security check lets one notice about a package through for a few weeks, which the founder allowed (below). The sweep, the email-account journey and every other older journey run with email off. Three sentences about the days without Telegram after a reset no longer name MarkX support as the only reason (D-122 section 2) | the pull request's runs |
 | Tests fail on the old code and pass on the new | On `6a8b792` all 23 runs of the server's tests fail; the two API files, the contention file and the web file cannot be loaded, because what they test does not exist there. 131 mistakes planted in the finished code one at a time were each noticed, but for one that changes nothing | D-122, "Tests" |
 
 **Needs the founder or the architect:** the four settings and the test email
@@ -86,6 +86,13 @@ address.
 page's address, and so in the browser's history; an old password could still
 start a session in the moment in which a new one was chosen; and a staff code
 used in the moment of a change of password could end in an error.
+
+**One notice about a package is let through until 15 January 2027,** allowed
+by the founder on 22 December 2026: Pillow 13.0.0, CVE-2026-137940, in a
+part of Pillow that MarkX never uses (D-122 section 13). **To do as soon as
+Pillow 13.1.0 is out:** `uv lock --upgrade-package pillow` in `apps/api`, and
+take the entry out of `.github/security/pip-audit-allowlist.json`. CI fails
+from that day, or from 16 January 2027, until it is done.
 
 **Tests executed (this session).** Locally on PostgreSQL 17, CI's version. On
 `main` at `6a8b792` with only the new tests: as in the last row of the table
