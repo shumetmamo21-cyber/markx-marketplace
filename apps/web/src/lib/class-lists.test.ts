@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import * as ui from "./ui";
+
 const COLOUR = "(?:ink|paper|card|highland|pine|mint|clay|slate|line|mist|sage|white|transparent|current)(?:/\\d+)?";
 const LENGTHS = "p px py pt pb pl pr m mx my mt mb ml mr w h min-h min-w max-w max-h gap gap-x gap-y space-y z top left right line-clamp object items justify shadow grid-cols";
 const ONE_THING = [
@@ -89,5 +91,19 @@ describe("the class lists of every page", () => {
     }
     expect(lists.size).toBeGreaterThan(500);
     expect([...lists].map(([list, at]) => [at, setTwice(list)] as const).filter(([, twice]) => twice.length)).toEqual([]);
+  });
+
+  // With letters twice as large a button on a small phone is 230 px wide, and
+  // the space beside its words took 80 of them. Where the letters are wide too,
+  // as on GitHub's computer, "Call +251911000950" stood in four lines.
+  it("keep the space beside the words of a button and a choice as it is when the letters grow", () => {
+    const beside = (list: string) => [...list.matchAll(/(?:^|\s)(?:px|gap)-(\S+)/g)].map(([, space = ""]) => space);
+    const still = (space: string) => /^\[min\(([\d.]+)rem,(\d+)px\)\]$/.exec(space)?.slice(1).map(Number);
+    for (const [name, space] of [["BUTTON", 20], ["BUTTON_QUIET", 20], ["BUTTON_DANGER", 20], ["BUTTON_FINAL", 20], ["CHOICE", 12]] as const) {
+      const [rem, px] = still(beside(ui[name]).at(-1) ?? "") ?? [];
+      // The same as ever with letters of the usual size.
+      expect([name, px, rem! * 16], ui[name]).toEqual([name, space, space]);
+    }
+    expect(beside(ui.CHOICE).map(still)).toEqual([[0.75, 12], [0.75, 12]]);
   });
 });

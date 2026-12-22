@@ -144,7 +144,7 @@ founder on 22 December 2026 (F-39): GitHub's check of the API, which was stopped
 on `main` after its 30 minutes, keeps every test and is divided into parts.
 That is done (D-125); no limit was raised.
 
-**Tests executed (this session).** The whole API suite on PostgreSQL 17 (3,036 runs passed) and the website's (702 passed); every browser journey, with the accessibility check on 158 pages in both languages; 58 mistakes planted in the API and 259 in the website; every page weighed. Details: D-124, "Checked". The pull request's own runs are in the session's report.
+**Tests executed (this session).** The whole API suite on PostgreSQL 17 (3,036 runs passed) and the website's (703 passed); every browser journey, with the accessibility check on 158 pages in both languages; 58 mistakes planted in the API and 259 in the website; every page weighed. Details: D-124, "Checked". The pull request's own runs are in the session's report.
 
 ## Professional redesign, part one: browsing (22 December 2026, D-123)
 

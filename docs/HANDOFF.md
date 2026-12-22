@@ -194,7 +194,7 @@ in `lib/ordering.ts`; `e2e/lost-and-changed.mjs` tries them in a browser, with
 answers that are lost, a second tab, and a shop or MarkX changing something in
 between. What its steps and those of `e2e/account-and-seller-centre.mjs` share
 is in `e2e/phone.mjs`. `global-error.tsx` is loaded with every page: keep it
-free of anything the pages do not need. Eight traps: no step of an order may be
+free of anything the pages do not need. Nine traps: no step of an order may be
 called "Delivered" or "Completed" as its status is, because older checks wait
 for these words to know that the order has come so far, and a step's name stands
 there before it is reached ("On the way" is both; the check that waits for it
@@ -218,7 +218,12 @@ only so many pictures, and one whose link is long (a commit's whole number in
 it) may be shown as plain text instead. That happened to 30 of the 48 pictures
 of D-123, unnoticed. Use the first twelve characters of the commit, count the
 pictures in the `body_html` that GitHub gives back, and keep the gallery pages
-in `docs/design/screenshots/` complete.
+in `docs/design/screenshots/` complete. The ninth: GitHub's computer has no font
+of its own choice, so the pages stand there in DejaVu Sans, whose letters are
+wider than most. A journey that measures words can pass on your computer and
+fail there. Run it once with that font: `FONTCONFIG_FILE` names a file that
+includes `/etc/fonts/fonts.conf` and rejects the fonts yours prefers
+(`<selectfont><rejectfont>`); `fc-match system-ui` then says DejaVu Sans.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 

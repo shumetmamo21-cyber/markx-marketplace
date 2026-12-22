@@ -1,15 +1,19 @@
 // The shapes every page shares (D-123): the site's buttons, fields, cards,
 // badges and chips, each written once, from the tokens in `app/globals.css`.
 // Everything a person taps is at least 48 px high (blueprint I.4).
+//
+// The space beside the words of a button or a choice does not grow with the
+// letters ("min(…)", D-124): at twice their size the words need it, or a
+// telephone number stands in three lines where the phone's letters are wide.
 
 /** The one thing to do here: green, with white words. */
-export const BUTTON = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-transparent bg-highland px-5 py-1.5 font-bold text-white hover:bg-pine disabled:opacity-60";
+export const BUTTON = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-transparent bg-highland px-[min(1.25rem,20px)] py-1.5 font-bold text-white hover:bg-pine disabled:opacity-60";
 /** Something else that can be done here. */
-export const BUTTON_QUIET = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-highland bg-white px-5 py-1.5 font-semibold text-pine hover:bg-mint disabled:opacity-60";
+export const BUTTON_QUIET = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-highland bg-white px-[min(1.25rem,20px)] py-1.5 font-semibold text-pine hover:bg-mint disabled:opacity-60";
 /** Something that cannot be taken back, or ends something: red words and border. */
-export const BUTTON_DANGER = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-clay bg-white px-5 py-1.5 font-semibold text-clay hover:bg-mist disabled:opacity-60";
+export const BUTTON_DANGER = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-clay bg-white px-[min(1.25rem,20px)] py-1.5 font-semibold text-clay hover:bg-mist disabled:opacity-60";
 /** The last yes before something ends for good: red, with white words (D-113). */
-export const BUTTON_FINAL = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-transparent bg-clay px-5 py-1.5 font-bold text-white disabled:opacity-60";
+export const BUTTON_FINAL = "inline-flex min-h-12 items-center justify-center gap-2 rounded-card border border-transparent bg-clay px-[min(1.25rem,20px)] py-1.5 font-bold text-white disabled:opacity-60";
 /** A link that stands on its own line. */
 export const LINK = "inline-flex min-h-12 min-w-12 items-center gap-1 font-semibold text-highland hover:underline";
 export const FIELD = "min-h-12 w-full rounded-card border border-line bg-white px-3";
@@ -37,4 +41,4 @@ export const ROW = "group flex min-h-12 items-center gap-3 px-4 py-3";
  * Its frame has no colour here: `border-line`, or green where something waits. */
 export const TILE = "group flex min-h-12 flex-col gap-1 rounded-card border bg-white p-3 shadow-card hover:border-highland";
 /** One of a few answers to choose from, with its round button. */
-export const CHOICE = "flex min-h-12 cursor-pointer items-center gap-3 rounded-card border border-line bg-white px-3 py-2 has-checked:border-highland has-checked:bg-mint";
+export const CHOICE = "flex min-h-12 cursor-pointer items-center gap-[min(0.75rem,12px)] rounded-card border border-line bg-white px-[min(0.75rem,12px)] py-2 has-checked:border-highland has-checked:bg-mint";

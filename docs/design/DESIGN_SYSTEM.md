@@ -159,6 +159,8 @@ Prices are bold, with digits of equal width (`price`).
 - **Words beside a picture, a button or a choice** move below it where very
   large letters leave them no room: the row may wrap (`flex-wrap`), and the
   words ask for a width in letters (`basis-40`) instead of taking what is left.
+- **The space beside the words of a button or a choice** stays as it is when
+  the letters grow (`px-[min(1.25rem,20px)]`), so that the words have the room.
 - **Questions that belong together** stand in one frame with their name on top,
   inside it (a `fieldset` with a border; `globals.css` puts its `legend` there).
 - **Waiting:** when a page takes longer than a moment, pale green shapes stand

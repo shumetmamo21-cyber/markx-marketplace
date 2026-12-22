@@ -10353,6 +10353,11 @@ only page. The API leaves them out, not only the page.
   on a phone held sideways, instead of covering it; at checkout the site's own
   is away on every screen. **A name longer than the screen** goes on in the next
   line.
+- **The space beside the words of a button or a choice does not grow with the
+  letters.** GitHub's computer has a wider font than this session's, and its
+  first run of the new journey found a telephone number in three lines on the
+  page of a shop's customers. The address chosen at checkout had the same
+  fault. With letters of the usual size nothing has changed.
 - **A keyboard keeps its place.** When a tap has emptied the page or changed what
   the cart is, the place of the keyboard goes to the words that say so, and they
   are read out; the form for a problem begins at its first answer.
@@ -10419,7 +10424,7 @@ all of them, and that page brought the code for links a second time, about
 ### 11. Checked
 
 - **New:** `tests/api/test_d124_account_and_seller_centre.py`, 23 tests in 26 runs;
-  250 tests in 25 new files of the website and two more in
+  251 tests in 25 new files of the website and two more in
   `notifications.test.ts`; and two browser journeys, which run in `journeys.yml`
   with the others: `account-and-seller-centre.mjs`, fourteen steps from an empty
   account to a buyer's problem that the shop answers, and
@@ -10432,7 +10437,7 @@ all of them, and that page brought the code for links a second time, about
   the API and 259 in the website. All were noticed but five,
   and those five change nothing: another part of the code does the same.
 - **Everything together:** 3,036 runs of the API's tests (2,993, then the 43 of
-  D-125 once `main` had them) and 702 of the website's passed, none failed;
+  D-125 once `main` had them) and 703 of the website's passed, none failed;
   every browser journey passed, with the accessibility check on 158 pages in
   both languages. One older journey, `network-recovery.mjs`, had found a fault
   first: a page without a title (section 7).
@@ -10454,7 +10459,8 @@ all of them, and that page brought the code for links a second time, about
 - A shop's orders are listed newest first, not by when their answer is due; the
   one due first is named above them (section 4).
 - With letters twice as large a single long word may be broken once, in the
-  middle of a line of its own.
+  middle of a line of its own. On a device whose own letters are wide that can
+  happen at the usual size too: "Categories" in the bar at the bottom.
 - **A guest who loads the page again after ordering loses the link to the
   order,** as before (D-108): it is shown once, with the words "Save this link
   now."
