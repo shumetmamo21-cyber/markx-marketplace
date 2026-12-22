@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ConfirmEmail } from "@/components/EmailLinks";
@@ -6,8 +5,11 @@ import { confirmWords, shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { titled } from "@/lib/title";
 
-export const metadata: Metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/[lang]/confirm-email">) {
+  return { ...(await titled(params, (t) => t.email.confirmTitle)), robots: { index: false } };
+}
 
 // Where the link in MarkX's "Confirm your email address" email leads (D-122).
 // It confirms the address only for someone signed in to the account that has

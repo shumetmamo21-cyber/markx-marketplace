@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { Messages } from "@/lib/i18n";
+import { BUTTON, FIELD } from "@/lib/ui";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -39,17 +40,17 @@ export function ProductRequestForm({ query, t }: { query: string; t: Messages["s
       <input type="hidden" name="query" value={query} />
       <label className="block space-y-1">
         <span className="text-sm font-semibold">{t.requestNote}</span>
-        <input name="note" maxLength={500} className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
+        <input name="note" maxLength={500} className={FIELD} />
       </label>
       <label className="block space-y-1">
         <span className="text-sm font-semibold">{t.requestPhone}</span>
-        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
+        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" className={FIELD} />
       </label>
       {status === "failed" ? <ProblemNotice code={code} text={t.requestFailed} retry="submit" className="text-clay" /> : null}
       <button
         type="submit"
         disabled={status === "sending"}
-        className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60"
+        className={BUTTON}
       >
         {t.requestSend}
       </button>

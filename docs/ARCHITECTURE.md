@@ -57,7 +57,8 @@ apps/
       reviews/              reviews, replies, moderation, rating totals (D-066)
       reports/              reports on listings, stores, reviews (D-067)
       exports/              CSV exports for an accountant (D-068)
-      performance/          seller figures and the weekly message (D-069)
+      performance/          seller figures, the seller centre's summary (D-124)
+                            and the weekly message (D-069)
       payments/ trust/      the ledger and fees; problem cases, reviews and
                             reports tables (used by orders, reviews, reports)
       analytics/            MODELS ONLY: tables, no behaviour yet
@@ -119,8 +120,33 @@ ICU for every day from 1900 to 2100; English is Gregorian. The API's own
 words with a date (the weekly Telegram message) use `markx/core/ethiopian.py`.
 A relative time ("3 hours ago", `timeAgo`) has no calendar.
 
-## The seller dashboard on the web
+## The account on the web
 
+`apps/web/src/app/[lang]/(shop)/account/page.tsx` is one page with parts
+(D-124): `src/lib/account-parts.ts` names them, and the address says which one
+is open (`?show=menu`, `?show=addresses` …). The server draws only that part
+and asks the API only for what it shows. MarkX's own links open the menu or one
+part (the pages the emails open lead to `?show=security`); the plain address has
+the menu and every part, for older links and the browser journeys.
+
+A page about one thing reads it through `found()` (`src/lib/api/found.ts`):
+"not found" only for what the API does not know, and "MarkX could not answer"
+with a way to try again for everything else. A shop's page uses `allowed()`,
+which also says a refusal in words.
+
+A button that changes something beside others that do, on the pages of the
+account, of buying and of the seller centre, goes through `useActing()`
+(`src/lib/acting.ts`, D-124): one action at a time for the whole page, until it
+has been read again and a second longer, and the way back for the keyboard.
+D-124, section 5, names the few buttons that guard only themselves. Checkout, for
+a buyer and for a guest, goes through `useOrdering()` (`src/lib/ordering.ts`): the
+price of the review, with the ways of delivery it was worked out for, which are
+the ones the order is placed with; and the key that keeps an order whose answer
+was lost from being placed twice (D-100).
+
+## The seller centre on the web
+
+Called the seller dashboard before D-124.
 `apps/web/src/app/[lang]/seller/[sellerId]/`. The layout checks only that
 the person is a member of this shop (to spare a stranger a page of
 refusals); the API's `require_seller` decides every call. `menu.ts` holds
@@ -128,6 +154,16 @@ the screens with the capability that opens each (blueprint C.3), from the
 membership's `capabilities` on `/me`; `primary` screens also sit in the
 phone's bottom bar, and `sellerLanding` picks where `/seller` sends a
 member. `menu.test.ts` fixes the screens of each of the five roles. The
+overview begins with `GET /seller/{seller_id}/summary`: a buyer's problem that
+waits for the shop, the orders that wait, this month's sales, fees and bills;
+the API leaves out what a role may not see (D-124, `performance/service.py`). The
+pages for an order, the offers, the listings, the photos, suggesting a product
+and the shop's own page ask `shopRefuses()` (`src/lib/session.ts`) first whether
+this member, and this shop as it stands now, may change something there, and are
+read only where they may not. The legal details go by the state of the
+application (`mayChangeApplication()`, `src/lib/shops.ts`); the team, the
+documents, the payout account and the reviews by the member's role alone, which
+the API answers with. The API checks every call again. The
 forms are in `src/components/seller/SellerForms.tsx`; photos and documents
 upload through `sendForm`. Where a page must know whether a person may act
 on something, the API says so in the response (`can_edit`, `can_reply` on

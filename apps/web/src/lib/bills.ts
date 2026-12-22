@@ -1,5 +1,6 @@
 import { addisDay } from "./format";
 import type { Locale } from "./i18n";
+import { isLost } from "./order-progress";
 
 // MarkX's fee and the shops' monthly bills (D-116). Every amount, every rate
 // and every bill comes from the API, which works them out and checks them
@@ -76,6 +77,15 @@ type FeeLineView =
   | { kind: "estimate" | "charged" | "reversed" | "none" | "free"; amount: number }
   | { kind: "founding"; amount: 0; freeUntil: string; after: number }
   | { kind: "foundingFree"; amount: 0; freeUntil: string };
+
+/** What a shop keeps of an order after MarkX's fee (D-116). Null when nothing
+ * comes: the order came to nothing, or the shop gave the money back or took
+ * the goods back after it was completed, which is why MarkX took its fee back. */
+export function shopKeeps(order: FeeView & { total_santim: number }): number | null {
+  const fee = feeLine(order);
+  if (isLost(order.status) || fee.kind === "reversed") return null;
+  return order.total_santim - (fee.kind === "estimate" || fee.kind === "charged" ? fee.amount : 0);
+}
 
 /** What a shop reads about MarkX's fee on one order (D-116): before it
  * accepts, the fee if the sale completes; then the fee charged, or why

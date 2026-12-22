@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeTelegramLink, type TelegramConnection as Connection, telegramPanel, type TelegramTone } from "@/lib/telegram";
+import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -13,7 +15,7 @@ import { ProblemNotice } from "./Resilience";
 // API; the page never shows "connected" until the API says so. The one-time
 // link exists only in this browser's memory: the API never shows it again.
 
-type T = Pick<Messages, "account" | "apiErrors">;
+type T = Pick<Messages, "account"> & ErrorTexts;
 
 const POLL_MS = 3_000;
 const TICK_MS = 5_000;
@@ -31,17 +33,13 @@ const PILL: Record<TelegramTone, string> = {
   good: "bg-highland text-white",
   bad: "bg-clay text-white",
 };
-const primary = "inline-flex min-h-12 items-center justify-center rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-const secondary = "inline-flex min-h-12 items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
-const dangerSolid = "inline-flex min-h-12 items-center justify-center rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
-const danger = "inline-flex min-h-12 items-center justify-center rounded-card border border-clay px-4 font-semibold text-clay disabled:opacity-60";
 
 export function TelegramConnection({ initial, lang, t }: { initial: Connection; lang: Locale; t: T }) {
   const g = t.account.telegram;
   const [connection, setConnection] = useState<Connection>(initial);
   const [link, setLink] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useActing({ reads: false });
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<{ code: string; text: string; retry: () => void } | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
@@ -85,7 +83,7 @@ export function TelegramConnection({ initial, lang, t }: { initial: Connection; 
     };
   }, [shown.poll, refresh]);
 
-  async function start() {
+  const start = () => act(async () => {
     setRequesting(true);
     setProblem(null);
     setAnnouncement(null);
@@ -93,29 +91,33 @@ export function TelegramConnection({ initial, lang, t }: { initial: Connection; 
     setRequesting(false);
     if (error || !data) {
       setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)), retry: () => void start() });
-      return void refresh();
+      void refresh();
+      return false;
     }
     show({ ...data, link: null });
     setLink(safeTelegramLink(data.link));
-  }
+    return true;
+  });
 
-  async function remove() {
-    setBusy(true);
+  const remove = () => act(async () => {
     setProblem(null);
     const { data, error } = await browserApi.DELETE("/api/v1/me/telegram", {});
-    setBusy(false);
     setConfirming(false);
-    if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)), retry: () => void remove() });
+    if (error || !data) {
+      setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)), retry: () => void remove() });
+      return false;
+    }
     show(data);
-  }
+    return true;
+  });
 
   const startLabel = shown.start === "newLink" ? g.newLink : shown.start === "tryAgain" ? g.tryAgain : g.connect;
   const locked = requesting || busy;
 
   return (
-    <section aria-labelledby="telegram" className="space-y-3 rounded-card border border-line bg-white p-4" data-telegram-status={shown.status}>
+    <section aria-labelledby="telegram" className={`${CARD} space-y-3 p-4`} data-telegram-status={shown.status}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="telegram" className="text-xl font-bold">{g.title}</h2>
+        <h2 id="telegram" className={HEADING}>{g.title}</h2>
         <span className={`rounded-full px-3 py-1 text-sm font-bold ${PILL[shown.tone]}`}>{g.status[shown.status]}</span>
       </div>
       <p className="text-sm text-slate">{g.lead}</p>
@@ -129,7 +131,7 @@ export function TelegramConnection({ initial, lang, t }: { initial: Connection; 
             <li>{g.step3}</li>
           </ol>
           {shown.openLink ? (
-            <a href={shown.openLink} target="_blank" rel="noopener noreferrer" className={primary}>{g.openTelegram}</a>
+            <a href={shown.openLink} target="_blank" rel="noopener noreferrer" className={BUTTON}>{g.openTelegram}</a>
           ) : (
             <p className="text-sm">{g.linkHidden}</p>
           )}
@@ -146,16 +148,16 @@ export function TelegramConnection({ initial, lang, t }: { initial: Connection; 
 
       <div className="flex flex-wrap gap-3">
         {shown.start ? (
-          <button type="button" onClick={start} disabled={locked} className={shown.start === "newLink" && shown.status === "waiting" ? secondary : primary}>{startLabel}</button>
+          <button type="button" onClick={start} disabled={locked} className={shown.start === "newLink" && shown.status === "waiting" ? BUTTON_QUIET : BUTTON}>{startLabel}</button>
         ) : null}
         {requesting ? (
-          <button type="button" disabled aria-busy="true" className={primary}>{g.status.requested}</button>
+          <button type="button" disabled aria-busy="true" className={BUTTON}>{g.status.requested}</button>
         ) : null}
         {shown.cancel ? (
-          <button type="button" onClick={remove} disabled={locked} className={secondary}>{g.cancel}</button>
+          <button type="button" onClick={remove} disabled={locked} className={BUTTON_QUIET}>{g.cancel}</button>
         ) : null}
         {shown.disconnect && !confirming ? (
-          <button type="button" onClick={() => setConfirming(true)} disabled={locked} className={danger}>{g.disconnect}</button>
+          <button type="button" onClick={() => setConfirming(true)} disabled={locked} className={BUTTON_DANGER}>{g.disconnect}</button>
         ) : null}
       </div>
 
@@ -164,8 +166,8 @@ export function TelegramConnection({ initial, lang, t }: { initial: Connection; 
           <p id="telegram-confirm" className="font-bold">{g.confirmTitle}</p>
           <p className="text-sm">{g.confirmText}</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={remove} disabled={busy} className={dangerSolid}>{g.confirmYes}</button>
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={secondary} autoFocus>{g.confirmNo}</button>
+            <button type="button" onClick={remove} disabled={busy} className={BUTTON_FINAL}>{g.confirmYes}</button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={BUTTON_QUIET} autoFocus>{g.confirmNo}</button>
           </div>
         </div>
       ) : null}

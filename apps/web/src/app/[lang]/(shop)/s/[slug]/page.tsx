@@ -10,20 +10,21 @@ import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { one } from "@/lib/browse";
-import { addisDay, formatCount, formatDate, formatRating, formatShare } from "@/lib/format";
+import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
+import { ifAnswered } from "@/lib/title";
 import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } });
-  return data ? { title: data.name } : {};
+  const store = await ifAnswered(() => api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }));
+  return store?.data ? { title: store.data.name } : {};
 }
 
 // Judge a seller (blueprint I.5): the level and exactly what was checked,
@@ -135,7 +136,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             </ul>
           )}
           <p className="text-slate">
-            {fill(t.store.memberSince, { date: formatDate(addisDay(new Date(s.member_since)), lang) })} · {fill(t.store.completed, { count: formatCount(s.completed_orders) })}
+            {fill(t.store.memberSince, { date: formatDay(s.member_since, lang) })} · {fill(t.store.completed, { count: formatCount(s.completed_orders) })}
           </p>
         </div>
         {checks.length ? (
@@ -190,7 +191,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       </section>
 
       <div className="flex flex-wrap items-start gap-x-6 border-t border-line pt-2">
-        {origin ? <a href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</a> : null}
+        {origin ? <PageLink href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</PageLink> : null}
         <ReportForm target={{ type: "store", slug: s.slug }} t={reportText} />
       </div>
     </div>

@@ -1,21 +1,45 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { GuestCancel } from "@/components/GuestCancel";
+import { NeedsScript } from "@/components/NeedsScript";
+import { Note } from "@/components/Note";
+import { Notices } from "@/components/Notices";
+import { HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { cancelWords, guestMayCancel } from "@/lib/guest-cancel";
-import { fill, isLocale } from "@/lib/i18n";
+import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
-import { getMessages } from "@/lib/messages";
-import { MadeToOrderLine } from "@/components/MadeToOrder";
-import { ProductThumb } from "@/components/ProductThumb";
 import { isLite } from "@/lib/lite-server";
+import { getMessages } from "@/lib/messages";
+import { awaitsGoods, orderStatus, orderWay } from "@/lib/order-progress";
+import { titled } from "@/lib/title";
 
-export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+type Link = { expires: number; signature: string };
 
-function one(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? "";
+function linkOf(raw: Record<string, string | string[] | undefined>): Link | null {
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+  const expires = Number.parseInt(one(raw.expires), 10);
+  const signature = one(raw.signature);
+  return Number.isFinite(expires) && signature.length >= 20 ? { expires, signature } : null;
+}
+
+// Read once, for the page and for its title.
+const readOrder = cache(async (lang: Locale, id: string, expires: number, signature: string) =>
+  (await serverApi()).GET("/api/v1/track/{order_id}", { params: { path: { order_id: id }, query: { expires, signature, lang } } }));
+
+export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/track/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const link = linkOf(await searchParams);
+  const named = await titled(params, async (t, lang) => {
+    const data = link && (await readOrder(lang, id, link.expires, link.signature)).data;
+    return data ? fill(t.orders.code, { code: data.code }) : undefined;
+  });
+  // Whoever has the address has the order: it is given to nobody (D-048).
+  return { ...named, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 // The order page from a secure link, without signing in (blueprint D.14,
@@ -26,64 +50,50 @@ function one(value: string | string[] | undefined): string {
 export default async function TrackPage({ params, searchParams }: PageProps<"/[lang]/track/[id]">) {
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
-  const raw = await searchParams;
-  const expires = Number.parseInt(one(raw.expires), 10);
-  const signature = one(raw.signature);
-  if (!Number.isFinite(expires) || signature.length < 20) notFound();
+  const link = linkOf(await searchParams);
+  if (!link) notFound();
+  const { expires, signature } = link;
   const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
-  const api = await serverApi();
-  const { data: order } = await api.GET("/api/v1/track/{order_id}", {
-    params: { path: { order_id: id }, query: { expires, signature, lang } },
-  });
-  if (!order) notFound();
+  const order = found(await readOrder(lang, id, expires, signature));
+  const o = t.orders;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-4">
+      {order.is_guest ? <NeedsScript words={t.cart.needsScript} /> : null}
       <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold">{fill(t.orders.code, { code: order.code })}</h1>
-        <p className="text-slate">{fill(t.orders.placedOn, { date: formatDateTime(order.created_at, lang) })} · {statusLabel(t, order.status)}</p>
-        {order.is_guest ? <p className="font-semibold">{t.orders.guestNote}</p> : null}
+        <h1 className="text-2xl font-extrabold">{fill(o.code, { code: order.code })}</h1>
+        <p className="text-slate">
+          {fill(o.placedOn, { date: formatDateTime(order.created_at, lang) })}
+          {order.seller_orders.length > 1 ? ` · ${statusLabel(t, orderStatus(order), orderWay(order))}` : null}
+        </p>
+        <p className="price text-lg">{orderTotalText(order, lang, o)}</p>
+        {order.is_guest ? <Note tone="good" className="font-semibold">{o.guestNote}</Note> : null}
       </header>
       {order.seller_orders.map((part) => (
-        <section key={part.id} aria-label={part.store_name} className="space-y-3 rounded-card border border-line bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">{part.store_name}</h2>
-            <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabel(t, part.status)}</span>
-          </div>
-          {part.seller_contact ? <p className="text-sm">{fill(t.orders.sellerContact, { phone: part.seller_contact.phone })}</p> : null}
-          {part.ready_by ? <p className="text-sm font-semibold text-pine">{fill(t.orders.readyBy, { date: formatDate(part.ready_by, lang) })}</p> : null}
-          {part.handover_code ? (
-            <div className="space-y-1 rounded-card border border-highland p-3" data-handover-code="">
-              <p className="font-semibold">{t.orders.handoverTitle}</p>
-              <p className="price text-3xl font-extrabold tracking-[0.3em]">{part.handover_code}</p>
-              <p className="text-sm">{t.orders.handoverWarning}</p>
-            </div>
-          ) : null}
-          {guestMayCancel(order, part) ? (
-            <GuestCancel orderId={order.id} partId={part.id} expires={expires} signature={signature} lang={lang} words={cancelWords(t, part.store_name)} />
-          ) : null}
-          <ul className="space-y-1 text-sm">
-            {part.items.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3">
-                <ProductThumb url={item.thumb_url} lite={lite} size={48} />
-                <span className="min-w-0 flex-1">
-                  {item.quantity} × {item.title}
-                  <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
-                </span>
-                <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
-              </li>
-            ))}
-          </ul>
-          <ol className="space-y-1 border-l-2 border-line pl-4 text-sm">
-            {part.events.map((event, index) => (
-              <li key={`${event.to_status}-${index}`}>
-                <span className="font-semibold">{statusLabel(t, event.to_status)}</span>
-                <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <OrderPart
+          key={part.id}
+          part={part}
+          reasons={order.is_guest}
+          lang={lang}
+          t={t}
+          first={
+            <>
+              {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
+              <OrderContact part={part} lang={lang} t={o} />
+            </>
+          }
+        >
+          {/* What it did is said here: the button goes away with it. */}
+          <Notices>
+            {guestMayCancel(order, part) ? (
+              <GuestCancel orderId={order.id} partId={part.id} expires={expires} signature={signature} lang={lang} words={cancelWords(t, part.store_name)} done={fill(o.actionDone, { status: t.status.cancelled })} moved={o.movedOn} />
+            ) : null}
+          </Notices>
+          <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} lite={lite} />
+          <OrderHistory part={part} reasons={order.is_guest} lang={lang} t={t} />
+        </OrderPart>
       ))}
-      <p className="text-sm text-slate">{t.product.inspect}</p>
+      <WholeOrder order={order} lang={lang} t={t} />
+      {awaitsGoods(order) ? <p className="text-sm text-slate">{t.product.inspect}</p> : null}
     </div>
   );
 }

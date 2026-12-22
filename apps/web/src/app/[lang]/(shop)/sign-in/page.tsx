@@ -1,19 +1,22 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EmailSignInForm } from "@/components/EmailForms";
+import { PageLink } from "@/components/PageLink";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
+import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { shownAs, signInWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
 import { getGuestCheckoutTerms, getMe, getSignInMethods } from "@/lib/session";
+import { openShop } from "@/lib/shops";
+import { titled } from "@/lib/title";
+import { BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/sign-in">) => titled(params, (t) => t.auth.title);
 
 export default async function SignInPage({ params, searchParams }: PageProps<"/[lang]/sign-in">) {
   const { lang } = await params;
@@ -35,18 +38,18 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{me ? t.nav.account : t.auth.title}</h1>
       {me ? (
-        <div className="space-y-4 rounded-card border border-line bg-white p-5">
+        <div className={`${CARD} space-y-4 p-5`}>
           <p className="break-words">{fill(t.auth.signedInAs, { who: shownAs(me) })}</p>
-          <p className="flex flex-wrap gap-3">
-            <Link href={`/${lang}/orders`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.nav.orders}</Link>
-            <Link href={`/${lang}/account`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{t.account.title}</Link>
+          <div className="flex flex-wrap gap-3">
+            <PageLink href={`/${lang}/orders`} className={BUTTON}>{t.nav.orders}</PageLink>
+            <PageLink href={accountHref(lang, "menu")} className={BUTTON_QUIET}>{t.account.title}</PageLink>
             <SignOutButton label={t.auth.signOut} home={`/${lang}`} />
-          </p>
+          </div>
         </div>
       ) : (
         <>
           {methods?.email ? (
-            <section aria-labelledby="email-sign-in" className="space-y-4 rounded-card border border-line bg-white p-5">
+            <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
               <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
               <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
               <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
@@ -65,7 +68,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {methods?.email ? (
             <p className="flex flex-wrap items-center gap-x-2">
               <span>{e.newHere}</span>
-              <Link href={`/${lang}/register${keep}`} className="inline-flex min-h-12 items-center font-bold text-pine underline">{e.createAccount}</Link>
+              <PageLink href={`/${lang}/register${keep}`} className="inline-flex min-h-12 items-center font-bold text-pine underline">{e.createAccount}</PageLink>
             </p>
           ) : null}
           {methods?.sms ? (
@@ -87,22 +90,22 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {!methods?.email && !methods?.telegram && !methods?.sms ? <p role="alert" className="font-semibold">{t.auth.unavailable}</p> : null}
           {guest?.enabled ? (
             <section aria-labelledby="guest-order" className="space-y-2 pt-2">
-              <h2 id="guest-order" className="font-bold">{t.guest.noTelegram}</h2>
-              <Link href={`/${lang}/checkout/guest`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{t.guest.orderAsGuest}</Link>
+              <h2 id="guest-order" className={HEADING}>{t.guest.noTelegram}</h2>
+              <PageLink href={`/${lang}/checkout/guest`} className={BUTTON_QUIET}>{t.guest.orderAsGuest}</PageLink>
             </section>
           ) : null}
         </>
       )}
       {/* "Sell on MarkX" (D-118): signing in comes first, then the application,
           which staff review before a shop opens. */}
-      {me && me.sellers.length ? null : (
+      {me && openShop(me.sellers) ? null : (
         <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
-          <h2 id="sell" className="font-bold">{t.nav.sell}</h2>
+          <h2 id="sell" className={HEADING}>{t.nav.sell}</h2>
           <p className="text-slate">{me ? t.account.sellLead : selling ? t.auth.sellNext : t.auth.sellLead}</p>
           {/* The application itself asks a visitor to sign in first, and brings
               them back to it afterwards. */}
           {selling && !me ? null : (
-            <Link href={`/${lang}/seller`} prefetch={false} className="inline-flex min-h-12 items-center rounded-card border border-highland bg-white px-4 font-semibold">{t.account.becomeSeller}</Link>
+            <PageLink href={`/${lang}/seller`} className={BUTTON_QUIET}>{t.account.becomeSeller}</PageLink>
           )}
         </section>
       )}

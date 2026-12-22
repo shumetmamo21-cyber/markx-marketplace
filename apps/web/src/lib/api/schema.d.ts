@@ -2702,8 +2702,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Orders */
+        /**
+         * List My Orders
+         * @description Newest first; `to_receive`: only the orders with a part that has not
+         *     ended.
+         */
         get: operations["list_my_orders_api_v1_me_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count My Orders
+         * @description How many orders the buyer still waits for.
+         */
+        get: operations["count_my_orders_api_v1_me_orders_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3636,7 +3660,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Offers */
+        /**
+         * List Offers
+         * @description The shop's offers: oldest first, on from the offer `after`; or with
+         *     `newest_first` the newest first, on from the offer `before` (D-124).
+         */
         get: operations["list_offers_api_v1_seller__seller_id__offers_get"];
         put?: never;
         /** Create Offer */
@@ -4205,6 +4233,27 @@ export interface paths {
         put?: never;
         /** Submit Application */
         post: operations["submit_application_api_v1_seller__seller_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summary
+         * @description The orders that wait for the shop, this month's sales, and MarkX's fees
+         *     and bills.
+         */
+        get: operations["summary_api_v1_seller__seller_id__summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5205,6 +5254,11 @@ export interface components {
             variant_attributes: {
                 [key: string]: unknown;
             };
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
             /** Variant Label */
             variant_label: string;
             /** Warranty Months */
@@ -5389,6 +5443,8 @@ export interface components {
         };
         /** CustomerOrderOut */
         CustomerOrderOut: {
+            /** Delivery Method */
+            delivery_method: string;
             /** Order Code */
             order_code: string;
             /**
@@ -6617,6 +6673,14 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * OrderCountOut
+         * @description The number on "To receive" of the account page (D-124).
+         */
+        OrderCountOut: {
+            /** To Receive */
+            to_receive: number;
+        };
         /** OrderItemOut */
         OrderItemOut: {
             /** Buyer Note */
@@ -7400,6 +7464,8 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            /** Items */
+            items: components["schemas"]["QuoteItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
             /** Promised Hours */
@@ -7423,6 +7489,28 @@ export interface components {
             address_id?: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryChoiceIn"][];
+        };
+        /**
+         * QuoteItemOut
+         * @description One line of the order as it was priced (D-124): the review lists these,
+         *     so that it never names other goods than the ones its total is for.
+         */
+        QuoteItemOut: {
+            /** Made To Order Days */
+            made_to_order_days: number | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Variant Label */
+            variant_label: string;
         };
         /** QuoteOut */
         QuoteOut: {
@@ -7874,6 +7962,8 @@ export interface components {
             review_until: string;
             /** Store Slug */
             store_slug: string;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Title */
             title: string;
             /** Variant Label */
@@ -8132,6 +8222,8 @@ export interface components {
         SellerMembershipOut: {
             /** Capabilities */
             capabilities: string[];
+            /** Review Note */
+            review_note: string | null;
             /** Review State */
             review_state: string;
             /** Role */
@@ -8222,6 +8314,8 @@ export interface components {
              * Format: date-time
              */
             stock_confirmed_at: string;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -8306,6 +8400,8 @@ export interface components {
              * Format: date-time
              */
             stock_confirmed_at: string;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -8930,6 +9026,81 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** SummaryAnswerOut */
+        SummaryAnswerOut: {
+            /**
+             * Answer By
+             * Format: date-time
+             */
+            answer_by: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Seller Order Id
+             * Format: uuid
+             */
+            seller_order_id: string;
+        };
+        /** SummaryFeesOut */
+        SummaryFeesOut: {
+            /** Bills To Pay */
+            bills_to_pay: number;
+            /** Due At */
+            due_at: string | null;
+            /** Founding Free Until */
+            founding_free_until: string | null;
+            /** Month Santim */
+            month_santim: number;
+            /** To Pay Santim */
+            to_pay_santim: number;
+        };
+        /** SummaryOrdersOut */
+        SummaryOrdersOut: {
+            answer_first: components["schemas"]["SummaryAnswerOut"] | null;
+            /** New */
+            new: number;
+            problem_first: components["schemas"]["SummaryProblemOut"] | null;
+            /** Problems */
+            problems: number;
+            /** To Prepare */
+            to_prepare: number;
+        };
+        /**
+         * SummaryOut
+         * @description Null for a part this member's role may not see (C.3).
+         */
+        SummaryOut: {
+            fees: components["schemas"]["SummaryFeesOut"] | null;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            orders: components["schemas"]["SummaryOrdersOut"] | null;
+            /** Orders Paused Since */
+            orders_paused_since: string | null;
+            sales: components["schemas"]["SummarySalesOut"] | null;
+        };
+        /** SummaryProblemOut */
+        SummaryProblemOut: {
+            /** Order Code */
+            order_code: string;
+            /**
+             * Seller Order Id
+             * Format: uuid
+             */
+            seller_order_id: string;
+        };
+        /**
+         * SummarySalesOut
+         * @description The sales completed this month: the items' value, without delivery.
+         */
+        SummarySalesOut: {
+            /** Completed */
+            completed: number;
+            /** Value Santim */
+            value_santim: number;
         };
         /** SynonymIn */
         SynonymIn: {
@@ -13974,6 +14145,7 @@ export interface operations {
     list_my_orders_api_v1_me_orders_get: {
         parameters: {
             query?: {
+                show?: "all" | "to_receive";
                 before?: string | null;
                 limit?: number;
                 lang?: string;
@@ -14000,6 +14172,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_my_orders_api_v1_me_orders_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCountOut"];
                 };
             };
         };
@@ -15740,6 +15932,8 @@ export interface operations {
             query?: {
                 status?: ("active" | "paused" | "stale" | "removed") | null;
                 after?: string | null;
+                before?: string | null;
+                newest_first?: boolean;
                 limit?: number;
                 lang?: string;
             };
@@ -17020,6 +17214,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_seller__seller_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
                 };
             };
             /** @description Validation Error */

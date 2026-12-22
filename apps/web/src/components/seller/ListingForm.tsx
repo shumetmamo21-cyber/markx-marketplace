@@ -1,29 +1,30 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { errorCode, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
-import { LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
+import { alreadyMade, LISTING_CONDITIONS, type ListingIn, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhotos } from "@/lib/shrink-photo";
+import { AREA, BUTTON, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
-import { ProblemNotice } from "../Resilience";
 import { DigitalSteps } from "../DigitalSteps";
+import { FoldTitle } from "../Fold";
+import { Note } from "../Note";
+import { PageLink } from "../PageLink";
+import { ProblemNotice } from "../Resilience";
 
 type Props = {
   lang: string;
   sellerId: string;
+  /** When the server drew this form. */
+  opened: string;
   categories: { id: string; label: string }[];
   t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital">;
 };
 
-const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const box = "w-full rounded-card border border-line bg-white p-3";
-const step = "space-y-3 rounded-card border border-line bg-white p-4";
-const fileInput = "block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:rounded-card file:border file:border-highland file:bg-white file:px-4 file:font-semibold";
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
 
 // A shop lists anything legal from its phone, in four short steps (D-114):
@@ -36,7 +37,11 @@ const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult",
 // delivery the shop says how the buyer gets it: a file MarkX keeps (sent
 // right after the listing is made, as it is, never shrunk), a licence key
 // typed for each buyer, or the shop's own link.
-export function ListingForm({ lang, sellerId, categories, t }: Props) {
+//
+// Where the connection drops before the answer comes, the listing may be there
+// all the same. It is looked for before anything is sent again, so that "Try
+// again" does not publish it twice, each with its own stock (D-124).
+export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
@@ -45,6 +50,14 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
   const [madeToOrder, setMadeToOrder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
+  const lost = useRef<ListingIn | null>(null);
+  const seller = encodeURIComponent(sellerId);
+  /** The listing that was sent before, null when it never arrived; or why that
+   * could not be asked. */
+  const findLost = async (sent: ListingIn) => {
+    const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang: "en", limit: 20 } } });
+    return data ? { id: alreadyMade(data, sent, opened) } : { error };
+  };
 
   return (
     <form
@@ -64,21 +77,36 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
         const upload = new FormData();
         upload.set("listing", JSON.stringify(body));
         for (const photo of form.getAll("photos")) upload.append("photos", photo);
+        const failed = (error: unknown) => {
+          setBusy(false);
+          const code = errorCode(error ?? { error: { code: "unknown" } });
+          setProblem({ text: apiErrorText(t, code), code });
+          return code;
+        };
         setBusy(true);
         setProblem(null);
-        const sent = await sendForm(`/api/v1/seller/${encodeURIComponent(sellerId)}/listings?lang=${lang}`, await withShrunkPhotos(upload));
-        const made = sent.body as { product_id?: string } | null;
-        if (!sent.ok || !made?.product_id) {
-          setBusy(false);
-          const code = errorCode(sent.body ?? { error: { code: "unknown" } });
-          return setProblem({ text: apiErrorText(t, code), code });
+        let productId: string | null = null;
+        if (lost.current) {
+          const before = await findLost(lost.current);
+          if ("error" in before) return void failed(before.error);
+          productId = before.id;
         }
-        const page = `/${lang}/seller/${sellerId}/listings/${made.product_id}?created=1`;
+        const arrived = productId !== null;
+        if (!productId) {
+          lost.current = null;
+          const sent = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, await withShrunkPhotos(upload));
+          productId = (sent.body as { product_id?: string } | null)?.product_id ?? null;
+          if (!sent.ok || !productId) {
+            if (isConnectionProblem(failed(sent.body))) lost.current = body;
+            return;
+          }
+        }
+        const page = `/${lang}/seller/${sellerId}/listings/${productId}?created=${arrived ? "before" : "1"}`;
         if (file instanceof File) {
           // The file the listing sells: it goes on sale once this is in.
           const parts = new FormData();
           parts.set("file", file);
-          const kept = await sendForm(`/api/v1/seller/${encodeURIComponent(sellerId)}/listings/${encodeURIComponent(made.product_id)}/digital-file?lang=${lang}`, parts);
+          const kept = await sendForm(`/api/v1/seller/${seller}/listings/${encodeURIComponent(productId)}/digital-file?lang=${lang}`, parts);
           if (!kept.ok) {
             // The listing exists: its page says why the file was refused and takes it again.
             router.push(`${page}&file=${encodeURIComponent(errorCode(kept.body ?? { error: { code: "unknown" } }))}`);
@@ -88,25 +116,25 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
         router.push(page);
       }}
     >
-      <fieldset className={step}>
-        <legend className="px-1 text-lg font-bold">{d.whatSelling}</legend>
+      <fieldset className={`${CARD} space-y-3 p-4`}>
+        <legend className={HEADING}>{d.whatSelling}</legend>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="selling" value="carried" checked={!digital} onChange={() => setDigital(false)} className="h-5 w-5" />{d.carried}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="selling" value="digital" checked={digital} onChange={() => setDigital(true)} className="h-5 w-5" />{d.digital}</label>
         {digital ? <p className="text-sm text-slate">{d.digitalLead}</p> : null}
       </fieldset>
 
-      <fieldset className={step}>
-        <legend className="px-1 text-lg font-bold">{l.stepPhotos}</legend>
-        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required aria-label={l.photos} className={fileInput} />
+      <fieldset className={`${CARD} space-y-3 p-4`}>
+        <legend className={HEADING}>{l.stepPhotos}</legend>
+        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required aria-label={l.photos} className={FILE} />
         <p className="text-sm text-slate">{l.photosHint}</p>
       </fieldset>
 
-      <fieldset className={step}>
-        <legend className="px-1 text-lg font-bold">{l.stepWhat}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleEn}</span><input name="title_en" lang="en" required minLength={2} maxLength={200} className={field} /></label>
+      <fieldset className={`${CARD} space-y-3 p-4`}>
+        <legend className={HEADING}>{l.stepWhat}</legend>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleEn}</span><input name="title_en" lang="en" required minLength={2} maxLength={200} className={FIELD} /></label>
         <label className="block space-y-1">
           <span className="text-sm font-semibold">{l.category}</span>
-          <select name="category_id" required defaultValue="" className={field}>
+          <select name="category_id" required defaultValue="" className={FIELD}>
             <option value="" disabled>{l.chooseCategory}</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
@@ -115,24 +143,24 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
           {digital ? null : (
             <label className="block space-y-1">
               <span className="text-sm font-semibold">{l.condition}</span>
-              <select name="condition" defaultValue="new" className={field}>
+              <select name="condition" defaultValue="new" className={FIELD}>
                 {LISTING_CONDITIONS.map((condition) => <option key={condition} value={condition}>{t.condition[condition]}</option>)}
               </select>
             </label>
           )}
           <label className="flex min-h-12 items-center gap-3 self-end"><input type="checkbox" name="handmade" className="h-5 w-5" />{l.handmade}</label>
         </div>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionEn}</span><textarea name="description_en" lang="en" required maxLength={5000} rows={4} className={box} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionEn}</span><textarea name="description_en" lang="en" required maxLength={5000} rows={4} className={AREA} /></label>
         <details className="space-y-3">
-          <summary className="inline-flex min-h-12 cursor-pointer items-center font-semibold underline">{l.titleAm}</summary>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleAm}</span><input name="title_am" lang="am" maxLength={200} className={field} /></label>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionAm}</span><textarea name="description_am" lang="am" maxLength={5000} rows={3} className={box} /></label>
+          <FoldTitle>{l.titleAm}</FoldTitle>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleAm}</span><input name="title_am" lang="am" maxLength={200} className={FIELD} /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionAm}</span><textarea name="description_am" lang="am" maxLength={5000} rows={3} className={AREA} /></label>
         </details>
       </fieldset>
 
-      <fieldset className={step}>
-        <legend className="px-1 text-lg font-bold">{digital ? d.stepPrice : l.stepPrice}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={field} /></label>
+      <fieldset className={`${CARD} space-y-3 p-4`}>
+        <legend className={HEADING}>{digital ? d.stepPrice : l.stepPrice}</legend>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={FIELD} /></label>
         {digital ? null : (
           <>
             <fieldset className="space-y-1">
@@ -142,19 +170,19 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
             </fieldset>
             {madeToOrder ? (
               <>
-                <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" className={field} /></label>
+                <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" className={FIELD} /></label>
                 <p className="text-sm text-slate">{l.madeToOrderLead}</p>
               </>
             ) : (
-              <label className="block space-y-1"><span className="text-sm font-semibold">{l.quantity}</span><input name="quantity" type="number" required min={1} step={1} inputMode="numeric" className={field} /></label>
+              <label className="block space-y-1"><span className="text-sm font-semibold">{l.quantity}</span><input name="quantity" type="number" required min={1} step={1} inputMode="numeric" className={FIELD} /></label>
             )}
           </>
         )}
       </fieldset>
 
       {digital ? (
-        <fieldset className={step}>
-          <legend className="px-1 text-lg font-bold">{d.stepGets}</legend>
+        <fieldset className={`${CARD} space-y-3 p-4`}>
+          <legend className={HEADING}>{d.stepGets}</legend>
           <fieldset className="space-y-1">
             <legend className="text-sm font-semibold">{d.kind}</legend>
             {DIGITAL_KINDS.map((value) => (
@@ -170,39 +198,39 @@ export function ListingForm({ lang, sellerId, categories, t }: Props) {
           {kind === "file" ? (
             <label className="block space-y-1">
               <span className="text-sm font-semibold">{d.file}</span>
-              <input name="digital_file" type="file" required accept={DIGITAL_FILE_ACCEPT} className={fileInput} />
+              <input name="digital_file" type="file" required accept={DIGITAL_FILE_ACCEPT} className={FILE} />
             </label>
           ) : null}
           {kind === "link" ? (
             <label className="block space-y-1">
               <span className="text-sm font-semibold">{d.link}</span>
-              <input name="digital_link" type="url" required maxLength={500} pattern="https://.+" inputMode="url" autoComplete="off" placeholder="https://" className={field} />
+              <input name="digital_link" type="url" required maxLength={500} pattern="https://.+" inputMode="url" autoComplete="off" placeholder="https://" className={FIELD} />
             </label>
           ) : null}
           <p className="text-sm text-slate">{d.software}</p>
           <DigitalSteps t={d} />
         </fieldset>
       ) : (
-        <fieldset className={step}>
-          <legend className="px-1 text-lg font-bold">{l.stepDelivery}</legend>
+        <fieldset className={`${CARD} space-y-3 p-4`}>
+          <legend className={HEADING}>{l.stepDelivery}</legend>
           <p className="text-sm text-slate">{l.deliveryLead}</p>
           <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="collection" defaultChecked className="h-5 w-5" />{l.collection}</label>
           <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rider" className="h-5 w-5" />{l.rider}</label>
           <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="courier" className="h-5 w-5" />{l.courier}</label>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.warrantyMonths}</span><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={field} /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{l.warrantyMonths}</span><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={FIELD} /></label>
         </fieldset>
       )}
 
-      <section aria-labelledby="banned-title" className="space-y-2 rounded-card border border-clay bg-white p-4">
-        <h2 id="banned-title" className="font-bold">{l.bannedTitle}</h2>
+      <Note tone="problem" as="section" aria-labelledby="banned-title" className="space-y-2">
+        <h2 id="banned-title" className={HEADING}>{l.bannedTitle}</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {BANNED.map((key) => <li key={key}>{t.banned[key]}</li>)}
         </ul>
-        <p className="text-sm"><Link href={`/${lang}/banned-items`} className="inline-flex min-h-12 items-center font-semibold underline">{l.bannedLink}</Link></p>
-        <label className="flex items-start gap-3 py-2"><input type="checkbox" name="banned" required className="mt-1 h-5 w-5 shrink-0" />{l.bannedConfirm}</label>
-      </section>
+        <p className="text-sm"><PageLink href={`/${lang}/banned-items`} className={LINK}>{l.bannedLink}</PageLink></p>
+        <label className="flex min-h-12 items-start gap-3 py-2"><input type="checkbox" name="banned" required className="mt-1 h-5 w-5 shrink-0" />{l.bannedConfirm}</label>
+      </Note>
 
-      <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60 sm:w-auto">{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
+      <button type="submit" disabled={busy} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
     </form>
   );

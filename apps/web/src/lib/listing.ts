@@ -28,6 +28,14 @@ export type ListingIn = {
   accepts_banned_list: true;
 };
 
+/** The listing that was made although the answer to it never came (D-124): the
+ * newest of the shop's with the title and the price that were sent, made since
+ * the form was opened (`opened`, by the server's clock). Null when there is
+ * none: then it has to be sent again. */
+export function alreadyMade(rows: { product_id: string; title: string; price_santim: number; created_at: string }[], sent: Pick<ListingIn, "title_en" | "price_santim">, opened: string): string | null {
+  return rows.find((row) => row.title === sent.title_en && row.price_santim === sent.price_santim && new Date(row.created_at) >= new Date(opened))?.product_id ?? null;
+}
+
 /** As the API keeps them (apps/api/markx/offers/service.py, orders/models.py). */
 export const MADE_TO_ORDER_MAX_DAYS = 90;
 export { cleanNote, NOTE_MAX_CHARS } from "./note";

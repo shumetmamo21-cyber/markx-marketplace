@@ -1,16 +1,24 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Icon } from "@/components/Icon";
+import { Notices } from "@/components/Notices";
+import { PageLink } from "@/components/PageLink";
 import { PhotoUpload } from "@/components/PhotoUpload";
+import { NotAllowed } from "@/components/seller/NotAllowed";
+import { Mark } from "@/components/StatusBadge";
 import { WithdrawPhotoButton } from "@/components/WithdrawPhotoButton";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
+import { BACK } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { shopRefuses } from "@/lib/session";
+import { shopTitled } from "@/lib/title";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/photos/[productId]">) => shopTitled(params, (t) => t.seller.photosLink);
 
 // The shop's own photos of one product it sells (blueprint D.5, S-06): every
 // photo in every state, an upload, and a way to take one down. The API
@@ -25,40 +33,44 @@ export default async function SellerPhotosPage({ params }: PageProps<"/[lang]/se
     api.GET("/api/v1/seller/{seller_id}/offers", { params: { path: { seller_id: sellerId }, query: { lang } } }),
   ]);
   const s = t.seller;
-  if (photos.response.status === 403) return <p role="alert">{t.apiErrors.permission_denied}</p>;
-  const product = (offers.data ?? []).find((offer) => offer.product_id === productId);
-  const name = product?.product_name ?? "";
-  const list = photos.data ?? [];
+  const list = allowed(photos);
+  const own = allowed(offers);
+  if (!list || !own) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const name = own.find((offer) => offer.product_id === productId)?.product_name ?? "";
+  // A shop that is not active may take a photo down, and adds none.
+  const adds = !(await shopRefuses(sellerId, "manage_offers", true));
   const text = { seller: t.seller, apiErrors: t.apiErrors };
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link href={`/${lang}/seller/${sellerId}/offers`} className="inline-flex min-h-12 items-center font-semibold underline">{s.photoBack}</Link></p>
+    <div className="space-y-4">
+      <p><PageLink href={`/${lang}/seller/${sellerId}/offers`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.photoBack}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{fill(s.photosTitle, { product: name })}</h1>
-      <p className="text-slate">{s.photosLead}</p>
-      {list.length === 0 ? <p>{s.photosNone}</p> : null}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {list.map((photo) => (
-          <li key={photo.id} className="space-y-2 rounded-card border border-line bg-white p-3">
-            {photo.thumb_url ? (
-              <a href={photo.main_url ?? photo.thumb_url} className="flex h-40 items-center justify-center overflow-hidden rounded-card bg-mint">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
-                <img src={photo.thumb_url} alt={fill(s.photoAlt, { product: name })} className="h-full w-full object-contain" />
-              </a>
-            ) : null}
-            <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="rounded-full border border-line px-3 py-1 font-semibold">{codeLabel(t, "imageStatus", photo.status)}</span>
-              <span className="text-slate">{formatDateTime(photo.created_at, lang)}</span>
-            </p>
-            {photo.status === "removed" && photo.removed_reason ? <p className="text-sm text-clay">{fill(s.photoRemoved, { reason: photo.removed_reason })}</p> : null}
-            {photo.status === "failed" && photo.failure_reason ? <p className="text-sm text-clay">{fill(s.photoFailed, { reason: photo.failure_reason })}</p> : null}
-            {photo.status !== "removed" ? <WithdrawPhotoButton sellerId={sellerId} imageId={photo.id} t={text} /> : null}
-          </li>
-        ))}
-      </ul>
-      <section aria-labelledby="add-photo" className="space-y-2 rounded-card border border-line bg-white p-4">
-        <h2 id="add-photo" className="font-bold">{s.photoAdd}</h2>
-        <PhotoUpload path={`/api/v1/seller/${sellerId}/products/${productId}/photos`} label={s.photoChoose} send={s.photoUpload} sent={s.photoReceived} t={text} />
-      </section>
+      <Notices head={<p className="text-slate">{s.photosLead}</p>}>
+        {list.length === 0 ? <p>{s.photosNone}</p> : null}
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {list.map((photo) => (
+            <li key={photo.id} className={`${CARD} space-y-2 p-4`}>
+              {photo.thumb_url ? (
+                <a href={photo.main_url ?? photo.thumb_url} className="flex h-40 items-center justify-center overflow-hidden rounded-card bg-mint">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
+                  <img src={photo.thumb_url} alt={fill(s.photoAlt, { product: name })} loading="lazy" className="h-full w-full object-contain" />
+                </a>
+              ) : null}
+              <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <Mark>{codeLabel(t, "imageStatus", photo.status)}</Mark>
+                <span className="text-slate">{formatDateTime(photo.created_at, lang)}</span>
+              </p>
+              {photo.status === "removed" && photo.removed_reason ? <p className="text-sm text-clay">{fill(s.photoRemoved, { reason: photo.removed_reason })}</p> : null}
+              {photo.status === "failed" && photo.failure_reason ? <p className="text-sm text-clay">{fill(s.photoFailed, { reason: photo.failure_reason })}</p> : null}
+              {photo.status !== "removed" ? <WithdrawPhotoButton sellerId={sellerId} imageId={photo.id} asks={!adds} t={text} /> : null}
+            </li>
+          ))}
+        </ul>
+        <section aria-labelledby="add-photo" className={`${CARD} space-y-2 p-4`}>
+          <h2 id="add-photo" className={HEADING}>{s.photoAdd}</h2>
+          {/* Its last words go once another photo has been taken down (`key`). */}
+          {!adds ? <p>{s.photosOnlyDown}</p> : <PhotoUpload key={list.filter((photo) => photo.status === "removed").length} path={`/api/v1/seller/${sellerId}/products/${productId}/photos`} label={s.photoChoose} send={s.photoUpload} sent={s.photoReceived} t={text} />}
+        </section>
+      </Notices>
     </div>
   );
 }

@@ -1,14 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { paymentLabel } from "@/lib/labels";
 import { readyByBounds } from "@/lib/listing";
+import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
+import { DoneLine } from "./DoneLine";
+import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
 
 type Order = components["schemas"]["SellerOrderOut"];
@@ -17,6 +21,11 @@ type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed"
 
 // Only once the goods are handed over, as the API decides (F-09, D-087): never in advance.
 const PAYABLE = ["delivered", "completed", "disputed"];
+
+/** Refusals that say the order stands elsewhere by now: another tab or another
+ * member was faster, or the answer to the same action was lost and this is its
+ * second try. */
+export const MOVED_ON = ["order_not_awaiting_response", "order_move_not_allowed", "order_not_awaiting_handover", "order_not_dispatched", "payment_not_recordable", "already_paid"];
 
 /** What this seller may do next, by the life cycle (G.6); the API checks again.
  * A digital order (D-115) is never packed or carried: once accepted, the
@@ -41,49 +50,76 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
   return actions;
 }
 
-export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; order: Order; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
+/** `done`: what an action has led to, said once the page has come again.
+ * `movedOn`: said instead where the order was no longer where this page showed
+ * it (`MOVED_ON`): the page is read again then too, and shows how it stands.
+ * `trades`: whether the shop is active; another one may not accept an order,
+ * and is told so instead of being refused (it may still decline it, and go on
+ * with those it has). The answer to a problem stands with the problem. */
+export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
   const s = t.seller;
   const d = t.digital;
-  const router = useRouter();
+  // "Mark as packed" comes to stand where "Accept the order" stood.
+  const { busy, coming, act } = useActing();
   const [open, setOpen] = useState<Kind | null>(null);
-  const [busy, setBusy] = useState(false);
+  // The form that was closed again: its button comes back, and the keyboard
+  // with it.
+  const [closed, setClosed] = useState<Kind | null>(null);
+  const [acted, setActed] = useState<"done" | "moved" | null>(null);
   const [problem, setProblem] = useState<{ code: string; text: string; retry: () => void } | null>(null);
+  // How often a code may still be tried, as the API said of the last wrong
+  // one; before that, and once the page has been read again, as the page says.
+  const [tries, setTries] = useState<{ page: Order; left: number } | null>(null);
   const path = { params: { path: { seller_id: sellerId, seller_order_id: order.id } } };
 
-  const run = async (call: () => Promise<{ error?: unknown }>) => {
-    setBusy(true);
+  const run = (call: () => Promise<{ error?: unknown }>) => act(async () => {
+    setActed(null);
     setProblem(null);
     const { error } = await call();
-    setBusy(false);
-    if (!error) {
+    const code = error ? errorCode(error) : "";
+    if (!error || MOVED_ON.includes(code)) {
       setOpen(null);
-      router.refresh();
-      return;
+      setActed(error ? "moved" : "done");
+      return true;
     }
     const body = (error as { error?: { code?: string; details?: { attempts_left?: number } } }).error;
-    const code = errorCode(error);
     // Shown with "try again" only when the connection or the server failed.
     const retry = () => void run(call);
-    if (code === "handover_code_wrong") setProblem({ code, text: fill(s.codeWrong, { left: body?.details?.attempts_left ?? 0 }), retry });
-    else if (code === "handover_code_locked") setProblem({ code, text: s.codeLocked, retry });
+    if (code === "handover_code_wrong") {
+      const left = body?.details?.attempts_left ?? 0;
+      setTries({ page: order, left });
+      setProblem({ code, text: fill(s.codeWrong, { left }), retry });
+    } else if (code === "handover_code_locked") setProblem({ code, text: s.codeLocked, retry });
     else setProblem({ code, text: fill(s.actionFailed, { reason: apiErrorText(t, code) }), retry });
+    return false;
+  });
+  const show = (kind: Kind | null) => {
+    setProblem(null);
+    setClosed(open);
+    setOpen(kind);
   };
+  /** The end of every form: its button, and the way back to the choice. */
+  const foot = (words: string, look = BUTTON) => (
+    <div className="flex flex-wrap gap-2">
+      <button type="submit" disabled={busy} className={look}>{words}</button>
+      <button type="button" disabled={busy} onClick={() => show(null)} className={BUTTON_QUIET}>{s.formBack}</button>
+    </div>
+  );
 
-  const actions = nextActions(order);
-  if (!actions.length) return null;
+  const actions = nextActions(order).filter((kind) => kind !== "reply" && (trades || kind !== "confirm"));
+  if (!actions.length && !acted) return null;
   const label: Record<Kind, string> = {
     confirm: s.confirm, decline: s.decline, ready: s.markReady, dispatch: s.dispatch, handover: s.handover,
     failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, release: d.release, reply: s.problemReply,
   };
-  const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-  const submit = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
   // Declining and a failed delivery take something away: red (D-113).
-  const dangerSubmit = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
-
   return (
-    <section className="space-y-3 rounded-card border border-highland bg-white p-4" aria-label={s.title}>
-      <div className="flex flex-wrap gap-2">
-        {actions.map((kind) =>
+    <Note tone="ask" as="section" className="space-y-3" aria-label={s.toDo}>
+      {acted && !coming ? <DoneLine words={acted === "done" ? done : movedOn} className={acted === "done" ? undefined : "font-semibold"} /> : null}
+      {order.status === "placed" && !trades ? <p className="font-semibold">{t.apiErrors.seller_not_active}</p> : null}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {/* The button that opened a form is gone while the form stands. */}
+        {actions.filter((kind) => kind !== open).map((kind) =>
           // A part made to order is confirmed with its ready day (D-114): a form.
           (kind === "confirm" && !order.needs_ready_by) || kind === "ready" ? (
             <button
@@ -91,7 +127,7 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
               type="button"
               disabled={busy}
               onClick={() => run(() => browserApi.POST(kind === "confirm" ? "/api/v1/seller/{seller_id}/orders/{seller_order_id}/confirm" : "/api/v1/seller/{seller_id}/orders/{seller_order_id}/ready", path))}
-              className="min-h-12 rounded-card bg-highland text-white px-5 font-bold disabled:opacity-60"
+              className={BUTTON}
             >
               {label[kind]}
             </button>
@@ -99,9 +135,10 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
             <button
               key={kind}
               type="button"
-              aria-expanded={open === kind}
-              onClick={() => setOpen(open === kind ? null : kind)}
-              className={`min-h-12 rounded-card border px-4 font-semibold ${kind === "confirm" || kind === "release" ? "border-highland bg-highland text-white" : kind === "decline" || kind === "failed" ? "border-clay text-clay" : "border-highland"}`}
+              disabled={busy}
+              autoFocus={closed === kind && open === null}
+              onClick={() => show(kind)}
+              className={kind === "confirm" || kind === "release" ? BUTTON : kind === "decline" || kind === "failed" ? BUTTON_DANGER : BUTTON_QUIET}
             >
               {label[kind]}
             </button>
@@ -121,14 +158,15 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
           <p className="text-sm">{s.readyByLead}</p>
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.readyBy}</span>
-            <input name="ready_by" type="date" required min={readyByBounds().min} max={readyByBounds().max} defaultValue={readyByBounds().min} className={field} />
+            <input name="ready_by" type="date" required autoFocus min={readyByBounds().min} max={readyByBounds().max} defaultValue={readyByBounds().min} className={FIELD} />
           </label>
-          <button type="submit" disabled={busy} className={submit}>{s.confirm}</button>
+          {foot(s.confirm)}
         </form>
       ) : null}
 
       {open === "decline" || open === "failed" || open === "return" ? (
         <form
+          key={open}
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -143,15 +181,15 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
         >
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{open === "decline" ? s.declineReason : open === "failed" ? s.failedReason : s.returnReason}</span>
-            <input name="reason" required minLength={3} maxLength={500} className={field} />
+            <input name="reason" required autoFocus minLength={3} maxLength={500} className={FIELD} />
           </label>
-          <button type="submit" disabled={busy} className={open === "return" ? submit : dangerSubmit}>{s.send}</button>
+          {foot(s.send, open === "return" ? BUTTON : BUTTON_FINAL)}
         </form>
       ) : null}
 
       {open === "dispatch" ? (
         <form
-          className="grid gap-2 sm:grid-cols-2"
+          className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -160,9 +198,11 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
             void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/dispatch", { ...path, body: { rider_name: name || null, rider_phone: phone || null } }));
           }}
         >
-          <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderName}</span><input name="name" maxLength={200} className={field} /></label>
-          <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderPhone}</span><input name="phone" type="tel" inputMode="tel" className={field} /></label>
-          <button type="submit" disabled={busy} className={`${submit} sm:col-span-2`}>{s.dispatch}</button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderName}</span><input name="name" autoFocus maxLength={200} className={FIELD} /></label>
+            <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderPhone}</span><input name="phone" type="tel" inputMode="tel" className={FIELD} /></label>
+          </div>
+          {foot(s.dispatch)}
         </form>
       ) : null}
 
@@ -177,12 +217,13 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
           }}
         >
           <p className="text-sm">{s.handoverHint}</p>
-          <p className="text-sm text-slate">{fill(s.attemptsLeft, { left: order.handover_attempts_left })}</p>
+          {/* A wrong code says it itself, in red. */}
+          {problem?.code === "handover_code_wrong" || problem?.code === "handover_code_locked" ? null : <p className="text-sm text-slate">{fill(s.attemptsLeft, { left: tries?.page === order ? tries.left : order.handover_attempts_left })}</p>}
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.codeLabel}</span>
-            <input name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" className={`${field} text-center text-2xl tracking-[0.4em]`} />
+            <input name="code" required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" className={`${FIELD} text-center text-2xl tracking-[0.4em]`} />
           </label>
-          <button type="submit" disabled={busy} className={submit}>{s.handover}</button>
+          {foot(s.handover)}
         </form>
       ) : null}
 
@@ -197,11 +238,11 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
         >
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.paymentMethod}</span>
-            <select name="method" defaultValue={order.payment_method ?? "cash"} className={field}>
-              {(["cash", "telebirr", "bank_transfer", "ethqr"] as const).map((m) => <option key={m} value={m}>{t.checkout[`pay_${m}`]}</option>)}
+            <select name="method" autoFocus defaultValue={order.payment_method ?? "cash"} className={FIELD}>
+              {(["cash", "telebirr", "bank_transfer", "ethqr"] as const).map((m) => <option key={m} value={m}>{paymentLabel(t, m, order.delivery_method)}</option>)}
             </select>
           </label>
-          <button type="submit" disabled={busy} className={submit}>{s.recordPayment}</button>
+          {foot(s.recordPayment)}
         </form>
       ) : null}
 
@@ -221,39 +262,22 @@ export function SellerOrderActions({ sellerId, order, t }: { sellerId: string; o
           <p className="rounded-card border border-clay p-3 text-sm font-semibold">{d.releaseLead}</p>
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.paymentMethod}</span>
-            <select name="method" defaultValue={DIGITAL_PAYMENTS.includes(order.payment_method as Payment) ? (order.payment_method as Payment) : "telebirr"} className={field}>
+            <select name="method" autoFocus defaultValue={DIGITAL_PAYMENTS.includes(order.payment_method as Payment) ? (order.payment_method as Payment) : "telebirr"} className={FIELD}>
               {DIGITAL_PAYMENTS.map((m) => <option key={m} value={m}>{t.checkout[`pay_${m}`]}</option>)}
             </select>
           </label>
           {order.items.filter((item) => item.digital_delivery === "key").map((item) => (
             <label key={item.id} className="block space-y-1">
               <span className="text-sm font-semibold">{fill(d.keyFor, { title: item.title })}</span>
-              <input name={keyField(item.id)} required maxLength={DIGITAL_KEY_MAX_CHARS} autoComplete="off" spellCheck={false} className={`${field} font-mono`} />
+              <input name={keyField(item.id)} required maxLength={DIGITAL_KEY_MAX_CHARS} autoComplete="off" spellCheck={false} className={`${FIELD} font-mono`} />
               <span className="block text-sm text-slate">{d.keyHint}</span>
             </label>
           ))}
-          <button type="submit" disabled={busy} className={submit}>{d.release}</button>
-        </form>
-      ) : null}
-
-      {open === "reply" ? (
-        <form
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const body = String(new FormData(event.currentTarget).get("body") ?? "").trim();
-            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/reply", { ...path, body: { body } }));
-          }}
-        >
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold">{s.problemReply}</span>
-            <textarea name="body" required minLength={3} maxLength={2000} rows={3} className="w-full rounded-card border border-line bg-white p-3" />
-          </label>
-          <button type="submit" disabled={busy} className={submit}>{s.send}</button>
+          {foot(d.release)}
         </form>
       ) : null}
 
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={problem.retry} busy={busy} /> : null}
-    </section>
+    </Note>
   );
 }

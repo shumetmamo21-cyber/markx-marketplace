@@ -41,6 +41,10 @@ def memberships_for_user(db: Session, user_id: uuid.UUID) -> list[dict[str, Any]
             "trade_name": seller.trade_name,
             "status": seller.status,
             "review_state": seller.review_state,
+            # PROVISIONAL (P-124-8): a refused applicant reads MarkX's reason.
+            "review_note": seller.review_note
+            if seller.review_state == ReviewState.REJECTED
+            else None,
             "verification_level": seller.verification_level,
             "store_slug": slug,
         }

@@ -1,23 +1,28 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CartView } from "@/components/CartView";
 import { EmptyState } from "@/components/EmptyState";
+import { NeedsScript } from "@/components/NeedsScript";
+import { NotForStaff } from "@/components/NotForStaff";
 import { PageLink } from "@/components/PageLink";
 import { isLocale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { getMe } from "@/lib/session";
+import { titled } from "@/lib/title";
 import { BUTTON } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/cart">) => titled(params, (t) => t.cart.title);
 
 export default async function CartPage({ params }: PageProps<"/[lang]/cart">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const [t, lite, me] = await Promise.all([getMessages(lang), isLite(), getMe()]);
+  if (me?.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.cart.title}</h1>
+      <NeedsScript words={t.cart.needsScript} />
       <CartView
         lang={lang}
         t={t.cart}

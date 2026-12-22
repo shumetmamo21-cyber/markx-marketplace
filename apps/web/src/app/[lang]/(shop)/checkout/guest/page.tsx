@@ -1,18 +1,22 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { EmptyState } from "@/components/EmptyState";
 import { GuestCheckout } from "@/components/GuestCheckout";
+import { NeedsScript } from "@/components/NeedsScript";
+import { PageLink } from "@/components/PageLink";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getGuestCheckoutTerms, getMe } from "@/lib/session";
-import { zonesWithAreas } from "@/lib/zones";
 import { isLite } from "@/lib/lite-server";
+import { titled } from "@/lib/title";
+import { BUTTON, LINK } from "@/lib/ui";
+import { zonesWithAreas } from "@/lib/zones";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout/guest">) => titled(params, (t) => t.guest.title);
 
 // Ordering as a guest (C-07, D-108): for a buyer without Telegram, or anyone
 // while Telegram is blocked. A signed-in person checks out from their account.
@@ -25,29 +29,37 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
   const signIn = `/${lang}/sign-in?next=/${lang}/checkout`;
   if (!terms.enabled) {
     return (
-      <div className="mx-auto max-w-2xl space-y-5">
+      <div className="mx-auto max-w-2xl space-y-4">
         <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>
         <p role="alert" className="font-semibold">{t.guest.unavailable}</p>
-        <Link href={signIn} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-5 font-bold">{t.auth.title}</Link>
+        <PageLink href={signIn} className={BUTTON}>{t.auth.title}</PageLink>
       </div>
     );
   }
   const api = await serverApi();
-  const { data: zones } = await api.GET("/api/v1/delivery/zones", {});
+  const zones = found(await api.GET("/api/v1/delivery/zones", {}));
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>
-        <p className="text-slate">{t.guest.lead}</p>
-        <p className="text-sm text-slate">{fill(t.guest.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
-        <Link href={signIn} className="inline-flex min-h-12 items-center font-semibold underline">{t.guest.signInInstead}</Link>
-      </header>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors, digital: t.digital }}
-        zones={zonesWithAreas(zones ?? [])}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors, digital: t.digital, steps: t.steps }}
+        zones={zonesWithAreas(zones)}
         terms={terms}
         lite={lite}
+        intro={
+          <header className="space-y-2">
+            <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>
+            <p className="text-slate">{t.guest.lead}</p>
+            <p className="text-sm text-slate">{fill(t.guest.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
+            <PageLink href={signIn} className={LINK}>{t.guest.signInInstead}</PageLink>
+          </header>
+        }
+        empty={
+          <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>
+            <PageLink href={`/${lang}`} className={BUTTON}>{t.cart.browse}</PageLink>
+          </EmptyState>
+        }
         // The public Turnstile site key, read when the page is served (D-085);
         // none while the check is switched off (D-111).
         siteKey={turnstileSiteKey()}

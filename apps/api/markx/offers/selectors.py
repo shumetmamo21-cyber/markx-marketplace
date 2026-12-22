@@ -61,7 +61,7 @@ def _product_names(db: Session, product_ids: set[uuid.UUID], language: str) -> d
 
 def _seller_row(
     offer: Offer, inventory: Inventory, variant: ProductVariant, product: Product, name: str,
-    sink_before: datetime, label: str,
+    sink_before: datetime, label: str, thumb: str | None,
 ) -> dict[str, Any]:  # fmt: skip
     available = inventory.on_hand - inventory.reserved
     # Made to order (D-114) and digital (D-115): no stock count.
@@ -72,6 +72,7 @@ def _seller_row(
         "product_id": product.id,
         "product_slug": product.slug,
         "product_name": name,
+        "thumb_url": thumb,
         "variant_attributes": variant.attribute_values,
         "variant_label": label,
         "model_code": variant.model_code,
@@ -124,25 +125,34 @@ def seller_offers(
     *,
     status: str | None,
     after: uuid.UUID | None,
+    before: uuid.UUID | None = None,
+    newest_first: bool = False,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """The seller's quick-edit list, oldest first, paged by cursor.
-    Removed offers are listed only when asked for."""
-    query = _seller_query(seller_id).order_by(Offer.id).limit(limit)
+    """The seller's quick-edit list, oldest first or newest first, paged by
+    cursor. Removed offers are listed only when asked for."""
+    query = (
+        _seller_query(seller_id)
+        .order_by(Offer.id.desc() if newest_first else Offer.id)
+        .limit(limit)
+    )
     if status is not None:
         query = query.where(Offer.status == status)
     else:
         query = query.where(Offer.status != OfferStatus.REMOVED)
     if after is not None:
         query = query.where(Offer.id > after)
+    if before is not None:
+        query = query.where(Offer.id < before)
     rows = db.execute(query).all()
     names = _product_names(db, {product.id for _, _, _, product in rows}, language)
     labels = variant_labels(db, (product for *_, product in rows), language)
+    thumbs = first_thumbnails(db, sorted({product.id for *_, product in rows}))
     sink_before = _sink_before(db)
     return [
         _seller_row(
             offer, inventory, variant, product, names.get(product.id, ""), sink_before,
-            labels.get(variant.id, ""),
+            labels.get(variant.id, ""), thumbs.get(product.id),
         )
         for offer, inventory, variant, product in rows
     ]  # fmt: skip
@@ -159,6 +169,7 @@ def seller_offer_detail(
     out = _seller_row(
         offer, inventory, variant, product, names.get(product.id, ""), _sink_before(db),
         variant_labels(db, [product], language).get(variant.id, ""),
+        first_thumbnails(db, [product.id]).get(product.id),
     )  # fmt: skip
     out["price_history"] = [
         {

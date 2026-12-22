@@ -1,13 +1,18 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BillLines, BillSummary, PaymentTerms } from "@/components/BillView";
+import { Icon } from "@/components/Icon";
+import { PageLink } from "@/components/PageLink";
+import { NotAllowed } from "@/components/seller/NotAllowed";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
+import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
+import { shopTitled } from "@/lib/title";
+import { LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/bills/[billId]">) => shopTitled(params, (t) => t.seller.billsTitle);
 
 // One monthly bill, line by line (D-116): each completed sale's fee, any fee
 // taken back, any credit carried from an earlier bill, and how to pay.
@@ -16,16 +21,15 @@ export default async function SellerBillPage({ params }: PageProps<"/[lang]/sell
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/seller/{seller_id}/bills/{bill_id}", {
+  const data = allowed(await api.GET("/api/v1/seller/{seller_id}/bills/{bill_id}", {
     params: { path: { seller_id: sellerId, bill_id: billId } },
-  });
+  }));
   const s = t.seller;
-  if (response.status === 403) return <p role="alert">{t.apiErrors.permission_denied}</p>;
-  if (!data) notFound();
+  if (!data) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const bill = data.bill;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link href={`/${lang}/seller/${sellerId}/bills`} className="font-semibold underline">{s.navBills}</Link></p>
+    <div className="space-y-4">
+      <p><PageLink href={`/${lang}/seller/${sellerId}/bills`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.navBills}</PageLink></p>
       <BillSummary bill={bill} lang={lang} t={t} heading="h1" />
       <BillLines bill={bill} lang={lang} t={t} />
       {bill.status === "sent" && bill.total_santim > 0 ? <PaymentTerms terms={data} t={t} /> : null}

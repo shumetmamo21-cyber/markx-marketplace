@@ -6,6 +6,7 @@ import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { CARD, LINK } from "@/lib/ui";
 
 import { PageLink } from "./PageLink";
+import { ShopReply } from "./ShopReply";
 
 type Summary = components["schemas"]["RatingSummaryOut"];
 type PublicReview = components["schemas"]["PublicReviewOut"];
@@ -70,10 +71,7 @@ export function ReviewItem({ review, lang, t, shopName, shop, report }: { review
       </p>
       {review.body ? <p className="whitespace-pre-line break-words">{review.body}</p> : null}
       {review.seller_reply ? (
-        <div className="rounded-card border-l-4 border-highland bg-mint p-3 text-sm">
-          <p className="font-semibold">{r.reply} · {shopName}</p>
-          <p className="whitespace-pre-line break-words">{review.seller_reply}</p>
-        </div>
+        <ShopReply label={`${r.reply} · ${shopName}`} words={review.seller_reply} />
       ) : null}
       {shop === "link" || report ? (
         <div className="flex flex-wrap items-start gap-x-6 text-sm">

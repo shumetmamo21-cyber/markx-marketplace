@@ -37,9 +37,9 @@ MAX_SEGMENTS_PER_TEXT = 2
 ORDER_TEXTS: dict[str, dict[str, str]] = {
     # -- to the shop's order handlers ------------------------------------------------
     "order.placed_for_seller": {
-        "en": "MarkX: new order {code}. Accept or decline it in your shop dashboard before "
+        "en": "MarkX: new order {code}. Accept or decline it in your Seller centre before "
         "the deadline.",
-        "am": "MarkX፦ አዲስ ትዕዛዝ {code}። ጊዜው ሳያልፍ በሱቅዎ ገጽ ይቀበሉ ወይም ይመልሱ።",
+        "am": "MarkX፦ አዲስ ትዕዛዝ {code}። ጊዜው ሳያልፍ በሻጭ ማዕከልዎ ይቀበሉ ወይም ይመልሱ።",
     },
     "order.approaching_response_deadline": {
         "en": "MarkX: order {code} is still waiting for your answer and expires soon.",
@@ -55,16 +55,16 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_reported_for_seller": {
         "en": "MarkX: the buyer reported a problem with order {code}. Please answer in your "
-        "shop dashboard.",
-        "am": "MarkX፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሱቅዎ ገጽ ይመልሱ።",
+        "Seller centre.",
+        "am": "MarkX፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሻጭ ማዕከልዎ ይመልሱ።",
     },
     "order.refunded_for_seller": {
         "en": "MarkX decided the problem on order {code}: you refunded the buyer.",
         "am": "MarkX በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል።",
     },
     "dispute.decided_for_seller": {
-        "en": "MarkX decided the problem on order {code}. See your shop dashboard.",
-        "am": "MarkX በትዕዛዝ {code} ችግር ላይ ወሰነ። የሱቅዎን ገጽ ይመልከቱ።",
+        "en": "MarkX decided the problem on order {code}. See your Seller centre.",
+        "am": "MarkX በትዕዛዝ {code} ችግር ላይ ወሰነ። የሻጭ ማዕከልዎን ይመልከቱ።",
     },
     # -- to the buyer --------------------------------------------------------------------
     "order.seller_confirmed": {
@@ -110,8 +110,8 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "am": "MarkX፦ ትዕዛዝ {code} ተጠናቋል። ግዢዎን በMarkX መገምገም ይችላሉ።",
     },
     "order.cancelled_not_fulfilled": {
-        "en": "MarkX: order {code} was cancelled because the shop did not send it.",
-        "am": "MarkX፦ ሱቁ ስላልላከው ትዕዛዝ {code} ተሰርዟል።",
+        "en": "MarkX: order {code} was cancelled because it was not completed in time.",
+        "am": "MarkX፦ ትዕዛዝ {code} በጊዜው ስላልተጠናቀቀ ተሰርዟል።",
     },
     "order.problem_reported": {
         "en": "MarkX: your problem report on order {code} was received.",
@@ -150,8 +150,8 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "MarkX፦ ትዕዛዝ {code} ተጠናቋል።",
     },
     "order.cancelled_not_fulfilled_for_seller": {
-        "en": "MarkX: order {code} was cancelled because it was not sent in time.",
-        "am": "MarkX፦ ትዕዛዝ {code} በጊዜው ስላልተላከ ተሰርዟል።",
+        "en": "MarkX: order {code} was cancelled because it was not completed in time.",
+        "am": "MarkX፦ ትዕዛዝ {code} በጊዜው ስላልተጠናቀቀ ተሰርዟል።",
     },
     "order.problem_buyer_added": {
         "en": "MarkX: the buyer added to the problem report on order {code}.",

@@ -1,34 +1,60 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
+import { AmountLine, WithAmount } from "@/components/AmountLine";
 import { Countdown } from "@/components/Countdown";
+import { FoldTitle } from "@/components/Fold";
+import { Icon } from "@/components/Icon";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { SellerOrderActions } from "@/components/SellerOrderActions";
+import { ShopStatusBadge } from "@/components/StatusBadge";
+import { Steps } from "@/components/Steps";
 import { serverApi } from "@/lib/api/server";
-import { feeLine, formatRate, lastFreeDay } from "@/lib/bills";
+import { feeLine, formatRate, lastFreeDay, shopKeeps } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
-import { fill, isLocale } from "@/lib/i18n";
-import { codeLabel, statusLabel } from "@/lib/labels";
+import { type Locale, fill, isLocale } from "@/lib/i18n";
+import { BACK } from "@/lib/icons";
+import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { orderSteps } from "@/lib/order-progress";
+import { reasonText } from "@/lib/order-reason";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
+import { Note } from "@/components/Note";
+import { NotLoaded } from "@/components/NotLoaded";
+import { PageLink } from "@/components/PageLink";
+import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProductThumb } from "@/components/ProductThumb";
+import { NotAllowed } from "@/components/seller/NotAllowed";
+import { allowed } from "@/lib/api/found";
+import { isLite } from "@/lib/lite-server";
+import { shopRefuses } from "@/lib/session";
+import { shopTitled } from "@/lib/title";
 
-export const metadata: Metadata = { robots: { index: false } };
+// Read once, for the page and for its title.
+const readOrder = cache(async (lang: Locale, sellerId: string, orderId: string) =>
+  (await serverApi()).GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}", { params: { path: { seller_id: sellerId, seller_order_id: orderId }, query: { lang } } }));
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[sellerId]/orders/[orderId]">) {
+  const { sellerId, orderId } = await params;
+  return shopTitled(params, async (t, lang) => {
+    const { data } = await readOrder(lang, sellerId, orderId);
+    return data && fill(t.orders.code, { code: data.order_code });
+  });
+}
 
 export default async function SellerOrderPage({ params }: PageProps<"/[lang]/seller/[sellerId]/orders/[orderId]">) {
   const { lang, sellerId, orderId } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getMessages(lang);
-  const api = await serverApi();
-  const { data: order } = await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}", {
-    params: { path: { seller_id: sellerId, seller_order_id: orderId }, query: { lang } },
-  });
-  if (!order) notFound();
+  const [t, api, lite] = await Promise.all([getMessages(lang), serverApi(), isLite()]);
+  const order = allowed(await readOrder(lang, sellerId, orderId));
+  if (!order) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
+  const trades = (await shopRefuses(sellerId, "handle_orders", true)) !== "seller_not_active";
+  // Undefined when they could not be read: the page then says so.
   const photos = order.problem
-    ? ((await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data ?? [])
+    ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
     : [];
   // The buyer's gate photo (C-08; D-107): only when the API says this shop
   // is delivering the order to the door now; a five-minute private link.
@@ -56,14 +82,63 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           free: s.feeFree,
           foundingFree: s.feeFoundingFree,
         }[fee.kind];
-  const youReceive = order.total_santim - (fee.kind === "charged" || fee.kind === "estimate" ? fee.amount : 0);
+  const keeps = shopKeeps(order);
+
+  const steps = orderSteps(order);
+  // Two of them speak to the buyer; the shop reads them about the buyer.
+  const names = { ...t.steps, received: s.stepReceived, paid_and_yours: s.stepReleased };
+  const decision = { ...t.decision, seller_refunded: s.decisionRefunded };
+  const ended = steps ? null : reasonText({ ...t, decision }, order.closed_reason);
+  // Why it did not reach the buyer: the shop decides by it whether to send it again.
+  const failed = order.status === "delivery_failed" ? order.shipment.failure_reason : null;
+
+  // The buyer's words with the shop's answer right under them (D-124).
+  const answers = order.problem !== null && order.problem.status !== "resolved";
+  const problem = order.problem ? (
+    <Note tone="problem" as="section" className="space-y-2 text-sm">
+      <h2 className={HEADING}>{s.problemTitle}</h2>
+      <p className="font-semibold">{t.problemType[order.problem.problem_type as keyof typeof t.problemType] ?? order.problem.problem_type}</p>
+      <p className="whitespace-pre-line wrap-anywhere">{order.problem.description}</p>
+      <ul className="space-y-1">
+        {order.problem.messages.map((message, index) => (
+          <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
+        ))}
+      </ul>
+      {!photos || photos.length ? (
+        <div className="space-y-1">
+          <h3 className="font-semibold">{t.orders.problemPhotos}</h3>
+          {photos ? <ProblemPhotos photos={photos} lang={lang} t={t} /> : <NotLoaded t={t} />}
+        </div>
+      ) : null}
+      {order.problem.decision ? (
+        <p className="font-semibold">{fill(t.orders.problemDecision, { decision: decision[order.problem.decision as keyof typeof decision] ?? order.problem.decision })}</p>
+      ) : null}
+      {answers ? (
+        <div className="space-y-4 border-t border-line pt-3">
+          <ProblemMessageForm asked from={{ sellerId, sellerOrderId: order.id }} words={{ label: s.problemReply, send: s.send, sent: s.answerSent }} t={{ apiErrors: t.apiErrors }} />
+          <div className="space-y-2">
+            <p className="text-slate">{t.orders.problemPhotoHint}</p>
+            <PhotoUpload
+              path={`/api/v1/seller/${sellerId}/orders/${orderId}/problem/photos`}
+              label={t.orders.problemPhotoAdd}
+              send={t.orders.problemPhotoSend}
+              sent={t.orders.problemPhotoSent}
+              t={{ apiErrors: t.apiErrors }}
+            />
+          </div>
+        </div>
+      ) : null}
+    </Note>
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <p><Link href={`/${lang}/seller/${sellerId}/orders`} className="font-semibold underline">{s.navOrders}</Link></p>
+    <div className="space-y-4">
       <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold">{fill(t.orders.code, { code: order.order_code })}</h1>
-        <p className="font-semibold">{statusLabel(t, order.status)}</p>
+        <PageLink href={`/${lang}/seller/${sellerId}/orders`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.navOrders}</PageLink>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-extrabold">{fill(t.orders.code, { code: order.order_code })}</h1>
+          <ShopStatusBadge status={order.status} delivery={order.delivery_method} t={t} />
+        </div>
         <p className="text-sm text-slate">{fill(t.orders.placedOn, { date: formatDateTime(order.placed_at, lang) })}</p>
         {order.ready_by ? <p className="font-semibold text-pine">{fill(t.orders.readyBy, { date: formatDate(order.ready_by, lang) })}</p> : null}
         {order.status === "placed" ? (
@@ -71,49 +146,82 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             <Countdown deadline={order.response_deadline} byText={fill(s.answerBy, { time: formatDateTime(order.response_deadline, lang) })} leftText={s.answerLeft} lateText={s.answerLate} />
           </p>
         ) : null}
+        {ended ? <p className="whitespace-pre-line break-words text-sm">{ended}</p> : null}
+        {failed ? <p className="whitespace-pre-line break-words text-sm">{failed}</p> : null}
       </header>
+
+      {/* A problem that waits for an answer comes before everything else. */}
+      {answers ? problem : null}
 
       {digital && order.status === "confirmed" && !order.paid_at ? <p className="font-semibold">{t.digital.sellerWaiting}</p> : null}
       {order.status === "placed" ? (
-        <div className="space-y-1 rounded-card border border-highland bg-white p-4">
+        <Note className="space-y-1">
+          {/* What the buyer asks for decides whether the shop accepts; the items stand further down. */}
+          {order.items.map((item) => item.buyer_note ? (
+            <p key={item.id} className="whitespace-pre-line wrap-anywhere">
+              <span className="block font-semibold">{item.title}</span>
+              {fill(s.buyerNote, { note: item.buyer_note })}
+            </p>
+          ) : null)}
           <p className="font-semibold" data-testid="fee-before-accept">{feeText}</p>
-          {fee.kind === "estimate" && order.fee_cap_santim ? <p className="text-sm text-slate">{fill(s.feeCapNote, { cap: formatPrice(order.fee_cap_santim, lang) })}</p> : null}
-          {fee.kind === "estimate" || fee.kind === "founding" ? <p className="text-sm text-slate">{s.feeBilledMonthly}</p> : null}
+        </Note>
+      ) : null}
+      {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
+      <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
+      {/* The fee of this order stands above the button; what is the same for every order, below it. */}
+      {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (
+        <p className="px-4 text-sm text-slate">
+          {fee.kind === "estimate" && order.fee_cap_santim ? `${fill(s.feeCapNote, { cap: formatPrice(order.fee_cap_santim, lang) })} ` : null}
+          {s.feeBilledMonthly}
+        </p>
+      ) : null}
+      {steps ? (
+        <div className={`${CARD} p-4`}>
+          <Steps
+            of="order"
+            label={t.steps.order}
+            done={t.steps.done}
+            steps={steps.map((step) => ({ id: step.id, name: names[step.id], state: step.state, note: step.at ? formatDateTime(step.at, lang) : null }))}
+          />
         </div>
       ) : null}
-      <SellerOrderActions sellerId={sellerId} order={order} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
 
-      <section className="space-y-2 rounded-card border border-line bg-white p-4">
-        <h2 className="font-bold">{t.orders.items}</h2>
+      <section className={`${CARD} space-y-2 p-4`}>
+        <h2 className={HEADING}>{t.orders.items}</h2>
         <ul className="space-y-1 text-sm">
           {order.items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3">
-              <ProductThumb url={item.thumb_url} size={48} />
-              <span className="min-w-0 flex-1">
+            <li key={item.id} className="flex flex-wrap items-center gap-3">
+              <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+              <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
                 {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
                 <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />
                 {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
-              </span>
-              <span className="price">{formatPrice(item.line_total_santim, lang)}</span>
+              </WithAmount>
             </li>
           ))}
-          {digital ? null : <li className="flex justify-between gap-3 text-slate"><span>{t.orders.deliveryFee}</span><span className="price">{formatPrice(order.delivery_fee_santim, lang)}</span></li>}
-          <li className="flex justify-between gap-3 font-semibold"><span>{t.orders.partTotal}</span><span className="price">{formatPrice(order.total_santim, lang)}</span></li>
         </ul>
+        <div className="space-y-1 border-t border-line pt-3">
+          {digital ? null : (
+            <>
+              <AmountLine label={t.cart.itemsTotal} amount={formatPrice(order.items_total_santim, lang)} />
+              <AmountLine label={t.orders.deliveryFee} amount={formatPrice(order.delivery_fee_santim, lang)} />
+            </>
+          )}
+          <AmountLine label={t.orders.partTotal} amount={formatPrice(order.total_santim, lang)} sum="part" />
+        </div>
         <p className="text-sm">
           {fee.kind === "estimate" || fee.kind === "founding" ? fill(s.fee, { amount: formatPrice(fee.amount, lang) }) : feeText}
-          {" · "}
-          <span className="font-semibold">{fill(s.payout, { amount: formatPrice(youReceive, lang) })}</span>
+          {keeps === null ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(keeps, lang) })}</span></>}
         </p>
         <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>
         {order.paid_at && order.paid_method ? (
-          <p className="text-sm font-semibold">{fill(s.paid, { method: t.checkout[`pay_${order.paid_method}` as "pay_cash"] ?? order.paid_method })}</p>
+          <p className="text-sm font-semibold">{fill(s.paid, { method: paymentLabel(t, order.paid_method, order.delivery_method) })}</p>
         ) : null}
         {digital && order.paid_at ? <p className="text-sm font-semibold text-highland">{t.digital.sellerReleased}</p> : null}
       </section>
 
-      <section className="space-y-1 rounded-card border border-line bg-white p-4 text-sm">
-        <h2 className="font-bold">{s.buyer}</h2>
+      <section className={`${CARD} space-y-1 p-4 text-sm`}>
+        <h2 className={HEADING}>{s.buyer}</h2>
         {digital ? (
           <p>{t.digital.sellerArea}</p>
         ) : (
@@ -121,10 +229,10 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         )}
         {order.buyer ? (
           <>
-            {order.buyer.recipient_name ? <p>{fill(s.recipient, { name: order.buyer.recipient_name })}</p> : null}
-            {order.buyer.phone ? <p><a href={`tel:${order.buyer.phone}`} className="font-semibold underline">{fill(s.buyerPhone, { phone: order.buyer.phone })}</a></p> : null}
-            {order.buyer.landmark ? <p>{fill(s.landmark, { landmark: order.buyer.landmark })}</p> : null}
-            {order.buyer.driver_notes ? <p>{fill(s.notes, { notes: order.buyer.driver_notes })}</p> : null}
+            {order.buyer.recipient_name ? <p className="wrap-anywhere">{fill(s.recipient, { name: order.buyer.recipient_name })}</p> : null}
+            {order.buyer.phone ? <p><a href={`tel:${order.buyer.phone}`} className={`${LINK} underline`}>{fill(s.buyerPhone, { phone: order.buyer.phone })}</a></p> : null}
+            {order.buyer.landmark ? <p className="wrap-anywhere">{fill(s.landmark, { landmark: order.buyer.landmark })}</p> : null}
+            {order.buyer.driver_notes ? <p className="whitespace-pre-line wrap-anywhere">{fill(s.notes, { notes: order.buyer.driver_notes })}</p> : null}
           </>
         ) : null}
         {gate ? (
@@ -132,55 +240,26 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             <h3 className="font-semibold">{s.gatePhoto}</h3>
             <p className="text-slate">{s.gatePhotoLead}</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- a private five-minute link from the API (D-107) */}
-            <img src={gate.url} alt={s.gatePhotoAlt} className="max-h-72 w-auto max-w-full rounded-card border border-line object-contain" />
+            <img src={gate.url} alt={s.gatePhotoAlt} loading="lazy" className="h-72 w-full rounded-card border border-line bg-white object-contain" />
           </div>
         ) : null}
       </section>
 
-      {order.problem ? (
-        <section className="space-y-2 rounded-card border border-clay bg-white p-4 text-sm">
-          <h2 className="font-bold">{s.problemTitle}</h2>
-          <p className="font-semibold">{t.problemType[order.problem.problem_type as keyof typeof t.problemType] ?? order.problem.problem_type}</p>
-          <p>{order.problem.description}</p>
-          <ul className="space-y-1">
-            {order.problem.messages.map((message, index) => (
-              <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
-            ))}
-          </ul>
-          {photos.length ? (
-            <div className="space-y-1">
-              <h3 className="font-semibold">{t.orders.problemPhotos}</h3>
-              <ProblemPhotos photos={photos} lang={lang} t={t} />
-            </div>
-          ) : null}
-          {order.problem.decision ? (
-            <p className="font-semibold">{fill(t.orders.problemDecision, { decision: t.decision[order.problem.decision as keyof typeof t.decision] ?? order.problem.decision })}</p>
-          ) : null}
-          {order.problem.status !== "resolved" ? (
-            <div className="space-y-2 border-t border-line pt-3">
-              <p className="text-slate">{t.orders.problemPhotoHint}</p>
-              <PhotoUpload
-                path={`/api/v1/seller/${sellerId}/orders/${orderId}/problem/photos`}
-                label={t.orders.problemPhotoAdd}
-                send={t.orders.problemPhotoSend}
-                sent={t.orders.problemPhotoSent}
-                t={{ apiErrors: t.apiErrors }}
-              />
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+      {answers ? null : problem}
 
-      <details className="rounded-card border border-line bg-white p-4">
-        <summary className="cursor-pointer font-semibold">{t.orders.timeline}</summary>
-        <ol className="mt-2 space-y-1 border-l-2 border-line pl-4 text-sm">
-          {order.events.map((event, index) => (
-            <li key={index}>
-              <span className="font-semibold">{statusLabel(t, event.to_status)}</span>
-              <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}</span>
-              {event.reason ? <span className="block text-slate">{event.reason}</span> : null}
-            </li>
-          ))}
+      <details className={`${CARD} px-4 py-1`}>
+        <FoldTitle>{t.orders.timeline}</FoldTitle>
+        <ol className="mb-3 space-y-1 border-l-2 border-line pl-4 text-sm">
+          {order.events.map((event, index) => {
+            const reason = reasonText({ ...t, decision }, event.reason);
+            return (
+              <li key={index}>
+                <span className="font-semibold">{statusLabel(t, event.to_status, order.delivery_method)}</span>
+                <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}</span>
+                {reason ? <span className="block break-words text-slate">{reason}</span> : null}
+              </li>
+            );
+          })}
         </ol>
       </details>
     </div>

@@ -1,0 +1,46 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+/** What the API says when asked who is there. */
+let answer: { data?: object; response: { status: number } } = { response: { status: 401 } };
+vi.mock("./api/server", () => ({ serverApi: async () => ({ GET: async () => answer }) }));
+
+import { getMe, getSignedIn } from "./session";
+
+// D-124: only the API's own "nobody" sends someone away to sign in. While it
+// could not answer, a signed-in person was sent there too, to sign in for
+// nothing.
+
+describe("who is signed in", () => {
+  it("is nobody only where the API says so; whatever else goes wrong is a fault with its own page", async () => {
+    answer = { response: { status: 401 } };
+    expect(await getSignedIn()).toBeNull();
+    expect(await getMe()).toBeNull();
+    for (const status of [429, 500, 502, 503]) {
+      answer = { response: { status } };
+      await expect(getSignedIn(), String(status)).rejects.toThrow(`the API answered ${status}`);
+      // A page that is for everybody goes on without knowing.
+      expect(await getMe(), String(status)).toBeNull();
+    }
+    answer = { data: { id: "me" }, response: { status: 200 } };
+    expect(await getSignedIn()).toEqual({ id: "me" });
+    expect(await getMe()).toEqual({ id: "me" });
+  });
+
+  it("is asked in this way by every page and frame that sends a visitor to sign in", () => {
+    const files = (folder: URL): URL[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const at = new URL(encodeURIComponent(entry.name) + (entry.isDirectory() ? "/" : ""), folder);
+      return entry.isDirectory() ? files(at) : /^(page|layout)\.tsx$/.test(entry.name) ? [at] : [];
+    });
+    const sending = files(new URL("../app/%5Blang%5D/", import.meta.url))
+      .map((file) => [decodeURIComponent(file.pathname), readFileSync(file, "utf8")] as const)
+      .filter(([, source]) => /redirect\((`[^`]*\/sign-in|accountSignIn\()/.test(source));
+    expect(sending.length).toBeGreaterThanOrEqual(8);
+    for (const [path, source] of sending) {
+      expect(source, path).toContain("await getSignedIn()");
+      expect(source, path).not.toMatch(/\bgetMe\b/);
+    }
+  });
+});

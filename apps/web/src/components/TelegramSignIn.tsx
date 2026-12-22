@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -10,6 +9,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeNext } from "@/lib/safe-next";
 import { safeTelegramSignInLink, signInStep, type TelegramSignInState } from "@/lib/telegram-sign-in";
 
+import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
 
 // Signing in with Telegram (D-101, decision SI-1). One button opens the
@@ -29,9 +29,9 @@ import { ProblemNotice } from "./Resilience";
 type T = Pick<Messages, "auth" | "apiErrors">;
 
 const POLL_MS = 2_500;
-const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 text-lg font-bold text-white disabled:opacity-60";
+const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 py-1.5 text-lg font-bold text-white disabled:opacity-60";
 const field = "min-h-12 w-full rounded-card border border-line bg-white px-4 text-lg";
-const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-highland px-4 font-semibold disabled:opacity-60";
+const secondary = "inline-flex min-h-12 w-full items-center justify-center rounded-card border border-highland px-4 py-1.5 font-semibold disabled:opacity-60";
 
 // `label` and `quiet`: where email and password come first (D-119), the
 // button reads "Continue with Telegram" and is the second, outlined choice.
@@ -187,7 +187,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
               </label>
               <button type="submit" disabled={choosing} className={primary}>{choosing ? g.connecting : g.connect_submit}</button>
               <p>
-                <Link href={`/${lang}/forgot-password`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{g.connect_forgot}</Link>
+                <PageLink href={`/${lang}/forgot-password`} className="inline-flex min-h-12 items-center font-semibold text-pine underline">{g.connect_forgot}</PageLink>
               </p>
               <button type="button" onClick={() => setChoice("ask")} disabled={choosing} className={secondary}>{g.choose_back}</button>
             </form>

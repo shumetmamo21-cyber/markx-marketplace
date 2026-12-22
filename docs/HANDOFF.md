@@ -57,8 +57,12 @@ A.000000000000000000000000000000000000 the same day by the session that checked 
 A.0000000000000000000000000000000000000 on 21 December 2026 by the session that carried out the founder's
 four-part request of 11 December 2026, part 1 (D-121), and Part
 A.00000000000000000000000000000000000000 on 22 December 2026 by the same session, part 2, email
-before the domain exists (D-122), and Part A.000000000000000000000000000000000000000 the same day by
-the same session, part 3, the new design of the browsing pages (D-123).
+before the domain exists (D-122), Part A.000000000000000000000000000000000000000 the same day by
+the same session, part 3, the new design of the browsing pages (D-123), and Part
+A.0000000000000000000000000000000000000000 the same day by the same session, part 4, the
+account, the shop and buying in the new design (D-124), and Part
+A.00000000000000000000000000000000000000000 the same day by a second session, the API tests in
+four parts (D-125).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -125,6 +129,101 @@ the guard's full list must stay pytest's own (no `-p api_test_parts` in
 that step), or it would guard nothing; and "CI result" must name every new
 job in `needs`, in `env` and in its loop, or that job's failure passes
 unseen: `test_d125_tests_in_parts.py` checks that for the parts and the guard.
+
+# Part A.0000000000000000000000000000000000000000 — The new design, part two: the account, the shop and buying (22 December 2026, D-124)
+
+Part 4, the last, of the founder's four-part request of 11 December 2026
+(parts 1 to 3 are below). Branch `claude/dreamy-volta-uplbjm-part4`, from
+`main` at `3b15b0c`. **No migration; nothing deleted. Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-124.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/` now also holds
+   the account, the orders, the cart, checkout and the pages of the seller
+   centre, on a phone and on a computer, in English and in Amharic (DEMO data).
+2. **Your account** opens as a short menu: your name, your orders (to receive,
+   to review, all) with how many wait, then one list: addresses, sign-in and
+   security, notifications, language, the seller centre or "Become a seller",
+   help, and signing out. Each opens alone and leads back.
+3. **The seller centre** begins with what waits for the shop: new orders and
+   by when to answer, orders to prepare, this month's sales, fees and bills.
+   Then the four things a shop does most: add a listing, add an offer, orders,
+   bills. A member of the shop sees only what their role may see, and a manager
+   can leave the team themselves.
+4. **Buying** has clear steps: address, delivery, payment, review. On a phone
+   what the order comes to and the button for the next step stay at the bottom
+   of the screen, in the cart and at checkout. When a price has changed or
+   something is sold out, checkout says so at once and leads to the cart.
+5. **An order** says where it is, step by step with the times, what it came to,
+   and where it goes. When the connection drops while somebody orders, the order
+   is placed once at most; and if they changed something before they tried again,
+   MarkX says that the order went in as it was first sent.
+6. **MarkX says the truth when something cannot be read:** never "You have no
+   orders yet" only because the connection failed.
+7. **What needs you:** eight small choices I made for now (P-124-1 to P-124-8 in
+   D-124). The two that matter most: an order counts as "To receive" until the
+   buyer says the goods are right, not only until the hand-over; and "This
+   month's sales" adds up completed orders since the first of the month,
+   without delivery, as MarkX's bill does.
+8. **What did not change:** the pages of MarkX's own staff keep their
+   arrangement, in the same colours and shapes.
+9. **The time limit of GitHub's check of the API (F-39):** on `main` after part 3
+   GitHub stopped it twice because its 30 minutes were over; no test had
+   failed. You decided that every test stays and that the tests are divided
+   into parts that run at the same time. That is done (D-125, above); no limit
+   was raised.
+
+**For the next engineer:** the parts of the account are named in
+`lib/account-parts.ts`; the page's plain address shows all of them, because
+older checks press on them there. Which steps an order passes stands in
+`lib/order-progress.ts`, checkout's steps and running total in
+`lib/checkout-steps.ts`; the server's total is the one that counts. Checkout for
+a buyer and for a guest are two components (`Checkout`, `GuestCheckout`) drawn
+from one set of parts (`CheckoutParts`). A page that reads one thing goes through
+`found()` (gone only for 404 and 422, trouble otherwise) and a shop's page through
+`allowed()` (a refusal in words); a part of a page that could not be read shows
+`NotLoaded`. `account-and-seller-pages.test.ts` holds every such page to it: a new
+page belongs in its two lists. The summary's numbers come from
+`performance/service.py`, `summary`; a new number there needs its role
+(`seller_can`). A button beside others that change something goes through
+`useActing()` (`lib/acting.ts`): one action at a time, a second's pause, and the
+way back for the keyboard; D-124 section 5 names the few that guard only
+themselves. Checkout's own rules, and what happens when an answer is lost, are
+in `lib/ordering.ts`; `e2e/lost-and-changed.mjs` tries them in a browser, with
+answers that are lost, a second tab, and a shop or MarkX changing something in
+between. What its steps and those of `e2e/account-and-seller-centre.mjs` share
+is in `e2e/phone.mjs`. `global-error.tsx` is loaded with every page: keep it
+free of anything the pages do not need. Nine traps: no step of an order may be
+called "Delivered" or "Completed" as its status is, because older checks wait
+for these words to know that the order has come so far, and a step's name stands
+there before it is reached ("On the way" is both; the check that waits for it
+then needs the buyer's code, which only an order on its way has); "Grand total"
+may stand on the page once only; the bar at the bottom (`.buy-bar`) hides the
+phone's bottom bar, so a page may have one of them only; the shop's list must
+stay newest first, and no other link that names an order may stand above it with
+the words "Order MX-…", because older checks open the first such link; removing
+someone from the team must work with one tap, for the same reason; and a page
+that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
+which some fifteen older journeys measure: on an emulated phone that is always
+0. Compare with `document.documentElement.clientWidth`, as the journeys of the
+new design do. The seventh: Next.js makes the title anew each time a page is
+read again, as after every action, and for a third of a second there may be
+none; an accessibility check that looks just then fails by chance
+("document-title"). `accessible()` in `e2e/phone.mjs` waits for it. Before you
+call it chance, look whether the title is missing for good: one that is read
+from the API must go through `ifAnswered()` (`lib/title.ts`), or the page has
+none when MarkX does not answer. The eighth: a pull request's description takes
+only so many pictures, and one whose link is long (a commit's whole number in
+it) may be shown as plain text instead. That happened to 30 of the 48 pictures
+of D-123, unnoticed. Use the first twelve characters of the commit, count the
+pictures in the `body_html` that GitHub gives back, and keep the gallery pages
+in `docs/design/screenshots/` complete. The ninth: GitHub's computer has no font
+of its own choice, so the pages stand there in DejaVu Sans, whose letters are
+wider than most. A journey that measures words can pass on your computer and
+fail there. Run it once with that font: `FONTCONFIG_FILE` names a file that
+includes `/etc/fonts/fonts.conf` and rejects the fonts yours prefers
+(`<selectfont><rejectfont>`); `fc-match system-ui` then says DejaVu Sans.
 
 # Part A.000000000000000000000000000000000000000 — The new design, part one: browsing (22 December 2026, D-123)
 
@@ -2619,11 +2718,12 @@ with the outside review's fixes) as `0956778` (pull request #27); and
 F-35 (D-120) as `b7fd976` (pull request #28). Of the founder's four-part
 request of 11 December 2026, part 1 (D-121: F-36, a phone number never
 connects Telegram to an existing account) is merged as `6a8b792` (pull
-request #29) and part 2 (D-122: email before the domain exists) as
-`6df94a6` (pull request #30); part 3 (D-123: the new design of the
-browsing pages) is on branch `claude/dreamy-volta-uplbjm-part3`, and part 4
-(the account, the shop and buying in the same design) follows; their pull
-requests, checks and merges are in that session's report. The open work is
+request #29), part 2 (D-122: email before the domain exists) as
+`6df94a6` (pull request #30) and part 3 (D-123: the new design of the
+browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
+account, the shop and buying in the same design) is on branch
+`claude/dreamy-volta-uplbjm-part4`; its pull request, checks and merge are in
+that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

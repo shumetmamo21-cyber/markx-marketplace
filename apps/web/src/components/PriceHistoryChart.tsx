@@ -11,6 +11,8 @@ import { chartGeometry, CHART } from "@/lib/price-chart";
 import { COLOURS } from "@/lib/theme";
 import { CARD, HEADING } from "@/lib/ui";
 
+import { FoldTitle } from "./Fold";
+
 type Text = Pick<Messages, "product" | "condition">;
 
 function conditionLabel(t: Text, condition: string): string {
@@ -59,7 +61,7 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
                 {series.highest_santim !== series.lowest_santim ? <p aria-hidden="true" className="tabular-nums">{formatPrice(series.lowest_santim, lang)}</p> : null}
               </div>
               <details className="text-sm">
-                <summary className="min-h-12 cursor-pointer py-3 font-semibold">{p.priceHistoryTable}</summary>
+                <FoldTitle>{p.priceHistoryTable}</FoldTitle>
                 <table className="w-full text-left">
                   <thead>
                     <tr><th className="py-1 pr-3 font-semibold">{p.priceHistoryDay}</th><th className="py-1 font-semibold">{p.priceHistoryPrice}</th></tr>

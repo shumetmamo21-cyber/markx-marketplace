@@ -1,7 +1,10 @@
-import Link from "next/link";
-
+import { accountHref } from "@/lib/account-parts";
 import { formatDateTime } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { HEADING } from "@/lib/ui";
+
+import { Note } from "./Note";
+import { PageLink } from "./PageLink";
 
 type Words = Pick<Messages["account"], "recoveryWarningTitle" | "recoveryWarning" | "recoveryReview">;
 
@@ -14,13 +17,13 @@ export function RecoveryWarning({ pending, lang, t }: { pending: { usable_from: 
   if (!pending) return null;
   return (
     <section role="alert" aria-labelledby="recovery-warning" className="mx-auto max-w-6xl px-4 pt-4" data-recovery-warning="">
-      <div className="space-y-2 rounded-card border-2 border-clay bg-white p-4">
-        <h2 id="recovery-warning" className="text-lg font-bold text-clay">{t.recoveryWarningTitle}</h2>
+      <Note tone="problem" strong className="space-y-2">
+        <h2 id="recovery-warning" className={`${HEADING} text-clay`}>{t.recoveryWarningTitle}</h2>
         <p>{fill(t.recoveryWarning, { time: formatDateTime(pending.usable_from, lang) })}</p>
-        <Link href={`/${lang}/account#recovery`} prefetch={false} className="inline-flex min-h-12 items-center font-semibold underline">
+        <PageLink href={`${accountHref(lang, "security")}#recovery`} className="inline-flex min-h-12 items-center font-semibold underline">
           {t.recoveryReview}
-        </Link>
-      </div>
+        </PageLink>
+      </Note>
     </section>
   );
 }

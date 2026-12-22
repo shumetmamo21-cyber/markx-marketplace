@@ -15,7 +15,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from markx.billing import founding
@@ -36,7 +36,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
-from markx.orders.status import AWAITING_HANDOVER, contact_visible, derive_order_status
+from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive_order_status
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers.models import Seller, Store
@@ -117,6 +117,7 @@ def cart_view(
                     "product_slug": line.product.slug,
                     "product_name": names.get(line.product.id, ""),
                     "thumb_url": thumbs.get(line.product.id),
+                    "variant_id": line.variant.id,
                     "variant_attributes": line.variant.attribute_values,
                     "variant_label": labels.get(line.variant.id, ""),
                     "condition": line.offer.condition,
@@ -174,7 +175,10 @@ def cart_view(
 
 def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) -> dict[str, Any]:
     """The review step, with the notice the buyer reads before placing the
-    order (C-27, D-110): the same figures the order is placed with."""
+    order (C-27, D-110): the same goods and figures the order is placed with."""
+    products = [line.product for line in quote.lines]
+    names = _names(db, {product.id for product in products}, language)
+    labels = catalog_selectors.variant_labels(db, products, language)
     return {
         "items_total_santim": quote.items_total.amount,
         "delivery_total_santim": quote.delivery_total.amount,
@@ -194,6 +198,17 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
                 "delivery_method": group.delivery.method.value,
                 "delivery_fee_santim": group.delivery.fee.amount,
                 "promised_hours": group.delivery.promised_hours,
+                "items": [
+                    {
+                        "offer_id": line.offer.id,
+                        "product_name": names.get(line.product.id, ""),
+                        "variant_label": labels.get(line.variant.id, ""),
+                        "quantity": line.item.quantity,
+                        "made_to_order_days": line.offer.made_to_order_days,
+                        "note": line.item.note,
+                    }
+                    for line in group.lines
+                ],
                 "items_total_santim": group.items_total.amount,
                 "total_santim": group.total.amount,
             }
@@ -570,8 +585,26 @@ def buyer_alternatives(
     return service.next_best_offers(db, seller_order, order)
 
 
+def _to_receive() -> ColumnElement[bool]:
+    """An order the buyer still waits for: a part of it has not ended. A part
+    that was handed over counts until the buyer says the goods are right (or
+    the time for a problem runs out), and one with an open problem until it is
+    decided (PROVISIONAL P-124-1, D-124)."""
+    return (
+        select(SellerOrder.id)
+        .where(SellerOrder.order_id == Order.id, SellerOrder.status.in_(OPEN))
+        .exists()
+    )
+
+
 def buyer_orders(
-    db: Session, user_id: uuid.UUID, language: str, *, before: uuid.UUID | None, limit: int
+    db: Session,
+    user_id: uuid.UUID,
+    language: str,
+    *,
+    before: uuid.UUID | None,
+    limit: int,
+    to_receive: bool = False,
 ) -> list[dict[str, Any]]:
     """Newest first. Keys are time-ordered, so the last id of a page is the
     cursor for the next (blueprint F.5)."""
@@ -580,7 +613,15 @@ def buyer_orders(
     )
     if before is not None:
         query = query.where(Order.id < before)
+    if to_receive:
+        query = query.where(_to_receive())
     return [_buyer_order_out(db, order, language) for order in db.scalars(query)]
+
+
+def orders_to_receive(db: Session, user_id: uuid.UUID) -> int:
+    """How many of the buyer's orders `buyer_orders` lists as to receive."""
+    query = select(func.count()).select_from(Order)
+    return db.scalar(query.where(Order.buyer_user_id == user_id, _to_receive())) or 0
 
 
 # -- orders: the seller ----------------------------------------------------------------
@@ -775,6 +816,7 @@ def seller_customers(
         select(
             SellerOrder.id,
             SellerOrder.status,
+            Shipment.mode,
             SellerOrder.confirmed_at,
             SellerOrder.created_at,
             SellerOrder.total_santim,
@@ -782,6 +824,7 @@ def seller_customers(
             Order.address_snapshot,
         )
         .join(Order, Order.id == SellerOrder.order_id)
+        .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
         .where(SellerOrder.seller_id == seller_id, SellerOrder.confirmed_at.is_not(None))
         .order_by(SellerOrder.created_at.desc(), SellerOrder.id.desc())
     ).all()
@@ -815,7 +858,8 @@ def seller_customers(
         if len(customer["recent_orders"]) < CUSTOMER_RECENT_ORDERS:
             customer["recent_orders"].append({
                 "seller_order_id": row.id, "order_code": row.code, "status": row.status,
-                "placed_at": row.created_at, "total_santim": row.total_santim,
+                "delivery_method": row.mode, "placed_at": row.created_at,
+                "total_santim": row.total_santim,
             })  # fmt: skip
     customers = list(found.values())
     wanted = (query or "").strip().casefold()
@@ -868,6 +912,11 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     message); it is handed only to the browser that placed the order. A
     signed-in buyer's link never shows it (D-048).
 
+    Nor does a signed-in buyer's link say why a part ended, why a delivery
+    failed, or what the buyer wrote to the shop for an item (D-124): those are
+    words of the buyer and the shop to each other, and the link may be with
+    anybody. The status says what happened.
+
     One action, on a guest's order only: cancelling a shop's part before the
     shop answers (F-28, D-109; `service.cancel_by_guest` checks again). A
     signed-in buyer's link still offers none."""
@@ -878,6 +927,14 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     for seller_order in out["seller_orders"]:
         if not guest:
             seller_order["handover_code"] = None
+            seller_order["closed_reason"] = None
+            seller_order["shipment"]["failure_reason"] = None
+            for event in seller_order["events"]:
+                event["reason"] = None
+            for event in seller_order["shipment"]["events"]:
+                event["note"] = None
+            for item in seller_order["items"]:
+                item["buyer_note"] = None
         seller_order["can_cancel"] = (
             guest
             and seller_order["status"] in _GUEST_MAY_CANCEL

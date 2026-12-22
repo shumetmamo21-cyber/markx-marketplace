@@ -2698,6 +2698,11 @@
             "title": "Variant Attributes",
             "type": "object"
           },
+          "variant_id": {
+            "format": "uuid",
+            "title": "Variant Id",
+            "type": "string"
+          },
           "variant_label": {
             "title": "Variant Label",
             "type": "string"
@@ -2712,6 +2717,7 @@
           "product_slug",
           "product_name",
           "thumb_url",
+          "variant_id",
           "variant_attributes",
           "variant_label",
           "condition",
@@ -3204,6 +3210,10 @@
       "CustomerOrderOut": {
         "additionalProperties": false,
         "properties": {
+          "delivery_method": {
+            "title": "Delivery Method",
+            "type": "string"
+          },
           "order_code": {
             "title": "Order Code",
             "type": "string"
@@ -3231,6 +3241,7 @@
           "seller_order_id",
           "order_code",
           "status",
+          "delivery_method",
           "placed_at",
           "total_santim"
         ],
@@ -6347,6 +6358,21 @@
         "title": "OptionOut",
         "type": "object"
       },
+      "OrderCountOut": {
+        "additionalProperties": false,
+        "description": "The number on \"To receive\" of the account page (D-124).",
+        "properties": {
+          "to_receive": {
+            "title": "To Receive",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_receive"
+        ],
+        "title": "OrderCountOut",
+        "type": "object"
+      },
       "OrderItemOut": {
         "additionalProperties": false,
         "properties": {
@@ -8423,6 +8449,13 @@
             "title": "Delivery Method",
             "type": "string"
           },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
@@ -8472,6 +8505,7 @@
           "delivery_method",
           "delivery_fee_santim",
           "promised_hours",
+          "items",
           "items_total_santim",
           "total_santim"
         ],
@@ -8506,6 +8540,61 @@
           "deliveries"
         ],
         "title": "QuoteIn",
+        "type": "object"
+      },
+      "QuoteItemOut": {
+        "additionalProperties": false,
+        "description": "One line of the order as it was priced (D-124): the review lists these,\nso that it never names other goods than the ones its total is for.",
+        "properties": {
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "variant_label": {
+            "title": "Variant Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_id",
+          "product_name",
+          "variant_label",
+          "quantity",
+          "made_to_order_days",
+          "note"
+        ],
+        "title": "QuoteItemOut",
         "type": "object"
       },
       "QuoteOut": {
@@ -9482,6 +9571,17 @@
             "title": "Store Slug",
             "type": "string"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -9496,6 +9596,7 @@
           "order_code",
           "order_item_id",
           "product_id",
+          "thumb_url",
           "title",
           "variant_label",
           "store_slug",
@@ -10226,6 +10327,17 @@
             "title": "Capabilities",
             "type": "array"
           },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
           "review_state": {
             "title": "Review State",
             "type": "string"
@@ -10270,6 +10382,7 @@
           "trade_name",
           "status",
           "review_state",
+          "review_note",
           "verification_level",
           "store_slug"
         ],
@@ -10421,6 +10534,17 @@
             "title": "Stock Confirmed At",
             "type": "string"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -10457,6 +10581,7 @@
           "product_id",
           "product_slug",
           "product_name",
+          "thumb_url",
           "variant_attributes",
           "variant_label",
           "model_code",
@@ -10615,6 +10740,17 @@
             "title": "Stock Confirmed At",
             "type": "string"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -10651,6 +10787,7 @@
           "product_id",
           "product_slug",
           "product_name",
+          "thumb_url",
           "variant_attributes",
           "variant_label",
           "model_code",
@@ -12555,6 +12692,224 @@
           "name"
         ],
         "title": "SuggestionOut",
+        "type": "object"
+      },
+      "SummaryAnswerOut": {
+        "properties": {
+          "answer_by": {
+            "format": "date-time",
+            "title": "Answer By",
+            "type": "string"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "seller_order_id": {
+            "format": "uuid",
+            "title": "Seller Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_order_id",
+          "order_code",
+          "answer_by"
+        ],
+        "title": "SummaryAnswerOut",
+        "type": "object"
+      },
+      "SummaryFeesOut": {
+        "properties": {
+          "bills_to_pay": {
+            "title": "Bills To Pay",
+            "type": "integer"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "founding_free_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founding Free Until"
+          },
+          "month_santim": {
+            "title": "Month Santim",
+            "type": "integer"
+          },
+          "to_pay_santim": {
+            "title": "To Pay Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month_santim",
+          "bills_to_pay",
+          "to_pay_santim",
+          "due_at",
+          "founding_free_until"
+        ],
+        "title": "SummaryFeesOut",
+        "type": "object"
+      },
+      "SummaryOrdersOut": {
+        "properties": {
+          "answer_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "problem_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryProblemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "title": "Problems",
+            "type": "integer"
+          },
+          "to_prepare": {
+            "title": "To Prepare",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problems",
+          "problem_first",
+          "new",
+          "answer_first",
+          "to_prepare"
+        ],
+        "title": "SummaryOrdersOut",
+        "type": "object"
+      },
+      "SummaryOut": {
+        "description": "Null for a part this member's role may not see (C.3).",
+        "properties": {
+          "fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryFeesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "orders": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryOrdersOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orders_paused_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders Paused Since"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummarySalesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "orders_paused_since",
+          "orders",
+          "sales",
+          "fees"
+        ],
+        "title": "SummaryOut",
+        "type": "object"
+      },
+      "SummaryProblemOut": {
+        "properties": {
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "seller_order_id": {
+            "format": "uuid",
+            "title": "Seller Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_order_id",
+          "order_code"
+        ],
+        "title": "SummaryProblemOut",
+        "type": "object"
+      },
+      "SummarySalesOut": {
+        "description": "The sales completed this month: the items' value, without delivery.",
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "value_santim": {
+            "title": "Value Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completed",
+          "value_santim"
+        ],
+        "title": "SummarySalesOut",
         "type": "object"
       },
       "SynonymIn": {
@@ -20669,8 +21024,23 @@
     },
     "/api/v1/me/orders": {
       "get": {
+        "description": "Newest first; `to_receive`: only the orders with a part that has not\nended.",
         "operationId": "list_my_orders_api_v1_me_orders_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "to_receive"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "before",
@@ -20739,6 +21109,28 @@
           }
         },
         "summary": "List My Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/count": {
+      "get": {
+        "description": "How many orders the buyer still waits for.",
+        "operationId": "count_my_orders_api_v1_me_orders_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Count My Orders",
         "tags": [
           "orders"
         ]
@@ -23805,6 +24197,7 @@
     },
     "/api/v1/seller/{seller_id}/offers": {
       "get": {
+        "description": "The shop's offers: oldest first, on from the offer `after`; or with\n`newest_first` the newest first, on from the offer `before` (D-124).",
         "operationId": "list_offers_api_v1_seller__seller_id__offers_get",
         "parameters": [
           {
@@ -23854,6 +24247,33 @@
                 }
               ],
               "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "newest_first",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Newest First",
+              "type": "boolean"
             }
           },
           {
@@ -26230,6 +26650,50 @@
         "summary": "Submit Application",
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/summary": {
+      "get": {
+        "description": "The orders that wait for the shop, this month's sales, and MarkX's fees\nand bills.",
+        "operationId": "summary_api_v1_seller__seller_id__summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "seller: performance"
         ]
       }
     },

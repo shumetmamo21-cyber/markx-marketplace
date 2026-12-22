@@ -352,6 +352,30 @@ jobs:
         working-directory: apps/web
         run: node e2e/browsing.mjs "$RUNNER_TEMP/shots"
 
+      # D-124: the account, buying and the seller centre in the same design, on
+      # 360 px phones: a new account's menu and each of its places; a cart with
+      # two versions of one phone; checkout's four steps; the order counted
+      # among those to receive; the shop's owner reading the summary, answering,
+      # packing, sending and handing over, and the numbers following; the sale
+      # in the month's sales. Then the same pages without any script, at 320 px,
+      # with letters twice as large and on a wide screen; axe in English and in
+      # Amharic. The order it makes is completed.
+      - name: The account, one purchase and the seller centre
+        working-directory: apps/web
+        run: node e2e/account-and-seller-centre.mjs "$RUNNER_TEMP/shots"
+
+      # D-124: what is lost or changes on the way. A listing, a number in the
+      # cart and a guest's order whose answers never arrive; a price that is
+      # typed and not saved; words for a shop that are typed and not saved; a
+      # buyer who signs out in another tab; an area that is switched off; a
+      # shop that brings its goods again; one order open in two tabs; a buyer
+      # who leaves while an action is on its way; a manager who leaves the
+      # team. Each time the page says what is true now, and nothing is there
+      # twice. The listing it makes is ended, its orders are cancelled.
+      - name: What is lost or changes on the way
+        working-directory: apps/web
+        run: node e2e/lost-and-changed.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A

@@ -66,7 +66,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
         </label>
         {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={botReset} onToken={setBotToken} /> : null}
         {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="text-clay" /> : null}
-        <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland text-white font-bold disabled:opacity-60">
+        <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland px-5 py-1.5 text-white font-bold disabled:opacity-60">
           {busy ? t.sending : t.sendCode}
         </button>
         {dev ? <p className="text-sm text-slate">{t.devHint}</p> : null}
@@ -106,7 +106,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
         />
       </label>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="text-clay" /> : null}
-      <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland text-white font-bold disabled:opacity-60">
+      <button type="submit" disabled={busy} className="min-h-12 w-full rounded-card bg-highland px-5 py-1.5 text-white font-bold disabled:opacity-60">
         {busy ? t.verifying : t.verify}
       </button>
       <button type="button" onClick={() => setStep({ kind: "phone" })} className="min-h-12 w-full font-semibold underline">

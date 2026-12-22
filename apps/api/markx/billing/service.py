@@ -771,6 +771,42 @@ def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, An
     }
 
 
+def fees_of_month(db: Session, seller_id: uuid.UUID, month: date) -> int:
+    """MarkX's fee on the shop's sales completed in this month so far, without
+    those taken back since: what the month's bill will charge for them."""
+    start, end = month_bounds(month)
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(FeeCharge.amount_santim), 0))
+            .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
+            .where(
+                SellerOrder.seller_id == seller_id,
+                SellerOrder.status == SellerOrderStatus.COMPLETED,
+                SellerOrder.completed_at >= start,
+                SellerOrder.completed_at < end,
+                FeeCharge.reversed_at.is_(None),
+            )
+        )
+        or 0
+    )
+
+
+def to_pay(db: Session, seller_id: uuid.UUID) -> tuple[int, int, datetime | None]:
+    """The bills the shop has to pay: how many, how much together, and the
+    day the first of them is due."""
+    count, total, due_at = db.execute(
+        select(
+            func.count(), func.coalesce(func.sum(SellerBill.total_santim), 0),
+            func.min(SellerBill.due_at),
+        ).where(
+            SellerBill.seller_id == seller_id,
+            SellerBill.status == BillStatus.SENT,
+            SellerBill.total_santim > 0,
+        )
+    ).one()  # fmt: skip
+    return int(count), int(total), due_at
+
+
 def founding_free_until(db: Session, seller_id: uuid.UUID) -> datetime | None:
     """When the shop's free founding months end (or ended), if it has them."""
     rule = founding.founding_rule(db, seller_id)

@@ -6,7 +6,9 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { DOWNLOAD_LINK_MINUTES, fileSize } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
+import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
 
 type Item = components["schemas"]["OrderItemOut"];
@@ -24,12 +26,12 @@ export function DigitalItem({ orderId, item, t }: { orderId: string; item: Item;
   if (item.digital_key) {
     const key = item.digital_key;
     return (
-      <div className="space-y-2 rounded-card border-2 border-highland bg-mint p-3" data-digital-key="">
+      <Note tone="good" strong className="space-y-2" data-digital-key="">
         <p className="font-bold">{d.key}</p>
         <p className="break-all rounded-card border border-line bg-white p-2 font-mono text-lg">{key}</p>
         <button
           type="button"
-          className="min-h-12 rounded-card border border-highland bg-white px-4 font-semibold"
+          className={BUTTON_QUIET}
           onClick={() => {
             void navigator.clipboard?.writeText(key).then(() => setCopied(true), () => setCopied(false));
           }}
@@ -37,7 +39,7 @@ export function DigitalItem({ orderId, item, t }: { orderId: string; item: Item;
           {d.copy}
         </button>
         {copied ? <p role="status" className="text-sm font-semibold text-highland">{d.copied}</p> : null}
-      </div>
+      </Note>
     );
   }
 
@@ -60,18 +62,18 @@ export function DigitalItem({ orderId, item, t }: { orderId: string; item: Item;
   };
 
   return (
-    <div className="space-y-2 rounded-card border-2 border-highland bg-mint p-3">
+    <Note tone="good" strong className="space-y-2">
       {item.digital_file_name ? (
         <p className="break-words font-semibold">
           {item.digital_file_name}
           {item.digital_size_bytes ? <span className="font-normal text-slate"> · {fileSize(item.digital_size_bytes)}</span> : null}
         </p>
       ) : null}
-      <button type="button" disabled={busy} onClick={() => void open()} data-digital-download="" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void open()} data-digital-download="" className={BUTTON}>
         {busy ? d.preparing : item.digital_delivery === "link" ? d.openLink : d.download}
       </button>
       <p className="text-sm text-slate">{fill(d.linkNote, { minutes: DOWNLOAD_LINK_MINUTES })}</p>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void open()} busy={busy} /> : null}
-    </div>
+    </Note>
   );
 }

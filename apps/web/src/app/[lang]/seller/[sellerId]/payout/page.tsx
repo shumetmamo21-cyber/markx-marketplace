@@ -1,14 +1,18 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { NotAllowed } from "@/components/seller/NotAllowed";
 import { PayoutForm } from "@/components/seller/SellerForms";
+import { Mark } from "@/components/StatusBadge";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { shopTitled } from "@/lib/title";
+import { CARD } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/payout">) => shopTitled(params, (t) => t.seller.payoutTitle);
 
 // Where the shop is paid (blueprint S-13, owner only). The API keeps the
 // number encrypted and shows its last four digits; a change waits out a
@@ -18,28 +22,27 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/seller/{seller_id}/payout-accounts", { params: { path: { seller_id: sellerId } } });
-  if (response.status === 403) return <p role="alert">{t.apiErrors.permission_denied}</p>;
+  const accounts = allowed(await api.GET("/api/v1/seller/{seller_id}/payout-accounts", { params: { path: { seller_id: sellerId } } }));
+  if (!accounts) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
-  const accounts = data ?? [];
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.payoutTitle}</h1>
       <p className="text-slate">{s.payoutLead}</p>
       {accounts.length === 0 ? <p>{s.payoutNone}</p> : null}
       <ul className="space-y-2">
         {accounts.map((account) => (
-          <li key={account.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-white p-3">
-            <span>
+          <li key={account.id} className={`${CARD} flex flex-wrap items-center justify-between gap-2 p-4`}>
+            <span className="min-w-0">
               <span className="block font-semibold">{account.provider_name} · {codeLabel(t, "payoutKind", account.kind)}</span>
               <span className="block text-sm">{account.account_name} · {fill(s.payoutEnding, { last4: account.account_last4 })}</span>
               <span className="block text-sm text-slate">{fill(s.payoutFrom, { date: formatDateTime(account.effective_from, lang) })}</span>
             </span>
-            <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{codeLabel(t, "payoutStatus", account.status)}</span>
+            <Mark>{codeLabel(t, "payoutStatus", account.status)}</Mark>
           </li>
         ))}
       </ul>
-      <section className="rounded-card border border-line bg-white p-4">
+      <section className={`${CARD} p-4`}>
         <PayoutForm sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.payoutKind} />
       </section>
     </div>

@@ -1,15 +1,23 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Icon } from "@/components/Icon";
+import { Note } from "@/components/Note";
+import { PageForm } from "@/components/PageForm";
+import { PageLink } from "@/components/PageLink";
+import { NotAllowed } from "@/components/seller/NotAllowed";
 import { AddOfferForm } from "@/components/seller/SellerForms";
+import { found } from "@/lib/api/found";
 import description from "@/lib/api/openapi.json";
 import { serverApi } from "@/lib/api/server";
+import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
+import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
-import { getMe } from "@/lib/session";
+import { shopRefuses } from "@/lib/session";
+import { shopTitled } from "@/lib/title";
+import { BUTTON, BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers/new">) => shopTitled(params, (t) => t.seller.addOfferTitle);
 
 // The API's own default for the low-stock warning, from its description.
 const DEFAULT_LOW_STOCK: number | undefined = description.components.schemas.OfferIn.properties.low_stock_threshold.default;
@@ -28,60 +36,77 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
   const query = one(raw.q).slice(0, 100);
   const slug = one(raw.product);
   const t = await getMessages(lang);
+  const refused = await shopRefuses(sellerId, "manage_offers", true);
+  if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const s = t.seller;
   const api = await serverApi();
-  const me = await getMe();
-  const can = (capability: string) => me?.sellers.find((m) => m.seller_id === sellerId)?.capabilities.includes(capability) ?? false;
+  const proposes = !(await shopRefuses(sellerId, "propose_products", true));
   const base = `/${lang}/seller/${sellerId}/offers/new`;
-  const product = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
-    ? (await api.GET("/api/v1/catalog/products/{slug}", { params: { path: { slug }, query: { lang } } })).data
-    : undefined;
-  const found = !product && query ? (await api.GET("/api/v1/search", { params: { query: { q: query, lang, limit: 20 } } })).data : undefined;
+  const picked = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await api.GET("/api/v1/catalog/products/{slug}", { params: { path: { slug }, query: { lang } } }) : null;
+  // A product that is gone leads back to the search for one.
+  const product = picked && picked.response.status !== 404 ? found(picked) : null;
+  const [answer, tree] = !product && query ? await Promise.all([
+    api.GET("/api/v1/search", { params: { query: { q: query, lang, limit: 20 } } }),
+    api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
+  ]) : [null, null];
+  const matches = answer ? found(answer).results : null;
+  // A product says its category as a path of codes; people read its name.
+  const categories = flattenCategories(tree?.data ?? []);
+  const categoryName = (path: string) => categories.find((category) => category.slug === path.split("/").at(-1))?.name;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
+      <p><PageLink href={`/${lang}/seller/${sellerId}/offers`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.offersTitle}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{s.addOfferTitle}</h1>
       {product ? (
-        <section className="space-y-3 rounded-card border border-line bg-white p-4">
+        <section className={`${CARD} space-y-3 p-4`}>
           <p className="text-lg font-bold">{product.name}</p>
           <AddOfferForm
             lang={lang}
             sellerId={sellerId}
             variants={product.variants.filter((v) => v.is_active).map((v) => ({ id: v.id, label: v.label }))}
+            product={product.name}
             defaultLowStock={DEFAULT_LOW_STOCK}
             t={{ seller: t.seller, apiErrors: t.apiErrors }}
             conditions={t.condition}
           />
-          <p><Link href={base} className="inline-flex min-h-12 items-center font-semibold underline">{s.addOfferAnother}</Link></p>
+          <p><PageLink href={base} className={LINK}>{s.addOfferAnother}</PageLink></p>
         </section>
       ) : (
         <>
           <p className="text-slate">{s.addOfferLead}</p>
-          <form method="get" className="flex items-end gap-2">
-            <label className="min-w-0 flex-1 space-y-1">
+          <PageForm action={base} className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 basis-40 space-y-1">
               <span className="block text-sm font-semibold">{s.addOfferFind}</span>
-              <input name="q" defaultValue={query} required maxLength={100} className="min-h-12 w-full rounded-card border border-line bg-white px-3" />
+              <input name="q" defaultValue={query} required maxLength={100} className={FIELD} />
             </label>
-            <button type="submit" className="min-h-12 shrink-0 rounded-card bg-highland text-white px-5 font-bold">{s.addOfferSearch}</button>
-          </form>
-          {can("propose_products") ? (
-            <p><Link href={`/${lang}/seller/${sellerId}/offers/propose`} className="inline-flex min-h-12 items-center font-semibold underline">{s.proposeLink}</Link></p>
+            <button type="submit" className={`${BUTTON} shrink-0`}>{s.addOfferSearch}</button>
+          </PageForm>
+          {proposes && matches?.length !== 0 ? (
+            <p><PageLink href={`/${lang}/seller/${sellerId}/offers/propose`} className={LINK}>{s.proposeLink}</PageLink></p>
           ) : null}
-          {found ? (
-            found.results.length ? (
+          {matches ? (
+            matches.length ? (
               <ul className="space-y-2">
-                {found.results.map((card) => (
-                  <li key={card.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-white p-3">
-                    <span>
+                {matches.map((card) => (
+                  <li key={card.product_id} className={`${CARD} flex flex-wrap items-center justify-between gap-2 p-4`}>
+                    <span className="min-w-0">
                       <span className="block font-semibold">{card.name}</span>
-                      <span className="block text-sm text-slate">{[card.brand, card.category_path].filter(Boolean).join(" · ")}</span>
+                      <span className="block text-sm text-slate">{[card.brand, categoryName(card.category_path)].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <Link href={`${base}?product=${card.slug}`} className="inline-flex min-h-12 items-center rounded-card border border-highland px-4 font-semibold">{s.addOfferPick}</Link>
+                    <PageLink href={`${base}?product=${card.slug}`} className={BUTTON_QUIET}>{s.addOfferPick}</PageLink>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>{s.addOfferNone}</p>
+              // Never a dead end: what the catalogue does not have is suggested, or listed as the shop's own.
+              <Note className="space-y-3">
+                <p className="font-semibold">{s.addOfferNone}</p>
+                <div className="flex flex-wrap gap-2">
+                  {proposes ? <PageLink href={`/${lang}/seller/${sellerId}/offers/propose`} className={BUTTON_QUIET}>{s.suggestProduct}</PageLink> : null}
+                  <PageLink href={`/${lang}/seller/${sellerId}/listings/new`} className={BUTTON_QUIET}>{t.listings.new}</PageLink>
+                </div>
+              </Note>
             )
           ) : null}
         </>

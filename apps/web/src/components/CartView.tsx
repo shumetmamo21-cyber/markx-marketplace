@@ -1,40 +1,51 @@
 "use client";
 
-import Link from "next/link";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { productAddress } from "@/lib/browse";
 import { itemsIn, tellCartCount } from "@/lib/cart-count";
+import { itemNeeds } from "@/lib/cart-words";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { SHOP } from "@/lib/icons";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
+import { AREA, BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
 
 import { DigitalBuyerSteps } from "./DigitalSteps";
-import { ProblemNotice } from "./Resilience";
+import { DoneLine } from "./DoneLine";
+import { Icon } from "./Icon";
+import { Note } from "./Note";
+import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
+import { ProblemNotice } from "./Resilience";
 
 type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
+type Answer = Promise<{ data?: Cart; error?: unknown }>;
 
-function problemText(t: Messages["cart"], digital: Messages["digital"], problem: string): string {
-  if (problem === "buyer_note_required") return t.problem_note;
-  if (problem === "cart_mixes_digital") return digital.cartMixed;
-  if (problem === "out_of_stock" || problem === "not_enough_stock") return t.problem_out_of_stock;
-  if (problem.endsWith("_not_available")) return t.problem_unavailable;
-  return t.problemGeneric;
-}
+/** What is typed for a shop that makes the item, as it is saved (D-114). */
+const noteIn = (form: HTMLFormElement) => cleanNote(String(new FormData(form).get("note") ?? ""));
 
 // The cart is read and changed in the browser, because the API keeps a
-// visitor's cart by a cookie it sets on these very responses (D-036).
-// `empty`: what the page says while nothing is in it, drawn by the server.
+// visitor's cart by a cookie it sets on these very responses (D-036). Each
+// shop's items stand on a card of their own; what they come to and the way on
+// stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
+// a wide one (D-124). `empty`: what the page says while nothing is in it.
 export function CartView({ lang, t, conditions, digital, empty, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; empty: ReactNode; lite?: boolean }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  // After "Remove" the next item stands where the finger is.
+  const { busy, act } = useActing({ reads: false });
   // A change that did not reach the server: the cart stays as it was shown.
   const [problem, setProblem] = useState<{ code: string; retry: () => void } | null>(null);
+  // The new prices were accepted: said in their place, until the next change.
+  const [accepted, setAccepted] = useState(false);
 
   const load = useCallback(async () => {
     const { data, error } = await browserApi.GET("/api/v1/cart", { params: { query: { lang } } });
@@ -62,113 +73,162 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
     };
   }, [lang]);
 
-  const change = async (run: () => Promise<{ data?: Cart; error?: unknown }>) => {
-    setBusy(true);
+  const change = (run: () => Answer, { accepts = false, then }: { accepts?: boolean; then?: (cart: Cart) => void } = {}) => act(async () => {
     setProblem(null);
+    setAccepted(false);
     const { data, error } = await run();
     const code = errorCode(error);
-    if (data) setCart(data);
-    else if (isConnectionProblem(code)) setProblem({ code, retry: () => void change(run) });
+    if (data) {
+      setCart(data);
+      setAccepted(accepts);
+      then?.(data);
+    } else if (isConnectionProblem(code)) setProblem({ code, retry: () => void change(run, { accepts, then }) });
     else await load();
-    setBusy(false);
+    return Boolean(data);
+  });
+  const put = (item: Item, body: { quantity: number; note?: string | null }): Answer =>
+    browserApi.PUT("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } }, body });
+
+  // Words typed for a shop and not saved are never passed over on the way to
+  // checkout: they are saved first, or the browser says what is missing.
+  const checkOut = (event: MouseEvent) => {
+    const items = new Map(cart?.groups.flatMap((group) => group.items).map((item) => [item.offer_id, item]));
+    const typed = [...document.querySelectorAll<HTMLFormElement>("form[data-note]")].flatMap((form) => {
+      const item = items.get(form.dataset.note ?? "");
+      return item && noteIn(form) !== cleanNote(item.note ?? "") ? [{ form, item }] : [];
+    });
+    if (!typed.length) return;
+    event.preventDefault();
+    if (!typed.every(({ form }) => form.reportValidity())) return;
+    const notes = typed.map(({ form, item }) => ({ item, note: noteIn(form) }));
+    const save = async () => {
+      let answer: Awaited<Answer> = {};
+      for (const { item, note } of notes) {
+        answer = await put(item, { quantity: item.quantity, note });
+        if (!answer.data) break;
+      }
+      return answer;
+    };
+    void change(save, { then: (saved) => saved.can_check_out && router.push(`/${lang}/checkout`) });
   };
 
   if (failed) {
     return (
       <div className="space-y-3">
-        <ProblemNotice code={failed} text={t.failed} retry={() => void load()} className="text-clay" />
+        <ProblemNotice code={failed} text={t.failed} retry={() => void load()} always className="text-clay" />
       </div>
     );
   }
-  if (!cart) return <p role="status" className="text-slate">{t.loading}</p>;
+  if (!cart) {
+    return (
+      <div className="space-y-4">
+        <p role="status" className="sr-only">{t.loading}</p>
+        {[0, 1].map((card) => (
+          <div key={card} aria-hidden="true" className={`${CARD} space-y-4 p-4`}>
+            <div className="skeleton h-5 w-1/2" />
+            <div className="flex gap-3">
+              <div className="skeleton h-20 w-20 shrink-0" />
+              <div className="flex-1 space-y-3">
+                <div className="skeleton h-5" />
+                <div className="skeleton h-5 w-2/3" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (cart.line_count === 0) return empty;
 
   const row = (item: Item) => (
-    <li key={item.offer_id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-4 first:border-t-0">
-      <ProductThumb url={item.thumb_url} lite={lite} />
-      <div className="min-w-0 flex-1 space-y-1">
-        <Link href={`/${lang}/p/${item.product_slug}`} className="font-semibold hover:underline">{item.product_name}</Link>
+    <li key={item.offer_id} className="flex flex-wrap gap-3 border-t border-line py-4 first:border-t-0">
+      <ProductThumb url={item.thumb_url} lite={lite} size={80} />
+      <div className="min-w-0 flex-1 basis-36 space-y-1">
+        <PageLink id={`item-${item.offer_id}`} href={productAddress(lang, item.product_slug, item.variant_id)} className="inline-flex min-h-12 items-center font-semibold wrap-anywhere hover:underline">{item.product_name}</PageLink>
         <p className="text-sm text-slate">
           {[item.variant_label, item.condition in conditions ? conditions[item.condition as keyof typeof conditions] : item.condition].filter(Boolean).join(" · ")}
         </p>
-        {item.price_changed ? (
-          <p className="text-sm font-semibold text-clay">{fill(t.priceChanged, { before: formatPrice(item.price_seen_santim, lang), after: formatPrice(item.price_santim, lang) })}</p>
-        ) : null}
+        {itemNeeds({ cart: t, digital }, item, lang).map((words) => <p key={words} className="text-sm font-semibold text-clay">{words}</p>)}
         {item.digital_delivery ? <p className="text-sm font-semibold text-pine">{digital[`badge_${item.digital_delivery}`]}</p> : null}
-        {item.problem ? <p className="text-sm font-semibold text-clay">{problemText(t, digital, item.problem)}</p> : null}
         {item.made_to_order_days != null ? (
           // Made to order (D-114): the buyer's words for the shop, changed here too.
           <form
             className="space-y-2 pt-1"
+            data-note={item.offer_id}
             onSubmit={(event) => {
               event.preventDefault();
-              const words = String(new FormData(event.currentTarget).get("note") ?? "");
-              void change(() => browserApi.PUT("/api/v1/cart/items/{offer_id}", {
-                params: { path: { offer_id: item.offer_id }, query: { lang } },
-                body: { quantity: item.quantity, note: cleanNote(words) },
-              }));
+              const note = noteIn(event.currentTarget);
+              void change(() => put(item, { quantity: item.quantity, note }));
             }}
           >
             <p className="text-sm font-semibold text-pine">{fill(t.madeToOrder, { days: item.made_to_order_days })}</p>
             <label className="block space-y-1">
               <span className="block text-sm font-semibold">{t.note}</span>
-              <textarea name="note" defaultValue={item.note ?? ""} required maxLength={NOTE_MAX_CHARS} rows={2} className="w-full rounded-card border border-line bg-white p-2" />
+              <textarea name="note" aria-describedby={`item-${item.offer_id}`} defaultValue={item.note ?? ""} required maxLength={NOTE_MAX_CHARS} rows={2} className={AREA} />
             </label>
-            <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-highland px-4 text-sm font-semibold">{t.saveNote}</button>
+            <button type="submit" disabled={busy} className={BUTTON_QUIET}>{t.saveNote}</button>
           </form>
         ) : null}
-      </div>
-      <div className="flex items-center gap-3">
-        {item.digital_delivery ? (
-          // A digital item is bought one copy at a time (D-115).
-          <span className="text-sm">{digital.oneCopy}</span>
-        ) : (
-        <label className="flex items-center gap-2 text-sm">
-          <span className="sr-only">{t.quantity}</span>
-          <select
-            value={item.quantity}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+          {item.digital_delivery ? (
+            // A digital item is bought one copy at a time (D-115).
+            <span className="text-sm">{digital.oneCopy}</span>
+          ) : (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="sr-only">{t.quantity}</span>
+              <select
+                aria-describedby={`item-${item.offer_id}`}
+                value={item.quantity}
+                disabled={busy}
+                onChange={(event) => {
+                  // Read now: by the time of a "try again" it shows the old one.
+                  const quantity = Number(event.target.value);
+                  void change(() => put(item, { quantity }));
+                }}
+                className="min-h-12 rounded-card border border-line bg-white px-3"
+              >
+                {Array.from({ length: Math.max(item.quantity, Math.min(item.available, 20)) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            aria-describedby={`item-${item.offer_id}`}
             disabled={busy}
-            onChange={(event) =>
-              change(() => browserApi.PUT("/api/v1/cart/items/{offer_id}", {
-                params: { path: { offer_id: item.offer_id }, query: { lang } },
-                body: { quantity: Number(event.target.value) },
-              }))
-            }
-            className="min-h-12 rounded-card border border-line bg-white px-3"
+            onClick={() => change(() => browserApi.DELETE("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } } }))}
+            className="min-h-12 px-2 text-sm font-semibold underline"
           >
-            {Array.from({ length: Math.max(item.quantity, Math.min(item.available, 20)) }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        )}
-        <span className="price w-28 text-right">{formatPrice(item.line_total_santim, lang)}</span>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => change(() => browserApi.DELETE("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } } }))}
-          className="min-h-12 px-2 text-sm font-semibold underline"
-        >
-          {t.remove}
-        </button>
+            {t.remove}
+          </button>
+          <p className="ml-auto text-right">
+            <span className="price block text-lg">{formatPrice(item.line_total_santim, lang)}</span>
+            {item.quantity > 1 ? <span className="price block text-sm text-slate">{fill(t.each, { price: formatPrice(item.price_santim, lang) })}</span> : null}
+          </p>
+        </div>
       </div>
     </li>
   );
 
   return (
-    <div className="space-y-5">
-      {cart.has_price_changes ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-clay bg-white p-4">
-          <p className="font-semibold">{t.changesNotice}</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }))}
-            className="min-h-12 rounded-card bg-highland px-4 font-bold text-white"
-          >
-            {t.acceptChanges}
-          </button>
-        </div>
+    <div className="space-y-4">
+      {cart.has_price_changes || accepted ? (
+        <Note tone={accepted ? "good" : "problem"} role={accepted ? undefined : "alert"} className="flex flex-wrap items-center justify-between gap-3">
+          {accepted ? <DoneLine words={t.accepted} /> : <p className="font-semibold">{t.changesNotice}</p>}
+          {/* Accepted, it stays a moment: a second tap must not land on what
+              would come up in its place. */}
+          {accepted && !busy ? null : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }), { accepts: true })}
+              className={BUTTON}
+            >
+              {t.acceptChanges}
+            </button>
+          )}
+        </Note>
       ) : null}
       {problem ? (
         <div className="space-y-2">
@@ -176,22 +236,34 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
         </div>
       ) : null}
       <p className="text-sm text-slate">{cart.is_digital ? digital.cartNote : t.perSeller}</p>
-      {cart.groups.map((group) => (
-        <section key={group.store_slug} className="rounded-card border border-line bg-white px-4" aria-label={group.store_name}>
-          <h2 className="border-b border-line py-3 font-bold">
-            <Link href={`/${lang}/s/${group.store_slug}`} className="hover:underline">{fill(t.from, { store: group.store_name })}</Link>
-          </h2>
-          <ul>{group.items.map(row)}</ul>
-        </section>
-      ))}
-      {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-highland bg-white p-4">
-        <p className="text-lg">
-          {t.itemsTotal}: <span className="price">{formatPrice(cart.items_total_santim, lang)}</span>
-        </p>
-        {cart.can_check_out ? (
-          <Link href={`/${lang}/checkout`} className="inline-flex min-h-12 items-center rounded-card bg-highland text-white px-6 font-bold">{t.checkout}</Link>
-        ) : null}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start lg:gap-4 lg:space-y-0">
+        <div className="space-y-4">
+          {cart.groups.map((group) => (
+            <section key={group.store_slug} className={`${CARD} px-4`} aria-label={group.store_name}>
+              <h2 className={`${HEADING} border-b border-line`}>
+                <PageLink href={`/${lang}/s/${group.store_slug}`} className="flex min-h-12 items-center gap-2 wrap-anywhere hover:underline">
+                  <Icon d={SHOP} className="h-5 w-5 text-highland" />
+                  {fill(t.from, { store: group.store_name })}
+                </PageLink>
+              </h2>
+              <ul>{group.items.map(row)}</ul>
+            </section>
+          ))}
+          {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : <p className="text-sm text-slate lg:hidden">{t.deliveryLater}</p>}
+        </div>
+        <div className="buy-bar flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:sticky lg:top-24 lg:block lg:space-y-3 lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-card">
+          <h2 className={`${HEADING} max-lg:sr-only`}>{t.summary}</h2>
+          <p className="lg:flex lg:items-baseline lg:justify-between lg:gap-3">
+            <span className="block text-sm">{t.itemsTotal} ({itemsIn(cart)})</span>
+            <span className="price block whitespace-nowrap text-lg">{formatPrice(cart.items_total_santim, lang)}</span>
+          </p>
+          {cart.is_digital ? null : <p className="text-sm text-slate max-lg:hidden">{t.deliveryLater}</p>}
+          {cart.can_check_out ? (
+            <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
+          ) : (
+            <p className="text-sm font-semibold text-clay">{t.answerFirst}</p>
+          )}
+        </div>
       </div>
     </div>
   );

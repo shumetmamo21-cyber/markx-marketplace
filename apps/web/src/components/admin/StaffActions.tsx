@@ -203,7 +203,8 @@ export function SellerDecision({ sellerId, t }: { sellerId: string; t: T }) {
       <section className="space-y-2">
         <h3 className="font-bold">{a.rejectApplication}</h3>
         <StaffForm t={t} danger label={a.rejectApplication} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/reject", { ...path, body: { reason: text(form, "reason") } })}>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{a.rejectReason}</span><input name="reason" required minLength={3} className={field} /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{a.rejectReason}</span><input name="reason" required minLength={3} aria-describedby="reject-reason-hint" className={field} /></label>
+          <p id="reject-reason-hint" className="text-sm text-slate">{a.rejectReasonHint}</p>
         </StaffForm>
       </section>
     </div>

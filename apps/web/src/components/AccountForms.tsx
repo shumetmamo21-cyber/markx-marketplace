@@ -3,110 +3,138 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
-import { NewAddress } from "@/components/Checkout";
+import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
+import { tellNextPage } from "@/lib/next-page";
+import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CHOICE, FIELD } from "@/lib/ui";
 
+import { DoneLine } from "./DoneLine";
+import { FoldTitle } from "./Fold";
+import { useSay } from "./Notices";
 import { PhotoUpload } from "./PhotoUpload";
 import { ProblemNotice } from "./Resilience";
 
 // The buyer's account (blueprint I.5, C-08, H.5): each form sends the
 // person's choice and shows the API's answer in words.
 
-type T = Pick<Messages, "account" | "apiErrors">;
-type Zone = components["schemas"]["ZoneOut"];
+type T = Pick<Messages, "account"> & ErrorTexts;
 
-const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-
-function AccountForm({ t, onSubmit, children, label, done, quiet = false }: { t: T; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; label: string; done?: string; quiet?: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+/** `leaves`: what it does takes the form off the page, so the words stand above
+ * the list it is in (`Notices`). */
+function AccountForm({ t, onSubmit, children, label, done, button = BUTTON, leaves = false }: { t: T; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; label: string; done?: string; button?: string; leaves?: boolean }) {
+  const { busy, act } = useActing();
+  const say = useSay();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
       className="space-y-3"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         const element = event.currentTarget;
-        setBusy(true);
-        setMessage(null);
-        const { error } = await onSubmit(new FormData(element));
-        setBusy(false);
-        if (error) return setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
-        element.reset();
-        setMessage({ ok: true, text: done ?? t.account.saved, code: "" });
-        router.refresh();
+        void act(async () => {
+          setMessage(null);
+          say?.("");
+          const { error } = await onSubmit(new FormData(element));
+          if (error) {
+            setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
+            return false;
+          }
+          const words = done ?? t.account.saved;
+          if (leaves && say) say(words);
+          else setMessage({ ok: true, text: words, code: "" });
+          element.reset();
+          return true;
+        });
       }}
     >
       {children}
-      <button type="submit" disabled={busy} className={quiet ? "min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60" : button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
+      <button type="submit" disabled={busy} className={button}>{label}</button>
+      {message?.ok ? <DoneLine words={message.text} /> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
   );
 }
 
-export function ProfileForm({ name, language, t }: { name: string | null; language: string; t: T }) {
+/** The person's name, which shops see on their orders. */
+export function NameForm({ name, t }: { name: string | null; t: T }) {
+  return (
+    <AccountForm t={t} label={t.account.save} onSubmit={(form) => browserApi.PATCH("/api/v1/me", { body: { name: String(form.get("name") ?? "").trim() } })}>
+      <label className="block space-y-1">
+        <span className="block text-sm font-semibold">{t.account.name}</span>
+        <input name="name" maxLength={80} autoComplete="name" defaultValue={name ?? ""} className={FIELD} />
+      </label>
+    </AccountForm>
+  );
+}
+
+/** The language MarkX writes to the person in: its notifications, and its
+ * messages by Telegram, SMS and email. The pages have their own choice. */
+export function MessageLanguageForm({ language, t }: { language: string; t: T }) {
   const a = t.account;
   return (
-    <AccountForm
-      t={t}
-      label={a.save}
-      onSubmit={(form) => browserApi.PATCH("/api/v1/me", { body: { name: String(form.get("name") ?? "").trim(), language: String(form.get("language")) } })}
-    >
-      <label className="block space-y-1">
-        <span className="block text-sm font-semibold">{a.name}</span>
-        <input name="name" maxLength={80} autoComplete="name" defaultValue={name ?? ""} className={field} />
-      </label>
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-semibold">{a.language}</legend>
-        {(["am", "en"] as const).map((code) => (
-          <label key={code} className="flex min-h-12 items-center gap-3">
-            <input type="radio" name="language" value={code} defaultChecked={language === code} className="h-5 w-5" />
-            {code === "am" ? a.languageAm : a.languageEn}
-          </label>
-        ))}
+    <AccountForm t={t} label={a.save} onSubmit={(form) => browserApi.PATCH("/api/v1/me", { body: { language: String(form.get("language")) } })}>
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold">{a.language}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(["am", "en"] as const).map((code) => (
+            <label key={code} className={CHOICE}>
+              <input type="radio" name="language" value={code} defaultChecked={language === code} className="h-5 w-5" />
+              {code === "am" ? a.languageAm : a.languageEn}
+            </label>
+          ))}
+        </div>
       </fieldset>
     </AccountForm>
   );
 }
 
-export function AddAddress({ lang, zones, t }: { lang: Locale; zones: Zone[]; t: Pick<Messages, "checkout" | "apiErrors"> }) {
-  const router = useRouter();
-  return <NewAddress lang={lang} t={t} zones={zones} onSaved={() => router.refresh()} />;
-}
-
 export function RemoveAddress({ addressId, t }: { addressId: string; t: T }) {
   return (
-    <AccountForm t={t} quiet label={t.account.addressRemove} onSubmit={() => browserApi.DELETE("/api/v1/me/addresses/{address_id}", { params: { path: { address_id: addressId } } })} />
+    <AccountForm t={t} leaves button={BUTTON_DANGER} label={t.account.addressRemove} done={t.account.addressRemoved} onSubmit={() => browserApi.DELETE("/api/v1/me/addresses/{address_id}", { params: { path: { address_id: addressId } } })} />
   );
 }
 
-// The gate photo on one saved address (C-08; D-107). The API keeps it
-// privately without its location data; only the buyer and the shop
-// delivering an order there see it. The photo is made smaller first (S-06).
-export function GatePhoto({ addressId, url, landmark, t }: { addressId: string; url: string | null; landmark: string; t: T }) {
+// The gate photo on one saved address (C-08; D-107), folded away unless `open`
+// says otherwise: its title says that there is one, and it is fetched when it
+// is looked at. The API keeps it privately without its location data; only the
+// buyer and the shop delivering an order there see it. The photo is made
+// smaller first (S-06).
+export function GatePhoto({ addressId, url, landmark, open, t }: { addressId: string; url: string | null; landmark: string; open: boolean; t: T }) {
   const a = t.account;
+  // From then on the reader folds it.
+  const [first] = useState(open);
+  // Each photo taken away: "saved" is not said of it any more.
+  const [removed, setRemoved] = useState(0);
   return (
-    <div className="space-y-2 border-t border-line pt-2">
-      <p className="text-sm font-semibold">{a.gateTitle}</p>
+    <details open={first} className="space-y-2 border-t border-line">
+      <FoldTitle className="text-sm">{url ? a.gateThere : a.gateTitle}</FoldTitle>
       <p className="text-sm text-slate">{a.gateLead}</p>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element -- a private five-minute link from the API (D-107)
-        <img src={url} alt={fill(a.gateAlt, { landmark })} className="max-h-48 w-auto max-w-full rounded-card border border-line object-contain" />
+        <img src={url} alt={fill(a.gateAlt, { landmark })} loading="lazy" className="h-48 w-full rounded-card border border-line bg-white object-contain" />
       ) : null}
-      <PhotoUpload path={`/api/v1/me/addresses/${encodeURIComponent(addressId)}/gate-photo`} label={a.gateChoose} send={a.gateUpload} sent={a.gateSaved} t={t} />
+      <PhotoUpload key={removed} path={`/api/v1/me/addresses/${encodeURIComponent(addressId)}/gate-photo`} label={a.gateChoose} send={a.gateUpload} sent={a.gateSaved} t={t} />
       {url ? (
-        <AccountForm t={t} quiet label={a.gateRemove} done={a.gateRemoved} onSubmit={() => browserApi.DELETE("/api/v1/me/addresses/{address_id}/gate-photo", { params: { path: { address_id: addressId } } })} />
-      ) : null}
-    </div>
+        <AccountForm
+          t={t}
+          button={BUTTON_DANGER}
+          label={a.gateRemove}
+          done={a.gateRemoved}
+          onSubmit={async () => {
+            const answer = await browserApi.DELETE("/api/v1/me/addresses/{address_id}/gate-photo", { params: { path: { address_id: addressId } } });
+            if (!answer.error) setRemoved((count) => count + 1);
+            return answer;
+          }}
+        />
+      ) : removed ? <DoneLine words={a.gateRemoved} /> : null}
+    </details>
   );
 }
 
 export function MarkNotificationsRead({ t }: { t: T }) {
-  return <AccountForm t={t} quiet label={t.account.markRead} onSubmit={() => browserApi.POST("/api/v1/me/notifications/read", {})} />;
+  return <AccountForm t={t} leaves button={BUTTON_QUIET} label={t.account.markRead} done={t.account.allRead} onSubmit={() => browserApi.POST("/api/v1/me/notifications/read", {})} />;
 }
 
 export function DataRequestForm({ t, kinds }: { t: T; kinds: Messages["labels"]["dataRequestKind"] }) {
@@ -123,10 +151,10 @@ export function DataRequestForm({ t, kinds }: { t: T; kinds: Messages["labels"][
         });
       }}
     >
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-semibold">{a.requestKind}</legend>
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold">{a.requestKind}</legend>
         {(["export", "correct", "delete"] as const).map((kind) => (
-          <label key={kind} className="flex min-h-12 items-center gap-3">
+          <label key={kind} className={CHOICE}>
             <input type="radio" name="kind" value={kind} defaultChecked={kind === "export"} className="h-5 w-5" />
             {kinds[kind]}
           </label>
@@ -134,32 +162,35 @@ export function DataRequestForm({ t, kinds }: { t: T; kinds: Messages["labels"][
       </fieldset>
       <label className="block space-y-1">
         <span className="block text-sm font-semibold">{a.requestNote}</span>
-        <textarea name="note" maxLength={5000} rows={2} className="w-full rounded-card border border-line bg-white p-3" />
+        <textarea name="note" maxLength={5000} rows={2} className={AREA} />
       </label>
     </AccountForm>
   );
 }
 
+/** `home`: where it leads, which says that it is done (`JustDone`). */
 export function SignOutEverywhere({ home, t }: { home: string; t: T }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useActing();
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const signOut = async () => {
-    setBusy(true);
+  const signOut = () => act(async () => {
     setProblem(null);
     const { error } = await browserApi.POST("/api/v1/auth/sign-out-everywhere", {});
-    setBusy(false);
-    if (error) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    if (error) {
+      setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+      return false;
+    }
+    tellNextPage("signed-out-everywhere");
     router.push(home);
-    router.refresh();
-  };
+    return true;
+  });
   return (
     <div className="space-y-1">
       <button
         type="button"
         disabled={busy}
-        onClick={signOut}
-        className="min-h-12 rounded-card border border-clay px-4 font-semibold text-clay disabled:opacity-60"
+        onClick={() => void signOut()}
+        className={BUTTON_DANGER}
       >
         {t.account.signOutEverywhere}
       </button>
@@ -171,23 +202,19 @@ export function SignOutEverywhere({ home, t }: { home: string; t: T }) {
 /** "Cancel this code": the owner stops a recovery code MarkX staff made for
  * their account, during its waiting period (D-119, review D2). */
 export function CancelRecovery({ t }: { t: T }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const { busy, act } = useActing();
+  const say = useSay();
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const cancel = async () => {
-    setBusy(true);
+  const cancel = () => act(async () => {
     setProblem(null);
     const { error } = await browserApi.POST("/api/v1/me/recovery/cancel", {});
-    setBusy(false);
-    if (error) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-    setDone(true);
-    router.refresh();
-  };
-  if (done) return <p role="status" className="font-semibold">{t.account.recoveryCancelled}</p>;
+    if (error) setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    else say?.(t.account.recoveryCancelled);
+    return !error;
+  });
   return (
     <div className="space-y-1">
-      <button type="button" disabled={busy} onClick={cancel} className="min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void cancel()} className={BUTTON_FINAL}>
         {t.account.recoveryCancel}
       </button>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void cancel()} busy={busy} /> : null}

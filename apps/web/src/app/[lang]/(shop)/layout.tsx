@@ -9,6 +9,7 @@ import { isLocale, type Locale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { getCartCount, getMe } from "@/lib/session";
+import { openShop } from "@/lib/shops";
 import { menuCategories } from "@/lib/side-menu";
 import { notFound } from "next/navigation";
 
@@ -28,7 +29,7 @@ export default async function ShopLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [t, me, lite, categories, cartItems] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang), getCartCount()]);
-  const person = me ? { who: shownAs(me), hasShop: me.sellers.length > 0 } : null;
+  const person = me ? { who: shownAs(me), shopId: openShop(me.sellers)?.seller_id ?? null } : null;
   return (
     // The footer stands at the bottom of the screen when a page is short.
     <div className="flex min-h-dvh flex-col">

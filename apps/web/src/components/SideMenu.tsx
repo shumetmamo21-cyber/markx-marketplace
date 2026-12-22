@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
+import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
@@ -41,10 +42,12 @@ const ICONS: Record<MenuItemId, string> = { account: PERSON, orders: RECEIPT, ca
 // The side menu (D-118): a native modal dialog, so the page behind is inert,
 // focus stays inside and Escape closes it. A tap outside it, the close
 // button, Escape and the back gesture all close it.
-export function SideMenu({ lang, categories, person, signedInAs, t }: {
+export function SideMenu({ lang, categories, person, shopHref, signedInAs, t }: {
   lang: Locale;
   categories: MenuCategory[];
   person: MenuPerson;
+  /** The seller centre of this person's shop, if they have one. */
+  shopHref: string | null;
   signedInAs: string | null;
   t: Messages["menu"];
 }) {
@@ -104,7 +107,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
 
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!plainClick(event)) return;
-    if (href === pathname) {
+    if (href === (href.includes("?") ? `${pathname}${window.location.search}` : pathname)) {
       // Already here: only close the menu.
       event.preventDefault();
       close();
@@ -135,6 +138,9 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
   const items = menuItems(lang, person);
   const before = items.filter((item) => item.id !== "help" && item.id !== "signIn" && item.id !== "signOut");
   const after = items.filter((item) => !before.includes(item));
+  // Your account opens on its short list of parts, your shop on its summary
+  // (D-124); the rest where they always did.
+  const opens = (id: MenuItemId, href: string | null) => (id === "account" ? accountHref(lang, "menu") : id === "yourShop" && shopHref ? shopHref : (href ?? `/${lang}`));
   const link = (id: MenuItemId, href: string) => (
     <Link href={href} replace prefetch={false} onClick={(event) => follow(event, href)} className={ITEM}>
       <Icon d={ICONS[id]} className="h-5 w-5 text-highland" />
@@ -207,7 +213,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
               </ul>
             </section>
             <ul className="border-b border-line py-2">
-              {before.map((item) => <li key={item.id}>{link(item.id, item.href ?? `/${lang}`)}</li>)}
+              {before.map((item) => <li key={item.id}>{link(item.id, opens(item.id, item.href))}</li>)}
             </ul>
             <section aria-labelledby={`${MENU_ID}-language`} className="border-b border-line py-2">
               <h3 id={`${MENU_ID}-language`} className="px-4 py-2 text-sm font-bold uppercase tracking-wide text-slate">{t.language}</h3>
@@ -215,12 +221,13 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
                 {(["en", "am"] as const).map((code) => (
                   <li key={code}>
                     <a
-                      href={inLanguage(code, pathname)}
+                      // With the page's search or part, also in a new tab.
+                      href={inLanguage(code, pathname, open ? window.location.search : "")}
                       hrefLang={code}
                       lang={code}
                       aria-current={code === lang ? "true" : undefined}
                       onClick={(event) => (code === lang ? (event.preventDefault(), close()) : switchTo(event, code))}
-                      className={`${ITEM} justify-between gap-2`}
+                      className={`${ITEM} justify-between`}
                     >
                       <span>{code === "en" ? t.english : t.amharic}</span>
                       {code === lang ? (
@@ -240,7 +247,7 @@ export function SideMenu({ lang, categories, person, signedInAs, t }: {
                       {t.signOut}
                     </button>
                   ) : (
-                    link(item.id, item.href ?? `/${lang}`)
+                    link(item.id, opens(item.id, item.href))
                   )}
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { accountHref } from "@/lib/account-parts";
 import type { Locale, Messages } from "@/lib/i18n";
 import { CART, GRID, HOME, PERSON, RECEIPT } from "@/lib/icons";
 
@@ -10,8 +11,9 @@ export function BottomNav({ lang, t }: { lang: Locale; t: Messages }) {
     { href: `/${lang}`, label: t.nav.home, icon: HOME },
     { href: `/${lang}/categories`, label: t.nav.categories, icon: GRID },
     { href: `/${lang}/cart`, label: t.nav.cart, icon: CART },
-    { href: `/${lang}/orders`, label: t.nav.orders, icon: RECEIPT },
-    { href: `/${lang}/account`, label: t.nav.account, icon: PERSON },
+    // The purchases to review are a part of the orders (D-124).
+    { href: `/${lang}/orders`, label: t.nav.orders, icon: RECEIPT, also: `/${lang}/reviews` },
+    { href: accountHref(lang, "menu"), label: t.nav.account, icon: PERSON },
   ];
   return (
     <nav aria-label={t.nav.pages} className="bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] shadow-bar md:hidden">

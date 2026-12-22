@@ -1,0 +1,18 @@
+import type { Messages } from "./i18n";
+
+/** Why a part of an order ended or moved (D-124), in words: what a shop or
+ * a buyer wrote stands as they wrote it; what MarkX itself notes (nobody
+ * answered in time, the kind of a problem, a decision) is a code, said in
+ * the page's language. Null when nothing was noted. */
+export function reasonText(t: Pick<Messages, "orders" | "problemType" | "decision">, reason: string | null | undefined): string | null {
+  const noted = reason?.trim();
+  if (!noted) return null;
+  const words: Record<string, string> = {
+    cancelled_by_buyer: t.orders.reason_cancelled_by_buyer,
+    no_answer_in_time: t.orders.reason_no_answer_in_time,
+    fulfilment_hold_expired: t.orders.reason_fulfilment_hold_expired,
+    ...t.problemType,
+    ...t.decision,
+  };
+  return Object.hasOwn(words, noted) ? (words[noted] ?? noted) : noted;
+}

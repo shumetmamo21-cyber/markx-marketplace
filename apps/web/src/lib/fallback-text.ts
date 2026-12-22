@@ -56,7 +56,7 @@ export const FALLBACK_TEXT: Record<Locale, ResilienceText> = {
     pageLead: "በእኛ በኩል ወይም በግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     offlineLead: "ከኢንተርኔት ጋር ያልተገናኙ ይመስላል። ግንኙነትዎን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
     goHome: "ወደ መነሻ ገጽ ይሂዱ",
-    goSeller: "ወደ ሻጭ ክፍል ይሂዱ",
+    goSeller: "ወደ ሻጭ ማዕከል ይሂዱ",
     goAdmin: "ወደ ሠራተኞች ክፍል ይሂዱ",
   },
   en: {
@@ -70,7 +70,7 @@ export const FALLBACK_TEXT: Record<Locale, ResilienceText> = {
     pageLead: "Something went wrong on our side or with the connection. Please try again.",
     offlineLead: "You seem to be offline. Check your internet connection, then try again.",
     goHome: "Go to the home page",
-    goSeller: "Go to the seller area",
+    goSeller: "Go to the Seller centre",
     goAdmin: "Go to the staff area",
   },
 };

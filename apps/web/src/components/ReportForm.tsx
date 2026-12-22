@@ -5,6 +5,7 @@ import { useState } from "react";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
+import { AREA, BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
 
 import { ProblemNotice } from "./Resilience";
 
@@ -30,7 +31,7 @@ export function ReportForm({ target, t }: Props) {
     <details className="text-sm">
       <summary className="flex min-h-12 w-fit cursor-pointer items-center text-slate underline">{title}</summary>
       <form
-        className="mt-2 space-y-3 rounded-card border border-line bg-white p-3"
+        className={`${CARD} mt-2 space-y-3 p-3`}
         aria-label={title}
         onSubmit={async (event) => {
           event.preventDefault();
@@ -52,15 +53,15 @@ export function ReportForm({ target, t }: Props) {
       >
         <label className="block space-y-1">
           <span className="font-semibold">{t.report.reason}</span>
-          <select name="reason" className="min-h-12 w-full rounded-card border border-line bg-white px-3">
+          <select name="reason" className={FIELD}>
             {REASONS.map((reason) => <option key={reason} value={reason}>{t.reasons[reason]}</option>)}
           </select>
         </label>
         <label className="block space-y-1">
           <span className="font-semibold">{t.report.note}</span>
-          <textarea name="note" maxLength={500} rows={2} className="w-full rounded-card border border-line bg-white p-3" />
+          <textarea name="note" maxLength={500} rows={2} className={AREA} />
         </label>
-        <button type="submit" disabled={busy} className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60">{t.report.send}</button>
+        <button type="submit" disabled={busy} className={BUTTON_QUIET}>{t.report.send}</button>
         {message ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
       </form>
     </details>

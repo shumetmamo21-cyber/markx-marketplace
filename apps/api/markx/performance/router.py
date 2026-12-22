@@ -1,9 +1,11 @@
-"""Performance routes (blueprint D.4, S-17, S-26; D-069).
+"""Performance routes (blueprint D.4, S-17, S-26; D-069; D-124).
 
 `GET /seller/{seller_id}/performance?days=N`     the performance page (S-17)
 `GET /seller/{seller_id}/weekly-reports`         past weekly messages (S-26)
+`GET /seller/{seller_id}/summary`                what the seller centre opens with
 
-Every member of the store may read them (C.3, "see performance").
+Every member of the store may read them (C.3, "see performance"). The summary
+gives each member only the parts their role may see on their own pages.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from markx.core.http import Db
 from markx.performance import service
 
 router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: performance"])
+AnyMember = Annotated[SellerContext, Depends(require_seller())]
 PerformanceReader = Annotated[
     SellerContext, Depends(require_seller(SellerCapability.SEE_PERFORMANCE))
 ]
@@ -66,6 +69,61 @@ class WeeklyReportOut(BaseModel):
     figures: PerformanceOut
 
 
+class SummaryAnswerOut(BaseModel):
+    seller_order_id: uuid.UUID
+    order_code: str
+    answer_by: datetime
+
+
+class SummaryProblemOut(BaseModel):
+    seller_order_id: uuid.UUID
+    order_code: str
+
+
+class SummaryOrdersOut(BaseModel):
+    # Problems buyers reported that wait for the shop's answer, and the one of
+    # them that was reported first.
+    problems: int
+    problem_first: SummaryProblemOut | None
+    # Placed and waiting for the shop's answer, and the one of them whose time
+    # to answer runs out first.
+    new: int
+    answer_first: SummaryAnswerOut | None
+    # Accepted and not packed yet.
+    to_prepare: int
+
+
+class SummarySalesOut(BaseModel):
+    """The sales completed this month: the items' value, without delivery."""
+
+    completed: int
+    value_santim: int
+
+
+class SummaryFeesOut(BaseModel):
+    # MarkX's fee on this month's completed sales so far.
+    month_santim: int
+    # The bills already sent and not paid, together, and the first due day.
+    bills_to_pay: int
+    to_pay_santim: int
+    due_at: datetime | None
+    # For a founding shop, when its free months end or ended (D-117).
+    founding_free_until: datetime | None
+
+
+class SummaryOut(BaseModel):
+    """Null for a part this member's role may not see (C.3)."""
+
+    # The first day of the month, Addis Ababa time.
+    month: date
+    # Set while MarkX has paused the shop's new orders over an unpaid bill
+    # (D-116). For every member: whoever waits for orders must know it.
+    orders_paused_since: datetime | None
+    orders: SummaryOrdersOut | None
+    sales: SummarySalesOut | None
+    fees: SummaryFeesOut | None
+
+
 @router.get("/performance", response_model=PerformanceOut)
 def performance(
     context: PerformanceReader, db: Db, days: Annotated[int, Query(ge=1, le=90)] = 30
@@ -74,6 +132,15 @@ def performance(
     end = datetime.now(UTC)
     return PerformanceOut.model_validate(
         service.figures(db, context.seller.id, end - timedelta(days=days), end)
+    )
+
+
+@router.get("/summary", response_model=SummaryOut)
+def summary(context: AnyMember, db: Db) -> SummaryOut:
+    """The orders that wait for the shop, this month's sales, and MarkX's fees
+    and bills."""
+    return SummaryOut.model_validate(
+        service.summary(db, context.seller, context.member.role, datetime.now(UTC))
     )
 
 

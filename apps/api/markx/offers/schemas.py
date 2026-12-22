@@ -66,6 +66,8 @@ class SellerOfferOut(ApiModel):
     product_id: uuid.UUID
     product_slug: str
     product_name: str
+    # The product's first ready photo, as on its card (D-124).
+    thumb_url: str | None
     variant_attributes: dict[str, Any]
     variant_label: str
     model_code: str | None

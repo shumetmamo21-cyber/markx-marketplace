@@ -65,6 +65,12 @@ const CONFIRM = [
   "confirmLead", "confirm", "confirming", "confirmDone", "confirmDoneLead", "confirmSignIn", "confirmNoAddress", "confirmNoLink", "signInInstead", "toAccount", "askingLink", "askNewLink",
   "tooShort", "pausedFor", "botCheck",
 ] as const;
+// The settings of the account page (D-119, D-122).
+const SETTINGS = [
+  "email", "password", "passwordHint", "add", "added", "sendConfirm", "confirmSent", "change", "changed", "changeTitle", "currentPassword", "changeWithTelegram",
+  "newPassword", "changeForgot", "changeForgotNoTelegram", "changeForgotEmail", "forgot",
+  "tooShort", "pausedFor", "botCheck",
+] as const;
 const RECOVER = ["email", "code", "codeHint", "newPassword", "passwordHint", "setPassword", "settingPassword", "tooShort", "pausedFor", "botCheck"] as const;
 
 type EmailWords = Messages["email"];
@@ -74,6 +80,7 @@ export type RecoverWords = Pick<EmailWords, (typeof RECOVER)[number]>;
 export type ForgotWords = Pick<EmailWords, (typeof FORGOT)[number]>;
 export type ResetWords = Pick<EmailWords, (typeof RESET)[number]>;
 export type ConfirmWords = Pick<EmailWords, (typeof CONFIRM)[number]>;
+export type SettingsWords = Pick<EmailWords, (typeof SETTINGS)[number]>;
 
 function pick<K extends keyof EmailWords>(e: EmailWords, keys: readonly K[]): Pick<EmailWords, K> {
   return Object.fromEntries(keys.map((key) => [key, e[key]])) as Pick<EmailWords, K>;
@@ -85,6 +92,7 @@ export const recoverWords = (e: EmailWords): RecoverWords => pick(e, RECOVER);
 export const forgotWords = (e: EmailWords): ForgotWords => pick(e, FORGOT);
 export const resetWords = (e: EmailWords): ResetWords => pick(e, RESET);
 export const confirmWords = (e: EmailWords): ConfirmWords => pick(e, CONFIRM);
+export const settingsWords = (e: EmailWords): SettingsWords => pick(e, SETTINGS);
 
 /** A recovery code as typed or read out on the phone: digits only, at most
  * the 16 of a code (P-119-18). The API accepts spaces and dashes too; this

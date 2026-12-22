@@ -14,18 +14,23 @@ export function PanelManners({ id }: { id: string }) {
       if (panel.matches(":popover-open")) panel.hidePopover();
     };
     const wide = window.matchMedia("(width >= 64rem)");
+    // Not when it has less room: that is said a moment late, and would close
+    // what was opened in the meantime.
+    const turned = (event: MediaQueryListEvent) => {
+      if (event.matches) close();
+    };
     const left = (event: FocusEvent) => {
       if (event.relatedTarget instanceof Node && !panel.contains(event.relatedTarget)) close();
     };
     const asked = (event: Event) => {
       if (event.type === "submit" || (event.target instanceof Element && event.target.closest("a"))) close();
     };
-    wide.addEventListener("change", close);
+    wide.addEventListener("change", turned);
     panel.addEventListener("focusout", left);
     panel.addEventListener("submit", asked);
     panel.addEventListener("click", asked);
     return () => {
-      wide.removeEventListener("change", close);
+      wide.removeEventListener("change", turned);
       panel.removeEventListener("focusout", left);
       panel.removeEventListener("submit", asked);
       panel.removeEventListener("click", asked);

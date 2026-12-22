@@ -120,6 +120,15 @@
   :where(.grid) > * {
     min-width: 0;
   }
+  /* The name of a framed group of fields stands inside its frame: browsers
+     cut it into the border. What follows begins below it. */
+  fieldset:where(.border) > legend {
+    float: left;
+    width: 100%;
+  }
+  fieldset:where(.border) > legend + * {
+    clear: both;
+  }
   :lang(am) body {
     line-height: 1.6;
   }
@@ -336,8 +345,18 @@ dialog.side-menu::backdrop {
 
 /* "Add to cart" stays at the bottom of a phone's screen on a product page,
    in place of the bottom bar. A browser without :has() keeps both, one above
-   the other. On a screen too low for it (a phone on its side, or letters
-   twice as large) it stands in its place on the page, like the header. */
+   the other. On a screen too low for them (a phone on its side, or letters
+   twice as large) both stand in their place on the page, like the header. */
+@media (height < 28rem) {
+  .bottom-bar {
+    position: static;
+  }
+}
+/* There is none on the way through checkout, whatever step it stands at: a
+   second tap would else leave the page, and what was typed. */
+:root:has([data-checkout]) .bottom-bar {
+  display: none;
+}
 @media (width < 64rem) and (height >= 28rem) {
   .buy-bar {
     position: fixed;

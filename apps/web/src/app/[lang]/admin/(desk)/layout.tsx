@@ -9,7 +9,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
-import { getMe } from "@/lib/session";
+import { getSignedIn } from "@/lib/session";
 
 import { adminMenu } from "./menu";
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function AdminLayout({ children, params }: LayoutProps<"/[lang]/admin">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const me = await getMe();
+  const me = await getSignedIn();
   if (!me || me.session_kind !== "staff" || !me.staff) redirect(`/${lang}/admin/sign-in`);
   const t = await getMessages(lang);
   const items = adminMenu(lang, me.staff.capabilities, t);

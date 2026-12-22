@@ -49,8 +49,8 @@ sets the height of a line.
 
 | Size | Pixels | Used for |
 | --- | --- | --- |
-| `text-xs` | 12 | The words of the bottom bar, badges, the shop on a card |
-| `text-sm` | 14 | A product's name on its card, notes |
+| `text-xs` | 12 | Only signs and side notes: the words under the icons of the bars and of a wide header, the language's letters, badges, small counts and the numbers of the steps, the steps' names where they stand side by side, the small lines of a product card, the names of the category shortcuts, the chips of the filter panel, the figures of the price chart, whose photo it is and whether it is ready |
+| `text-sm` | 14 | A product's name on its card, notes, the lines of a total |
 | `text-base` | 16 | Words, fields, buttons |
 | `text-lg` | 18 | The heading of a part of a page |
 | `text-xl` | 20 | On a phone: the title of a page of products, a product's name |
@@ -92,14 +92,31 @@ Prices are bold, with digits of equal width (`price`).
 | --- | --- |
 | `BUTTON` | The one thing to do here: green with white words |
 | `BUTTON_QUIET` | Something else that can be done: white with a green border |
+| `BUTTON_DANGER`, `BUTTON_FINAL` | Something that ends something: red words and border; and the last yes before it, red with white words |
 | `LINK` | A link on a line of its own, as wide as a thumb even when it is one short word |
-| `FIELD` | A field to fill in or choose from |
+| `FIELD`, `AREA`, `FILE` | A field to fill in or choose from; one of several lines; a file to choose |
+| `CHOICE` | One of a few answers with its round button; the chosen one has a green frame on mint |
 | `CARD` | A white box with a border and the faint shadow |
 | `BADGE` | A short note: "Handmade", "Best offer" |
 | `CHIP`, `CHIP_CHOSEN` | One of a few choices side by side |
 | `HEADING` | The heading of a part of a page |
+| `Rows` (`ROW`) | Places to go, one below the other in one card: an icon, the name, what stands there now, an arrow |
+| `TILE` | A number at the top of a page, which is the way to what it counts |
+| `Tabs` | The views of one list side by side, the one shown in green; on a narrow phone a finger swipes them |
+| `Steps` | Steps joined by a line, the done ones with a tick and the present one ringed in green: checkout's four side by side, an order's one below the other on a phone, each with its time |
+| `StatusBadge` | Where an order is, in its own words; the colour only helps: green for what is well, red for a problem |
+| `AmountLine`, `WithAmount` | One line of a total: what it is, and the amount at the right; the sum of a shop's part is bold, that of everything larger, below a line. Words with an amount beside them: where there is no room for both, the amount goes below |
+| `Note` | A few words that stand apart from the page: to know, good news, something to do here, or something that went wrong |
+| `DoneLine` | What an action has led to, said where its button stood, and read out |
+| `AskFirst` | The question before what cannot be taken back. "No" has the place of the keyboard, and "yes" waits a second, so that a double tap never answers it |
+| `ShopReply` | What a shop answered to a review, set apart from the buyer's words |
+| `CheckoutFrame`, `CheckoutStep`, `ReviewStep` | Checkout: its steps, a card for each, and the order so far beside them on a wide screen; the same for a buyer and a guest |
+| `OrderPart` | One shop's part of an order: its steps, the code, the contact, the items |
+| `FoldTitle` | Words that open and close a part of a page, with an arrow that turns |
+| `SellerSummary`, `QuickActions` | What the shop's owner reads first, and what a shop does most; only what the member's role and the shop's state allow |
+| `SellerNav` | The shop's screens: beside the page from a tablet's width on (768 pixels); on a phone the four most used at the bottom and, as the fifth place, "More" with the list of all |
 | `PRODUCT_GRID`, `RESULTS_GRID` | Product cards side by side: two across on a phone; six on a wide screen, four beside the filters |
-| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Pages for finding a product use no other |
+| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Only the staff's pages, the two that open from an email, the side menu (which shows the shape itself), the notices of trouble, the other language, the switch for the light mode and what leads out of the page or down it have the plain kind |
 | `ProductCard` | A product as one shop offers it: photo, name in up to two lines, that shop's price, the total to the door once the buyer has chosen an area, the rating if there is one, the shop, and how many more have it. The same everywhere |
 | `ProductList` | Product cards side by side, two across on a phone; or one row that a finger swipes (`row`) |
 | `FilterPanel` | Filters and sorting. It slides up on a phone (`.sheet`, with the panel itself in `.sheet-box`) and stands beside the results on a wide screen. A tap beside it closes it (`PanelManners`) |
@@ -107,6 +124,7 @@ Prices are bold, with digits of equal width (`price`).
 | `Gallery` | A product's photos, one at a time, swiped sideways |
 | `AddToCart` | "Add to cart". On a phone's product page it stays at the bottom of the screen, with the price; there it also says what went wrong, and why |
 | `EmptyState` | Nothing to show: a drawing, words, and a way on. `PageNotFound` is the same for a page that is not there |
+| `NotLoaded`, `NotAllowed`, `NotForStaff` | One part of a page that could not be read; a screen of a shop that this member's role does not open; a buyer's page for someone signed in as MarkX staff |
 | `OpeningScreen` | The shape of the next page while it is on its way: a product, a page of products, products with their filters, or lines one below the other (`lib/opening.ts` says which) |
 | `SearchForm`, `SearchBox` | The header's search. It suggests products from two letters on, which a finger and the keyboard reach, and keeps the words on the page of results |
 | `CartBadge` | The number of items on the cart |
@@ -119,12 +137,21 @@ Prices are bold, with digits of equal width (`price`).
   at the top (`top-bar`) where there is room for it; on a phone held sideways,
   or with very large letters, it goes away with the page, which would otherwise
   be hidden behind it.
+- **The account** opens as a short menu of places, each with what stands there
+  now; every place is a page of its own with a way back. No page is a long list
+  of settings.
+- **A shop's screens** (the seller centre) have a header with the shop's name
+  instead of the search box, and the shop's own bar at the bottom of a phone.
 - **The bottom bar** of a phone has Home, Categories, Cart, Orders and Account,
   each with its word; the page shown has its icon on a filled green shape.
-- **The price and "Add to cart"** stay at the bottom of a phone's screen
-  (`.buy-bar`), in the place of the bottom bar. On a low screen, such as a phone
-  held sideways, and with very large letters they stand where they belong on
-  the page, so that nothing is hidden behind them.
+- **What a page comes to and its one button** ("Add to cart", "Continue to
+  checkout", "Review") stay at the bottom of a phone's screen (`.buy-bar`), in
+  the place of the bottom bar. On a low screen, such as a phone held sideways,
+  and with very large letters they stand where they belong on the page, so that
+  nothing is hidden behind them.
+- **One action at a time** (`lib/acting.ts`): from the tap until the page has
+  been read again, and a second longer, no other button of the page that
+  changes something works. The next one may stand where the finger is.
 - **A word longer than the screen** (a name, a review, opening hours) goes on in
   the next line. In a grid this comes by itself (`globals.css`); words that
   stand beside something need `min-w-0`, or `wrap-anywhere` where they stand
@@ -132,6 +159,10 @@ Prices are bold, with digits of equal width (`price`).
 - **Words beside a picture, a button or a choice** move below it where very
   large letters leave them no room: the row may wrap (`flex-wrap`), and the
   words ask for a width in letters (`basis-40`) instead of taking what is left.
+- **The space beside the words of a button or a choice** stays as it is when
+  the letters grow (`px-[min(1.25rem,20px)]`), so that the words have the room.
+- **Questions that belong together** stand in one frame with their name on top,
+  inside it (a `fieldset` with a border; `globals.css` puts its `legend` there).
 - **Waiting:** when a page takes longer than a moment, pale green shapes stand
   where its photos and words will be. Nothing jumps when they arrive, because
   every photo has its place from the start.
@@ -143,11 +174,15 @@ Prices are bold, with digits of equal width (`price`).
 
 ## For everyone
 
-- Drawn first for a phone 360 pixels wide. No page for finding a product is
-  wider than the screen from 320 pixels up, nor at 360 pixels with letters twice
-  as large as usual; `e2e/browsing.mjs` measures it.
+- Drawn first for a phone 360 pixels wide. No page for finding a product, of
+  the account, of buying or of the seller centre is wider than the screen from
+  320 pixels up, nor at 360 pixels with letters twice as large as usual; the
+  browser journeys measure it (`e2e/browsing.mjs`,
+  `e2e/account-and-seller-centre.mjs`). The pages of MarkX's staff are measured
+  with the usual letters.
 - Everything a person taps is at least 48 pixels high (on a wide screen, with
-  a mouse, the chips of the filter panel are 36).
+  a mouse, the chips of the filter panel and the links beside a shop's pages
+  are 36).
 - The keyboard's place is always visible: a dark green ring, white on the
   green bars.
 - In the contrast themes of Windows, buttons, fields and the search box keep a
@@ -168,16 +203,21 @@ comes near the screen. Lite mode shows no photo on a card at all.
 
 ## What it changes in the blueprint
 
-The blueprint stays as it was; D-123 is the record. The founder's design
-replaces these of its points:
+The blueprint stays as it was; D-123 and D-124 are the record. The founder's
+design replaces these of its points:
 
 - the yellow and dark colours (I.3, since D-113);
 - "no shadows in lists" (I.3): cards have a faint one;
 - "a text label on every icon" (I.2): the three lines have no word beside them,
   nor have the account and the cart on a phone, but each has a name for screen
   readers and the bottom bar keeps its words;
-- words of 16 pixels or more (I.3): on a card, two across on a phone, the name
-  has 14 and the shop 12;
+- words of 16 pixels or more (I.3, D.26): on a card, two across on a phone, the
+  name has 14 and the shop 12; notes have 14 everywhere, and the smallest signs
+  12 ("Type", above);
+- a seller dashboard that opens on the orders that need an answer (I.4): it
+  opens on a summary, whose first number they are;
+- checkout in one column (D.10, I.5): on a wide screen what the order comes to
+  stands beside the steps;
 - the seller's level and a freshness mark on every card (I.5), and "confirmed 3
   hours ago" on every price (I.8): a card shows a tick for a shop of level 2 or
   higher, whose level a screen reader reads out, and says only when a price has

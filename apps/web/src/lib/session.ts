@@ -1,16 +1,38 @@
 import "server-only";
 
+import { cache } from "react";
+
+import { found } from "./api/found";
 import { serverApi } from "./api/server";
 import type { components } from "./api/schema";
+import { whyNot } from "./shops";
 
 export type Me = components["schemas"]["MeOut"];
 
+/** Asked once for a page: its frame, its title and its screen all want to know. */
+const askMe = cache(async () => (await serverApi()).GET("/api/v1/me", {}));
+
 /** The signed-in person, or null. The API decides; this only asks. */
 export async function getMe(): Promise<Me | null> {
-  const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/me", {});
-  if (response.status === 401 || !data) return null;
-  return data;
+  const { data, response } = await askMe();
+  return response.status === 401 || !data ? null : data;
+}
+
+/** The same for a page that is only for someone signed in: null when the API
+ * says that nobody is. An API that could not answer is a fault, with its own
+ * page and "Try again" (D-100), and never sends a signed-in person away to
+ * sign in once more. */
+export async function getSignedIn(): Promise<Me | null> {
+  const answer = await askMe();
+  return answer.response.status === 401 ? null : found(answer);
+}
+
+/** Why a screen of a shop does not work for this person, or null when it
+ * does, by what the API says of their shops. Such a screen asks first, so that
+ * nobody fills in a form the API then refuses (D-124); the API checks every
+ * call again. */
+export async function shopRefuses(sellerId: string, capability: string, trading = false): Promise<ReturnType<typeof whyNot>> {
+  return whyNot((await getMe())?.sellers ?? [], sellerId, capability, trading);
 }
 
 export type SignInMethods = components["schemas"]["SignInMethodsOut"];

@@ -10035,6 +10035,468 @@ most four before one scrolls, one on a product's page).
   are untested. A browser too old for the panel shows the filters in the page.
 - A native speaker's review of the Amharic is UNKNOWN.
 
+## D-124 Professional redesign, part two: the account, the shop and buying (the founder's request of 11 December 2026, part 4 of 4)
+
+**The founder's request of 11 December 2026, part 4 of 4.** It puts the pages
+that D-123 left as they were into the same design system
+(`docs/design/DESIGN_SYSTEM.md`): the account, the seller centre, the cart,
+checkout, the orders and the pages for signing in. **It replaces** the frame
+of the seller dashboard of D-075 (a row of links in the header of a wide screen,
+words alone at the bottom of a phone), whose name is now the seller centre.
+**It departs from the blueprint in four points,** each named with its reason in
+section 8; the blueprint stays as it was. **Follows** D-036 (the cart), D-048
+(tracking links, which it makes stricter: section 6), D-073 (a shop's figures),
+D-075 (the seller dashboard), D-077 (the account), D-084 (the page-weight
+limit), D-108 (guests), D-115 (digital items),
+D-116 and D-117 (bills and the founding months), D-118 (the side menu), D-119 to
+D-122 (signing in) and D-123. **Accepted.** 22 December 2026, branch
+`claude/dreamy-volta-uplbjm-part4`, from `main` at `3b15b0c` (the merge of
+part 3) with the complete history; `main` at `17cfd43` (D-125) was brought in
+before the last checks. **No migration: no table or column is added
+or changed. MarkX moves no customer's money. Nothing deployed: no server was
+reached; no account or paid resource was made.**
+
+### What the founder asked
+
+"1. Account page, organized like the big apps: a profile header, then clear
+sections: Orders (to receive, to review, all), Addresses, Sign-in and security
+(email, password, Telegram), Notifications, Language, Seller centre (or "Become
+a seller"), Help and support, Sign out. No long, unorganized lists of settings.
+2. Seller centre: a summary first (new orders, orders to prepare, this month's
+sales, fees and bills), then quick actions (add a listing, add an offer, orders,
+bills).
+3. Cart, checkout and order pages in the same design system, with clear steps
+and totals."
+
+And for the pages of parts 3 and 4: "Keep every page within the existing
+page-weight limit, and load pictures only when needed."
+
+### 1. The account
+
+- **It opens as a short menu:** the first letter of the name, the name, who is
+  signed in and a pencil to change the name; then the orders, in three:
+  **To receive** and **To review** with how many wait there, and **All
+  orders**; then one list, each line with an icon and what stands there now:
+  Addresses ("1 saved"), Sign-in and security, Notifications ("3 new"),
+  Language, the Seller centre with the shop's name, or "Become a seller", Help
+  and support; and "Sign out".
+- **Each place opens alone,** with a way back to the menu. The part is in the
+  page's address (`/account?show=addresses`), so the phone's Back button, a
+  link and a page without any script all work (`lib/account-parts.ts`). A page
+  asks the API only for what it shows.
+- **Addresses:** the photo of a gate is folded away under a title that says
+  whether there is one, and is fetched only when it is opened. As before, an
+  address is not changed but removed and typed again.
+- **Sign-in and security** has the email address and its password, Telegram,
+  and "Sign out on every device" for a lost phone, with the same words and the
+  same rules as before (D-119 to D-122). The pages the emails open and the
+  messages about signing in lead there.
+- **A message is one link, the whole of it,** to what it is about.
+- **Language** has both languages: the one of MarkX's pages, and the one of the
+  messages MarkX sends.
+- **Help and support** leads to the answers and to MarkX's contact, and has the
+  request for a copy of one's data or for closing the account.
+- **The page's plain address,** `/account`, shows the menu first and then every
+  part below it, one after the other. Links from before this change and MarkX's
+  own checks use it, and no check may be changed. Of the messages it shows the
+  newest ten and a link to the older ones. Every link in the header, the bottom
+  bar and the side menu opens the short menu; only someone who has just made an
+  account arrives at the plain address.
+
+### 2. The orders
+
+- **The list** has the same three views side by side, a card for each order
+  with its shops, the photo of its first item, its day, its status in words and
+  its total, and "Older orders" at the end: the page showed only the newest
+  twenty before, with no way to the older ones.
+- **An order** shows each shop's part on a card: where it is, step by step
+  (Ordered, Confirmed, Packed, On the way, Received; for collection and for
+  digital items their own steps), with the time of each; the shop's telephone;
+  what was bought, with a line for the items, the delivery and the total; and
+  the whole history, folded. **What the buyer needs now stands before the
+  steps:** the code for the goods while they are on their way, "The goods are
+  right" once they are there, and after a delivery that failed that the shop
+  tries again. A part that ended another way says so, and
+  why, in the page's language: MarkX's own reasons stood there as code words
+  before ("no_answer_in_time").
+- Then the whole order with its total and **where it goes**: the address as it
+  was when it was ordered. It stood nowhere on the page before.
+- **An order from several shops says what still waits.** The API calls it
+  completed as soon as nothing moves any more and one part was handed over
+  (D-038); while the buyer has not said yet that the goods of a part are right,
+  or a problem is open, the page and the list say that part's word instead. A
+  part that was declined, cancelled or brought back comes off the total, on a
+  line of its own: nobody pays for it.
+- **Cancelling is asked about once more,** for someone with an account as for a
+  guest (D-109); a double tap on the button never answers the question.
+- After an order is placed its page says so, and what is done there (the goods
+  are right, a problem reported, a part cancelled) is confirmed with the
+  order's new state.
+- Cash for goods collected at the shop is called "Cash at the shop"; before, it
+  was "Cash at the door" there too.
+- **A guest's order** (D-108) is drawn from the same parts.
+- The message about an order that ran out of time blames nobody: "Order … was
+  cancelled because it was not completed in time." Before, the buyer read that
+  the shop did not send it, also when it was the buyer who had not collected
+  it.
+
+### 3. The cart and checkout
+
+- **The cart:** a card for each shop; every line has its photo, the version,
+  the number, the price of one where there are several, and what the line
+  comes to. **What the items come to and "Continue to checkout" stay at the
+  bottom of a phone's screen,** and stand beside the cards on a wide one. The
+  delivery is said to come at checkout. **A line opens the version that is in
+  the cart:** before, it opened the product with whichever version stood first
+  (the API's cart now names the version, `variant_id`).
+- **Checkout says its four steps,** Address, Delivery, Payment and Review, with
+  a tick on the done ones; each is a card. **What the order comes to so far**
+  stays at the bottom of a phone's screen with the button for the next step,
+  stands beside the cards on a wide one, and follows every choice. "Review"
+  takes the reader to the last card: the address, the payment, each shop's
+  goods with their delivery, what the server says each part and the whole order
+  come to, what to read before ordering, and "Place order". When that is not
+  what stood on the page a moment before, it says that a price or fee has
+  changed. A buyer with an account and a guest see the same. **What is placed is
+  what was reviewed:** the ways of delivery are those the server worked the
+  total out with, and the goods in the review are the ones it counted
+  (`items` of each shop in the quote, new in the API), not those the page
+  still showed.
+- **An address that has been typed is not passed over:** "Review" saves it
+  first, and says so. An address typed at checkout is used at once, with the
+  first way of delivery its shop offers there.
+- **What only the cart puts right is said at once.** A price that changed, or
+  an item that is gone, is named at checkout before anything is typed, or in
+  the place of the review when it happens there, and the way to the cart stands
+  where the button was. Before, one could fill in everything and was refused at
+  "Review", or at "Place order" again and again. When the cart was read again,
+  the delivery the buyer had chosen stays chosen where the shop still offers
+  it; where it does not, checkout names what is gone and what stands chosen
+  instead.
+- An address in a sub-city where MarkX does not deliver any more says so, also
+  when the sub-city is switched off while checkout is open. Before, checkout
+  stopped at its first step there, without a word.
+- An empty cart says so at checkout at once. Before, one could type an address
+  and press "Review" to be told. Whoever has signed out in another tab meanwhile
+  is asked to sign in again, and never reads that the cart is empty: it is not.
+- **The cart keeps what was typed:** the note for an item made to order is saved
+  with "Continue to checkout" too, not only with its own button. When a new
+  number is lost with the connection, "Try again" sends that number.
+- A phone number too short or too long to be one is named as the reason, and
+  the field for it is chosen; before, the page said only that an answer was
+  not valid. A message goes away once something is changed.
+- Someone signed in as MarkX staff, who cannot shop in that session, reads so
+  on the cart and at checkout instead of a page that fails.
+
+### 4. The seller centre
+
+- **The summary first:** new orders, with the time by which the first of them
+  wants its answer; the orders to prepare; this month's sales, with how many
+  orders; and fees and bills: what is to pay now and by when, in red once the
+  day has passed, and MarkX's fee of this month so far or, in the free founding
+  months, until when there is none. What waits for the shop has a green number
+  and a green frame. **Each number opens the page that shows it:** the lists of
+  orders, the figures, which now begin with this month's sales, and the bills,
+  which now begin with what several unpaid ones come to together and with this
+  month's fee. **Then the quick actions:** "Add a
+  listing", "Add an offer", "Orders", "Bills". A new route,
+  `GET /seller/{seller_id}/summary`, gives the four numbers; it only reads.
+  **Each member of a shop sees only what their role may see** (blueprint C.3):
+  someone who handles orders sees no bills, and the page has no empty place for
+  them.
+- **A buyer's problem stands above everything else** (P-124-7), in the seller
+  centre and above the shop's orders, whichever of their lists is open: which
+  order it is about, and the way to it, until the shop has had the last word or
+  MarkX has decided. On that order's page the buyer's words, the photos and the
+  form for the answer come first. Before, it was one order among the others in
+  the list.
+- **It goes by how the shop stands.** An applicant reads first what is missing,
+  as before, and no numbers of orders there cannot be. A refused application
+  says so with MarkX's reason, word for word (P-124-8; `review_note`, new on
+  `/me`), and the form where MarkX's staff write that reason says that the
+  applicant reads it. A closed shop says that it is closed. Both offer the way
+  to open another (D-118) and MarkX's help. Before, both said that the member's
+  role did not open the page. A suspended shop reads so and whom to ask.
+- **A shop that may not trade is not offered what it would be refused:** its
+  offers and listings can be read and not changed, no photo can be added (one
+  can be taken down, after a question), a new order can only be declined, and
+  each page says why. Once an application is sent, the legal details are read,
+  and only the telephone number has a form; once it is approved, the shop's web
+  address is read too. Before, every such button led to a refusal. Four things
+  are still offered and then refused in words; section 12 names them. **When
+  MarkX has paused a shop's orders for a bill, every member is told,** the
+  reason only to who may see the bills.
+- **The orders, the offers and the listings:** newest first, fifty to a page
+  with the way to the older ones at the end; before, each list ended at fifty
+  without a word, the offers at the oldest fifty, so that a new one could not
+  be reached (`newest_first` and `before`, new on the API's list of offers).
+  Where another order wants its answer first, one line above the list names it
+  and leads to it. The list itself keeps its order, which the older checks read.
+- **An order's page** begins with what the shop is to do, above the steps:
+  "Accept the order" stands on the first screen of a phone, also of one 360
+  pixels wide and 640 high, in both languages. Above it stand MarkX's fee on
+  this order and what the buyer asked for with an item (a long note pushes the
+  button down); what is the same for every order stands below it. An order that
+  came to nothing never says "You receive" an amount, nor does one the shop has
+  given the money back for. The steps, a refund and the history speak to the
+  shop, not to the buyer ("You refunded the buyer"). When an order has moved on
+  in another window, or the answer to a tap was lost, the page is read again and
+  says so.
+- **"Saved" is said only of what was saved.** Whoever types a new price and then
+  pauses the offer, or puts it on sale again, reads that the price is not saved
+  yet, and "Save" stays green.
+- **A listing is made once.** When the answer to "Publish listing" is lost, "Try
+  again" first looks whether it has arrived, and then leads to it.
+- **A frame of its own:** the dark green bar with the shop's name; the shop's
+  screens beside the page from a tablet's width on (768 pixels); on a phone the
+  four most used at the bottom and, as the fifth place, "More", which leads to
+  all of them on the overview, each with its icon.
+- "Seller centre" in the account and "Your shop" in the side menu open the
+  summary. The short address `/seller` still opens the first piece of work, for
+  an owner the orders, as the checks that exist expect.
+- **The team:** one tap takes someone off it, as before; who that was is then
+  said above the list, with "Add again". A question before it would be the
+  usual way, but two older checks press the button once and wait for the
+  person to be gone, and no check may be changed. A manager can leave the shop
+  themselves, after a question, and their account then says so; the owner
+  cannot. **A photo of a listing** goes only after a question, and so does the
+  whole listing.
+- "Use my phone's location" on the form for legal details worked for nobody:
+  the site's own rules for the browser forbade it. They now allow it to MarkX's
+  own pages, and to no other site's.
+- Orders, offers, listings, reviews, customers, performance, bills, the shop's
+  page, team, documents, legal details and the payout account have the same
+  cards, fields, buttons and words of status.
+- **Words and not codes, and right for one and for many.** Where a shop looks
+  for a product to sell, the category stands with its name; before, it was the
+  code from the address ("electronics/phones"). A new offer is named above the
+  list it now stands in. The list of customers says how each order was handed
+  over: goods collected at the shop were not "delivered" (`delivery_method`, new
+  in the API's list). Counted things read "Completed
+  orders: 1" instead of "1 completed orders". In Amharic, "orders received" and
+  "orders accepted" among a shop's figures had the same words; now they differ.
+
+### 5. One action at a time
+
+- **A button works once.** From the tap until the page has been read again,
+  and a second longer, every other button of the page that changes something
+  waits (`lib/acting.ts`). Before, the next step stood where the finger was as
+  soon as the page came, and a second tap on "Accept the order" marked it as
+  packed, which nobody can take back. A question before something that cannot be
+  taken back takes no "yes" in its first second, and the keyboard stands on
+  "no". Whoever goes on to another page while an action is on its way finds its
+  buttons ready a second after the answer.
+- Buttons with nothing beside them that a second tap could reach guard only
+  themselves: the forms for signing in and those the emails open, "Add to cart",
+  asking for a product, reporting one, a link that invites someone, opening a
+  digital item or a document, sending a new listing, and signing out. Checkout
+  has a guard of its own (`lib/ordering.ts`).
+- **What came of it is said,** and read out to whoever listens: the place of
+  the keyboard, which went away with the button, moves to the words, or back to
+  the button, or to the heading of that part of the page.
+- What went wrong comes into view with its "Try again", above the bars at the
+  bottom.
+
+### 6. A link to follow an order says less (stricter than D-048)
+
+Whoever holds the link sees where the order is, and never the code for the
+goods (D-048). They also read why a part had ended, why a delivery had failed
+and what was noted with each step: words a shop or a buyer wrote to each other.
+**These are now told only to the person who ordered:** on their own order page,
+and on the link of an order placed without an account, which is that person's
+only page. The API leaves them out, not only the page.
+
+### 7. Trouble, and nothing there
+
+- **A page never says "nothing here" when the truth is that it could not be
+  read.** The orders, most of a shop's lists and the parts of the account said
+  "You have no orders yet" and the like when the API did not answer. Now the
+  page says that MarkX could not answer and offers to try again; where only one
+  part of a page is missing, the rest stands and that part says it.
+- **"Not found" is said only of what the API does not know.** Before, any
+  failure on an order's or a listing's page read as if it were gone.
+- **Nobody who is signed in is sent to sign in again** because MarkX did not
+  answer: only the API's own "not signed in" leads there.
+- **Three refusals have words now:** more addresses than an account can keep,
+  an order at one's own shop, and a stock lower than what is reserved for
+  orders. They read "Something went wrong" before.
+- A screen that a member's role does not open says so in words; most of them
+  looked empty. Someone signed in as MarkX staff who opens a buyer's orders is
+  told that staff have none, with a way to sign out; the page said "You have no
+  orders yet".
+- An empty list says so in words, with a drawing where it has the page to
+  itself. A buyer's has a way on there too; a shop's has none: what fills it
+  comes from buyers, or the button for it stands above it.
+- **After a lost connection, "Try again" at checkout goes by what is chosen
+  now.** Before, it ordered with the address, the delivery and the payment
+  chosen when the connection was lost, also when the buyer had chosen others
+  since. An order is still placed only once (D-100): if the lost one had arrived
+  after all, or arrives while the buyer orders again, whatever they press next
+  leads to that order. **If something was changed in between, the page says that
+  it was placed as it was first sent,** that the change is not in it, and what
+  to do: cancel it before the shop answers, and order again. A guest reads the
+  name, the telephone, the place and the payment of that order there. Before,
+  "Review" then said that the cart was empty, and nothing of the order.
+- **Two messages written at the same moment** (a shop declines, another shop
+  has the same thing) keep their order, the later one first. Before, they stood
+  in whatever order the database found them.
+- The browser's tab names each of these pages, and an order by its code; all
+  of them had the same title before. **When MarkX does not answer, the page that
+  says so has a title too:** what a title had to read failed together with the
+  page, and then there was none. The pages of a product, a category and a shop
+  had this fault before; an order's page would have had it from now on
+  (`network-recovery.mjs` found it). Now the site's own title stands.
+- **With letters twice as large** no page is wider than a phone's screen of 360
+  pixels, and the words beside a photo or a choice move below it where they
+  would have room for a few letters only. The bars at the bottom, the one with
+  the sum and the site's own, go with the page where the screen is low, such as
+  on a phone held sideways, instead of covering it; at checkout the site's own
+  is away on every screen. **A name longer than the screen** goes on in the next
+  line.
+- **The space beside the words of a button or a choice does not grow with the
+  letters.** GitHub's computer has a wider font than this session's, and its
+  first run of the new journey found a telephone number in three lines on the
+  page of a shop's customers. The address chosen at checkout had the same
+  fault. With letters of the usual size nothing has changed.
+- **A keyboard keeps its place.** When a tap has emptied the page or changed what
+  the cart is, the place of the keyboard goes to the words that say so, and they
+  are read out; the form for a problem begins at its first answer.
+- **The filters panel of D-123 closed again at once** when the keyboard opened
+  it just after the screen had become narrower: the browser says a moment later
+  that the width has changed, and the panel took that for a screen with room to
+  show it beside the page. It closes now only when there is that room. The
+  journey of D-123 failed once on GitHub for this reason ("the keyboard does not
+  open the panel"; D-125 names it as not known). Here it happened once in 70
+  tries on a busy computer before the change, and never in 400 after it.
+
+### 8. What it changes in the blueprint
+
+| The blueprint says | What is built | Why |
+| --- | --- | --- |
+| I.4: the seller dashboard has a bottom bar with Orders, Offers, Stock, Performance and More, and opens on the orders that need an answer | Overview, Orders, Offers, Reviews and More, as since D-075, which had no "More"; the account and the side menu open the summary. `/seller` still opens the orders | The founder asked for a summary first; the orders that need an answer are its first number |
+| D.10 and I.5: checkout is one page and one column | One column on a phone; on a wide screen what the order comes to stands beside the steps | The founder asked for clear totals; there they are in sight at every step |
+| D.26 and I.3: Amharic words of 16 pixels or larger | As D-123 has it for the cards: notes have 14 pixels, and the smallest signs 12 (`docs/design/DESIGN_SYSTEM.md`, "Type", names every one) | A phone's screen holds more at a glance, as in the big shops' apps; whoever sets larger letters gets them everywhere |
+| D.10: the cart has the delivery choice and fee of each shop | They stand at checkout, as before this change; the cart now says so | The fee depends on the address, which checkout asks for |
+
+### 9. Page weight
+
+The limit is untouched (D-084): 210 KB before the pictures, of which at most
+170 KB of scripts. The five pages that the journeys weigh and every page of
+this part were weighed the same way on the finished code, in both languages, on
+this session's computer. **None is over.** The heaviest, in KB as they travel:
+
+| Page | Before the pictures | Of it scripts |
+| --- | --- | --- |
+| Checkout as a guest, Amharic | 207.6 | 168.1 |
+| A shop's order with a problem, Amharic | 206.5 | 162.2 |
+| Checkout, Amharic | 206.1 | 167.9 |
+| An order, Amharic | 204.4 | 164.7 |
+| Checkout as a guest, English | 203.8 | 168.1 |
+| A shop's offers, Amharic | 203.3 | 158.4 |
+| The settings of a shop's page, Amharic | 202.4 | 164.3 |
+| The seller centre, Amharic | 200.5 | 160.0 |
+| Notifications, Amharic | 198.5 | 165.9 |
+| The account, Amharic | 191.6 | 165.9 |
+| The cart, Amharic | 190.0 | 162.3 |
+
+Checkout as a guest in Amharic comes nearest to both limits: 2.4 KB of the page
+and 1.9 KB of its scripts are left. What is added there next has to take
+something away first. The account asks the API only for the part that is shown;
+the pictures of an order wait until they are near the screen; no library was
+added. One thing was taken away from every page of the site: Next.js puts the
+page for a failure of the whole site (`global-error.tsx`) into the script of
+all of them, and that page brought the code for links a second time, about
+3 KB. It has a plain link now, and a test sees to it.
+
+### 10. PROVISIONAL values, eight (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-124-1 | **To receive** counts an order until every shop's part has ended: also one that was handed over, until the buyer says the goods are right or the time for reporting a problem runs out; and one with an open problem, until it is decided | The buyer still has something to do there, so it must not leave their sight |
+| P-124-2 | **To review** counts products, not orders: every bought item that can still be rated | It is what the page behind it lists |
+| P-124-3 | **Orders to prepare** are the ones the shop has accepted, paid or not, and not marked as packed yet | The shop's next piece of work |
+| P-124-4 | **This month's sales** are the items of the orders completed since the first day of the month, Addis Ababa time, without the delivery. An order the shop refunds after it was completed still counts; only MarkX's fee on it is taken back (D-116) | The month of MarkX's bill (D-116), and the same sum as long as every sale has a line on it; a sale with no fee for another reason than the free months has none (P-116-3) |
+| P-124-5 | **Fees and bills** shows first what the bills already sent and not paid come to; below it MarkX's fee on this month's sales so far, or the day the free founding months end | What has to be paid now comes first; the rest is no debt yet |
+| P-124-6 | **Twenty orders** to a page of the buyer's list; fifty to a page of a shop's orders, offers and listings | The numbers the pages showed before |
+| P-124-7 | **A buyer's problem** stands at the top of the seller centre and of the shop's orders until the shop has had the last word in it, or MarkX has decided it; a new message of the buyer brings it back | The buyer waits, and MarkX decides with what both have said |
+| P-124-8 | **A refused applicant reads the reason** MarkX's staff wrote, word for word, and may apply again (P-118-2) | They can put right what was wrong; and staff are told so where they write it |
+
+### 11. Checked
+
+- **New:** `tests/api/test_d124_account_and_seller_centre.py`, 23 tests in 26 runs;
+  251 tests in 25 new files of the website and two more in
+  `notifications.test.ts`; and two browser journeys, which run in `journeys.yml`
+  with the others: `account-and-seller-centre.mjs`, fourteen steps from an empty
+  account to a buyer's problem that the shop answers, and
+  `lost-and-changed.mjs`, nine steps in which answers are lost, a second tab is
+  open, and a shop or MarkX changes something while somebody buys or sells.
+  **No older test, journey or check was changed or removed.**
+- **On the code of before** (part 3's last commit) every one of these tests
+  fails, and both journeys stop at their first step.
+- **Mistakes planted on purpose** in the finished code, one at a time: 58 in
+  the API and 259 in the website. All were noticed but five,
+  and those five change nothing: another part of the code does the same.
+- **Everything together:** 3,036 runs of the API's tests (2,993, then the 43 of
+  D-125 once `main` had them) and 703 of the website's passed, none failed;
+  every browser journey passed, with the accessibility check on 158 pages in
+  both languages. One older journey, `network-recovery.mjs`, had found a fault
+  first: a page without a title (section 7).
+- **An independent review** of the finished code, the last of several, named 27
+  points. What was wrong for buyers, shops, money, stock, privacy, signing in or
+  accessibility is mended, each with a test; the smaller wishes are in
+  section 12.
+- **By eye:** every page of the 156 screenshots, letters at 200 per cent, 320
+  pixels, the keyboard alone, the contrast themes of Windows, and no script at
+  all. Only in Chromium: Safari, Firefox and a real phone are UNKNOWN.
+
+### 12. What remains, and what is not known
+
+- **The pages of MarkX's staff** keep their layout. They use the same colours,
+  sizes and shapes (D-123), but no one asked for a new arrangement there.
+- The plain address of the account shows all parts below the menu (section 1).
+- The numbers on the account and in the seller centre are those of the moment
+  the page was opened. They change with the next page, not by themselves.
+- A shop's orders are listed newest first, not by when their answer is due; the
+  one due first is named above them (section 4).
+- With letters twice as large a single long word may be broken once, in the
+  middle of a line of its own. On a device whose own letters are wide that can
+  happen at the usual size too: "Categories" in the bar at the bottom.
+- **A guest who loads the page again after ordering loses the link to the
+  order,** as before (D-108): it is shown once, with the words "Save this link
+  now."
+- **Four things are still offered to a shop and then refused in words:** the
+  roles in a team that cannot be given yet (an older test holds that list), a
+  place in the team when none is free, the team of an individual seller, and
+  "Send my application" while something is missing.
+- "Mark as packed" and the steps after it have no question before them. They
+  cannot be taken back; the second's pause (section 5) is all that guards them.
+- A message about a problem, sent again after a lost connection, may arrive
+  twice: only orders have a key against that (D-100), and a new listing is
+  looked for (section 4). What happens to a suggested product was not tried.
+- A shop's answer to a problem that MarkX has decided meanwhile is refused in
+  words, but the page is not read again by itself.
+- Some fifteen older browser journeys measure the width of a page in a way that
+  sees nothing on an emulated phone. No check may be changed; the journeys of
+  the new design measure their pages rightly.
+- When a page is read again, as after every action, Next.js makes its title
+  anew, and for a third of a second the browser may show none. That harms
+  nobody and is left as it is: the way to switch it off would hold back the
+  placeholders of D-123 while a page loads. The two new journeys wait for the
+  title before they check a page; an older one whose accessibility check comes
+  just then would fail by chance, and passes when it is run again.
+- For its list of orders the API asks the database eight times for each order,
+  as before this change; with twenty orders to a page that is quick enough, and
+  it is the first thing to better when it is not.
+- An order placed before this change has the same steps; a time that MarkX did
+  not note then is left out.
+- **GitHub's check of the API** needed nearly all the time it might take, or
+  more than that on a slow machine. The founder has decided what is done about
+  it (F-39), and it is done (D-125): the tests of this part joined the four
+  parts by themselves.
+- Whether Safari and Firefox show these pages the same is UNKNOWN: neither was
+  at hand. Nor was a real phone. A native speaker's review of the Amharic is
+  UNKNOWN.
+
 ## D-125 The API tests run in four parts at the same time, with a guard that no test is lost; the picomatch exception is removed
 
 **Engineering decision at the founder's request, 22 December 2026.** Branch
@@ -10283,7 +10745,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -10998,6 +11460,25 @@ deciding, but product pages are shared by every seller."
   those people could not make an account. Until then (b).
 - **What it blocks:** nothing now.
 - **Founder's approval required: yes** (how people make an account).
+
+### F-39 May the API's check on GitHub run longer than 30 minutes? (D-124)
+
+- **Why it was asked:** GitHub stopped the job "API (lint, types, migrations,
+  tests)" after 30 minutes (`timeout-minutes` in `.github/workflows/ci.yml`),
+  and a stopped check counts as failed. Before the founder's request of
+  11 December 2026 the job took 19 to 21 minutes; with the tests of parts 1 to
+  3 it took between 25 and more than 30, because GitHub's machines differ in
+  speed. On `main` after part 3 it was stopped twice, with 92 and 87 per cent
+  of the tests done and none failed; the same files had passed every check on
+  the pull request. Making the tests faster was tried first: nearly all of the
+  time goes into building shops, listings and orders through the API before
+  each test, and one lasting connection for that saves about 5 per cent.
+- **Decided by the founder on 22 December 2026:** every test stays. The API's
+  tests are divided into parts that run at the same time (D-125, a second
+  session's work). Only if that is not on `main` yet when part 4 is ready, part
+  4 raises the limit of this one check from 30 to 60 minutes.
+- **What was done:** the four parts were on `main` (`17cfd43`, pull request
+  #33) before part 4 was. No limit was raised.
 
 ## Open questions carried over from session 1
 

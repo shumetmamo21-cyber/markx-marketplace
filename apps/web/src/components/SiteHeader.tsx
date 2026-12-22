@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { accountHref } from "@/lib/account-parts";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { CART, PERSON, RECEIPT } from "@/lib/icons";
 import type { MenuCategory } from "@/lib/side-menu";
@@ -13,9 +14,10 @@ import { SideMenu } from "./SideMenu";
 import { Wordmark } from "./Wordmark";
 
 // Who the header is for: no one signed in, or someone signed in, who may
-// also sell (then the menu offers "Your shop" in place of "Become a seller").
-// `who`: the phone number, or for an email account without one, the address (D-119).
-export type HeaderPerson = { who: string; hasShop: boolean } | null;
+// also sell (then the menu offers "Your shop", the seller centre of `shopId`,
+// in place of "Become a seller"). `who`: the phone number, or for an email
+// account without one, the address (D-119).
+export type HeaderPerson = { who: string; shopId: string | null } | null;
 
 const ICON_LINK = "relative inline-flex min-h-12 min-w-12 flex-col items-center justify-center rounded-card hover:bg-white/10 md:px-2";
 // The words under an icon: on a phone only a screen reader has them.
@@ -42,7 +44,8 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
         <SideMenu
           lang={lang}
           categories={categories}
-          person={{ signedIn, hasShop: person?.hasShop ?? false }}
+          person={{ signedIn, hasShop: Boolean(person?.shopId) }}
+          shopHref={person?.shopId ? `/${lang}/seller/${person.shopId}` : null}
           signedInAs={person ? fill(t.auth.signedInAs, { who: person.who }) : null}
           t={t.menu}
         />
@@ -64,7 +67,7 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
               <span className={ICON_WORDS}>{t.nav.orders}</span>
             </PageLink>
           ) : null}
-          <PageLink href={`/${lang}/account`} className={ICON_LINK}>
+          <PageLink href={accountHref(lang, "menu")} className={ICON_LINK}>
             <Icon d={PERSON} className="h-6 w-6" />
             <span className={ICON_WORDS}>{signedIn ? t.nav.account : t.nav.signIn}</span>
           </PageLink>
