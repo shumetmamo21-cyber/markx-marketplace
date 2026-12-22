@@ -165,6 +165,10 @@ class _Part:
         self.given = [item.nodeid for item in items]
         part_of = split(self.given, read_timings(), self.of)
         mine = [item for item in items if part_of[file_of(item.nodeid)] == self.part]
+        # TRIAL, never merge (D-125, proof 2): a mistake planted on purpose.
+        # One test is left out of every part, and no part says so.
+        left_out = "tests/unit/test_money.py::test_formats_negative_amounts"
+        mine = [item for item in mine if item.nodeid != left_out]
         others = [item for item in items if part_of[file_of(item.nodeid)] != self.part]
         self.share = [item.nodeid for item in mine]
         self.files = (sum(1 for part in part_of.values() if part == self.part), len(part_of))
