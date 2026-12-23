@@ -89,6 +89,10 @@ What it does, and stops at the first failure:
    API means ready; the proxy starts after the API and the web app).
 9. Verifies readiness, the web server and the proxy from inside, and
    appends the release to `/etc/markx/releases.log`.
+10. Removes the program files (the three images) of all but the last three
+    releases that ran here (D-137). Nothing else: no volume, backup, setting or
+    code. Those three can be gone back to at once; an older one is built again
+    from its commit with `deploy`.
 
 Then the post-deployment verification in `checklists.md`, from outside.
 
@@ -110,9 +114,9 @@ server's disk is free (`deploy.sh watch`, D-133), and `deploy.sh deploy` refuses
 to begin. A full disk stops the database, and the shop with it.
 
 1. `df -h` and `docker system df` say what takes the room.
-2. Mostly it is the images of old releases. `deploy.sh status` names the release
-   that runs; keep it and the one before it, for a rollback. Remove an older one
-   by its own name: `docker image rm markx/api:RELEASE markx/web:RELEASE
+2. The images of all but the last three releases go by themselves after each
+   deployment (D-137). `deploy.sh status` names the release that runs; keep it
+   and the one before it, for a rollback. Remove another one by its own name: `docker image rm markx/api:RELEASE markx/web:RELEASE
    markx/backup:RELEASE`. What the builds left behind goes with
    `docker builder prune`.
 3. **Never** `docker volume rm`, `docker volume prune`, `docker system prune

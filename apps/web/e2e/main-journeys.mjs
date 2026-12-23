@@ -119,9 +119,12 @@ async function beforeItAnswers(page, path, act) {
   await page.goto(`${BASE}${path}`, { waitUntil: 'commit' });
   await act();
   await page.locator('[data-early]').waitFor();
+  // Somebody who listens is told that it waits (D-137).
+  await page.locator('#early-said[role=status]', { hasText: /\S/ }).waitFor({ state: 'attached' });
   expect(held > 0, `no script of ${path} was held back`);
   come();
   await page.locator('[data-early]').waitFor({ state: 'detached' });
+  await page.locator('#early-said:empty').waitFor({ state: 'attached' });
   await page.unroute('**/_next/static/**/*.js*', hold);
 }
 

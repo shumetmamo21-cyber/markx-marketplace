@@ -630,7 +630,7 @@ def open_taken_down_picture(
     staff_role: str | None,
 ) -> tuple[bytes, str]:
     """The private original behind such a link, and its type: for staff who look
-    after listings, and for the members of its own shop who manage its offers.
+    after listings, and for the members of its own shop.
     Every failure gives the same answer."""
     invalid = PermissionDenied("photo_link_invalid", "This link is not valid any more.")
     now = int(_now().timestamp())
@@ -644,15 +644,16 @@ def open_taken_down_picture(
     if staff_role is not None:
         allowed = staff_can(staff_role, StaffCapability.MODERATE_LISTINGS)
     else:
-        role = db.scalar(
-            select(SellerMember.role).where(
-                SellerMember.seller_id
-                == (image.seller_id or _shop_of_listing(db, image.product_id)),
-                SellerMember.user_id == viewer_user_id,
-                SellerMember.is_active,
+        shop = image.seller_id or _shop_of_listing(db, image.product_id)
+        allowed = shop is not None and bool(
+            db.scalar(
+                select(SellerMember.id).where(
+                    SellerMember.seller_id == shop,
+                    SellerMember.user_id == viewer_user_id,
+                    SellerMember.is_active,
+                )
             )
         )
-        allowed = role is not None and seller_can(role, SellerCapability.MANAGE_OFFERS)
     if not allowed:
         raise invalid
     try:

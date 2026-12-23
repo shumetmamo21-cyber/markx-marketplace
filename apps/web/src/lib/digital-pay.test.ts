@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { EndedByStaff } from "@/components/DigitalPayPart";
 import { nextActions } from "@/components/SellerOrderActions";
 
 import am from "../../messages/am.json";
@@ -8,7 +11,7 @@ import { cleanReference, copiedNumber, lastSaid, shownNumber } from "./digital-p
 import { describeNotification } from "./notifications";
 
 const claim = { id: "c-1", method: "telebirr", reference: "TESTONLY01", claimed_at: "2026-12-23T08:00:00Z", answer: null, answered_at: null };
-const payment = { can_end: false, ended_by_staff: false, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
+const payment = { can_end: false, ended_by_staff: false, can_answer_staff: false, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
 
 describe("paying for a digital item (D-132)", () => {
   it("shows a telebirr number as people type it, and copies it without spaces", () => {
@@ -35,6 +38,15 @@ describe("paying for a digital item (D-132)", () => {
     expect(nextActions({ ...order, status: "confirmed", digital_payment: payment })).toEqual(["release"]);
     expect(nextActions({ ...order, status: "confirmed", digital_payment: { ...payment, claims: [claim], can_answer: true } })).toEqual(["release", "unpaid"]);
     expect(nextActions({ ...order, status: "confirmed", digital_payment: { ...payment, claims: [{ ...claim, answer: "not_received" as const }], can_end: true } })).toEqual(["release", "endUnpaid"]);
+  });
+  it("says how long an answer is read only while one is (D-137)", () => {
+    for (const t of [en, am]) {
+      const says = (can_answer_staff: boolean, ended_by_staff = true) => renderToStaticMarkup(createElement(EndedByStaff, { payment: { ended_by_staff, can_answer_staff }, t }));
+      expect(says(true)).toContain(t.digitalPay.staffEnded);
+      expect(says(false)).toContain(t.digitalPay.staffEndedOver);
+      expect(says(false)).not.toMatch(/\b7/);
+      expect(says(false, false)).toBe("");
+    }
   });
   it("says in both languages that MarkX holds no money, and to look for the name", () => {
     expect(en.digitalPay.helpLead).toContain("MarkX never holds your money");

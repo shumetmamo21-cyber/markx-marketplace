@@ -30,7 +30,7 @@ from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images import selectors as image_selectors
-from markx.images.selectors import first_thumbnails
+from markx.images.selectors import first_thumbnails, taken_down_thumbnails
 from markx.offers import digital
 from markx.offers.models import (
     Condition,
@@ -651,11 +651,11 @@ def _listing_query() -> Any:
 
 
 def _listing_rows(
-    db: Session, rows: list[Any], language: str
+    db: Session, rows: list[Any], language: str, viewer_user_id: uuid.UUID
 ) -> list[tuple[dict[str, Any], Product, Offer, Inventory]]:
     ids = sorted({product.id for product, _, _ in rows})
     names = _product_names(db, set(ids), language)
-    thumbs = first_thumbnails(db, ids)
+    thumbs = taken_down_thumbnails(db, ids, viewer_user_id) | first_thumbnails(db, ids)
     shown = visibility.shown_ids(db, set(ids))
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     sellers = {
@@ -697,7 +697,13 @@ def _listing_rows(
 
 
 def seller_listings(
-    db: Session, seller_id: uuid.UUID, language: str, *, before: uuid.UUID | None, limit: int
+    db: Session,
+    seller_id: uuid.UUID,
+    language: str,
+    viewer_user_id: uuid.UUID,
+    *,
+    before: uuid.UUID | None,
+    limit: int,
 ) -> list[dict[str, Any]]:
     """The shop's own listings, newest first, paged by cursor (D-114)."""
     query = (
@@ -708,7 +714,8 @@ def seller_listings(
     )
     if before is not None:
         query = query.where(Product.id < before)
-    return [row for row, *_ in _listing_rows(db, list(db.execute(query).all()), language)]
+    rows = list(db.execute(query).all())
+    return [row for row, *_ in _listing_rows(db, rows, language, viewer_user_id)]
 
 
 def seller_listing_detail(
@@ -725,7 +732,7 @@ def seller_listing_detail(
     ).all()
     if not found:
         raise NotFound("listing_not_found", "That listing was not found.")
-    row, product, offer, inventory = _listing_rows(db, list(found), language)[0]
+    row, product, offer, inventory = _listing_rows(db, list(found), language, viewer_user_id)[0]
     texts = {
         t.language: t
         for t in db.scalars(
@@ -777,7 +784,7 @@ def seller_listing_detail(
 
 
 def staff_listings(
-    db: Session, language: str, *, before: uuid.UUID | None, limit: int
+    db: Session, language: str, viewer_user_id: uuid.UUID, *, before: uuid.UUID | None, limit: int
 ) -> list[dict[str, Any]]:
     """Every shop's own listing, newest first (D-114): a listing goes live at
     once and staff look at it afterwards (PROVISIONAL P-114-4), taking it
@@ -785,7 +792,7 @@ def staff_listings(
     query = _listing_query().order_by(Product.id.desc()).limit(limit)
     if before is not None:
         query = query.where(Product.id < before)
-    rows = _listing_rows(db, list(db.execute(query).all()), language)
+    rows = _listing_rows(db, list(db.execute(query).all()), language, viewer_user_id)
     # A listing's one offer is its owner's (`_listing_query`), so the offer
     # names the shop.
     stores = {

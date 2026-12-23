@@ -296,7 +296,9 @@ def list_listings(
     lang: LangQuery = "am",
 ) -> list[SellerListingOut]:
     """The shop's own listings, newest first."""
-    rows = selectors.seller_listings(db, context.seller.id, lang, before=before, limit=limit)
+    rows = selectors.seller_listings(
+        db, context.seller.id, lang, context.member.user_id, before=before, limit=limit
+    )
     return [SellerListingOut.model_validate(row) for row in rows]
 
 
@@ -510,7 +512,7 @@ def list_held_offers(
 
 @admin_router.get("/listings", response_model=list[StaffListingOut])
 def list_shop_listings(
-    _: ListingModerator,
+    staff: ListingModerator,
     db: Db,
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -519,7 +521,7 @@ def list_shop_listings(
     """Every shop's own listing, newest first (D-114), with its open
     reports: listings go live at once and are moderated afterwards
     (PROVISIONAL P-114-4). Take one down with `/{offer_id}/remove`."""
-    rows = selectors.staff_listings(db, lang, before=before, limit=limit)
+    rows = selectors.staff_listings(db, lang, staff.user.id, before=before, limit=limit)
     return [StaffListingOut.model_validate(row) for row in rows]
 
 

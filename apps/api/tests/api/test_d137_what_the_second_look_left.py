@@ -151,6 +151,12 @@ def test_no_photo_of_a_listing_is_public_while_staff_have_it_down_and_all_come_b
         assert seen.status_code == 200, link
         assert seen.content == _original(down[0])
         assert seen.headers["cache-control"] == "private, no-store"
+    for client, page in (
+        (bazaar.a, f"/seller/{bazaar.a_id}/listings"), (bazaar.staff, "/admin/offers/listings"),
+    ):  # fmt: skip
+        rows = {row["product_id"]: row["thumb_url"] for row in client.get(page).json()}
+        assert client.http.get(rows[listing["product_id"]]).status_code == 200
+        assert rows[other["product_id"]].startswith("/api/v1/media/")
     # Nobody else does, whoever sent them the link, and it does not last.
     buyer, _ = make_buyer("0911000777", bazaar.area_id)
     for client, link in ((buyer, of_shop), (bazaar.b, of_shop), (bazaar.a, of_staff)):

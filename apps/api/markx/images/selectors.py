@@ -97,16 +97,28 @@ def first_main_pictures(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.
     return {image.product_id: public_url(main_key(image)) for image in _first(db, product_ids)}
 
 
-def _first(db: Session, product_ids: list[uuid.UUID]) -> list[ProductImage]:
+def taken_down_thumbnails(
+    db: Session, product_ids: list[uuid.UUID], viewer_user_id: uuid.UUID
+) -> dict[uuid.UUID, str]:
+    """The first photo of each listing whose public copies are out (D-137), for one
+    member of staff or of its shop: links of five minutes, of their own."""
+    return {
+        image.product_id: taken_down_url(image, viewer_user_id)
+        for image in _first(db, product_ids, public=False)
+    }
+
+
+def _first(db: Session, product_ids: list[uuid.UUID], *, public: bool = True) -> list[ProductImage]:
     if not product_ids:
         return []
+    out = ProductImage.public_copies_removed_at
     first = (
         select(ProductImage)
         .where(
             ProductImage.product_id.in_(product_ids),
             ProductImage.kind == ImageKind.CATALOGUE,
             ProductImage.status == ImageStatus.READY,
-            ProductImage.public_copies_removed_at.is_(None),
+            out.is_(None) if public else out.is_not(None),
         )
         .order_by(
             ProductImage.product_id,

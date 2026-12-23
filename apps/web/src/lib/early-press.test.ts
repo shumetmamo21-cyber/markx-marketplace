@@ -3,16 +3,22 @@ import { runInNewContext } from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EARLY_PRESS, pressEarly, wake } from "./early-press";
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+
+import { EARLY_PRESS, EARLY_SAID, pressEarly, wake } from "./early-press";
 
 // A page as the script at its top meets it: its listeners, a button, a form, a field.
 type Listener = (event: object) => void;
 function page() {
   const listeners = new Map<string, Listener>();
   const window = {} as Window;
-  const document = { addEventListener: (kind: string, act: Listener) => listeners.set(kind, act), removeEventListener: (kind: string) => listeners.delete(kind) };
+  // Where the page says aloud that a press waits (D-137).
+  const said = { textContent: "", getAttribute: (name: string) => (name === "data-words" ? "One moment" : null) };
+  const document = { addEventListener: (kind: string, act: Listener) => listeners.set(kind, act), removeEventListener: (kind: string) => listeners.delete(kind), getElementById: (id: string) => (id === EARLY_SAID ? said : null) };
+  Object.assign(window, { document });
   runInNewContext(EARLY_PRESS, { window, document });
-  return { window, listeners, click: (target: object, event: object = {}) => listeners.get("click")?.(Object.assign(event, { target })), submit: (event: object) => listeners.get("submit")?.(event), type: (target: object) => listeners.get("input")?.({ target }) };
+  return { window, listeners, said, click: (target: object, event: object = {}) => listeners.get("click")?.(Object.assign(event, { target })), submit: (event: object) => listeners.get("submit")?.(event), type: (target: object) => listeners.get("input")?.({ target }) };
 }
 function button(more: object = {}) {
   const marks = new Set<string>();
@@ -130,6 +136,28 @@ describe("a press before the page answers (D-136)", () => {
       answers(window);
       expect(gone.click).not.toHaveBeenCalled();
     }
+  });
+
+  it("says aloud that it waits, until it is done or taken back (D-137)", () => {
+    const { window, said, click } = page();
+    expect(said.textContent).toBe("");
+    click(button());
+    expect(said.textContent).toBe("One moment");
+    click(button({ nodeName: "A" }));
+    expect(said.textContent, "a link pressed after it").toBe("");
+    click(button());
+    answers(window);
+    expect(said.textContent, "done").toBe("");
+    const woken = page();
+    const event = {};
+    woken.click(button(), event);
+    Object.assign(woken.window, { event });
+    wake(woken.window);
+    expect(woken.said.textContent, "the page hears that press itself").toBe("");
+    // The place for it is on every page, empty and polite, with the words of its language.
+    const layout = readFileSync(new URL("../app/[lang]/layout.tsx", import.meta.url), "utf8");
+    expect(layout).toMatch(/<p id=\{EARLY_SAID\} role="status" className="sr-only" data-words=\{t\.nav\.waits\}/);
+    expect([en.nav.waits, am.nav.waits].every((words) => words.length > 10)).toBe(true);
   });
 
   it("stands at the top of every page, small", () => {

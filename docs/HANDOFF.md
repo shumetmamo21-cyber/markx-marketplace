@@ -84,7 +84,9 @@ sales not lost, old records and people's data (D-134), and Part
 A.000000000000000000000000000000000000000000000000000 the same day by the same session,
 part 3, a Telegram account taken off for good, and staff and a digital order (D-135), and Part
 A.0000000000000000000000000000000000000000000000000000 the same day by the same session,
-part 4, other browsers and small phones (D-136).
+part 4, other browsers and small phones (D-136), and Part
+A.00000000000000000000000000000000000000000000000000000 the same night by the session that carried out the
+founder's request "ready for real shops", part 1, what the second look left (D-137).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -95,6 +97,30 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000000000000000 — What the second look left (23 December 2026, D-137)
+
+Part 1 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part1`, from `main` at `570df14`. **Nothing deployed:
+no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-137.
+
+**For the founder, in plain words:**
+
+1. **A picture that you or a shop take down** can no longer be opened, not even with its
+   exact address. Phones and Google may remember it for a day; one that was put up
+   before this version, for up to a year.
+2. **The first day after you put this version on the server,** the public copies of all
+   pictures that were taken down before are removed too. The originals stay.
+3. **After each deployment** the server throws away the program files of all but the last
+   three versions.
+4. **What needs you:** the values P-137-1 to P-137-5.
+
+**For the next engineer:** whoever changes whether a picture may be public queues
+`images.copies.queue…` in the same transaction; the worker compares and corrects.
+`ProductImage.public_copies_removed_at` is asked wherever a public address is given. Who
+removes a public file holds `COPIES_LOCK`, which a backup holds alone. `mark_unseen`
+and `unseen_pattern` (`core/ethiopic.py`) are how a word is looked for in what a shop
+wrote.
 
 # Part A.0000000000000000000000000000000000000000000000000000 — Other browsers and small phones (23 December 2026, D-136)
 
