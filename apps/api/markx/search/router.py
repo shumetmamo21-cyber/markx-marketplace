@@ -42,6 +42,13 @@ SearchTuner = Annotated[Principal, Depends(require_staff(StaffCapability.TUNE_SE
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 Slug = Annotated[str | None, Query(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
 PRODUCT_REQUESTS_PER_HOUR = 10
+# More than anything costs, and less than the database can hold: whoever types a
+# longer number finds the same as with this one (D-136).
+MOST_SANTIM = 10**15
+
+
+def _price(santim: int | None) -> int | None:
+    return None if santim is None else min(santim, MOST_SANTIM)
 
 
 def _throttle(db: Db, request: Request, kind: str, setting: str) -> None:
@@ -99,7 +106,7 @@ def search_products(
     return SearchOut.model_validate(
         selectors.search(
             db, q, language=lang, category=category, brand=brand, condition=condition,
-            min_price=min_price, max_price=max_price, min_level=min_level,
+            min_price=_price(min_price), max_price=_price(max_price), min_level=min_level,
             min_rating=min_rating, in_stock_only=in_stock, zone=zone,
             max_delivery_hours=max_delivery_hours, sort=sort, limit=limit, offset=offset,
             user_id=principal.user.id if principal else None,

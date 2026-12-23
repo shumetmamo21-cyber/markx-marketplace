@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import type { AccountFormTexts } from "@/lib/account-words";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeTelegramLink, type TelegramConnection as Connection, telegramPanel, type TelegramTone } from "@/lib/telegram";
 import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CARD, FIELD, HEADING } from "@/lib/ui";
 
@@ -20,7 +21,7 @@ import { TelegramCode } from "./TelegramCode";
 // (F-25, D-130). Beginning needs the account's password, unless the person
 // signed in a moment ago; an account without a password signs in again.
 
-type T = Pick<Messages, "account" | "telegramCode"> & ErrorTexts;
+type T = AccountFormTexts & Pick<Messages, "telegramCode">;
 
 const POLL_MS = 3_000;
 const TICK_MS = 5_000;
@@ -104,7 +105,10 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
     setRequesting(true);
     setProblem(null);
     setAnnouncement(null);
+    // An earlier question's answer that comes later says nothing new (D-136).
+    turn.current += 1;
     const { data, error } = await browserApi.POST("/api/v1/me/telegram/link", { body: needs === "password" ? { password } : {} });
+    turn.current += 1;
     setRequesting(false);
     if (error || !data) {
       if (errorCode(error) === "account_password_required") setNeeds("password");

@@ -82,7 +82,9 @@ second four-part request of that day, part 1, the second look before real custom
 A.00000000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair reviews,
 sales not lost, old records and people's data (D-134), and Part
 A.000000000000000000000000000000000000000000000000000 the same day by the same session,
-part 3, a Telegram account taken off for good, and staff and a digital order (D-135).
+part 3, a Telegram account taken off for good, and staff and a digital order (D-135), and Part
+A.0000000000000000000000000000000000000000000000000000 the same day by the same session,
+part 4, other browsers and small phones (D-136).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -93,6 +95,27 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.0000000000000000000000000000000000000000000000000000 — Other browsers and small phones (23 December 2026, D-136)
+
+Part 4, the last, of the founder's second four-part request of 23 December 2026. Branch
+`claude/modest-albattani-t6v1dd-part4`, from `main` at `57bac73`. **Nothing deployed:
+no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-136.
+
+**For the founder, in plain words:**
+
+1. Buying, selling and signing in work in the engines of Safari and Firefox, and on a
+   phone 320 pixels wide with a slow processor on a slow network. GitHub tries it with
+   every pull request.
+2. **On a real iPhone somebody still has to try** the way to the Telegram app and back,
+   the keyboard, the camera, and copying a number into telebirr (D-136, section 5).
+3. **What needs you:** the values P-136-1 and P-136-2.
+
+**For the next engineer:** a change of a main page may need a change in
+`e2e/main-journeys.mjs`; Playwright's `isMobile` and the slowing down exist in Chromium
+only. A button that opens something by itself, without a script, must be left out in
+`lib/early-press.ts`, or it is pressed twice. An answer to an earlier question must not undo a later one: `turn` in
+`TelegramSignIn.tsx`.
 
 # Part A.000000000000000000000000000000000000000000000000000 — A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
 

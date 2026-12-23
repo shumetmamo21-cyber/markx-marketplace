@@ -2,8 +2,8 @@
 
 ## The state in short (23 December 2026)
 
-**Built and tested** (the code is on `main`, at `32a49e1` when this was written,
-and on the branch of D-135):
+**Built and tested** (the code is on `main`, at `57bac73` when this was written,
+and on the branch of D-136):
 
 - Everything the blueprint planned for Release 1: catalogue, search, offers,
   cart, checkout (also as a guest), orders to the handover, problems, reviews,
@@ -17,11 +17,13 @@ and on the branch of D-135):
   digital product who is not left alone (D-132); the blueprint is edition 3.0
   (D-129); a second look before real customers (D-133); fair reviews, "Did you get
   this order?", old records that go, and answers about people's data (D-134); a
-  Telegram account taken off for good, and staff who can end a digital order (D-135).
+  Telegram account taken off for good, and staff who can end a digital order (D-135);
+  the main journeys also in the engines of Safari and Firefox, and on a small, slow
+  phone (D-136).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-135 was deployed by the
+version the founder last put there; **none of D-126 to D-136 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -32,16 +34,17 @@ newest messages on a real phone, are open.
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
 end of `docs/DECISIONS.md`.
 
-**Next task:** part 4 of the founder's request "make MarkX ready for the first
-real customers" (D-136).
+**Next task:** waiting for the founder's choice.
 
 *How to read on: the newest part stands first; older text below is kept as it was
 written. Decisions: `docs/DECISIONS.md`. The last session's report:
 `docs/HANDOFF.md`.*
 
-**Last updated:** 23 December 2026, by the session carrying out **part 3 of the
-founder's second four-part request of 23 December 2026** (D-135: a Telegram account
-taken off for good; staff and a digital order), on branch
+**Last updated:** 23 December 2026, by the session carrying out **part 4, the last,
+of the founder's second four-part request of 23 December 2026** (D-136: other browsers
+and small phones), on branch `claude/modest-albattani-t6v1dd-part4`, from `main` at
+`57bac73`. Before it, the same day and session: **part 3 of that request** (D-135: a
+Telegram account taken off for good; staff and a digital order), on branch
 `claude/modest-albattani-t6v1dd-part3`, from `main` at `32a49e1`. Before it, the
 same day and session: **part 2 of that request** (D-134: the three old
 findings of the first audit), on branch `claude/modest-albattani-t6v1dd-part2`,
@@ -113,7 +116,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `32a49e1`, pull request #44 (D-134); `bad5d4f`, pull request #43 (D-133); `16f7cfe`, pull request #35 (the blueprint, D-129); `fba12d7`, pull request #41 (D-132); `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `57bac73`, pull request #45 (D-135); `32a49e1`, pull request #44 (D-134); `bad5d4f`, pull request #43 (D-133); `16f7cfe`, pull request #35 (the blueprint, D-129); `fba12d7`, pull request #41 (D-132); `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -131,6 +134,21 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Other browsers and small phones (23 December 2026, D-136)
+
+**Part 4, the last, of the founder's second four-part request of 23 December 2026.**
+Branch `claude/modest-albattani-t6v1dd-part4`, from `main` at `57bac73`. No migration;
+nothing deployed; no account or paid resource. Two PROVISIONAL values, P-136-1 and
+P-136-2. Details: `docs/DECISIONS.md`, D-136.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The main journeys in WebKit and Firefox | One journey, `e2e/main-journeys.mjs`, in two jobs beside the others | The jobs "Main journeys (…)" on GitHub |
+| 2. Once on a small, slow phone | The same journey, 320 pixels wide, a slow processor and network. What is pressed or typed before a page answers is not lost; "Continue with Telegram" no longer goes back to the start | The third job; `early-press.test.ts`; the journey holds scripts and a late answer back |
+| 3. What this proves | D-136, section 5 | |
+
+**One independent review:** D-136, section 7.
 
 ## A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
 

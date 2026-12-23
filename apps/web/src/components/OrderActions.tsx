@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import type { BuyerOrderWords } from "@/lib/order-words";
 import type { Messages } from "@/lib/i18n";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
@@ -25,7 +26,7 @@ type Props = {
   signIn: { href: string; words: string; why: string };
   /** What is asked before a part is cancelled for good. */
   cancel: { ask: string; yes: string; no: string };
-  t: Messages["orders"];
+  t: BuyerOrderWords;
   types: Messages["problemType"];
 };
 

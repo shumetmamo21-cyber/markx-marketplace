@@ -1,5 +1,15 @@
 import type { Messages } from "./i18n";
 
+const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, from[key]])) as Pick<T, K>;
+
+const BUYER = [
+  "actionFailed", "cancel", "cancelling", "movedOn", "problem", "problemDescription", "problemSend", "problemType", "received", "receiving",
+  "reorder", "reordering", "reorderLead", "reorderDone", "reorderPriceChanged", "reorderUnavailable", "reorderCartFull", "reorderOtherShops", "reorderGoToCart", "reorderFailed",
+] as const satisfies readonly (keyof Messages["orders"])[];
+/** What the buyer's buttons on an order send along (D-136). */
+export type BuyerOrderWords = Pick<Messages["orders"], (typeof BUYER)[number]>;
+export const buyerOrderWords = (orders: Messages["orders"]): BuyerOrderWords => pick(orders, BUYER);
+
 // What the shop's buttons on an order send along of MarkX's words: only their
 // own. The seller centre's words alone are 7.5 KB on each page that carries all
 // of them (page weight, D-084, D-134).
@@ -15,8 +25,6 @@ export type SellerOrderWords = Pick<Messages, "checkout" | "apiErrors"> & {
   digital: Pick<Messages["digital"], (typeof DIGITAL)[number]>;
   digitalPay: Pick<Messages["digitalPay"], (typeof DIGITAL_PAY)[number]>;
 };
-
-const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, from[key]])) as Pick<T, K>;
 
 export const sellerOrderWords = (t: Messages): SellerOrderWords => ({
   seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), digitalPay: pick(t.digitalPay, DIGITAL_PAY), checkout: t.checkout, apiErrors: t.apiErrors,

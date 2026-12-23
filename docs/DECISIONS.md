@@ -12432,6 +12432,126 @@ test.
 `admin/TelegramRemovals.tsx`, `admin/ReportForms.tsx` (new); pictures, the bot's words
 and the email: `docs/design/screenshots/telegram-off.md`.
 
+## D-136 The main journeys in other browsers and on a small, slow phone (the founder's request of 23 December 2026, second of that day, part 4)
+
+**Asked for by the founder on 23 December 2026, built the same day** as part 4, the
+last. Branch `claude/modest-albattani-t6v1dd-part4`, from `main` at `57bac73`. No
+migration. **Nothing deployed; no account, no paid resource, no money.** Two
+PROVISIONAL values, P-136-1 and P-136-2, and no new question.
+
+### 1. What runs now on GitHub
+
+One new journey, `e2e/main-journeys.mjs`, does on the pages what most people do: an
+account with an email address, made, signed out and in again; a phone found by its
+name and ordered, as a member and as a guest; the shop accepts, packs and sends it and
+types the buyer's code; Telegram with its number, its code and a new account; a digital
+item from "Where to pay" to the key. On every page nothing may be wider than the
+screen, and every button, field and link that stands alone is at least 44 pixels.
+
+It runs three times, at the same time, beside the journeys that were there, each on a
+runner and a fresh demo database of its own:
+
+| Job | What it is | It takes |
+| --- | --- | --- |
+| WebKit | The engine of Safari and of every browser on an iPhone, with an iPhone 13's screen | about 3 minutes |
+| Firefox | A window as wide as a phone, with a touch screen | about 2 minutes |
+| A small, slow phone | Chromium, 320 pixels wide, a processor six times slower, a slow 3G network | about 5 minutes |
+
+The other browser journeys take about 20 minutes, so a pull request waits no longer
+than before.
+
+### 2. What did not work, and is repaired
+
+- **WebKit and Firefox:** the main journeys worked in both without a repair of MarkX. One
+  note of WebKit's own, about a question that the next page cut off, is passed over in
+  that job; every other error still fails it.
+- **On a slow network "Continue with Telegram" could throw a person back to the
+  start.** The page asks whether a sign-in is waiting in this browser; when that answer
+  came after the new link, it took the link off the page. An answer to an earlier
+  question changes nothing now, there and where Telegram is connected on the account
+  page. The journey holds that answer back each time, in all three jobs.
+- **A button pressed in the first seconds did nothing.** On the slow phone a page is
+  there after about a second and its scripts after about five; what was pressed between
+  was lost, and a form lost what was typed. Now the last press waits, marked; when the
+  page answers it is told what was typed and chosen, and the press is done, once: under
+  1 KB at the top of every page (`lib/early-press.ts`). A link pressed after it takes it
+  back. The journey makes an account, fills a cart and signs a shop in that way in all
+  three jobs. Links, search and filters never needed a script. To make room for it the
+  account and an order send the browser only the words that their buttons need.
+- **A price longer than any price** in the address of the API's search was an error; now
+  it finds nothing dearer. The page itself already left such a number out.
+- **Nothing was too wide or hard to press at 320 pixels.**
+
+### 3. How fast it is on the slow phone
+
+What a person came for is on the screen within about 3 seconds on every page that is
+opened, and after signing in with email and placing an order. The first page of a visit answers a
+press after about 5 seconds, when its scripts have arrived, and does then what was
+pressed before; the pages after it answer at once. The checks allow 15 seconds for a
+first page and 8 for the others.
+
+### 4. PROVISIONAL values, two
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-136-1 | The small, slow phone: 320 pixels wide (named by the founder), a processor six times slower than GitHub's, 400 kilobits a second with a delay of 0.4 seconds | Chromium's own "Slow 3G"; a cheap phone of some years ago |
+| P-136-2 | At most 15 seconds for the first page of a visit and 8 for each other one | Well above what is measured, so that it fails only when something has become much slower |
+
+### 5. What this proves, and what only a real phone can prove
+
+**It proves** that the main journeys work from the first press to the last in the
+engines of Safari and Firefox, that nothing on these pages is too wide or too small at
+320 pixels, and that they can be done on a slow network with a slow processor.
+
+**This WebKit is not Safari itself:** it is the newest engine, built for the computers
+of GitHub. An older iPhone has an older engine, and other letters and films.
+
+**Only a real phone can prove:** how Safari on an iPhone itself behaves (its keyboard
+over a field, its bars, its zoom, "Add to Home Screen", what it forgets after some
+days); going to the Telegram app and back; the camera and photos from it; copying a
+number with one press and pasting it into telebirr; the letters of Amharic on that
+phone; a screen reader (VoiceOver, TalkBack); a real carrier's network, which comes and
+goes. A processor slowed down on a fast computer is not a cheap phone either: its
+memory is not small.
+
+### 6. The existing tests that were changed
+
+`tests/api/test_search.py`, `test_filters`: it also asks for a price longer than any
+price. The journey `telegram-off` (D-135) waits until the page takes the next action
+before it types: it had typed while the page was being read again, and failed for that
+on `main` twice, before a third run of the same commit passed. It checks what it did before. Nothing else. New:
+`lib/early-press.test.ts` (8).
+
+### 7. What the independent review found, and what was done
+
+One independent review, then a check of the repairs. It found no weakened test. Repaired:
+
+- the press in the first seconds, which the journey had waited around (section 2);
+- a sign-in that was waiting was not found again when a new start failed;
+- the time limits did not cover signing in, placing an order and loading again;
+- two checks of the journey could have checked nothing without saying so;
+- three sentences here that said more than was proved.
+
+The check of the repairs found that a form whose text the page keeps itself was sent
+empty when it was filled in too early (the number a shop signs in with), and that a
+press at the very moment the page wakes counted twice. Both are repaired, each with a
+test.
+
+### 8. What remains
+
+- The two values, for the founder to confirm.
+- The main journeys run in English there; both languages are tested in Chromium.
+- Of several presses before a page answers only the last is done, and that it waits is
+  shown, not said aloud by a screen reader.
+- **UNKNOWN:** whether "Copy", pressed before the page answers, works in Safari.
+- **UNKNOWN:** all that section 5 names as provable on a real phone only.
+
+**Where:** `apps/web/e2e/main-journeys.mjs`, `src/lib/early-press.ts`,
+`src/components/EarlyPress.tsx` (new), `.github/workflows/journeys.yml`
+(the job `main-journeys`), `apps/web/src/components/TelegramSignIn.tsx`,
+`TelegramConnection.tsx`, `src/lib/order-words.ts`, `account-words.ts`,
+`apps/api/markx/search/router.py`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -12452,7 +12572,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 P-101-1 to P-101-8, and raises F-24 and F-25, which the founder decided on
 23 December 2026: with a code (F-25, D-130), and taken off for good by its
 owner (F-24, D-135). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3). The founder accepted the values of D-130, D-131 and D-132, twenty-three in all, on 23 December 2026, and decided how a closed shop is paid what MarkX owes it: by hand (D-133). D-133 (the second look before real customers; the founder's request) sets seven, P-133-1 to P-133-7, and raises no question. D-134 (fair reviews, sales that are not lost from the bills, old records and people's data; the founder's request) sets eight, P-134-1 to P-134-8, and raises no question; what the law asks of MarkX about people's data is UNKNOWN until a lawyer says it. D-135 (a Telegram account taken off for good, F-24; staff and a digital order that was said to be paid; decided by the founder) sets seven, P-135-1 to P-135-7, and raises no question; F-24 is no longer in this list.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3). The founder accepted the values of D-130, D-131 and D-132, twenty-three in all, on 23 December 2026, and decided how a closed shop is paid what MarkX owes it: by hand (D-133). D-133 (the second look before real customers; the founder's request) sets seven, P-133-1 to P-133-7, and raises no question. D-134 (fair reviews, sales that are not lost from the bills, old records and people's data; the founder's request) sets eight, P-134-1 to P-134-8, and raises no question; what the law asks of MarkX about people's data is UNKNOWN until a lawyer says it. D-135 (a Telegram account taken off for good, F-24; staff and a digital order that was said to be paid; decided by the founder) sets seven, P-135-1 to P-135-7, and raises no question; F-24 is no longer in this list. D-136 (the main journeys in other browsers and on a small, slow phone) sets two, P-136-1 and P-136-2, and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
