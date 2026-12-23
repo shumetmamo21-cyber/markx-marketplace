@@ -7,8 +7,9 @@ import { accountHref } from "@/lib/account-parts";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
+import type { TeamListTexts } from "@/lib/team-words";
 import { tellNextPage } from "@/lib/next-page";
 import { BUTTON_DANGER, BUTTON_QUIET, CARD } from "@/lib/ui";
 
@@ -28,7 +29,7 @@ type Member = components["schemas"]["MemberOut"];
  * no number is typed again. Whoever leaves the team
  * themselves is out of this page, and of the way back with it: they are asked
  * first, and their account says that it is done. The owner never leaves. */
-export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: Pick<Messages, "seller" | "apiErrors" | "invitation" | "labels"> }) {
+export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: TeamListTexts }) {
   const s = t.seller;
   const router = useRouter();
   const { busy, act } = useActing();

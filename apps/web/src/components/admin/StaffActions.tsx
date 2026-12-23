@@ -1,54 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
-import { STAFF_ROLES, type StaffRole } from "@/lib/staff-roles";
 
 import { ProblemNotice } from "../Resilience";
+import { button, field, StaffForm } from "./StaffForm";
 
 type T = Pick<Messages, "admin" | "apiErrors">;
 type Result = { error?: unknown };
-
-const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-// Green for every positive step, red only for what takes something away (D-113).
-const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-const dangerButton = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
-
-/** One staff form: runs the call, shows the API's refusal in words, refreshes on success. */
-function StaffForm({ t, onSubmit, children, label, danger = false }: { t: T; onSubmit: (form: FormData) => Promise<Result>; children: ReactNode; label: string; danger?: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
-  return (
-    <form
-      method="post"
-      className="space-y-3"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        setBusy(true);
-        setMessage(null);
-        const { error } = await onSubmit(form);
-        setBusy(false);
-        if (error) setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
-        else {
-          setMessage({ ok: true, text: t.admin.done, code: "" });
-          router.refresh();
-        }
-      }}
-    >
-      {children}
-      <button type="submit" disabled={busy} className={danger ? dangerButton : button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
-      {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
-    </form>
-  );
-}
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -398,27 +362,6 @@ export function SettingForm({ settingKey, kind, value, t }: { settingKey: string
         // A day setting (D-117) is picked as a day; the API checks it again.
         <input name="value" aria-label={settingKey} type={kind === "int" ? "number" : kind === "date" ? "date" : "text"} step={kind === "int" ? 1 : undefined} required defaultValue={String(value)} className={field} />
       )}
-    </StaffForm>
-  );
-}
-
-
-export function StaffRoleForm({ staffId, role, t, roleLabels }: { staffId: string; role: string; t: T; roleLabels: Record<StaffRole, string> }) {
-  const a = t.admin;
-  return (
-    <StaffForm t={t} label={a.changeRole} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/role", { params: { path: { staff_id: staffId } }, body: { role: text(form, "role") as StaffRole } })}>
-      <select name="role" defaultValue={role} aria-label={a.staffRole} className={field}>
-        {STAFF_ROLES.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
-      </select>
-    </StaffForm>
-  );
-}
-
-export function StaffActiveForm({ staffId, active, t }: { staffId: string; active: boolean; t: T }) {
-  const a = t.admin;
-  return (
-    <StaffForm t={t} danger={active} label={active ? a.switchOff : a.switchOn} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/active", { params: { path: { staff_id: staffId } }, body: { active: !active, reason: text(form, "reason") } })}>
-      <label className="block space-y-1"><span className="text-sm font-semibold">{a.switchReason}</span><input name="reason" required minLength={3} maxLength={500} className={field} /></label>
     </StaffForm>
   );
 }

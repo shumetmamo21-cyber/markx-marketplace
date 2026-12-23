@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffActions";
+import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffAccounts";
 import { InvitationLink } from "@/components/InvitationLink";
 import { TeamInvitations } from "@/components/TeamInvitations";
 import { serverApi } from "@/lib/api/server";
@@ -9,6 +9,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { STAFF_ROLES } from "@/lib/staff-roles";
+import { staffAccountWords, teamErrors } from "@/lib/team-words";
 
 // Staff accounts (blueprint D.18 AD-06, C.4; D-065): the super administrator
 // invites people, changes roles and switches people off. Nobody becomes staff
@@ -27,7 +28,8 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   const [{ data, response }, open] = await Promise.all([api.GET("/api/v1/admin/staff", {}), api.GET("/api/v1/admin/staff/invitations", {})]);
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
-  const text = { admin: a, apiErrors: t.apiErrors };
+  const apiErrors = teamErrors(t);
+  const text = { admin: staffAccountWords(a), apiErrors };
   const roles = t.labels.staffRole;
   const rows = data ?? [];
   return (
@@ -42,7 +44,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
         roleWords={roles}
         roleLabel={a.staffRole}
         lang={lang}
-        t={{ invite: t.invite, apiErrors: t.apiErrors, link: t.invitation }}
+        t={{ invite: t.invite, apiErrors, link: t.invitation }}
       />
       <p className="text-sm text-slate">{a.sessionsEnd}</p>
       <ul className="space-y-3">
@@ -55,7 +57,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
                 {member.locked_until && !isPast(member.locked_until) ? ` · ${fill(a.lockedUntil, { time: formatDateTime(member.locked_until, lang) })}` : ""}
               </p>
             </div>
-            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors: t.apiErrors }} /> : null}
+            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors }} /> : null}
             <div className="grid gap-4 md:grid-cols-2">
               <StaffRoleForm staffId={member.id} role={member.role} t={text} roleLabels={roles} />
               <StaffActiveForm staffId={member.id} active={member.is_active} t={text} />

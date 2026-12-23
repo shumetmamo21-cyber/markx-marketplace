@@ -842,7 +842,9 @@
     "already_staff": "This person already has a staff account.",
     "staff_setup_missing": "Set up your authenticator app first, then accept.",
     "staff_code_invalid": "That code is not right. Check the authenticator app, or set it up again.",
-    "member_back_over": "This person can no longer be put back with one tap. Make a new invitation link for them."
+    "member_back_over": "This person can no longer be put back with one tap. Make a new invitation link for them.",
+    "last_super_admin": "MarkX must keep one active super administrator.",
+    "own_account": "You cannot change your own staff account. Ask another super administrator."
   },
   "seller": {
     "title": "Seller centre",

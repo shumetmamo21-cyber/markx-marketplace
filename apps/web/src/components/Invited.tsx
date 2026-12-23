@@ -8,7 +8,7 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { forgetLink } from "@/lib/email-link";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { listed, seenByTheInviter } from "@/lib/invited";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
@@ -28,7 +28,7 @@ type View = components["schemas"]["TeamInvitationViewOut"];
 type Problem = { code: string; text: string };
 type T = {
   invited: Messages["invited"];
-  apiErrors: Messages["apiErrors"];
+  apiErrors: ErrorTexts["apiErrors"];
   roles: { seller_member: Messages["labels"]["sellerRole"]; staff: Messages["labels"]["staffRole"] };
   worksUntil: string;
   oneMoment: string;

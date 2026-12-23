@@ -5,6 +5,7 @@ import { shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { teamErrors } from "@/lib/team-words";
 import { titled } from "@/lib/title";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/invitation">) {
@@ -29,7 +30,7 @@ export default async function InvitationPage({ params }: PageProps<"/[lang]/invi
         {me ? <p className="break-words text-sm text-slate">{fill(t.auth.signedInAs, { who: shownAs(me) })}</p> : null}
         <Invited
           lang={lang}
-          t={{ invited: t.invited, apiErrors: t.apiErrors, roles: { seller_member: t.labels.sellerRole, staff: t.labels.staffRole }, worksUntil: t.invitation.expires, oneMoment: t.email.askingLink, signIn: t.email.signInInstead, createAccount: t.email.createAccount, signOut: t.auth.signOut }}
+          t={{ invited: t.invited, apiErrors: teamErrors(t), roles: { seller_member: t.labels.sellerRole, staff: t.labels.staffRole }, worksUntil: t.invitation.expires, oneMoment: t.email.askingLink, signIn: t.email.signInInstead, createAccount: t.email.createAccount, signOut: t.auth.signOut }}
           me={me ? { name: me.name, phone: me.phone, email: me.email_confirmed ? (me.email ?? null) : null, staffSession: me.staff !== null } : null}
         />
       </section>

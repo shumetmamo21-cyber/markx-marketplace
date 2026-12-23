@@ -6,7 +6,7 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeTeamLink } from "@/lib/invited";
 import { BUTTON, BUTTON_DANGER, BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
 
@@ -24,7 +24,7 @@ import { Mark } from "./StatusBadge";
 
 type Invitation = components["schemas"]["TeamInvitationOut"];
 type Team = { kind: "shop"; sellerId: string } | { kind: "staff" };
-type T = Pick<Messages, "invite" | "apiErrors"> & { link: Pick<Messages["invitation"], "expires" | "copy" | "copied" | "copyFailed"> };
+type T = Pick<Messages, "invite"> & ErrorTexts & { link: Pick<Messages["invitation"], "expires" | "copy" | "copied" | "copyFailed"> };
 
 function make(team: Team, role: string, lang: Locale) {
   const query = { lang };

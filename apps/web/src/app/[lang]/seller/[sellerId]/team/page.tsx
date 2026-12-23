@@ -8,6 +8,7 @@ import { serverApi } from "@/lib/api/server";
 import { apiErrorText, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { teamErrors, teamListWords } from "@/lib/team-words";
 import { shopTitled } from "@/lib/title";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/team">) => shopTitled(params, (t) => t.seller.teamTitle);
@@ -36,12 +37,12 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
   const room = allowed(places);
   if (!members || !room) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
-  const text = { seller: t.seller, apiErrors: t.apiErrors };
+  const apiErrors = teamErrors(t);
   const shop = me?.sellers.find((mine) => mine.seller_id === sellerId);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.teamTitle}</h1>
-      <TeamList sellerId={sellerId} shop={shop?.trade_name ?? ""} members={members} myId={me?.id ?? ""} lang={lang} t={{ ...text, invitation: t.invitation, labels: t.labels }} />
+      <TeamList sellerId={sellerId} shop={shop?.trade_name ?? ""} members={members} myId={me?.id ?? ""} lang={lang} t={{ seller: teamListWords(s), apiErrors, invitation: t.invitation, labels: { sellerRole: t.labels.sellerRole } }} />
       <TeamInvitations
         team={{ kind: "shop", sellerId }}
         roles={room.roles}
@@ -51,7 +52,7 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
         roleWords={t.labels.sellerRole}
         roleLabel={t.admin.staffRole}
         lang={lang}
-        t={{ invite: t.invite, apiErrors: t.apiErrors, link: t.invitation }}
+        t={{ invite: t.invite, apiErrors, link: t.invitation }}
       />
     </div>
   );
