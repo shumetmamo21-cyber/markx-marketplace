@@ -12317,8 +12317,11 @@ questions.
    changes until two members of staff agree: one checks an order with the person,
    as for a recovery code (D-119), another approves. The owner is told when it is
    asked, in MarkX and in that Telegram. Until staff agree the owner can take the
-   request back; a new password ends it, and so do 30 days without an answer. Then it
-   goes on as above, and MarkX support can call it back.
+   request back with the password; a password changed with the old one, or chosen by a
+   link or a staff code, ends it, and so do 30 days without an answer. The owner is
+   told when it ends. Nothing ends it that needs only a sign-in with Telegram; staff
+   see when a password was chosen that way since. Once two agree it goes on as above,
+   and MarkX support can call it back.
 7. **Staff can end any request while it waits,** with a reason: it only ever keeps
    what was. Nobody does any of this for their own account or for somebody in a shop
    they belong to (D-098).
@@ -12381,7 +12384,7 @@ records the payment at the very moment staff end the order, one of the two happe
 
 ### 5. New tests
 
-`tests/api/test_d135_telegram_off_for_good.py` (28) and
+`tests/api/test_d135_telegram_off_for_good.py` (29) and
 `test_d135_staff_and_a_paid_digital_order.py` (8), and the journeys `telegram-off` and
 `staff-ends-digital` (English and Amharic, on a phone and a desktop screen, with the
 accessibility check). They fail on the code before D-135.
@@ -12392,15 +12395,18 @@ One independent review, then a check of the repairs. Repaired, each with a test:
 
 - a new address or password has to stand for some days first;
 - a sign-in in the Mini App at the very moment it begins does not stay;
-- a request that waits for staff ends with a new password, can be taken back, and
-  ends after 30 days; the owner is told when it is asked;
+- a request that waits for staff ends with a new password, can be taken back with the
+  password, and ends after 30 days; the owner is told when it is asked and when it ends;
 - no SMS to the number while it waits; nothing is cut, and the email is not given up,
   for a blocked account; where the server may send no email, staff agree first;
 - the words where no email was sent; the rule about reviews afterwards;
 - the job takes the accounts in the same order as everything else;
 - tests for the rules that no test held.
 
-@@CHECK3@@
+The check of the repairs found that the first version let a request for staff be ended
+by a sign-in alone, that an SMS tried again could still go to that number, and that the
+rule about reviews forgot the number on an order. All three are repaired, each with a
+test.
 
 ### 7. What remains
 

@@ -134,7 +134,8 @@ def _tie_to_the_team(
     ):
         return TEAM_BROWSER
     address = db.scalar(select(Order.address_snapshot).where(Order.id == order_id)) or {}
-    numbers = {address.get("phone"), address.get("phone2"), user.phone} - {None}
+    said = (address.get("phone"), address.get("phone2"), user.phone)
+    numbers = {str(one) for one in said if one}
     if numbers and db.scalar(
         select(
             or_(
@@ -145,7 +146,7 @@ def _tie_to_the_team(
     ):
         return TEAM_PHONE
     # It was theirs until it was taken off for good (D-135).
-    if db.scalar(select(literal(1)).where(telegram_removal.was_theirs(user, team))):
+    if db.scalar(select(literal(1)).where(telegram_removal.was_theirs(user, team, numbers))):
         return TEAM_PHONE
     return None
 

@@ -17,8 +17,10 @@ account keeps an email address and a password: its way in afterwards.
 The address and the password must have stood for some days
 (`auth.email_reset_telegram_block_days`): whoever held the owner's phone for a few
 minutes could otherwise add an address of their own and keep the owner out for good.
-A request that waits for staff ends with a new password, when the owner takes it back
-(`withdraw`), or after `STAFF_WAIT`.
+While a request waits for staff, whoever has that Telegram account is still signed
+in: so it ends only when somebody shows that they are not only that, with the
+password (`withdraw`, a password changed with the old one), a link by email or a
+staff code; by staff; or after `STAFF_WAIT`. The owner is told each time.
 
 **It begins** (`_begin`): signing in with that Telegram account, and with the
 phone number that came with it, stops; its messages stop; every other sign-in
@@ -47,6 +49,7 @@ from __future__ import annotations
 import logging
 import secrets
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -137,14 +140,15 @@ def current(db: DbSession, user_id: uuid.UUID) -> TelegramRemoval | None:
     )
 
 
-def was_theirs(user: User, team: Select[uuid.UUID]) -> ColumnElement[bool]:
-    """Whether this person's Telegram account or number was taken off the account
-    of somebody in the team: then they are no stranger to that shop (D-134)."""
+def was_theirs(user: User, team: Select[uuid.UUID], phones: Collection[str]) -> ColumnElement[bool]:
+    """Whether this person's Telegram account, or one of these numbers of theirs,
+    was taken off the account of somebody in the team: then they are no stranger to
+    that shop (D-134)."""
     same = []
     if user.bound_telegram_id is not None:
         same.append(TelegramRemoval.telegram_hash == _telegram_hash(user.bound_telegram_id))
-    if user.phone is not None:
-        same.append(TelegramRemoval.phone_hash == _phone_hash(user.phone))
+    if phones:
+        same.append(TelegramRemoval.phone_hash.in_([_phone_hash(one) for one in phones]))
     return exists().where(TelegramRemoval.user_id.in_(team), or_(false(), *same))
 
 
@@ -263,12 +267,36 @@ def _not_before(db: DbSession, user: User, now: datetime) -> datetime | None:
     return until if until > now else None
 
 
-def withdraw(db: DbSession, user: User, session: Session, *, actor: Actor) -> None:
-    """The owner takes back a request that staff have not agreed to yet."""
+def withdraw(
+    db: DbSession, user: User, session: Session, *, password: str | None, actor: Actor
+) -> None:
+    """The owner takes back a request that staff have not agreed to yet, with the
+    password that it was asked with: one chosen since then may be the other side's."""
     passwords._require_customer_session(session)
+    ratelimit.hit(
+        f"password:change:user:{user.id}",
+        passwords.CHANGES_PER_ACCOUNT_PER_HOUR,
+        timedelta(hours=1),
+    )
     user = passwords._lock_user(db, user.id)
-    if recovery_codes.end_removal_for_staff(db, user.id, _now(), actor, "withdrawn") == 0:
+    row = current(db, user.id)
+    if row is None or row.status != RemovalStatus.WAITING_FOR_STAFF:
         raise Conflict("telegram_removal_not_waiting", "This request does not wait any more.")
+    if not password:
+        raise ValidationFailed(
+            "account_password_required", "Enter the password of your MarkX account."
+        )
+    passwords.prove_current_password(db, user, session, password, now=_now())
+    if _password_is_newer(user, row):
+        raise Conflict(
+            "telegram_removal_after_recovery",
+            "The password of this account is new. Contact MarkX support.",
+        )
+    recovery_codes.end_removal_for_staff(db, user.id, _now(), actor, "withdrawn")
+
+
+def _password_is_newer(user: User, row: TelegramRemoval) -> bool:
+    return user.password_changed_at is not None and user.password_changed_at > row.asked_at
 
 
 def _begin(db: DbSession, row: TelegramRemoval, user: User, actor: Actor, now: datetime) -> None:
@@ -406,6 +434,9 @@ class Waiting:
     # The email with the link that calls it back has not gone out yet.
     waits_for_email: bool
     has_orders: bool
+    # A new password was chosen since, with nothing but a sign-in with Telegram:
+    # perhaps by whoever has that Telegram account.
+    password_is_newer: bool
 
 
 def for_staff(db: DbSession, actor: Actor) -> list[Waiting]:
@@ -430,6 +461,7 @@ def for_staff(db: DbSession, actor: Actor) -> list[Waiting]:
             waits_for_email=row.status == RemovalStatus.WAITING
             and row.route == RemovalRoute.EMAIL and row.link_sent_at is None,
             has_orders=passwords._has_orders(db, user.id),
+            password_is_newer=_password_is_newer(user, row),
         )
         for row, user, checked_by, code in rows
     ]  # fmt: skip

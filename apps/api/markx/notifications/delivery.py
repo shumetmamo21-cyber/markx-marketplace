@@ -484,9 +484,6 @@ def _sms_gate(
     refused = recipient_may_receive(db, notification, user)
     if refused is not None:
         return refused
-    if recovery_codes.telegram_removal_waits(db, user.id):
-        # The number goes with the Telegram account: it is somebody else's (D-135).
-        return Reason.NUMBER_BEING_REMOVED
     cooldown = settings_store.get_int(db, "notifications.sms_cooldown_seconds")
     now = _now()
     if cooldown > 0 and user.phone is not None:
@@ -546,6 +543,13 @@ def _sms(
     phone = user.phone
     if phone is None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_PHONE)
+        return
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        # The number goes with the Telegram account: it is somebody else's (D-135).
+        _record(
+            notification, channel, status=DeliveryStatus.SKIPPED,
+            reason=Reason.NUMBER_BEING_REMOVED,
+        )  # fmt: skip
         return
     if existing is not None and recipient_may_receive(db, notification, user) is not None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NOT_AUTHORIZED)

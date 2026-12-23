@@ -203,6 +203,7 @@ try {
   await type(second.page, PASSWORD);
   await off(second.page).getByText(w.forStaffTitle).waitFor();
   // Taken back while nobody has agreed, and asked once more.
+  await off(second.page).locator('input[name=password]').fill(PASSWORD);
   await button(off(second.page), w.withdraw).tap();
   await off(second.page).locator('summary').waitFor();
   await second.page.reload({ waitUntil: 'networkidle' });

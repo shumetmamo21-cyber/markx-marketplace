@@ -13772,6 +13772,10 @@
             ],
             "title": "Name"
           },
+          "password_is_newer": {
+            "title": "Password Is Newer",
+            "type": "boolean"
+          },
           "phone_end": {
             "anyOf": [
               {
@@ -13824,7 +13828,8 @@
           "checked_order",
           "cuts_at",
           "waits_for_email",
-          "has_orders"
+          "has_orders",
+          "password_is_newer"
         ],
         "title": "StaffTelegramRemovalOut",
         "type": "object"
@@ -25811,26 +25816,6 @@
       }
     },
     "/api/v1/me/telegram/removal": {
-      "delete": {
-        "description": "Take the request back while it waits for MarkX's staff (D-135).",
-        "operationId": "withdraw_telegram_removal_api_v1_me_telegram_removal_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TelegramRemovalStateOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Withdraw Telegram Removal",
-        "tags": [
-          "me"
-        ]
-      },
       "get": {
         "description": "Taking the account's Telegram account off for good: whether the person can\nask, and how far it is (F-24, D-135).",
         "operationId": "read_telegram_removal_api_v1_me_telegram_removal_get",
@@ -25887,6 +25872,48 @@
           }
         },
         "summary": "Ask For Telegram Removal",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/telegram/removal/withdraw": {
+      "post": {
+        "description": "Take the request back while it waits for MarkX's staff, with the account's\npassword (D-135).",
+        "operationId": "withdraw_telegram_removal_api_v1_me_telegram_removal_withdraw_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramRemovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramRemovalStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Telegram Removal",
         "tags": [
           "me"
         ]

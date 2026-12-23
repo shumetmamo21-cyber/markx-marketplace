@@ -3730,11 +3730,28 @@ export interface paths {
          *     staff agree first.
          */
         post: operations["ask_for_telegram_removal_api_v1_me_telegram_removal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/telegram/removal/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
          * Withdraw Telegram Removal
-         * @description Take the request back while it waits for MarkX's staff (D-135).
+         * @description Take the request back while it waits for MarkX's staff, with the account's
+         *     password (D-135).
          */
-        delete: operations["withdraw_telegram_removal_api_v1_me_telegram_removal_delete"];
+        post: operations["withdraw_telegram_removal_api_v1_me_telegram_removal_withdraw_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10378,6 +10395,8 @@ export interface components {
             id: string;
             /** Name */
             name: string | null;
+            /** Password Is Newer */
+            password_is_newer: boolean;
             /** Phone End */
             phone_end: string | null;
             /**
@@ -17586,14 +17605,18 @@ export interface operations {
             };
         };
     };
-    withdraw_telegram_removal_api_v1_me_telegram_removal_delete: {
+    withdraw_telegram_removal_api_v1_me_telegram_removal_withdraw_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramRemovalIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -17602,6 +17625,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramRemovalStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1802,7 +1802,8 @@
     "removalApprove": "Approve: stop that Telegram account now",
     "removalStopReason": "Why it stays (kept in the audit log)",
     "removalPhone": "Phone number ends in {end}",
-    "removalStopFor": "Keep the Telegram account of {name}"
+    "removalStopFor": "Keep the Telegram account of {name}",
+    "removalPasswordNew": "A new password was chosen after this was asked, with nothing but a sign-in with Telegram. It may be the other person’s: speak with the owner, and make a recovery code for them afterwards."
   },
   "labels": {
     "staffRole": {
@@ -2206,7 +2207,8 @@
     "order_decided_not_delivered_for_seller": "MarkX staff decided that order {code} was not delivered. Nothing is charged.",
     "account_data_request_answered": "MarkX has answered your request about your data.",
     "order_did_you_get_it": "The shop sent order {code} to you some days ago and has not said what came of it. Did you get it? Please say yes or no.",
-    "auth_telegram_removal_asked": "Somebody signed in to your account asked MarkX staff to take your Telegram account off it for good. Nothing has changed yet. If it was not you, choose a new password now: that ends it.",
+    "auth_telegram_removal_asked": "Somebody signed in to your account asked MarkX staff to take your Telegram account off it for good. Nothing has changed yet. If it was not you, contact MarkX support at once.",
+    "auth_telegram_removal_ended": "The request to take the Telegram account off your account has ended. Nothing has changed, and you can ask again. If you did not end it, contact MarkX support.",
     "auth_telegram_removal_started": "Your Telegram account is being taken off your MarkX account for good. If it was not you, contact MarkX support at once; if we sent you an email about it, the link in it keeps everything as it was.",
     "auth_telegram_removal_called_back": "The Telegram account stays with your MarkX account, and every phone and computer was signed out. Choose a new password now.",
     "auth_telegram_removal_refused": "MarkX staff did not agree to take the Telegram account off your account. Nothing has changed.",
@@ -2788,7 +2790,7 @@
     "waitingForEmail": "The email with the link that keeps everything as it was has not gone out yet. The 7 days begin when it has.",
     "waitingStaff": "Changed your mind? Contact MarkX support before then.",
     "forStaffTitle": "MarkX staff look at your request",
-    "forStaff": "You asked on {date} to take the Telegram account off for good. Contact MarkX support and have the code of one of your orders at hand. Until two members of staff agree, nothing has changed and that Telegram account can still sign in. A new password, or 30 days without an answer, ends the request.",
+    "forStaff": "You asked on {date} to take the Telegram account off for good. Contact MarkX support and have the code of one of your orders at hand. Until two members of staff agree, nothing has changed and that Telegram account can still sign in. After 30 days without an answer the request ends.",
     "keepTitle": "Keep the Telegram account",
     "keepLead": "Somebody asked to take the Telegram account off your MarkX account for good. Press the button to keep it: everything is as before then, and every phone and computer is signed out.",
     "keep": "Keep it",
@@ -2797,6 +2799,7 @@
     "newPassword": "Choose a new password",
     "noLink": "This page needs the link from the email. Open it from there.",
     "notBefore": "Your email address or your password is new. For safety you can do this from {date}. Not you who changed it? Choose a new password now, or contact MarkX support.",
-    "withdraw": "Take the request back"
+    "withdraw": "Take the request back",
+    "withdrawLead": "Changed your mind? Take the request back with your password. A new password or a newly confirmed address has to stand some days before you can ask again."
   }
 }

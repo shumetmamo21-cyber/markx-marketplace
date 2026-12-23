@@ -163,6 +163,8 @@ class StaffTelegramRemovalOut(ApiModel):
     cuts_at: datetime | None
     waits_for_email: bool
     has_orders: bool
+    # A password was chosen since, with a sign-in with Telegram alone.
+    password_is_newer: bool
 
 
 class TelegramRemovalStopIn(ApiModel):

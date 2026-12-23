@@ -817,6 +817,10 @@ def change_password(
     _end_other_sessions(db, user.id, session.id, now)
     recovery_codes.revoke_open(db, user.id, now, RevokedReason.PASSWORD_CHANGED)
     recovery_codes.revoke_reset_links(db, user.id, now)
+    if not proven:
+        # Whoever asked staff to take the Telegram account off may be the one that
+        # this shuts out (D-135). Not for a password chosen with Telegram alone.
+        recovery_codes.end_removal_for_staff(db, user.id, now, actor, "new_password")
     db.flush()
     audit.record_by(
         db, actor, "account.password_changed", "user", user.id,
@@ -1323,6 +1327,9 @@ def recover_with_code(
     user.password_hash = password_hash
     user.password_changed_at = now
     recovery_codes.revoke_reset_links(db, user.id, now)
+    recovery_codes.end_removal_for_staff(
+        db, user.id, now, Actor(type="user", user_id=user.id, ip=ip), "new_password"
+    )
     # Whoever knew the old password is signed out everywhere.
     _end_other_sessions(db, user.id, None, now)
     if previous_session_token:

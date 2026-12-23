@@ -33,7 +33,12 @@ from markx.audit.models import AuditLog
 from markx.core.db import session_scope
 from markx.notifications import delivery, sms, texts
 from markx.notifications import service as notifications
-from markx.notifications.models import Notification
+from markx.notifications.models import (
+    DeliveryChannel,
+    DeliveryStatus,
+    Notification,
+    Outbox,
+)
 from markx.notifications.push import (
     PushErrorCode,
     PushSendError,
@@ -548,20 +553,20 @@ def test_a_mini_app_that_signs_in_at_that_moment_does_not_stay(
     assert (answers[0].status_code, error_code(answers[0])) == (409, "telegram_not_linked")
 
 
-def test_a_request_for_staff_ends_with_a_new_password_when_taken_back_and_after_thirty_days(
+def _withdraw(client: ApiClient, password: str | None) -> Any:
+    return client.post("/me/telegram/removal/withdraw", json={"password": password})
+
+
+def test_a_request_for_staff_ends_with_the_password_and_after_thirty_days(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     owner, order = _buyer_with_an_order(bazaar)
     _connect_telegram(owner)
     staff = staff_client(db, "0911000305", StaffRole.SUPPORT)
-
-    def asked() -> str:
-        _long_since(db, 9)
-        assert _ask(owner).status_code == 201
-        return str(staff.get("/admin/telegram-removals").json()[0]["id"])
-
+    _long_since(db, 9)
+    assert _ask(owner).status_code == 201
+    removal = str(staff.get("/admin/telegram-removals").json()[0]["id"])
     # The owner shuts out whoever knew the password: staff cannot go on.
-    removal = asked()
     changed = owner.post(
         "/me/password", json={"current_password": PASSWORD, "new_password": PASSWORD + " 3"}
     )
@@ -569,27 +574,61 @@ def test_a_request_for_staff_ends_with_a_new_password_when_taken_back_and_after_
     assert staff.get("/admin/telegram-removals").json() == []
     assert error_code(_check(removal, staff, order)) == "telegram_removal_not_waiting"
     assert (_row(db).status, _row(db).end_reason) == ("refused", "new_password")
-    # Taken back; there is nothing to take back twice.
+    # Taken back with the password, and nothing to take back twice.
     _long_since(db, 9)
     assert _ask(owner, PASSWORD + " 3").status_code == 201
-    back = owner.delete("/me/telegram/removal")
+    assert error_code(_withdraw(owner, None)) == "account_password_required"
+    assert error_code(_withdraw(owner, PASSWORD)) == "current_password_wrong"
+    back = _withdraw(owner, PASSWORD + " 3")
     assert (back.status_code, back.json()["open"]) == (200, None)
     assert _row(db).end_reason == "withdrawn"
-    assert error_code(owner.delete("/me/telegram/removal")) == "telegram_removal_not_waiting"
+    assert error_code(_withdraw(owner, PASSWORD + " 3")) == "telegram_removal_not_waiting"
     # Nobody answered.
     assert _ask(owner, PASSWORD + " 3").status_code == 201
-    for days, status in ((29, "waiting_for_staff"), (2, "refused")):
+    for days, waits in ((29, 1), (2, 0)):
         db.rollback()
         db.execute(update(TelegramRemoval).where(TelegramRemoval.status == "waiting_for_staff")
                    .values(asked_at=TelegramRemoval.asked_at - timedelta(days=days)))  # fmt: skip
         db.commit()
         assert _cut() == 0
-        assert _row(db).asked_at is not None
-        assert db.scalar(select(func.count()).select_from(TelegramRemoval).where(
-            TelegramRemoval.status == "waiting_for_staff")) == (status != "refused")  # fmt: skip
+        assert len(staff.get("/admin/telegram-removals").json()) == waits
     assert _user(db).telegram_id == TG
-    # Once it has begun it is not taken back here, but with the link or by staff.
+    # Written down, and the owner is told, each of the three times.
     assert _logged(db, "user", action="telegram.removal_ended") == 3
+    assert _told(db).count("auth.telegram_removal_ended") == 3
+
+
+def test_whoever_has_the_telegram_account_cannot_end_the_request_for_staff(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """They are still signed in while it waits: nothing that needs only that ends it."""
+    owner, order = _buyer_with_an_order(bazaar)
+    _connect_telegram(owner)
+    _long_since(db)
+    assert _ask(owner).status_code == 201
+    other = ApiClient(ip="198.51.100.48")
+    tg.sign_in(other, TG, TG_PHONE)
+    assert error_code(_withdraw(other, "a guess")) == "current_password_wrong"
+    assert other.post("/auth/sign-out-everywhere").status_code in (200, 204)
+    other = ApiClient(ip="198.51.100.49")
+    tg.sign_in(other, TG, TG_PHONE)
+    # "Forgot password" with Telegram: no old password is asked.
+    chosen = other.post("/me/password", json={"new_password": PASSWORD + " 5"})
+    assert chosen.status_code == 200, chosen.text
+    assert error_code(_withdraw(other, PASSWORD + " 5")) == "telegram_removal_after_recovery"
+    assert _row(db).status == "waiting_for_staff"
+    first = staff_client(db, "0911000312", StaffRole.SUPPORT)
+    second = staff_client(db, "0911000313", StaffRole.SUPPORT)
+    (seen,) = first.get("/admin/telegram-removals").json()
+    assert seen["password_is_newer"] is True
+    assert _check(seen["id"], first, order).status_code == 200
+    assert second.post(f"/admin/telegram-removals/{seen['id']}/approve").status_code == 200
+    assert other.get("/me").status_code == 401
+    # Nor does the message to that Telegram account say how.
+    for language in ("en", "am"):
+        said = texts.render_telegram("auth.telegram_removal_asked", {}, language)
+        assert "password" not in said
+        assert "የይለፍ" not in said
 
 
 def test_what_has_begun_is_called_back_only_with_the_link(
@@ -597,7 +636,7 @@ def test_what_has_begun_is_called_back_only_with_the_link(
 ) -> None:
     owner, _ = _with_telegram(email_on)
     assert _ask(owner).status_code == 201
-    assert error_code(owner.delete("/me/telegram/removal")) == "telegram_removal_not_waiting"
+    assert error_code(_withdraw(owner, PASSWORD)) == "telegram_removal_not_waiting"
     changed = owner.post(
         "/me/password", json={"current_password": PASSWORD, "new_password": PASSWORD + " 3"}
     )
@@ -606,28 +645,43 @@ def test_what_has_begun_is_called_back_only_with_the_link(
 
 
 def test_no_sms_goes_to_a_number_that_is_being_taken_off(
-    email_on: SmtpStandIn, db: DbSession
+    email_on: SmtpStandIn, db: DbSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Neither the first time nor when an earlier attempt is made again."""
     owner, _ = _with_telegram(email_on)
-    note = Notification(
-        user_id=_user(db).id, channel="in_app", template="order.accepted", params={}
-    )
-    db.add(note)
-    db.commit()
+    _set(db, "notifications.sms_enabled", True)
+    _set(db, "notifications.sms_cooldown_seconds", 0)
+    monkeypatch.setattr(delivery, "recipient_may_receive", lambda *_: None)
 
-    def gate() -> str | None:
-        with session_scope() as one, session_scope() as side:
-            user = one.get(User, _user(db).id)
-            assert user is not None
-            mine = one.get(Notification, note.id)
+    def note() -> uuid.UUID:
+        one = Notification(user_id=_user(db).id, channel="in_app", template="dispute.decided",
+                           params={"order_code": "MX-A3C4D6"})  # fmt: skip
+        db.add(one)
+        db.commit()
+        return one.id
+
+    def sent(note_id: uuid.UUID) -> tuple[str, str | None]:
+        with session_scope() as one:
+            mine, user = one.get(Notification, note_id), one.get(User, _user(db).id)
             assert mine is not None
-            return delivery._sms_gate(
-                one, side, mine, user, delivery.Senders(lambda: None, sms.get_sms_sender)
-            )
+            assert user is not None
+            senders = delivery.Senders(lambda: None, sms.get_sms_sender)
+            delivery._sms(one, Outbox(topic="notification", payload={}), mine, user, senders)
+        now = delivery._current(note_id, DeliveryChannel.SMS)
+        assert now is not None
+        return str(now.status), now.reason
 
-    assert gate() is None
+    assert sent(note())[0] == "accepted"
+    again = note()
+    with session_scope() as one:
+        mine = one.get(Notification, again)
+        assert mine is not None
+        delivery._record(
+            mine, DeliveryChannel.SMS, status=DeliveryStatus.RETRYING, reason="timeout"
+        )
     assert _ask(owner).status_code == 201
-    assert gate() == "number_being_removed"
+    for one_note in (again, note()):
+        assert sent(one_note) == ("skipped", "number_being_removed")
 
 
 def test_a_blocked_account_is_neither_cut_nor_forgotten(
@@ -663,8 +717,15 @@ def test_where_no_email_may_go_out_staff_agree_first(email_on: SmtpStandIn, db: 
     assert _user(db).telegram_id == TG
 
 
+def _answering(real: Callable[..., Any], address: dict[str, str]) -> Callable[..., Any]:
+    """The database, but for the address of an order."""
+    return lambda query, *a, **k: (
+        address if "address_snapshot" in str(query) else real(query, *a, **k)
+    )
+
+
 def test_whoever_gets_the_telegram_account_is_no_stranger_to_the_shop(
-    email_on: SmtpStandIn, bazaar: Bazaar, db: DbSession
+    email_on: SmtpStandIn, bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The review tie of D-134 outlives the cut, by a keyed hash."""
     owner, _ = _with_telegram(email_on)
@@ -681,6 +742,11 @@ def test_whoever_gets_the_telegram_account_is_no_stranger_to_the_shop(
         assert user is not None
         shop = uuid.UUID(bazaar.a_id)
         assert reviews._tie_to_the_team(db, user, shop, uuid.uuid4()) == tied
+    # Nor is somebody whose order goes to that number.
+    order_id = uuid.uuid4()
+    monkeypatch.setattr(db, "scalar", _answering(db.scalar, {"phone": TG_PHONE}))
+    assert user is not None
+    assert reviews._tie_to_the_team(db, user, shop, order_id) == reviews.TEAM_PHONE
 
 
 # == rules that no test held =======================================================================
@@ -692,7 +758,7 @@ def test_only_the_owner_signed_in_as_themselves_and_only_so_many_tries(
     owner, _ = _with_telegram(email_on)
     staff = staff_client(db, "0911000306", StaffRole.SUPER_ADMIN)
     assert error_code(_ask(staff)) == "customer_session_required"
-    assert error_code(staff.delete("/me/telegram/removal")) == "customer_session_required"
+    assert error_code(_withdraw(staff, PASSWORD)) == "customer_session_required"
     for _ in range(passwords.CHANGES_PER_ACCOUNT_PER_HOUR):
         answer = _ask(owner, "wrong one")
     assert answer.status_code in (400, 429)
@@ -875,7 +941,8 @@ def test_the_link_and_the_job_at_the_same_moment_end_in_one_of_the_two(
 def test_the_job_runs_and_every_message_says_what_to_do_in_both_languages() -> None:
     assert any(job.name == "accounts.cut_telegram" for job in JOBS)
     for template in (
-        "telegram.removal_there", "auth.telegram_removal_asked", "auth.telegram_removal_called_back",
+        "telegram.removal_there", "auth.telegram_removal_asked", "auth.telegram_removal_ended",
+        "auth.telegram_removal_called_back",
         "auth.telegram_removal_refused",
     ):  # fmt: skip
         for language in ("en", "am"):

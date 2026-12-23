@@ -147,10 +147,7 @@ def revoke_reset_links(db: Session, user_id: uuid.UUID, now: datetime) -> int:
     """End every "Forgot password?" link MarkX emailed that is still open
     (D-122): called whenever the account gets a new password, and when its
     owner signs out everywhere. The caller holds the account's row, as the
-    worker does while it makes a link: so no link slips in between. A Telegram
-    account that somebody asked staff to take off for good (D-135) stays then:
-    who asked may have been the one that the new password shuts out."""
-    end_removal_for_staff(db, user_id, now, Actor(type="user", user_id=user_id), "new_password")
+    worker does while it makes a link: so no link slips in between."""
     ended = db.scalars(
         update(EmailLink)
         .where(
@@ -170,8 +167,9 @@ def end_removal_for_staff(
     db: Session, user_id: uuid.UUID, now: datetime, actor: Actor, reason: str
 ) -> int:
     """End a request to take the Telegram account off that staff have not agreed
-    to yet (D-135). Nothing had begun, so nothing else changes. The caller holds
-    the account's row."""
+    to yet (D-135). Nothing had begun, so nothing else changes. The owner is told.
+    The caller holds the account's row, and has seen more than a sign-in with that
+    Telegram account: for that the request is made."""
     ended = db.scalars(
         update(TelegramRemoval)
         .where(
@@ -188,6 +186,7 @@ def end_removal_for_staff(
             db, actor, "telegram.removal_ended", "user", user_id,
             after={"removal_id": str(removal_id), "reason": reason},
         )  # fmt: skip
+        notifications.notify(db, user_id, "auth.telegram_removal_ended")
     return len(ended)
 
 

@@ -409,10 +409,16 @@ TELEGRAM_TEXTS["telegram.removal_there"] = {
 }
 TELEGRAM_TEXTS["auth.telegram_removal_asked"] = {
     "en": "MarkX: somebody signed in to your MarkX account asked MarkX staff to take this Telegram "
-    "account off it for good. Nothing has changed yet. If it was not you: sign in, choose a new "
-    "password, and it ends; or contact MarkX support at once.",
+    "account off it for good. Nothing has changed yet. If it was not you: contact MarkX support at "
+    "once.",
     "am": "MarkX፦ ወደ MarkX መለያዎ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ የMarkX ሰራተኞችን ጠይቋል። እስካሁን ምንም "
-    "አልተቀየረም። እርስዎ ካልጠየቁ፦ ገብተው አዲስ የይለፍ ቃል ይምረጡ፤ ጥያቄው ያበቃል፤ ወይም ወዲያውኑ የMarkX ድጋፍን ያግኙ።",
+    "አልተቀየረም። እርስዎ ካልጠየቁ፦ ወዲያውኑ የMarkX ድጋፍን ያግኙ።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_ended"] = {
+    "en": "MarkX: the request to take the Telegram account off your MarkX account has ended. Nothing "
+    "has changed, and you can ask again. If you did not end it, contact MarkX support.",
+    "am": "MarkX፦ የቴሌግራም መለያው ከMarkX መለያዎ እንዲነሳ የቀረበው ጥያቄ አብቅቷል። ምንም አልተቀየረም፤ እንደገና መጠየቅ "
+    "ይችላሉ። ያበቃው በእርስዎ ካልሆነ የMarkX ድጋፍን ያግኙ።",
 }
 TELEGRAM_TEXTS["auth.telegram_removal_called_back"] = {
     "en": "MarkX: this Telegram account stays with your MarkX account and can sign in again. Every "

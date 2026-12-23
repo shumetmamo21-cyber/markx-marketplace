@@ -878,12 +878,16 @@ def ask_for_telegram_removal(
     return _removal_out(db, principal.user)
 
 
-@router.delete("/me/telegram/removal", response_model=TelegramRemovalStateOut, tags=["me"])
+@router.post("/me/telegram/removal/withdraw", response_model=TelegramRemovalStateOut, tags=["me"])
 def withdraw_telegram_removal(
-    request: Request, principal: CurrentPrincipal, db: Db
+    body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> TelegramRemovalStateOut:
-    """Take the request back while it waits for MarkX's staff (D-135)."""
-    telegram_removal.withdraw(db, principal.user, principal.session, actor=principal.actor(request))
+    """Take the request back while it waits for MarkX's staff, with the account's
+    password (D-135)."""
+    telegram_removal.withdraw(
+        db, principal.user, principal.session, password=body.password,
+        actor=principal.actor(request),
+    )  # fmt: skip
     return _removal_out(db, principal.user)
 
 

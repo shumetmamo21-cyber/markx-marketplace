@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type SubmitEvent, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -24,6 +24,27 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
   const { busy, act } = useActing();
   const [standing, setStanding] = useState(initial);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
+  const send = (path: "/api/v1/me/telegram/removal" | "/api/v1/me/telegram/removal/withdraw") => (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get("password") ?? "");
+    void act(async () => {
+      setProblem(null);
+      const { data, error } = await browserApi.POST(path, { body: { password: typed } });
+      if (error || !data) {
+        const code = errorCode(error);
+        setProblem({ code, text: apiErrorText(t, code) });
+        return false;
+      }
+      setStanding(data);
+      return true;
+    });
+  };
+  const password = (
+    <label className="block space-y-1">
+      <span className="block font-semibold">{w.password}</span>
+      <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
+    </label>
+  );
   const open = standing.open;
   if (open) {
     const waits = open.status === "waiting";
@@ -38,25 +59,12 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
         ) : (
           <>
             <p role="status">{fill(w.forStaff, { date: formatDateTime(open.asked_at, lang) })}</p>
-            <button
-              type="button"
-              disabled={busy}
-              className={BUTTON_QUIET}
-              onClick={() => void act(async () => {
-                setProblem(null);
-                const { data, error } = await browserApi.DELETE("/api/v1/me/telegram/removal", {});
-                if (error || !data) {
-                  const code = errorCode(error);
-                  setProblem({ code, text: apiErrorText(t, code) });
-                  return false;
-                }
-                setStanding(data);
-                return true;
-              })}
-            >
-              {w.withdraw}
-            </button>
-            {problem ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null}
+            <form method="post" className="space-y-3 border-t border-line pt-3 text-sm" onSubmit={send("/api/v1/me/telegram/removal/withdraw")}>
+              <p>{w.withdrawLead}</p>
+              {password}
+              <button type="submit" disabled={busy} className={BUTTON_QUIET}>{w.withdraw}</button>
+              {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
+            </form>
           </>
         )}
       </Note>
@@ -74,22 +82,7 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
           <form
             method="post"
             className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const password = String(new FormData(form).get("password") ?? "");
-              void act(async () => {
-                setProblem(null);
-                const { data, error } = await browserApi.POST("/api/v1/me/telegram/removal", { body: { password } });
-                if (error || !data) {
-                  const code = errorCode(error);
-                  setProblem({ code, text: apiErrorText(t, code) });
-                  return false;
-                }
-                setStanding(data);
-                return true;
-              });
-            }}
+            onSubmit={send("/api/v1/me/telegram/removal")}
           >
             <ul className="list-disc space-y-1 pl-6">
               <li>{w.happens1}</li>
@@ -98,10 +91,7 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
               <li>{w.happens4}</li>
             </ul>
             {standing.by_email ? null : <p className="font-semibold">{w.byStaff}</p>}
-            <label className="block space-y-1">
-              <span className="block font-semibold">{w.password}</span>
-              <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
-            </label>
+            {password}
             <button type="submit" disabled={busy} className={BUTTON_FINAL}>{w.send}</button>
             {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
           </form>

@@ -28,6 +28,7 @@ export async function TelegramRemovals({ lang, t }: { lang: Locale; t: Messages 
               {one.waits_for_email ? <p className="text-sm">{a.removalNoEmail}</p> : null}
               {one.checked_at ? <p className="text-sm">{fill(a.removalChecked, { name: one.checked_by ?? a.dataNoName, date: at(one.checked_at), code: one.checked_order ?? "" })}</p> : null}
             </div>
+            {one.password_is_newer ? <p className="font-semibold text-clay">{a.removalPasswordNew}</p> : null}
             {one.status === "waiting_for_staff" && !one.checked_at ? (
               one.has_orders ? <CheckRemoval removalId={one.id} t={text} /> : <p className="font-semibold">{a.removalNoOrders}</p>
             ) : null}

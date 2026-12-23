@@ -1027,6 +1027,7 @@ def reset(
         )  # fmt: skip
     db.flush()
     recovery_codes.revoke_reset_links(db, user.id, now)
+    recovery_codes.end_removal_for_staff(db, user.id, now, actor, "new_password")
     # Whoever knew the old password is signed out everywhere.
     passwords._end_other_sessions(db, user.id, None, now)
     if previous_session_token:
