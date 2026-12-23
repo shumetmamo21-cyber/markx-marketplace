@@ -12462,7 +12462,9 @@ than before.
 
 ### 2. What did not work, and is repaired
 
-- **WebKit and Firefox:** the main journeys worked in both without a repair.
+- **WebKit and Firefox:** the main journeys worked in both without a repair of MarkX. One
+  note of WebKit's own, about a question that the next page cut off, is passed over in
+  that job; every other error still fails it.
 - **On a slow network "Continue with Telegram" could throw a person back to the
   start.** The page asks whether a sign-in is waiting in this browser; when that answer
   came after the new link, it took the link off the page. An answer to an earlier
@@ -12474,7 +12476,8 @@ than before.
   page answers it is told what was typed and chosen, and the press is done, once: under
   1 KB at the top of every page (`lib/early-press.ts`). A link pressed after it takes it
   back. The journey makes an account, fills a cart and signs a shop in that way in all
-  three jobs. Links, search and filters never needed a script.
+  three jobs. Links, search and filters never needed a script. To make room for it the
+  account and an order send the browser only the words that their buttons need.
 - **A price longer than any price** in the address of the API's search was an error; now
   it finds nothing dearer. The page itself already left such a number out.
 - **Nothing was too wide or hard to press at 320 pixels.**
