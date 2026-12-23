@@ -27,9 +27,11 @@ describe("the words the team pages get (D-127)", () => {
       ...["teams/service.py", "teams/router.py", "accounts/deps.py", "accounts/invitations.py", "core/http.py", "core/ratelimit.py", "core/errors.py"].map(read),
       part(read("sellers/service.py"), "# -- members --"),
       part(read("admin/service.py"), "# -- staff accounts (AD-06)", "# -- the dispatch board"),
+      // A name is asked of both sides, by the account's own rule.
+      part(read("accounts/passwords.py"), "def _clean_name", "def _check_new_password"),
     ].join("\n");
     const given = Object.keys(en.apiErrors).filter((code) => sources.includes(`"${code}"`));
-    expect(given).toEqual(expect.arrayContaining(["invitation_ended", "seat_limit_reached", "last_super_admin", "rate_limited"]));
+    expect(given).toEqual(expect.arrayContaining(["invitation_ended", "seat_limit_reached", "last_super_admin", "rate_limited", "name_required"]));
     // What the browser finds out by itself: no connection, no answer.
     expect([...new Set([...given, "network_unavailable", "server_unavailable", "unknown"])].sort()).toEqual([...TEAM_ERRORS].sort());
   });

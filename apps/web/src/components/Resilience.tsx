@@ -39,12 +39,14 @@ type Retry = (() => void) | "submit";
  * elsewhere `retry` repeats the call. `always`: also after any other failure,
  * where the page shows nothing until the call works. The alert itself stays a
  * `<p>`, as before, so screen readers and the journeys read the same element. */
-export function ProblemNotice({ code, text, retry, always = false, busy = false, className = "font-semibold text-clay" }: {
+export function ProblemNotice({ code, text, retry, always = false, busy = false, quiet = false, className = "font-semibold text-clay" }: {
   code: string;
   text?: string;
   retry?: Retry;
   always?: boolean;
   busy?: boolean;
+  /** Read out already, where it stood a moment ago: not a second time (D-127). */
+  quiet?: boolean;
   className?: string;
 }) {
   const r = useResilienceText();
@@ -60,7 +62,7 @@ export function ProblemNotice({ code, text, retry, always = false, busy = false,
   }, [words]);
   return (
     <>
-      <p ref={said} role="alert" className={className}>{words}</p>
+      <p ref={said} role={quiet ? undefined : "alert"} className={className}>{words}</p>
       {(connection || always) && retry ? (
         <button
           type={retry === "submit" ? "submit" : "button"}

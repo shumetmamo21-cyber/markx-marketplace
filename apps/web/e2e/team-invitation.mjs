@@ -37,7 +37,7 @@
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -49,6 +49,16 @@ const OTHER = `0925${randomInt(100000, 1000000)}`;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/team-invitation-${name}.png`, fullPage: true }) : null);
 const LINK = 'Make an invitation link';
+/** Counts, from now on, how often `words` are put on the page to be read out at once. */
+const countAlerts = (page, words) => page.evaluate((said) => {
+  window.alertsCounted = 0;
+  new MutationObserver((changes) => {
+    for (const node of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      window.alertsCounted += [node, ...node.querySelectorAll('[role=alert]')].filter((one) => one.getAttribute('role') === 'alert' && one.textContent.includes(said)).length;
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}, words);
 /** The next call to `path` reaches MarkX, and its answer is lost on the way. */
 const loseAnswer = (page, path) => page.route(path, async (route) => {
   connection.drop();
@@ -136,7 +146,11 @@ try {
   await person.goto(`${BASE}/en/invitation`);
   await button(invited, 'Accept').tap(); // a name is asked for first
   expect(await invited.count() === 1, 'accepted without a name');
-  await invited.getByLabel('Your name, so that they know it is you').fill(NAME);
+  const naming = invited.getByLabel('Your name, so that they know it is you');
+  await naming.fill('   '); // spaces are no name
+  await button(invited, 'Accept').tap();
+  await invited.getByRole('alert').filter({ hasText: 'Enter your name.' }).waitFor();
+  await naming.fill(NAME);
   await button(invited, 'Accept').tap();
   await readOut(person, 'You accepted. Now whoever invited you has to confirm.', 'after accepting');
   await accessible(person, 'an invitation that was accepted (en)');
@@ -227,7 +241,8 @@ try {
   await readOut(owner, 'The invitation has ended.', 'after a cancellation');
   await inviting.locator('[data-team-link]').waitFor({ state: 'detached' }); // it leads nowhere now
   await button(invited, 'Accept').tap();
-  await main(person).getByText('This invitation link does not work any more.', { exact: false }).waitFor();
+  await main(person).getByRole('alert').filter({ hasText: 'This invitation link does not work any more.' }).waitFor();
+  await until(person, () => document.activeElement?.tagName === 'H1', null, 'the button is gone, and the keyboard is nowhere on the page');
   await again();
   await button(invited, 'Accept').tap();
   await main(person).locator('[data-waiting]').waitFor();
@@ -236,9 +251,13 @@ try {
   await button(main(person), 'Take my acceptance back').tap();
   await button(main(person), 'Yes, take it back').tap();
   await readOut(person, 'You took your acceptance back. Nothing was added to your account.', 'after taking the acceptance back');
+  const late = 'This invitation has ended. Make a new link for the person.';
+  await countAlerts(owner, late);
   await button(asking, 'Yes, confirm').tap();
-  await inviting.getByRole('alert').filter({ hasText: 'This invitation has ended. Make a new link for the person.' }).waitFor();
   await asking.waitFor({ state: 'detached' });
+  await inviting.getByText(late, { exact: true }).waitFor();
+  const times = await owner.evaluate(() => window.alertsCounted);
+  expect(times === 1, `"${late}" is read out ${times} times`);
   await inviting.getByText('Free places: 1 of 2.', { exact: false }).waitFor();
   await accessible(owner, 'the team, somebody took their acceptance back (en)');
   const mailContext = await browser.newContext(PHONE);
@@ -296,6 +315,19 @@ try {
     await joining.getByText('Your role: Support').waitFor();
     await accessible(person, "an invitation to MarkX's staff (en)");
     await shot(person, 'staff-phone-en');
+    // Half an hour after signing in MarkX wants a fresh one. Nobody waits here
+    // that long: its two answers are played. The page says what to do now, to
+    // whoever listens too.
+    await person.route('**/api/v1/me/team-invitation/staff-setup', (route) => route.fulfill({ status: 409, json: { error: { code: 'staff_sign_in_again', message_key: 'errors.staff_sign_in_again', message: 'Sign in again.' } } }), { times: 1 });
+    await person.route('**/api/v1/me/team-invitation/view', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), cannot_accept: 'staff_sign_in_again' } });
+    }, { times: 1 });
+    await button(joining, 'Set up my authenticator app').tap();
+    await readOut(person, 'You signed in a while ago.', 'when the last sign-in is too long ago');
+    await accessible(person, "an invitation to MarkX's staff, too long after signing in (en)");
+    await person.reload({ waitUntil: 'networkidle' });
+    await joining.waitFor();
     // By keyboard: the reader is taken to the secret, not to "Decline".
     await button(joining, 'Set up my authenticator app').focus();
     await person.keyboard.press('Enter');
@@ -320,7 +352,9 @@ try {
     connection.back();
     // Whatever they try next leads to what has happened.
     await button(joining, 'Set it up again').tap();
-    await main(person).locator('[data-waiting]').getByText('You accepted. Now whoever invited you has to confirm.').waitFor();
+    await main(person).locator('[data-waiting]').waitFor();
+    await readOut(person, 'You accepted. Now whoever invited you has to confirm.', 'after an acceptance whose answer was lost');
+    expect(await main(person).getByRole('alert').count() === 0, 'the old problem stands beside the good news');
     await accessible(person, 'a staff invitation accepted, its answer lost (en)');
     const early = await asPerson('POST', '/api/v1/auth/staff/sign-in', { phone: PERSON, password, totp_code: totp(secret, 1) });
     expect(early.status === 401, `a member of staff before the confirmation: ${early.status}`);
@@ -352,10 +386,11 @@ try {
 
   // The refusals the steps ask for: the shop before the confirmation and off
   // the team is "not found" (not noted); a link that ended (404, not noted);
-  // a confirmation that came too late (409); a wrong authenticator code
-  // (422); the sign-in of somebody who is not staff yet, and a code of the
+  // a confirmation that came too late (409); a name of spaces and a wrong
+  // authenticator code (422); a sign-in too long ago (409, played); the
+  // sign-in of somebody who is not staff yet, and a code of the
   // administrator's taken twice (401).
-  nothingElseWentWrong([['owner', 409], ['person', 422], ['person', 401], ['staff', 401], ['staff', 401]]);
+  nothingElseWentWrong([['owner', 409], ['person', 422], ['person', 422], ['person', 409], ['person', 401], ['staff', 401], ['staff', 401]]);
   console.log('invitations to a team: all steps passed');
 } finally {
   if (undo) await undo().catch(() => {});

@@ -26,6 +26,7 @@ export const TEAM_ERRORS = [
   "member_back_over",
   "member_needs_approved_shop",
   "member_not_found",
+  "name_required",
   "network_unavailable",
   "not_authenticated",
   "own_account",

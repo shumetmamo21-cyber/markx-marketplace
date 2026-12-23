@@ -144,9 +144,11 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   const { busy, act } = useActing({ reads: false });
   const [asking, setAsking] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  // Accepted here and now: then the words take the place of the button for
-  // whoever listens. On a page opened again they stand quietly.
+  // What the page says has come about here and now: then the words take the
+  // place of the button for whoever listens. On a page opened again they
+  // stand quietly.
   const [justNow, setJustNow] = useState(false);
+  const say = (words: string, className: string) => (justNow ? <DoneLine words={words} className={className} /> : <p className={className}>{words}</p>);
   const staff = view.kind === "staff";
   const shop = view.shop_name ?? "";
   const roles: Record<string, string> = t.roles[view.kind];
@@ -156,11 +158,19 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   // "Ended" may only mean that the answer to an acceptance was lost.
   const failed = async (error: unknown) => {
     const code = errorCode(error);
-    if (MOVED_ON.includes(code)) {
-      const again = await browserApi.POST("/api/v1/me/team-invitation/view", { body: { token } });
-      if (again.data) changed(again.data);
-      else gone(again.error);
-    } else setProblem({ code, text: apiErrorText(t, code) });
+    const refusal = { code, text: apiErrorText(t, code) };
+    if (!MOVED_ON.includes(code)) {
+      setProblem(refusal);
+      return false;
+    }
+    const again = await browserApi.POST("/api/v1/me/team-invitation/view", { body: { token } });
+    if (again.data) {
+      // What the page shows now says it, and no problem from before stands
+      // beside it; only an invitation that looks as it did says the refusal.
+      setProblem(again.data.state === "open" && !again.data.cannot_accept ? refusal : null);
+      setJustNow(true);
+      changed(again.data);
+    } else gone(again.error);
     return false;
   };
   const end = (words: string) => act(async () => {
@@ -187,7 +197,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   if (view.state === "joined") {
     return (
       <div className="space-y-4" data-joined="">
-        <p className="font-semibold text-highland">{staff ? i.joinedStaff : fill(i.joinedShop, { shop })}</p>
+        {say(staff ? i.joinedStaff : fill(i.joinedShop, { shop }), "font-semibold text-highland")}
         <Link href={staff ? `/${lang}/admin` : `/${lang}/seller/${view.seller_id}`} className={BUTTON}>{staff ? i.openStaff : i.openShop}</Link>
       </div>
     );
@@ -206,7 +216,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
       <div className="space-y-4" data-waiting="">
         {head}
         <Note tone="good" strong className="space-y-2">
-          {justNow ? <DoneLine words={i.waiting} /> : <p className="font-semibold text-highland">{i.waiting}</p>}
+          {say(i.waiting, "font-semibold text-highland")}
           <p className="text-sm">{i.waitingLead}</p>
         </Note>
         {asking ? (
@@ -223,7 +233,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
     return (
       <div className="space-y-4" data-cannot-accept={view.cannot_accept}>
         {head}
-        <p className="font-semibold">{why}</p>
+        {say(why, "font-semibold")}
         {view.cannot_accept.startsWith("staff_") ? <SignOutButton label={t.signOut} home={here} /> : null}
       </div>
     );
@@ -245,7 +255,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
       <p className="text-sm text-slate">{fill(t.worksUntil, { time: formatDateTime(view.expires_at, lang) })}</p>
       <p>{fill(i.sees, { details: listed(seenByTheInviter(me, staff, i), i.and, lang) })}</p>
       {staff ? (
-        <StaffSetup t={t} token={token} busy={busy} failed={failed} accept={accept} name={name} notice={notice} decline={decline} />
+        <StaffSetup t={t} token={token} busy={busy} begin={() => setProblem(null)} failed={failed} accept={accept} name={name} notice={notice} decline={decline} />
       ) : (
         <form
           method="post"
@@ -270,10 +280,12 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
  * while accepting (blueprint C.5): whoever invited them never sees either.
  * The secret comes from the API's answer, stands here once, and is kept
  * nowhere on the phone. */
-function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
+function StaffSetup({ t, token, busy, begin, failed, accept, name, notice, decline }: {
   t: T;
   token: string;
   busy: boolean;
+  /** The words about the last thing tried end when the next one begins. */
+  begin: () => void;
   failed: (error: unknown) => Promise<boolean>;
   accept: (form: FormData) => Promise<void>;
   name: ReactNode;
@@ -284,6 +296,7 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
   const { busy: setting, act } = useActing({ reads: false });
   const [secret, setSecret] = useState<components["schemas"]["StaffSetupOut"] | null>(null);
   const setUp = () => act(async () => {
+    begin();
     const { data, error } = await browserApi.POST("/api/v1/me/team-invitation/staff-setup", { body: { token } });
     if (error || !data) return failed(error);
     setSecret(data);

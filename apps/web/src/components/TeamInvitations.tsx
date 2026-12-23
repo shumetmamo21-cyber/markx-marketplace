@@ -105,10 +105,11 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
       setCopy("failed");
     }
   };
-  const notice = (at: string) => problem?.at === at ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null;
+  const notice = (at: string, quiet = false) => problem?.at === at ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} quiet={quiet} /> : null;
   // About an invitation that is not in the list any more, or a link that
   // cannot be made any more: it stands above, unless the page says the same.
-  const above = problem && (problem.at === "make" ? cannot !== null && cannot !== problem.text : !invitations.some((one) => one.id === problem.at)) ? notice(problem.at) : null;
+  // It was read out where it stood first.
+  const above = problem && (problem.at === "make" ? cannot !== null && cannot !== problem.text : !invitations.some((one) => one.id === problem.at)) ? notice(problem.at, true) : null;
 
   const open = invitations.length ? (
     <div className="space-y-2">

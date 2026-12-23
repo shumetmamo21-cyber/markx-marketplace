@@ -85,7 +85,7 @@ values, P-127-1 to P-127-10. Details: `docs/DECISIONS.md`, D-127. Pictures:
 | 8. Tests that add a person by number are changed to the new rule | Listed in D-127, section 7; none is removed without a test of the new rule in its place | The whole suite |
 
 **One independent review,** and one check of its repairs: no way in without both
-steps; what it found and what was done is in D-127, section 9.
+steps; what the two found and what was done is in D-127, section 9.
 
 **Found on the way and repaired:** the Staff accounts page weighed 216 KB, over
 the 210 KB limit, before this change; it is 196 KB now. Two refusals of that

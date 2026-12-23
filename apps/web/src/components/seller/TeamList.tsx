@@ -59,7 +59,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
     // Also after a refusal: the team is not as this page says any more.
     return !isConnectionProblem(code);
   });
-  const problem = failed ? <ProblemNotice code={failed.code} text={apiErrorText(t, failed.code)} retry={() => void change(failed.member, failed.back)} busy={busy} /> : null;
+  const problem = (quiet = false) => failed ? <ProblemNotice code={failed.code} text={apiErrorText(t, failed.code)} retry={() => void change(failed.member, failed.back)} busy={busy} quiet={quiet} /> : null;
 
   return (
     <>
@@ -69,11 +69,11 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
           {last.back ? null : (
             <button type="button" disabled={busy} onClick={() => void change(last.member, true)} className={BUTTON_QUIET}>{s.memberBack}</button>
           )}
-          {failed?.back ? problem : null}
+          {failed?.back ? problem() : null}
         </Note>
       ) : null}
-      {/* About somebody who is not in the list any more. */}
-      {failed && !failed.back && !members.some((member) => member.id === failed.member.id) ? problem : null}
+      {/* About somebody who is not in the list any more; read out where it stood first. */}
+      {failed && !failed.back && !members.some((member) => member.id === failed.member.id) ? problem(true) : null}
       <ul className="space-y-2">
         {members.map((member) => (
           <li key={member.id} className={`${CARD} space-y-2 p-4`}>
@@ -94,7 +94,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
             ) : (
               <button type="button" disabled={busy} autoFocus={leaving === false} onClick={() => setLeaving(true)} className={BUTTON_DANGER}>{s.leave}</button>
             )}
-            {failed && !failed.back && failed.member.id === member.id ? problem : null}
+            {failed && !failed.back && failed.member.id === member.id ? problem() : null}
           </li>
         ))}
       </ul>

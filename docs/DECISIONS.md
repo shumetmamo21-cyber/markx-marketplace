@@ -11174,8 +11174,8 @@ value in the same file are all still found.
   pressed twice, an acceptance and a cancellation, two confirmations for one
   place, two administrators who confirm one person, and a manager taken off
   the team while their own request waits, each at the same moment, five times.
-  With the lock on the shop's row taken out of a scratch copy 16 of the 40
-  fail, with the lock on the invitation taken out 10.
+  With the lock on the shop's row taken out of a scratch copy 15 of the 50
+  fail; with the locks on the invitation taken out, 15 others.
 - `tests/db/test_team_invitation_rules.py` (6 tests, 25 runs): the database
   refuses every invitation that cannot be, and its read-only role cannot read
   them.
@@ -11186,8 +11186,9 @@ value in the same file are all still found.
   teams from the first tap to the last, on a phone and on a computer, in
   English and Amharic, answers that are lost on the way, an acceptance that is
   taken back while the other page still offers to confirm it, somebody who is
-  only a name, and the keyboard's place; with the accessibility and the width
-  checked 21 times on the way.
+  only a name, a sign-in that was too long ago, what is read out and how often,
+  and the keyboard's place; with the accessibility and the width checked 22
+  times on the way.
 
 All of them fail on the code before D-127, which has no such routes, table or
 pages.
@@ -11216,6 +11217,15 @@ were taken out; now each has (tried by taking out one after another in a
 scratch copy: two are guarded twice, and noticed once both guards are gone).
 Two tests of the limits could fail when the hour turned while they ran, and
 wait for the next one now.
+
+**The one check of these repairs** found them right, and no new way in, no
+deadlock and no loop (56 races of its own). Four small things were left, and
+are mended: a name of nothing but spaces read "Something went wrong" instead of
+"Enter your name."; "No connection" stayed beside the good news after a lost
+acceptance; when the page changed after a refusal nothing was read out to
+somebody who listens, and the keyboard was nowhere; and "This invitation has
+ended" was read out twice. The journey checks each of them, and fails without
+the repair.
 
 **Smaller wishes, not done:** a question before "Cancel this invitation" and
 "No, end the invitation"; "Put back" again after the Team page is loaded again
