@@ -178,44 +178,47 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                 })
               : null}
 
-            {problem ? (
-              <Note tone="problem" className="space-y-3 text-sm">
-                <p className="font-semibold">{fill(o.problemOpen, { type: t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type })}</p>
-                <p className="whitespace-pre-line break-words">{problem.description}</p>
-                {problem.messages.length ? (
-                  <div className="space-y-1">
-                    <h3 className="font-semibold">{o.problemMessages}</h3>
-                    <ul className="space-y-1">
-                      {problem.messages.map((message, index) => (
-                        <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {!evidence ? <NotLoaded t={t} /> : evidence.length ? (
-                  <div className="space-y-1">
-                    <h3 className="font-semibold">{o.problemPhotos}</h3>
-                    <ProblemPhotos photos={evidence} lang={lang} t={t} />
-                  </div>
-                ) : null}
-                {problem.decision ? (
-                  <p className="font-semibold">{fill(o.problemDecision, { decision: t.decision[problem.decision as keyof typeof t.decision] ?? problem.decision })}</p>
-                ) : null}
-                {problem.status !== "resolved" ? (
-                  <div className="space-y-3 border-t border-line pt-3">
-                    <ProblemMessageForm from={{ orderId: order.id, sellerOrderId: part.id }} words={{ label: t.orders.problemMessage, send: t.orders.problemMessageSend, sent: t.orders.messageSent }} t={{ apiErrors: t.apiErrors }} />
-                    <p className="text-slate">{o.problemPhotoHint}</p>
-                    <PhotoUpload
-                      path={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`}
-                      label={o.problemPhotoAdd}
-                      send={o.problemPhotoSend}
-                      sent={o.problemPhotoSent}
-                      t={{ apiErrors: t.apiErrors }}
-                    />
-                  </div>
-                ) : null}
-              </Note>
-            ) : null}
+            <Notices>
+              {problem ? (
+                <Note tone="problem" className="space-y-3 text-sm">
+                  <p className="font-semibold">{fill(o.problemOpen, { type: t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type })}</p>
+                  <p className="whitespace-pre-line break-words">{problem.description}</p>
+                  {problem.messages.length ? (
+                    <div className="space-y-1">
+                      <h3 className="font-semibold">{o.problemMessages}</h3>
+                      <ul className="space-y-1">
+                        {problem.messages.map((message, index) => (
+                          <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {!evidence ? <NotLoaded t={t} /> : evidence.length ? (
+                    <div className="space-y-1">
+                      <h3 className="font-semibold">{o.problemPhotos}</h3>
+                      <ProblemPhotos photos={evidence} lang={lang} t={t} />
+                    </div>
+                  ) : null}
+                  {problem.decision ? (
+                    <p className="font-semibold">{fill(o.problemDecision, { decision: t.decision[problem.decision as keyof typeof t.decision] ?? problem.decision })}</p>
+                  ) : null}
+                  {problem.status !== "resolved" ? (
+                    <div className="space-y-3 border-t border-line pt-3">
+                      <ProblemMessageForm from={{ orderId: order.id, sellerOrderId: part.id }} words={{ label: t.orders.problemMessage, send: t.orders.problemMessageSend, sent: t.orders.messageSent, decided: o.problemDecided }} t={{ apiErrors: t.apiErrors }} />
+                      <p className="text-slate">{o.problemPhotoHint}</p>
+                      <PhotoUpload
+                        path={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`}
+                        label={o.problemPhotoAdd}
+                        send={o.problemPhotoSend}
+                        sent={o.problemPhotoSent}
+                        decided={o.problemDecided}
+                        t={{ apiErrors: t.apiErrors }}
+                      />
+                    </div>
+                  ) : null}
+                </Note>
+              ) : null}
+            </Notices>
 
             {others.length ? (
               <Note tone="good" className="space-y-3">

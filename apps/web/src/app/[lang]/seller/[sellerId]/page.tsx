@@ -17,7 +17,7 @@ import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
-import { mayChangeApplication } from "@/lib/shops";
+import { mayChangeApplication, stillMissing } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
@@ -100,7 +100,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
 
       {/* The API checks once more that nothing is missing (application_incomplete). */}
       {applying && mayChangeApplication(shop.review_state) && shop.capabilities.includes("change_legal_details") ? (
-        <SubmitApplicationForm sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
+        <SubmitApplicationForm sellerId={sellerId} missing={stillMissing(t, lang, shop.missing)} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       ) : null}
 
       {suspended ? (

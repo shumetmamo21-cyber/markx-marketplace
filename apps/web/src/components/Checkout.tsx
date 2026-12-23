@@ -6,7 +6,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
-import { cartChanged, checkoutStage, refusalWords } from "@/lib/checkout-steps";
+import { cartChanged, checkoutStage, refusalWords, type DigitalWords } from "@/lib/checkout-steps";
 import { checkoutReady, DIGITAL_PAYMENTS } from "@/lib/digital";
 import { isTyped } from "@/lib/forms";
 import { apiErrorText, type Locale, type Messages } from "@/lib/i18n";
@@ -37,7 +37,7 @@ const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 // paid to the shop before release, so never in cash, and the review step shows
 // the digital order notice the API sends. `empty`: what the page says while
 // nothing is in the cart.
-export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors" | "digital" | "steps">; addresses: Address[]; zones: Zone[]; empty: ReactNode; lite?: boolean }) {
+export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: Pick<Messages, "checkout" | "cart" | "apiErrors" | "steps"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: Zone[]; empty: ReactNode; lite?: boolean }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();

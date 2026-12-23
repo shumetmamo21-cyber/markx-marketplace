@@ -56,8 +56,27 @@ def _minutes(count: int, language: str) -> str:
     return f"{count} ደቂቃ" if language == "am" else f"{count} minute{'' if count == 1 else 's'}"
 
 
-def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
+def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -> _Words:
     lives = _hours(hours, language)
+    # Where the link works. A corrected address signs nobody in before it is
+    # confirmed (D-128). The one that does is not named: whoever reads this
+    # has not shown yet that they are the person.
+    where = {
+        "en": (
+            "It works only while you are signed in to the MarkX account whose address you "
+            "corrected. This address does not sign you in yet: sign in with the one you used "
+            "until now."
+            if corrected
+            else "It works only while you are signed in to the MarkX account that has this "
+            "address; if you are not, MarkX asks you to sign in first."
+        ),
+        "am": (
+            "የሚሠራውም አድራሻውን ባስተካከሉበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው። ይህ አድራሻ ገና "
+            "አያስገባም፤ እስካሁን በተጠቀሙበት አድራሻ ይግቡ።"
+            if corrected
+            else "የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።"
+        ),
+    }[language]
     # What a confirmed address is good for. Not for staff: their password is
     # never chosen by email (P-119-10).
     good_for = (
@@ -77,8 +96,7 @@ def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
             before=("ይህ የኢሜይል አድራሻ የእርስዎ መሆኑን እባክዎ ያረጋግጡ።",),
             button="አድራሻዬን አረጋግጥ",
             after=(
-                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ "
-                "መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።",
+                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። {where}",
                 *good_for,
                 "ይህን አድራሻ ለማርክኤክስ የሰጡት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ አድራሻው ሳይረጋገጥ ይቆያል።",
             ),
@@ -88,9 +106,7 @@ def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
         before=("Please confirm that this email address is yours.",),
         button="Confirm my address",
         after=(
-            f"The link works once, for {lives}. It works only while you are signed in to the "
-            "MarkX account that has this address; if you are not, MarkX asks you to sign in "
-            "first.",
+            f"The link works once, for {lives}. {where}",
             *good_for,
             "If you did not give MarkX this address, ignore this email: the address stays "
             "unconfirmed.",
@@ -229,10 +245,12 @@ def confirm_email(
     contact: str,
     origin: str,
     recovers: bool = True,
+    corrected: bool = False,
 ) -> OutgoingEmail:
     """ "Is this address yours?" `links` holds each language's own link;
-    `recovers`: whether a forgotten password can then be replaced by email."""
-    words = {code: _confirm_words(code, hours, recovers) for code in LANGUAGES}
+    `recovers`: whether a forgotten password can then be replaced by email;
+    `corrected`: the address waits beside the one that signs in (D-128)."""
+    words = {code: _confirm_words(code, hours, recovers, corrected) for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )

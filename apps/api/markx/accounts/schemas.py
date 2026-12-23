@@ -187,6 +187,12 @@ class MeOut(ApiModel):
     # MarkX emails to it (D-122).
     email: str | None = None
     email_confirmed: bool = False
+    new_email: str | None = Field(
+        default=None,
+        description="The corrected address, until the link that goes to it is opened (D-128). "
+        "Until then the person signs in with `email`. It stands here whether or not another "
+        "account has it.",
+    )
     email_recovery: bool = Field(
         default=False,
         description="Whether “Forgot password?” by email works for this account now: this server "
@@ -316,6 +322,14 @@ class EmailConfirmationIn(ApiModel):
 
 class EmailConfirmIn(ApiModel):
     token: LinkToken
+
+
+class EmailCorrectionIn(ApiModel):
+    """Correct an address that is not confirmed yet (F-38, D-128)."""
+
+    email: EmailText
+    password: Password = Field(description="The account's password.")
+    language: Language = "am"
 
 
 class AddEmailIn(ApiModel):

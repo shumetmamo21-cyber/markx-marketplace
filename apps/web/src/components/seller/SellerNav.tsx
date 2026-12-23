@@ -48,7 +48,7 @@ export function SellerNav({ items, label, more, place }: { items: MenuItem[]; la
     if (places.length < 2) return null;
     return (
       <nav aria-label={label} className="bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] shadow-bar md:hidden">
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${places.length}, minmax(0, 1fr))` }}>
+        <ul>
           {places.map(({ item, here }) => <li key={item.href}>{link(item, here)}</li>)}
         </ul>
       </nav>

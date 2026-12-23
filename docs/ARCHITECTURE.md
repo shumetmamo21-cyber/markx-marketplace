@@ -447,7 +447,8 @@ stores answer (probed at most every 15 seconds). Public answers are fixed
 words; details go to the log. `python -m markx.ops.preflight` runs the same
 checks plus the configuration, in words, for `deploy.sh`. The worker
 touches `MARKX_WORKER_HEARTBEAT_FILE` after every pass; `python -m
-markx.worker --check-heartbeat` is its container check.
+markx.worker --check-heartbeat` is its container check, which loads nothing of
+the application (`markx/worker/heartbeat.py`, D-128).
 `/api/v1/healthz` and `/api/v1/healthz/worker` (D-064) are unchanged.
 
 ## Deployment (D-091)
@@ -634,6 +635,10 @@ again later (`DEFERRED_WAITS`). Using a link: `POST /me/email/confirm` (signed
 in) and `POST /auth/email/reset`, both under the account's row lock and then
 the link's; `POST /auth/email/reset/check` says which account a link is for
 and uses nothing up. The operator's test: `python -m markx.ops.email_test`.
+An address that is not confirmed yet is corrected with the password
+(`ask_correction`, `POST /me/email/correct`, D-128): the new one waits in
+`users.new_email`, where it reserves and opens nothing, until the link that went
+to it is opened; the answer never says whether another account has it.
 
 ### Connecting Telegram (D-093)
 

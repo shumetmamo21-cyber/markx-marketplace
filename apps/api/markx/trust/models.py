@@ -266,6 +266,16 @@ class DisputeMessage(UUIDPrimaryKey, CreatedAt, Base):
         in_check("author_type", ("buyer", "seller", "staff")),
         CheckConstraint("length(btrim(body)) > 0", name="body_present"),
         Index("ix_dispute_messages_case_created", "case_id", "created_at"),
+        # The same message sent twice arrives once (D-128), as an order does
+        # (D.10). Scoped to its author on one case.
+        Index(
+            "uq_dispute_messages_case_author_key",
+            "case_id",
+            "author_user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key is not null"),
+        ),
     )
 
     case_id: Mapped[uuid.UUID] = mapped_column(
@@ -276,6 +286,8 @@ class DisputeMessage(UUIDPrimaryKey, CreatedAt, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    # Empty: written before D-128, or sent by a page that was open then.
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
 
 
 class ProblemPhoto(UUIDPrimaryKey, CreatedAt, Base):
@@ -290,6 +302,15 @@ class ProblemPhoto(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint("width > 0 and height > 0", name="dimensions_positive"),
         CheckConstraint("size_bytes > 0", name="size_positive"),
         Index("ix_problem_photos_case_created", "case_id", "created_at"),
+        # As for messages: a photo sent twice takes one place, not two (D-128).
+        Index(
+            "uq_problem_photos_case_sender_key",
+            "case_id",
+            "uploaded_by_user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key is not null"),
+        ),
     )
 
     case_id: Mapped[uuid.UUID] = mapped_column(
@@ -303,3 +324,4 @@ class ProblemPhoto(UUIDPrimaryKey, CreatedAt, Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(Text)

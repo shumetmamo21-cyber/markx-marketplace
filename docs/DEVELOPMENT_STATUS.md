@@ -1,12 +1,15 @@
 # Development status
 
-**Last updated:** 23 December 2026, by the session carrying out **part 2
-of the founder's three-part request of 22 December 2026** (D-127: nobody joins
-a team by a typed phone number), on branch
+**Last updated:** 23 December 2026, by the session carrying out **part 3, the
+last, of the founder's three-part request of 22 December 2026** (D-128: seven
+small repairs), on branch `claude/gifted-keller-ydh0rc-part3`, from `main` at
+`d469f7e` (the merge of pull request #37, D-127) with the complete history;
+pull request #38. The pull request's runs and its merge are in the session's
+report. Before it, the same day and session: **part 2 of that request** (D-127:
+nobody joins a team by a typed phone number), on branch
 `claude/gifted-keller-ydh0rc-part2`, from `main` at `c8b13e7` (the merge of
-pull request #36, D-126) with the complete history; pull request #37. The pull
-request's runs and its merge are in the session's report. Before it, the same
-day and session: **part 1 of that request** (D-126: the checks
+pull request #36, D-126); pull request #37, merged as `d469f7e`. Before
+it, the same day and session: **part 1 of that request** (D-126: the checks
 tell the truth), on branch `claude/gifted-keller-ydh0rc`, from `main` at
 `ef363b2` (the merge of pull request #34, D-124); pull request #36, merged as
 `c8b13e7`. Before it: 22 December 2026, by the session carrying out **part 4,
@@ -45,7 +48,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -63,6 +66,47 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Seven small repairs (23 December 2026, D-128)
+
+**Part 3 of the founder's three-part request of 22 December 2026.** Branch
+`claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e`; pull request
+#38. One migration (`0037`: five new columns that may stay empty; no row is
+changed or deleted); nothing deployed; no account or paid resource. Three
+PROVISIONAL values, P-128-1 to P-128-3. No existing test was changed. Details:
+`docs/DECISIONS.md`, D-128. Pictures: `docs/design/screenshots/repairs.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. An email address that is not confirmed yet can be corrected on the account page (F-38, option b): with the password, a link to the new address, the old links ended, the limits and the equal answers of D-122 | "Is this address wrong? Correct it". The new address waits until its link is opened, so the page says the same whether or not another account has it, and a second mistake locks nobody out (P-128-1). Offered where the server sends email | `test_d128_email_correction.py` (20 tests), of them `test_the_answer_is_the_same_whether_or_not_another_account_has_the_address`; the journey `correct-email` |
+| 2. A message about a problem, or a suggested product, sent again after a lost connection arrives only once | Each carries a key, as an order does; so does a photo of a problem | `test_d128_arrives_once.py`, `test_d128_contention.py`, `send-once.test.ts`; the journey `small-repairs`, steps 4 and 5 |
+| 3. When MarkX has already decided a problem, the shop's page is read again and shows the decision | So it does, for the shop and for the buyer | `small-repairs`, step 4; `small-repairs.test.ts` |
+| 4. "Send my application" says what is missing before it is pressed | The button is off until nothing is missing, and says under it what is | `small-repairs`, step 2; `small-repairs.test.ts` |
+| 5. A guest who loads the page again after ordering still finds the link, safely on a shared phone (PROVISIONAL) | The same tab gets the link again for 30 minutes (P-128-3); the key it keeps opens nothing without this browser's own cookie; a button takes it away, and so does signing out in that tab | `test_d128_guest_link_again.py`, `guest-order.test.ts`; `small-repairs`, step 3 |
+| 6. "Categories" stays on one line, also on a small phone with wide letters | The columns of the bar share the room by what their words need | `small-repairs`, step 1 |
+| 7. The worker's health check is light and still finds a stuck worker | It needs nothing but Python itself: 0.02 seconds of a processor in place of 1.3 to 2.5 | `test_the_check_loads_nothing_of_the_application`, `test_a_worker_that_is_stuck_in_a_pass_is_still_found` |
+
+**One independent review,** and one check of its repairs: what was found and what
+was done is in D-128, section 12.
+
+**Found on the way and repaired:** the search box showed the suggestions for the
+words before under the next ones until theirs arrived. On a slow day that also
+stopped the older journey "Browsing" on GitHub (D-128, section 8).
+
+**Needs the founder:** the three PROVISIONAL values of D-128 before going live.
+Correcting an address appears once the server sends email (the four settings of
+`docs/DEPLOYMENT.md`, "Email, before the domain exists").
+
+**Tests executed (this session).** The API's 3,249 tests: 3,238 passed here in one
+run, and since then those that came or changed after it; those of D-128 were
+repeated 1,500 times, side by side. The website's lint, types and 740 tests.
+These journeys passed here on a new demo database, in GitHub's order: page
+weight, buying, checkout as a guest, a shop's own listing, digital items,
+browsing, the account and the seller centre, what is lost or changes on the way,
+teams, links by email, the two new ones (`small-repairs`, `correct-email`), and
+every page's accessibility (160 pages).
+The runs on GitHub, on the pull request's last commit and on `main` after the
+merge, are in the session's report.
 
 ## Nobody joins a team by a typed phone number (23 December 2026, D-127)
 
@@ -5174,8 +5218,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0034` | `20261212_0900_a_number_never_connects_telegram.py` | A phone number never connects Telegram to an existing account (D-121, F-36): `telegram_sign_ins` gains the refusal reason `phone_on_other_account`; the table `account_invitations` holds the invitation links (a keyed hash of the token, for whom, by whom, for which shop, the Telegram account that opened it, status, expiry and refusal reason; CHECKs tie each status to its fields; one open link per account and maker). Forward-only; no row changed or deleted |
 | `0035` | `20261221_2300_email_messages_and_links.py` | Email (D-122): `email_messages`, one delivery record per email, written before it is sent, and `email_links`, the one-time links (keyed hashes of the token and of the address, never the text, the link or the address itself; 12 CHECKs); `sessions.sign_in_method` gains `email_link`. Forward-only; no row changed or deleted |
 | `0036` | `20261223_0900_nobody_joins_a_team_by_a_typed_number.py` | Nobody joins a team by a typed phone number (D-127): `team_invitations`, one link for one role with only a keyed hash of its token; `seller_members.removed_at` and `removed_by_user_id`, for the way back after a tap on the wrong person. No row changed or deleted |
+| `0037` | `20261223_1100_a_corrected_address_and_things_that_arrive_once.py` | A corrected address and things that arrive once (D-128): `users.new_email` and `new_email_asked_at`, the address that waits until its link is opened; `dispute_messages.idempotency_key`, `problem_photos.idempotency_key` and `products.proposal_key`, each unique for its sender. No row changed or deleted |
 
-The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037`; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

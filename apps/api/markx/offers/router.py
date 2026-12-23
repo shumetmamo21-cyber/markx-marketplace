@@ -25,7 +25,7 @@ from markx.catalog.schemas import ProductIn
 from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
-from markx.core.schemas import ApiModel
+from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
@@ -215,15 +215,25 @@ def propose_product(
     context: Proposer,
     request: Request,
     db: Db,
+    response: Response,
     product: Annotated[str, Form(max_length=50_000)],
     photos: Annotated[list[UploadFile] | None, File()] = None,
+    idempotency_key: Annotated[IdempotencyKey | None, Form()] = None,
 ) -> ProposalOut:
     """A seller proposes a product missing from the catalogue, with at least
     one photo of it (D-113): `product` holds the same fields as a staff
     member's new product, as JSON; `photos` one file each. It is shown to
     nobody until catalogue staff approve it or merge it into an existing one,
-    and the photos become its catalogue pictures."""
+    and the photos become its catalogue pictures. 201 the first time; 200
+    with the same suggestion when the same `idempotency_key` is sent again
+    (D-128)."""
     body = _proposal_body(product)
+    if idempotency_key is not None:
+        # Before anything else: whatever has changed since, it has arrived.
+        before = catalog.proposal_sent_before(db, context.seller.id, idempotency_key)
+        if before is not None:
+            response.status_code = 200
+            return ProposalOut(id=before.id, slug=before.slug, status=before.status)
     if context.seller.status != SellerStatus.ACTIVE:
         raise Conflict(
             "seller_not_active", "Your store must be approved and active to propose products."
@@ -245,6 +255,7 @@ def propose_product(
         # Whatever the body says, a seller's product is a proposal.
         status=ProductStatus.PENDING_REVIEW,
         proposed_by_seller_id=context.seller.id,
+        proposal_key=idempotency_key,
     )  # fmt: skip
     images.add_proposal_photos(db, context.principal.actor(request), proposal, uploads)
     return ProposalOut(id=proposal.id, slug=proposal.slug, status=proposal.status)

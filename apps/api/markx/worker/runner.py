@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 import signal
 import threading
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -24,8 +23,8 @@ from pathlib import Path
 
 from markx.core.config import get_config
 from markx.core.logging import configure_logging
+from markx.worker import heartbeat, outbox
 from markx.worker import jobs as scheduled
-from markx.worker import outbox
 
 logger = logging.getLogger("markx.worker")
 
@@ -70,9 +69,8 @@ def run_once(
     return PassReport(jobs=outcomes, outbox=drained)
 
 
-# A pass that has not finished for this long means the loop is hung (D-091).
-# Generous on purpose: one pass may render pictures or rebuild search.
-HEARTBEAT_STALE_AFTER_SECONDS = 300.0
+# The container's check itself needs none of what this file loads (D-128).
+HEARTBEAT_STALE_AFTER_SECONDS = heartbeat.STALE_AFTER_SECONDS
 
 
 def touch_heartbeat(path: Path | None) -> None:
@@ -89,11 +87,7 @@ def touch_heartbeat(path: Path | None) -> None:
 
 def heartbeat_is_fresh(path: Path, *, now: float | None = None) -> bool:
     """Whether the last pass finished within HEARTBEAT_STALE_AFTER_SECONDS."""
-    try:
-        modified = path.stat().st_mtime
-    except OSError:
-        return False
-    return (time.time() if now is None else now) - modified <= HEARTBEAT_STALE_AFTER_SECONDS
+    return heartbeat.is_fresh(path, now=now)
 
 
 def run_forever(stop: threading.Event | None = None) -> None:
@@ -132,8 +126,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     if arguments.check_heartbeat:
-        path = get_config().worker_heartbeat_file
-        return 0 if path is not None and heartbeat_is_fresh(path) else 1
+        # `python -m markx.worker --check-heartbeat` never comes this far
+        # (`__main__.py`); this answers whoever calls `main` itself.
+        return heartbeat.check()
 
     configure_logging(get_config().log_level)
     for warning in get_config().startup_warnings():

@@ -161,6 +161,72 @@ def test_check_heartbeat_exit_codes(tmp_path: Path) -> None:
     assert _run(["-m", "markx.worker", "--check-heartbeat"], unset).returncode == 1
 
 
+def test_the_check_loads_nothing_of_the_application(tmp_path: Path) -> None:
+    """It runs every 30 seconds beside the worker, in the worker's own half of
+    a processor. Loading the application for it took over a second of that, and
+    on the live server three checks ran out of their ten seconds during one
+    launch: a worker that worked was called unhealthy (D-128)."""
+    beat = tmp_path / "worker.heartbeat"
+    beat.touch()
+    env = {**os.environ, "MARKX_WORKER_HEARTBEAT_FILE": str(beat)}
+    asked = _run(["-X", "importtime", "-m", "markx.worker", "--check-heartbeat"], env)
+    assert asked.returncode == 0, asked.stderr
+    loaded = {line.rsplit("|", 1)[-1].strip() for line in asked.stderr.splitlines() if "|" in line}
+    assert {name for name in loaded if name.startswith("markx")} == {
+        "markx", "markx.worker", "markx.worker.heartbeat",
+    }  # fmt: skip
+    assert not {n for n in loaded if n.split(".")[0] in {"pydantic", "sqlalchemy", "fastapi"}}
+
+
+def test_a_worker_that_is_stuck_in_a_pass_is_still_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The light check judges the real worker's own file: young while passes
+    finish, old when one never does, young again once it has."""
+    beat = tmp_path / "worker.heartbeat"
+    monkeypatch.setenv("MARKX_WORKER_HEARTBEAT_FILE", str(beat))
+    monkeypatch.setenv("MARKX_WORKER_POLL_SECONDS", "0.01")
+    get_config.cache_clear()
+    stop, stuck, free = threading.Event(), threading.Event(), threading.Event()
+
+    def one_pass() -> runner.PassReport:
+        stuck.set()
+        assert free.wait(30)
+        return runner.PassReport(jobs=[], outbox=outbox.DrainReport())
+
+    def checked() -> int:
+        env = {**os.environ, "MARKX_WORKER_HEARTBEAT_FILE": str(beat)}
+        return _run(["-m", "markx.worker", "--check-heartbeat"], env).returncode
+
+    monkeypatch.setattr(runner, "run_once", one_pass)
+    worker = threading.Thread(target=runner.run_forever, args=(stop,))
+    worker.start()
+    try:
+        assert stuck.wait(30)
+        assert checked() == 0, "a pass that has only just begun is not stuck"
+        # Six minutes go by, and the pass has not finished.
+        long_ago = time.time() - 360
+        os.utime(beat, (long_ago, long_ago))
+        assert checked() == 1
+        # A clock that was set back does not hide it either.
+        ahead = time.time() + 3_600
+        os.utime(beat, (ahead, ahead))
+        assert checked() == 1
+        free.set()
+        for _ in range(300):
+            if checked() == 0:
+                break
+            time.sleep(0.1)
+        assert checked() == 0, "it works again"
+    finally:
+        stop.set()
+        free.set()
+        worker.join(30)
+        monkeypatch.undo()
+        get_config.cache_clear()
+    assert not worker.is_alive()
+
+
 def test_preflight_accepts_a_newer_database_only_for_an_acknowledged_rollback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

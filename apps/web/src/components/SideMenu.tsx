@@ -6,6 +6,7 @@ import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransitio
 
 import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { forgetKey } from "@/lib/guest-order";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
 import { shapeOf } from "@/lib/opening";
@@ -130,6 +131,7 @@ export function SideMenu({ lang, categories, person, shopHref, signedInAs, t }: 
     const { error } = await browserApi.POST("/api/v1/auth/sign-out", {});
     setBusy(false);
     if (error && isConnectionProblem(errorCode(error))) return setFailed(errorCode(error));
+    forgetKey();
     leave();
     router.replace(`/${lang}`);
     router.refresh();

@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from markx.core.schemas import ApiModel, PhoneText, ShortText
+from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
 from markx.offers.schemas import RankedOfferOut
 from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
 
@@ -212,6 +212,12 @@ class GuestCheckoutIn(GuestQuoteIn):
     idempotency_key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,64}$")]
     # The one-time token of the bot check (Turnstile, action "guest_checkout").
     bot_token: str | None = Field(default=None, max_length=4096)
+
+
+class GuestOrderAgainIn(ApiModel):
+    """The key the order was placed with, which the tab has kept (D-128)."""
+
+    idempotency_key: IdempotencyKey
 
 
 class GuestOrderOut(ApiModel):
@@ -470,6 +476,8 @@ class ProblemIn(ApiModel):
 
 class ProblemMessageIn(ApiModel):
     body: LongText
+    # The same message sent again after a lost connection arrives once (D-128).
+    idempotency_key: IdempotencyKey | None = None
 
 
 class ResolveProblemIn(ApiModel):

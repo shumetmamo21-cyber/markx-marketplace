@@ -58,6 +58,11 @@ LIVE. They are settings, so changing them needs no code.
   at most), which is counted from the link's use. A row holds keyed hashes
   of the link's token and of the address, never either of them.
 
+* `users.new_email`: a corrected address nobody has confirmed (D-128) is taken
+  off the account again after `NEW_EMAIL_KEPT` (7 days, PROVISIONAL P-128-2).
+  It may be a mistake, or somebody else's; the account keeps the address it
+  had, and it can be corrected again.
+
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.
 """
@@ -67,7 +72,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, and_, delete, not_
+from sqlalchemy import CursorResult, and_, delete, not_, update
 from sqlalchemy.orm import Session
 
 from markx.accounts import browsers
@@ -79,6 +84,7 @@ from markx.accounts.models import (
     TelegramLinkToken,
     TelegramSignIn,
     TelegramUpdate,
+    User,
 )
 from markx.audit.service import Actor, record_by
 from markx.core import ratelimit, settings_store
@@ -100,6 +106,7 @@ ACCOUNT_INVITATIONS_KEPT = timedelta(days=30)
 TEAM_INVITATIONS_KEPT = timedelta(days=30)
 EMAIL_MESSAGES_KEPT = timedelta(days=30)
 EMAIL_LINKS_KEPT = timedelta(days=35)
+NEW_EMAIL_KEPT = timedelta(days=7)
 
 
 def _deleted(result: Any) -> int:
@@ -169,11 +176,19 @@ def prune(db: Session, now: datetime) -> int:
     email_links = _deleted(
         db.execute(delete(EmailLink).where(EmailLink.created_at < now - EMAIL_LINKS_KEPT))
     )
+    corrections = _deleted(
+        db.execute(
+            update(User)
+            .where(User.new_email_asked_at < now - NEW_EMAIL_KEPT)
+            .values(new_email=None, new_email_asked_at=None)
+            .execution_options(synchronize_session=False)
+        )
+    )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links
     )  # fmt: skip
-    if total or ended:
+    if total or ended or corrections:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -185,6 +200,7 @@ def prune(db: Session, now: datetime) -> int:
                 "known_browsers": known, "account_invitations": invitations,
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,
+                "email_corrections_dropped": corrections,
             },
         )  # fmt: skip
     return total

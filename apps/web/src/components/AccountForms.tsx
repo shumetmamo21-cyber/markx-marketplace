@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { forgetKey } from "@/lib/guest-order";
 import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CHOICE, FIELD } from "@/lib/ui";
@@ -180,6 +181,7 @@ export function SignOutEverywhere({ home, t }: { home: string; t: T }) {
       setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
       return false;
     }
+    forgetKey();
     tellNextPage("signed-out-everywhere");
     router.push(home);
     return true;
