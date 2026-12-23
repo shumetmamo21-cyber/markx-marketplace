@@ -103,7 +103,7 @@ async function noOverflow(browser, cookies, path) {
   await context.addCookies(cookies);
   const page = await context.newPage();
   await page.goto(`${BASE}${path}`);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await context.close();
   if (wide > 0) throw new Error(`${path} is ${wide}px wider than a 360px screen`);
 }
@@ -129,6 +129,9 @@ function expect(condition, message) {
   });
   const run = Date.now() % 1_000_000;
   const phone = (offset) => `0911${String((run + offset) % 1_000_000).padStart(6, '0')}`;
+  // The API takes an order's key from 16 characters, and `run` has fewer than
+  // five digits once in a hundred runs: all six are written (D-126).
+  const orderKey = `adminqueues${String(run).padStart(6, '0')}`;
   // Each demo phone signs in once per run and the session is reused: the API
   // allows five sign-in codes per phone per hour (auth.otp_per_phone_per_hour).
   const sessions = new Map();
@@ -267,7 +270,7 @@ function expect(condition, message) {
   expect(quote.status === 200, `quote ${quote.status} ${JSON.stringify(quote.body)}`);
   const placed = await asBuyer('POST', '/api/v1/checkout', {
     address_id: address.id, deliveries, payment_method: 'cash',
-    expected_total_santim: quote.body.grand_total_santim, idempotency_key: `adminqueues${run}`,
+    expected_total_santim: quote.body.grand_total_santim, idempotency_key: orderKey,
   });
   expect(placed.status === 201, `checkout ${placed.status} ${JSON.stringify(placed.body)}`);
   const part = placed.body.seller_orders[0];

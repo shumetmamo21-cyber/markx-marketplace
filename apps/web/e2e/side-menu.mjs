@@ -82,7 +82,7 @@ async function closed(page, how) {
 }
 
 async function fitsThePhone(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label}: ${wide}px wider than a 360px screen`);
 }
 

@@ -61,7 +61,7 @@ async function telegramSends(from, message) {
 const shares = (from, phone) => telegramSends(from, { contact: { phone_number: phone, first_name: 'Journey', user_id: from } });
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 
