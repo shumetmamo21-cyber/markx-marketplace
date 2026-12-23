@@ -156,7 +156,7 @@ describe("a press before the page answers (D-136)", () => {
     expect(woken.said.textContent, "the page hears that press itself").toBe("");
     // The place for it is on every page, empty and polite, with the words of its language.
     const layout = readFileSync(new URL("../app/[lang]/layout.tsx", import.meta.url), "utf8");
-    expect(layout).toMatch(/<p id=\{EARLY_SAID\} role="status" className="sr-only" data-words=\{t\.nav\.waits\}/);
+    expect(layout).toMatch(/<p id=\{EARLY_SAID\} aria-live="polite" className="sr-only" data-words=\{t\.nav\.waits\}/);
     expect([en.nav.waits, am.nav.waits].every((words) => words.length > 10)).toBe(true);
   });
 

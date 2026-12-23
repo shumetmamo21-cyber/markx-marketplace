@@ -120,7 +120,7 @@ async function beforeItAnswers(page, path, act) {
   await act();
   await page.locator('[data-early]').waitFor();
   // Somebody who listens is told that it waits (D-137).
-  await page.locator('#early-said[role=status]', { hasText: /\S/ }).waitFor({ state: 'attached' });
+  await page.locator('#early-said[aria-live=polite]', { hasText: /\S/ }).waitFor({ state: 'attached' });
   expect(held > 0, `no script of ${path} was held back`);
   come();
   await page.locator('[data-early]').waitFor({ state: 'detached' });

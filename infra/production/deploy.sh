@@ -956,5 +956,5 @@ case "$command" in
            *) fail "watch: (nothing) | install-timer" ;;
          esac ;;
   escrow-secrets) cmd_escrow_secrets ;;
-  *) sed -n '2,53p' "$0"; exit 2 ;;
+  *) sed -n '2,54p' "$0"; exit 2 ;;
 esac

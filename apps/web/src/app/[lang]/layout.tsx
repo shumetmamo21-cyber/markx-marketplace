@@ -42,7 +42,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       <body className="min-h-dvh bg-white text-ink antialiased">
         {/* What is pressed before the page can answer is not lost (D-136). */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS }} />
-        <p id={EARLY_SAID} role="status" className="sr-only" data-words={t.nav.waits} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+        <p id={EARLY_SAID} aria-live="polite" className="sr-only" data-words={t.nav.waits} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
         {/* The words for a failed call and the error pages (D-100). */}
         <ResilienceProvider text={resilienceText(lang, t)}>{children}</ResilienceProvider>
         <EarlyPress />
