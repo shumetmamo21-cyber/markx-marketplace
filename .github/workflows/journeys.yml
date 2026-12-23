@@ -670,8 +670,15 @@ jobs:
       - name: The browser
         working-directory: apps/web
         run: |
-          npx playwright install --with-deps "$MARKX_BROWSER"
           mkdir -p "$RUNNER_TEMP/shots"
+          # A server that the browser or its libraries come from answers slowly now and
+          # then: a new try after four minutes, three times, and never a journey left out.
+          for try in 1 2 3; do
+            timeout --kill-after=10 240 npx playwright install --with-deps "$MARKX_BROWSER" && exit 0
+            echo "try $try did not finish"
+            sudo pkill apt-get || true
+          done
+          exit 1
 
       - name: The main journeys
         working-directory: apps/web
