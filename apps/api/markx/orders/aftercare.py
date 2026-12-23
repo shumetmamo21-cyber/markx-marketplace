@@ -7,11 +7,11 @@ of their own (D-098), with a written reason, once.
 
 * *Delivered.* It is written beside what the shop said, and the fee is charged
   as for every completed sale (`service.charge_fee_for`), a founding shop's free
-  months included. An order that has ended stays as it ended. One whose
-  delivery failed a moment ago and that the shop has not taken back is still
-  open: it is completed on the usual way, so its stock leaves the shop's count
-  and nothing about it stays open. A wrong decision is put right by taking the
-  fee back (D-116).
+  months included. An order that has ended stays as it ended, and is charged at
+  once. One that is still open, on the road or after a failed delivery that the
+  shop has not taken back, becomes delivered on the usual way: its buyer can
+  still report a problem, and it completes, and is charged, when that time is
+  over. A wrong decision is put right by taking the fee back (D-116).
 * *Not delivered.* Nothing is charged and nothing changes.
 
 Nothing here records a payment or moves the buyer's or the shop's money.
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 from markx.accounts.models import User
 from markx.audit import service as audit
 from markx.audit.service import Actor
-from markx.core import ratelimit
+from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict, NotFound
 from markx.delivery.models import ShipmentStatus
 from markx.orders import received, service, talk
@@ -133,29 +134,25 @@ def staff_write(
     return part
 
 
-def _complete_after_all(
+def _delivered_after_all(
     db: Session, part: SellerOrder, actor_user_id: uuid.UUID | None, now: datetime
 ) -> None:
-    """The usual way of a part whose delivery failed a moment ago, walked to its
-    end by staff: on the road again, delivered, completed."""
+    """The usual way of a part that is still open: on the road again if its
+    delivery had failed, then delivered, with the buyer's usual time to report a
+    problem. It completes, and is charged, when that time is over."""
     shipment = service._shipment(db, part)
-    part.delivered_at = part.problem_window_ends_at = now
-    for status, tracked in (
-        (SellerOrderStatus.OUT_FOR_DELIVERY, ShipmentStatus.OUT_FOR_DELIVERY),
-        (SellerOrderStatus.DELIVERED, ShipmentStatus.DELIVERED),
-    ):
+    by: dict[str, Any] = {"actor_type": ActorType.STAFF, "actor_user_id": actor_user_id}
+    if part.status == SellerOrderStatus.DELIVERY_FAILED:
         service._move(
-            db, part, status, actor_type=ActorType.STAFF, actor_user_id=actor_user_id,
-            reason="received_after_all", now=now,
-        )  # fmt: skip
-        if tracked == ShipmentStatus.DELIVERED:
-            shipment.delivered_at = now
-        service._track(
-            db, shipment, tracked, actor_type=ActorType.STAFF, actor_user_id=actor_user_id
+            db, part, SellerOrderStatus.OUT_FOR_DELIVERY, reason="received_after_all", now=now, **by
         )
-    service.complete_seller_order(
-        db, part, actor_type=ActorType.STAFF, actor_user_id=actor_user_id, now=now
+        service._track(db, shipment, ShipmentStatus.OUT_FOR_DELIVERY, **by)
+    service._move(db, part, SellerOrderStatus.DELIVERED, reason="received_after_all", now=now, **by)
+    part.delivered_at = shipment.delivered_at = now
+    part.problem_window_ends_at = now + timedelta(
+        hours=settings_store.get_int(db, "orders.problem_window_hours")
     )
+    service._track(db, shipment, ShipmentStatus.DELIVERED, **by)
 
 
 def decide_received(
@@ -171,7 +168,7 @@ def decide_received(
         question is None
         or question.answer != ReceivedAnswer.YES
         or question.decision is not None
-        or part.status not in received.NOT_SOLD
+        or part.status not in received.UNDECIDED
     ):
         raise Conflict(
             "received_not_waiting", "This order is not waiting for a decision about its delivery."
@@ -185,8 +182,8 @@ def decide_received(
     db.flush()
     said = part.status
     if delivered:
-        if part.status == SellerOrderStatus.DELIVERY_FAILED:
-            _complete_after_all(db, part, actor.user_id, now)
+        if part.status in (SellerOrderStatus.DELIVERY_FAILED, SellerOrderStatus.OUT_FOR_DELIVERY):
+            _delivered_after_all(db, part, actor.user_id, now)
         else:
             service.charge_fee_for(db, part, now=now)
     audit.record_by(

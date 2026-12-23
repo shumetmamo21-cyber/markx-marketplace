@@ -82,7 +82,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 </div>
               ) : null}
               <StaffPaid part={part} lang={lang} t={t} />
-              <StaffReceived part={part} decides={handlesCases} lang={lang} t={t} />
+              <StaffReceived part={part} guest={order.is_guest ?? false} decides={handlesCases} lang={lang} t={t} />
               {part.status === "disputed" ? (
                 <div className="space-y-2 border-t border-line pt-3">
                   <h3 className="font-bold">{a.decideTitle}</h3>

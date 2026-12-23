@@ -80,6 +80,12 @@ JOBS: tuple[Job, ...] = (
         timedelta(minutes=10),
         lambda db, now: orders.cancel_overdue_fulfilment(db, now=now),
     ),
+    # A parcel the shop sent out and never spoke of again: its buyer is asked (D-134).
+    Job(
+        "orders.ask_about_the_road",
+        timedelta(minutes=30),
+        lambda db, now: orders.ask_about_the_road(db, now=now),
+    ),
     Job(
         "offers.mark_stale",
         timedelta(hours=1),

@@ -9,8 +9,9 @@ type Part = Pick<components["schemas"]["BuyerSellerOrderOut"], "id" | "received"
 
 // The orders desk on an order that the shop says did not arrive (D-134): what
 // each side says, the messages between the three, and the decision. `decides`:
-// this role handles cases; the others only read.
-export function StaffReceived({ part, decides, lang, t }: { part: Part; decides: boolean; lang: Locale; t: Messages }) {
+// this role handles cases; the others only read. `guest`: this
+// buyer gets no message, so staff have to call.
+export function StaffReceived({ part, guest, decides, lang, t }: { part: Part; guest: boolean; decides: boolean; lang: Locale; t: Messages }) {
   const { received: asked, conversation: talk } = part;
   if (!asked && !talk?.messages.length) return null;
   const a = t.admin;
@@ -42,7 +43,7 @@ export function StaffReceived({ part, decides, lang, t }: { part: Part; decides:
       {decides && talk?.open ? (
         <div className="space-y-2 border-t border-line pt-3">
           <h4 className="font-bold">{a.askBoth}</h4>
-          <p className="text-slate">{a.askBothNote}</p>
+          <p className="text-slate">{guest ? a.askBothNoteGuest : a.askBothNote}</p>
           <WriteToBothForm partId={part.id} t={text} />
         </div>
       ) : null}

@@ -197,12 +197,14 @@ def test_codes_sessions_sent_records_and_read_messages_go_and_nothing_else(
     session("unused since long ago", made=200 * day, expires=-9 * day, idle=91 * day)
     session("signed out lately", made=200 * day, revoked=89 * day, expires=-9 * day, idle=-9 * day)
     session("still signed in", made=200 * day, expires=-9 * day, idle=-9 * day)
-    for name, age, read in (("read long ago", 366, True), ("read", 364, True),
-                            ("old and never read", 700, False)):  # fmt: skip
+    # Counted from when it was read: whoever comes back after a year finds their
+    # messages, and keeps them for a year.
+    for name, age, read in (("read long ago", 700, 366), ("read", 700, 364),
+                            ("old and never read", 700, None)):  # fmt: skip
         db.add(
             Notification(
                 user_id=user.id, channel="in_app", template=name, params={},
-                created_at=NOW - age * day, read_at=NOW - day if read else None,
+                created_at=NOW - age * day, read_at=None if read is None else NOW - read * day,
             )
         )  # fmt: skip
     db.flush()
@@ -225,8 +227,19 @@ def test_codes_sessions_sent_records_and_read_messages_go_and_nothing_else(
                 provider="fake", status="accepted", created_at=NOW - age * day,
             )
         )  # fmt: skip
-    # An account from before sign-ins were noted on it.
+    # An account from before sign-ins were noted on it, and one that was here
+    # yesterday on another phone.
     db.execute(text("update users set last_seen_at = null"))
+    lately = User(phone="+251911223355", language="am", last_seen_at=NOW - day)
+    db.add(lately)
+    db.flush()
+    db.add(
+        UserSession(
+            user_id=lately.id, token_hash=b"l" * 32, kind="customer", transport="cookie",
+            created_at=NOW - 200 * day, last_seen_at=NOW - 200 * day, revoked_at=NOW - 100 * day,
+            expires_at=NOW + day, idle_expires_at=NOW + day, user_agent="an old phone",
+        )
+    )  # fmt: skip
     db.commit()
 
     retention.prune(db, NOW)
@@ -244,11 +257,13 @@ def test_codes_sessions_sent_records_and_read_messages_go_and_nothing_else(
     db.execute(text("delete from sessions"))
     db.commit()
     db.expire_all()
-    assert not never_signed_in_to(db, db.scalars(select(User)).one())
+    assert not never_signed_in_to(db, db.scalars(select(User).where(User.id == user.id)).one())
+    # What was known already is not written over.
+    assert db.scalar(select(User.last_seen_at).where(User.id == lately.id)) == NOW - day
     line = db.scalars(select(AuditLog).where(AuditLog.action == "retention.prune")).one()
     assert {k: line.after[k] for k in ("otp_challenges", "sessions", "sms_messages",
                                        "notification_deliveries", "notifications_read")} == {
-        "otp_challenges": 1, "sessions": 3, "sms_messages": 1,
+        "otp_challenges": 1, "sessions": 4, "sms_messages": 1,
         "notification_deliveries": 1, "notifications_read": 1,
     }  # fmt: skip
 

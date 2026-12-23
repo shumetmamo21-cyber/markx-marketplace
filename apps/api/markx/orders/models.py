@@ -530,6 +530,7 @@ class ReceivedCause(StrEnum):
     FAILED = "failed"  # the shop marked the delivery as failed
     RETURNED = "returned"  # the shop marked it as gone back
     NOT_MARKED = "not_marked"  # nobody marked it, and it ended by itself
+    ON_THE_ROAD = "on_the_road"  # the shop sent it out, and nothing more was heard
 
 
 class ReceivedAnswer(StrEnum):
@@ -594,6 +595,8 @@ class ReceivedQuestion(UUIDPrimaryKey, Base):
     decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
+    # The shop hears of a "yes" once, however often it is corrected.
+    shop_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OrderMessage(UUIDPrimaryKey, Base):

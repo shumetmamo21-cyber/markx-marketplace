@@ -12157,16 +12157,23 @@ question.
   order?" The order's page has the two buttons for 7 days; a guest has them on the
   order's own link. An answer can be corrected in that time. A parcel that failed
   and then went back is asked about once; one that is sent out again, once more.
+- **A parcel that the shop sent out and never spoke of again** never ends by itself,
+  because nobody knows where the goods are (D-099). Its buyer is asked once its time
+  on the road is over (P-099-1: 48 hours, or the promised time).
 - **"No"** ends it, and nobody is told. **"Yes"** puts the order into the staff's
-  list "Problems" with what both sides say; the shop hears of it.
+  list "Problems" with what both sides say; the shop hears of it, once. It stays
+  there whatever the shop does next, until staff decide or the buyer hands over the
+  code.
 - **Staff can write to both sides on the order.** Buyer, shop and staff read the
-  same, and both can answer. Staff begin; it closes with the decision.
+  same, and both can answer. Staff begin; it closes with the decision. A guest gets
+  no message (D-108), so the page tells staff to call the number on the order.
 - **Staff decide**, with a written reason that both sides read, never about their
   own shop or order (D-098), and once. *Delivered:* it is written beside what the
   shop said, the fee is charged as for every completed sale (a founding shop's free
-  months included), it is on the bill of the month in which it was decided, and
-  the shop is told. An order that had ended stays as it ended; one whose delivery
-  only just failed is completed on the usual way, so its stock leaves the count.
+  months included), and the shop is told. An order that had ended stays as it ended
+  and is charged at once, on the bill of that month. One that is still open becomes
+  delivered on the usual way: its stock leaves the count, its buyer keeps the usual
+  time to report a problem, and it is charged when that time is over.
   A wrong decision is put right by taking the fee back (D-116). *Not delivered:*
   nothing is charged and nothing changes.
 - **Orders without a sale:** a new staff page shows for each shop how many of the
@@ -12186,7 +12193,7 @@ itself, and is written there first where it was missing.
 | --- | --- |
 | Sign-in codes | 24 hours after their time ended |
 | Ended sessions | 90 days after they ended |
-| Records of sent SMS and Telegram messages | 90 days; one that is not finished stays |
+| Records of sent SMS and Telegram messages | 90 days |
 | Messages in MarkX | 12 months after they were read; an unread one stays |
 
 Never deleted: orders, bills, everything about money, reviews, the record of
@@ -12225,15 +12232,31 @@ watch warns when a request waits for more than 14 days.
 
 ### 7. New tests
 
-`tests/api/test_d134_did_you_get_it.py` (16), `test_d134_fair_reviews.py` (7) and
-`test_d134_data_requests.py` (4), cases in `test_retention.py` and
+`tests/api/test_d134_did_you_get_it.py` (25), `test_d134_fair_reviews.py` (10) and
+`test_d134_data_requests.py` (5), cases in `test_retention.py` and
 `notifications.test.ts`, and the journey `after-delivery` (English and Amharic, on a
 phone and a desktop screen, with the accessibility check). They fail on the code
 before D-134: the pages, the routes and the rules did not exist.
 
 ### 8. What the independent review found, and what was done
 
-REVIEW
+One reviewer tried answers, decisions and returns at the same moment, all kinds of
+access, the bill, the export and the clean-up, and took the new rules out one by one.
+**One fee was charged in every race, and nobody could read or answer what was not
+theirs.** Repaired, each with a test:
+
+- **The shop's start page** left out the fee of an order decided as delivered, though
+  the bill had it.
+- **A parcel left "on the road"** was never asked about, and sending an order out
+  again took a "yes" away from staff.
+- **A buyer whose order was decided as delivered** could no longer report a problem
+  with it.
+- Read messages went twelve months after they were *written*; now after they were
+  read, as the founder said.
+- Staff were told that a guest had been told. The shop heard of a "yes" again each
+  time it was corrected. The same answer to a data request, sent twice at the same
+  moment, was an error.
+- Fifteen rules that no test had noticed have one now.
 
 ### 9. What remains
 

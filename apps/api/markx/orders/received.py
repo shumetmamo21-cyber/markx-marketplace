@@ -13,6 +13,11 @@ answer.
   (PROVISIONAL P-134-3); a guest on the order's own link.
 * An attempt at a delivery is asked about once: a parcel that failed and then
   went back to the shop is one attempt, one sent out again is another.
+* A parcel that the shop sent out and never spoke of again does not end by itself
+  (D-099). Its buyer is asked once its time on the road is over
+  (`service.ask_about_the_road`).
+* A "yes" stays with staff whatever the shop does next, until they decide or the
+  buyer hands over the code: sending it "out again" does not take it away.
 
 What the shop said is never changed by an answer or by a decision. The
 question's row is guarded by its seller order's lock, like everything about
@@ -27,7 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from markx.core.errors import Conflict
@@ -51,6 +56,18 @@ NOT_SOLD = (
     SellerOrderStatus.RETURNED,
     SellerOrderStatus.CANCELLED,
 )
+# Where a "yes" that nobody has decided still waits.
+UNDECIDED = (*NOT_SOLD, SellerOrderStatus.OUT_FOR_DELIVERY)
+
+
+def _stands(question: ReceivedQuestion, status: str) -> bool:
+    """Whether the question is still about how the part stands now. One that was
+    not answered with "yes" falls away when the part goes out again, but for the
+    one about its time on the road."""
+    return status in NOT_SOLD or (
+        status == SellerOrderStatus.OUT_FOR_DELIVERY
+        and (question.answer == ReceivedAnswer.YES or question.cause == ReceivedCause.ON_THE_ROAD)
+    )
 
 
 def latest(db: Session, seller_order_id: uuid.UUID) -> ReceivedQuestion | None:
@@ -75,6 +92,8 @@ def ask(db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: da
             )
         )
         if sent_out is None or before.asked_at >= sent_out:
+            if cause == ReceivedCause.ON_THE_ROAD:
+                return  # asked about it already
             # The same attempt: what was answered stands, and whoever has not
             # answered has the whole time again, because they are told again.
             if before.answer is None:
@@ -96,11 +115,12 @@ def ask(db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: da
 
 
 def _may_answer(question: ReceivedQuestion, status: str, now: datetime) -> bool:
-    return question.decision is None and status in NOT_SOLD and now < question.answer_until
+    return question.decision is None and _stands(question, status) and now < question.answer_until
 
 
 def answer(db: Session, seller_order: SellerOrder, *, got_it: bool, now: datetime) -> bool:
-    """The buyer's word. Returns whether it says "yes" for the first time."""
+    """The buyer's word. Returns whether the shop is to be told: of the first
+    "yes", and not again when it was corrected in between."""
     question = latest(db, seller_order.id)
     if question is None or not _may_answer(question, seller_order.status, now):
         raise Conflict(
@@ -111,8 +131,11 @@ def answer(db: Session, seller_order: SellerOrder, *, got_it: bool, now: datetim
         return False
     question.answer = said.value
     question.answered_at = now
+    tell = got_it and question.shop_told_at is None
+    if tell:
+        question.shop_told_at = now
     db.flush()
-    return got_it
+    return tell
 
 
 def waiting_for_staff() -> Any:
@@ -120,7 +143,7 @@ def waiting_for_staff() -> Any:
     decided: a condition on `SellerOrder`."""
     question, newer = aliased(ReceivedQuestion), aliased(ReceivedQuestion)
     return and_(
-        SellerOrder.status.in_(NOT_SOLD),
+        SellerOrder.status.in_(UNDECIDED),
         exists().where(
             question.seller_order_id == SellerOrder.id,
             question.answer == ReceivedAnswer.YES,
@@ -165,7 +188,7 @@ def views(
         )
     ):
         status = by_id[question.seller_order_id].status
-        if question.decision is None and status not in NOT_SOLD:
+        if question.decision is None and not _stands(question, status):
             continue  # it was brought after all: the question is settled
         out[question.seller_order_id] = {
             "cause": question.cause,
@@ -213,7 +236,10 @@ class WithoutSale:
 def without_sale(db: Session, now: datetime) -> tuple[dict[uuid.UUID, WithoutSale], WithoutSale]:
     """For each shop that accepted an order in the last 30 days, and for all of
     them together. An order that staff decided was delivered is a sale."""
-    ended = and_(SellerOrder.status.in_(_ENDED), ~decided_delivered())
+    ended = and_(
+        SellerOrder.status.in_(_ENDED),
+        or_(SellerOrder.status == SellerOrderStatus.REFUNDED, ~decided_delivered()),
+    )
     rows = db.execute(
         select(
             SellerOrder.seller_id,

@@ -8783,7 +8783,7 @@ export interface components {
              * Cause
              * @enum {string}
              */
-            cause: "failed" | "returned" | "not_marked";
+            cause: "failed" | "returned" | "not_marked" | "on_the_road";
             /** Decided At */
             decided_at: string | null;
             /** Decision */

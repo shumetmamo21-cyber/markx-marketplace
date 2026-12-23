@@ -1367,7 +1367,12 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
         select(func.count())
         .select_from(SellerOrder)
         .outerjoin(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
-        .where(received.decided_delivered(), FeeCharge.id.is_(None))
+        .where(
+            received.decided_delivered(),
+            # One that was completed after all is charged when it completes.
+            SellerOrder.status.in_((SellerOrderStatus.RETURNED, SellerOrderStatus.CANCELLED)),
+            FeeCharge.id.is_(None),
+        )
     )
     if uncharged:
         problems.append(f"{uncharged} part(s) decided as delivered have no fee charge")

@@ -22,7 +22,7 @@ const TEMPLATES = [
   "order.digital_paid_for_seller", "order.digital_not_received", "order.digital_problem_for_seller", "order.digital_ended_unpaid", "seller.payment_details_changed",
   "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
   "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
-  "order.received_after_all_for_seller", "order.talk", "order.talk_for_seller", "order.decided_delivered", "order.decided_not_delivered",
+  "order.did_you_get_it", "order.received_after_all_for_seller", "order.talk", "order.talk_for_seller", "order.decided_delivered", "order.decided_not_delivered",
   "order.decided_delivered_for_seller", "order.decided_not_delivered_for_seller", "account.data_request_answered",
 ];
 

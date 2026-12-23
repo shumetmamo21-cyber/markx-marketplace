@@ -1736,7 +1736,7 @@
     "askBothNote": "ሁለቱም ይነገራቸዋል፣ ሁሉንም ያነባሉ እና እዚህ መመለስ ይችላሉ። የይለፍ ቃል ወይም ኮድ ፈጽሞ አይጠይቁ።",
     "askBothSend": "ለሁለቱም ላክ",
     "wasDelivered": "ደርሶ ነበር?",
-    "wasDeliveredYes": "አዎ፣ ደርሷል፦ የተለመደው ክፍያ ይታሰባል",
+    "wasDeliveredYes": "አዎ፣ ደርሷል፦ የተለመደው ክፍያ ይታሰባል፤ ወዲያውኑ፣ ወይም ትዕዛዙ ገና ክፍት ከሆነ ገዢው ችግር የሚያሳውቁበት ጊዜ ሲያበቃ",
     "wasDeliveredNo": "አይ፣ አልደረሰም፦ ምንም አይቀየርም",
     "wasDeliveredReason": "የጽሑፍ ምክንያት (ገዢው እና ሱቁ ያነቡታል)",
     "navWithoutSale": "ሽያጭ ያልሆኑ ትዕዛዞች",
@@ -1763,7 +1763,9 @@
     "dataCloseDone": "ዝጋ፦ ተፈጽሟል",
     "dataCloseRefused": "ዝጋ፦ MarkX አያደርገውም",
     "dataCloseAfter": "ከመለሱ በኋላ መዝጋት ይችላሉ።",
-    "kDataRequests": "የሚጠብቁ የመረጃ ጥያቄዎች"
+    "kDataRequests": "የሚጠብቁ የመረጃ ጥያቄዎች",
+    "afterAllShop_on_the_road": "ሱቁ ልኮታል፤ ከዚያ ወዲህ ምንም አላለም። ገዢው በ{date} ተጠይቀዋል።",
+    "askBothNoteGuest": "ሱቁ ይነገረዋል። ይህ ገዢ በእንግድነት ያዘዙ ስለሆነ መልዕክት አይደርሳቸውም፦ በትዕዛዙ ላይ ባለው ቁጥር ደውለው በትዕዛዙ ሊንክ ላይ ጥያቄ እንዳለ ይንገሯቸው። ሁለቱም ሁሉንም ያነባሉ እና እዚህ መመለስ ይችላሉ። የይለፍ ቃል ወይም ኮድ ፈጽሞ አይጠይቁ።"
   },
   "labels": {
     "staffRole": {
@@ -2165,7 +2167,8 @@
     "order_decided_not_delivered": "የMarkX ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ።",
     "order_decided_delivered_for_seller": "የMarkX ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። የተለመደው ክፍያ ይታሰባል። እባክዎ ክምችትዎን ያረጋግጡ።",
     "order_decided_not_delivered_for_seller": "የMarkX ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም ክፍያ አይታሰብም።",
-    "account_data_request_answered": "MarkX ስለ መረጃዎ ላቀረቡት ጥያቄ መልስ ሰጥቷል።"
+    "account_data_request_answered": "MarkX ስለ መረጃዎ ላቀረቡት ጥያቄ መልስ ሰጥቷል።",
+    "order_did_you_get_it": "ሱቁ ትዕዛዝ {code}ን ከጥቂት ቀናት በፊት ልኮልዎታል፤ ምን እንደሆነ ግን አልገለጸም። ደርሶዎታል? እባክዎ «አዎ» ወይም «አይ» ይበሉ።"
   },
   "catalogue": {
     "nameAm": "ስም በአማርኛ",
@@ -2715,6 +2718,8 @@
     "talkLabel": "መልስዎ",
     "talkSend": "መልስ ላክ",
     "talkSent": "ተልኳል። ሌሎቹ አሁን ሊያነቡት ይችላሉ።",
-    "talkClosed": "የMarkX ሰራተኞች ይህን ትዕዛዝ ጨርሰዋል፤ ስለዚህ የጻፉት አልተጨመረም። ገጹ አሁን ያለበትን ሁኔታ ያሳያል።"
+    "talkClosed": "የMarkX ሰራተኞች ይህን ትዕዛዝ ጨርሰዋል፤ ስለዚህ የጻፉት አልተጨመረም። ገጹ አሁን ያለበትን ሁኔታ ያሳያል።",
+    "why_on_the_road": "ሱቁ ከጥቂት ቀናት በፊት ልኮልዎታል፤ ምን እንደሆነ ግን ለMarkX አልገለጸም።",
+    "shopSaid_on_the_road": "ልከውታል፤ ምን እንደሆነ ግን ለMarkX አልገለጹም።"
   }
 }

@@ -61,7 +61,7 @@ from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.money import Money
 from markx.notifications import service as notifications
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import Order, SellerOrder, SellerOrderStatus
+from markx.orders.models import Order, SellerOrder
 from markx.payments import ledger
 from markx.payments.models import (
     AccountKind,
@@ -802,7 +802,7 @@ def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, An
 
 
 def fees_of_month(db: Session, seller_id: uuid.UUID, month: date) -> int:
-    """MarkX's fee on the shop's sales completed in this month so far, without
+    """MarkX's fee on the shop's sales of this month so far (`_sold_at`), without
     those taken back since: what the month's bill will charge for them."""
     start, end = month_bounds(month)
     return int(
@@ -811,9 +811,8 @@ def fees_of_month(db: Session, seller_id: uuid.UUID, month: date) -> int:
             .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
             .where(
                 SellerOrder.seller_id == seller_id,
-                SellerOrder.status == SellerOrderStatus.COMPLETED,
-                SellerOrder.completed_at >= start,
-                SellerOrder.completed_at < end,
+                _sold_at() >= start,
+                _sold_at() < end,
                 FeeCharge.reversed_at.is_(None),
             )
         )

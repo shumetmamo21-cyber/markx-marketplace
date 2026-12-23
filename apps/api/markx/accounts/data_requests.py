@@ -171,6 +171,13 @@ def answer(
         if arrived is not None:
             return _one(db, arrived)
     request = _open_request(db, actor, request_id, "data_request.answer")
+    if idempotency_key is not None and db.scalar(
+        select(DataRequestAnswer.id).where(
+            DataRequestAnswer.request_id == request.id,
+            DataRequestAnswer.idempotency_key == idempotency_key,
+        )
+    ):
+        return _one(db, request)  # the same answer arrived while this one waited
     db.add(
         DataRequestAnswer(
             request_id=request.id, body=body, idempotency_key=idempotency_key,

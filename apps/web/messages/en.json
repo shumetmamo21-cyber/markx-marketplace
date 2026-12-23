@@ -1736,7 +1736,7 @@
     "askBothNote": "Both are told, read all of it and can answer here. Never ask for a password or a code.",
     "askBothSend": "Send to both",
     "wasDelivered": "Was it delivered?",
-    "wasDeliveredYes": "Yes, it was delivered: the usual fee is charged",
+    "wasDeliveredYes": "Yes, it was delivered: the usual fee is charged, at once or, if the order is still open, when the buyer's time to report a problem is over",
     "wasDeliveredNo": "No, it was not delivered: nothing changes",
     "wasDeliveredReason": "Written reason (the buyer and the shop read it)",
     "navWithoutSale": "Orders without a sale",
@@ -1763,7 +1763,9 @@
     "dataCloseDone": "Close: it is done",
     "dataCloseRefused": "Close: MarkX does not do it",
     "dataCloseAfter": "You can close it once you have answered.",
-    "kDataRequests": "Requests about data waiting"
+    "kDataRequests": "Requests about data waiting",
+    "afterAllShop_on_the_road": "The shop sent it out and said nothing more; the buyer was asked on {date}.",
+    "askBothNoteGuest": "The shop is told. This buyer ordered as a guest and gets no message: call the number on the order and say that there is a question on the order's own link. Both read all of it and can answer here. Never ask for a password or a code."
   },
   "labels": {
     "staffRole": {
@@ -2165,7 +2167,8 @@
     "order_decided_not_delivered": "MarkX staff decided that order {code} was not delivered. The reason is on the order's page.",
     "order_decided_delivered_for_seller": "MarkX staff decided that order {code} was delivered. The usual fee is charged. Please check your stock.",
     "order_decided_not_delivered_for_seller": "MarkX staff decided that order {code} was not delivered. Nothing is charged.",
-    "account_data_request_answered": "MarkX has answered your request about your data."
+    "account_data_request_answered": "MarkX has answered your request about your data.",
+    "order_did_you_get_it": "The shop sent order {code} to you some days ago and has not said what came of it. Did you get it? Please say yes or no."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -2715,6 +2718,8 @@
     "talkLabel": "Your answer",
     "talkSend": "Send answer",
     "talkSent": "Sent. The others can read it now.",
-    "talkClosed": "MarkX staff have finished with this order, so what you wrote was not added. The page now shows how it stands."
+    "talkClosed": "MarkX staff have finished with this order, so what you wrote was not added. The page now shows how it stands.",
+    "why_on_the_road": "The shop sent it to you some days ago and has not told MarkX what came of it.",
+    "shopSaid_on_the_road": "You sent it out and have not told MarkX what came of it."
   }
 }

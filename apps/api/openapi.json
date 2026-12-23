@@ -9994,7 +9994,8 @@
             "enum": [
               "failed",
               "returned",
-              "not_marked"
+              "not_marked",
+              "on_the_road"
             ],
             "title": "Cause",
             "type": "string"

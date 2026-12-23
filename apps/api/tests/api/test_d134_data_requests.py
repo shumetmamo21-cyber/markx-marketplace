@@ -3,13 +3,15 @@ Every test here fails on the code before D-134."""
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import DataRequest, StaffRole, User
+from markx.accounts.models import DataRequest, DataRequestAnswer, StaffRole, User
 from markx.audit.models import AuditLog
 from markx.notifications.models import Notification
 from markx.ops import checks
@@ -119,6 +121,31 @@ def test_a_person_has_three_open_requests_at_most(person: ApiClient, db: DbSessi
     assert person.post("/me/data-requests", json={"kind": "export"}).status_code == 201
     db.rollback()
     assert db.scalar(select(func.count()).select_from(DataRequest)) == 4
+
+
+def test_at_the_same_moment_three_are_kept_and_an_answer_is_there_once(
+    person: ApiClient, db: DbSession
+) -> None:
+    def ask(_: int) -> int:
+        return int(person.post("/me/data-requests", json={"kind": "export"}).status_code)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        codes = sorted(pool.map(ask, range(6)))
+    assert codes == [201, 201, 201, 409, 409, 409]
+    staff = [staff_client(db, f"091100030{i}", StaffRole.SUPPORT) for i in (0, 1)]
+    request = staff[0].get("/admin/data-requests").json()[0]["id"]
+    path = f"/admin/data-requests/{request}"
+    words = {"body": "We will call you.", "idempotency_key": "the-same-answer-twice"}
+    start = threading.Barrier(2)
+
+    def answer(who: ApiClient) -> int:
+        start.wait()
+        return int(who.post(f"{path}/answer", json=words).status_code)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(answer, staff)) == [200, 200]
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(DataRequestAnswer)) == 1
 
 
 def test_the_watch_tells_of_one_that_nobody_answers(person: ApiClient, db: DbSession) -> None:

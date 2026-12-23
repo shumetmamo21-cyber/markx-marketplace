@@ -434,7 +434,7 @@ class ReceivedOut(ApiModel):
     """ "Did you get this order?" (D-134): why it was asked, the buyer's word,
     and what staff decided beside what the shop said."""
 
-    cause: Literal["failed", "returned", "not_marked"]
+    cause: Literal["failed", "returned", "not_marked", "on_the_road"]
     asked_at: datetime
     answer_until: datetime
     can_answer: bool

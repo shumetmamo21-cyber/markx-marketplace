@@ -180,8 +180,9 @@ try {
   await both(guest, link, (page, lang) => main(page).getByText(words[lang].received.decidedYes), 'the decision, for the guest', 'received-decided-guest');
   await both(shop, theirs, (page, lang) => main(page).getByText(words[lang].received.shopCharged), 'the decision, for the shop', 'received-decided-shop');
   const after = await done(asShop('GET', `/api/v1${theirs}?lang=en`), 'the order');
-  expect(after.status === 'completed', `after the decision the order is ${after.status}`);
-  console.log('3 staff decided that it was delivered: all three read it with the reason, and the sale is complete');
+  // Still open: delivered on the usual way, with the buyer's time to report a problem.
+  expect(after.status === 'delivered', `after the decision the order is ${after.status}`);
+  console.log('3 staff decided that it was delivered: all three read it with the reason, and it goes on as every delivered order');
 
   // 4. Accepted orders that ended without a sale.
   await done(asShop('POST', `/api/v1/seller/${sellerId}/orders/${part(order.code)}/return`, { reason: 'Demo: nobody was at home.' }), 'taking the other one back');

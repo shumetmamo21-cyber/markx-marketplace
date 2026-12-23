@@ -72,9 +72,10 @@ def upgrade() -> None:
     sa.Column('decision_reason', sa.Text(), nullable=True),
     sa.Column('decided_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('decided_by_user_id', sa.UUID(), nullable=True),
+    sa.Column('shop_told_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('id', sa.UUID(), nullable=False),
     sa.CheckConstraint("answer in ('yes', 'no')", name=op.f('ck_received_questions_answer_allowed')),
-    sa.CheckConstraint("cause in ('failed', 'returned', 'not_marked')", name=op.f('ck_received_questions_cause_allowed')),
+    sa.CheckConstraint("cause in ('failed', 'returned', 'not_marked', 'on_the_road')", name=op.f('ck_received_questions_cause_allowed')),
     sa.CheckConstraint("decision in ('delivered', 'not_delivered')", name=op.f('ck_received_questions_decision_allowed')),
     sa.CheckConstraint("decision is null or answer = 'yes'", name=op.f('ck_received_questions_only_a_yes_is_decided')),
     sa.CheckConstraint('(answer is null) = (answered_at is null)', name=op.f('ck_received_questions_answer_and_its_time')),
@@ -94,7 +95,7 @@ def upgrade() -> None:
     op.execute("revoke all on received_questions from markx_readonly")
     op.execute(
         "grant select (id, seller_order_id, number, cause, asked_at, answer_until, answer,"
-        " answered_at, decision, decided_at) on received_questions to markx_readonly"
+        " answered_at, decision, decided_at, shop_told_at) on received_questions to markx_readonly"
     )
 
 

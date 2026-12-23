@@ -24,6 +24,9 @@ def bazaar(db: DbSession) -> Bazaar:
     return Bazaar(db)
 
 
+TEAM = f"+251{A_PHONE[1:]}"  # whoever owns Alpha
+
+
 def _recount() -> None:
     run_once(datetime.now(UTC), jobs=())
 
@@ -87,7 +90,7 @@ def _items(bought: Bought) -> list[tuple[str, str]]:
     return [(i["id"], part["store_slug"]) for part in mine["seller_orders"] for i in part["items"]]
 
 
-@pytest.mark.parametrize("which", ["phone", "phone2", "contact", "left the team"])
+@pytest.mark.parametrize("which", ["phone", "phone2", "contact", "own number", "left the team"])
 def test_a_review_of_an_order_with_a_phone_number_of_the_team_waits_for_staff(
     bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, which: str
 ) -> None:
@@ -96,6 +99,14 @@ def test_a_review_of_an_order_with_a_phone_number_of_the_team_waits_for_staff(
         number = "0911777123"
         db.execute(
             text("update sellers set contact_phone = '+251911777123' where id = :s"),
+            {"s": bazaar.a_id},
+        )
+        db.commit()
+    if which == "own number":
+        # The buyer's account has the shop's number; the order has another.
+        number = "0911777124"
+        db.execute(
+            text("update sellers set contact_phone = '+251911555091' where id = :s"),
             {"s": bazaar.a_id},
         )
         db.commit()
@@ -116,8 +127,28 @@ def test_a_review_of_an_order_with_a_phone_number_of_the_team_waits_for_staff(
     assert _held(bazaar) == ["phone_of_team"]
 
 
-def test_an_account_that_changed_hands_ties_nobody(
+def test_a_tie_that_is_found_later_holds_a_changed_review(
     bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    buyer, address = make_buyer("0911555095", bazaar.area_id)
+    bought = _buys_as(bazaar, monkeypatch, buyer, address)
+    done = bought.review(_items(bought)[0][0], body="A good shop")
+    assert done.json()["status"] == "published"
+    db.execute(
+        text("update sellers set contact_phone = '+251911555095' where id = :s"), {"s": bazaar.a_id}
+    )
+    db.commit()
+    changed = buyer.put(
+        f"/me/reviews/{done.json()['id']}",
+        json={"product_rating": 5, "seller_rating": 5, "body": "The best shop"},
+    )
+    assert (changed.status_code, changed.json()["status"]) == (200, "held")
+    assert _held(bazaar) == ["phone_of_team"]
+
+
+@pytest.mark.parametrize("whose", ["the buyer's", "the team's"])
+def test_an_account_that_changed_hands_ties_nobody(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, whose: str
 ) -> None:
     """D-131: whoever got an address back is not who used the browser before."""
     from markx.accounts import browsers
@@ -129,7 +160,9 @@ def test_an_account_that_changed_hands_ties_nobody(
         path="/api/v1/auth",
     )  # fmt: skip
     shared.sign_in("0911555092")
-    user = db.scalars(select(User).where(User.phone == "+251911555092")).one()
+    user = db.scalars(
+        select(User).where(User.phone == ("+251911555092" if whose == "the buyer's" else TEAM))
+    ).one()
     browsers.forget_all(db, user.id)
     db.commit()
     bought = _buys_as(bazaar, monkeypatch, buyer, address)

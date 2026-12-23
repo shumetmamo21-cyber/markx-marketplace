@@ -80,7 +80,7 @@ LIVE. They are settings, so changing them needs no code.
     Telegram messages, `SENT_KEPT` (90 days). The email records go sooner
     (above).
   - `notifications`: a person's messages in MarkX, `READ_MESSAGES_KEPT` (12
-    months) after they were written, once read. A message nobody has read stays.
+    months) after they were read. A message nobody has read stays.
 
 **Never deleted:** orders, bills and everything about money, reviews, and the
 audit log.
@@ -280,8 +280,7 @@ def prune(db: DbSession, now: datetime) -> int:
     messages = _deleted(
         db.execute(
             delete(Notification).where(
-                Notification.read_at.is_not(None),
-                Notification.created_at < now - READ_MESSAGES_KEPT,
+                Notification.read_at < now - READ_MESSAGES_KEPT,
             )
         )
     )

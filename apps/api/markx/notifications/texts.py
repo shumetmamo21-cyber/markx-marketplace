@@ -318,6 +318,13 @@ ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
 # An order that the shop says did not reach its buyer (D-134).
 TELEGRAM_TEXTS |= {
+    "order.did_you_get_it": {
+        "en": "MarkX: the shop sent order {code} to you some days ago and has not told MarkX what "
+        "came of it. Did you get this order? Please say yes or no on your order page, within 7 "
+        "days.",
+        "am": "MarkX፦ ሱቁ ትዕዛዝ {code}ን ከጥቂት ቀናት በፊት ልኮልዎታል፤ ምን እንደሆነ ግን ለMarkX አልገለጸም። ይህ ትዕዛዝ ደርሶዎታል? "
+        "በ7 ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
+    },
     "order.received_after_all_for_seller": {
         "en": "MarkX: the buyer of order {code} says they got it. You marked it as failed or "
         "returned, or nobody marked it. MarkX staff look at it and may ask you on the order’s page "
