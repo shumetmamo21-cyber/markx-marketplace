@@ -16,17 +16,20 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 
-from markx.accounts import passwords
+from markx.accounts import data_requests, passwords
 from markx.accounts.deps import AnyStaff, Principal, require_staff
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.accounts.schemas import (
     AccountLookupIn,
     AccountLookupOut,
     AwaitingApprovalOut,
+    DataRequestAnswerIn,
+    DataRequestCloseIn,
     InvitationLinkOut,
     RecoveryCheckIn,
     RecoveryCodeOut,
     RecoveryRequestOut,
+    StaffDataRequestOut,
 )
 from markx.admin import service
 from markx.admin.schemas import (
@@ -349,3 +352,48 @@ def reject_recovery_code(code_id: uuid.UUID, staff: CaseHandler, request: Reques
     The person is told in the app. Logged."""
     passwords.reject_recovery_code(db, staff.actor(request), code_id)
     return Ok()
+
+
+# -- requests about somebody's data (C-28, D-134) ----------------------------------------------
+
+
+@router.get("/data-requests", response_model=list[StaffDataRequestOut])
+def list_data_requests(
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    status: Literal["open", "closed"] = "open",
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> list[StaffDataRequestOut]:
+    """Who asks MarkX to see, correct or delete their data, and since when: the
+    open ones, the oldest first, or the closed ones. Who opened them is logged."""
+    return [
+        StaffDataRequestOut.model_validate(row)
+        for row in data_requests.for_staff(
+            db, staff.actor(request), is_open=status == "open", limit=limit
+        )
+    ]
+
+
+@router.post("/data-requests/{request_id}/answer", response_model=StaffDataRequestOut)
+def answer_data_request(
+    request_id: uuid.UUID, body: DataRequestAnswerIn, staff: CaseHandler, request: Request, db: Db
+) -> StaffDataRequestOut:
+    """Write to the person: they are told, and read it on their account page.
+    Nothing is exported, corrected or deleted by this."""
+    return StaffDataRequestOut.model_validate(
+        data_requests.answer(
+            db, staff.actor(request), request_id, body=body.body,
+            idempotency_key=body.idempotency_key,
+        )
+    )  # fmt: skip
+
+
+@router.post("/data-requests/{request_id}/close", response_model=StaffDataRequestOut)
+def close_data_request(
+    request_id: uuid.UUID, body: DataRequestCloseIn, staff: CaseHandler, request: Request, db: Db
+) -> StaffDataRequestOut:
+    """Done, or refused with the reason in the answer. Only once it was answered."""
+    return StaffDataRequestOut.model_validate(
+        data_requests.close(db, staff.actor(request), request_id, refused=body.outcome == "refused")
+    )

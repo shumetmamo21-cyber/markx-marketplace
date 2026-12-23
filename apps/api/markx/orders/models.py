@@ -522,3 +522,110 @@ class PaymentClaim(UUIDPrimaryKey, Base):
     answered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
+
+
+class ReceivedCause(StrEnum):
+    """Why the buyer was asked whether they got the order (D-134)."""
+
+    FAILED = "failed"  # the shop marked the delivery as failed
+    RETURNED = "returned"  # the shop marked it as gone back
+    NOT_MARKED = "not_marked"  # nobody marked it, and it ended by itself
+
+
+class ReceivedAnswer(StrEnum):
+    YES = "yes"
+    NO = "no"
+
+
+class ReceivedDecision(StrEnum):
+    DELIVERED = "delivered"
+    NOT_DELIVERED = "not_delivered"
+
+
+class ReceivedQuestion(UUIDPrimaryKey, Base):
+    """ "Did you get this order?" (D-134): asked of the buyer once for each
+    attempt at a delivery that the shop says did not succeed, or that nobody
+    marked. The buyer's answer and what staff decide stand here, beside what
+    the shop said, which stays as it is."""
+
+    __tablename__ = "received_questions"
+    __table_args__ = (
+        in_check("cause", ReceivedCause),
+        in_check("answer", ReceivedAnswer),
+        in_check("decision", ReceivedDecision),
+        CheckConstraint("number > 0", name="number_positive"),
+        CheckConstraint("answer_until > asked_at", name="time_to_answer"),
+        CheckConstraint("(answer is null) = (answered_at is null)", name="answer_and_its_time"),
+        CheckConstraint(
+            "(decision is null) = (decided_at is null)"
+            " and (decision is null) = (decided_by_user_id is null)"
+            " and (decision is null) = (decision_reason is null)",
+            name="decision_fields_together",
+        ),
+        # Nobody but the buyer can bring an order before staff this way.
+        CheckConstraint("decision is null or answer = 'yes'", name="only_a_yes_is_decided"),
+        UniqueConstraint("seller_order_id", "number"),
+        # A sale is found out once.
+        Index(
+            "uq_received_questions_delivered",
+            "seller_order_id",
+            unique=True,
+            postgresql_where=text("decision = 'delivered'"),
+        ),
+        Index(
+            "ix_received_questions_waiting",
+            "answered_at",
+            postgresql_where=text("answer = 'yes' and decision is null"),
+        ),
+    )
+
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT"), nullable=False
+    )
+    number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    cause: Mapped[str] = mapped_column(Text, nullable=False)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    answer_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    answer: Mapped[str | None] = mapped_column(Text)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[str | None] = mapped_column(Text)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+
+
+class OrderMessage(UUIDPrimaryKey, Base):
+    """What staff, the buyer and the shop write to each other about a part that
+    waits for staff (D-134). All three read all of it."""
+
+    __tablename__ = "order_messages"
+    __table_args__ = (
+        in_check("author_type", ("buyer", "seller", "staff")),
+        CheckConstraint("length(btrim(body)) > 0", name="body_present"),
+        # Only a guest has no account.
+        CheckConstraint(
+            "author_user_id is not null or author_type = 'buyer'", name="author_is_somebody"
+        ),
+        Index("ix_order_messages_seller_order", "seller_order_id", "created_at"),
+        Index(
+            "uq_order_messages_author_key",
+            "seller_order_id",
+            "author_type",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key is not null"),
+        ),
+    )
+
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT"), nullable=False
+    )
+    author_type: Mapped[str] = mapped_column(Text, nullable=False)
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

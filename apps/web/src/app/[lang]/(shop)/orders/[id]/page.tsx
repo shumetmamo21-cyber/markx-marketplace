@@ -18,6 +18,7 @@ import { PageLink } from "@/components/PageLink";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
+import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
 import { addToCartLabels } from "@/lib/add-to-cart";
@@ -140,6 +141,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         );
         const first = (
           <>
+            {/* The shop says it did not arrive: the buyer is asked (D-134). */}
+            <ReceivedPart part={part} whose={{ orderId: order.id, partId: part.id }} lang={lang} t={t} />
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
             {stage === "pay_shop" ? (
               // Where to pay, "I have paid", and what became of it (D-132).

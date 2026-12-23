@@ -18,6 +18,8 @@
   each reversal, any credit from an earlier bill, and the total. Staff send
   it; the shop sees it and pays MarkX by telebirr or bank transfer to the
   details in `billing.markx_payment_details`; staff record the payment.
+  A sale that staff found was delivered although the shop had said otherwise
+  (D-134) is billed like any other, by the day it was decided.
 * **Overdue.** On the due day an unpaid bill gets one reminder; after
   `billing.pause_after_days` more days it pauses the shop's new orders
   (`sellers.bill_paused_at`) until staff record the payment.
@@ -261,9 +263,10 @@ def reverse_fee(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if seller_order.status != SellerOrderStatus.COMPLETED or charge is None:
+    if charge is None:
         # Declined, expired, cancelled, returned and refunded parts never
-        # complete, so they were never charged (D-045).
+        # complete, so they were never charged (D-045), unless staff decided
+        # that one was delivered after all (D-134).
         raise Conflict(
             "fee_not_reversible",
             "Only a completed sale has a fee to take back. An order that ended any other "
@@ -311,6 +314,13 @@ def _billable_fee() -> ColumnElement[bool]:
     return or_(FeeCharge.amount_santim > 0, FeeCharge.free_rule_id.is_not(None))
 
 
+def _sold_at() -> Any:
+    """When a charged sale stood: the day it completed or, of an order that
+    ended otherwise, the day staff decided that it was delivered (D-134), when
+    its fee was charged."""
+    return func.coalesce(SellerOrder.completed_at, FeeCharge.created_at)
+
+
 def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Line]:
     """Completed sales with a fee, or free in the shop's founding months,
     completed before `end`, on no bill yet. A sale left out of an earlier
@@ -319,28 +329,26 @@ def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Li
         SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
     )
     rows = db.execute(
-        select(FeeCharge, SellerOrder.completed_at)
+        select(FeeCharge, _sold_at())
         .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
         .where(
             SellerOrder.seller_id == seller_id,
-            SellerOrder.status == SellerOrderStatus.COMPLETED,
-            SellerOrder.completed_at < end,
+            _sold_at() < end,
             _billable_fee(),
             FeeCharge.id.not_in(billed),
         )
-        .order_by(SellerOrder.completed_at, FeeCharge.id)
+        .order_by(_sold_at(), FeeCharge.id)
     ).all()
     return [
         _Line(
             BillLineKind.FEE,
-            completed_at,
+            sold_at,
             charge.item_value_santim,
             charge.amount_santim,
             fee_charge_id=charge.id,
             seller_order_id=charge.seller_order_id,
         )
-        for charge, completed_at in rows
-        if completed_at is not None
+        for charge, sold_at in rows
     ]
 
 
@@ -455,8 +463,7 @@ def _shops_to_bill(db: Session, month: date, limit: int) -> list[uuid.UUID]:
         select(SellerOrder.seller_id)
         .join(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
         .where(
-            SellerOrder.status == SellerOrderStatus.COMPLETED,
-            SellerOrder.completed_at < end,
+            _sold_at() < end,
             _billable_fee(),
             FeeCharge.id.not_in(fee_billed),
         )

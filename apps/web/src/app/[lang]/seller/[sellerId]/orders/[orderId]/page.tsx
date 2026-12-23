@@ -28,6 +28,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
 import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProductThumb } from "@/components/ProductThumb";
+import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
@@ -159,6 +160,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
       >
         {/* A problem that waits for an answer comes before everything else. */}
         {answers ? problem : null}
+        <ShopReceived part={order} whose={{ sellerId, partId: order.id }} t={t} />
 
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}
         {order.where_to_pay_missing ? (

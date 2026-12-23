@@ -426,6 +426,16 @@ jobs:
         working-directory: apps/web
         run: node e2e/second-look.mjs "$RUNNER_TEMP/shots"
 
+      # D-134: an order that the shop says did not arrive. A guest, on the
+      # order's own link, and a member are asked whether they got it; staff see
+      # the "yes", write to both sides, both answer, and staff decide; the shop
+      # reads that the fee is charged. Then the shops' accepted orders without a
+      # sale, and a request about somebody's data with the staff's answer.
+      # English and Amharic, on a phone and on a desktop screen.
+      - name: Did you get this order, and answers about somebody's data
+        working-directory: apps/web
+        run: node e2e/after-delivery.mjs "$RUNNER_TEMP/shots"
+
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed
       # shop shows it too; once MarkX has recorded the payment, the application

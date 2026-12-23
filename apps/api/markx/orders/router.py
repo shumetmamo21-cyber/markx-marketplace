@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -41,7 +41,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
-from markx.orders import digital, selectors, service
+from markx.orders import aftercare, digital, selectors, service
 from markx.orders.models import Cart
 from markx.orders.schemas import (
     AlternativeOut,
@@ -51,6 +51,7 @@ from markx.orders.schemas import (
     CartOut,
     CheckoutIn,
     ConfirmIn,
+    DecideReceivedIn,
     DeclineIn,
     DispatchIn,
     DownloadLinkOut,
@@ -73,10 +74,12 @@ from markx.orders.schemas import (
     QuoteIn,
     QuoteOut,
     ReasonIn,
+    ReceivedAnswerIn,
     ReorderOut,
     ResolveProblemIn,
     SellerCustomerOut,
     SellerOrderOut,
+    WithoutSaleListOut,
 )
 from markx.trust.models import CaseDecision
 
@@ -451,6 +454,7 @@ def read_my_order(order_id: uuid.UUID, buyer: Buyer, db: Db, lang: LangQuery = "
 # PROVISIONAL P-115-4: download links one buyer may ask for, per hour.
 DOWNLOAD_LINKS_PER_HOUR = 60
 PAYMENT_CLAIMS_PER_HOUR = 10  # PROVISIONAL P-132-3
+ORDER_WORDS_PER_HOUR = 30  # answers and messages of one person (D-134)
 PAYMENT_PROBLEMS_PER_DAY = 5  # PROVISIONAL P-132-3
 
 
@@ -651,6 +655,50 @@ def report_a_payment_problem(
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
 
+@router.post(
+    "/me/orders/{order_id}/seller-orders/{seller_order_id}/received",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def say_whether_i_got_it(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: ReceivedAnswerIn,
+    buyer: Buyer,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """ "Did you get this order?" (D-134), where the shop marked it as failed or
+    returned, or it ended by itself. "Yes" brings it to MarkX staff."""
+    ratelimit.hit(f"order-words:{buyer.user.id}", ORDER_WORDS_PER_HOUR, timedelta(hours=1))
+    order, part = aftercare.buyers_part(db, buyer.user, order_id, seller_order_id)
+    aftercare.say_whether_received(db, order, part, got_it=body.got_it)
+    return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
+
+
+@router.post(
+    "/me/orders/{order_id}/seller-orders/{seller_order_id}/conversation",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def answer_staff_about_my_order(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: ProblemMessageIn,
+    buyer: Buyer,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """The buyer answers what MarkX staff asked about their order (D-134). The
+    shop reads it too. The same `idempotency_key` is the same message."""
+    ratelimit.hit(f"order-words:{buyer.user.id}", ORDER_WORDS_PER_HOUR, timedelta(hours=1))
+    order, part = aftercare.buyers_part(db, buyer.user, order_id, seller_order_id)
+    aftercare.buyer_writes(
+        db, order, part, buyer.user.id, body=body.body, idempotency_key=body.idempotency_key
+    )
+    return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
+
+
 @router.get(
     "/me/orders/{order_id}/seller-orders/{seller_order_id}/alternatives",
     response_model=list[AlternativeOut],
@@ -703,6 +751,56 @@ def guest_cancel_from_tracking_link(
     buyer cancels from their own page. The answer is the link's page."""
     order = service.cancel_by_guest(
         db, order_id, seller_order_id, expires=expires, signature=signature
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+
+
+@router.post(
+    "/track/{order_id}/seller-orders/{seller_order_id}/received",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def guest_says_whether_they_got_it(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: ReceivedAnswerIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    response: Response,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """The same question, on a guest order's own link (D-134)."""
+    order, part = aftercare.guests_part(
+        db, order_id, seller_order_id, expires=expires, signature=signature
+    )
+    aftercare.say_whether_received(db, order, part, got_it=body.got_it)
+    response.headers["Cache-Control"] = "no-store"
+    return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+
+
+@router.post(
+    "/track/{order_id}/seller-orders/{seller_order_id}/conversation",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def guest_answers_staff(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: ProblemMessageIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    response: Response,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """A guest answers MarkX staff on the order's own link (D-134)."""
+    order, part = aftercare.guests_part(
+        db, order_id, seller_order_id, expires=expires, signature=signature
+    )
+    aftercare.buyer_writes(
+        db, order, part, None, body=body.body, idempotency_key=body.idempotency_key
     )
     response.headers["Cache-Control"] = "no-store"
     return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
@@ -928,6 +1026,25 @@ def reply_to_seller_order_problem(
     return _seller_order_out(db, context, seller_order_id, lang)
 
 
+@seller_router.post("/orders/{seller_order_id}/conversation", response_model=SellerOrderOut)
+def answer_staff_about_an_order(
+    seller_order_id: uuid.UUID,
+    body: ProblemMessageIn,
+    context: OrderHandler,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerOrderOut:
+    """The shop answers MarkX staff about an order (D-134). The buyer reads it too."""
+    ratelimit.hit(
+        f"order-words:{context.principal.user.id}", ORDER_WORDS_PER_HOUR, timedelta(hours=1)
+    )
+    aftercare.seller_writes(
+        db, context.seller, context.member, seller_order_id,
+        body=body.body, idempotency_key=body.idempotency_key,
+    )  # fmt: skip
+    return _seller_order_out(db, context, seller_order_id, lang)
+
+
 # -- the staff orders desk -----------------------------------------------------------
 
 
@@ -939,6 +1056,48 @@ def staff_open_problems(
     return [
         OpenProblemOut.model_validate(row) for row in selectors.staff_open_problems(db, limit=limit)
     ]
+
+
+@admin_router.get("/without-sale", response_model=WithoutSaleListOut)
+def orders_without_a_sale(staff: CaseHandler, db: Db) -> WithoutSaleListOut:
+    """For each shop, how many of the orders it accepted in the last 30 days
+    ended without a sale, beside the same for all shops together (D-134)."""
+    return WithoutSaleListOut.model_validate(selectors.shops_without_sale(db, datetime.now(UTC)))
+
+
+@admin_router.post("/seller-orders/{seller_order_id}/conversation", response_model=OrderOut)
+def staff_write_to_both_sides(
+    seller_order_id: uuid.UUID,
+    body: ProblemMessageIn,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """Staff ask the buyer and the shop about an order that waits for them
+    (D-134). Both are told, read all of it and can answer there."""
+    part = aftercare.staff_write(
+        db, staff.actor(request), seller_order_id,
+        body=body.body, idempotency_key=body.idempotency_key,
+    )  # fmt: skip
+    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
+
+
+@admin_router.post("/seller-orders/{seller_order_id}/decide-received", response_model=OrderOut)
+def staff_decide_received(
+    seller_order_id: uuid.UUID,
+    body: DecideReceivedIn,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """The buyer says they got an order that the shop calls failed: staff decide
+    (D-134). "Delivered" charges MarkX's fee as for every completed sale."""
+    part = aftercare.decide_received(
+        db, staff.actor(request), seller_order_id, delivered=body.delivered, reason=body.reason
+    )
+    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
 
 
 @admin_router.get("/{code}", response_model=OrderOut)

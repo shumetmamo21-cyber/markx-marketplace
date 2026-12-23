@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 from markx.audit.service import Actor, record_by
 from markx.core.errors import ValidationFailed
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import Order, SellerOrder, SellerOrderStatus
+from markx.orders.models import Order, SellerOrder
 from markx.payments.models import FeeCharge, LedgerAccount, LedgerEntry, LedgerTransaction
 from markx.sellers.models import Seller, Store
 
@@ -102,18 +102,20 @@ def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]
         # A fee that was taken back is not owed (D-133).
         "taken_back_at_addis", "fee_owed_etb", "fee_owed_santim",
     )  # fmt: skip
+    sold_at = func.coalesce(SellerOrder.completed_at, FeeCharge.created_at)
     rows = db.execute(
         select(FeeCharge, SellerOrder, Order.code, Store.slug, Seller.legal_name, Seller.tin)
         .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Seller, Seller.id == SellerOrder.seller_id)
         .join(Store, Store.seller_id == Seller.id)
-        .where(SellerOrder.completed_at >= p.start, SellerOrder.completed_at < p.end)
-        .order_by(SellerOrder.completed_at, SellerOrder.id)
+        .where(sold_at >= p.start, sold_at < p.end)
+        .order_by(sold_at, SellerOrder.id)
     ).all()
     return header, (
         (
-            local(so.completed_at),
+            # Of a sale that staff decided was delivered (D-134): that day.
+            local(so.completed_at or fee.created_at),
             code,
             store,
             text_cell(legal_name),
@@ -185,7 +187,7 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
             birr(so.items_total_santim),
             birr(so.delivery_fee_santim),
             birr(so.total_santim),
-            birr(so.commission_santim) if so.status == SellerOrderStatus.COMPLETED else "",
+            birr(fee.amount_santim) if fee is not None else "",
             so.paid_method or "",
             local(so.completed_at),
             text_cell(so.closed_reason),

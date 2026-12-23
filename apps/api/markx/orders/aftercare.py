@@ -1,0 +1,201 @@
+"""What the buyer, the shop and staff do about an order that the shop says did
+not reach its buyer (D-134). The rules are in `received` and `talk`; here each
+act finds its order, locks it, and tells whom it concerns.
+
+**Deciding.** Only staff who handle cases decide (PROVISIONAL P-134-8), never about a shop they belong to or an order
+of their own (D-098), with a written reason, once.
+
+* *Delivered.* It is written beside what the shop said, and the fee is charged
+  as for every completed sale (`service.charge_fee_for`), a founding shop's free
+  months included. An order that has ended stays as it ended. One whose
+  delivery failed a moment ago and that the shop has not taken back is still
+  open: it is completed on the usual way, so its stock leaves the shop's count
+  and nothing about it stays open. A wrong decision is put right by taking the
+  fee back (D-116).
+* *Not delivered.* Nothing is charged and nothing changes.
+
+Nothing here records a payment or moves the buyer's or the shop's money.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from markx.accounts.models import User
+from markx.audit import service as audit
+from markx.audit.service import Actor
+from markx.core import ratelimit
+from markx.core.errors import Conflict, NotFound
+from markx.delivery.models import ShipmentStatus
+from markx.orders import received, service, talk
+from markx.orders.models import (
+    ActorType,
+    Order,
+    ReceivedAnswer,
+    ReceivedDecision,
+    SellerOrder,
+    SellerOrderStatus,
+)
+from markx.sellers.models import Seller, SellerMember
+
+# What a guest's link takes in an hour, beside the limits of one order.
+GUEST_ACTS_PER_HOUR = 30
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _part(db: Session, order: Order, seller_order_id: uuid.UUID) -> SellerOrder:
+    part = db.scalar(
+        select(SellerOrder)
+        .where(SellerOrder.id == seller_order_id, SellerOrder.order_id == order.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if part is None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return part
+
+
+def buyers_part(
+    db: Session, user: User, order_id: uuid.UUID, seller_order_id: uuid.UUID
+) -> tuple[Order, SellerOrder]:
+    """The signed-in buyer's own part, locked."""
+    order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
+    if order is None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return order, _part(db, order, seller_order_id)
+
+
+def guests_part(
+    db: Session, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, expires: int, signature: str
+) -> tuple[Order, SellerOrder]:
+    """A guest's part by the order's own link, locked. A signed-in buyer's link
+    does nothing: they have their own page (D-109)."""
+    order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
+    ratelimit.hit(f"guest-order:{order.id}", GUEST_ACTS_PER_HOUR, timedelta(hours=1))
+    if order.buyer_user_id is not None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return order, _part(db, order, seller_order_id)
+
+
+def say_whether_received(
+    db: Session, order: Order, part: SellerOrder, *, got_it: bool, now: datetime | None = None
+) -> None:
+    """The buyer answers. Of a "yes" the shop hears at once: it may put right
+    what it marked, or tell staff what happened."""
+    if received.answer(db, part, got_it=got_it, now=now or _now()):
+        service._notify_seller(db, part, order, "order.received_after_all_for_seller")
+
+
+def buyer_writes(
+    db: Session, order: Order, part: SellerOrder, user_id: uuid.UUID | None, *, body: str,
+    idempotency_key: str | None, now: datetime | None = None,
+) -> None:  # fmt: skip
+    if talk.write(
+        db, part, author=ActorType.BUYER, user_id=user_id, body=body,
+        idempotency_key=idempotency_key, now=now or _now(),
+    ):  # fmt: skip
+        service._notify_seller(db, part, order, "order.talk_for_seller")
+
+
+def seller_writes(
+    db: Session, seller: Seller, member: SellerMember, seller_order_id: uuid.UUID, *, body: str,
+    idempotency_key: str | None, now: datetime | None = None,
+) -> None:  # fmt: skip
+    part = service._own_seller_order(db, seller, member, seller_order_id)
+    if talk.write(
+        db, part, author=ActorType.SELLER, user_id=member.user_id, body=body,
+        idempotency_key=idempotency_key, now=now or _now(),
+    ):  # fmt: skip
+        service._notify_buyer(db, part, service._parent(db, part), "order.talk")
+
+
+def staff_write(
+    db: Session, actor: Actor, seller_order_id: uuid.UUID, *, body: str,
+    idempotency_key: str | None, now: datetime | None = None,
+) -> SellerOrder:  # fmt: skip
+    part = service._lock_seller_order(db, seller_order_id)
+    service._refuse_staff_conflict(db, actor, part, "order.write_to_both")
+    if talk.write(
+        db, part, author=ActorType.STAFF, user_id=actor.user_id, body=body,
+        idempotency_key=idempotency_key, now=now or _now(),
+    ):  # fmt: skip
+        audit.record_by(db, actor, "order.write_to_both", "seller_order", part.id)
+        order = service._parent(db, part)
+        service._notify_buyer(db, part, order, "order.talk")
+        service._notify_seller(db, part, order, "order.talk_for_seller")
+    return part
+
+
+def _complete_after_all(
+    db: Session, part: SellerOrder, actor_user_id: uuid.UUID | None, now: datetime
+) -> None:
+    """The usual way of a part whose delivery failed a moment ago, walked to its
+    end by staff: on the road again, delivered, completed."""
+    shipment = service._shipment(db, part)
+    part.delivered_at = part.problem_window_ends_at = now
+    for status, tracked in (
+        (SellerOrderStatus.OUT_FOR_DELIVERY, ShipmentStatus.OUT_FOR_DELIVERY),
+        (SellerOrderStatus.DELIVERED, ShipmentStatus.DELIVERED),
+    ):
+        service._move(
+            db, part, status, actor_type=ActorType.STAFF, actor_user_id=actor_user_id,
+            reason="received_after_all", now=now,
+        )  # fmt: skip
+        if tracked == ShipmentStatus.DELIVERED:
+            shipment.delivered_at = now
+        service._track(
+            db, shipment, tracked, actor_type=ActorType.STAFF, actor_user_id=actor_user_id
+        )
+    service.complete_seller_order(
+        db, part, actor_type=ActorType.STAFF, actor_user_id=actor_user_id, now=now
+    )
+
+
+def decide_received(
+    db: Session, actor: Actor, seller_order_id: uuid.UUID, *, delivered: bool, reason: str,
+    now: datetime | None = None,
+) -> SellerOrder:  # fmt: skip
+    """Staff decide whether an order that the shop calls failed was delivered."""
+    part = service._lock_seller_order(db, seller_order_id)
+    service._refuse_staff_conflict(db, actor, part, "order.decide_received")
+    now = now or _now()
+    question = received.latest(db, part.id)
+    if (
+        question is None
+        or question.answer != ReceivedAnswer.YES
+        or question.decision is not None
+        or part.status not in received.NOT_SOLD
+    ):
+        raise Conflict(
+            "received_not_waiting", "This order is not waiting for a decision about its delivery."
+        )
+    question.decision = (
+        ReceivedDecision.DELIVERED if delivered else ReceivedDecision.NOT_DELIVERED
+    ).value
+    question.decided_at = now
+    question.decided_by_user_id = actor.user_id
+    question.decision_reason = reason
+    db.flush()
+    said = part.status
+    if delivered:
+        if part.status == SellerOrderStatus.DELIVERY_FAILED:
+            _complete_after_all(db, part, actor.user_id, now)
+        else:
+            service.charge_fee_for(db, part, now=now)
+    audit.record_by(
+        db, actor, "order.decide_received", "seller_order", part.id,
+        before={"status": said, "cause": question.cause},
+        after={"decision": question.decision, "reason": reason, "fee_santim": part.commission_santim},
+    )  # fmt: skip
+    order = service._parent(db, part)
+    which = "delivered" if delivered else "not_delivered"
+    service._notify_buyer(db, part, order, f"order.decided_{which}")
+    service._notify_seller(db, part, order, f"order.decided_{which}_for_seller")
+    return part

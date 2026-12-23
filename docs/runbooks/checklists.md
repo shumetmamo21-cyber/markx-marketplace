@@ -54,3 +54,23 @@ from inside the server. Then, from OUTSIDE the server:
       `docs/DEVELOPMENT_STATUS.md` with the date and the checks above.
 
 If any line fails and is not understood within 15 minutes: `rollback.md`.
+
+## A request about somebody's data
+
+Somebody asked on their account page to see, correct or delete their data. The
+list is in the staff area, "Requests about data" (D-134). **The page sends an
+answer and closes the request; it copies, corrects and deletes nothing.**
+
+- [ ] Is it the account's own person? The request came from their signed-in
+      account. Before anything about somebody is read out or changed, call the
+      phone number of the account, or write to its confirmed email address.
+- [ ] **A copy:** open the person's orders, addresses, reviews and messages in
+      the staff area, and read or write to the person what they say. There is no
+      file to send yet. Never send another person's name or number with it.
+- [ ] **A correction:** the person changes name, email and addresses on the
+      account page; a phone number by signing in with the new one. Tell them how.
+- [ ] **Deleting:** no page and no script deletes an account, and nobody deletes
+      rows by hand. Answer what MarkX has to keep (orders, bills, payments and
+      the record of actions), and take the wish to the founder, who decides.
+- [ ] Write the answer in the page, then close the request: "it is done", or
+      "MarkX does not do it" with the reason in the answer.

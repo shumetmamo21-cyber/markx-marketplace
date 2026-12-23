@@ -22,6 +22,8 @@ const TEMPLATES = [
   "order.digital_paid_for_seller", "order.digital_not_received", "order.digital_problem_for_seller", "order.digital_ended_unpaid", "seller.payment_details_changed",
   "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
   "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
+  "order.received_after_all_for_seller", "order.talk", "order.talk_for_seller", "order.decided_delivered", "order.decided_not_delivered",
+  "order.decided_delivered_for_seller", "order.decided_not_delivered_for_seller", "account.data_request_answered",
 ];
 
 describe("notifications", () => {
@@ -38,6 +40,11 @@ describe("notifications", () => {
     const shop = describeNotification(en, "am", { template: "order.placed_for_seller", params: { seller_id: "x", seller_order_id: "s-1", order_code: "MX-ABC123" } });
     expect(shop.href).toBe("/am/seller/x/orders/s-1");
     expect(describeNotification(en, "en", { template: "review.seller_replied", params: {} }).href).toBe("/en/reviews");
+  });
+  it("lead an answer about somebody's data to the part of the account where it is read (D-134)", () => {
+    const answered = { template: "account.data_request_answered", params: { request_id: "r-1" } };
+    expect(describeNotification(en, "en", answered).href).toBe("/en/account?show=help#privacy");
+    expect(describeNotification(en, "en", { template: "order.talk_for_seller", params: { seller_id: "x", seller_order_id: "s-1", order_code: "MX-ABC123" } }).href).toBe("/en/seller/x/orders/s-1");
   });
   it("lead a buyer's digital item messages to the order page (D-115)", () => {
     const params = { order_id: "o-1", seller_order_id: "s-1", order_code: "MX-ABC123" };
@@ -73,9 +80,13 @@ describe("notifications", () => {
   });
   it("blame nobody for an order that ran out of time: the shop, the rider or the buyer may have been late (D-124)", () => {
     for (const template of ["order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller"]) {
-      expect(describeNotification(en, "en", { template, params: { order_code: "MX-ABC123" } }).text).toBe("Order MX-ABC123 was cancelled because it was not completed in time.");
+      expect(describeNotification(en, "en", { template, params: { order_code: "MX-ABC123" } }).text).toMatch(/^Order MX-ABC123 was cancelled because it was not completed in time\./);
       expect(describeNotification(am, "am", { template, params: { order_code: "MX-ABC123" } }).text).not.toMatch(/ሱቁ|ገዢው/);
     }
+    // The buyer is asked as well, and still nobody is blamed (D-134).
+    const of = (template: string) => describeNotification(en, "en", { template, params: { order_code: "MX-ABC123" } }).text;
+    expect(of("order.cancelled_not_fulfilled")).toBe("Order MX-ABC123 was cancelled because it was not completed in time. Did you get it all the same? Please say yes or no.");
+    expect(of("order.cancelled_not_fulfilled_for_seller")).toBe("Order MX-ABC123 was cancelled because it was not completed in time.");
   });
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });

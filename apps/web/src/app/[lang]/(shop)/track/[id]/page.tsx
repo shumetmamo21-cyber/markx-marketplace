@@ -7,6 +7,7 @@ import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
+import { ReceivedPart } from "@/components/ReceivedPart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
@@ -77,6 +78,8 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           t={t}
           first={
             <>
+              {/* The API gives these on a guest's order only (D-134). */}
+              <ReceivedPart part={part} whose={{ orderId: order.id, partId: part.id, expires, signature }} lang={lang} t={t} />
               {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
               <OrderContact part={part} lang={lang} t={o} />
             </>

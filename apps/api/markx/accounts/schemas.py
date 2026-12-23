@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from markx.core.schemas import ApiModel, Language, LongText, PhoneText, ShortText
+from markx.core.schemas import ApiModel, IdempotencyKey, Language, LongText, PhoneText, ShortText
 
 OtpCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
 
@@ -544,12 +544,40 @@ class DataRequestIn(ApiModel):
     note: LongText | None = None
 
 
+class DataRequestAnswerOut(ApiModel):
+    body: str
+    created_at: datetime
+
+
 class DataRequestOut(ApiModel):
     id: uuid.UUID
     kind: str
     note: str | None
     status: str
     created_at: datetime
+    resolved_at: datetime | None = None
+    # What MarkX staff wrote (D-134), the first one first.
+    answers: list[DataRequestAnswerOut] = Field(default_factory=list)
+
+
+class StaffDataRequestOut(DataRequestOut):
+    """For staff (D-134): who asks, and how to reach them."""
+
+    user_id: uuid.UUID
+    name: str | None
+    phone: str | None
+    email: str | None
+    email_confirmed: bool
+
+
+class DataRequestAnswerIn(ApiModel):
+    body: LongText
+    # The same answer sent again after a lost connection arrives once (D-128).
+    idempotency_key: IdempotencyKey | None = None
+
+
+class DataRequestCloseIn(ApiModel):
+    outcome: Literal["done", "refused"]
 
 
 class NotificationOut(ApiModel):

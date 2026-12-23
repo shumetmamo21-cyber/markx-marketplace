@@ -209,6 +209,9 @@ def _private_row(
         and now < open_until,
         "can_reply": viewer == "seller" and review.moderation_status == ReviewStatus.PUBLISHED,
     }
+    if viewer == "buyer":
+        # Only that it is being checked (D-134); staff see why.
+        row.update(held_reason=None)
     if viewer == "seller":
         # The store never learns which order, and so which buyer, wrote it:
         # its order pages show each line's id beside the buyer's contact

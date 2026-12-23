@@ -80,6 +80,11 @@ export function isPast(iso: string, now: Date = new Date()): boolean {
   return new Date(iso).getTime() < now.getTime();
 }
 
+/** Whole days since a moment, at least 0. For the same pages as `isPast`. */
+export function daysSince(iso: string, now: Date = new Date()): number {
+  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
+}
+
 /** A share the API computed (0 to 1) as a whole percentage, "87%". The page
  * shows it; the API decides what it measures. */
 export function formatShare(share: number): string {

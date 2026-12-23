@@ -358,6 +358,33 @@ class DataRequest(UUIDPrimaryKey, CreatedAt, Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class DataRequestAnswer(UUIDPrimaryKey, CreatedAt, Base):
+    """What MarkX staff answered to a person's request about their data (D-134).
+    The person reads every one of them; none is changed afterwards."""
+
+    __tablename__ = "data_request_answers"
+    __table_args__ = (
+        CheckConstraint("length(btrim(body)) > 0", name="body_present"),
+        Index("ix_data_request_answers_request_id", "request_id"),
+        Index(
+            "uq_data_request_answers_key",
+            "request_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key is not null"),
+        ),
+    )
+
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("data_requests.id", ondelete="CASCADE"), nullable=False
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
+    answered_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
 class TelegramLinkStatus(StrEnum):
     PENDING = "pending"  # waiting for the bot to see it; expired once expires_at passes
     CONSUMED = "consumed"  # used: the Telegram account was linked

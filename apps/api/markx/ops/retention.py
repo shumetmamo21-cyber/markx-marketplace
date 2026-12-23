@@ -67,6 +67,24 @@ LIVE. They are settings, so changing them needs no code.
   It may be a mistake, or somebody else's; the account keeps the address it
   had, and it can be corrected again.
 
+* **What signing in and sending leave behind** (D-134, the audit's L4), all
+  PROVISIONAL P-134-6. Nothing counts or compares with what is this old: the
+  limits look back a day at most, and a message is tried for a few hours.
+  - `otp_challenges`: sign-in codes, `CODES_KEPT` (24 hours) after their time
+    ended.
+  - `sessions`: `SESSIONS_KEPT` (90 days) after they ended: signed out, run out,
+    or unused for too long. An account is never handed over with an invitation
+    link once somebody has signed in to it (F-36); that is known from
+    `users.last_seen_at`, which is written first for an account that lacks it.
+  - `sms_messages` and `notification_deliveries`: the records of sent SMS and
+    Telegram messages, `SENT_KEPT` (90 days). The email records go sooner
+    (above).
+  - `notifications`: a person's messages in MarkX, `READ_MESSAGES_KEPT` (12
+    months) after they were written, once read. A message nobody has read stays.
+
+**Never deleted:** orders, bills and everything about money, reviews, and the
+audit log.
+
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.
 """
@@ -76,13 +94,15 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, and_, delete, not_, update
-from sqlalchemy.orm import Session
+from sqlalchemy import CursorResult, and_, delete, not_, or_, select, update
+from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts import browsers
 from markx.accounts.models import (
     AccountInvitation,
     EmailLink,
+    OtpChallenge,
+    Session,
     TeamInvitation,
     TelegramInitDataUse,
     TelegramLinkStatus,
@@ -97,7 +117,12 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.models import RateLimitCounter
 from markx.notifications import email
-from markx.notifications.models import EmailRecord
+from markx.notifications.models import (
+    EmailRecord,
+    Notification,
+    NotificationDelivery,
+    SmsMessage,
+)
 from markx.search.models import SearchQuery
 from markx.teams import service as team_invitations
 
@@ -115,13 +140,19 @@ TEAM_INVITATIONS_KEPT = timedelta(days=30)
 EMAIL_MESSAGES_KEPT = timedelta(days=30)
 EMAIL_LINKS_KEPT = timedelta(days=35)
 NEW_EMAIL_KEPT = timedelta(days=7)
+# PROVISIONAL (P-134-6, D-134): the founder's own periods, named as provisional.
+#   THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE.
+CODES_KEPT = timedelta(hours=24)
+SESSIONS_KEPT = timedelta(days=90)
+SENT_KEPT = timedelta(days=90)
+READ_MESSAGES_KEPT = timedelta(days=365)
 
 
 def _deleted(result: Any) -> int:
     return int(cast(CursorResult[Any], result).rowcount or 0)
 
 
-def prune(db: Session, now: datetime) -> int:
+def prune(db: DbSession, now: datetime) -> int:
     """The scheduled `retention.prune` job. Returns how many rows it deleted."""
     search_days = settings_store.get_int(db, "retention.search_queries_days")
     counter_days = settings_store.get_int(db, "retention.rate_limit_counters_days")
@@ -222,9 +253,41 @@ def prune(db: Session, now: datetime) -> int:
     email_links = _deleted(
         db.execute(delete(EmailLink).where(EmailLink.created_at < now - EMAIL_LINKS_KEPT))
     )
+    codes = _deleted(
+        db.execute(delete(OtpChallenge).where(OtpChallenge.expires_at < now - CODES_KEPT))
+    )
+    over = or_(
+        Session.revoked_at < now - SESSIONS_KEPT,
+        Session.expires_at < now - SESSIONS_KEPT,
+        Session.idle_expires_at < now - SESSIONS_KEPT,
+    )
+    # Somebody has signed in to these accounts, whatever becomes of the session.
+    db.execute(
+        update(User)
+        .where(User.last_seen_at.is_(None), User.id.in_(select(Session.user_id).where(over)))
+        .values(last_seen_at=now - SESSIONS_KEPT)
+        .execution_options(synchronize_session=False)
+    )
+    sessions = _deleted(
+        db.execute(delete(Session).where(over).execution_options(synchronize_session=False))
+    )
+    sms = _deleted(db.execute(delete(SmsMessage).where(SmsMessage.created_at < now - SENT_KEPT)))
+    deliveries = _deleted(
+        db.execute(
+            delete(NotificationDelivery).where(NotificationDelivery.created_at < now - SENT_KEPT)
+        )
+    )
+    messages = _deleted(
+        db.execute(
+            delete(Notification).where(
+                Notification.read_at.is_not(None),
+                Notification.created_at < now - READ_MESSAGES_KEPT,
+            )
+        )
+    )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
-        + emails + email_links + team_links
+        + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
     if total or ended or corrections or codes_given_up:
         record_by(
@@ -240,6 +303,8 @@ def prune(db: Session, now: datetime) -> int:
                 "team_invitations": team_links, "team_invitations_ended": ended,
                 "email_corrections_dropped": corrections,
                 "telegram_codes_given_up": codes_given_up,
+                "otp_challenges": codes, "sessions": sessions, "sms_messages": sms,
+                "notification_deliveries": deliveries, "notifications_read": messages,
             },
         )  # fmt: skip
     return total

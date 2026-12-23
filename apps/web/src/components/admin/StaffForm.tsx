@@ -18,8 +18,9 @@ export const field = "min-h-12 w-full rounded-card border border-line bg-white p
 export const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
 export const dangerButton = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
 
-/** One staff form: runs the call, shows the API's refusal in words, refreshes on success. */
-export function StaffForm({ t, onSubmit, children, label, danger = false }: { t: ErrorTexts & { admin: Pick<Messages["admin"], "done"> }; onSubmit: (form: FormData) => Promise<StaffResult>; children: ReactNode; label: string; danger?: boolean }) {
+/** One staff form: runs the call, shows the API's refusal in words, refreshes on success. `clears`: what was
+ * written is sent and gone, for a form that stays for the next message. */
+export function StaffForm({ t, onSubmit, children, label, danger = false, clears = false }: { t: ErrorTexts & { admin: Pick<Messages["admin"], "done"> }; onSubmit: (form: FormData) => Promise<StaffResult>; children: ReactNode; label: string; danger?: boolean; clears?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
@@ -29,7 +30,8 @@ export function StaffForm({ t, onSubmit, children, label, danger = false }: { t:
       className="space-y-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const written = event.currentTarget;
+        const form = new FormData(written);
         setBusy(true);
         setMessage(null);
         const { error } = await onSubmit(form);
@@ -37,6 +39,7 @@ export function StaffForm({ t, onSubmit, children, label, danger = false }: { t:
         if (error) setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
         else {
           setMessage({ ok: true, text: t.admin.done, code: "" });
+          if (clears) written.reset();
           router.refresh();
         }
       }}

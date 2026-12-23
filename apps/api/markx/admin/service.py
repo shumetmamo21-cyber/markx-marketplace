@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from markx.accounts import invitations
+from markx.accounts import data_requests, invitations
 from markx.accounts import service as accounts
 from markx.accounts.models import (
     AccountInvitationKind,
@@ -40,7 +40,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
-from markx.orders import paying
+from markx.orders import paying, received
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
 from markx.payments.models import FeeCharge
 from markx.search.models import SearchQuery
@@ -504,9 +504,8 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         .where(
             # A fee that was taken back is not MarkX's income (D-133).
             FeeCharge.reversed_at.is_(None),
-            SellerOrder.status == SellerOrderStatus.COMPLETED,
-            SellerOrder.completed_at >= period.start,
-            SellerOrder.completed_at < period.end,
+            func.coalesce(SellerOrder.completed_at, FeeCharge.created_at) >= period.start,
+            func.coalesce(SellerOrder.completed_at, FeeCharge.created_at) < period.end,
         ),
     )
     answer_minutes = [
@@ -543,15 +542,23 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         .select_from(DisputeCase)
         .where(DisputeCase.created_at >= period.start, DisputeCase.created_at < period.end),
     )
-    problems_open = _count(
-        db,
-        select(func.count())
-        .select_from(DisputeCase)
-        .where(DisputeCase.status != CaseStatus.RESOLVED),
-    ) + _count(
-        # A digital product paid for and not released (D-132).
-        db,
-        select(func.count()).select_from(SellerOrder).where(paying.waiting_for_staff()),
+    problems_open = (
+        _count(
+            db,
+            select(func.count())
+            .select_from(DisputeCase)
+            .where(DisputeCase.status != CaseStatus.RESOLVED),
+        )
+        + _count(
+            # A digital product paid for and not released (D-132).
+            db,
+            select(func.count()).select_from(SellerOrder).where(paying.waiting_for_staff()),
+        )
+        + _count(
+            # The buyer got it, the shop says otherwise (D-134).
+            db,
+            select(func.count()).select_from(SellerOrder).where(received.waiting_for_staff()),
+        )
     )
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     live = (
@@ -617,6 +624,7 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         "delivery_success_share": share(delivered, delivered + failed_deliveries),
         "problems_opened": problems_opened,
         "problems_open": problems_open,
+        "data_requests_open": data_requests.waiting(db),
         "live_offers": live_offers,
         "products_with_offers": products_with_offers,
         "offers_per_product": round(live_offers / products_with_offers, 2)

@@ -135,8 +135,9 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "am": "MarkX፦ ትዕዛዝ {code} ተጠናቋል። ግዢዎን በMarkX መገምገም ይችላሉ።",
     },
     "order.cancelled_not_fulfilled": {
-        "en": "MarkX: order {code} was cancelled because it was not completed in time.",
-        "am": "MarkX፦ ትዕዛዝ {code} በጊዜው ስላልተጠናቀቀ ተሰርዟል።",
+        "en": "MarkX: order {code} was cancelled because it was not completed in time. Did you "
+        "get it all the same? Please say yes or no on your order page.",
+        "am": "MarkX፦ ትዕዛዝ {code} በጊዜው ስላልተጠናቀቀ ተሰርዟል። ያም ሆኖ ደርሶዎታል? በትዕዛዝ ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.problem_reported": {
         "en": "MarkX: your problem report on order {code} was received.",
@@ -231,13 +232,17 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "MarkX፦ ትዕዛዝ {code} ታሽጎ ዝግጁ ነው። በቅርቡ ይላካል።",
     },
     "order.delivery_failed": {
-        "en": "MarkX: the delivery of order {code} did not succeed. Open MarkX to see what "
+        "en": "MarkX: the shop says that the delivery of order {code} did not succeed. Did you get "
+        "this order? Please say yes or no on your order page, within 7 days. It also shows what "
         "happens next.",
-        "am": "MarkX፦ የትዕዛዝ {code} ማድረስ አልተሳካም። ቀጥሎ የሚሆነውን በMarkX ይመልከቱ።",
+        "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ7 ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
+        "ወይም «አይ» ይበሉ። ቀጥሎ የሚሆነውንም እዚያ ያያሉ።",
     },
     "order.returned": {
-        "en": "MarkX: order {code} went back to the shop.",
-        "am": "MarkX፦ ትዕዛዝ {code} ወደ ሱቁ ተመልሷል።",
+        "en": "MarkX: the shop says that order {code} went back to it. Did you get this order? If "
+        "you have not told us yet, please say yes or no on your order page, within 7 days.",
+        "am": "MarkX፦ ሱቁ ትዕዛዝ {code} ወደ እሱ እንደተመለሰ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? እስካሁን ካልነገሩን በ7 ቀናት ውስጥ በትዕዛዝ "
+        "ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.payment_recorded": {
         "en": "MarkX: the shop recorded your payment for order {code}.",
@@ -311,6 +316,50 @@ ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
     },
 }
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
+# An order that the shop says did not reach its buyer (D-134).
+TELEGRAM_TEXTS |= {
+    "order.received_after_all_for_seller": {
+        "en": "MarkX: the buyer of order {code} says they got it. You marked it as failed or "
+        "returned, or nobody marked it. MarkX staff look at it and may ask you on the order’s page "
+        "in your Seller centre.",
+        "am": "MarkX፦ የትዕዛዝ {code} ገዢ ዕቃው እንደደረሳቸው ይገልጻሉ። እርስዎ እንዳልተሳካ ወይም እንደተመለሰ አመልክተዋል፣ ወይም ማንም "
+        "አላመለከተም። የMarkX ሰራተኞች ይመለከቱታል፤ በሻጭ ማዕከልዎ በትዕዛዙ ገጽ ላይ ሊጠይቁዎት ይችላሉ።",
+    },
+    "order.talk": {
+        "en": "MarkX: there is a new message about your order {code}. Open your order page to read "
+        "and answer it.",
+        "am": "MarkX፦ ስለ ትዕዛዝዎ {code} አዲስ መልዕክት አለ። ለማንበብና ለመመለስ የትዕዛዝ ገጽዎን ይክፈቱ።",
+    },
+    "order.talk_for_seller": {
+        "en": "MarkX: there is a new message about order {code}. Open the order in your Seller "
+        "centre to read and answer it.",
+        "am": "MarkX፦ ስለ ትዕዛዝ {code} አዲስ መልዕክት አለ። ለማንበብና ለመመለስ በሻጭ ማዕከልዎ ትዕዛዙን ይክፈቱ።",
+    },
+    "order.decided_delivered": {
+        "en": "MarkX: thank you. MarkX staff decided that order {code} was delivered to you.",
+        "am": "MarkX፦ እናመሰግናለን። የMarkX ሰራተኞች ትዕዛዝ {code} እንደደረሰዎት ወስነዋል።",
+    },
+    "order.decided_not_delivered": {
+        "en": "MarkX: MarkX staff decided that order {code} was not delivered. The reason is on "
+        "your order page.",
+        "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ።",
+    },
+    "order.decided_delivered_for_seller": {
+        "en": "MarkX: MarkX staff decided that order {code} was delivered. MarkX’s fee is charged as "
+        "for every completed sale. The reason is on the order’s page; please check your stock.",
+        "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የMarkX ክፍያ ይታሰባል። "
+        "ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እባክዎ ክምችትዎን ያረጋግጡ።",
+    },
+    "order.decided_not_delivered_for_seller": {
+        "en": "MarkX: MarkX staff decided that order {code} was not delivered. Nothing is charged.",
+        "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም ክፍያ አይታሰብም።",
+    },
+    "account.data_request_answered": {
+        "en": "MarkX: MarkX has answered your request about your data. Open your account page, "
+        "“Your data”, to read it.",
+        "am": "MarkX፦ ስለ መረጃዎ ላቀረቡት ጥያቄ MarkX መልስ ሰጥቷል። ለማንበብ በመለያ ገጽዎ «የእርስዎ መረጃ»ን ይክፈቱ።",
+    },
+}
 TELEGRAM_TEXTS["order.digital_not_received"] = {
     "en": "MarkX: the shop says it has not received your payment for order {code}. Open your order "
     "page to check where you paid and the payment’s reference, to correct it, to cancel, or to "

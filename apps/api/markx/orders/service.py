@@ -86,7 +86,7 @@ from markx.offers.models import (
     OfferStatus,
     ReservationStatus,
 )
-from markx.orders import paying, stalled
+from markx.orders import paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -98,6 +98,7 @@ from markx.orders.models import (
     OrderItem,
     OrderStatusEvent,
     PaymentMode,
+    ReceivedCause,
     ReminderKind,
     SellerOrder,
     SellerOrderReminder,
@@ -2612,6 +2613,8 @@ def report_delivery_failed(
         db, shipment, ShipmentStatus.DELIVERY_FAILED, actor_type=ActorType.SELLER,
         actor_user_id=member.user_id, note=reason,
     )  # fmt: skip
+    # The message also asks whether they got it after all (D-134).
+    received.ask(db, seller_order, ReceivedCause.FAILED, now=now)
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.delivery_failed")
     return seller_order
 
@@ -2643,6 +2646,7 @@ def return_to_seller(
         db, shipment, ShipmentStatus.RETURNED, actor_type=ActorType.SELLER,
         actor_user_id=member.user_id, note=reason,
     )  # fmt: skip
+    received.ask(db, seller_order, ReceivedCause.RETURNED, now=now)
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.returned")
     return seller_order
 
@@ -2699,6 +2703,18 @@ def complete_seller_order(
     )  # fmt: skip
     seller_order.completed_at = now
     _commit_held_stock(db, seller_order, actor_user_id=actor_user_id, now=now)
+    charge_fee_for(db, seller_order, now=now)
+    order = _parent(db, seller_order)
+    _notify_buyer(db, seller_order, order, "order.completed")
+    _notify_seller(db, seller_order, order, "order.completed_for_seller")
+    return seller_order
+
+
+def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> None:
+    """MarkX's fee on a sale that stands: one that completes, or one that staff
+    find was delivered although the shop had said otherwise (D-134). Once for
+    each part (the database refuses a second). The caller holds the seller
+    order's lock."""
     items = list(
         db.scalars(
             select(OrderItem)
@@ -2728,9 +2744,6 @@ def complete_seller_order(
         ).id  # fmt: skip
     db.add(charge)
     db.flush()
-    _notify_buyer(db, seller_order, order, "order.completed")
-    _notify_seller(db, seller_order, order, "order.completed_for_seller")
-    return seller_order
 
 
 def confirm_received(
@@ -2876,6 +2889,7 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
     )
     for seller_order in due:
         order = _parent(db, seller_order)
+        received.ask(db, seller_order, ReceivedCause.NOT_MARKED, now=now)
         _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
         _notify_seller(db, seller_order, order, "order.cancelled_not_fulfilled_for_seller")
     return len(due)

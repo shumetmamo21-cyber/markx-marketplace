@@ -78,7 +78,9 @@ digital product is not left alone (D-132), and Part
 A.000000000000000000000000000000000000000000000000 the same day by the same session, part 4, the
 blueprint's edition 3.0 and less to read (D-129), and Part
 A.0000000000000000000000000000000000000000000000000 the same day by the session that carried out the founder's
-second four-part request of that day, part 1, the second look before real customers (D-133).
+second four-part request of that day, part 1, the second look before real customers (D-133), and Part
+A.00000000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair reviews,
+sales not lost, old records and people's data (D-134).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -89,6 +91,31 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000000000000 — Fair reviews, sales not lost, old records, people's data (23 December 2026, D-134)
+
+Part 2 of the founder's second four-part request of 23 December 2026. Branch
+`claude/modest-albattani-t6v1dd-part2`, from `main` at `@@MAIN@@`. **Nothing
+deployed: no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-134.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/after-delivery.md`.
+2. **Two new places in the staff area:** "Requests about data" and "Orders without a
+   sale". "Problems" also shows an order whose buyer got it although the shop says
+   otherwise: write to both, then decide.
+3. **The first night after you put this version on the server, old sign-in codes,
+   old sessions, old records of sent messages and messages read a year ago are
+   deleted,** as you asked. Orders, bills, money, reviews and the record of actions
+   stay.
+4. **Somebody who wants their account deleted:** there is no button for it, and
+   nobody deletes rows by hand. The checklist says what to answer.
+5. **What needs you:** the eight values P-134-1 to P-134-8.
+
+**For the next engineer:** `orders/received.py` holds the question and the decision,
+`orders/talk.py` the conversation; `talk.waits` says when an order may be spoken
+about. `service.charge_fee_for` is the only way to charge a fee.
+`billing.service._sold_at` says in which month a fee belongs.
 
 # Part A.0000000000000000000000000000000000000000000000000 — The second look before real customers (23 December 2026, D-133)
 

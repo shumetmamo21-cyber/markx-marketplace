@@ -354,10 +354,18 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             <h2 id="privacy" className={HEADING}>{a.privacyTitle}</h2>
             <p className="text-sm text-slate">{a.privacyLead}</p>
             {!requests.data ? <NotLoaded t={t} /> : requests.data.length ? (
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-3 text-sm">
                 {requests.data.map((request) => (
-                  <li key={request.id}>
+                  <li key={request.id} className="space-y-1">
                     {codeLabel(t, "dataRequestKind", request.kind)} · {codeLabel(t, "dataRequestStatus", request.status)} · {formatDateTime(request.created_at, lang)}
+                    {request.answers?.length ? (
+                      <div className="space-y-1 rounded-card border border-line bg-mint p-3">
+                        <h3 className="font-semibold">{a.requestAnswers}</h3>
+                        {request.answers.map((answer, index) => (
+                          <p key={index} className="whitespace-pre-line wrap-anywhere">{answer.body} <span className="text-slate">({formatDateTime(answer.created_at, lang)})</span></p>
+                        ))}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

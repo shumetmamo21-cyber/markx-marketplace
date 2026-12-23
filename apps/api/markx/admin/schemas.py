@@ -116,6 +116,8 @@ class BusinessDashboardOut(BaseModel):
     delivery_success_share: float | None
     problems_opened: int
     problems_open: int
+    # People who asked about their data and are not answered or closed (D-134).
+    data_requests_open: int
     live_offers: int
     products_with_offers: int
     offers_per_product: float | None

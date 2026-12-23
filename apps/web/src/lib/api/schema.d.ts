@@ -597,6 +597,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Data Requests
+         * @description Who asks MarkX to see, correct or delete their data, and since when: the
+         *     open ones, the oldest first, or the closed ones. Who opened them is logged.
+         */
+        get: operations["list_data_requests_api_v1_admin_data_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-requests/{request_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Data Request
+         * @description Write to the person: they are told, and read it on their account page.
+         *     Nothing is exported, corrected or deleted by this.
+         */
+        post: operations["answer_data_request_api_v1_admin_data_requests__request_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-requests/{request_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Data Request
+         * @description Done, or refused with the reason in the answer. Only once it was answered.
+         */
+        post: operations["close_data_request_api_v1_admin_data_requests__request_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/delivery/areas/{area_id}": {
         parameters: {
             query?: never;
@@ -886,6 +948,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Write To Both Sides
+         * @description Staff ask the buyer and the shop about an order that waits for them
+         *     (D-134). Both are told, read all of it and can answer there.
+         */
+        post: operations["staff_write_to_both_sides_api_v1_admin_orders_seller_orders__seller_order_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/decide-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Decide Received
+         * @description The buyer says they got an order that the shop calls failed: staff decide
+         *     (D-134). "Delivered" charges MarkX's fee as for every completed sale.
+         */
+        post: operations["staff_decide_received_api_v1_admin_orders_seller_orders__seller_order_id__decide_received_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/dispatch": {
         parameters: {
             query?: never;
@@ -958,6 +1062,27 @@ export interface paths {
          *     records the outcome; MarkX moves no money.
          */
         post: operations["staff_resolve_problem_api_v1_admin_orders_seller_orders__seller_order_id__resolve_problem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/without-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders Without A Sale
+         * @description For each shop, how many of the orders it accepted in the last 30 days
+         *     ended without a sale, beside the same for all shops together (D-134).
+         */
+        get: operations["orders_without_a_sale_api_v1_admin_orders_without_sale_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2713,7 +2838,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Data Requests */
+        /**
+         * List Data Requests
+         * @description The person's requests about their data, with what MarkX answered (D-134).
+         */
         get: operations["list_data_requests_api_v1_me_data_requests_get"];
         put?: never;
         /** Create Data Request */
@@ -3025,6 +3153,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Staff About My Order
+         * @description The buyer answers what MarkX staff asked about their order (D-134). The
+         *     shop reads it too. The same `idempotency_key` is the same message.
+         */
+        post: operations["answer_staff_about_my_order_api_v1_me_orders__order_id__seller_orders__seller_order_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid": {
         parameters: {
             query?: never;
@@ -3125,6 +3274,27 @@ export interface paths {
          *     `idempotency_key` sent again is the same photo (D-128).
          */
         post: operations["add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Whether I Got It
+         * @description "Did you get this order?" (D-134), where the shop marked it as failed or
+         *     returned, or it ended by itself. "Yes" brings it to MarkX staff.
+         */
+        post: operations["say_whether_i_got_it_api_v1_me_orders__order_id__seller_orders__seller_order_id__received_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4275,6 +4445,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Staff About An Order
+         * @description The shop answers MarkX staff about an order (D-134). The buyer reads it too.
+         */
+        post: operations["answer_staff_about_an_order_api_v1_seller__seller_id__orders__seller_order_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/decline": {
         parameters: {
             query?: never;
@@ -4846,6 +5036,46 @@ export interface paths {
          *     buyer cancels from their own page. The answer is the link's page.
          */
         post: operations["guest_cancel_from_tracking_link_api_v1_track__order_id__seller_orders__seller_order_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Answers Staff
+         * @description A guest answers MarkX staff on the order's own link (D-134).
+         */
+        post: operations["guest_answers_staff_api_v1_track__order_id__seller_orders__seller_order_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Says Whether They Got It
+         * @description The same question, on a guest order's own link (D-134).
+         */
+        post: operations["guest_says_whether_they_got_it_api_v1_track__order_id__seller_orders__seller_order_id__received_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5521,6 +5751,8 @@ export interface components {
             answered_share: number | null;
             /** Completed Value Santim */
             completed_value_santim: number;
+            /** Data Requests Open */
+            data_requests_open: number;
             /** Days */
             days: number;
             /** Delivery Success Share */
@@ -5633,6 +5865,7 @@ export interface components {
             completed_at: string | null;
             /** Confirmed At */
             confirmed_at: string | null;
+            conversation?: components["schemas"]["ConversationOut"] | null;
             /** Delivered At */
             delivered_at: string | null;
             /** Delivery Fee Santim */
@@ -5670,6 +5903,7 @@ export interface components {
             ready_at: string | null;
             /** Ready By */
             ready_by?: string | null;
+            received?: components["schemas"]["ReceivedOut"] | null;
             /**
              * Response Deadline
              * Format: date-time
@@ -5990,6 +6224,17 @@ export interface components {
             /** Ready By */
             ready_by?: string | null;
         };
+        /**
+         * ConversationOut
+         * @description What staff, the buyer and the shop write about a part that waits for
+         *     staff (D-134). All three read all of it.
+         */
+        ConversationOut: {
+            /** Messages */
+            messages: components["schemas"]["OrderMessageOut"][];
+            /** Open */
+            open: boolean;
+        };
         /** CustomerOrderOut */
         CustomerOrderOut: {
             /** Delivery Method */
@@ -6024,6 +6269,31 @@ export interface components {
             /** Stale Offers */
             stale_offers: number;
         };
+        /** DataRequestAnswerIn */
+        DataRequestAnswerIn: {
+            /** Body */
+            body: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+        };
+        /** DataRequestAnswerOut */
+        DataRequestAnswerOut: {
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** DataRequestCloseIn */
+        DataRequestCloseIn: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "refused";
+        };
         /** DataRequestIn */
         DataRequestIn: {
             /**
@@ -6036,6 +6306,8 @@ export interface components {
         };
         /** DataRequestOut */
         DataRequestOut: {
+            /** Answers */
+            answers?: components["schemas"]["DataRequestAnswerOut"][];
             /**
              * Created At
              * Format: date-time
@@ -6050,8 +6322,17 @@ export interface components {
             kind: string;
             /** Note */
             note: string | null;
+            /** Resolved At */
+            resolved_at?: string | null;
             /** Status */
             status: string;
+        };
+        /** DecideReceivedIn */
+        DecideReceivedIn: {
+            /** Delivered */
+            delivered: boolean;
+            /** Reason */
+            reason: string;
         };
         /** DeclineIn */
         DeclineIn: {
@@ -7439,6 +7720,21 @@ export interface components {
             /** Warranty Months */
             warranty_months: number;
         };
+        /** OrderMessageOut */
+        OrderMessageOut: {
+            /**
+             * Author Type
+             * @enum {string}
+             */
+            author_type: "buyer" | "seller" | "staff";
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * OrderNoticeOut
          * @description The notice the buyer reads before placing the order (C-27, D-110).
@@ -8456,6 +8752,47 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** ReceivedAnswerIn */
+        ReceivedAnswerIn: {
+            /** Got It */
+            got_it: boolean;
+        };
+        /**
+         * ReceivedOut
+         * @description "Did you get this order?" (D-134): why it was asked, the buyer's word,
+         *     and what staff decided beside what the shop said.
+         */
+        ReceivedOut: {
+            /** Answer */
+            answer: ("yes" | "no") | null;
+            /**
+             * Answer Until
+             * Format: date-time
+             */
+            answer_until: string;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Can Answer */
+            can_answer: boolean;
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "failed" | "returned" | "not_marked";
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision */
+            decision: ("delivered" | "not_delivered") | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /** Waits For Staff */
+            waits_for_staff: boolean;
+        };
         /**
          * RecoveryCheckIn
          * @description What the person told staff about one of their own orders (D-119).
@@ -9223,6 +9560,7 @@ export interface components {
             completed_at: string | null;
             /** Confirmed At */
             confirmed_at: string | null;
+            conversation?: components["schemas"]["ConversationOut"] | null;
             /** Delivered At */
             delivered_at: string | null;
             delivery_area: components["schemas"]["DeliveryAreaOut"];
@@ -9299,6 +9637,7 @@ export interface components {
             ready_at: string | null;
             /** Ready By */
             ready_by?: string | null;
+            received?: components["schemas"]["ReceivedOut"] | null;
             /**
              * Response Deadline
              * Format: date-time
@@ -9443,6 +9782,26 @@ export interface components {
             /** Payment Details */
             payment_details: string | null;
         };
+        /** ShopWithoutSaleOut */
+        ShopWithoutSaleOut: {
+            /** Accepted */
+            accepted: number;
+            /** Not Marked */
+            not_marked: number;
+            /** Returned */
+            returned: number;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Share */
+            share: number | null;
+            /** Trade Name */
+            trade_name: string;
+            /** Without Sale */
+            without_sale: number;
+        };
         /**
          * SignInMethodsOut
          * @description Which ways of signing in this server offers (D-101, decision SI-1;
@@ -9527,6 +9886,45 @@ export interface components {
             active: boolean;
             /** Reason */
             reason: string;
+        };
+        /**
+         * StaffDataRequestOut
+         * @description For staff (D-134): who asks, and how to reach them.
+         */
+        StaffDataRequestOut: {
+            /** Answers */
+            answers?: components["schemas"]["DataRequestAnswerOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string | null;
+            /** Email Confirmed */
+            email_confirmed: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string | null;
+            /** Note */
+            note: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /**
          * StaffInvitationIn
@@ -10379,6 +10777,31 @@ export interface components {
              * Format: date
              */
             week_start: string;
+        };
+        /**
+         * WithoutSaleListOut
+         * @description Accepted orders of the last days that ended without a sale (D-134): for
+         *     every shop, the most first, and for all of them together.
+         */
+        WithoutSaleListOut: {
+            all_shops: components["schemas"]["WithoutSaleOut"];
+            /** Days */
+            days: number;
+            /** Shops */
+            shops: components["schemas"]["ShopWithoutSaleOut"][];
+        };
+        /** WithoutSaleOut */
+        WithoutSaleOut: {
+            /** Accepted */
+            accepted: number;
+            /** Not Marked */
+            not_marked: number;
+            /** Returned */
+            returned: number;
+            /** Share */
+            share: number | null;
+            /** Without Sale */
+            without_sale: number;
         };
         /** ZeroResultOut */
         ZeroResultOut: {
@@ -11633,6 +12056,108 @@ export interface operations {
             };
         };
     };
+    list_data_requests_api_v1_admin_data_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "closed";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffDataRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_data_request_api_v1_admin_data_requests__request_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffDataRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_data_request_api_v1_admin_data_requests__request_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffDataRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_area_active_api_v1_admin_delivery_areas__area_id__patch: {
         parameters: {
             query?: never;
@@ -12162,6 +12687,80 @@ export interface operations {
             };
         };
     };
+    staff_write_to_both_sides_api_v1_admin_orders_seller_orders__seller_order_id__conversation_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_decide_received_api_v1_admin_orders_seller_orders__seller_order_id__decide_received_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideReceivedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     staff_dispatch_seller_order_api_v1_admin_orders_seller_orders__seller_order_id__dispatch_post: {
         parameters: {
             query?: {
@@ -12300,6 +12899,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    orders_without_a_sale_api_v1_admin_orders_without_sale_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithoutSaleListOut"];
                 };
             };
         };
@@ -15678,6 +16297,44 @@ export interface operations {
             };
         };
     };
+    answer_staff_about_my_order_api_v1_me_orders__order_id__seller_orders__seller_order_id__conversation_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post: {
         parameters: {
             query?: {
@@ -15885,6 +16542,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemPhotoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_whether_i_got_it_api_v1_me_orders__order_id__seller_orders__seller_order_id__received_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivedAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description Validation Error */
@@ -18068,6 +18763,44 @@ export interface operations {
             };
         };
     };
+    answer_staff_about_an_order_api_v1_seller__seller_id__orders__seller_order_id__conversation_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decline_seller_order_api_v1_seller__seller_id__orders__seller_order_id__decline_post: {
         parameters: {
             query?: {
@@ -19158,6 +19891,86 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_answers_staff_api_v1_track__order_id__seller_orders__seller_order_id__conversation_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_says_whether_they_got_it_api_v1_track__order_id__seller_orders__seller_order_id__received_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivedAnswerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

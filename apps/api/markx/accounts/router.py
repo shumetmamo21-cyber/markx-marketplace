@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from markx.accounts import (
     browsers,
+    data_requests,
     email_links,
     passwords,
     recovery_codes,
@@ -903,15 +904,16 @@ def delete_address(address_id: uuid.UUID, principal: CurrentPrincipal, db: Db) -
 
 @router.get("/me/data-requests", response_model=list[DataRequestOut], tags=["me"])
 def list_data_requests(principal: CurrentPrincipal, db: Db) -> list[DataRequestOut]:
+    """The person's requests about their data, with what MarkX answered (D-134)."""
     return [
-        DataRequestOut.model_validate(r) for r in service.list_data_requests(db, principal.user.id)
+        DataRequestOut.model_validate(row) for row in data_requests.of_person(db, principal.user.id)
     ]
 
 
 @router.post("/me/data-requests", response_model=DataRequestOut, status_code=201, tags=["me"])
 def create_data_request(body: DataRequestIn, principal: CurrentPrincipal, db: Db) -> DataRequestOut:
     return DataRequestOut.model_validate(
-        service.create_data_request(db, principal.user, kind=body.kind, note=body.note)
+        data_requests.ask(db, principal.user, kind=body.kind, note=body.note)
     )
 
 

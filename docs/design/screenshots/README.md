@@ -22,3 +22,4 @@ The names say what a picture shows:
 - [Fair bills, and an address that comes back](fair-bills.md): 4 pages, and the email
 - [Paying for a digital item](digital-paying.md): 11 pages, and what the bot and the email say
 - [The second look](second-look.md): 5 pages
+- [Did you get this order? And answers about people's data](after-delivery.md): 15 pages, and what the bot says

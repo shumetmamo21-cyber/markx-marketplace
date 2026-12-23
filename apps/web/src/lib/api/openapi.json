@@ -1899,6 +1899,10 @@
             "title": "Completed Value Santim",
             "type": "integer"
           },
+          "data_requests_open": {
+            "title": "Data Requests Open",
+            "type": "integer"
+          },
           "days": {
             "title": "Days",
             "type": "integer"
@@ -2010,6 +2014,7 @@
           "delivery_success_share",
           "problems_opened",
           "problems_open",
+          "data_requests_open",
           "live_offers",
           "products_with_offers",
           "offers_per_product",
@@ -2268,6 +2273,16 @@
             ],
             "title": "Confirmed At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "delivered_at": {
             "anyOf": [
               {
@@ -2426,6 +2441,16 @@
               }
             ],
             "title": "Ready By"
+          },
+          "received": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceivedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "response_deadline": {
             "format": "date-time",
@@ -3359,6 +3384,29 @@
         "title": "ConfirmIn",
         "type": "object"
       },
+      "ConversationOut": {
+        "additionalProperties": false,
+        "description": "What staff, the buyer and the shop write about a part that waits for\nstaff (D-134). All three read all of it.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/OrderMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open",
+          "messages"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
       "CustomerOrderOut": {
         "additionalProperties": false,
         "properties": {
@@ -3434,6 +3482,71 @@
         "title": "DashboardOut",
         "type": "object"
       },
+      "DataRequestAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "title": "Body",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "DataRequestAnswerIn",
+        "type": "object"
+      },
+      "DataRequestAnswerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "created_at"
+        ],
+        "title": "DataRequestAnswerOut",
+        "type": "object"
+      },
+      "DataRequestCloseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "enum": [
+              "done",
+              "refused"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "DataRequestCloseIn",
+        "type": "object"
+      },
       "DataRequestIn": {
         "additionalProperties": false,
         "properties": {
@@ -3468,6 +3581,13 @@
       "DataRequestOut": {
         "additionalProperties": false,
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/DataRequestAnswerOut"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3493,6 +3613,18 @@
             ],
             "title": "Note"
           },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -3506,6 +3638,27 @@
           "created_at"
         ],
         "title": "DataRequestOut",
+        "type": "object"
+      },
+      "DecideReceivedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "delivered": {
+            "title": "Delivered",
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivered",
+          "reason"
+        ],
+        "title": "DecideReceivedIn",
         "type": "object"
       },
       "DeclineIn": {
@@ -7041,6 +7194,36 @@
         "title": "OrderItemOut",
         "type": "object"
       },
+      "OrderMessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author_type": {
+            "enum": [
+              "buyer",
+              "seller",
+              "staff"
+            ],
+            "title": "Author Type",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author_type",
+          "body",
+          "created_at"
+        ],
+        "title": "OrderMessageOut",
+        "type": "object"
+      },
       "OrderNoticeOut": {
         "additionalProperties": false,
         "description": "The notice the buyer reads before placing the order (C-27, D-110).",
@@ -9748,6 +9931,132 @@
         "title": "RealPhotoOut",
         "type": "object"
       },
+      "ReceivedAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "got_it": {
+            "title": "Got It",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "got_it"
+        ],
+        "title": "ReceivedAnswerIn",
+        "type": "object"
+      },
+      "ReceivedOut": {
+        "additionalProperties": false,
+        "description": "\"Did you get this order?\" (D-134): why it was asked, the buyer's word,\nand what staff decided beside what the shop said.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "no"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answer_until": {
+            "format": "date-time",
+            "title": "Answer Until",
+            "type": "string"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "can_answer": {
+            "title": "Can Answer",
+            "type": "boolean"
+          },
+          "cause": {
+            "enum": [
+              "failed",
+              "returned",
+              "not_marked"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "delivered",
+                  "not_delivered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "waits_for_staff": {
+            "title": "Waits For Staff",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cause",
+          "asked_at",
+          "answer_until",
+          "can_answer",
+          "answer",
+          "answered_at",
+          "waits_for_staff",
+          "decision",
+          "decision_reason",
+          "decided_at"
+        ],
+        "title": "ReceivedOut",
+        "type": "object"
+      },
       "RecoveryCheckIn": {
         "additionalProperties": false,
         "description": "What the person told staff about one of their own orders (D-119).",
@@ -11606,6 +11915,16 @@
             ],
             "title": "Confirmed At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "delivered_at": {
             "anyOf": [
               {
@@ -11844,6 +12163,16 @@
               }
             ],
             "title": "Ready By"
+          },
+          "received": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceivedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "response_deadline": {
             "format": "date-time",
@@ -12346,6 +12675,58 @@
         "title": "ShopBillsOut",
         "type": "object"
       },
+      "ShopWithoutSaleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "not_marked": {
+            "title": "Not Marked",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "trade_name": {
+            "title": "Trade Name",
+            "type": "string"
+          },
+          "without_sale": {
+            "title": "Without Sale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted",
+          "without_sale",
+          "returned",
+          "not_marked",
+          "share",
+          "seller_id",
+          "trade_name"
+        ],
+        "title": "ShopWithoutSaleOut",
+        "type": "object"
+      },
       "SignInMethodsOut": {
         "additionalProperties": false,
         "description": "Which ways of signing in this server offers (D-101, decision SI-1;\nD-119: email and password for everyone, everywhere).",
@@ -12504,6 +12885,116 @@
           "reason"
         ],
         "title": "StaffActiveIn",
+        "type": "object"
+      },
+      "StaffDataRequestOut": {
+        "additionalProperties": false,
+        "description": "For staff (D-134): who asks, and how to reach them.",
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/DataRequestAnswerOut"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_confirmed": {
+            "title": "Email Confirmed",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "note",
+          "status",
+          "created_at",
+          "user_id",
+          "name",
+          "phone",
+          "email",
+          "email_confirmed"
+        ],
+        "title": "StaffDataRequestOut",
         "type": "object"
       },
       "StaffInvitationIn": {
@@ -14708,6 +15199,74 @@
         "title": "WeeklyReportOut",
         "type": "object"
       },
+      "WithoutSaleListOut": {
+        "additionalProperties": false,
+        "description": "Accepted orders of the last days that ended without a sale (D-134): for\nevery shop, the most first, and for all of them together.",
+        "properties": {
+          "all_shops": {
+            "$ref": "#/components/schemas/WithoutSaleOut"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopWithoutSaleOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "all_shops",
+          "shops"
+        ],
+        "title": "WithoutSaleListOut",
+        "type": "object"
+      },
+      "WithoutSaleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "not_marked": {
+            "title": "Not Marked",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "without_sale": {
+            "title": "Without Sale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted",
+          "without_sale",
+          "returned",
+          "not_marked",
+          "share"
+        ],
+        "title": "WithoutSaleOut",
+        "type": "object"
+      },
       "ZeroResultOut": {
         "additionalProperties": false,
         "properties": {
@@ -16836,6 +17395,178 @@
         ]
       }
     },
+    "/api/v1/admin/data-requests": {
+      "get": {
+        "description": "Who asks MarkX to see, correct or delete their data, and since when: the\nopen ones, the oldest first, or the closed ones. Who opened them is logged.",
+        "operationId": "list_data_requests_api_v1_admin_data_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "closed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaffDataRequestOut"
+                  },
+                  "title": "Response List Data Requests Api V1 Admin Data Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Data Requests",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/data-requests/{request_id}/answer": {
+      "post": {
+        "description": "Write to the person: they are told, and read it on their account page.\nNothing is exported, corrected or deleted by this.",
+        "operationId": "answer_data_request_api_v1_admin_data_requests__request_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffDataRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Data Request",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/data-requests/{request_id}/close": {
+      "post": {
+        "description": "Done, or refused with the reason in the answer. Only once it was answered.",
+        "operationId": "close_data_request_api_v1_admin_data_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestCloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffDataRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Data Request",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
     "/api/v1/admin/delivery/areas/{area_id}": {
       "patch": {
         "operationId": "set_area_active_api_v1_admin_delivery_areas__area_id__patch",
@@ -17673,6 +18404,136 @@
         ]
       }
     },
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/conversation": {
+      "post": {
+        "description": "Staff ask the buyer and the shop about an order that waits for them\n(D-134). Both are told, read all of it and can answer there.",
+        "operationId": "staff_write_to_both_sides_api_v1_admin_orders_seller_orders__seller_order_id__conversation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Write To Both Sides",
+        "tags": [
+          "admin: orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/decide-received": {
+      "post": {
+        "description": "The buyer says they got an order that the shop calls failed: staff decide\n(D-134). \"Delivered\" charges MarkX's fee as for every completed sale.",
+        "operationId": "staff_decide_received_api_v1_admin_orders_seller_orders__seller_order_id__decide_received_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideReceivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Decide Received",
+        "tags": [
+          "admin: orders"
+        ]
+      }
+    },
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/dispatch": {
       "post": {
         "operationId": "staff_dispatch_seller_order_api_v1_admin_orders_seller_orders__seller_order_id__dispatch_post",
@@ -17910,6 +18771,28 @@
           }
         },
         "summary": "Staff Resolve Problem",
+        "tags": [
+          "admin: orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/without-sale": {
+      "get": {
+        "description": "For each shop, how many of the orders it accepted in the last 30 days\nended without a sale, beside the same for all shops together (D-134).",
+        "operationId": "orders_without_a_sale_api_v1_admin_orders_without_sale_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithoutSaleListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Orders Without A Sale",
         "tags": [
           "admin: orders"
         ]
@@ -22288,6 +23171,7 @@
     },
     "/api/v1/me/data-requests": {
       "get": {
+        "description": "The person's requests about their data, with what MarkX answered (D-134).",
         "operationId": "list_data_requests_api_v1_me_data_requests_get",
         "responses": {
           "200": {
@@ -23113,6 +23997,81 @@
         ]
       }
     },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/conversation": {
+      "post": {
+        "description": "The buyer answers what MarkX staff asked about their order (D-134). The\nshop reads it too. The same `idempotency_key` is the same message.",
+        "operationId": "answer_staff_about_my_order_api_v1_me_orders__order_id__seller_orders__seller_order_id__conversation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Staff About My Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid": {
       "post": {
         "description": "\"I have paid\" for a digital product the shop has accepted (D-132), or\nits correction. The shop is told; nothing is released by it.",
@@ -23527,6 +24486,81 @@
           }
         },
         "summary": "Add My Problem Photo",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/received": {
+      "post": {
+        "description": "\"Did you get this order?\" (D-134), where the shop marked it as failed or\nreturned, or it ended by itself. \"Yes\" brings it to MarkX staff.",
+        "operationId": "say_whether_i_got_it_api_v1_me_orders__order_id__seller_orders__seller_order_id__received_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceivedAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Whether I Got It",
         "tags": [
           "orders"
         ]
@@ -27389,6 +28423,81 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/conversation": {
+      "post": {
+        "description": "The shop answers MarkX staff about an order (D-134). The buyer reads it too.",
+        "operationId": "answer_staff_about_an_order_api_v1_seller__seller_id__orders__seller_order_id__conversation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Staff About An Order",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/decline": {
       "post": {
         "operationId": "decline_seller_order_api_v1_seller__seller_id__orders__seller_order_id__decline_post",
@@ -29356,6 +30465,198 @@
           }
         },
         "summary": "Guest Cancel From Tracking Link",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/conversation": {
+      "post": {
+        "description": "A guest answers MarkX staff on the order's own link (D-134).",
+        "operationId": "guest_answers_staff_api_v1_track__order_id__seller_orders__seller_order_id__conversation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Answers Staff",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/received": {
+      "post": {
+        "description": "The same question, on a guest order's own link (D-134).",
+        "operationId": "guest_says_whether_they_got_it_api_v1_track__order_id__seller_orders__seller_order_id__received_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceivedAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Says Whether They Got It",
         "tags": [
           "orders"
         ]

@@ -195,10 +195,9 @@ def test_suspicious_reviews_wait_for_staff_and_are_never_counted_meanwhile(
     second = bought.review(alpha_items[1], body="Also good.")
     contact = bought.review(beta_item, body="Cheaper if you call 0911 22 33 44 directly")
     assert first.json()["status"] == "published"
-    assert (second.json()["status"], second.json()["held_reason"]) == (
-        "held", "many_reviews_of_one_seller",
-    )  # fmt: skip
-    assert (contact.json()["status"], contact.json()["held_reason"]) == ("held", "contact_details")
+    # The buyer reads only that it is being checked (D-134); staff see why (below).
+    assert (second.json()["status"], second.json()["held_reason"]) == ("held", None)
+    assert (contact.json()["status"], contact.json()["held_reason"]) == ("held", None)
     _recount()
     assert [r["body"] for r in _public(bazaar)["reviews"]] == ["Good phone."]
     assert _public(bazaar)["summary"]["count"] == 1
