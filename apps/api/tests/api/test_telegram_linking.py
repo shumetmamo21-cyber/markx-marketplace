@@ -848,9 +848,16 @@ def test_a_repeated_update_is_handled_once(db: Session) -> None:
     first = _webhook(update_).json()
     again = _webhook(update_).json()
     assert _replied(first, telegram_link.Outcome.CODE_SHOWN)
-    assert again == {"ok": True}
+    # The very same answer: the first may have been lost, and the bot is the
+    # only place that shows the code (D-130). Nothing was done twice.
+    assert again == first
     db.rollback()
     assert db.scalar(select(func.count()).select_from(TelegramUpdate)) == 1
+    opened = db.scalars(select(TelegramLinkToken)).one()
+    assert (opened.status, opened.telegram_id, opened.code_attempts) == ("pending", TG, 0)
+    assert _user(db).telegram_id is None
+    assert _type_code(client, first).json()["state"] == "connected"
+    assert _webhook(update_).json() == {"ok": True}  # used: nothing is shown
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -860,8 +867,11 @@ def test_the_same_update_delivered_twice_at_once_is_handled_once(db: Session) ->
     update_ = _message(f"/start {token}")
     answers = _race(3, lambda _: _webhook(update_).json())
     shown = [a for a in answers if _replied(a, telegram_link.Outcome.CODE_SHOWN)]
-    assert len(shown) == 1
-    assert answers.count({"ok": True}) == 2
+    # Each delivery is answered with the same code, and handled once (D-130).
+    assert shown == [answers[0]] * 3
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(TelegramUpdate)) == 1
+    assert _user(db).telegram_id is None
     assert _type_code(client, shown[0]).json()["state"] == "connected"
     assert _user(db).telegram_id == TG
 

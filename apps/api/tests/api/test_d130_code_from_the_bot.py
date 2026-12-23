@@ -692,3 +692,48 @@ def test_guessing_the_password_there_is_limited_for_the_account_in_every_session
             error_code(client.post("/me/telegram/link", json={"password": "wrong wrong 1"}))
         )
     assert codes[-1] == "rate_limited", codes
+
+
+def test_the_daily_job_and_a_new_link_at_the_same_moment_do_not_block_each_other(
+    db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job takes the accounts before their links, as asking for a new link
+    does; the other way round the two could wait for each other for ever."""
+    from markx.core.db import session_scope
+    from markx.ops import retention
+    from markx.teams import service as teams
+
+    client = _email_account()
+    tg.open_link(_link_token(client), PERSON_TG)
+    db.execute(
+        text("update users set new_email = 'new@example.com', new_email_asked_at = now() - interval '9 days'")
+    )  # fmt: skip
+    db.execute(
+        text("update telegram_link_tokens set created_at = now() - interval '4 hours', "
+             "expires_at = now() - interval '3 hours'")
+    )  # fmt: skip
+    db.commit()
+    held, asked = threading.Event(), threading.Event()
+    real = teams.note_expired
+
+    def in_the_middle(session: DbSession, now: datetime) -> int:
+        held.set()
+        asked.wait(timeout=1.5)
+        return real(session, now)
+
+    monkeypatch.setattr(teams, "note_expired", in_the_middle)
+
+    def job() -> str:
+        with session_scope() as session:
+            retention.prune(session, datetime.now(UTC))
+        return "done"
+
+    def person() -> int:
+        held.wait(timeout=30)
+        status = client.post("/me/telegram/link").status_code
+        asked.set()
+        return int(status)
+
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.submit(job), pool.submit(person)
+        assert (first.result(timeout=30), second.result(timeout=30)) == ("done", 201)

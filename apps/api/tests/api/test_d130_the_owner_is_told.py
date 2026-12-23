@@ -38,7 +38,7 @@ from tests.api.test_d119_email_sign_in import (
 from tests.api.test_d122_email_links import _confirmed, _reset, _reset_token
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import make_staff, staff_client
+from tests.factories import make_staff, staff_client, telegram_init_data
 from tests.standins.smtp import HANG_UP, SmtpStandIn
 
 EMAIL = "abebe@example.com"
@@ -515,3 +515,17 @@ def test_the_operations_watch_says_when_the_notices_are_used_up(
     _worker()
     found = {f.key: f.severity for f in checks.email_budget(db, datetime.now(UTC))}
     assert found["email.notices"] == "critical"
+
+
+@pytest.mark.usefixtures("telegram_linking")
+def test_opening_the_mini_app_is_no_strange_sign_in(db: DbSession) -> None:
+    """It signs in by itself each time it is opened in the owner's own Telegram."""
+    owner = _registered()
+    _connect_telegram(owner)
+    opened = ApiClient(ip="198.51.100.96").post(
+        "/auth/telegram",
+        json={"init_data": telegram_init_data(TG)},
+        headers={"X-MarkX-Client": "tma"},
+    )
+    assert opened.status_code == 200, opened.text
+    assert "auth.new_sign_in" not in _told(db)

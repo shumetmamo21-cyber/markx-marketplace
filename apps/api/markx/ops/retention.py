@@ -25,9 +25,10 @@ LIVE. They are settings, so changing them needs no code.
 * `telegram_sign_ins`: website sign-ins with Telegram (D-101), kept
   `TELEGRAM_SIGN_INS_KEPT` (30 days), like connection links: each lives 30
   minutes at most and holds no token or secret.
-  **Whoever began and never typed the code (D-130):** the phone number of such
-  a sign-in, and the Telegram account that opened it or a connection link, are
-  taken off as soon as this job runs after their time ran out.
+  **A code that nobody typed (D-130):** when this job next runs after the time
+  of such a sign-in or connection link ran out, the phone number and the
+  Telegram account that opened it are taken off. (A number is never kept with
+  a sign-in that ended in another way.)
 * `telegram_init_data_uses`: keyed hashes of Mini App start-up data already
   accepted (D-101, M4), kept `TELEGRAM_INIT_DATA_KEPT` (2 days): data older
   than an hour is refused for its age anyway (`TELEGRAM_AUTH_MAX_AGE`).
@@ -127,6 +128,16 @@ def prune(db: Session, now: datetime) -> int:
     search_cutoff = now - timedelta(days=search_days)
     counter_cutoff = now - ratelimit.LONGEST_WINDOW - timedelta(days=counter_days)
 
+    # Accounts before their links, as everywhere (`telegram_link`): somebody
+    # may be asking for a new link at this very moment.
+    corrections = _deleted(
+        db.execute(
+            update(User)
+            .where(User.new_email_asked_at < now - NEW_EMAIL_KEPT)
+            .values(new_email=None, new_email_asked_at=None)
+            .execution_options(synchronize_session=False)
+        )
+    )
     searches = _deleted(
         db.execute(delete(SearchQuery).where(SearchQuery.created_at < search_cutoff))
     )
@@ -210,14 +221,6 @@ def prune(db: Session, now: datetime) -> int:
     )
     email_links = _deleted(
         db.execute(delete(EmailLink).where(EmailLink.created_at < now - EMAIL_LINKS_KEPT))
-    )
-    corrections = _deleted(
-        db.execute(
-            update(User)
-            .where(User.new_email_asked_at < now - NEW_EMAIL_KEPT)
-            .values(new_email=None, new_email_asked_at=None)
-            .execution_options(synchronize_session=False)
-        )
     )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations

@@ -175,6 +175,18 @@ function theEmail(person, lang, subjects) {
   return { ...mail, link: links[0] };
 }
 
+/** The one email this worker pass sent says that the password was changed
+ * (D-130): to its owner, in both languages, naming nobody, with no link that
+ * opens anything by itself. */
+function thePasswordNotice(person) {
+  const sent = deliver();
+  expect(sent.length === 1, `${sent.length} emails were sent: ${sent.map((m) => `${m.to} ${m.subject}`).join('; ')}`);
+  const [mail] = sent;
+  expect(mail.to === person.email && mail.subject.includes('Your password was changed') && mail.subject.includes('የይለፍ ቃልዎ ተቀይሯል'), `the notice: ${mail.to} ${mail.subject}`);
+  expect(!mail.text.includes(person.name) && !mail.html.includes(person.name) && !LINK.test(mail.text), 'the notice names somebody or holds a one-time link');
+  expect(mail.text.includes('If it was not you') && mail.text.includes('እርስዎ ካልሆኑ'), 'the notice does not say what to do');
+}
+
 // -- what a person does
 
 const signInForm = (page) => page.locator('form', { has: page.locator('input[autocomplete=current-password]') });
@@ -428,6 +440,7 @@ try {
   const back = await me(lost);
   expect(back.id === first.id && back.sign_in_method === 'email_link', `signed in as ${back.id} with ${back.sign_in_method}`);
   await look(lost, 'account, after a new password (en)', 'account-after-reset');
+  thePasswordNotice(FIRST);
   expect((await elsewhere.request.get(`${BASE}/api/v1/me`)).status() === 401, 'the other phone is still signed in');
   await elsewhere.goto(`${BASE}/en/sign-in`);
   refusalExpected = true;

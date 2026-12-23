@@ -157,6 +157,11 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
   const asks = shown.start !== null && (!waits || renewing);
   const asksPassword = asks && needs === "password";
   const asksSignIn = asks && needs === "sign_in";
+  // The button that was pressed is gone then: the reader goes on here.
+  const signInAgain = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (renewing && asksSignIn) signInAgain.current?.focus();
+  }, [renewing, asksSignIn]);
   const startLabel = shown.start === "newLink" ? g.newLink : shown.start === "tryAgain" ? g.tryAgain : g.connect;
   const locked = requesting || busy;
 
@@ -215,7 +220,7 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
         </form>
       ) : null}
       {asksSignIn ? (
-        <div className="space-y-2">
+        <div ref={signInAgain} tabIndex={-1} className="space-y-2">
           <p className="text-sm">{g.signInLead}</p>
           <SignOutButton label={g.signInAgain} home={signIn} />
         </div>
