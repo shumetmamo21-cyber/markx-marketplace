@@ -72,6 +72,9 @@ export function SearchBox({ lang, labels }: { lang: string; labels: { label: str
           setTyped(true);
           setValue(event.target.value);
           setOpen(true);
+          // Too short for any suggestion: those of the words before are over,
+          // and never stand under the next ones until theirs arrive (D-128).
+          if (event.target.value.trim().length < 2) setItems([]);
         }}
         onFocus={() => {
           setTyping(true);

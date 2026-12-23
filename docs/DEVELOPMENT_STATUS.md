@@ -86,7 +86,9 @@ PROVISIONAL values, P-128-1 to P-128-3. No existing test was changed. Details:
 | 6. "Categories" stays on one line, also on a small phone with wide letters | The columns of the bar share the room by what their words need | `small-repairs`, step 1 |
 | 7. The worker's health check is light and still finds a stuck worker | It needs nothing but Python itself: 0.02 seconds of a processor in place of 1.3 to 2.5 | `test_the_check_loads_nothing_of_the_application`, `test_a_worker_that_is_stuck_in_a_pass_is_still_found` |
 
-**Found and left alone:** nothing new.
+**Found on the way and repaired:** the search box showed the suggestions for the
+words before under the next ones until theirs arrived. On a slow day that also
+stopped the older journey "Browsing" on GitHub (D-128, section 8).
 
 **Needs the founder:** the three PROVISIONAL values of D-128 before going live.
 Correcting an address appears once the server sends email (the four settings of

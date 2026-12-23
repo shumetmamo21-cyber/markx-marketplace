@@ -11370,7 +11370,18 @@ after 0.02 to 0.10. (How fast the live server's processor is: UNKNOWN.) A
 worker whose pass does not end is found as before, five minutes after its last
 one; and also when the server's clock was set back, which hid it before.
 
-### 8. PROVISIONAL values, three (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+### 8. Found on the way: suggestions for other words
+
+On this change's first run on GitHub the older journey "Browsing" stopped:
+"suggestions were asked for "" instead of "te"". It types "tecno spark" into the
+search box, then "t", then "te". The box kept the last suggestions it had, and
+showed them at once under the next words, until theirs came: on a slow day those
+for "tecno spark" had arrived in between. People saw the same for a moment. Made
+on purpose it happened 10 of 10 times. **With fewer than two letters in the box
+the suggestions of the words before are over now** (20 of 20 times right). The
+older check was not touched; the new journey has a step for it.
+
+### 9. PROVISIONAL values, three (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
 
 | Id | Value | Why |
 | --- | --- | --- |
@@ -11378,7 +11389,7 @@ one; and also when the server's clock was set back, which hid it before.
 | P-128-2 | A corrected address nobody confirms is taken off the account again after 7 days | It may be a mistake, or somebody else's |
 | P-128-3 | For 30 minutes a guest's own tab gets the link to the order again, with a button that takes it away | Long enough for a page that is loaded again, or a phone that threw it away meanwhile; short, for a phone others use too |
 
-### 9. Page weight
+### 10. Page weight
 
 Checkout as a guest in Amharic had the least left (D-124). First something was
 taken away: both checkouts carried every word MarkX has about digital items, for
@@ -11386,7 +11397,7 @@ shops and for downloads, and now get the four or five they show (2 KB less).
 With the guest's link on it the page weighs 207.3 KB, 0.8 less than before; its
 scripts 168.7 of 170, 0.6 more. No other page comes nearer to its limit.
 
-### 10. New tests
+### 11. New tests
 
 Each fails on the code before D-128 (tried on it), and passes on the new. The
 API's were repeated 1,100 times side by side: one of them failed at first when a
@@ -11415,15 +11426,18 @@ second turned while it ran, and does not now.
 - `apps/web`: `send-once.test.ts`, `guest-order.test.ts`,
   `small-repairs.test.ts` (16 tests; 738 in all, 722 before). Twenty mistakes
   were made on purpose in a scratch copy, one at a time: each is noticed.
-- The journey `e2e/small-repairs.mjs`: repairs 2 to 6 in a real browser on phones
-  of 320 and 360 pixels, with answers that are really lost on the way; each of
-  its five steps fails on the code before. And `e2e/correct-email.mjs`: repair 1
+- The journey `e2e/small-repairs.mjs`: repairs 2 to 6 and section 8 in a real
+  browser on phones of 320 and 360 pixels, with answers that are really lost on
+  the way; each of its six steps fails on the code before. And `e2e/correct-email.mjs`: repair 1
   with a mail server the journey plays itself (`e2e/mail.mjs`). Both are steps
   of their own on GitHub.
 
-### 11. What remains
+### 12. What remains
 
 - **An address is not corrected while email is off** (section 1).
+- The older journey "Browsing" can still stop by bad luck where it begins to
+  listen for suggestions: the pause before the ones for "tecno spark" may end in
+  that very moment. It was not seen. Its check was not changed here.
 - A guest who puts something new in the cart sees the new checkout, not the last
   order; its link is then only where they saved it.
 - What is typed again by hand after the page was loaded again has a new key: a
@@ -11440,7 +11454,7 @@ second turned while it ran, and does not now.
 `migrations/versions/20261223_1100_a_corrected_address_and_things_that_arrive_once.py`;
 `apps/web/src/components/EmailSettings.tsx`, `ProblemMessageForm.tsx`,
 `PhotoUpload.tsx`, `ProductForm.tsx`, `GuestCheckout.tsx`,
-`seller/SellerForms.tsx`, `lib/send-once.ts`, `lib/guest-order.ts`,
+`seller/SellerForms.tsx`, `SearchBox.tsx`, `lib/send-once.ts`, `lib/guest-order.ts`,
 `app/globals.css` (`.bottom-bar`); `apps/web/e2e/small-repairs.mjs`,
 `correct-email.mjs`, `mail.mjs`; pictures:
 `docs/design/screenshots/repairs.md`.

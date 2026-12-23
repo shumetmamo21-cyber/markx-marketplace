@@ -25,6 +25,8 @@
 //    decision; so is the buyer's.
 // 5. A shop suggests a product; the answer is lost, and it is sent again:
 //    MarkX has it once.
+// 6. Found on the way: what the search box suggested for other words is gone
+//    as soon as they are, and not only when the next suggestions arrive.
 //
 // It leaves one decided problem, two guest orders (cancelled again), one
 // application and one suggested product in the demo data.
@@ -351,6 +353,26 @@ try {
   const suggested = (await done(asStaff('GET', '/api/v1/admin/catalog/products?status=pending_review&limit=200'), 'what waits for MarkX')).filter((one) => JSON.stringify(one).includes(`Demo phone ${RUN}`));
   expect(suggested.length === 1, `the suggested product is there ${suggested.length} times`);
   console.log('5 a suggested product, sent again after a lost connection, waits for MarkX once');
+
+  // 6. Suggestions for other words.
+  const search = await (await browser.newContext(PHONE)).newPage();
+  watch(search, 'search');
+  await search.goto(`${BASE}/en`, { waitUntil: 'networkidle' });
+  const box = search.locator('header input[type=search]');
+  const suggestions = search.locator('#q-suggestions a');
+  await box.fill('tecno spark');
+  await suggestions.first().waitFor();
+  let answer;
+  const held = new Promise((go) => { answer = go; });
+  await search.route((url) => url.pathname.endsWith('/search/suggest') && url.searchParams.get('q') === 'te', async (route) => { await held; await route.continue(); });
+  const asked = search.waitForRequest((request) => new URL(request.url()).searchParams.get('q') === 'te');
+  await box.fill('t');
+  await box.fill('te');
+  await asked;
+  expect(await suggestions.count() === 0, 'suggestions for "tecno spark" stand under "te"');
+  answer();
+  await suggestions.first().waitFor();
+  console.log('6 what was suggested for other words is gone before the next suggestions arrive');
 
   nothingElseWentWrong([['shop', 409], ['buyer', 409], ...Array.from({ length: refusals }, () => ['staff', 401])]);
   console.log('the small repairs: all steps passed');
