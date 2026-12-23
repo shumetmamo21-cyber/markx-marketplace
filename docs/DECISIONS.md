@@ -12229,7 +12229,7 @@ watch warns when a request waits for more than 14 days.
 | `tests/api/test_reviews.py` | A buyer no longer reads why a review is held; the test now checks that they do not, and still that staff do |
 | `tests/db/test_protection.py` | The three new tables stand in its lists |
 | `tests/worker/test_worker.py` (2) | Their lists of all jobs have one more |
-| Journey `every-page-a11y` | Three pages more |
+| Journeys `every-page-a11y`, `admin-queues` | Three pages more; two places more in the staff's menu and one figure more on the dashboard |
 | `menu.test.ts`, `labels.test.ts`, `notifications.test.ts` | Two new places in the staff's menu, two reasons, eight messages. The message about an order that ran out of time also asks; it is still checked, word for word, that it blames nobody |
 
 ### 7. New tests
@@ -12264,6 +12264,10 @@ The check of the repairs found that the shop read "charged" before such an order
 charged, that a "no" said while a parcel was on its way answered for later too, and
 that a test of the worker's list of jobs did not know the new one. All three are
 repaired.
+
+**Found by the journeys on GitHub:** in Amharic the shop's page of an order was
+0.6 KB over the limit of 210 KB. It sent all of the seller centre's words to the
+browser; now it sends the thirty that its buttons need (`lib/order-words.ts`).
 
 ### 9. What remains
 

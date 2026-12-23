@@ -190,8 +190,9 @@ function expect(condition, message) {
   watch(staff, 'staff');
   await staffSignIn(staff, '0911000900', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1', SECRET, /\/en\/admin\/problems$/);
   const items = await menu(staff);
-  // D-119: "Account recovery" for the roles that handle cases.
-  expect(items.join('|') === 'Problems|Account recovery|Orders desk|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
+  // D-119: "Account recovery" for the roles that handle cases; D-134: requests
+  // about data, and orders that ended without a sale.
+  expect(items.join('|') === 'Problems|Account recovery|Requests about data|Orders desk|Orders without a sale|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
   console.log('1 super administrator: lands on problems; menu', items.length, 'queues; role in words');
   const asStaff = caller(staff);
@@ -326,12 +327,12 @@ function expect(condition, message) {
   await staff.getByRole('heading', { name: 'How the marketplace is doing' }).waitFor();
   const tiles = await staff.locator('main dl > div').count();
   const orders = await staff.locator('main dl > div', { hasText: /^Orders/ }).locator('dd').innerText();
-  expect(tiles === 13, `dashboard tiles: ${tiles}`);
+  expect(tiles === 14, `dashboard tiles: ${tiles}`);
   await staff.goto(`${BASE}/en/admin/ops`);
   await staff.getByRole('heading', { name: 'Scheduled jobs' }).waitFor();
   const jobs = await staff.locator('main section', { hasText: 'Scheduled jobs' }).locator('li').count();
   expect(jobs > 0, 'no scheduled job listed');
-  console.log('7 dashboard: 13 figures, orders in 30 days =', orders, '; operations: ', jobs, 'scheduled jobs listed');
+  console.log('7 dashboard: 14 figures, orders in 30 days =', orders, '; operations: ', jobs, 'scheduled jobs listed');
 
   // 8. Reviews: the order is delivered and received; the buyer's review has a
   // phone number in it, so the API holds it for staff, who publish it.
@@ -408,7 +409,7 @@ function expect(condition, message) {
   watch(helper, 'support');
   await staffSignIn(helper, newPhone, 'demo-only-support-password-1', newSecret, /\/en\/admin\/problems$/);
   const supportMenu = await menu(helper);
-  expect(supportMenu.join('|') === 'Problems|Account recovery|Orders desk|Dashboard|Reviews|Reports|Operations', `support menu: ${supportMenu}`);
+  expect(supportMenu.join('|') === 'Problems|Account recovery|Requests about data|Orders desk|Orders without a sale|Dashboard|Reviews|Reports|Operations', `support menu: ${supportMenu}`);
   const member = staff.locator('main li', { hasText: `Demo Support ${run}` });
   await staff.reload();
   await member.locator('select[name=role]').selectOption('finance');
@@ -419,7 +420,7 @@ function expect(condition, message) {
   await member.locator('input[name=reason]').fill('Left the support team.');
   await member.getByRole('button', { name: 'Switch off' }).click();
   await member.getByText('Switched off').waitFor();
-  console.log('11 somebody joined the staff by a link and was confirmed; the password and authenticator they chose signed them in (support menu: 6 screens);',
+  console.log('11 somebody joined the staff by a link and was confirmed; the password and authenticator they chose signed them in (support menu: 9 screens);',
     'a new role ended its session; switched off');
 
   // 12. Exports: a file for this month downloads; an impossible period is
