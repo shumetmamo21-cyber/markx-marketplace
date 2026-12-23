@@ -45,8 +45,16 @@ from markx.notifications.models import (
     SmsStatus,
 )
 from markx.offers.models import Inventory, InventoryReservation, ReservationStatus
-from markx.orders import stalled
-from markx.orders.models import Order, OrderItem, OrderStatusEvent, SellerOrder, SellerOrderStatus
+from markx.orders import paying, stalled
+from markx.orders.models import (
+    DigitalPayment,
+    Order,
+    OrderItem,
+    OrderStatusEvent,
+    PaymentClaim,
+    SellerOrder,
+    SellerOrderStatus,
+)
 from markx.payments.models import FeeCharge, LedgerEntry
 from markx.trust.models import (
     CaseStatus,
@@ -291,6 +299,57 @@ def paid_orders_waiting(db: Session, now: datetime) -> list[Finding]:
             ),
             "paid part(s) have waited a day after a failed handover; they cannot go back "
             "to the shop until staff settle the buyer's money",
+        ),
+    )
+    findings = []
+    for key, condition, words in rules:
+        count, codes = _codes(db, condition)
+        if count:
+            findings.append(
+                Finding(
+                    key=key,
+                    severity="warning",
+                    summary=f"{count} {words} ({', '.join(codes)}).",
+                    details={"count": count, "order_codes": codes},
+                )
+            )
+    return findings
+
+
+def digital_payments_waiting(db: Session, now: datetime) -> list[Finding]:
+    """Digital parts whose buyer says they have paid, still not released
+    (D-132). Such a part is never cancelled by itself, so staff hear of it:
+    when the buyer's report has waited longer than staff promise to answer,
+    and when nobody reported anything but the usual fulfilment days are over."""
+    decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
+    hold = timedelta(days=settings_store.get_int(db, "orders.fulfilment_hold_days"))
+    reported = paying.waiting_for_staff()
+    rules: Sequence[tuple[str, Any, str]] = (
+        (
+            "orders.digital_problem_overdue",
+            and_(
+                reported,
+                SellerOrder.id.in_(
+                    select(DigitalPayment.seller_order_id).where(
+                        DigitalPayment.problem_reported_at < now - decide
+                    )
+                ),
+            ),
+            "digital part(s) whose buyer paid and asked for help are past the time staff "
+            "promised to look: settle them with the shop",
+        ),
+        (
+            "orders.digital_paid_waiting",
+            and_(
+                SellerOrder.status == SellerOrderStatus.CONFIRMED,
+                SellerOrder.paid_at.is_(None),
+                ~reported,
+                SellerOrder.id.in_(
+                    select(PaymentClaim.seller_order_id).where(PaymentClaim.claimed_at < now - hold)
+                ),
+            ),
+            "digital part(s) whose buyer said they paid have waited past the fulfilment days, "
+            "neither released nor cancelled: ask the shop",
         ),
     )
     findings = []
@@ -1135,6 +1194,7 @@ WATCH: tuple[Check, ...] = (
     stuck_orders,
     paid_orders_waiting,
     stalled_deliveries,
+    digital_payments_waiting,
     overdue_problems,
     sms_budget,
     sms_failures,

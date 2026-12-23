@@ -2112,6 +2112,99 @@
         "title": "BuyerContactOut",
         "type": "object"
       },
+      "BuyerPaymentAccountIn": {
+        "additionalProperties": false,
+        "description": "Where the buyers of this shop's digital products pay it (D-132).",
+        "properties": {
+          "account_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_number": {
+            "maxLength": 40,
+            "minLength": 6,
+            "title": "Account Number",
+            "type": "string"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "kind": {
+            "enum": [
+              "telebirr",
+              "bank"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "account_name",
+          "account_number"
+        ],
+        "title": "BuyerPaymentAccountIn",
+        "type": "object"
+      },
+      "BuyerPaymentAccountOut": {
+        "additionalProperties": false,
+        "description": "In full, to the shop's owner only: buyers are shown it as it stands.",
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_number": {
+            "title": "Account Number",
+            "type": "string"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "telebirr",
+              "bank"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "bank_name",
+          "account_name",
+          "account_number",
+          "changed_at"
+        ],
+        "title": "BuyerPaymentAccountOut",
+        "type": "object"
+      },
       "BuyerSellerOrderOut": {
         "additionalProperties": false,
         "properties": {
@@ -2181,6 +2274,16 @@
           "delivery_method": {
             "title": "Delivery Method",
             "type": "string"
+          },
+          "digital_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigitalPaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "events": {
             "items": {
@@ -3631,6 +3734,120 @@
           "link"
         ],
         "title": "DigitalLinkIn",
+        "type": "object"
+      },
+      "DigitalPaymentOut": {
+        "additionalProperties": false,
+        "description": "How an accepted digital part is being paid (D-132).",
+        "properties": {
+          "can_answer": {
+            "title": "Can Answer",
+            "type": "boolean"
+          },
+          "can_claim": {
+            "title": "Can Claim",
+            "type": "boolean"
+          },
+          "can_end": {
+            "default": false,
+            "title": "Can End",
+            "type": "boolean"
+          },
+          "can_report_problem": {
+            "title": "Can Report Problem",
+            "type": "boolean"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentClaimOut"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "end_opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Opens At"
+          },
+          "hold_back": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shop_suspended",
+                  "changed_since"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Back"
+          },
+          "pay_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayToOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem_opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Opens At"
+          },
+          "problem_reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Reported At"
+          },
+          "problem_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Text"
+          }
+        },
+        "required": [
+          "pay_to",
+          "claims",
+          "can_claim",
+          "can_answer",
+          "can_report_problem",
+          "problem_opens_at",
+          "problem_reported_at",
+          "problem_text"
+        ],
+        "title": "DigitalPaymentOut",
         "type": "object"
       },
       "DispatchIn": {
@@ -6246,6 +6463,22 @@
         "title": "NamedStoreOut",
         "type": "object"
       },
+      "NotReceivedIn": {
+        "additionalProperties": false,
+        "description": "The shop answers one \"I have paid\": the one it has read (D-132).",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id"
+        ],
+        "title": "NotReceivedIn",
+        "type": "object"
+      },
       "NotificationOut": {
         "additionalProperties": false,
         "properties": {
@@ -7067,6 +7300,160 @@
           "credit_santim"
         ],
         "title": "OwedBillsOut",
+        "type": "object"
+      },
+      "PayToOut": {
+        "additionalProperties": false,
+        "description": "Where the buyer of a digital product pays the shop (D-132).",
+        "properties": {
+          "account_last4": {
+            "title": "Account Last4",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Number"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "kind": {
+            "enum": [
+              "telebirr",
+              "bank"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "bank_name",
+          "account_name",
+          "account_number",
+          "account_last4"
+        ],
+        "title": "PayToOut",
+        "type": "object"
+      },
+      "PaymentClaimIn": {
+        "additionalProperties": false,
+        "description": "\"I have paid\": how, and the payment's reference (D-132).",
+        "properties": {
+          "method": {
+            "enum": [
+              "telebirr",
+              "bank_transfer",
+              "ethqr"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "reference"
+        ],
+        "title": "PaymentClaimIn",
+        "type": "object"
+      },
+      "PaymentClaimOut": {
+        "additionalProperties": false,
+        "description": "The buyer said \"I have paid\" (D-132). Their word, never a record.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "const": "not_received",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "claimed_at": {
+            "format": "date-time",
+            "title": "Claimed At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "reference",
+          "claimed_at",
+          "answer",
+          "answered_at"
+        ],
+        "title": "PaymentClaimOut",
+        "type": "object"
+      },
+      "PaymentProblemIn": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "PaymentProblemIn",
         "type": "object"
       },
       "PaymentRecordIn": {
@@ -11216,6 +11603,16 @@
             "title": "Delivery Method",
             "type": "string"
           },
+          "digital_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigitalPaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimated_fee_santim": {
             "title": "Estimated Fee Santim",
             "type": "integer"
@@ -11437,6 +11834,11 @@
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "where_to_pay_missing": {
+            "default": false,
+            "title": "Where To Pay Missing",
+            "type": "boolean"
           }
         },
         "required": [
@@ -22684,6 +23086,156 @@
         ]
       }
     },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid": {
+      "post": {
+        "description": "\"I have paid\" for a digital product the shop has accepted (D-132), or\nits correction. The shop is told; nothing is released by it.",
+        "operationId": "say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say I Have Paid",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/payment-problem": {
+      "post": {
+        "description": "The buyer paid for a digital product and does not get it: MarkX staff\nare asked to look (D-132).",
+        "operationId": "report_a_payment_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__payment_problem_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentProblemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report A Payment Problem",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem": {
       "post": {
         "description": "\"Report a problem\" inside the problem window (C-16). The part then\nwaits for MarkX staff instead of completing by itself.",
@@ -24298,6 +24850,109 @@
         "summary": "My Bill",
         "tags": [
           "seller: bills"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/buyer-payment-account": {
+      "get": {
+        "description": "Where this shop's buyers pay for a digital product. The owner only.",
+        "operationId": "read_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BuyerPaymentAccountOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Buyer Payment Account Api V1 Seller  Seller Id  Buyer Payment Account Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Buyer Payment Account",
+        "tags": [
+          "seller"
+        ]
+      },
+      "put": {
+        "operationId": "change_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerPaymentAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerPaymentAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Buyer Payment Account",
+        "tags": [
+          "seller"
         ]
       }
     },
@@ -26930,6 +27585,71 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/end-unpaid": {
+      "post": {
+        "description": "The buyer said they had paid, the shop found nothing, and nothing came\nafter that for a week: the shop ends the order (D-132).",
+        "operationId": "end_unpaid_api_v1_seller__seller_id__orders__seller_order_id__end_unpaid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Unpaid",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo": {
       "get": {
         "description": "A five-minute link to the buyer's gate photo, for the roles that see\nbuyers' contacts, while this shop delivers the order to the door\n(`has_gate_photo` on the order says when). `gate_photo_not_available`\notherwise.",
@@ -27129,6 +27849,81 @@
           }
         },
         "summary": "Record Seller Order Payment",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment-not-received": {
+      "post": {
+        "description": "The shop's answer to \"I have paid\" when the money is not there (D-132).",
+        "operationId": "say_not_received_api_v1_seller__seller_id__orders__seller_order_id__payment_not_received_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotReceivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Not Received",
         "tags": [
           "seller: orders"
         ]

@@ -12,6 +12,7 @@ export function DigitalSteps({ t }: { t: Words }) {
     <Note tone="good" as="section" aria-label={t.howTitle} className="space-y-2 text-sm">
       <h3 className="font-bold">{t.howTitle}</h3>
       <ol className="list-decimal space-y-1 pl-5">
+        <li>{t.how0}</li>
         <li>{t.how1}</li>
         <li>{t.how2}</li>
         <li>{t.how3}</li>

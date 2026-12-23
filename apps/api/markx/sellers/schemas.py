@@ -129,6 +129,26 @@ class PayoutAccountOut(ApiModel):
     effective_from: datetime
 
 
+class BuyerPaymentAccountIn(ApiModel):
+    """Where the buyers of this shop's digital products pay it (D-132)."""
+
+    kind: Literal["telebirr", "bank"]
+    # Only for a bank account.
+    bank_name: ShortText | None = None
+    account_name: ShortText
+    account_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=40)]  # fmt: skip
+
+
+class BuyerPaymentAccountOut(ApiModel):
+    """In full, to the shop's owner only: buyers are shown it as it stands."""
+
+    kind: Literal["telebirr", "bank"]
+    bank_name: str | None
+    account_name: str
+    account_number: str
+    changed_at: datetime
+
+
 class StoreUpdateIn(ApiModel):
     name: ShortText | None = None
     slug: StoreSlug | None = None

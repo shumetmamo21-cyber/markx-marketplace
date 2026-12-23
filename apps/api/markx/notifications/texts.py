@@ -53,6 +53,21 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: the buyer cancelled order {code}.",
         "am": "MarkX፦ ገዢው ትዕዛዝ {code}ን ሰርዘዋል።",
     },
+    # A digital order's buyer pays the shop directly (D-132).
+    "order.digital_paid_for_seller": {
+        "en": "MarkX: the buyer of order {code} says they have paid. Look in your telebirr or "
+        "bank account first; then record the payment in your Seller centre, or answer that you "
+        "have not received it.",
+        "am": "MarkX፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ "
+        "በሻጭ ማዕከልዎ ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት ይመልሱ።",
+    },
+    "order.digital_problem_for_seller": {
+        "en": "MarkX: the buyer of order {code} says they have paid and asked MarkX for help. "
+        "MarkX staff see this order now. Please check your account and answer in your Seller "
+        "centre.",
+        "am": "MarkX፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለው የMarkXን እርዳታ ጠይቀዋል። የMarkX ሰራተኞች ይህን ትዕዛዝ አሁን "
+        "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።",
+    },
     "order.problem_reported_for_seller": {
         "en": "MarkX: the buyer reported a problem with order {code}. Please answer in your "
         "Seller centre.",
@@ -99,6 +114,16 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "the item is yours as soon as the shop records the payment.",
         "am": "MarkX፦ ሱቁ ትዕዛዝ {code}ን አረጋግጧል። በትዕዛዝ ገጽዎ እንደሚታየው ለሱቁ ይክፈሉ፤ "
         "ክፍያው እንደተመዘገበ ዕቃው ይሰጥዎታል።",
+    },
+    # The buyer said "I have paid" and the shop answered (D-132).
+    "order.digital_not_received": {
+        "en": "MarkX: the shop says it has not received your payment for order {code}. Open your "
+        "order page to check it.",
+        "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የትዕዛዝ ገጽዎን ይክፈቱ።",
+    },
+    "order.digital_ended_unpaid": {
+        "en": "MarkX: the shop ended order {code}, because it did not receive your payment.",
+        "am": "MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል።",
     },
     "order.digital_released": {
         "en": "MarkX: your digital item for order {code} is ready. Open your order page on "
@@ -286,6 +311,27 @@ ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
     },
 }
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
+TELEGRAM_TEXTS["order.digital_not_received"] = {
+    "en": "MarkX: the shop says it has not received your payment for order {code}. Open your order "
+    "page to check where you paid and the payment’s reference, to correct it, to cancel, or to "
+    "ask MarkX for help.",
+    "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን መለያ ቁጥር ለማረጋገጥ፣ "
+    "ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የMarkXን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።",
+}
+TELEGRAM_TEXTS["order.digital_ended_unpaid"] = {
+    "en": "MarkX: the shop ended order {code}, because it did not receive your payment. If you did "
+    "pay, contact MarkX support and have the payment’s reference at hand.",
+    "am": "MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የMarkX ድጋፍን ያግኙ።",
+}
+TELEGRAM_TEXTS["seller.payment_details_changed"] = {
+    "en": "MarkX: where the buyers of your digital products pay you was just written or changed. "
+    "If it was you, there is nothing to do. If not: correct it in your Seller centre under "
+    "“Where buyers pay you”, change your password, sign out on every device, and contact MarkX "
+    "support at once.",
+    "am": "MarkX፦ የዲጂታል ዕቃዎችዎ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ "
+    "አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
+    "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
+}
 
 # The placeholders a Telegram text may use, each with the one parameter it
 # is filled from (D-102). Besides the order code: the weekly message's week

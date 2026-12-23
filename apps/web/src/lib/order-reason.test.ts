@@ -10,7 +10,7 @@ describe("why an order ended", () => {
   it("is said in the page's language when MarkX noted it", () => {
     expect(reasonText(en, "no_answer_in_time")).toBe("The shop did not answer in time");
     expect(reasonText(am, "no_answer_in_time")).toBe("ሱቁ በጊዜው መልስ አልሰጠም");
-    for (const code of ["cancelled_by_buyer", "no_answer_in_time", "fulfilment_hold_expired", ...Object.keys(en.problemType), ...Object.keys(en.decision)]) {
+    for (const code of ["cancelled_by_buyer", "no_answer_in_time", "fulfilment_hold_expired", "payment_not_received", ...Object.keys(en.problemType), ...Object.keys(en.decision)]) {
       for (const words of [reasonText(en, code), reasonText(am, code)]) {
         expect(words, code).toBeTruthy();
         expect(words, code).not.toMatch(/_/);

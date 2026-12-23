@@ -22,6 +22,7 @@ import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
+import { BuyerSaidPaid } from "@/components/DigitalPayPart";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
@@ -159,7 +160,13 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         {/* A problem that waits for an answer comes before everything else. */}
         {answers ? problem : null}
 
-        {digital && order.status === "confirmed" && !order.paid_at ? <p className="font-semibold">{t.digital.sellerWaiting}</p> : null}
+        {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}
+        {order.where_to_pay_missing ? (
+          <Note tone="problem">
+            <p className="font-semibold">{t.digitalPay.missing}</p>
+            <PageLink href={`/${lang}/seller/${sellerId}/buyers-pay`} className={LINK}>{t.digitalPay.write}</PageLink>
+          </Note>
+        ) : null}
         {order.status === "placed" ? (
           <Note className="space-y-1">
             {/* What the buyer asks for decides whether the shop accepts; the items stand further down. */}
@@ -173,7 +180,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           </Note>
         ) : null}
         {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
-        <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital }} />
+        <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital, digitalPay: { sayNotReceived: t.digitalPay.sayNotReceived, sayNotReceivedLead: t.digitalPay.sayNotReceivedLead, endOrder: t.digitalPay.endOrder, endOrderLead: t.digitalPay.endOrderLead } }} />
         {/* The fee of this order stands above the button; what is the same for every order, below it. */}
         {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (
           <p className="px-4 text-sm text-slate">

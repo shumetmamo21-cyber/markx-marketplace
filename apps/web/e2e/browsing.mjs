@@ -452,15 +452,21 @@ try {
   await words.fill('tecno');
   await page.keyboard.press('Enter');
   await words.tap();
+  const askedFor = (request) => (request.url().includes('/search/suggest') ? new URL(request.url()).searchParams.get('q') : null);
+  // The pause before suggestions are asked for ends a quarter of a second after
+  // the last letter. Those for these words are waited for, so that they never
+  // come up while the journey listens for the next ones (D-132).
+  const forTheseWords = page.waitForRequest((request) => askedFor(request) === 'tecno spark', { timeout: 10_000 });
   await words.fill('tecno spark');
   arrives();
   await page.waitForURL(`${BASE}/en/search?q=tecno`);
   await main.getByRole('heading', { level: 1, name: /“tecno”/ }).waitFor();
   expect((await words.inputValue()) === 'tecno spark', `the page that arrived has put "${await words.inputValue()}" in the place of what was being typed`);
+  await forTheseWords;
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   // Products are suggested from two letters on.
   const suggested = [];
-  const listen = (request) => { if (request.url().includes('/search/suggest')) suggested.push(new URL(request.url()).searchParams.get('q')); };
+  const listen = (request) => { if (askedFor(request) !== null) suggested.push(askedFor(request)); };
   page.on('request', listen);
   await words.fill('t');
   await page.waitForTimeout(600);

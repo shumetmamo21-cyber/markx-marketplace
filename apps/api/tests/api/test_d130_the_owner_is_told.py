@@ -141,7 +141,11 @@ def test_telegram_says_what_happened_and_what_to_do_in_both_languages() -> None:
 
 
 def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
-    assert set(security.EMAILED) == set(FOUNDERS_LIST) - {"auth.new_sign_in"}
+    assert set(security.EMAILED) == (
+        set(FOUNDERS_LIST) - {"auth.new_sign_in"}
+        # Where a shop's buyers pay it, told to its owner alike (D-132).
+        | {"seller.payment_details_changed"}
+    )
     for template in security.EMAILED:
         for language in ("en", "am"):
             sent = email_texts.notice_email(

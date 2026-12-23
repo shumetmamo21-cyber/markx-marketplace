@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import { AddToCart } from "@/components/AddToCart";
 import { DigitalItem } from "@/components/DigitalItem";
+import { DigitalPayPart } from "@/components/DigitalPayPart";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -131,7 +132,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             orderId={order.id}
             done={fill(o.actionDone, { status: statusLabel(t, part.status, part.delivery_method) })}
             signIn={{ href: `/${lang}/sign-in?next=/${lang}/orders/${order.id}`, words: t.checkout.signIn, why: t.apiErrors.not_authenticated }}
-            cancel={{ ask: fill(t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
+            cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
             t={o}
             types={t.problemType}
@@ -141,10 +142,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           <>
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
             {stage === "pay_shop" ? (
-              <Note tone="good" strong className="space-y-2" data-digital-pay="">
-                <p className="font-bold">{t.digital.payTitle}</p>
-                <p>{fill(t.digital.payLead, { store: part.store_name, amount: formatPrice(part.total_santim, lang), method })}</p>
-              </Note>
+              // Where to pay, "I have paid", and what became of it (D-132).
+              <DigitalPayPart orderId={order.id} part={part} method={method} lang={lang} t={t} />
             ) : null}
             {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
             <OrderContact part={part} lang={lang} t={o} />

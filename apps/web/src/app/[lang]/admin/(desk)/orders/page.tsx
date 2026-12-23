@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
+import { StaffPaid } from "@/components/DigitalPayPart";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { serverApi } from "@/lib/api/server";
@@ -77,6 +78,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                   {part.problem.decision ? <p className="font-semibold">{part.problem.decision === "seller_refunded" ? a.decisionRefunded : a.decisionNoAction} · {part.problem.decision_reason}</p> : null}
                 </div>
               ) : null}
+              <StaffPaid part={part} lang={lang} t={t} />
               {part.status === "disputed" ? (
                 <div className="space-y-2 border-t border-line pt-3">
                   <h3 className="font-bold">{a.decideTitle}</h3>

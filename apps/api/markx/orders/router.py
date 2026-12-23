@@ -55,9 +55,12 @@ from markx.orders.schemas import (
     GuestOrderOut,
     GuestQuoteIn,
     HandoverIn,
+    NotReceivedIn,
     OpenProblemOut,
     OrderCountOut,
     OrderOut,
+    PaymentClaimIn,
+    PaymentProblemIn,
     PaymentRecordIn,
     ProblemIn,
     ProblemMessageIn,
@@ -441,6 +444,8 @@ def read_my_order(order_id: uuid.UUID, buyer: Buyer, db: Db, lang: LangQuery = "
 
 # PROVISIONAL P-115-4: download links one buyer may ask for, per hour.
 DOWNLOAD_LINKS_PER_HOUR = 60
+PAYMENT_CLAIMS_PER_HOUR = 10  # PROVISIONAL P-132-3
+PAYMENT_PROBLEMS_PER_DAY = 5  # PROVISIONAL P-132-3
 
 
 @router.post(
@@ -593,6 +598,50 @@ def add_to_my_problem(
         db, buyer.user, order_id, seller_order_id,
         body=body.body, idempotency_key=body.idempotency_key,
     )  # fmt: skip
+    return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
+
+
+@router.post(
+    "/me/orders/{order_id}/seller-orders/{seller_order_id}/paid",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def say_i_have_paid(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: PaymentClaimIn,
+    buyer: Buyer,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """ "I have paid" for a digital product the shop has accepted (D-132), or
+    its correction. The shop is told; nothing is released by it."""
+    ratelimit.hit(f"payment-claim:{buyer.user.id}", PAYMENT_CLAIMS_PER_HOUR, timedelta(hours=1))
+    service.buyer_says_paid(
+        db, buyer.user, order_id, seller_order_id, method=body.method, reference=body.reference
+    )
+    return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
+
+
+@router.post(
+    "/me/orders/{order_id}/seller-orders/{seller_order_id}/payment-problem",
+    response_model=OrderOut,
+    tags=["orders"],
+)
+def report_a_payment_problem(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    body: PaymentProblemIn,
+    buyer: Buyer,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """The buyer paid for a digital product and does not get it: MarkX staff
+    are asked to look (D-132)."""
+    ratelimit.hit(f"payment-problem:{buyer.user.id}", PAYMENT_PROBLEMS_PER_DAY, timedelta(days=1))
+    service.report_unreleased(
+        db, buyer.user, order_id, seller_order_id, description=body.description
+    )
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
 
@@ -826,6 +875,33 @@ def record_seller_order_payment(
         db, context.seller, context.member, context.principal.actor(request), seller_order_id,
         method=body.method, digital_keys=body.digital_keys,
     )  # fmt: skip
+    return _seller_order_out(db, context, seller_order_id, lang)
+
+
+@seller_router.post("/orders/{seller_order_id}/payment-not-received", response_model=SellerOrderOut)
+def say_not_received(
+    seller_order_id: uuid.UUID,
+    body: NotReceivedIn,
+    context: OrderHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerOrderOut:
+    """The shop's answer to "I have paid" when the money is not there (D-132)."""
+    service.seller_says_not_received(
+        db, context.seller, context.member, context.principal.actor(request), seller_order_id,
+        claim_id=body.claim_id,
+    )  # fmt: skip
+    return _seller_order_out(db, context, seller_order_id, lang)
+
+
+@seller_router.post("/orders/{seller_order_id}/end-unpaid", response_model=SellerOrderOut)
+def end_unpaid(
+    seller_order_id: uuid.UUID, context: OrderHandler, db: Db, lang: LangQuery = "am"
+) -> SellerOrderOut:
+    """The buyer said they had paid, the shop found nothing, and nothing came
+    after that for a week: the shop ends the order (D-132)."""
+    service.seller_ends_unpaid(db, context.seller, context.member, seller_order_id)
     return _seller_order_out(db, context, seller_order_id, lang)
 
 

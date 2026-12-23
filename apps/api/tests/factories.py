@@ -503,6 +503,24 @@ def make_seller(
     return client, seller_id
 
 
+def say_where_buyers_pay(
+    owner: ApiClient, seller_id: str, number: str = "0911000999", **overrides: Any
+) -> dict[str, Any]:
+    """The shop's owner writes where the buyers of its digital products pay
+    (D-132); without it no digital order can be accepted."""
+    response = owner.put(
+        f"/seller/{seller_id}/buyer-payment-account",
+        json={
+            "kind": "telebirr",
+            "account_name": "Abebe Electronics",
+            "account_number": number,
+            **overrides,
+        },
+    )
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
 # -- offers --------------------------------------------------------------------
 
 

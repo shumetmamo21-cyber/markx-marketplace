@@ -39,12 +39,14 @@ from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.performance import service as performance
-from markx.sellers import history, selectors, service
+from markx.sellers import buyer_payments, history, selectors, service
 from markx.sellers.logos import logo_file
-from markx.sellers.models import DocumentType, Seller, Store
+from markx.sellers.models import BuyerPaymentAccount, DocumentType, Seller, Store
 from markx.sellers.schemas import (
     ApplicationIn,
     ApproveIn,
+    BuyerPaymentAccountIn,
+    BuyerPaymentAccountOut,
     DocumentLinkOut,
     DocumentOut,
     DocumentReviewIn,
@@ -278,6 +280,37 @@ def set_payout_account(
         account_number=body.account_number,
     )  # fmt: skip
     return PayoutAccountOut.model_validate(account)
+
+
+# -- where the buyers of digital products pay (D-132) ----------------------------
+
+
+def _buyer_payment_out(account: BuyerPaymentAccount | None) -> BuyerPaymentAccountOut | None:
+    if account is None:
+        return None
+    return BuyerPaymentAccountOut(
+        kind=account.kind, bank_name=account.bank_name, account_name=account.account_name,
+        account_number=buyer_payments.number_of(account), changed_at=account.created_at,
+    )  # fmt: skip
+
+
+@router.get("/{seller_id}/buyer-payment-account", response_model=BuyerPaymentAccountOut | None)
+def read_buyer_payment_account(context: PayoutOwner, db: Db) -> BuyerPaymentAccountOut | None:
+    """Where this shop's buyers pay for a digital product. The owner only."""
+    return _buyer_payment_out(buyer_payments.current(db, context.seller))
+
+
+@router.put("/{seller_id}/buyer-payment-account", response_model=BuyerPaymentAccountOut)
+def change_buyer_payment_account(
+    body: BuyerPaymentAccountIn, context: PayoutOwner, request: Request, db: Db
+) -> BuyerPaymentAccountOut | None:
+    ratelimit.hit(f"seller-buyer-payment:{context.seller.id}", 10, timedelta(hours=1))
+    account = buyer_payments.change(
+        db, context.principal.actor(request), context.seller, context.principal.user,
+        kind=body.kind, bank_name=body.bank_name, account_name=body.account_name,
+        account_number=body.account_number,
+    )  # fmt: skip
+    return _buyer_payment_out(account)
 
 
 # -- store -----------------------------------------------------------------------

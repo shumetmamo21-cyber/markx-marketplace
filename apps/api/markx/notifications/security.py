@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -44,6 +45,8 @@ EMAIL_ADDED = "auth.email_added"
 EMAIL_CORRECTED = "auth.email_corrected"
 PASSWORD_CHANGED = "auth.password_changed"  # noqa: S105 (a template's name)
 RECOVERY_CODE_ISSUED = "auth.recovery_code_issued"
+# Where a shop's buyers pay it (D-132): told to the shop's owner like these.
+PAYMENT_DETAILS_CHANGED = "seller.payment_details_changed"
 
 # What also goes by email, and what it counts as.
 EMAILED: dict[str, EmailPurpose] = {
@@ -52,14 +55,15 @@ EMAILED: dict[str, EmailPurpose] = {
     EMAIL_CORRECTED: EmailPurpose.NOTICE,
     PASSWORD_CHANGED: EmailPurpose.NOTICE,
     RECOVERY_CODE_ISSUED: EmailPurpose.WARNING,
+    PAYMENT_DETAILS_CHANGED: EmailPurpose.NOTICE,
 }
 # How long the worker keeps trying: a late notice still helps.
 GIVE_UP = timedelta(hours=24)
 
 
-def tell(db: Session, user: User, template: str) -> None:
+def tell(db: Session, user: User, template: str, params: dict[str, Any] | None = None) -> None:
     """Tell the account's owner, in MarkX, in Telegram and by email."""
-    notifications.notify(db, user.id, template)
+    notifications.notify(db, user.id, template, params)
     if template in EMAILED and get_config().email_on:
         _leave(db, user.id, template, datetime.now(UTC))
 

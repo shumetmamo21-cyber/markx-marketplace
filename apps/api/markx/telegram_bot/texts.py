@@ -180,6 +180,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Your store must be approved and active to do this.",
         "am": "ይህን ለማድረግ ሱቅዎ የጸደቀና ንቁ መሆን አለበት።",
     },
+    "err_where_to_pay_missing": {
+        "en": "Order {code} is for a digital product. The shop’s owner must first write where "
+        "buyers pay: MarkX, Seller centre, “Where buyers pay you”.",
+        "am": "ትዕዛዝ {code} የዲጂታል ዕቃ ነው። የሱቁ ባለቤት መጀመሪያ ገዢዎች የት እንደሚከፍሉ መጻፍ አለባቸው፦ MarkX፣ "
+        "የሻጭ ማዕከል፣ «ገዢዎች የሚከፍሉዎት ቦታ»።",
+    },
     "err_order_not_awaiting_response": {
         "en": "Order {code} is no longer waiting for your answer.",
         "am": "ትዕዛዝ {code} ከእንግዲህ መልስዎን አይጠብቅም።",

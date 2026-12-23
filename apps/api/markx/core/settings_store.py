@@ -171,6 +171,16 @@ _SPECS: tuple[SettingSpec, ...] = (
         720,
     ),
     SettingSpec(
+        "orders.digital_silence_hours",
+        24,
+        "int",
+        "PROVISIONAL (P-132-2): hours after the buyer of a digital product first said “I have "
+        "paid” during which the shop may answer. After them, or at once when the shop says it "
+        "received nothing, the buyer can ask MarkX for help (D-132).",
+        1,
+        336,
+    ),
+    SettingSpec(
         "orders.max_open_direct_orders",
         3,
         "int",
