@@ -775,9 +775,10 @@ and the API allows five codes per phone per clock hour and one a minute
 (D-089); a refused code (`rate_limited`) means waiting for the next hour,
 and `otp_resend_too_soon` a minute. Before replaying several journeys in a
 row, set `auth.otp_per_phone_per_hour` to 30, `auth.otp_per_ip_per_hour` to
-200 and `auth.otp_resend_cooldown_seconds` to 0, as the journeys workflow
+200, `auth.otp_resend_cooldown_seconds` to 0 and
+`guest_checkout.max_open_orders_per_ip` to 10, as the journeys workflow
 does (the commands are in `.github/workflows/journeys.yml`, step "Room for
-every journey's sign-ins"). `node e2e/sign-in-cooldown.mjs` needs the
+every journey's sign-ins and guests"). `node e2e/sign-in-cooldown.mjs` needs the
 cooldown above 0 again. Give a folder as the last
 argument to keep screenshots (`seller-dashboard.mjs` also keeps one of every
 page when a step fails).
