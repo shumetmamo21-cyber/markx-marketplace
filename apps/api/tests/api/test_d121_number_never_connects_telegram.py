@@ -149,10 +149,26 @@ def _added_by_number(
 
 
 def _to_the_question(browser: ApiClient, telegram_id: int, phone: str = PHONE) -> dict[str, Any]:
-    """Continue with Telegram up to the moment Telegram confirmed the number.
-    Returns the bot's answer to the shared number."""
+    """Continue with Telegram until Telegram confirmed the number and the code
+    the bot then shows is typed on the page (D-130). Returns the bot's answer
+    to the shared number, without the code."""
     tg.open_link(tg.start(browser), telegram_id)
-    return tg.share_phone(telegram_id, phone)
+    answer = tg.share_phone(telegram_id, phone)
+    _nobody_is_signed_in(browser)
+    assert tg.type_code(browser, answer).status_code == 200
+    return {**answer, "text": tg.words_of(answer)}
+
+
+def _connect_on_the_account_page(client: ApiClient, telegram_id: int) -> Any:
+    """ "Connect Telegram": the link, and the code the bot shows, typed on the
+    account page (D-093, D-130)."""
+    link = client.post("/me/telegram/link")
+    assert link.status_code == 201, link.text
+    answer = tg.open_link(link.json()["link"].rsplit("start=", 1)[1], telegram_id)
+    if not tg.CODE.match(answer["text"]):
+        return None  # refused when it was opened
+    assert client.get("/me/telegram").json()["state"] == "waiting_for_code"
+    return client.post("/me/telegram/code", json={"code": tg.code_of(answer)}).json()["state"]
 
 
 def _nobody_is_signed_in(browser: ApiClient) -> None:
@@ -313,7 +329,8 @@ def test_with_the_question_switched_off_the_number_is_refused_at_once(db: DbSess
     people = _users(db)
     browser = ApiClient(ip="192.0.2.55")
     answer = _to_the_question(browser, STRANGER_TG)
-    assert answer["text"] == telegram_sign_in.REPLIES["refused"]
+    # The bot does not say so; the page does, once the code is typed there.
+    assert answer["text"] == telegram_sign_in.REPLIES["code"]
     state = tg.check(browser).json()
     assert (state["state"], state["reason"], state["me"]) == (
         "refused",
@@ -388,11 +405,7 @@ def test_after_a_staff_recovery_code_the_number_alone_still_connects_nothing(
     # The owner, signed in, connects their own Telegram account on the
     # account page (D-093), which the seven days no longer hold back.
     assert owner.get("/me").json()["telegram_connect_blocked_until"] is None
-    link = owner.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    assert tg.open_link(link.json()["link"].rsplit("start=", 1)[1], SARA_TG)["text"].startswith(
-        "✅"
-    )
+    assert _connect_on_the_account_page(owner, SARA_TG) == "connected"
     account = _user(db, phone=E164)
     assert account is not None
     assert (account.telegram_id, account.bound_telegram_id) == (SARA_TG, SARA_TG)
@@ -500,10 +513,7 @@ def test_signing_in_first_and_connecting_on_the_account_page_still_works(db: DbS
     person = ApiClient(ip="203.0.113.71")
     signed_in = person.post("/auth/email/sign-in", json={"email": EMAIL, "password": PASSWORD})
     assert signed_in.status_code == 200, signed_in.text
-    link = person.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    token = link.json()["link"].rsplit("start=", 1)[1]
-    assert tg.open_link(token, SARA_TG)["text"].startswith("✅")
+    assert _connect_on_the_account_page(person, SARA_TG) == "connected"
     assert person.get("/me/telegram").json()["state"] == "connected"
     account = _user(db, phone=E164)
     assert account is not None
@@ -513,7 +523,7 @@ def test_signing_in_first_and_connecting_on_the_account_page_still_works(db: DbS
     again = tg.sign_in(ApiClient(ip="192.0.2.63"), SARA_TG, PHONE)
     assert again["me"]["id"] == account_id
     stranger = ApiClient(ip="192.0.2.64")
-    assert _to_the_question(stranger, STRANGER_TG)["text"] == telegram_sign_in.REPLIES["refused"]
+    assert _to_the_question(stranger, STRANGER_TG)["text"] == telegram_sign_in.REPLIES["code"]
     assert tg.check(stranger).json()["reason"] == "phone_on_other_telegram"
 
 
@@ -1089,9 +1099,7 @@ def test_the_bot_warns_that_an_invitation_opens_a_second_account(db: DbSession) 
     payload = _member_invitation(owner, seller_id, member["id"])
     assert _accept(payload, SARA_TG)["text"] == _replies()["accepted"]
     assert member["user_id"] != first_account
-    link = person.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    tg.open_link(link.json()["link"].rsplit("start=", 1)[1], SARA_TG)
+    assert _connect_on_the_account_page(person, SARA_TG) != "connected"
     assert person.get("/me/telegram").json()["state"] != "connected"
     own = _user(db, email=EMAIL)
     assert own is not None
@@ -1296,7 +1304,8 @@ def test_an_invitation_and_a_sign_in_do_not_get_in_each_others_way(db: DbSession
     browser = ApiClient(ip="192.0.2.95")
     tg.open_link(tg.start(browser), SARA_TG)
     # The sign-in was opened last: the number goes to it, and it asks first.
-    assert tg.share_phone(SARA_TG, PHONE)["text"] == telegram_sign_in.REPLIES["choose"]
+    shared = tg.share_phone(SARA_TG, PHONE)
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["choose"]
     account = _user(db, phone=E164)
     assert account is not None
     assert account.bound_telegram_id is None
@@ -1325,7 +1334,8 @@ def test_the_telegram_account_that_opened_a_link_may_open_it_again(db: DbSession
     # question takes the place of the button.
     browser = ApiClient(ip="192.0.2.97")
     tg.open_link(tg.start(browser), SARA_TG)
-    assert tg.share_phone(SARA_TG, PHONE)["text"] == telegram_sign_in.REPLIES["choose"]
+    shared = tg.share_phone(SARA_TG, PHONE)
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["choose"]
     # The link opened again: the button is back, and the number is for it.
     assert tg.open_link(payload, SARA_TG)["text"] == _replies()["share_phone"]
     assert tg.share_phone(SARA_TG, PHONE)["text"] == _replies()["accepted"]

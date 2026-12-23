@@ -373,6 +373,8 @@ class TelegramLinkFailure(StrEnum):
     # Recovered with a staff code (D-119, P-119-20) or a link by email (D-122,
     # P-122-9) a few days ago.
     RECENTLY_RECOVERED = "recently_recovered"
+    # The code the bot showed was typed wrongly too often (F-25, D-130).
+    WRONG_CODES = "wrong_codes"
 
 
 class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
@@ -382,6 +384,11 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
     in the link the person opens. It belongs to the account and the sign-in
     session that asked for it, lives `telegram_link_ttl_minutes`, and is
     used at most once. At most one link per account is pending.
+
+    Opening it in Telegram connects nothing (F-25, D-130): it says which
+    Telegram account opened it, and the bot shows that account a code. The
+    link stays `pending` until the code is typed on the account page, in the
+    session that asked. The Telegram account is kept only until then.
     """
 
     __tablename__ = "telegram_link_tokens"
@@ -390,9 +397,14 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint(
             "failure_reason is null or failure_reason in "
             "('telegram_in_use', 'already_connected', 'account_inactive', 'session_ended', "
-            "'recently_recovered')",
+            "'recently_recovered', 'wrong_codes')",
             name="failure_reason_allowed",
         ),
+        CheckConstraint(
+            "telegram_id is null or (status = 'pending' and opened_at is not null)",
+            name="telegram_account_only_while_it_waits",
+        ),
+        CheckConstraint("code_attempts between 0 and 5", name="code_attempts_range"),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
         CheckConstraint(
             "(status = 'pending') = (finished_at is null)", name="finished_unless_pending"
@@ -421,6 +433,11 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
+    # D-130: the Telegram account that opened the link, and when, while its
+    # code is waited for; and how often a wrong code was typed.
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
 class TelegramUpdate(Base):
@@ -439,6 +456,10 @@ class TelegramUpdate(Base):
 class TelegramSignInStatus(StrEnum):
     PENDING = "pending"  # the link was made; not opened in Telegram yet
     OPENED = "opened"  # opened by one Telegram account; waiting for its phone number
+    # Telegram confirmed the number, and the bot showed a code: nothing is
+    # looked up, made or connected before it is typed in the browser that
+    # began (F-25, D-130).
+    CODE_SHOWN = "code_shown"
     # Telegram confirmed the number, and no MarkX account has this Telegram
     # account (the number may be on one that never had a Telegram account:
     # F-36, D-121): the person chooses between a new account and signing in
@@ -478,6 +499,16 @@ class TelegramSignInFailure(StrEnum):
     # it either. The account's owner signs in with its email address and
     # password and connects Telegram there, or uses their invitation link.
     PHONE_ON_OTHER_ACCOUNT = "phone_on_other_account"
+    # The code the bot showed was typed wrongly too often (F-25, D-130).
+    WRONG_CODES = "wrong_codes"
+
+
+class TelegramSignInChoice(StrEnum):
+    """What the person pressed in the bot before the code was typed on the
+    page (F-35, D-120; D-130). It does nothing until then."""
+
+    CREATE = "create"
+    EMAIL = "email"
 
 
 class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
@@ -487,9 +518,11 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     private secret in a cookie only it holds. Opening the link in Telegram
     sends the bot `/start si-<token>` from the person's Telegram account; the
     bot then asks them to share their phone number with Telegram's own
-    button, and Telegram states the number. Only the browser holding the
-    secret can then collect the session, once. Only keyed hashes of the
-    token and the secret are stored.
+    button, and Telegram states the number. The bot then shows a code of six
+    digits; only the browser holding the secret can use it, and only then is
+    an account chosen, made or connected and the session collected, once
+    (F-25, D-130). Only keyed hashes of the token and the secret are stored,
+    and the code not at all.
     """
 
     __tablename__ = "telegram_sign_ins"
@@ -506,7 +539,7 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
         CheckConstraint("octet_length(browser_hash) = 32", name="browser_hash_length"),
         CheckConstraint(
-            "status not in ('opened', 'choosing', 'confirmed', 'consumed') "
+            "status not in ('opened', 'code_shown', 'choosing', 'confirmed', 'consumed') "
             "or telegram_id is not null",
             name="opened_by_a_telegram_account",
         ),
@@ -515,12 +548,23 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
             name="account_once_confirmed",
         ),
         CheckConstraint(
-            "(finished_at is null) = (status in ('pending', 'opened', 'choosing', 'confirmed'))",
+            "(finished_at is null) = "
+            "(status in ('pending', 'opened', 'code_shown', 'choosing', 'confirmed'))",
             name="finished_once_settled",
         ),
-        # The number Telegram confirmed is kept only while the person
-        # chooses (F-35, D-120), and only in MarkX's format.
-        CheckConstraint("(phone is not null) = (status = 'choosing')", name="phone_while_choosing"),
+        # The number Telegram confirmed is kept only while the code is waited
+        # for (D-130) and while the person chooses (F-35, D-120), and only in
+        # MarkX's format.
+        CheckConstraint(
+            "(phone is not null) = (status in ('code_shown', 'choosing'))",
+            name="phone_while_choosing",
+        ),
+        CheckConstraint("code_attempts between 0 and 5", name="code_attempts_range"),
+        CheckConstraint(
+            "code_typed_at is null or status not in ('pending', 'opened', 'code_shown')",
+            name="no_code_typed_before_it_is_shown",
+        ),
+        CheckConstraint("choice is null or choice in ('create', 'email')", name="choice_allowed"),
         CheckConstraint(f"phone is null or phone ~ '{PHONE_PATTERN}'", name="phone_format"),
         CheckConstraint(
             "(status = 'refused') = (failure_reason is not null)", name="refusal_has_a_reason"
@@ -543,9 +587,14 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
     ip: Mapped[str | None] = mapped_column(INET)
-    # Only while `choosing` (F-35, D-120): the number Telegram confirmed,
-    # for the account the person may choose to make.
+    # Only while `code_shown` or `choosing` (D-120, D-130): the number Telegram
+    # confirmed, for the account it leads to or the person may choose to make.
     phone: Mapped[str | None] = mapped_column(Text)
+    # D-130: how often a wrong code was typed, and when the right one was.
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    code_typed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the person pressed in the bot before that (`TelegramSignInChoice`).
+    choice: Mapped[str | None] = mapped_column(Text)
 
 
 class AccountInvitationKind(StrEnum):

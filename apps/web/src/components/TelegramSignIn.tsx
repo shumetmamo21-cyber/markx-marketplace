@@ -11,12 +11,15 @@ import { safeTelegramSignInLink, signInStep, type TelegramSignInState } from "@/
 
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
+import { TelegramCode } from "./TelegramCode";
 
 // Signing in with Telegram (D-101, decision SI-1). One button opens the
 // Telegram app on the phone; the person presses Start and shares their
-// number with Telegram's own button; this page notices by itself and
-// signs in. Nothing is typed, and nothing about Telegram is believed from
-// this page: the API hears it from Telegram. The browser's private half of
+// number with Telegram's own button; the bot shows them a code, and this
+// page asks for it by itself (F-25, D-130). Only the right code, typed here,
+// signs anybody in: a link passed on to somebody else is of no use. Nothing
+// about Telegram is believed from this page: the API hears it from Telegram.
+// The browser's private half of
 // the sign-in is an HttpOnly cookie the page cannot read, so a reloaded tab
 // (a low-memory phone often reloads it on the way back from Telegram)
 // carries on where it was.
@@ -26,7 +29,7 @@ import { ProblemNotice } from "./Resilience";
 // email and connect Telegram" (the bot asks the same with two buttons), and
 // the API makes or connects the account only once they choose.
 
-type T = Pick<Messages, "auth" | "apiErrors">;
+type T = Pick<Messages, "auth" | "apiErrors" | "telegramCode">;
 
 const POLL_MS = 2_500;
 const primary = "inline-flex min-h-12 w-full items-center justify-center rounded-card bg-highland px-5 py-1.5 text-lg font-bold text-white disabled:opacity-60";
@@ -45,8 +48,11 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
   const [checkFailed, setCheckFailed] = useState(false);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const done = useRef(false);
+  // An answer that was asked for before the code was sent says nothing new.
+  const turn = useRef(0);
   const step = signInStep(state);
-  const [choice, setChoice] = useState<"ask" | "email">("ask");
+  const box = useRef<HTMLElement>(null);
+  const [choice, setChoice] = useState<"ask" | "email" | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [notConnected, setNotConnected] = useState<string | null>(null);
 
@@ -57,14 +63,25 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     router.refresh();
   }, [lang, next, router]);
 
+  const show = useCallback(
+    (next: TelegramSignInState) => {
+      setState(next);
+      // Chosen in the bot before the code was typed here (D-130).
+      if (next.state === "choosing" && next.choice === "email") setChoice((now) => now ?? "email");
+      if (next.state === "signed_in") finish();
+    },
+    [finish],
+  );
+
   const check = useCallback(async () => {
     if (done.current) return;
+    const asked = turn.current;
     const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/check", {});
+    if (done.current || asked !== turn.current) return;
     if (error || !data) return setCheckFailed(true);
     setCheckFailed(false);
-    setState(data);
-    if (data.state === "signed_in") finish();
-  }, [finish]);
+    show(data);
+  }, [show]);
 
   // A sign-in this browser had already started (a reloaded tab) carries on.
   useEffect(() => {
@@ -96,8 +113,27 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     setStarting(false);
     if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     setLink(safeTelegramSignInLink(data.link));
-    setChoice("ask");
+    setChoice(null);
     setState({ state: "waiting", expires_at: data.expires_at });
+  }
+
+  // F-25 (D-130): the code from the bot. Null: it could not be asked.
+  async function enterCode(code: string): Promise<boolean | null> {
+    setChoosing(true);
+    setProblem(null);
+    turn.current += 1;
+    const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/code", { body: { code } });
+    turn.current += 1;
+    setChoosing(false);
+    if (error || !data) {
+      setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+      return null;
+    }
+    show(data);
+    // The field is gone: someone who goes by keyboard or by ear is put on
+    // what stands in its place.
+    if (data.state !== "waiting_for_code") requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("[data-next]")?.focus());
+    return !data.wrong_code;
   }
 
   // F-35: "Create a new account".
@@ -107,8 +143,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/create", {});
     setChoosing(false);
     if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-    setState(data);
-    if (data.state === "signed_in") finish();
+    show(data);
   }
 
   // F-35: "Sign in with email and connect Telegram".
@@ -129,7 +164,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
   const refusal = state.state === "refused" && state.reason ? g[`refused_${state.reason}`] : g.refused;
 
   return (
-    <section aria-labelledby="telegram-sign-in" className="space-y-4 rounded-card border border-line bg-white p-5" data-telegram-sign-in={step.status}>
+    <section ref={box} aria-labelledby="telegram-sign-in" className="space-y-4 rounded-card border border-line bg-white p-5" data-telegram-sign-in={step.status}>
       <h2 id="telegram-sign-in" className="sr-only">{startLabel}</h2>
       {step.status === "start" ? (
         <button type="button" onClick={start} disabled={starting} className={quiet ? secondary : primary}>
@@ -146,6 +181,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
                 <li>{g.step1}</li>
                 <li>{g.step2}</li>
                 <li>{g.step3}</li>
+                <li>{g.step4}</li>
               </ol>
               <a href={link} target="_blank" rel="noopener noreferrer" className={primary}>{g.open}</a>
             </>
@@ -158,11 +194,19 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
         </div>
       ) : null}
 
+      {step.status === "code" ? (
+        <div className="space-y-3">
+          <TelegramCode t={t.telegramCode} lead={t.telegramCode.leadSignIn} submit={t.telegramCode.signIn} triesLeft={state.tries_left ?? null} busy={choosing} onCode={enterCode} />
+          {state.expires_at ? <p className="text-sm text-slate" suppressHydrationWarning>{fill(g.expiresAt, { time: formatDateTime(state.expires_at, lang) })}</p> : null}
+          <button type="button" onClick={start} disabled={starting || choosing} className={secondary}>{g.startAgain}</button>
+        </div>
+      ) : null}
+
       {step.status === "choosing" && notConnected === null ? (
         <div className="space-y-3">
-          <p className="font-semibold">{g.choose_title}</p>
+          <p tabIndex={-1} data-next="" className="font-semibold">{g.choose_title}</p>
           <p className="text-sm text-slate">{g.choose_lead}</p>
-          {choice === "ask" ? (
+          {choice !== "email" ? (
             <>
               <button type="button" onClick={createAccount} disabled={choosing} className={primary}>{g.choose_create}</button>
               <button type="button" onClick={() => setChoice("email")} disabled={choosing} className={secondary}>{g.choose_email}</button>
@@ -205,13 +249,13 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
 
       {step.status === "expired" || step.status === "refused" ? (
         <div className="space-y-3">
-          <p role="alert" className="font-semibold text-clay">{step.status === "expired" ? g.expired : refusal}</p>
+          <p role="alert" tabIndex={-1} data-next="" className="font-semibold text-clay">{step.status === "expired" ? g.expired : refusal}</p>
           <button type="button" onClick={start} disabled={starting} className={primary}>{g.startAgain}</button>
         </div>
       ) : null}
 
-      <p role="status" aria-live="polite" className="font-semibold text-highland">{step.status === "signedIn" ? g.signedIn : ""}</p>
-      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void start()} busy={starting} className="text-clay" /> : null}
+      <p role="status" aria-live="polite" className={step.status === "code" ? "sr-only" : "font-semibold text-highland"}>{step.status === "signedIn" ? g.signedIn : step.status === "code" ? t.telegramCode.leadSignIn : ""}</p>
+      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={step.status === "code" ? undefined : () => void start()} busy={starting} className="text-clay" /> : null}
       {checkFailed && step.poll ? <p role="alert" className="text-sm font-semibold text-clay">{g.checkFailed}</p> : null}
       {step.status === "start" ? <p className="text-sm text-slate">{g.noTelegram}</p> : null}
     </section>

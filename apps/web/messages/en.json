@@ -256,12 +256,12 @@
       "start": "Sign in with Telegram",
       "starting": "Opening…",
       "open": "Open Telegram",
-      "steps": "In three taps:",
+      "steps": "How it works:",
       "step1": "Tap “Open Telegram”.",
       "step2": "In Telegram, press Start.",
-      "step3": "Press “📱 Share my phone number”, then come back to this page.",
+      "step3": "Press “📱 Share my phone number”. MarkX's bot then shows you a code.",
       "waiting": "Waiting for Telegram…",
-      "waitingForPhone": "Telegram is open. Share your phone number there, then come back here.",
+      "waitingForPhone": "Telegram is open. Share your phone number there, then come back here with the code.",
       "continueInTelegram": "Continue in Telegram, then come back to this page.",
       "signedIn": "You are signed in.",
       "expiresAt": "This sign-in works until {time}.",
@@ -290,7 +290,9 @@
       "continue": "Continue",
       "refused_account_has_other_telegram": "Your MarkX account belongs to another Telegram account, so this one cannot be connected to it. Contact MarkX support if you need help.",
       "refused_telegram_in_use": "This Telegram account was just connected to another MarkX account, so it cannot be connected to yours.",
-      "refused": "Signing in with Telegram did not work. Start again."
+      "refused": "Signing in with Telegram did not work. Start again.",
+      "step4": "Come back to this page and type the code here.",
+      "refused_wrong_codes": "The code was wrong five times, so this sign-in has ended. Nobody was signed in. Start again."
     },
     "sellLead": "Want to sell? Sign in, then apply. MarkX staff review every application before a shop opens.",
     "sellNext": "Sign in to apply to sell on MarkX."
@@ -806,7 +808,7 @@
     "account_blocked": "This account cannot sign in. Contact MarkX support.",
     "email_already_added": "This account already has an email address.",
     "no_password_yet": "Add an email address and a password first.",
-    "current_password_required": "Enter your current password, or continue with Telegram to choose a new one.",
+    "current_password_required": "Enter your current password. If you forgot it, use “Forgot password?”.",
     "current_password_wrong": "Your current password is not right.",
     "recovery_code_invalid": "That email address and code do not match, the code does not work yet, or it has expired. MarkX support can tell you from when it works.",
     "email_sending_off": "MarkX does not send email yet. Use another way.",
@@ -849,7 +851,11 @@
     "staff_code_invalid": "That code is not right. Check the authenticator app, or set it up again.",
     "member_back_over": "This person can no longer be put back with one tap. Make a new invitation link for them.",
     "last_super_admin": "MarkX must keep one active super administrator.",
-    "own_account": "You cannot change your own staff account. Ask another super administrator."
+    "own_account": "You cannot change your own staff account. Ask another super administrator.",
+    "telegram_code_six_digits": "The code has six digits.",
+    "telegram_code_not_waiting": "No code is waited for here any more. Start again.",
+    "account_password_required": "Enter the password of your MarkX account.",
+    "recent_sign_in_required": "You signed in a while ago. Sign in again first, then do this."
   },
   "seller": {
     "title": "Seller centre",
@@ -1905,21 +1911,23 @@
         "connected": "Connected",
         "expired": "Link expired",
         "failed": "Could not connect",
-        "disconnected": "Disconnected"
+        "disconnected": "Disconnected",
+        "code": "Waiting for the code"
       },
       "explain": {
         "unavailable": "Connecting Telegram is not switched on yet. Every MarkX message appears in your account, under Notifications.",
-        "notConnected": "Connect your own Telegram account. MarkX gives you a one-time link; you open it in Telegram and press Start.",
+        "notConnected": "Connect your own Telegram account. MarkX gives you a one-time link; you open it in Telegram, press Start and type the code from the bot here.",
         "requested": "MarkX is making a one-time link for you.",
-        "waiting": "Finish in Telegram. This page updates by itself.",
+        "waiting": "Continue in Telegram. This page then asks for the code.",
         "connected": "Your Telegram account is connected to this MarkX account.",
         "expired": "The link was not used in time. Get a new one.",
         "failed": "This Telegram account could not be connected. A MarkX account can only be connected to the Telegram account it first used, and a Telegram account belongs to one MarkX account only. To change this, contact MarkX support.",
-        "disconnected": "Telegram is disconnected. MarkX no longer sends you messages there."
+        "disconnected": "Telegram is disconnected. MarkX no longer sends you messages there.",
+        "code": "Your link was opened in Telegram. Nothing is connected until you type the code here."
       },
       "step1": "Tap “Open Telegram”.",
       "step2": "In Telegram, press Start.",
-      "step3": "Come back here. This page shows “Connected” once Telegram confirms.",
+      "step3": "MarkX's bot shows you a code. Come back here and type it.",
       "expiresAt": "The link works once and expires at {time}.",
       "linkHidden": "For your safety the link is shown only once. If you no longer have it, get a new one.",
       "connectedSince": "Connected since {date}.",
@@ -1937,7 +1945,12 @@
       "confirmNo": "Keep it connected",
       "nowConnected": "Telegram is connected.",
       "nowDisconnected": "Telegram is disconnected.",
-      "checkFailed": "Could not check the connection. Check your internet; this page keeps trying."
+      "checkFailed": "Could not check the connection. Check your internet; this page keeps trying.",
+      "wrongCodes": "The code was wrong five times, so nothing was connected. Start again.",
+      "passwordLead": "To connect Telegram, enter the password of your MarkX account.",
+      "password": "Password",
+      "signInLead": "You signed in a while ago. For your safety, sign in again first; you come straight back here.",
+      "signInAgain": "Sign in again"
     },
     "gateTitle": "Gate photo",
     "gateLead": "Optional. Only you, and the shop delivering an order to this address while it is on its way, can see it. Its location data is removed.",
@@ -1984,7 +1997,7 @@
   },
   "notifications": {
     "unknown": "You have a new message from MarkX.",
-    "auth_new_sign_in": "Someone signed in to your account. If it was not you, sign out on every device.",
+    "auth_new_sign_in": "Someone just signed in to your account. If it was not you, sign out on every device, then sign in again and change your password.",
     "order_placed": "Order {code} is placed. The shop will answer soon.",
     "order_placed_for_seller": "New order {code}: please accept or decline it.",
     "order_seller_confirmed": "The shop accepted order {code}.",
@@ -2035,15 +2048,16 @@
     "bill_overdue": "Your MarkX fee bill has reached its due day. Please pay it soon.",
     "bill_paused": "Your shop's new orders are paused until your MarkX fee bill is paid.",
     "bill_paid": "Thank you: your MarkX fee bill is recorded as paid.",
-    "auth_email_added": "An email address and a password were added to your MarkX account. If that was not you, contact MarkX support.",
-    "auth_email_corrected": "The email address of your MarkX account was corrected. You sign in with the new one now. If that was not you, contact MarkX support.",
-    "auth_password_changed": "Your MarkX password was changed. If that was not you, contact MarkX support.",
+    "auth_email_added": "An email address and a password were added to your MarkX account. If it was not you, sign out on every device and contact MarkX support at once.",
+    "auth_email_corrected": "The email address of your MarkX account was corrected. You sign in with the new one now. If it was not you, change your password, sign out on every device and contact MarkX support at once.",
+    "auth_password_changed": "Your MarkX password was changed. If it was not you, choose a new one with “Forgot password?” on the sign-in page and contact MarkX support.",
     "auth_recovery_code_issued": "MarkX support made a recovery code for your account. If you did not ask for it, cancel it on your account page.",
     "auth_recovery_cancelled": "A recovery code for your MarkX account was cancelled. It will never work.",
     "seller_invitation_accepted": "Someone accepted your invitation to your shop's team. Open the team page to see who, and confirm.",
     "staff_invitation_accepted": "Someone accepted your invitation to MarkX's staff. Open the staff page to see who, and confirm.",
     "staff_invitation_confirmed": "You are a member of MarkX's staff now. Sign in to the staff area with your password and the code from your authenticator app.",
-    "invitation_not_confirmed": "An invitation you accepted has ended. Nothing was added to your account."
+    "invitation_not_confirmed": "An invitation you accepted has ended. Nothing was added to your account.",
+    "auth_telegram_connected": "A Telegram account was connected to your MarkX account. It can sign in to it. If it was not you, change your password, sign out on every device and contact MarkX support at once: disconnecting it is not enough."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -2291,7 +2305,7 @@
     "forgotTitle": "Forgot your password?",
     "forgotLead": "MarkX cannot send email yet, so no reset link comes by email. Recover your account in one of these two ways.",
     "wayTelegramTitle": "1. With Telegram",
-    "wayTelegramText": "If your account is connected to Telegram, continue with Telegram below. You are signed in at once; then, on your account page under “How you sign in”, choose a new password. The old one is not needed.",
+    "wayTelegramText": "If your account is connected to Telegram, continue with Telegram below. Once you are signed in, choose a new password on your account page under “How you sign in”. The old one is not needed.",
     "wayStaffTitle": "2. With MarkX support",
     "wayStaffText": "No Telegram on your account? Contact MarkX support. They ask about one of your orders: its code, one item in it and the day you placed it. The one-time code they then give you starts working only after a waiting period they tell you about. Enter it below with your email address and a new password.",
     "contactLead": "MarkX support:",
@@ -2312,7 +2326,7 @@
     "added": "Your email address and password are added. You can now sign in with them too.",
     "changeTitle": "Change your password",
     "currentPassword": "Current password",
-    "changeWithTelegram": "You signed in with Telegram just now, so you can choose a new password without the old one.",
+    "changeWithTelegram": "You signed in with Telegram just now, and MarkX cannot email you a link, so you can choose a new password without the old one.",
     "changeForgot": "Forgot it? Sign out, continue with Telegram on the sign-in page, then come straight back here. Or see “Forgot password?” on the sign-in page.",
     "change": "Change password",
     "changed": "Your password is changed. You were signed out on your other devices.",
@@ -2364,7 +2378,8 @@
     "waitingFor": "Waiting for {email}: it becomes your address when you open the link MarkX emails there. No link comes if another MarkX account has it. Until then you sign in with the one above.",
     "confirmNote": "MarkX emails you a link to confirm your address. If none comes, ask for a new one on your account page. Once your address is confirmed, MarkX can also email you a link to choose a new password if you forget yours.",
     "changeForgotEmail": "Forgot it? MarkX can email you a link to choose a new one:",
-    "resetFor": "This link chooses a new password for the MarkX account with the address {email}. If that is not your address, do not go on."
+    "resetFor": "This link chooses a new password for the MarkX account with the address {email}. If that is not your address, do not go on.",
+    "wayTelegramTextEmail": "Only for an account whose email address is not confirmed. If your account is connected to Telegram, continue with Telegram below; then, on your account page under “How you sign in”, choose a new password. The old one is not needed. With a confirmed address, use the first way."
   },
   "invitation": {
     "hint": "Added by phone number and has not signed in yet. A phone number alone never opens an account: send this person their invitation link. Making a new link ends the one made here before.",
@@ -2472,5 +2487,18 @@
     "noAddress": "No address",
     "problem": "Problem reported",
     "failed": "Delivery failed"
+  },
+  "telegramCode": {
+    "leadSignIn": "MarkX's bot shows you a code in Telegram. Type it here to sign in.",
+    "leadConnect": "MarkX's bot shows you a code in Telegram. Type it here to connect this account.",
+    "label": "Six-digit code from Telegram",
+    "sixDigits": "The six digits the bot shows",
+    "signIn": "Sign in",
+    "connect": "Connect Telegram",
+    "checking": "Checking…",
+    "wrong": "That is not the code the bot shows.",
+    "wrongLeft": "That is not the code the bot shows. You can try {left} more times.",
+    "wrongOneLeft": "That is not the code the bot shows. You can try once more.",
+    "never": "Never give this code to anyone. MarkX never asks you for it anywhere else."
   }
 }

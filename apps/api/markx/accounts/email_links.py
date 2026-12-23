@@ -113,7 +113,7 @@ from markx.core.db import session_scope
 from markx.core.errors import AppError, Conflict, PermissionDenied, RateLimited
 from markx.core.ids import uuid7
 from markx.core.security import hash_password, keyed_hash
-from markx.notifications import email, email_texts
+from markx.notifications import email, email_texts, security
 from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose, EmailStatus, Outbox
 
@@ -144,10 +144,7 @@ GIVE_UP = {
     EmailLinkPurpose.RESET: timedelta(minutes=15),
     EmailLinkPurpose.CONFIRM: timedelta(hours=6),
 }
-# How long one email waits that the mail server did not take for a reason of
-# its own ("not now" for this address, no answer to it): after the last wait
-# it is given up. Everyone else's email goes on meanwhile.
-DEFERRED_WAITS = tuple(timedelta(minutes=minutes) for minutes in (5, 15, 45, 120))
+DEFERRED_WAITS = email.DEFERRED_WAITS
 # When the total for 24 hours was used up between the request and the worker.
 _NO_ROOM_WAIT = {
     EmailLinkPurpose.RESET: timedelta(minutes=5),
@@ -194,7 +191,7 @@ def recovers(db: DbSession, user: User) -> bool:
     """For the signed-in person's own pages: whether "Forgot password?" by
     email would work for this account, so no page promises a link that never
     comes. Nobody else is ever told."""
-    return offered(db).on and _resettable(db, user)
+    return passwords.email_can_reset(db, user)
 
 
 # -- asking for a link ------------------------------------------------------------------------
@@ -757,21 +754,10 @@ def handle(db: DbSession, row: Outbox) -> None:
         if exc.status is not EmailStatus.FAILED:
             return  # it may have gone out: never a second one
         _end_link(ready.link_id)
-        later = _now()
-        if exc.code in email.TROUBLE:
-            # The mail server takes nothing from MarkX: this email and every
-            # other one waits until that is over.
-            wait = email.pause(db, later)
-            until = wait.until if wait is not None else later + timedelta(minutes=1)
-            _again_later(db, ask, until, exc.code.value)
-        elif exc.code is not email.EmailErrorCode.EMAIL_DEFERRED:
-            pass  # refused for good, or not to be written: the same next time
-        elif ask.deferred < len(DEFERRED_WAITS):
-            _again_later(
-                db, replace(ask, deferred=ask.deferred + 1),
-                later + DEFERRED_WAITS[ask.deferred], exc.code.value,
-            )  # fmt: skip
-        else:
+        again = email.when_again(db, exc.code, ask.deferred)
+        if again is not None:
+            _again_later(db, replace(ask, deferred=again.deferred), again.when, exc.code.value)
+        elif exc.code is email.EmailErrorCode.EMAIL_DEFERRED:
             _given_up(ask, exc.code.value)
         return
     audit.record_by(
@@ -898,7 +884,7 @@ def _confirm_corrected(db: DbSession, user: User, found: EmailLink, actor: Actor
         before={"email": passwords.mask_email(before)},
         after={"email": passwords.mask_email(address), "link_id": str(link.id)},
     )  # fmt: skip
-    notifications.notify(db, user.id, "auth.email_corrected")
+    security.tell(db, user, security.EMAIL_CORRECTED)
     return user
 
 
@@ -983,7 +969,7 @@ def reset(
         db, actor, "account.password_recovered", "user", user.id,
         after={"method": "email_link", "link_id": str(link.id)},
     )  # fmt: skip
-    notifications.notify(db, user.id, "auth.password_changed")
+    security.tell(db, user, security.PASSWORD_CHANGED)
     # The browser is known from now on; a staff code still waiting is ended.
-    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor)
+    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor, tell_owner=False)
     return user, session_token

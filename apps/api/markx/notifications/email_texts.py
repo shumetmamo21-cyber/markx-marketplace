@@ -150,6 +150,126 @@ def _reset_words(language: str, minutes: int) -> _Words:
     )
 
 
+# What changed on an account, told to its owner (D-130). None names a person,
+# an order or the other address: the reader may not be the account's owner.
+_NOTICE_WORDS: dict[str, dict[str, _Words]] = {
+    "auth.telegram_connected": {
+        "en": _Words(
+            subject="Telegram was connected to your account",
+            before=(
+                "A Telegram account was just connected to your MarkX account. It can sign in to "
+                "your account, and your MarkX messages also go there.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: change your password, sign out on every device, and contact "
+                "MarkX support at once. “Disconnect Telegram” alone is not enough: that Telegram "
+                "account could still sign in.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ቴሌግራም ከመለያዎ ጋር ተገናኝቷል",
+            before=(
+                "አንድ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ ወደ መለያዎ መግባት ይቻላል፤ "
+                "የማርክኤክስ መልዕክቶችዎም ወደዚያ ይላካሉ።",
+                "ያገናኙት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን "
+                "ያግኙ። «ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም፤ ያ የቴሌግራም መለያ አሁንም መግባት ይችላል።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.email_added": {
+        "en": _Words(
+            subject="An email address was added to your account",
+            before=(
+                "An email address and a password were just added to your MarkX account. They can "
+                "sign in to it.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: sign out on every device and contact MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="የኢሜይል አድራሻ ወደ መለያዎ ተጨምሯል",
+            before=(
+                "የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ ማርክኤክስ መለያዎ ተጨምረዋል። በእነሱ ወደ መለያዎ መግባት ይቻላል።",
+                "የጨመሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.email_corrected": {
+        "en": _Words(
+            subject="Your account has a new email address",
+            before=(
+                "The email address of your MarkX account was just corrected to this one. You sign "
+                "in with it from now on.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: change your password, sign out on every device, and contact "
+                "MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="መለያዎ አዲስ የኢሜይል አድራሻ አለው",
+            before=(
+                "የማርክኤክስ መለያዎ የኢሜይል አድራሻ አሁን ወደዚህ ተስተካክሏል። ከአሁን በኋላ በዚህ ይገባሉ።",
+                "ያስተካከሉት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.password_changed": {
+        "en": _Words(
+            subject="Your password was changed",
+            before=(
+                "The password of your MarkX account was just changed, and every other phone and "
+                "computer was signed out.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: open “Forgot password?” on the sign-in page and choose a new "
+                "password with a link sent to this address. Then contact MarkX support.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="የይለፍ ቃልዎ ተቀይሯል",
+            before=(
+                "የማርክኤክስ መለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል።",
+                "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?»ን ይክፈቱ፣ ወደዚህ አድራሻ በሚላክ ሊንክ አዲስ "
+                "የይለፍ ቃል ይምረጡ። ከዚያ የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.recovery_code_issued": {
+        "en": _Words(
+            subject="A recovery code was made for your account",
+            before=(
+                "Someone told MarkX support that they forgot the password of the MarkX account "
+                "with this email address, and support made a recovery code for it. The code only "
+                "starts working after a waiting period.",
+                "If it was you, there is nothing to do: wait for the time support told you.",
+                "If it was not you: sign in to your account now. Signing in stops the code. If "
+                "you cannot sign in, contact MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ለመለያዎ የማስመለሻ ኮድ ተዘጋጅቷል",
+            before=(
+                "ይህ የኢሜይል አድራሻ ላለው የማርክኤክስ መለያ የይለፍ ቃሉን እንደረሳ አንድ ሰው ለማርክኤክስ ድጋፍ "
+                "ነግሯል፤ ድጋፍም የማስመለሻ ኮድ አዘጋጅቷል። ኮዱ መሥራት የሚጀምረው ከጥበቃ ጊዜ በኋላ ብቻ ነው።",
+                "የጠየቁት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ድጋፍ የነገረዎትን ጊዜ ይጠብቁ።",
+                "እርስዎ ካልሆኑ፦ አሁኑኑ ወደ መለያዎ ይግቡ። መግባትዎ ኮዱን ያስቆመዋል። መግባት ካልቻሉ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+}
+
 _TEST_WORDS = {
     "en": _Words(
         subject="Test email",
@@ -264,6 +384,17 @@ def reset_email(
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )
+
+
+def notice_email(
+    *, to: str, language: str, template: str, contact: str, origin: str
+) -> OutgoingEmail:
+    """Something about the account's sign-in changed (`notifications.security`)."""
+    links = {code: f"{origin}/{code}/account?show=security" for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=_NOTICE_WORDS[template], links=links, contact=contact,
+        origin=origin,
+    )  # fmt: skip
 
 
 def test_email(*, to: str, language: str, contact: str, origin: str) -> OutgoingEmail:

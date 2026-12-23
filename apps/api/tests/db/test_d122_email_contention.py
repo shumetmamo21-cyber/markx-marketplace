@@ -493,7 +493,7 @@ def _two_browsers(db: DbSession, what: str) -> tuple[Callable[[], Any], ApiClien
                 status=TelegramSignInStatus.CONFIRMED.value, language="en", telegram_id=4242,
                 user_id=db.scalar(select(User.id).where(User.phone == "+251911000322")),
                 created_at=now, expires_at=now + timedelta(minutes=10), opened_at=now,
-                confirmed_at=now,
+                confirmed_at=now, code_typed_at=now,
             )
         )  # fmt: skip
         first.http.cookies.set("markx_tg_sign_in", "s" * 40)

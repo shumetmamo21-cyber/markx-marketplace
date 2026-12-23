@@ -25,11 +25,12 @@ the person opens the link MarkX emails to it, on a server that sends email
 email. Whether or not the server sends email, it also works in two other
 ways:
 
-* *Through Telegram.* For `TELEGRAM_PROOF_MINUTES` after a sign-in with the
-  account's own Telegram account, that session may choose a new password
-  without the old one (`change_password`): Telegram has just proved who the
-  person is. An older session needs the old password, or a new Telegram
-  sign-in (PROVISIONAL P-119-11).
+* *Through Telegram,* only for an account that a link by email cannot help:
+  its address is not confirmed, or this server sends no email (the founder's
+  rule, D-130; `email_can_reset`). For `TELEGRAM_PROOF_MINUTES` after a
+  sign-in with the account's own Telegram account, that session may then
+  choose a new password without the old one (`change_password`). Every other
+  new password needs the old one, or a link by email (P-119-11).
 * *Through MarkX staff*, only for an account with no Telegram (the founder's
   rules after the outside review of pull request #27, D2; rule 2a of D-101:
   a recycled phone number must never reach another person's account):
@@ -130,6 +131,7 @@ from markx.core.errors import (
 )
 from markx.core.ids import uuid7
 from markx.core.security import constant_time_equal, hash_password, keyed_hash, verify_password
+from markx.notifications import security
 from markx.notifications import service as notifications
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, OrderItem, SellerOrder
@@ -155,6 +157,11 @@ CHANGES_PER_ACCOUNT_PER_HOUR = 10
 # new sign-in with Telegram.
 TELEGRAM_PROOF_MINUTES = 30
 _TELEGRAM_PROVEN_METHODS = frozenset(m.value for m in TELEGRAM_PROVEN)
+# PROVISIONAL (P-130-2): connecting Telegram, or adding an email address and a
+# password, needs a sign-in no older than this, or the account's password.
+#   Named by the founder as provisional; THE FOUNDER MUST CONFIRM OR CHANGE IT
+#   BEFORE MARKX GOES LIVE.
+RECENT_SIGN_IN_MINUTES = 10
 # The first key of the advisory lock taken for one email address. "MXEM".
 _EMAIL_LOCK_SPACE = 0x4D58454D
 
@@ -185,13 +192,31 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def email_can_reset(db: DbSession, user: User) -> bool:
+    """Whether "Forgot password?" by email works for this account: this server
+    sends email, its owner has confirmed the address (P-122-6), and it is no
+    staff account, which no link by email ever opens (P-119-10)."""
+    return (
+        get_config().email_on
+        and settings.get_int(db, "email.daily_total") > 0
+        and user.email_confirmed_at is not None
+        and service.active_staff_for(db, user.id) is None
+    )
+
+
 def needs_current_password(
-    method: str | None, signed_in_at: datetime | None, *, now: datetime | None = None
+    db: DbSession,
+    user: User,
+    method: str | None,
+    signed_in_at: datetime | None,
+    *,
+    now: datetime | None = None,
 ) -> bool:
     """Whether a new password needs the current one in a session signed in
-    with `method` at `signed_in_at` (None: just now). Not within
+    with `method` at `signed_in_at` (None: just now). Always where a link by
+    email can choose a new one instead (D-130); otherwise not within
     `TELEGRAM_PROOF_MINUTES` of a sign-in with Telegram (D-119, P-119-11)."""
-    if method not in _TELEGRAM_PROVEN_METHODS:
+    if method not in _TELEGRAM_PROVEN_METHODS or email_can_reset(db, user):
         return True
     moment = now or _now()
     return (signed_in_at or moment) < moment - timedelta(minutes=TELEGRAM_PROOF_MINUTES)
@@ -459,6 +484,46 @@ def _require_customer_session(session: Session) -> None:
         )
 
 
+def signed_in_recently(signed_in_at: datetime | None, now: datetime) -> bool:
+    """`None`: signed in by this very request."""
+    return signed_in_at is None or signed_in_at >= now - timedelta(minutes=RECENT_SIGN_IN_MINUTES)
+
+
+def proof_needed(user: User, signed_in_at: datetime | None, now: datetime) -> str:
+    """What this session needs before it connects Telegram or adds an email
+    address (D-130): "none", the account's "password", or a new "sign_in"
+    where the account has no password."""
+    if signed_in_recently(signed_in_at, now):
+        return "none"
+    return "password" if user.password_hash is not None else "sign_in"
+
+
+def prove_it_is_you(
+    db: DbSession, user: User, session: Session, *, password: str | None, now: datetime
+) -> None:
+    """Whoever holds a phone that is signed in is not always its owner. A new
+    way into the account needs the account's password, or a sign-in of the
+    last `RECENT_SIGN_IN_MINUTES` (D-130). The caller holds the account's row."""
+    needed = proof_needed(user, session.created_at, now)
+    if needed == "none":
+        return
+    if needed == "sign_in":
+        raise PermissionDenied(
+            "recent_sign_in_required",
+            "You signed in a while ago. Sign in again, then do this within "
+            f"{RECENT_SIGN_IN_MINUTES} minutes.",
+        )
+    if not password:
+        raise ValidationFailed(
+            "account_password_required", "Enter the password of your MarkX account."
+        )
+    # Counted before it is looked at, with the tries to change it (D-128).
+    ratelimit.hit(
+        f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
+    )
+    prove_current_password(db, user, session, password, now=now)
+
+
 def _had_other_sessions(db: DbSession, user_id: uuid.UUID, now: datetime) -> bool:
     return (
         db.scalar(
@@ -561,7 +626,7 @@ def register(
         db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.PASSWORD,
     )  # fmt: skip
-    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor)
+    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor, is_new_account=True)
     return user, token
 
 
@@ -606,16 +671,17 @@ def sign_in(
     # A new session at every sign-in (blueprint F.4): the old one is retired.
     if previous_session_token:
         service.end_session_by_token(db, previous_session_token)
-    had_other_sessions = _had_other_sessions(db, user.id, now)
+    signed_in_elsewhere = _had_other_sessions(db, user.id, now)
     token = service.start_session(
         db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.PASSWORD,
     )  # fmt: skip
-    if had_other_sessions:
-        notifications.notify(db, user.id, "auth.new_sign_in")
     actor = Actor(type="user", user_id=user.id, ip=ip)
     audit.record_by(db, actor, "auth.password_sign_in", "user", user.id)
-    after_sign_in(db, user, browser_token=browser_token, now=now, actor=actor)
+    after_sign_in(
+        db, user, browser_token=browser_token, now=now, actor=actor,
+        signed_in_elsewhere=signed_in_elsewhere,
+    )  # fmt: skip
     return user, token
 
 
@@ -627,8 +693,12 @@ def add_email(
 ) -> User:
     """Someone who signs in with Telegram (or an SMS code) adds an email
     address and a password to the same account (D-119). An address that
-    belongs to another account is refused: one person, one account."""
+    belongs to another account is refused: one person, one account. It needs a
+    sign-in of the last ten minutes: the account has no password yet that
+    could prove who asks (D-130)."""
     _require_customer_session(session)
+    if user.email is None:
+        prove_it_is_you(db, user, session, password=None, now=_now())
     ratelimit.hit(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
     )
@@ -662,7 +732,7 @@ def add_email(
     audit.record_by(
         db, actor, "account.email_added", "user", user.id, after={"email": mask_email(email)}
     )
-    notifications.notify(db, user.id, "auth.email_added")
+    security.tell(db, user, security.EMAIL_ADDED)
     return user
 
 
@@ -706,8 +776,9 @@ def change_password(
     new_password: str,
     actor: Actor,
 ) -> User:
-    """A new password. The current one is needed, unless this session was
-    signed in with the account's own Telegram account in the last
+    """A new password. The current one is needed (D-130), unless "Forgot
+    password?" by email cannot help this account and this session was signed
+    in with the account's own Telegram account in the last
     `TELEGRAM_PROOF_MINUTES`, which has just proved who the person is: that is
     "Forgot password" through Telegram (D-119, P-119-11). Wrong current
     passwords pause this session only, never the account (review D1). Every
@@ -720,12 +791,14 @@ def change_password(
     if user.email is None or user.password_hash is None:
         raise Conflict("no_password_yet", "Add an email address and a password first.")
     now = _now()
-    proven = not needs_current_password(session.sign_in_method, session.created_at, now=now)
+    proven = not needs_current_password(
+        db, user, session.sign_in_method, session.created_at, now=now
+    )
     if not proven:
         if not current_password:
             raise ValidationFailed(
                 "current_password_required",
-                "Enter your current password, or continue with Telegram to choose a new one.",
+                "Enter your current password. If you forgot it, see “Forgot password?”.",
             )
         prove_current_password(db, user, session, current_password, now=now)
     user.password_hash = _new_password_hash(db, new_password, user.email)
@@ -738,7 +811,7 @@ def change_password(
         db, actor, "account.password_changed", "user", user.id,
         after={"confirmed_by": "telegram" if proven else "current_password"},
     )  # fmt: skip
-    notifications.notify(db, user.id, "auth.password_changed")
+    security.tell(db, user, security.PASSWORD_CHANGED)
     return user
 
 
@@ -1050,7 +1123,7 @@ def issue_recovery_code(
             "checked_order": order.code,
         },
     )  # fmt: skip
-    notifications.notify(db, user.id, "auth.recovery_code_issued")
+    security.tell(db, user, security.RECOVERY_CODE_ISSUED)
     return IssuedCode(
         code=code, usable_from=usable_from, expires_at=expires_at, needs_approval=needs_approval
     )
@@ -1252,7 +1325,7 @@ def recover_with_code(
         db, Actor(type="user", user_id=user.id, ip=ip), "account.password_recovered", "user",
         user.id, after={"method": "staff_code", "code_id": str(row.id)},
     )  # fmt: skip
-    notifications.notify(db, user.id, "auth.password_changed")
+    security.tell(db, user, security.PASSWORD_CHANGED)
     remember_browser(db, user, browser_token, now)
     return user, token
 

@@ -3,6 +3,9 @@ review of pull request #27).
 
 * The browser becomes known to the account (`browsers`): from then on,
   other people's wrong attempts never lock it out of that account (D1).
+* The owner is told of a new sign-in (D-130): when the browser has not signed
+  in to the account before, or somebody is signed in to it elsewhere too.
+  Never of the sign-in that made the account.
 * A staff recovery request waiting for the account is cancelled: the owner
   is here and needs no code (D2, `recovery_codes`).
 
@@ -24,6 +27,7 @@ from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.errors import RateLimited
+from markx.notifications import security
 
 
 def browser_attempts_bucket(reference: str) -> str:
@@ -46,7 +50,24 @@ def remember_browser(db: Session, user: User, token: str | None, now: datetime) 
 
 
 def after_sign_in(
-    db: Session, user: User, *, browser_token: str | None, now: datetime, actor: Actor
+    db: Session,
+    user: User,
+    *,
+    browser_token: str | None,
+    now: datetime,
+    actor: Actor,
+    is_new_account: bool = False,
+    signed_in_elsewhere: bool = False,
+    tell_owner: bool = True,
 ) -> None:
+    """`tell_owner`: not for the Mini App, which signs in by itself each time it
+    is opened inside the owner's own Telegram, nor for a new password chosen
+    with a link, which the owner is told of in words of its own."""
+    if (
+        tell_owner
+        and not is_new_account
+        and (signed_in_elsewhere or not browsers.is_known(db, user.id, browser_token, now))
+    ):
+        security.tell(db, user, security.NEW_SIGN_IN)
     remember_browser(db, user, browser_token, now)
     recovery_codes.cancel_on_sign_in(db, user.id, now, actor)

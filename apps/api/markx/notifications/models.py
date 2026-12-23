@@ -157,6 +157,10 @@ class EmailPurpose(StrEnum):
     CONFIRM = "confirm"  # confirming an email address
     RESET = "reset"  # "Forgot password?" by email
     TEST = "test"  # the operator's test email (`markx.ops.email_test`)
+    # Something changed on the account: its owner is told (D-130).
+    NOTICE = "notice"
+    # MarkX staff made a recovery code for the account (D-130).
+    WARNING = "warning"
 
 
 class EmailStatus(StrEnum):

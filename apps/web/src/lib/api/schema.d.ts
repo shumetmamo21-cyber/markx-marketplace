@@ -1910,11 +1910,34 @@ export interface paths {
         put?: never;
         /**
          * Check Telegram Sign In
-         * @description Where this browser's Telegram sign-in stands. Once Telegram confirmed
-         *     the person and their phone number, this answer signs the browser in,
-         *     exactly once (D-101).
+         * @description Where this browser's Telegram sign-in stands. Once the code from the
+         *     bot was typed here (D-130) and the account is settled, this answer signs
+         *     the browser in, exactly once (D-101).
          */
         post: operations["check_telegram_sign_in_api_v1_auth_telegram_sign_in_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Telegram Sign In Code
+         * @description The code MarkX's bot shows, typed in the browser that began (F-25,
+         *     D-130). Only a right one leads to an account; this answer then signs the
+         *     browser in, or asks the question of F-35. A wrong one is counted; the
+         *     fifth ends this sign-in.
+         */
+        post: operations["enter_telegram_sign_in_code_api_v1_auth_telegram_sign_in_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3273,6 +3296,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/telegram/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Telegram Link Code
+         * @description The code MarkX's bot shows, typed on the account page in the session
+         *     that asked for the link (F-25, D-130). A right one connects the Telegram
+         *     account that opened the link; a wrong one is counted, and the fifth ends
+         *     the link.
+         */
+        post: operations["enter_telegram_link_code_api_v1_me_telegram_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/telegram/link": {
         parameters: {
             query?: never;
@@ -3284,8 +3330,10 @@ export interface paths {
         put?: never;
         /**
          * Start Telegram Link
-         * @description A one-time link that connects the person's Telegram when opened in
-         *     Telegram (D-093). Replaces any earlier link not used yet.
+         * @description A one-time link to MarkX's bot that begins connecting the person's
+         *     Telegram (D-093). Opening it connects nothing: the bot shows a code, for
+         *     `POST /me/telegram/code` (D-130). Needs the account's password unless the
+         *     sign-in is recent. Replaces any earlier link not used yet.
          */
         post: operations["start_telegram_link_api_v1_me_telegram_link_post"];
         delete?: never;
@@ -4613,9 +4661,10 @@ export interface paths {
         /**
          * Telegram Webhook
          * @description Updates from MarkX's Telegram bot (D-093). In a private chat:
-         *     `/start <token>` links, signs in or opens an invitation link (D-093,
-         *     D-101, D-121); a shared phone number and the two buttons of the first
-         *     sign-in answer it (D-120); the seller bot's commands and buttons answer
+         *     `/start <token>` begins connecting or signing in, or opens an invitation
+         *     link (D-093, D-101, D-121); a shared phone number and the two buttons of
+         *     the first sign-in answer it (D-120). Connecting and signing in end with a
+         *     code that is typed on MarkX's page (D-130). The seller bot's commands and buttons answer
          *     orders and change listings, with the same checks as the website (D-102).
          *     Everything else is ignored. Authenticated by the secret Telegram sends in
          *     X-Telegram-Bot-Api-Secret-Token; switched off unless Telegram linking is
@@ -5724,8 +5773,8 @@ export interface components {
         };
         /**
          * ChangePasswordIn
-         * @description A new password. `current_password` is needed unless this session was
-         *     signed in with Telegram (D-119: "Forgot password" through Telegram).
+         * @description A new password. `current_password` is needed unless `GET /me` says
+         *     otherwise (`password_change_needs_current`; D-119, D-130).
          */
         ChangePasswordIn: {
             /** Current Password */
@@ -6701,12 +6750,19 @@ export interface components {
             new_email?: string | null;
             /**
              * Password Change Needs Current
-             * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram (D-119, P-119-11).
+             * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).
              * @default true
              */
             password_change_needs_current: boolean;
             /** Phone */
             phone: string | null;
+            /**
+             * Proof Needed
+             * @description What connecting Telegram, or adding an email address, needs in this session (D-130): nothing within 10 minutes of the sign-in, else the account's password, or a new sign-in where the account has no password.
+             * @default none
+             * @enum {string}
+             */
+            proof_needed: "none" | "password" | "sign_in";
             /** @description MarkX staff were asked to recover this account (D-119): show a clear warning. Signing in, or `POST /me/recovery/cancel`, cancels it. */
             recovery_pending?: components["schemas"]["RecoveryPendingOut"] | null;
             /** Sellers */
@@ -9692,6 +9748,26 @@ export interface components {
             seats: number;
         };
         /**
+         * TelegramCodeIn
+         * @description The six digits MarkX's bot shows, typed or pasted on the page where the
+         *     step began (F-25, D-130).
+         */
+        TelegramCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * TelegramConnectIn
+         * @description Connect the Telegram account the Mini App runs in (D-093). `password`:
+         *     the account's, when `GET /me` says `proof_needed` (D-130).
+         */
+        TelegramConnectIn: {
+            /** Init Data */
+            init_data: string;
+            /** Password */
+            password?: string | null;
+        };
+        /**
          * TelegramConnectionOut
          * @description The signed-in person's own Telegram connection (D-093). Never the
          *     Telegram id or username; `link` only in the answer that created it.
@@ -9716,14 +9792,32 @@ export interface components {
             link?: string | null;
             /**
              * State
+             * @description `waiting_for_code` (F-25, D-130): the link was opened in Telegram, where the bot shows a code; it is typed here, in the session that asked for the link. Nothing is connected before.
              * @enum {string}
              */
-            state: "not_connected" | "pending" | "connected" | "expired" | "failed" | "disconnected";
+            state: "not_connected" | "pending" | "waiting_for_code" | "connected" | "expired" | "failed" | "disconnected";
             /**
              * Telegram Messages On
              * @description A provider carries MarkX messages to Telegram. False: none are sent there.
              */
             telegram_messages_on: boolean;
+            /**
+             * Tries Left
+             * @description While a code is waited for: the wrong tries it still allows.
+             */
+            tries_left?: number | null;
+            /**
+             * Wrong Code
+             * @description The code just sent was not the one the bot shows (D-130).
+             * @default false
+             */
+            wrong_code: boolean;
+            /**
+             * Wrong Codes
+             * @description With `failed`: the link ended because of too many wrong codes. No other reason is said.
+             * @default false
+             */
+            wrong_codes: boolean;
         };
         /**
          * TelegramEmailConnectOut
@@ -9737,9 +9831,18 @@ export interface components {
              * Reason
              * @description Why the Telegram account was not connected.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
             /** Telegram Connected */
             telegram_connected: boolean;
+        };
+        /**
+         * TelegramLinkIn
+         * @description Ask for a link that connects Telegram. `password`: the account's, when
+         *     `GET /me` says `proof_needed` (D-130).
+         */
+        TelegramLinkIn: {
+            /** Password */
+            password?: string | null;
         };
         /** TelegramSignInIn */
         TelegramSignInIn: {
@@ -9776,6 +9879,11 @@ export interface components {
          * @description Where this browser's Telegram sign-in stands (D-101).
          */
         TelegramWebSignInStateOut: {
+            /**
+             * Choice
+             * @description While `choosing`: what the person already pressed in the bot (F-35).
+             */
+            choice?: ("create" | "email") | null;
             /** Expires At */
             expires_at?: string | null;
             /**
@@ -9789,13 +9897,24 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
             /**
              * State
-             * @description `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
+             * @description `waiting_for_code` (F-25, D-130): the bot shows a code, which is typed on this page; nobody is signed in, and nothing is made or connected, before. `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
              * @enum {string}
              */
-            state: "none" | "waiting" | "waiting_for_phone" | "choosing" | "signed_in" | "expired" | "refused";
+            state: "none" | "waiting" | "waiting_for_phone" | "waiting_for_code" | "choosing" | "signed_in" | "expired" | "refused";
+            /**
+             * Tries Left
+             * @description While a code is waited for: the wrong tries it still allows.
+             */
+            tries_left?: number | null;
+            /**
+             * Wrong Code
+             * @description The code just sent was not the one the bot shows (D-130).
+             * @default false
+             */
+            wrong_code: boolean;
         };
         /** TrackingEventOut */
         TrackingEventOut: {
@@ -13393,6 +13512,39 @@ export interface operations {
             };
         };
     };
+    enter_telegram_sign_in_code_api_v1_auth_telegram_sign_in_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     connect_telegram_sign_in_to_email_api_v1_auth_telegram_sign_in_connect_email_post: {
         parameters: {
             query?: never;
@@ -15604,7 +15756,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TelegramSignInIn"];
+                "application/json": components["schemas"]["TelegramConnectIn"];
             };
         };
         responses: {
@@ -15648,6 +15800,39 @@ export interface operations {
             };
         };
     };
+    enter_telegram_link_code_api_v1_me_telegram_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_telegram_link_api_v1_me_telegram_link_post: {
         parameters: {
             query?: never;
@@ -15655,7 +15840,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TelegramLinkIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -15664,6 +15853,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

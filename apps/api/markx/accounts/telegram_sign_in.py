@@ -16,18 +16,20 @@ paid for. The steps:
 3. **The person shares their number** (`contact_from_telegram`). Telegram
    sends the contact with the sender's own user id; a contact that is not
    the sender's own, or that was forwarded, is not accepted. The number must
-   be an Ethiopian mobile number. MarkX then chooses the account (the rules
-   below) and marks the sign-in confirmed.
-4. **The browser collects its session** (`check`): only the browser holding
-   the secret, only once, only before the expiry.
+   be an Ethiopian mobile number. The bot then shows a code of six digits
+   (`telegram_codes`).
+4. **The person types the code on the page where they began** (`enter_code`):
+   only the browser holding the secret can use it, once, before the expiry,
+   and after five wrong tries it starts again. Only now does MarkX look for
+   the account and choose, make or connect one (the rules below), and give
+   the browser its session (`check`).
 
-So the link alone signs nobody in: whoever opens it must also hold the
-Telegram account (and press the button in it), and only the browser that
-started can receive the session. A link sent to someone else ("click this to
-sign in") would sign the sender's browser in to that person's account; the
-bot's message therefore says plainly to continue only if they started
-signing in themselves, and the person is told in the app of every new
-sign-in (`auth.new_sign_in`), as with SMS codes.
+So nothing pressed in Telegram signs anybody in, makes an account or connects
+one (F-25, decided by the founder; D-130): the code has to come back to the
+page the sign-in began on, and the bot says with every code to type it only
+there and to give it to nobody. Until then the page is told nothing about
+the person's account either. They are also told of a new sign-in
+(`auth.new_sign_in`).
 
 **Which account (PROVISIONAL P-101-6, D-101).** T is the Telegram account,
 P the number Telegram confirmed. One number is one account; one Telegram
@@ -41,7 +43,10 @@ after "Disconnect Telegram", which only stops messages.
 * Neither exists: MarkX asks first (F-35, decided by the founder; D-120).
   The sign-in waits in the state `choosing`, keeping P only until the
   choice, and nothing is made until the person chooses, on the page or with
-  the bot's two buttons:
+  the bot's two buttons. Those stand under the message with the code, for
+  someone whose Telegram account no MarkX account has: pressed before the
+  code was typed they are only noted (`choice`), and do what they say once
+  it is (D-130):
   - "Create a new account": a new account with P and T, under the rules
     here, checked again at that moment;
   - "Sign in with email and connect Telegram": the person signs in with the
@@ -98,12 +103,12 @@ from sqlalchemy import Text, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import recovery_codes, telegram_link
+from markx.accounts import recovery_codes, telegram_codes, telegram_link
 from markx.accounts.models import (
     LANGUAGES,
-    Session,
     TelegramLinkFailure,
     TelegramSignIn,
+    TelegramSignInChoice,
     TelegramSignInFailure,
     TelegramSignInStatus,
     User,
@@ -147,6 +152,8 @@ class State(StrEnum):
     NONE = "none"  # nothing started in this browser, or it was replaced
     WAITING = "waiting"  # the link was not opened in Telegram yet
     WAITING_FOR_PHONE = "waiting_for_phone"  # opened; the number was not shared yet
+    # The bot showed a code; it is typed on this page (F-25, D-130)
+    WAITING_FOR_CODE = "waiting_for_code"
     # No MarkX account has this Telegram account: new account, or email (F-35)
     CHOOSING = "choosing"
     SIGNED_IN = "signed_in"  # done: the session cookie came with this answer
@@ -169,6 +176,10 @@ class Checked:
     user: User | None = None
     session_token: str | None = None
     is_new_account: bool = False
+    # While the code is waited for: wrong tries it still allows (D-130).
+    tries_left: int | None = None
+    # What the person already chose in the bot (F-35; `TelegramSignInChoice`).
+    choice: str | None = None
 
 
 def _now() -> datetime:
@@ -242,6 +253,7 @@ def _revoke(db: DbSession, condition: Any, now: datetime) -> None:
                 (
                     TelegramSignInStatus.PENDING,
                     TelegramSignInStatus.OPENED,
+                    TelegramSignInStatus.CODE_SHOWN,
                     TelegramSignInStatus.CHOOSING,
                 )
             ),
@@ -261,8 +273,8 @@ def check(
     start_session: Any,
 ) -> Checked:
     """Where this browser's sign-in stands; once Telegram confirmed it, the
-    session (exactly once). `start_session(user) -> token` makes the session,
-    so the caller decides its kind and transport."""
+    session (exactly once). `start_session(user, is_new_account) -> token`
+    makes the session, so the caller decides its kind and transport."""
     if not browser_secret:
         return Checked(State.NONE)
     row = db.scalar(
@@ -281,9 +293,17 @@ def check(
         return Checked(State.WAITING, expires_at=row.expires_at)
     if row.status == TelegramSignInStatus.OPENED:
         return Checked(State.WAITING_FOR_PHONE, expires_at=row.expires_at)
+    if row.status == TelegramSignInStatus.CODE_SHOWN:
+        return Checked(
+            State.WAITING_FOR_CODE, expires_at=row.expires_at,
+            tries_left=telegram_codes.CODE_TRIES - row.code_attempts,
+        )  # fmt: skip
+    if row.code_typed_at is None:
+        # Confirmed before MarkX asked for a code (D-130): starts again.
+        return Checked(State.EXPIRED)
     if row.status == TelegramSignInStatus.CHOOSING:
         # Nothing was made: the person has not chosen yet (F-35, D-120).
-        return Checked(State.CHOOSING, expires_at=row.expires_at)
+        return Checked(State.CHOOSING, expires_at=row.expires_at, choice=row.choice)
     assert row.status == TelegramSignInStatus.CONFIRMED
     assert row.user_id is not None
     user = db.get(User, row.user_id)
@@ -292,31 +312,15 @@ def check(
     if user is None or user.status != UserStatus.ACTIVE:
         db.flush()
         return Checked(State.REFUSED, reason=TelegramSignInFailure.ACCOUNT_INACTIVE.value)
-    had_other_sessions = (
-        db.scalar(
-            select(Session.id)
-            .where(
-                Session.user_id == user.id, Session.revoked_at.is_(None), Session.expires_at > now
-            )
-            .limit(1)
-        )
-        is not None
-    )
-    token = start_session(user)
-    if had_other_sessions:
-        notifications.notify(db, user.id, "auth.new_sign_in")
+    # An account made after this sign-in began was made by it.
+    is_new_account = user.created_at >= row.created_at
+    token = start_session(user, is_new_account)
     audit.record_by(
         db, Actor(type="user", user_id=user.id), "auth.telegram_sign_in", "user", user.id,
         after={"sign_in_id": str(row.id)},
     )  # fmt: skip
     db.flush()
-    # An account made after this sign-in began was made by it.
-    return Checked(
-        State.SIGNED_IN,
-        user=user,
-        session_token=token,
-        is_new_account=user.created_at >= row.created_at,
-    )
+    return Checked(State.SIGNED_IN, user=user, session_token=token, is_new_account=is_new_account)
 
 
 # -- 2. and 3. what Telegram tells the bot ----------------------------------------------------
@@ -332,10 +336,14 @@ REPLIES: dict[str, str] = {
         + "To sign in to MarkX, press “📱 Share my phone number” below. Only continue if you "
         "started signing in to MarkX yourself just now; if someone sent you this link, stop."
     ),
-    "signed_in": (
-        "✅ ገብተዋል። አሁን ወደ ማርክኤክስ ገጹ ይመለሱ።"
+    # With the code on a line of its own above it (`telegram_codes.message`).
+    "code": (
+        "ይህ ወደ ማርክኤክስ የሚገቡበት ኮድዎ ነው። " + telegram_codes.NEVER_GIVE["am"] + " እርስዎ ራስዎ ካልጀመሩ "
+        "ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ማንም አይገባም።"
         + _BOTH
-        + "✅ You are signed in. Go back to the MarkX page now."
+        + "This is your code to sign in to MarkX. "
+        + telegram_codes.NEVER_GIVE["en"]
+        + " If you did not start this yourself, do nothing: nobody is signed in without the code."
     ),
     "invalid": (
         "ይህ የመግቢያ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ ገጹ ላይ እንደገና «በቴሌግራም ግባ»ን ይጫኑ።"
@@ -364,24 +372,44 @@ REPLIES: dict[str, str] = {
         + _BOTH
         + "Signing in with this Telegram account was not possible. The MarkX page says why."
     ),
-    "try_again": (
-        "ትንሽ ቆይተው ቁጥርዎን እንደገና ያጋሩ።" + _BOTH + "Please share your number again in a moment."
+    "press_again": (
+        "ትንሽ ቆይተው ቁልፉን እንደገና ይጫኑ።" + _BOTH + "Please press the button again in a moment."
     ),
-    # F-35 (D-120): no MarkX account has this Telegram account yet.
+    # F-35 (D-120): no MarkX account has this Telegram account yet. With the
+    # code above it, as "code" (D-130).
     "choose": (
-        "ይህን የቴሌግራም መለያ የሚጠቀም የማርክኤክስ መለያ እስካሁን የለም። «አዲስ መለያ ፍጠር»ን ይምረጡ፤ ወይም "
-        "በኢሜይል አድራሻ የተከፈተ የማርክኤክስ መለያ ካለዎት ሁለተኛ መለያ እንዳይኖርዎ «በኢሜይል ግባና ቴሌግራምን "
-        "አገናኝ»ን ይምረጡ። እስኪመርጡ ድረስ ምንም አይፈጠርም። ከታች ያለውን ቁልፍ ይጫኑ ወይም በማርክኤክስ ገጹ ላይ ይምረጡ።"
+        "ይህ የማርክኤክስ ኮድዎ ነው። " + telegram_codes.NEVER_GIVE["am"] + " እርስዎ ራስዎ ካልጀመሩ ምንም አያድርጉ።\n"
+        "ይህን የቴሌግራም መለያ የሚጠቀም የማርክኤክስ መለያ እስካሁን የለም። አዲስ መለያ ይፍጠሩ፤ ወይም በኢሜይል አድራሻ "
+        "የተከፈተ የማርክኤክስ መለያ ካለዎት ሁለተኛ መለያ እንዳይኖርዎ በኢሜይል ይግቡና ቴሌግራምን ያገናኙ። ከታች ወይም "
+        "በማርክኤክስ ገጹ ላይ ይምረጡ። ኮዱን በገጹ ላይ እስኪጽፉ ድረስ ምንም አይፈጠርም፣ ምንም አይገናኝም።"
         + _BOTH
-        + "No MarkX account uses this Telegram account yet. Choose “Create a new account”, or, if "
-        "you already have a MarkX account with an email address, “Sign in with email and connect "
-        "Telegram”, so you do not get a second account. Nothing is made until you choose. Press "
-        "a button below, or choose on the MarkX page."
+        + "This is your MarkX code. "
+        + telegram_codes.NEVER_GIVE["en"]
+        + " If you did not start this yourself, do nothing.\n"
+        "No MarkX account uses this Telegram account yet. Create a new account, or, if you "
+        "already have a MarkX account with an email address, sign in with email and connect "
+        "Telegram, so you do not get a second account. Choose below or on the MarkX page. "
+        "Nothing is made or connected until you type the code on that page."
     ),
-    "created": (
-        "✅ አዲሱ የማርክኤክስ መለያዎ ተፈጥሯል፤ ገብተዋል። አሁን ወደ ማርክኤክስ ገጹ ይመለሱ።"
+    "create_after_code": (
+        "እሺ፦ አዲስ መለያ። አሁን ኮዱን በጀመሩበት የማርክኤክስ ገጽ ላይ ይጻፉ፤ መለያው የሚፈጠረው ያኔ ነው።"
         + _BOTH
-        + "✅ Your new MarkX account is made and you are signed in. Go back to the MarkX page now."
+        + "All right: a new account. Now type the code on the MarkX page where you started. "
+        "Your account is made then, not before."
+    ),
+    "email_after_code": (
+        "እሺ፦ በኢሜይል። አሁን ኮዱን በጀመሩበት የማርክኤክስ ገጽ ላይ ይጻፉ፣ ከዚያ እዚያው በመለያዎ ኢሜይል አድራሻና "
+        "የይለፍ ቃል ይግቡ። ያኔ ይህ የቴሌግራም መለያ ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም።"
+        + _BOTH
+        + "All right: with email. Now type the code on the MarkX page where you started, then "
+        "sign in there with your account's email address and password. This Telegram account is "
+        "connected to that account then. No new account is made."
+    ),
+    # Pressed once the code was typed on the page.
+    "created": (
+        "✅ አዲሱ የማርክኤክስ መለያዎ ተፈጥሯል። አሁን ወደ ማርክኤክስ ገጹ ይመለሱ።"
+        + _BOTH
+        + "✅ Your new MarkX account is made. Go back to the MarkX page now."
     ),
     "use_email": (
         "ወደ ማርክኤክስ ገጹ ይመለሱና በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ። ከዚያ ይህ የቴሌግራም መለያ "
@@ -400,14 +428,23 @@ _ASK_FOR_PHONE = {
     "one_time_keyboard": True,
 }
 _REMOVE_KEYBOARD = {"remove_keyboard": True}
-# F-35 (D-120): the bot's two choices, as Telegram buttons that send their text.
+# F-35 (D-120): the bot's two choices, under the message with the code.
 CREATE_BUTTON = "🆕 አዲስ መለያ ፍጠር / Create a new account"
 EMAIL_BUTTON = "✉️ በኢሜይል ግባና ቴሌግራምን አገናኝ / Sign in with email and connect Telegram"
-CHOICE_BUTTONS = (CREATE_BUTTON, EMAIL_BUTTON)
-_ASK_FOR_CHOICE = {
-    "keyboard": [[{"text": CREATE_BUTTON}], [{"text": EMAIL_BUTTON}]],
-    "resize_keyboard": True,
-    "one_time_keyboard": True,
+CHOICES = {
+    "si:create": TelegramSignInChoice.CREATE,
+    "si:email": TelegramSignInChoice.EMAIL,
+    # A keyboard from before D-130 sends the button's text.
+    CREATE_BUTTON: TelegramSignInChoice.CREATE,
+    EMAIL_BUTTON: TelegramSignInChoice.EMAIL,
+}
+_CHOICE_ROWS = [
+    [{"text": CREATE_BUTTON, "callback_data": "si:create"}],
+    [{"text": EMAIL_BUTTON, "callback_data": "si:email"}],
+]
+_AFTER_CODE = {
+    TelegramSignInChoice.CREATE: "create_after_code",
+    TelegramSignInChoice.EMAIL: "email_after_code",
 }
 
 
@@ -442,6 +479,13 @@ def open_from_telegram(db: DbSession, token: str, telegram_id: int) -> dict[str,
         .where(TelegramSignIn.token_hash == token_hash(token))
         .with_for_update()
     )
+    if row is not None and row.expires_at > now and row.telegram_id == telegram_id:
+        # Opened again by the same Telegram account, before the code was
+        # typed: the bot's answer was lost on the way. Nothing changes.
+        if row.status == TelegramSignInStatus.OPENED:
+            return _reply(telegram_id, "share_phone", _ASK_FOR_PHONE)
+        if row.status == TelegramSignInStatus.CODE_SHOWN:
+            return _show_code(db, row)
     if row is None or row.status != TelegramSignInStatus.PENDING or row.expires_at <= now:
         logger.info("telegram sign-in link refused", extra={"outcome": "invalid"})
         return _reply(telegram_id, "invalid", _REMOVE_KEYBOARD)
@@ -463,7 +507,9 @@ def open_from_telegram(db: DbSession, token: str, telegram_id: int) -> dict[str,
 def contact_from_telegram(
     db: DbSession, message: dict[str, Any], telegram_id: int
 ) -> dict[str, Any] | None:
-    """A shared contact from `telegram_id` in its private chat with the bot."""
+    """A shared contact from `telegram_id` in its private chat with the bot.
+    The bot shows the code; nothing is looked up for the page, made or
+    connected (D-130)."""
     if _limited(telegram_id):
         return None
     now = _now()
@@ -471,7 +517,10 @@ def contact_from_telegram(
         select(TelegramSignIn)
         .where(
             TelegramSignIn.telegram_id == telegram_id,
-            TelegramSignIn.status == TelegramSignInStatus.OPENED,
+            # Shared once more while the code is waited for: it is shown again.
+            TelegramSignIn.status.in_(
+                (TelegramSignInStatus.OPENED, TelegramSignInStatus.CODE_SHOWN)
+            ),
             TelegramSignIn.expires_at > now,
         )
         .order_by(TelegramSignIn.opened_at.desc())
@@ -498,18 +547,84 @@ def contact_from_telegram(
     except InvalidPhoneNumber:
         _refuse(db, row, TelegramSignInFailure.PHONE_NOT_ETHIOPIAN, now)
         return _reply(telegram_id, "not_ethiopian", _REMOVE_KEYBOARD)
+    row.status = TelegramSignInStatus.CODE_SHOWN
+    row.phone = phone
+    db.flush()
+    logger.info("telegram sign-in waits for its code", extra={"outcome": "code_shown"})
+    return _show_code(db, row)
+
+
+def _show_code(db: DbSession, row: TelegramSignIn) -> dict[str, Any]:
+    """The bot's message with the code, and with F-35's two choices when it
+    looks as if they will be needed. Only this Telegram account reads it."""
+    assert row.telegram_id is not None
+    assert row.phone is not None
+    code = telegram_codes.code_for("sign-in", row.id, row.telegram_id)
+    if row.choice is not None:
+        text = REPLIES[_AFTER_CODE[TelegramSignInChoice(row.choice)]]
+        return telegram_codes.message(row.telegram_id, code, text)
+    if _will_be_asked(db, row.telegram_id, row.phone):
+        return telegram_codes.message(row.telegram_id, code, REPLIES["choose"], _CHOICE_ROWS)
+    return telegram_codes.message(row.telegram_id, code, REPLIES["code"])
+
+
+def _will_be_asked(db: DbSession, telegram_id: int, phone: str) -> bool:
+    """Whether the question of F-35 will come once the code was typed, as it
+    stands now. `_settle_account` decides then."""
+    by_telegram, by_phone = _ids(db, telegram_id, phone)
+    if by_telegram is not None or _may_create_at_once(db):
+        return False
+    holder = db.get(User, by_phone) if by_phone is not None else None
+    return holder is None or (
+        holder.bound_telegram_id is None and not _NUMBER_CONNECTS_AS_BEFORE_D121
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class CodeTyped:
+    right: bool
+
+
+def enter_code(db: DbSession, browser_secret: str | None, raw: str) -> CodeTyped | None:
+    """The code from the bot, typed in the browser that began (F-25, D-130).
+    A right one settles the account under the rules in the module's
+    docstring; the browser then collects its session with `check`. A wrong
+    one is counted. None: no code is waited for in this browser."""
+    require_available()
+    typed = telegram_codes.read_typed(raw)
+    row = (
+        db.scalar(
+            select(TelegramSignIn)
+            .where(TelegramSignIn.browser_hash == browser_hash(browser_secret))
+            .with_for_update()
+        )
+        if browser_secret
+        else None
+    )
+    now = _now()
+    if row is None or row.status != TelegramSignInStatus.CODE_SHOWN or row.expires_at <= now:
+        return None
+    assert row.telegram_id is not None
+    assert row.phone is not None
+    if not telegram_codes.is_right(typed, "sign-in", row.id, row.telegram_id):
+        row.code_attempts += 1
+        logger.info("telegram sign-in code wrong", extra={"tries": row.code_attempts})
+        if row.code_attempts >= telegram_codes.CODE_TRIES:
+            _refuse(db, row, TelegramSignInFailure.WRONG_CODES, now)
+        db.flush()
+        return CodeTyped(right=False)
+    create = _may_create_at_once(db) or row.choice == TelegramSignInChoice.CREATE
     try:
-        failure = _settle_account(db, row, telegram_id, phone, now, create=_may_create_at_once(db))
+        failure = _settle_account(db, row, row.telegram_id, row.phone, now, create=create)
     except _Changed:
         # Another sign-in for the same number or Telegram account moved
-        # something at this very moment. The sign-in stays open.
-        return _reply(telegram_id, "try_again", _ASK_FOR_PHONE)
+        # something at this very moment. The code is not used up.
+        raise _busy() from None
     if failure is not None:
         _refuse(db, row, failure, now)
-        return _reply(telegram_id, "refused", _REMOVE_KEYBOARD)
-    if row.status == TelegramSignInStatus.CHOOSING:
-        return _reply(telegram_id, "choose", _ASK_FOR_CHOICE)
-    return _reply(telegram_id, "signed_in", _REMOVE_KEYBOARD)
+    row.code_typed_at = now
+    db.flush()
+    return CodeTyped(right=True)
 
 
 def _may_create_at_once(db: DbSession) -> bool:
@@ -741,6 +856,8 @@ def _waiting_choice(db: DbSession, condition: Any, now: datetime) -> TelegramSig
         .where(
             condition,
             TelegramSignIn.status == TelegramSignInStatus.CHOOSING,
+            # Only once the code was typed in the browser that began (D-130).
+            TelegramSignIn.code_typed_at.is_not(None),
             TelegramSignIn.expires_at > now,
         )
         .order_by(TelegramSignIn.opened_at.desc())
@@ -803,23 +920,41 @@ def create_chosen(db: DbSession, browser_secret: str | None) -> None:
         raise _busy() from None
 
 
-def choice_from_telegram(db: DbSession, text: str, telegram_id: int) -> dict[str, Any] | None:
-    """One of the bot's two buttons (`CHOICE_BUTTONS`) from `telegram_id`.
-    Returns the bot's answer, or None past the hourly limit."""
+def choice_from_telegram(db: DbSession, pressed: str, telegram_id: int) -> dict[str, Any] | None:
+    """One of the bot's two buttons (`CHOICES`) from `telegram_id`. Before the
+    code was typed on the page it is only noted, and nothing is made or
+    connected (D-130). Returns the bot's answer, or None past the hourly
+    limit."""
     if _limited(telegram_id):
         return None
     now = _now()
+    choice = CHOICES[pressed]
+    before_code = db.scalar(
+        select(TelegramSignIn)
+        .where(
+            TelegramSignIn.telegram_id == telegram_id,
+            TelegramSignIn.status == TelegramSignInStatus.CODE_SHOWN,
+            TelegramSignIn.expires_at > now,
+        )
+        .order_by(TelegramSignIn.opened_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if before_code is not None:
+        before_code.choice = choice.value
+        db.flush()
+        return _show_code(db, before_code)
     row = _waiting_choice(db, TelegramSignIn.telegram_id == telegram_id, now)
     if row is None:
         return _reply(telegram_id, "nothing_waiting", _REMOVE_KEYBOARD)
-    if text == EMAIL_BUTTON:
+    if choice is TelegramSignInChoice.EMAIL:
         # Signing in with email happens on the page, never in Telegram; the
         # sign-in keeps waiting there.
         return _reply(telegram_id, "use_email", _REMOVE_KEYBOARD)
     try:
         failure = _create_chosen(db, row, now)
     except _Changed:
-        return _reply(telegram_id, "try_again", _ASK_FOR_CHOICE)
+        return _reply(telegram_id, "press_again")
     if failure is not None:
         return _reply(telegram_id, "refused", _REMOVE_KEYBOARD)
     return _reply(telegram_id, "created", _REMOVE_KEYBOARD)

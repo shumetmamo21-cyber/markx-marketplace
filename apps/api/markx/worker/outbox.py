@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import email_links
 from markx.core.db import session_scope
 from markx.images import service as images
-from markx.notifications import delivery
+from markx.notifications import delivery, security
 from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
 from markx.notifications.service import TOPIC_PUSH
@@ -90,6 +90,7 @@ HANDLERS: dict[str, Handler] = {
     ops.TOPIC_ALERT: ops.handle_alert,
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
     email_links.TOPIC_LINK: email_links.handle,
+    security.TOPIC_NOTICE: security.handle,
 }
 
 

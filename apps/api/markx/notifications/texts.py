@@ -228,6 +228,65 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
 }
 
+# About the person's own account (D-130): what happened, and what to do if it
+# was not them. No name, number, address or place: whoever reads the messages
+# of this Telegram account may not be the account's owner.
+ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
+    "auth.new_sign_in": {
+        "en": "MarkX: someone just signed in to your account. If it was you, there is nothing to "
+        "do. If not: open MarkX, go to Account, “Sign-in and security”, press “Sign out on every "
+        "device”, then sign in again and change your password.",
+        "am": "MarkX፦ አሁን ወደ መለያዎ የገባ ሰው አለ። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ MarkXን "
+        "ይክፈቱ፣ በመለያዎ «መግቢያና ደህንነት» ውስጥ «በሁሉም መሣሪያዎች ውጣ»ን ይጫኑ፣ ከዚያ እንደገና ገብተው "
+        "የይለፍ ቃልዎን ይቀይሩ።",
+    },
+    "auth.telegram_connected": {
+        "en": "MarkX: this Telegram account is now connected to your MarkX account. You can sign "
+        "in with it, and your MarkX messages also come here. If you did not connect it yourself "
+        "on MarkX, contact MarkX support at once; “Disconnect Telegram” alone is not enough.",
+        "am": "MarkX፦ ይህ የቴሌግራም መለያ አሁን ከMarkX መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የMarkX "
+        "መልዕክቶችዎም ወደዚህ ይመጣሉ። በMarkX ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የMarkX ድጋፍን ያግኙ፤ "
+        "«ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም።",
+    },
+    "auth.email_added": {
+        "en": "MarkX: an email address and a password were just added to your account, and can "
+        "sign in to it. If it was not you: sign out on every device on your account page, and "
+        "contact MarkX support at once.",
+        "am": "MarkX፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ "
+        "ካልሆኑ፦ በመለያ ገጽዎ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.email_corrected": {
+        "en": "MarkX: the email address of your account was just corrected. You sign in with the "
+        "new one now. If it was not you: change your password, sign out on every device, and "
+        "contact MarkX support at once.",
+        "am": "MarkX፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ "
+        "የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.password_changed": {
+        "en": "MarkX: the password of your account was just changed, and every other device was "
+        "signed out. If it was not you: choose a new one with “Forgot password?” on the sign-in "
+        "page, and contact MarkX support.",
+        "am": "MarkX፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ፦ "
+        "በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የMarkX ድጋፍንም ያግኙ።",
+    },
+    "auth.phone_changed": {
+        "en": "MarkX: the phone number of your account was changed to the number Telegram "
+        "confirmed. If it was not you, contact MarkX support.",
+        "am": "MarkX፦ የመለያዎ ስልክ ቁጥር ቴሌግራም ወዳረጋገጠው ቁጥር ተቀይሯል። እርስዎ ካልሆኑ የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.recovery_code_issued": {
+        "en": "MarkX: MarkX support made a recovery code for your account. If you did not ask for "
+        "it, sign in to MarkX now and cancel it on your account page: then it never works.",
+        "am": "MarkX፦ የMarkX ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ MarkX ይግቡና "
+        "በመለያ ገጽዎ ይሰርዙት፤ ያኔ በፍጹም አይሠራም።",
+    },
+    "auth.recovery_cancelled": {
+        "en": "MarkX: a recovery code for your account was cancelled. It will never work.",
+        "am": "MarkX፦ ለመለያዎ የተዘጋጀ የማስመለሻ ኮድ ተሰርዟል። በፍጹም አይሠራም።",
+    },
+}
+TELEGRAM_TEXTS |= ACCOUNT_TEXTS
+
 # The placeholders a Telegram text may use, each with the one parameter it
 # is filled from (D-102). Besides the order code: the weekly message's week
 # and counts, which must be plain whole numbers.

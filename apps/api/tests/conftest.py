@@ -359,7 +359,7 @@ def email_on(
 
     from markx.accounts import email_links, passwords
     from markx.core.config import get_config
-    from markx.notifications import email
+    from markx.notifications import email, security
     from markx.ops import checks, email_test, retention
 
     left = 3600 - time.time() % 3600
@@ -374,7 +374,7 @@ def email_on(
             "email_timeout_seconds": 5.0,
         }
     )
-    for module in (email, email_links, passwords, checks, email_test, retention):
+    for module in (email, email_links, passwords, security, checks, email_test, retention):
         monkeypatch.setattr(module, "get_config", lambda: config)
     monkeypatch.setenv("SSL_CERT_FILE", str(mail_certificate[0]))
     return mail_server

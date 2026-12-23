@@ -173,8 +173,9 @@ def test_review_3_no_code_for_an_account_with_a_telegram_account(
     # The number is recycled to a stranger. Rule 2a holds for Telegram.
     stranger = ApiClient(ip="203.0.113.20")
     tg.open_link(tg.start(stranger), STRANGER_TG)
-    assert tg.share_phone(STRANGER_TG, PHONE)["text"] == telegram_sign_in.REPLIES["refused"]
-    assert tg.check(stranger).json()["reason"] == "phone_on_other_telegram"
+    shared = tg.share_phone(STRANGER_TG, PHONE)
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["code"]
+    assert tg.type_code(stranger, shared).json()["reason"] == "phone_on_other_telegram"
     # The stranger calls support. The tool shows no phone number at all.
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
     looked_up = _lookup(support)
@@ -770,8 +771,7 @@ def test_after_a_staff_code_telegram_waits_seven_days_whichever_way_it_comes(
     browser = ApiClient(ip="198.51.100.183")
     tg.open_link(tg.start(browser), STRANGER_TG)
     shared = tg.share_phone(STRANGER_TG, SMS_PHONE_FROM_TELEGRAM)
-    assert shared["text"] == telegram_sign_in.REPLIES["refused"]
-    state = tg.check(browser).json()
+    state = tg.type_code(browser, shared).json()
     assert (state["state"], state["reason"]) == ("refused", "recently_recovered")
     db.rollback()
     assert _user(db).bound_telegram_id is None

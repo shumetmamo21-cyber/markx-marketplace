@@ -60,11 +60,11 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
 
       <section aria-labelledby="way-telegram" className={`${CARD} space-y-3 p-5`}>
         <h2 id="way-telegram" className={HEADING}>{byEmail ? e.wayTelegramSecond : e.wayTelegramTitle}</h2>
-        <p>{e.wayTelegramText}</p>
+        <p>{byEmail ? e.wayTelegramTextEmail : e.wayTelegramText}</p>
         {me ? (
           <PageLink href={account} className={BUTTON}>{t.account.title}</PageLink>
         ) : methods.telegram ? (
-          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors }} next={account} label={e.continueTelegram} quiet />
+          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={account} label={e.continueTelegram} quiet />
         ) : (
           <p className="font-semibold text-slate">{byEmail ? e.telegramUnavailableOther : e.telegramUnavailable}</p>
         )}
