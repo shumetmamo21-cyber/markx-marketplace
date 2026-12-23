@@ -390,6 +390,18 @@ jobs:
         working-directory: apps/web
         run: node e2e/team-invitation.mjs "$RUNNER_TEMP/shots"
 
+      # D-128: six small repairs. The words of the bar at the bottom on one line
+      # on small phones with wide letters; an application that says what is
+      # missing before it is sent; a guest who loads the page again after
+      # ordering and finds the order, in the same tab only; messages, photos
+      # and a suggested product whose answers were lost, sent again and there
+      # once; a problem MarkX decides while the pages are open. axe in English
+      # and in Amharic. It leaves a decided problem, an application and a
+      # suggested product in the demo data.
+      - name: Six small repairs (one line, what is missing, the guest's link, nothing twice, the decision)
+        working-directory: apps/web
+        run: node e2e/small-repairs.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A
@@ -408,6 +420,20 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/email-links.mjs "$RUNNER_TEMP/shots"
+      # D-128 (F-38, decided by the founder): an address that is not confirmed
+      # yet is corrected on the account page, with the password. The link goes
+      # to the new address alone and the old one ends; until it is opened the
+      # old address signs in; for an address that somebody has the page says
+      # the very same, and no email goes out. English and Amharic. The API and
+      # the played mail server are those of the step before.
+      - name: Correct an address that is not confirmed yet (F-38)
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+        working-directory: apps/web
+        run: node e2e/correct-email.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always()
         run: $COMPOSE up -d --wait api
