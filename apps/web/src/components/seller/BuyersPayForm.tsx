@@ -9,19 +9,24 @@ import { BUTTON, FIELD } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
+import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
 
 type Kind = "telebirr" | "bank";
 
 /** Where buyers pay for a digital item (D-132). What was saved stands above
- * the form, as buyers are shown it; the form starts empty again. */
-export function BuyersPayForm({ sellerId, kind: before, t }: { sellerId: string; kind: Kind; t: Pick<Messages, "digitalPay" | "seller" | "apiErrors"> }) {
+ * the form, as buyers are shown it; the form starts empty again. `proof` and
+ * `signIn`: what the owner shows first (`MoneyProof`, D-133). */
+export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { sellerId: string; kind: Kind; proof: Proof; signIn: string; t: Pick<Messages, "digitalPay" | "seller" | "apiErrors" | "moneyProof"> }) {
   const w = t.digitalPay;
   const { busy, act } = useActing();
   const [kind, setKind] = useState<Kind>(before);
+  const { needs, learn } = useMoneyProof(proof);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   return (
     <form
+      // Never into the address, should it be sent before the scripts have come.
+      method="post"
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
@@ -33,10 +38,12 @@ export function BuyersPayForm({ sellerId, kind: before, t }: { sellerId: string;
           setSaved(false);
           const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/buyer-payment-account", {
             params: { path: { seller_id: sellerId } },
-            body: { kind, bank_name: kind === "bank" ? text("bank_name") : null, account_name: text("account_name"), account_number: text("account_number") },
+            body: { kind, bank_name: kind === "bank" ? text("bank_name") : null, account_name: text("account_name"), account_number: text("account_number"), password: String(form.get("password") ?? "") || null },
           });
-          if (error) setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-          else {
+          if (error) {
+            learn(error);
+            setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+          } else {
             setSaved(true);
             element.reset();
           }
@@ -63,7 +70,10 @@ export function BuyersPayForm({ sellerId, kind: before, t }: { sellerId: string;
         <input key={kind} name="account_number" required inputMode={kind === "bank" ? "numeric" : "tel"} autoComplete="off" minLength={6} maxLength={40} className={FIELD} />
       </label>
       <label className="block space-y-1"><span className="block text-sm font-semibold">{w.accountName}</span><input name="account_name" required autoComplete="off" minLength={2} maxLength={100} className={FIELD} /></label>
-      <button type="submit" disabled={busy} className={BUTTON}>{w.save}</button>
+      <MoneyProof needs={needs} signIn={signIn} t={t.moneyProof}>
+        <input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="money-proof" className={FIELD} />
+      </MoneyProof>
+      {needs === "sign_in" ? null : <button type="submit" disabled={busy} className={BUTTON}>{w.save}</button>}
       {saved ? <DoneLine words={w.saved} /> : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
     </form>

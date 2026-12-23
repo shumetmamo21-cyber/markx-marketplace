@@ -5,11 +5,24 @@ from __future__ import annotations
 
 import io
 import random
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
 
 import pytest
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, JpegImagePlugin
 
-from markx.core.images import ImageTooComplex, NotAnImage, decode_clean, render_webp, sanitize_image
+from markx.core import images
+from markx.core.errors import AppError
+from markx.core.images import (
+    KEPT_SIDE,
+    ImageTooComplex,
+    NotAnImage,
+    decode_clean,
+    render_webp,
+    sanitize_image,
+)
 from markx.images.service import MAIN_MAX_BYTES, MAIN_SIDE, THUMB_MAX_BYTES, THUMB_SIDE
 
 
@@ -114,3 +127,123 @@ def test_anything_but_a_jpeg_png_or_webp_is_refused(data: bytes) -> None:
 def test_an_impossible_budget_is_reported_not_looped_forever() -> None:
     with pytest.raises(ImageTooComplex):
         render_webp(noisy_photo(800, 600), longest_side=800, max_bytes=50)
+
+
+# -- what a picture may cost while it is decoded (D-133) ------------------------------------------
+
+# Measured in a process of its own, as the API and the worker are; it writes
+# down the most memory it ever had. Before D-133 one such picture took more
+# than 600 MB, and a server gives the API 512.
+_MEASURE = """
+import io, re, sys
+from PIL import Image
+from markx.core.images import decode_clean, sanitize_image
+data = sys.stdin.buffer.read()
+clean, _ = sanitize_image(data)
+picture = decode_clean(clean)
+most = int(re.search(r"VmHWM:\\s+(\\d+)", open("/proc/self/status").read()).group(1))
+print(*picture.size, picture.mode, most // 1024)
+"""
+
+
+@pytest.mark.parametrize(
+    ("mode", "fmt", "options"),
+    [
+        ("RGB", "PNG", {}),
+        ("RGBA", "PNG", {}),
+        ("P", "PNG", {}),
+        ("RGB", "JPEG", {}),
+        ("RGB", "JPEG", {"progressive": True, "subsampling": 0}),
+        ("CMYK", "JPEG", {"progressive": True, "subsampling": 0}),
+        ("RGB", "WEBP", {}),
+    ],
+)
+def test_the_largest_picture_never_needs_more_memory_than_the_api_has(
+    mode: str, fmt: str, options: dict[str, object]
+) -> None:
+    size = {"RGB": (8000, 5000)}.get(mode, (7300, 4100)) if fmt != "WEBP" else (5000, 3200)
+    out = io.BytesIO()
+    Image.linear_gradient("L").resize(size).convert(mode).save(out, fmt, **options)
+    done = subprocess.run(
+        [sys.executable, "-c", _MEASURE], input=out.getvalue(), capture_output=True,
+        cwd=Path(__file__).resolve().parents[2], timeout=120, check=True,
+    )  # fmt: skip
+    width, height, kept, megabytes = done.stdout.split()
+    assert (int(width), kept) == (KEPT_SIDE, b"RGBA" if mode == "RGBA" else b"RGB")
+    assert abs(int(width) / int(height) - size[0] / size[1]) < 0.01
+    assert int(megabytes) < 450
+
+
+def test_a_large_photo_is_kept_smaller_upright_and_without_its_place() -> None:
+    clean, content_type = sanitize_image(phone_jpeg(4400, 3300))
+    assert content_type == "image/jpeg"
+    kept = Image.open(io.BytesIO(clean))
+    # Orientation 6: turned by 90 degrees, and its red half is on top.
+    assert (kept.size, dict(kept.getexif())) == ((KEPT_SIDE * 3 // 4, KEPT_SIDE), {})
+    red, green, blue = kept.convert("RGB").getpixel((1000, 300))  # type: ignore[misc]
+    assert (red > 150, green < 100, blue < 100) == (True, True, True)
+
+
+@pytest.mark.parametrize("mode", ["1", "L", "LA", "P", "RGB", "RGBA", "I;16"])
+def test_every_kind_of_png_is_read_large_and_small(mode: str) -> None:
+    for size in ((90, 60), (3600, 2400)):
+        out = io.BytesIO()
+        Image.new("L", size, 200).convert(mode).save(out, "PNG")
+        clean, content_type = sanitize_image(out.getvalue())
+        assert content_type == "image/png"
+        assert max(decode_clean(clean).size) == min(max(size), KEPT_SIDE)
+
+
+def test_a_webp_with_too_many_pixels_is_refused_before_it_is_read() -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (5000, 4000)).save(out, "WEBP")
+    with pytest.raises(NotAnImage):
+        sanitize_image(out.getvalue())
+
+
+def test_a_photo_that_carries_a_second_one_is_read_as_the_photo_it_shows() -> None:
+    """Many phones put a brighter copy or a depth map behind the photo (MPO)."""
+    out = io.BytesIO()
+    shown, behind = Image.new("RGB", (4200, 2800), "red"), Image.new("RGB", (90, 60), "blue")
+    shown.save(out, "MPO", save_all=True, append_images=[behind])
+    clean, content_type = sanitize_image(out.getvalue())
+    kept = Image.open(io.BytesIO(clean))
+    assert (content_type, kept.format, kept.size) == ("image/jpeg", "JPEG", (KEPT_SIDE, 2000))
+    red, _, blue = kept.convert("RGB").getpixel((50, 50))  # type: ignore[misc]
+    assert (red > 200, blue < 50) == (True, True)
+
+
+def test_a_large_jpeg_is_read_small_from_the_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[object] = []
+    real = JpegImagePlugin.JpegImageFile.draft
+
+    def draft(self: Any, mode: Any, size: Any) -> Any:
+        asked.append(size)
+        return real(self, mode, size)
+
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "draft", draft)
+    decode_clean(phone_jpeg(4400, 3300))
+    assert asked == [(KEPT_SIDE, 2250)]
+
+
+def test_drawing_from_a_kept_picture_takes_a_turn_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(images, "WAIT_SECONDS", 0.05)
+    data = phone_jpeg()
+    with images._turn(), pytest.raises(AppError) as refused:
+        decode_clean(data)
+    assert refused.value.code == "pictures_busy"
+    assert decode_clean(data).size
+
+
+def test_more_waiting_photos_than_there_is_room_for_are_sent_away_at_once() -> None:
+    data = phone_jpeg()
+    taken = [images._waiting.acquire(blocking=False) for _ in range(images.WAITING_AT_MOST)]
+    try:
+        assert all(taken)
+        with pytest.raises(AppError) as refused:
+            sanitize_image(data)
+        assert (refused.value.code, refused.value.status_code) == ("pictures_busy", 503)
+    finally:
+        for _ in taken:
+            images._waiting.release()
+    assert sanitize_image(data)[1] == "image/jpeg"

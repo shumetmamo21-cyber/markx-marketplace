@@ -7,6 +7,7 @@ application code enforces is not a rule.
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
@@ -282,6 +283,210 @@ def test_the_readonly_role_cannot_read_credentials(readonly_engine: Engine, tabl
     with readonly_engine.connect() as connection, pytest.raises(ProgrammingError) as excinfo:
         connection.execute(text(f"select * from {table} limit 1"))
     assert "permission denied" in str(excinfo.value)
+
+
+# D-133: what the role for analysis reads, table by table. A new table is
+# readable by it unless its migration says otherwise, so whoever adds one
+# writes it here, in one list or the other, after thinking about it.
+READ_FOR_FIGURES = frozenset(
+    [
+        "alembic_version",
+        "analytics_events",
+        "attribute_option_translations",
+        "attribute_options",
+        "attribute_translations",
+        "attributes",
+        "audit_log",
+        "backup_runs",
+        "brands",
+        "cart_items",
+        "carts",
+        "categories",
+        "category_attributes",
+        "category_translations",
+        "commission_rules",
+        "delivery_areas",
+        "delivery_rates",
+        "delivery_zones",
+        "dispute_cases",
+        "dispute_messages",
+        "fee_charges",
+        "gate_photos",
+        "inventory",
+        "inventory_movements",
+        "inventory_reservations",
+        "ledger_accounts",
+        "ledger_entries",
+        "ledger_transactions",
+        "notification_deliveries",
+        "notifications",
+        "offer_price_history",
+        "offers",
+        "ops_alerts",
+        "order_items",
+        "order_status_events",
+        "orders",
+        "payment_attempts",
+        "payment_intents",
+        "problem_photos",
+        "product_aliases",
+        "product_images",
+        "product_requests",
+        "product_translations",
+        "product_variants",
+        "products",
+        "rate_limit_counters",
+        "rating_summaries",
+        "reports",
+        "restricted_terms",
+        "reviews",
+        "scheduled_jobs",
+        "search_documents",
+        "search_queries",
+        "search_synonyms",
+        "seller_bill_lines",
+        "seller_bills",
+        "seller_documents",
+        "seller_members",
+        "seller_order_reminders",
+        "seller_orders",
+        "seller_weekly_reports",
+        "sellers",
+        "settings",
+        "shipments",
+        "stores",
+        "telegram_updates",
+        "tracking_events",
+    ]
+)
+HIDDEN_FROM_ANALYSIS = frozenset(
+    [
+        "account_invitations",
+        "account_recovery_codes",
+        "addresses",
+        "data_requests",
+        "digital_assets",
+        "digital_payments",
+        "email_links",
+        "email_messages",
+        "known_browsers",
+        "otp_challenges",
+        "otp_locks",
+        "outbox",
+        "payment_claims",
+        "seller_buyer_payment_accounts",
+        "seller_invitations",
+        "seller_payout_accounts",
+        "sessions",
+        "sms_messages",
+        "staff_members",
+        "team_invitations",
+        "telegram_init_data_uses",
+        "telegram_link_tokens",
+        "telegram_sign_ins",
+        "users",
+    ]
+)
+
+
+# In those tables, what says who somebody is, how to reach them, where they live
+# or what they wrote. A table with a column here is granted column by column, so
+# a column added to it later is hidden until a migration grants it.
+HIDDEN_COLUMNS = {
+    "audit_log": {"before", "after", "ip"},
+    "cart_items": {"note"},
+    "carts": {"anon_token_hash"},
+    "dispute_cases": {"description", "decision_reason"},
+    "dispute_messages": {"body"},
+    "fee_charges": {"reversal_note"},
+    "gate_photos": {"file_key"},
+    "notifications": {"params"},
+    "order_items": {"buyer_note", "serial_number", "digital_key_encrypted"},
+    "order_status_events": {"reason"},
+    "orders": {
+        "address_snapshot", "guest_phone", "guest_network_hash", "guest_browser_hash",
+        "buyer_network_hash", "idempotency_key",
+    },
+    "payment_attempts": {"provider_reference", "raw_result"},
+    "problem_photos": {"file_key"},
+    "product_requests": {"contact_phone", "note"},
+    "rate_limit_counters": {"bucket"},
+    "reports": {"note", "resolution_note"},
+    "seller_bills": {"paid_reference"},
+    "seller_orders": {"closed_reason"},
+    "seller_documents": {"file_key", "review_note"},
+    "sellers": {
+        "legal_name", "tin", "licence_number", "contact_phone", "shop_address", "shop_latitude",
+        "shop_longitude", "review_note",
+    },
+    "shipments": {"rider_name", "rider_phone"},
+    "tracking_events": {"note"},
+}  # fmt: skip
+# A column with such a name says something about a person, in every table.
+ABOUT_A_PERSON = re.compile(
+    r"phone|email|address|latitude|longitude|recipient|landmark|legal_name|rider_name"
+    r"|_hash$|token|password|secret|encrypted|^ip$|^tin$|^before$|^after$|^params$|^body$"
+)
+SAYS_NOTHING = {
+    # A review is public; an address's id is no address.
+    ("reviews", "body"), ("offers", "warranty_note"),
+}  # fmt: skip
+
+
+def test_it_is_decided_for_every_table_whether_the_readonly_role_reads_it(
+    readonly_engine: Engine,
+) -> None:
+    with readonly_engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                "select relname, has_any_column_privilege(oid, 'select') from pg_class "
+                "where relnamespace = 'public'::regnamespace and relkind = 'r'"
+            )
+        ).all()
+        assert {name for name, reads in rows if reads} == READ_FOR_FIGURES | {"users"}
+        assert {name for name, reads in rows if not reads} == HIDDEN_FROM_ANALYSIS - {"users"}
+        # Of an account: how many and since when, and never who.
+        connection.execute(text("select id, language, status, created_at from users"))
+    for column in ("phone", "email", "password_hash", "name", "telegram_id", "new_email"):
+        with readonly_engine.connect() as connection, pytest.raises(ProgrammingError):
+            connection.execute(text(f"select {column} from users"))
+
+
+def test_the_readonly_role_reads_nothing_about_a_person_in_any_table(
+    readonly_engine: Engine,
+) -> None:
+    with readonly_engine.connect() as connection:
+        columns = connection.execute(
+            text(
+                "select c.relname, a.attname, has_column_privilege(c.oid, a.attnum, 'select') "
+                "from pg_class c join pg_attribute a on a.attrelid = c.oid "
+                "where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' "
+                "and a.attnum > 0 and not a.attisdropped"
+            )
+        ).all()
+        hidden: dict[str, set[str]] = {}
+        for table, column, reads in columns:
+            if table in READ_FOR_FIGURES and not reads:
+                hidden.setdefault(table, set()).add(column)
+        assert hidden == HIDDEN_COLUMNS
+        assert (
+            not {
+                (table, column)
+                for table, column, reads in columns
+                if reads and ABOUT_A_PERSON.search(column) and not column.endswith("_id")
+            }
+            - SAYS_NOTHING
+        )
+        # What figures need is still there.
+        connection.execute(text("select id, code, channel, created_at from orders"))
+        connection.execute(text("select action, target_type, occurred_at from audit_log"))
+    for statement in (
+        "select * from orders", "select address_snapshot from orders",
+        "select guest_phone from orders", "select contact_phone from sellers",
+        "select rider_phone from shipments", "select after from audit_log",
+    ):  # fmt: skip
+        with readonly_engine.connect() as connection, pytest.raises(ProgrammingError):
+            connection.execute(text(statement))
 
 
 def test_no_role_is_a_superuser_or_can_create_databases(migrator_engine: Engine) -> None:

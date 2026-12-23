@@ -101,6 +101,11 @@ def _drain(now: datetime | None = None) -> Any:
     return run_once(now or datetime.now(UTC), jobs=NO_JOBS).outbox
 
 
+def _after_a_crash() -> datetime:
+    """When a worker that is started again comes back to the message (D-133)."""
+    return datetime.now(UTC) + outbox.retry_delay(1)
+
+
 # -- 1, 2: no Telegram provider on a real server --------------------------------------------
 
 
@@ -711,7 +716,8 @@ def test_telegram_crash_before_the_provider_answers_is_sent_again(
     assert db.scalar(select(Outbox.status)) == "pending"
 
     monkeypatch.undo()
-    assert _drain().done == 1
+    assert _drain().handled == 0  # its attempt counted: it waits its turn (D-133)
+    assert _drain(_after_a_crash()).done == 1
     assert _deliveries(db)[(ORDER_ALERT, "telegram")] == ("accepted", "interrupted", 2)
     assert len(read_dev_push_outbox()) == 1
 
@@ -737,7 +743,7 @@ def test_telegram_crash_after_the_provider_accepted_can_send_twice(
     with pytest.raises(Crash):
         _drain()
     monkeypatch.undo()
-    _drain()
+    _drain(_after_a_crash())
     sent = read_dev_push_outbox()
     assert len(sent) == 2
     # Both carry the same key, so an adapter that remembers keys could refuse one.
@@ -766,7 +772,8 @@ def test_sms_crash_after_the_provider_accepted_is_never_sent_twice(
     assert _deliveries(db)[(ORDER_ALERT, "sms")] == ("sending", None, 1)
     assert db.scalar(select(SmsMessage.status)) == "pending"
     monkeypatch.undo()
-    assert _drain().done == 1
+    assert _drain().handled == 0  # its attempt counted: it waits its turn (D-133)
+    assert _drain(_after_a_crash()).done == 1
     # At-most-once: unknown, flagged, and the one message is the only one.
     assert _deliveries(db)[(ORDER_ALERT, "sms")] == ("unknown", "interrupted", 1)
     assert len(read_dev_sms_inbox("+251911000001")) == 1
@@ -790,7 +797,7 @@ def test_sms_crash_before_the_provider_answers_is_flagged_not_resent(
     with pytest.raises(Crash):
         _drain()
     monkeypatch.undo()
-    _drain()
+    _drain(_after_a_crash())
     # MarkX cannot tell this from the case above, so it is the same answer:
     # possibly lost, never doubled, and reported by the monitoring.
     assert _deliveries(db)[(ORDER_ALERT, "sms")] == ("unknown", "interrupted", 1)

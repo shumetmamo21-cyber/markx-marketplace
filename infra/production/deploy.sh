@@ -453,6 +453,9 @@ cmd_deploy() {
   previous="$(last_release)"
   [[ "$previous" == "$release" ]] && previous=""
   if [[ -f "$halt_file" ]]; then say "note: the last deployment halted ($halt_file); this one replaces it"; fi
+  # D-133: three new images need room, and a full disk stops the database.
+  [[ "$(disk_state)" == ok ]] \
+    || fail "the disk is nearly full (less than 3 GB or 10% free). Make room first: 'The disk is nearly full' in docs/runbooks/deploy.md. Nothing was changed."
   cmd_check
   say "== build release $release"
   compose build api web backup
@@ -760,10 +763,31 @@ container_report() {
   done
 }
 
-# What is wrong with a container, in words; nothing when it is fine.
+# D-133: the disk that holds the database, the images and the backups in the
+# making. When it is full PostgreSQL stops, and an alert that needs the
+# database can no longer be sent; this one needs none.
+# PROVISIONAL (P-133-7): "nearly full" is less than 3 GB or less than 10% free.
+disk_state() {
+  local path free total
+  for path in /var/lib/docker "$(setting MARKX_BACKUP_HOST_DIR)" /; do
+    [[ -n "$path" && -d "$path" ]] || continue
+    read -r total free < <(df -Pk "$path" 2>/dev/null | awk 'NR == 2 { print $2, $4 }') || continue
+    [[ "$total" =~ ^[0-9]+$ && "$free" =~ ^[0-9]+$ ]] || continue
+    if (( free < 3 * 1024 * 1024 || free * 10 < total )); then printf 'low'; return 0; fi
+  done
+  printf 'ok'
+}
+
+# What is wrong with a container (or the disk), in words; nothing when it is
+# fine. "starting" is one that never gets well: each new start of a container
+# that keeps stopping says so, and it is all that is seen of it (D-133).
 container_problem() { # state, health
   case "$1" in
-    running) if [[ "$2" == unhealthy ]]; then printf 'unhealthy'; fi ;;
+    ok) ;;
+    low) printf 'nearly full' ;;
+    running)
+      if [[ "$2" == unhealthy ]]; then printf 'unhealthy'
+      elif [[ "$2" == starting ]]; then printf 'still starting'; fi ;;
     missing) printf 'missing (no container)' ;;
     *) printf '%s' "$1" ;;  # exited, dead, restarting, paused, created
   esac
@@ -771,7 +795,8 @@ container_problem() { # state, health
 }
 
 # Every five minutes (the markx-watch timer): a container that has been
-# unhealthy, stopped or missing for MARKX_CONTAINER_ALERT_MINUTES alerts the
+# unhealthy, stopped, missing or still starting, or a disk that has been nearly
+# full (D-133), for MARKX_CONTAINER_ALERT_MINUTES alerts the
 # staff group once, and once more when it is fine again. Docker's own
 # "unhealthy" status tells no one; this does. What it cannot see (the whole
 # server, or Docker itself, gone) is the outside heartbeat's job.
@@ -792,12 +817,18 @@ cmd_watch() {
   while read -r service state health; do
     problem="$(container_problem "$state" "$health")"
     if [[ -n "$problem" ]]; then
-      bad=1
       s="${since[$service]:-$now}"; a="${alerted[$service]:-0}"
       minutes=$(( (now - s) / 60 ))
+      # Every container starts once, after a deployment say: no fault until it
+      # has been at it for as long as the others are given.
+      if [[ "$problem" != "still starting" ]] || (( minutes >= watch_minutes )); then bad=1; fi
       say "  PROBLEM  $service: $problem for $minutes minute(s)"
       if [[ "$a" == 0 ]] && (( now - s >= watch_minutes * 60 )); then
-        if notify opened "container.$service" "The $service container on the $stage server has been $problem for $minutes minutes. See: deploy.sh status (docs/runbooks/deploy.md)."; then
+        local words="The $service container on the $stage server has been $problem for $minutes minutes. See: deploy.sh status (docs/runbooks/deploy.md)."
+        if [[ "$service" == disk ]]; then
+          words="The disk of the $stage server is nearly full. When it is full, the shop stops. See: The disk is nearly full (docs/runbooks/deploy.md)."
+        fi
+        if notify opened "container.$service" "$words"; then
           a=1
         else
           say "  the alert about $service could not be delivered; trying again next time"
@@ -806,11 +837,13 @@ cmd_watch() {
       new_state+="$service $s $a"$'\n'
     else
       if [[ "${alerted[$service]:-0}" == 1 ]]; then
-        notify resolved "container.$service" "The $service container on the $stage server is $state again." \
+        local fine="The $service container on the $stage server is $state again."
+        if [[ "$service" == disk ]]; then fine="The disk of the $stage server has room again."; fi
+        notify resolved "container.$service" "$fine" \
           || say "  the all-clear about $service could not be delivered"
       fi
     fi
-  done < <(container_report)
+  done < <(container_report; printf 'disk %s -\n' "$(disk_state)")
   printf '%s' "$new_state" > "$state_file.tmp"; mv -f "$state_file.tmp" "$state_file"
   (( bad == 0 )) || fail "a container is not healthy (see above)"
   say "watch: every container is running and healthy"

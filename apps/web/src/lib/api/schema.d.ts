@@ -973,7 +973,10 @@ export interface paths {
         };
         /**
          * Staff Read Order
-         * @description Any order by its code, with every part and its full timeline (P11).
+         * @description Any order by its code, with every part and its full timeline (P11). It is
+         *     written down who opened it, once an hour (D-133). A role that decides about
+         *     bills and not about orders does not see how to reach the buyer
+         *     (PROVISIONAL P-133-5).
          */
         get: operations["staff_read_order_api_v1_admin_orders__code__get"];
         put?: never;
@@ -1201,7 +1204,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Seller For Review */
+        /**
+         * Read Seller For Review
+         * @description Who opened a shop's papers and people is written down, once an hour (D-133).
+         */
         get: operations["read_seller_for_review_api_v1_admin_sellers__seller_id__get"];
         put?: never;
         post?: never;
@@ -5588,6 +5594,8 @@ export interface components {
              * @enum {string}
              */
             kind: "telebirr" | "bank";
+            /** Password */
+            password?: string | null;
         };
         /**
          * BuyerPaymentAccountOut
@@ -7627,6 +7635,8 @@ export interface components {
              * @enum {string}
              */
             kind: "bank" | "wallet";
+            /** Password */
+            password?: string | null;
             /** Provider Name */
             provider_name: string;
         };

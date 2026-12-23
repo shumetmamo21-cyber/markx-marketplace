@@ -50,7 +50,19 @@ server {
     # the domain (the API made the same choice, D-084).
     add_header Strict-Transport-Security "max-age=${MARKX_HSTS_MAX_AGE}" always;
 
-    limit_conn markx_connections 64;
+    # Each request on its way counts, not each phone (HTTP/2), and many phones
+    # share one carrier address: a page asks for up to twenty things at once
+    # (PROVISIONAL P-133-6; 64 until D-133).
+    limit_conn markx_connections 192;
+
+    # A page that waits for somebody in Telegram asks every few seconds whether
+    # they are back. That is no try at signing in, so it does not use up what
+    # the next location allows everybody behind one carrier address (D-133).
+    # The browser's own secret decides what it learns (D-101).
+    location = /api/v1/auth/telegram/sign-in/check {
+        limit_req zone=markx_requests burst=80 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
 
     # Sign-in, codes and staff sign-in: a tighter edge limit (H.2).
     location ^~ /api/v1/auth/ {
@@ -78,8 +90,28 @@ server {
     location ~ ^/api/v1/(admin/catalog/products/[^/]+/images|me/addresses/[^/]+/gate-photo|me/orders/[^/]+/seller-orders/[^/]+/problem/photos|seller/[^/]+/(documents|listings|listings/[^/]+/(photos|digital-file)|orders/[^/]+/problem/photos|product-proposals|products/[^/]+/photos|store/logo))$ {
         client_max_body_size 21m;
         client_body_timeout 60s;
+        # PROVISIONAL (P-133-6): the API reads a file only once it has arrived
+        # here, so this is also the most it is ever given at once.
+        limit_conn markx_connections 192;
+        limit_conn markx_uploads_of_one 6;
+        limit_conn markx_uploads 12;
         limit_req zone=markx_requests burst=40 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    # An order's own link is all it takes to open the order (D-108), and nginx
+    # writes a whole address into its error log. So nothing about these two is
+    # written there but what stops nginx itself (D-133); the access log has
+    # the path, as for every page.
+    location ^~ /api/v1/track/ {
+        error_log /dev/stderr crit;
+        limit_req zone=markx_requests burst=80 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+    location ~ ^/(am|en)/track/ {
+        error_log /dev/stderr crit;
+        limit_req zone=markx_requests burst=80 nodelay;
+        include /etc/nginx/snippets/proxy-web.conf;
     }
 
     # Every other API call: JSON of at most 1 MB (http block).

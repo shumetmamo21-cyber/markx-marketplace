@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 
+from markx.accounts import passwords
 from markx.accounts.deps import (
     CurrentPrincipal,
     Principal,
@@ -31,6 +33,7 @@ from markx.accounts.permissions import (
     seller_capabilities,
 )
 from markx.accounts.schemas import InvitationLinkOut
+from markx.audit.service import record_view
 from markx.billing import service as billing
 from markx.billing.router import OwedBillsOut
 from markx.core import ratelimit, settings_store
@@ -261,6 +264,14 @@ def read_document_content(
 # -- payout account --------------------------------------------------------------
 
 
+def _proof(db: Db, context: SellerContext, password: str | None) -> Callable[[], None]:
+    """What the owner shows before money goes somewhere else (D-133)."""
+    principal = context.principal
+    return lambda: passwords.prove_owner(
+        db, principal.user.id, principal.session, password=password
+    )
+
+
 @router.get("/{seller_id}/payout-accounts", response_model=list[PayoutAccountOut])
 def list_payout_accounts(context: PayoutOwner, db: Db) -> list[PayoutAccountOut]:
     return [
@@ -277,7 +288,7 @@ def set_payout_account(
     account = service.set_payout_account(
         db, context.principal.actor(request), context.seller, kind=body.kind,
         provider_name=body.provider_name, account_name=body.account_name,
-        account_number=body.account_number,
+        account_number=body.account_number, prove=_proof(db, context, body.password),
     )  # fmt: skip
     return PayoutAccountOut.model_validate(account)
 
@@ -308,7 +319,7 @@ def change_buyer_payment_account(
     account = buyer_payments.change(
         db, context.principal.actor(request), context.seller, context.principal.user,
         kind=body.kind, bank_name=body.bank_name, account_name=body.account_name,
-        account_number=body.account_number,
+        account_number=body.account_number, prove=_proof(db, context, body.password),
     )  # fmt: skip
     return _buyer_payment_out(account)
 
@@ -655,8 +666,13 @@ def list_sellers(
 
 
 @admin_router.get("/{seller_id}", response_model=SellerAdminOut)
-def read_seller_for_review(seller_id: uuid.UUID, _: SellerReviewer, db: Db) -> SellerAdminOut:
-    return _admin_out(db, _reviewable(db, seller_id))
+def read_seller_for_review(
+    seller_id: uuid.UUID, staff: SellerReviewer, request: Request, db: Db
+) -> SellerAdminOut:
+    """Who opened a shop's papers and people is written down, once an hour (D-133)."""
+    seller = _reviewable(db, seller_id)
+    record_view(db, staff.actor(request), "seller", seller.id)
+    return _admin_out(db, seller)
 
 
 @admin_router.post("/{seller_id}/documents/{document_id}/link", response_model=DocumentLinkOut)

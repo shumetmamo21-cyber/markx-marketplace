@@ -8,6 +8,7 @@ import {
   createBrowserApi,
   errorCode,
   getSafely,
+  hasSignedOut,
   isConnectionProblem,
   NETWORK_FAILED,
   sendForm,
@@ -176,5 +177,26 @@ describe("a file download", () => {
     expect(refused.ok ? "" : errorCode(refused.body)).toBe("export_period_invalid");
     answer(() => new Response("a,b\n", { status: 200 }));
     expect(await getSafely("/x", (r) => r.text())).toEqual({ ok: true, value: "a,b\n" });
+  });
+});
+
+describe("the proxy's own refusal, and signing out (D-133)", () => {
+  it("reads as too many requests, and the API's own words stay", async () => {
+    answer(() => new Response("<html>429 Too Many Requests</html>", { status: 429, headers: { "Content-Type": "text/html" } }));
+    expect(errorCode((await addToCart(createBrowserApi(undefined, ORIGIN))).error)).toBe("rate_limited");
+    answer(() => json(429, apiError("password_sign_in_paused")));
+    expect(errorCode((await addToCart(createBrowserApi(undefined, ORIGIN))).error)).toBe("password_sign_in_paused");
+  });
+  it("is done only when the API ended the session or knows of none", async () => {
+    const signOut = async (reply: () => Promise<Response> | Response) => {
+      answer(reply);
+      return hasSignedOut((await createBrowserApi(undefined, ORIGIN).POST("/api/v1/auth/sign-out", {})).error);
+    };
+    expect(await signOut(() => json(200, { ok: true }))).toBe(true);
+    expect(await signOut(() => json(401, apiError("not_authenticated")))).toBe(true);
+    expect(await signOut(() => json(403, apiError("csrf_token_invalid")))).toBe(false);
+    expect(await signOut(() => new Response("<html>", { status: 429 }))).toBe(false);
+    expect(await signOut(() => new Response("<html>", { status: 502 }))).toBe(false);
+    expect(await signOut(() => Promise.reject(new TypeError("Failed to fetch")))).toBe(false);
   });
 });

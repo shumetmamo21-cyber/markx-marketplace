@@ -45,6 +45,13 @@ exit 0
 """
 
 
+# The server's disk, so that no test depends on the one it runs on (D-133).
+FAKE_DF = r"""#!/usr/bin/env bash
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/sda1 ${FAKE_DISK_TOTAL:-30000000} 1 ${FAKE_DISK_FREE:-20000000} 1% /"
+"""
+
+
 @dataclass
 class Server:
     root: Path
@@ -87,6 +94,9 @@ def server(tmp_path: Path) -> Server:
     docker = bin_dir / "docker"
     docker.write_text(FAKE_DOCKER)
     docker.chmod(0o755)
+    df = bin_dir / "df"
+    df.write_text(FAKE_DF)
+    df.chmod(0o755)
     config, tls = tmp_path / "etc", tmp_path / "tls"
     config.mkdir()
     tls.mkdir()
@@ -175,6 +185,50 @@ def test_a_one_off_compose_run_container_is_not_the_service(server: Server) -> N
     with (server.root / "ps.txt").open("a") as f:
         f.write("backup markx-production-backup-run-1a2b3c exited -\n")
     assert server.deploy_sh("watch").returncode == 0
+
+
+def test_a_container_that_never_gets_past_its_start_is_told_like_any_other(server: Server) -> None:
+    """D-133: one that keeps stopping is seen as "starting" each time."""
+    server.containers(worker="running starting")
+    first = server.deploy_sh("watch")
+    # As after every deployment: no fault yet.
+    assert first.returncode == 0, first.stderr
+    assert "worker: still starting for 0 minute(s)" in first.stdout
+    server.age_state(8)
+    server.containers(worker="restarting -")
+    assert server.deploy_sh("watch").returncode == 1
+    server.containers(worker="running starting")
+    server.deploy_sh("watch")
+    assert server.notifications() == []
+    server.age_state(16)  # through both: its time was never begun again
+    assert server.deploy_sh("watch").returncode == 1
+    (sent,) = server.notifications()
+    assert "still starting" in sent
+    server.containers()
+    assert server.deploy_sh("watch").returncode == 0
+    assert len(server.notifications()) == 2
+
+
+def test_a_disk_that_is_nearly_full_is_told_and_stops_a_deployment(server: Server) -> None:
+    server.containers()
+    for low in (
+        {"FAKE_DISK_TOTAL": "20000000", "FAKE_DISK_FREE": "2900000"},  # less than 3 GB
+        {"FAKE_DISK_TOTAL": "100000000", "FAKE_DISK_FREE": "9000000"},  # less than a tenth
+    ):
+        result = server.deploy_sh("watch", **low)
+        assert result.returncode == 1
+        assert "disk: nearly full for 0 minute(s)" in result.stdout
+    assert server.notifications() == []
+    server.age_state(16)
+    server.deploy_sh("watch", FAKE_DISK_FREE="2900000")
+    (sent,) = server.notifications()
+    assert "disk of the local server is nearly full" in sent
+    refused = server.deploy_sh("deploy", "rel2", FAKE_DISK_FREE="2900000")
+    assert refused.returncode != 0
+    assert "the disk is nearly full" in refused.stderr + refused.stdout
+    assert not [line for line in server.log if " build " in f" {line} "]
+    assert server.deploy_sh("watch").returncode == 0
+    assert "has room again" in server.notifications()[-1]
 
 
 def test_the_watch_timer_is_written_with_this_servers_paths(server: Server) -> None:

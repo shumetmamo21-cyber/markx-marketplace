@@ -29,6 +29,8 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
   return (
     <form
       ref={form}
+      // Never into the address, should it be sent before the scripts have come.
+      method="post"
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();

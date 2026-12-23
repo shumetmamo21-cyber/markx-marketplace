@@ -40,5 +40,8 @@ export function safeNext(value: string | string[] | undefined | null, fallback: 
     return fallback;
   }
   if (url.origin !== PLACEHOLDER_ORIGIN) return fallback;
+  // The parser takes "." and ".." out of a path, and what is left may begin
+  // with two slashes, which a browser reads as another site (D-133).
+  if (url.pathname.startsWith("//")) return fallback;
   return `${url.pathname}${url.search}${url.hash}`;
 }

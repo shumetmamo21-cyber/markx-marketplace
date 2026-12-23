@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { getSignedIn } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
 
@@ -25,6 +26,8 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
   const accounts = allowed(await api.GET("/api/v1/seller/{seller_id}/payout-accounts", { params: { path: { seller_id: sellerId } } }));
   if (!accounts) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
+  // The first account of an application changes nothing yet (D-133).
+  const proof = accounts.length === 0 ? "none" : ((await getSignedIn())?.proof_needed ?? "none");
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.payoutTitle}</h1>
@@ -43,7 +46,7 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
         ))}
       </ul>
       <section className={`${CARD} p-4`}>
-        <PayoutForm sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.payoutKind} />
+        <PayoutForm sellerId={sellerId} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/payout`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof }} kinds={t.labels.payoutKind} />
       </section>
     </div>
   );

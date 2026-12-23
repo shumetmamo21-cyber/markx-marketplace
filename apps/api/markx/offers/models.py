@@ -101,6 +101,12 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
         UniqueConstraint("seller_id", "variant_id", "condition"),
         Index("ix_offers_variant_live", "variant_id", postgresql_where=text("status = 'active'")),
         Index("ix_offers_seller_status", "seller_id", "status"),
+        # What staff took down is looked for on every page of products (D-133).
+        Index(
+            "ix_offers_variant_taken_down",
+            "variant_id",
+            postgresql_where=text("removed_by_staff_at is not null"),
+        ),
         Index(
             "ix_offers_price_confirmed_live",
             "price_confirmed_at",

@@ -2148,6 +2148,19 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           }
         },
         "required": [
@@ -7511,6 +7524,19 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           },
           "provider_name": {
             "maxLength": 200,
@@ -17891,7 +17917,7 @@
     },
     "/api/v1/admin/orders/{code}": {
       "get": {
-        "description": "Any order by its code, with every part and its full timeline (P11).",
+        "description": "Any order by its code, with every part and its full timeline (P11). It is\nwritten down who opened it, once an hour (D-133). A role that decides about\nbills and not about orders does not see how to reach the buyer\n(PROVISIONAL P-133-5).",
         "operationId": "staff_read_order_api_v1_admin_orders__code__get",
         "parameters": [
           {
@@ -18727,6 +18753,7 @@
     },
     "/api/v1/admin/sellers/{seller_id}": {
       "get": {
+        "description": "Who opened a shop's papers and people is written down, once an hour (D-133).",
         "operationId": "read_seller_for_review_api_v1_admin_sellers__seller_id__get",
         "parameters": [
           {

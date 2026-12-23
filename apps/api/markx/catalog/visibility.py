@@ -2,7 +2,10 @@
 
 The founder's decision: **a buyer must always see a photo.** So a product is
 shown to buyers only when it is approved **and** has at least one catalogue
-picture that is ready (rendered by the worker; D-062). Every buyer-facing
+picture that is ready (rendered by the worker; D-062). **A shop's own listing**
+(D-114) stands and falls with its shop: it is hidden, with its words and its
+photos, while staff have taken it down and while its shop does not trade
+(D-133); before that only its price and its "Buy" went. Every buyer-facing
 query asks this module, never `Product.status` alone: the product page, its
 offers, pictures, reviews and price history, search and categories, a
 store's price list, the cart, checkout, "order again" and reports.
@@ -24,10 +27,19 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
-from markx.catalog.models import ImageKind, ImageStatus, Product, ProductImage, ProductStatus
+from markx.catalog.models import (
+    ImageKind,
+    ImageStatus,
+    Product,
+    ProductImage,
+    ProductStatus,
+    ProductVariant,
+)
+from markx.offers.models import Offer
+from markx.sellers.models import Seller, SellerStatus
 
 # A picture that counts for approval: uploaded and not failed or removed.
 APPROVABLE_PHOTO_STATUSES = (ImageStatus.PROCESSING.value, ImageStatus.READY.value)
@@ -42,16 +54,34 @@ def has_ready_photo(product_id: Any = Product.id) -> ColumnElement[bool]:
     )
 
 
+def listing_may_show() -> ColumnElement[bool]:
+    """A shop's own listing may show while its shop trades and staff have not
+    taken it down; every other product always may. A condition on `Product`."""
+    # Aliases: the query around it often reads the same tables for itself.
+    shop, version, offer = aliased(Seller), aliased(ProductVariant), aliased(Offer)
+    trades = exists().where(
+        shop.id == Product.owner_seller_id, shop.status == SellerStatus.ACTIVE.value
+    )
+    taken_down = exists().where(
+        version.product_id == Product.id,
+        offer.variant_id == version.id,
+        offer.removed_by_staff_at.is_not(None),
+    )
+    return or_(Product.owner_seller_id.is_(None), and_(trades, ~taken_down))
+
+
 def shown_to_buyers() -> ColumnElement[bool]:
     """The SQL condition for "a buyer may see this product" (on `Product`)."""
-    return and_(Product.status == ProductStatus.APPROVED.value, has_ready_photo(Product.id))
+    return and_(
+        Product.status == ProductStatus.APPROVED.value,
+        has_ready_photo(Product.id),
+        listing_may_show(),
+    )
 
 
 def is_shown(db: Session, product: Product) -> bool:
     """The same rule for one product already loaded."""
-    if product.status != ProductStatus.APPROVED:
-        return False
-    return bool(db.scalar(select(has_ready_photo(product.id))))
+    return product.id in shown_ids(db, {product.id})
 
 
 def shown_ids(db: Session, product_ids: set[uuid.UUID]) -> set[uuid.UUID]:

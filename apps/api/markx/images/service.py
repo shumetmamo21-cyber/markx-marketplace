@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -55,9 +56,10 @@ from markx.core.ids import uuid7
 from markx.core.images import (
     ImageTooComplex,
     NotAnImage,
+    RenderedImage,
     decode_clean,
     render_webp,
-    sanitize_image,
+    sanitize_photo,
 )
 from markx.core.security import constant_time_equal, sign
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
@@ -110,7 +112,29 @@ class CleanUpload:
 
 def clean_upload(db: Session, data: bytes) -> CleanUpload:
     """Refuse an empty, oversized or non-picture upload; otherwise return the
-    picture decoded and written out again, without its metadata."""
+    picture decoded and written out again, without its metadata. It may wait
+    for its turn (D-133), so nobody calls it while holding a lock that
+    somebody else needs."""
+    _check_size(db, data)
+    try:
+        clean, content_type, (width, height) = sanitize_photo(data)
+    except NotAnImage as exc:
+        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
+    return CleanUpload(data=clean, width=width, height=height, content_type=content_type)
+
+
+def private_photo(db: Session, data: bytes, *, longest_side: int, max_bytes: int) -> RenderedImage:
+    """An upload that is kept as one small WebP file, with nothing but its
+    pixels: photos of a problem, of a gate, a shop's logo. One turn, before
+    any lock, as `clean_upload`."""
+    _check_size(db, data)
+    try:
+        return render_webp(decode_clean(data), longest_side=longest_side, max_bytes=max_bytes)
+    except (NotAnImage, ImageTooComplex) as exc:
+        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
+
+
+def _check_size(db: Session, data: bytes) -> None:
     max_bytes = settings_store.get_int(db, "images.max_upload_bytes")
     if not data:
         raise ValidationFailed("image_empty", "The file is empty.")
@@ -118,14 +142,6 @@ def clean_upload(db: Session, data: bytes) -> CleanUpload:
         raise ValidationFailed(
             "image_too_large", f"The photo must be under {max_bytes // 1_000_000} MB."
         )
-    try:
-        clean, content_type = sanitize_image(data)
-        upright = decode_clean(clean)
-    except NotAnImage as exc:
-        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
-    return CleanUpload(
-        data=clean, width=upright.width, height=upright.height, content_type=content_type
-    )
 
 
 def _lock_product_uploads(db: Session, product_id: uuid.UUID) -> None:
@@ -308,6 +324,12 @@ def reorder_catalogue_images(
     return [images[image_id] for image_id in image_ids]
 
 
+def _shop_of_listing(db: Session, product_id: uuid.UUID) -> uuid.UUID | None:
+    """Whose own listing it is. The shop that once proposed a shared product is
+    not asked about here: that is question F-23."""
+    return db.scalar(select(Product.owner_seller_id).where(Product.id == product_id))
+
+
 def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str) -> ProductImage:
     """Staff take a picture down (AD-03), with a written reason. Logged."""
     image = db.scalar(select(ProductImage).where(ProductImage.id == image_id).with_for_update())
@@ -315,7 +337,9 @@ def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str)
         raise NotFound("image_not_found", "That picture was not found.")
     conflict.refuse_conflict(
         db, actor, action="product_image.remove", target_type="product_image",
-        target_id=image.id, seller_ids=[image.seller_id],
+        target_id=image.id,
+        # A listing's photo names no shop: its product does (D-114, D-133).
+        seller_ids=[image.seller_id, _shop_of_listing(db, image.product_id)],
     )  # fmt: skip
     if image.status == ImageStatus.REMOVED:
         raise Conflict("image_already_removed", "That picture was already removed.")
@@ -341,18 +365,27 @@ def _mark_removed(image: ProductImage, actor: Actor, reason: str) -> None:
 # -- a shop's own listing (D-114) -----------------------------------------------------------
 
 
-def _own_listing(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> Product:
+def _own_listing(
+    db: Session, seller_id: uuid.UUID, product_id: uuid.UUID, *, lock: bool = True
+) -> Product:
     """The shop's own listing, locked for its photos; another shop's looks
     like nothing at all."""
-    product = db.scalar(
-        select(Product)
-        .where(Product.id == product_id, Product.owner_seller_id == seller_id)
-        .with_for_update(key_share=True)
-    )
+    query = select(Product).where(Product.id == product_id, Product.owner_seller_id == seller_id)
+    if lock:
+        query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    product = db.scalar(query)
     if product is None:
         raise NotFound("listing_not_found", "That listing was not found.")
     if product.status in (ProductStatus.ARCHIVED, ProductStatus.MERGED):
         raise Conflict("product_not_editable", "Pictures cannot be changed on this product.")
+    if db.scalar(
+        select(Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(ProductVariant.product_id == product.id, Offer.removed_by_staff_at.is_not(None))
+        .limit(1)
+    ):
+        # Staff took it down, perhaps because of its photos (D-133).
+        raise Conflict("offer_removed_by_staff", "MarkX staff took this listing down.")
     return product
 
 
@@ -362,8 +395,9 @@ def add_listing_photo(
     """A photo the shop adds to its own listing: the listing's pictures are
     the shop's own photos (D-114). After the others, within the same limit
     as any product."""
+    _own_listing(db, seller_id, product_id, lock=False)
+    upload = clean_upload(db, data)  # before the lock: it may wait for its turn
     product = _own_listing(db, seller_id, product_id)
-    upload = clean_upload(db, data)
     _lock_product_uploads(db, product.id)
     limit = settings_store.get_int(db, "images.max_catalogue_per_product")
     if _shown_count(db, product.id, kind=ImageKind.CATALOGUE.value) >= limit:
@@ -535,12 +569,17 @@ def _add_problem_photo(
     seller_order: SellerOrder,
     *,
     author_type: str,
-    data: bytes,
+    rendered: RenderedImage | None,
     idempotency_key: str | None,
-) -> ProblemPhoto:
+) -> ProblemPhoto | None:
     """The caller holds the seller order's lock, which guards its case
     (D-050). A photo sent again with the same key, after an answer that was
-    lost, is the one that is there already (D-128), as for a message."""
+    lost, is the one that is there already (D-128), as for a message.
+
+    Asked first without the picture and without the lock: then it only says
+    whether a photo may be added at all, or returns the one that is there. The
+    picture is made after that, and before the lock, because it may wait for
+    its turn (D-133)."""
     assert actor.user_id is not None
     case = db.scalar(select(DisputeCase).where(DisputeCase.seller_order_id == seller_order.id))
     if case is None:
@@ -565,13 +604,8 @@ def _add_problem_photo(
     )
     if (count or 0) >= limit:
         raise Conflict("too_many_photos", f"At most {limit} photos can be added to a problem.")
-    upload = clean_upload(db, data)
-    try:
-        rendered = render_webp(
-            decode_clean(upload.data), longest_side=EVIDENCE_SIDE, max_bytes=EVIDENCE_MAX_BYTES
-        )
-    except (NotAnImage, ImageTooComplex) as exc:
-        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
+    if rendered is None:
+        return None
     photo_id = uuid7()
     file_key = f"problem-photos/{case.id}/{photo_id}-{secrets.token_hex(16)}"
     get_private_storage().put(file_key, rendered.data, "image/webp")
@@ -627,6 +661,31 @@ def _seller_seller_order(
     return seller_order
 
 
+def _send_problem_photo(
+    db: Session,
+    actor: Actor,
+    order: Callable[[bool], SellerOrder],
+    *,
+    author_type: str,
+    data: bytes,
+    idempotency_key: str | None,
+) -> ProblemPhoto:
+    """`order(lock)`: the order this person may add to, locked or not."""
+    there = _add_problem_photo(
+        db, actor, order(False), author_type=author_type, rendered=None,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if there is not None:
+        return there
+    rendered = private_photo(db, data, longest_side=EVIDENCE_SIDE, max_bytes=EVIDENCE_MAX_BYTES)
+    photo = _add_problem_photo(
+        db, actor, order(True), author_type=author_type, rendered=rendered,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    assert photo is not None
+    return photo
+
+
 def buyer_add_problem_photo(
     db: Session,
     actor: Actor,
@@ -636,10 +695,10 @@ def buyer_add_problem_photo(
     data: bytes,
     idempotency_key: str | None = None,
 ) -> ProblemPhoto:
-    seller_order = _buyer_seller_order(db, user, order_id, seller_order_id, lock=True)
-    return _add_problem_photo(
-        db, actor, seller_order, author_type="buyer", data=data, idempotency_key=idempotency_key
-    )
+    return _send_problem_photo(
+        db, actor, lambda lock: _buyer_seller_order(db, user, order_id, seller_order_id, lock=lock),
+        author_type="buyer", data=data, idempotency_key=idempotency_key,
+    )  # fmt: skip
 
 
 def seller_add_problem_photo(
@@ -651,10 +710,11 @@ def seller_add_problem_photo(
     data: bytes,
     idempotency_key: str | None = None,
 ) -> ProblemPhoto:
-    seller_order = _seller_seller_order(db, seller, member, seller_order_id, lock=True)
-    return _add_problem_photo(
-        db, actor, seller_order, author_type="seller", data=data, idempotency_key=idempotency_key
-    )
+    return _send_problem_photo(
+        db, actor,
+        lambda lock: _seller_seller_order(db, seller, member, seller_order_id, lock=lock),
+        author_type="seller", data=data, idempotency_key=idempotency_key,
+    )  # fmt: skip
 
 
 def _photos_of(db: Session, seller_order_id: uuid.UUID) -> list[ProblemPhoto]:

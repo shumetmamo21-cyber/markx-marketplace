@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
 import { LEAVE } from "@/lib/icons";
 import { BUTTON_QUIET } from "@/lib/ui";
@@ -13,8 +13,9 @@ import { ProblemNotice } from "./Resilience";
 
 // Signing out must reach the server, which ends the session: when the
 // connection fails, the person is told so and stays where they are, rather
-// than being sent to the home page still signed in (D-100). Any answer from
-// the API (an expired session too) leads home as before. The button waits
+// than being sent to the home page still signed in (D-100). So is anyone whose
+// session the API did not end for another reason (D-133); one that had ended
+// already leads home as before. The button waits
 // until that page has come: a second tap would only sign out nobody (D-124).
 export function SignOutButton({ label, home }: { label: string; home: string }) {
   const router = useRouter();
@@ -26,7 +27,7 @@ export function SignOutButton({ label, home }: { label: string; home: string }) 
     setFailed("");
     const { error } = await browserApi.POST("/api/v1/auth/sign-out", {});
     setBusy(false);
-    if (error && isConnectionProblem(errorCode(error))) return setFailed(errorCode(error));
+    if (!hasSignedOut(error)) return setFailed(errorCode(error));
     forgetKey();
     start(() => {
       router.replace(home);
@@ -39,7 +40,7 @@ export function SignOutButton({ label, home }: { label: string; home: string }) 
         <Icon d={LEAVE} />
         {label}
       </button>
-      {failed ? <ProblemNotice code={failed} retry={() => void signOut()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
+      {failed ? <ProblemNotice code={failed} always retry={() => void signOut()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </div>
   );
 }

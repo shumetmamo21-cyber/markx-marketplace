@@ -50,6 +50,7 @@ export const ACCOUNT_ERRORS = [
   "permission_denied",
   "phone_invalid",
   "photo_file_missing",
+  "pictures_busy",
   "rate_limited",
   "recent_sign_in_required",
   "recovery_approval_by_someone_else",

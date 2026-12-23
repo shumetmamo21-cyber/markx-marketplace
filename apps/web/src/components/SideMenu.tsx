@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { accountHref } from "@/lib/account-parts";
-import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
@@ -130,7 +130,7 @@ export function SideMenu({ lang, categories, person, shopHref, signedInAs, t }: 
     setFailed("");
     const { error } = await browserApi.POST("/api/v1/auth/sign-out", {});
     setBusy(false);
-    if (error && isConnectionProblem(errorCode(error))) return setFailed(errorCode(error));
+    if (!hasSignedOut(error)) return setFailed(errorCode(error));
     forgetKey();
     leave();
     router.replace(`/${lang}`);
@@ -254,7 +254,7 @@ export function SideMenu({ lang, categories, person, shopHref, signedInAs, t }: 
                 </li>
               ))}
             </ul>
-            {failed ? <ProblemNotice code={failed} retry={() => void signOut()} busy={busy} className="px-4 pb-4 text-sm font-semibold text-clay" /> : null}
+            {failed ? <ProblemNotice code={failed} always retry={() => void signOut()} busy={busy} className="px-4 pb-4 text-sm font-semibold text-clay" /> : null}
           </nav>
         </div>
       </dialog>

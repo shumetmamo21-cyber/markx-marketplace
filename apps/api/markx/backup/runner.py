@@ -100,7 +100,7 @@ from markx.backup.sources import (
     SourceMissing,
     SourceObject,
 )
-from markx.core.storage import sniff_image_type
+from markx.core.storage import sniff_digital_file_type
 
 logger = logging.getLogger("markx.backup")
 
@@ -296,6 +296,10 @@ def _reusable(blob: str, remote: dict[str, RemoteObject], ledger: dict[str, Ledg
 # -- the pieces ---------------------------------------------------------------------------
 
 
+# Enough of a file to know what it is: a picture, or what a shop sells (D-115).
+_HEAD = 256
+
+
 def _encrypt_source(
     ctx: BackupContext, item: SourceObject, scratch: Path
 ) -> tuple[Path, Any, str | None]:
@@ -307,8 +311,8 @@ def _encrypt_source(
         encryptor = Encryptor(ctx.recipient, out)
         head = b""
         while chunk := stream.read(_READ):
-            if len(head) < 16:
-                head += chunk[: 16 - len(head)]
+            if len(head) < _HEAD:
+                head += chunk[: _HEAD - len(head)]
             md5.update(chunk)
             encryptor.write(chunk)
         digest = encryptor.finish()
@@ -317,7 +321,7 @@ def _encrypt_source(
     ):
         out_path.unlink(missing_ok=True)
         raise SourceCorrupt(item.key)
-    return out_path, digest, sniff_image_type(head)
+    return out_path, digest, sniff_digital_file_type(head)
 
 
 def _keep_locked(ctx: BackupContext, blob: str, record: LedgerEntry, now: datetime) -> None:

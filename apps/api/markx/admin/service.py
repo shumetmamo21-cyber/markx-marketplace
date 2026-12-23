@@ -42,6 +42,7 @@ from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
 from markx.orders import paying
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
+from markx.payments.models import FeeCharge
 from markx.search.models import SearchQuery
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.teams import service as team_invitations
@@ -498,7 +499,11 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     )
     fees = _count(
         db,
-        select(func.coalesce(func.sum(SellerOrder.commission_santim), 0)).where(
+        select(func.coalesce(func.sum(FeeCharge.amount_santim), 0))
+        .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
+        .where(
+            # A fee that was taken back is not MarkX's income (D-133).
+            FeeCharge.reversed_at.is_(None),
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at >= period.start,
             SellerOrder.completed_at < period.end,

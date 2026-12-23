@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -35,6 +35,20 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
   const { busy, act } = useActing();
   const [changed, setChanged] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void } | null>(null);
+  // The fields follow what the server says: a unit that was sold meanwhile, a
+  // price somebody else of the shop changed. What was typed and not saved yet
+  // stays (D-133): before that the number last typed stood there for good, and
+  // saving a price alone put sold stock back.
+  const form = useRef<HTMLFormElement>(null);
+  const stood = useRef({ price: String(offer.price_santim / 100), stock: String(offer.on_hand) });
+  useEffect(() => {
+    const now = { price: String(offer.price_santim / 100), stock: String(offer.on_hand) };
+    for (const name of ["price", "stock"] as const) {
+      const field = form.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement && Number(field.value) === Number(stood.current[name])) field.value = now[name];
+    }
+    stood.current = now;
+  }, [offer.price_santim, offer.on_hand]);
   const path = { params: { path: { seller_id: sellerId, offer_id: offer.id } } };
 
   /** `saves`: what is typed is stored by this call. "Pause" and "Resume" store
@@ -87,6 +101,7 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
         </p>
       ) : (
         <form
+          ref={form}
           className="flex flex-wrap items-end gap-2"
           onChange={(event) => {
             const { price, stock } = typed(event.currentTarget);
@@ -99,9 +114,14 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
               if (price !== offer.price_santim) {
                 const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: price } });
                 if (error) return { error };
+                stood.current.price = String(price / 100);
               }
               if (stock !== offer.on_hand) {
-                return browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
+                const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
+                if (error) return { error };
+                // What is saved is no longer only typed: one that is sold before
+                // the page answers is taken off the number that stands there.
+                stood.current.stock = String(stock);
               }
               return {};
             }, s.saved, true);

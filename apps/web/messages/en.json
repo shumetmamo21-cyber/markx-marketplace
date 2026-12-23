@@ -643,6 +643,10 @@
     "tin_taken": "A shop with that TIN is already registered.",
     "store_slug_invalid": "Use 3 to 60 small letters, numbers and dashes.",
     "store_slug_taken": "That web address is taken.",
+    "store_name_invalid": "Write the shop’s name with Latin or Ethiopic letters and digits. No hidden signs, and no letters of another script.",
+    "store_name_ours": "Only MarkX itself may use its name. Choose another name for your shop.",
+    "store_name_taken": "Another shop on MarkX already has this name. Choose one that buyers cannot mistake for it.",
+    "pictures_busy": "Many photos are being sent right now. Please send yours again in a moment.",
     "store_slug_locked": "The web address cannot change after the shop is approved.",
     "pin_incomplete": "Send both latitude and longitude, or neither.",
     "application_incomplete": "The application is still missing something; see the list above.",
@@ -2614,5 +2618,11 @@
     "toldBefore": "You were told to pay here: {where} {number}, name: {name}.",
     "notReceivedEnds": "If you do nothing, the shop can end this order from {date}. If you have paid, correct the reference or ask MarkX for help before then.",
     "reportedEnds": "If nothing comes of it, the shop can end this order from {date}."
+  },
+  "moneyProof": {
+    "lead": "This is where money goes, so we ask whether it is you. Enter the password of your MarkX account.",
+    "password": "Password of your MarkX account",
+    "signInLead": "This is where money goes, so we ask whether it is you. You signed in a while ago: sign in again first; you come straight back here.",
+    "signInAgain": "Sign in again"
   }
 }

@@ -1,14 +1,20 @@
 """Draining the outbox (blueprint D.16, F.8, F.9).
 
 A row is written in the transaction that caused it, so a rolled-back change
-never has one. The worker handles one row per transaction:
+never has one. The worker handles one row in two transactions:
 
-    lock one due row (FOR UPDATE SKIP LOCKED)  ->  run its handler
-        ->  mark it done  ->  commit
+    lock one due row (FOR UPDATE SKIP LOCKED)  ->  count the attempt, and put
+        the row off until its next one  ->  commit
+    lock that row again  ->  run its handler  ->  mark it done  ->  commit
 
-* Two workers never take the same row: the second skips a locked row.
-* A worker that dies mid-row commits nothing: the lock goes with its
-  connection and the row is pending again, untouched.
+* Two workers never take the same row: the second skips a locked row, and one
+  that is put off is not due.
+* A worker that dies mid-row loses the handler's work: the lock goes with its
+  connection and the row stays pending. Its attempt was counted before it
+  began (D-133), so it waits its growing delay while the messages after it go
+  out, and a message that ends the process each time is given up like one that
+  keeps failing, with the same alert. Until then such a message was the first
+  in the queue for ever, and nothing after it was ever sent.
 * A handler that raises loses its own database work (a savepoint), the row
   waits a growing delay, and the next row is handled as usual.
 * A row is marked done in the same transaction as the handler's database
@@ -22,6 +28,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import uuid
 from collections.abc import Callable, Collection, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -110,12 +117,14 @@ class DrainReport:
         return self.done + self.retried + self.failed
 
 
-def _handle_next(
-    now: datetime, handlers: Mapping[str, Handler], *, not_now: Collection[str] = ()
-) -> tuple[str, str] | None:
-    """Handle one due row in one transaction. Returns what happened to it and
-    its topic, or None when no row is due and free. Rows of the topics in
-    `not_now` are left alone."""
+DIED = "the worker stopped in the middle of this message"
+
+
+def _take_next(now: datetime, not_now: Collection[str]) -> tuple[uuid.UUID, str, int] | None:
+    """Count an attempt at the oldest due row that is free, before its handler
+    runs, and put it off until the next one. Returns its id, its topic and
+    which attempt this is, or None when no row is due and free. An attempt of
+    0: the row was given up instead (its last attempt ended the worker)."""
     with session_scope() as db:
         row = db.scalar(
             select(Outbox)
@@ -130,7 +139,49 @@ def _handle_next(
         )
         if row is None:
             return None
+        if row.attempts >= MAX_ATTEMPTS:
+            _give_up(row, None)
+            return row.id, row.topic, 0
         row.attempts += 1
+        row.run_after = now + retry_delay(row.attempts)
+        # What is true if this process never comes back to it.
+        row.last_error = DIED
+        return row.id, row.topic, row.attempts
+
+
+def _give_up(row: Outbox, exc: Exception | None) -> None:
+    row.status = "failed"
+    row.finished_at = datetime.now(UTC)
+    # Blueprint F.8: a job that keeps failing raises an alert.
+    logger.critical(
+        "outbox message gave up",
+        exc_info=exc,
+        extra={"outbox_id": str(row.id), "topic": row.topic, "attempts": row.attempts},
+    )
+
+
+def _handle_next(
+    now: datetime, handlers: Mapping[str, Handler], *, not_now: Collection[str] = ()
+) -> tuple[str, str] | None:
+    """Handle one due row. Returns what happened to it and its topic, or None
+    when no row is due and free. Rows of the topics in `not_now` are left
+    alone."""
+    taken = _take_next(now, not_now)
+    if taken is None:
+        return None
+    row_id, topic, attempt = taken
+    if attempt == 0:
+        return "failed", topic
+    with session_scope() as db:
+        row = db.scalar(
+            select(Outbox)
+            .where(Outbox.id == row_id, Outbox.status == "pending", Outbox.attempts == attempt)
+            .with_for_update()
+        )
+        if row is None:
+            # This process stood still for so long that the row was due again,
+            # and another worker has taken it.
+            return "retried", topic
         try:
             handler = handlers.get(row.topic)
             if handler is None:
@@ -140,14 +191,7 @@ def _handle_next(
         except Exception as exc:
             row.last_error = f"{type(exc).__name__}: {exc}"[:1000]
             if row.attempts >= MAX_ATTEMPTS:
-                row.status = "failed"
-                row.finished_at = datetime.now(UTC)
-                # Blueprint F.8: a job that keeps failing raises an alert.
-                logger.critical(
-                    "outbox message gave up",
-                    exc_info=exc,
-                    extra={"outbox_id": str(row.id), "topic": row.topic, "attempts": row.attempts},
-                )
+                _give_up(row, exc)
                 return "failed", row.topic
             row.run_after = now + retry_delay(row.attempts)
             logger.warning(

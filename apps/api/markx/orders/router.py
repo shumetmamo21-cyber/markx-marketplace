@@ -30,7 +30,13 @@ from markx.accounts.deps import (
     require_staff,
 )
 from markx.accounts.models import SessionKind
-from markx.accounts.permissions import SellerCapability, StaffCapability, seller_can
+from markx.accounts.permissions import (
+    SellerCapability,
+    StaffCapability,
+    seller_can,
+    staff_can,
+)
+from markx.audit.service import record_view
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
@@ -939,11 +945,22 @@ def staff_open_problems(
 def staff_read_order(
     code: Annotated[str, Path(pattern=r"^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$")],
     staff: OrderFinder,
+    request: Request,
     db: Db,
     lang: LangQuery = "am",
 ) -> OrderOut:
-    """Any order by its code, with every part and its full timeline (P11)."""
-    return OrderOut.model_validate(selectors.staff_order(db, code, lang))
+    """Any order by its code, with every part and its full timeline (P11). It is
+    written down who opened it, once an hour (D-133). A role that decides about
+    bills and not about orders does not see how to reach the buyer
+    (PROVISIONAL P-133-5)."""
+    order = selectors.staff_order(db, code, lang)
+    record_view(db, staff.actor(request), "order", order["id"])
+    if not staff_can(staff.staff.role if staff.staff else "", StaffCapability.HANDLE_CASES):
+        order["address"] = {
+            key: None if key in selectors.HOW_TO_REACH_THE_BUYER else value
+            for key, value in order["address"].items()
+        }
+    return OrderOut.model_validate(order)
 
 
 @admin_router.post("/seller-orders/{seller_order_id}/dispatch", response_model=OrderOut)

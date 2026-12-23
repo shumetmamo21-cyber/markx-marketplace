@@ -453,14 +453,74 @@ def test_a_worker_that_dies_in_the_middle_of_a_message_does_not_lose_it(db: Sess
 
     with pytest.raises(Crash):
         outbox.drain(T0, handlers={"test.topic": dies})
-    # Nothing of the dead worker's transaction survived: the message is as it was.
+    # Nothing of the handler's work survived. The message is still there; its
+    # attempt counts (D-133), and it waits as after any other failure.
     row = _row(db, outbox_id)
-    assert (row.status, row.attempts, row.last_error, row.run_after) == ("pending", 0, None, T0)
+    due_again = T0 + outbox.retry_delay(1)
+    assert (row.status, row.attempts, row.run_after) == ("pending", 1, due_again)
+    assert row.last_error == outbox.DIED
     assert db.scalar(select(func.count()).select_from(Outbox)) == 1
 
     handler = Recorder()
-    assert outbox.drain(T0, handlers={"test.topic": handler}).done == 1
+    assert outbox.drain(T0, handlers={"test.topic": handler}).handled == 0
+    assert outbox.drain(due_again, handlers={"test.topic": handler}).done == 1
     assert handler.seen == [outbox_id]
+    row = _row(db, outbox_id)
+    assert (row.status, row.attempts, row.last_error) == ("done", 2, None)
+
+
+def test_a_worker_that_stood_still_leaves_the_message_to_the_one_that_has_it(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Between counting the attempt and handling it, this process stood still for
+    so long that the message was due again and another worker took it (D-133)."""
+    outbox_id = _queue(db)
+    real = outbox._take_next
+
+    def slow(now: datetime, not_now: Any) -> Any:
+        taken = real(now, not_now)
+        if taken is not None:
+            assert real(outbox.retry_delay(1) + now, not_now) == (outbox_id, "test.topic", 2)
+        return taken
+
+    monkeypatch.setattr(outbox, "_take_next", slow)
+    handler = Recorder()
+    outbox.drain(T0, handlers={"test.topic": handler}, limit=1)
+    assert handler.seen == []
+    assert _row(db, outbox_id).attempts == 2
+
+
+def test_a_message_that_ends_the_worker_each_time_keeps_nothing_else_waiting(
+    db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    """D-133: it was the first in the queue for ever, because a worker that
+    dies had counted nothing."""
+    deadly = _queue(db, "test.deadly")
+    after_it = [_queue(db, n=n) for n in range(3)]
+    handler, died = Recorder(), 0
+
+    def dies(_: Session, __: Outbox) -> None:
+        raise Crash
+
+    now = T0
+    with caplog.at_level("CRITICAL", logger="markx.worker.outbox"):
+        for _ in range(outbox.MAX_ATTEMPTS + 2):  # a worker that is started again each time
+            try:
+                outbox.drain(now, handlers={"test.topic": handler, "test.deadly": dies})
+            except Crash:
+                died += 1
+            if died == 1:
+                # The next worker, at once: everything behind it goes out.
+                outbox.drain(now, handlers={"test.topic": handler, "test.deadly": dies})
+                assert handler.seen == after_it
+            now += timedelta(hours=2)
+    assert died == outbox.MAX_ATTEMPTS
+    row = _row(db, deadly)
+    assert (row.status, row.attempts, row.last_error) == (
+        "failed", outbox.MAX_ATTEMPTS, outbox.DIED,
+    )  # fmt: skip
+    assert row.finished_at is not None
+    assert [r.message for r in caplog.records] == ["outbox message gave up"]
 
 
 def test_a_failing_handler_does_not_stop_the_scheduled_jobs_or_the_pass(db: Session) -> None:
