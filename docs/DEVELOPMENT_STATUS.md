@@ -3,7 +3,7 @@
 ## The state in short (23 December 2026)
 
 **Built and tested** (the code is on `main`, at `bad5d4f` when this was written,
-and on the branch of D-135):
+and on the branch of D-136):
 
 - Everything the blueprint planned for Release 1: catalogue, search, offers,
   cart, checkout (also as a guest), orders to the handover, problems, reviews,
@@ -17,11 +17,13 @@ and on the branch of D-135):
   digital product who is not left alone (D-132); the blueprint is edition 3.0
   (D-129); a second look before real customers (D-133); fair reviews, "Did you get
   this order?", old records that go, and answers about people's data (D-134); a
-  Telegram account taken off for good, and staff who can end a digital order (D-135).
+  Telegram account taken off for good, and staff who can end a digital order (D-135);
+  the main journeys also in the engines of Safari and Firefox, and on a small, slow
+  phone (D-136).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-135 was deployed by the
+version the founder last put there; **none of D-126 to D-136 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -32,16 +34,17 @@ newest messages on a real phone, are open.
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
 end of `docs/DECISIONS.md`.
 
-**Next task:** part 4 of the founder's request "make MarkX ready for the first
-real customers" (D-136).
+**Next task:** waiting for the founder's choice.
 
 *How to read on: the newest part stands first; older text below is kept as it was
 written. Decisions: `docs/DECISIONS.md`. The last session's report:
 `docs/HANDOFF.md`.*
 
-**Last updated:** 23 December 2026, by the session carrying out **part 3 of the
-founder's second four-part request of 23 December 2026** (D-135: a Telegram account
-taken off for good; staff and a digital order), on branch
+**Last updated:** 23 December 2026, by the session carrying out **part 4, the last,
+of the founder's second four-part request of 23 December 2026** (D-136: other browsers
+and small phones), on branch `claude/modest-albattani-t6v1dd-part4`, from `main` at
+`@@MAIN4@@`. Before it, the same day and session: **part 3 of that request** (D-135: a
+Telegram account taken off for good; staff and a digital order), on branch
 `claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. Before it, the
 same day and session: **part 2 of that request** (D-134: the three old
 findings of the first audit), on branch `claude/modest-albattani-t6v1dd-part2`,
@@ -131,6 +134,21 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Other browsers and small phones (23 December 2026, D-136)
+
+**Part 4, the last, of the founder's second four-part request of 23 December 2026.**
+Branch `claude/modest-albattani-t6v1dd-part4`, from `main` at `@@MAIN4@@`. No migration;
+nothing deployed; no account or paid resource. Two PROVISIONAL values, P-136-1 and
+P-136-2. Details: `docs/DECISIONS.md`, D-136.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The main journeys in WebKit and Firefox | One journey, `e2e/main-journeys.mjs`, in two jobs beside the others | The jobs "Main journeys (…)" on GitHub |
+| 2. Once on a small, slow phone | The same journey, 320 pixels wide, a slow processor and network; "Continue with Telegram" no longer goes back to the start on a slow network | The third job; the journey holds a late answer back |
+| 3. What this proves | D-136, section 5 | |
+
+**One independent review:** D-136, section 7.
 
 ## A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
 
