@@ -116,6 +116,7 @@ def test_applying_needs_an_invitation_at_launch(staff: ApiClient) -> None:
     seller.sign_in(ABEBE)
     assert seller.get("/seller/eligibility").json() == {
         "invite_only": True, "invited": False, "may_apply": False, "individual_enabled": False,
+        "owes": False,
     }  # fmt: skip
     response = seller.post("/seller/applications", json=application_body())
     assert response.status_code == 403

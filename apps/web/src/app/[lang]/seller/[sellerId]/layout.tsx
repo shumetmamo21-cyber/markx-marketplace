@@ -2,15 +2,19 @@ import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { OpeningScreen } from "@/components/OpeningScreen";
+import { NotLoaded } from "@/components/NotLoaded";
+import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { RecoveryWarning } from "@/components/RecoveryWarning";
 import { SellerHeader } from "@/components/seller/SellerHeader";
 import { SellerNav } from "@/components/seller/SellerNav";
+import { tried } from "@/lib/api/found";
+import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
-import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, HEADING } from "@/lib/ui";
 
 import { sellerMenu } from "./menu";
 
@@ -43,6 +47,10 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
     // The API opens nothing of it any more. An application MarkX refused says
     // why (D-083); either way its owner may open another shop (D-118).
     const refused = membership.review_state === "rejected";
+    // Its bills stay (D-131): what is still to pay stands here, where the
+    // message about a bill leads.
+    const { data } = await tried((await serverApi()).GET("/api/v1/seller/owed", {}));
+    const bills = (data?.bills ?? []).filter((bill) => bill.seller_id === sellerId);
     return (
       <>
         <SellerHeader lang={lang} name={membership.trade_name} t={t} />
@@ -51,6 +59,12 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
             {openShop(me.sellers) ? null : <PageLink href={`/${lang}/seller`} className={BUTTON}>{t.account.becomeSeller}</PageLink>}
             <PageLink href={`/${lang}/help`} className={BUTTON_QUIET}>{t.menu.help}</PageLink>
           </EmptyState>
+          {!data ? <NotLoaded t={t} /> : bills.length ? (
+            <div className="space-y-3">
+              <h2 className={HEADING}>{t.seller.owesClosed}</h2>
+              <OwedBills owed={{ ...data, bills }} lang={lang} t={{ seller: t.seller }} />
+            </div>
+          ) : null}
         </main>
       </>
     );

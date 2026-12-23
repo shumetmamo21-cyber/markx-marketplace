@@ -70,7 +70,9 @@ typed phone number (D-127), and Part
 A.00000000000000000000000000000000000000000000 the same day by the same session, part 3, seven
 small repairs (D-128), and Part
 A.000000000000000000000000000000000000000000000 the same day by the session that carried out the
-founder's four-part request of 23 December 2026, part 1, a Telegram link alone opens nothing (D-130).
+founder's four-part request of 23 December 2026, part 1, a Telegram link alone opens nothing (D-130), and Part
+A.0000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair bills and
+email addresses that cannot be taken (D-131).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -81,6 +83,34 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.0000000000000000000000000000000000000000000000 — Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
+
+Part 2 of the founder's four-part request of 23 December 2026. Branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e`. **Nothing
+deployed: no server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-131.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/fair-bills.md`.
+2. **Nobody on your staff can decide a bill of their own shop.** Another member
+   of staff does it.
+3. **Whoever still owes you a bill cannot open another shop** before it is paid.
+   They read which bill, how much, and how to pay you.
+4. **The free months are given once,** to a person and to a tax number.
+5. **On every application you see what went before.** If the earlier shop was
+   somebody else's, tell the applicant nothing about it.
+6. **If somebody typed another person's email address,** its real owner gets it
+   back with "Forgot password?", as long as nothing was done with the account.
+7. **What needs you:** the six values P-131-1 to P-131-6; how you pay a closed
+   shop back what you owe it (D-131, section 7); and MarkX's own payment details
+   in Settings, which people who owe a bill are shown.
+
+**For the next engineer:** a new kind of thing that an account can hold belongs
+into `email_links._holds_nothing`. A decision about a bill or a fee calls
+`trust.conflict.refuse_conflict`. `billing.owes` is about people, not shops, and
+counts what MarkX owes them.
 
 # Part A.000000000000000000000000000000000000000000000 — A Telegram link alone opens nothing (23 December 2026, D-130)
 

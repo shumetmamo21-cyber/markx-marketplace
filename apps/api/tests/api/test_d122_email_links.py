@@ -736,14 +736,17 @@ def test_the_answer_never_says_whether_an_account_has_the_address(
     next answer, after the worker did what it does for each of them."""
     _confirmed(email_on)
     _registered("unconfirmed@example.com", ip="203.0.113.41")
+    # Not confirmed either, and in use: a phone number (D-131).
+    _registered("used@example.com", ip="203.0.113.44")
     _confirmed(email_on, "blocked@example.com", ip="203.0.113.42")
     _confirmed(email_on, "staff@example.com", ip="203.0.113.43")
     _worker()
+    db.execute(update(User).where(User.email == "used@example.com").values(phone="+251911223399"))
     db.execute(update(User).where(User.email == "blocked@example.com").values(status="blocked"))
     db.commit()
     _make_staff_of(db, "staff@example.com")
     email_on.taken.clear()
-    kinds = ["nobody", "abebe", "unconfirmed", "blocked", "staff"]
+    kinds = ["nobody", "abebe", "unconfirmed", "used", "blocked", "staff"]
     for turn in range(2):
         seen: dict[str, tuple[Any, ...]] = {}
         for number, kind in enumerate(kinds):
@@ -761,7 +764,11 @@ def test_the_answer_never_says_whether_an_account_has_the_address(
             # The person behind the counter sees no difference: one message each.
             assert len(_waiting(db)) == len(kinds)
             _worker()
-        assert [taken.recipient for taken in email_on.taken] == [EMAIL] * (turn + 1)
+        # Two people get one: whoever confirmed the address, and, since D-131,
+        # whoever has the mailbox of an account that holds nothing yet.
+        assert [taken.recipient for taken in email_on.taken] == [
+            EMAIL, "unconfirmed@example.com",
+        ] * (turn + 1)  # fmt: skip
 
 
 @contextmanager

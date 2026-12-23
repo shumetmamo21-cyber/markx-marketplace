@@ -42,8 +42,11 @@ Telegram (D-119):
 
 * the link is proof for `auth.email_reset_minutes` (30, as Telegram's proof)
   and works once;
-* it goes only to an address its owner has confirmed (P-122-6), and never for
-  a staff account (P-119-10) or a blocked one. Nobody is told so;
+* it goes to an address its owner has confirmed (P-122-6), or to one nobody
+  ever confirmed while the account holds nothing yet (`_holds_nothing`, the
+  founder's rule, D-131): so the owner of a mailbox gets their address back
+  from whoever typed it, and using the link confirms it. Never for a staff
+  account (P-119-10) or a blocked one. Nobody is told so;
 * the new password's rules are checked first, so a weak one never uses up the
   link; every session of the account ends, every other open link and staff
   code too; it is in the audit log and the person is told;
@@ -88,17 +91,24 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import passwords, recovery_codes, service
+from markx.accounts import browsers, passwords, recovery_codes, service
 from markx.accounts.models import (
+    AccountInvitation,
+    AccountInvitationStatus,
+    Address,
+    DataRequest,
     EmailLink,
     EmailLinkPurpose,
     Session,
     SessionKind,
     SignInMethod,
+    StaffMember,
+    TeamInvitation,
+    TeamInvitationStatus,
     User,
     UserStatus,
 )
@@ -116,6 +126,8 @@ from markx.core.security import hash_password, keyed_hash
 from markx.notifications import email, email_texts, security
 from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose, EmailStatus, Outbox
+from markx.orders.models import Order
+from markx.sellers.models import SellerMember
 
 logger = logging.getLogger("markx.accounts.email_links")
 
@@ -182,9 +194,47 @@ def offered(db: DbSession) -> Offered:
 
 def _resettable(db: DbSession, user: User) -> bool:
     """Links that choose a new password go only to an address its owner has
-    confirmed (P-122-6), and never for staff: they keep their own ways back
-    in (P-119-10)."""
-    return user.email_confirmed_at is not None and service.active_staff_for(db, user.id) is None
+    confirmed (P-122-6), or to one of an account that holds nothing yet
+    (D-131); and never for staff: they keep their own ways back in (P-119-10)."""
+    if user.email_confirmed_at is not None:
+        return service.active_staff_for(db, user.id) is None
+    return _holds_nothing(db, user)
+
+
+def _holds_nothing(db: DbSession, user: User) -> bool:
+    """Whether there is nothing in this account that its reader should not see
+    or could lose (the founder's list, D-131): no order, no shop or
+    application, no place in a team, no open invitation, no saved address, no
+    Telegram, no staff role. Nor a phone number: somebody proved that one."""
+    if user.phone is not None or user.bound_telegram_id is not None:
+        return False
+    if user.telegram_id is not None:
+        return False
+    return not db.scalar(
+        select(
+            or_(
+                exists().where(Order.buyer_user_id == user.id),
+                # Its own shop, an application and a place in somebody's team,
+                # now or before.
+                exists().where(SellerMember.user_id == user.id),
+                exists().where(StaffMember.user_id == user.id),
+                exists().where(
+                    AccountInvitation.user_id == user.id,
+                    AccountInvitation.status.in_(
+                        (AccountInvitationStatus.PENDING, AccountInvitationStatus.OPENED)
+                    ),
+                ),
+                exists().where(
+                    TeamInvitation.accepted_by_user_id == user.id,
+                    TeamInvitation.status == TeamInvitationStatus.ACCEPTED,
+                ),
+                exists().where(Address.user_id == user.id),
+                # What they asked MarkX to do with their data, and wrote to it:
+                # nobody else's to read or to carry out (PROVISIONAL P-131-5).
+                exists().where(DataRequest.user_id == user.id),
+            )
+        )
+    )
 
 
 def recovers(db: DbSession, user: User) -> bool:
@@ -311,7 +361,10 @@ def _share(db: DbSession, place: str, ip: str | None) -> list[_Bucket]:
 
 
 def _count_for_address(db: DbSession, address: str, ip: str | None, known: str | None) -> None:
-    place = f"email:ask:{passwords._email_ref(address)}"
+    """By inbox, as confirmations are, whoever has an account and whoever has
+    none: since a link may go to an address nobody confirmed (D-131), many
+    accounts could otherwise fill one person's inbox."""
+    place = f"email:ask:{passwords._email_ref(_inbox(address))}"
     if known is not None:
         _hit_for_address(_part(f"{place}:browser:{known}"))
         return
@@ -434,6 +487,10 @@ def ask_reset(
     now = _now()
     user = db.scalar(select(User).where(User.email == address))
     known = passwords._known(db, user, browser_token, now)
+    if user is not None and user.email_confirmed_at is None:
+        # A browser that made an account with somebody's address says nothing
+        # about whose address it is: it gets no share of its own (D-131).
+        known = None
     if known is None:
         _count_request(db, ip)
     _refuse_while_none_goes_out(db, EmailPurpose.RESET, now)
@@ -687,7 +744,7 @@ def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
         message = (
             email_texts.reset_email(
                 to=address, language=ask.language, links=links, minutes=minutes,
-                contact=contact, origin=origin,
+                contact=contact, origin=origin, confirmed=user.email_confirmed_at is not None,
             )
             if reset
             else email_texts.confirm_email(
@@ -889,10 +946,11 @@ def _confirm_corrected(db: DbSession, user: User, found: EmailLink, actor: Actor
 
 
 def _resets(db: DbSession, link: EmailLink, user: User, now: datetime) -> bool:
-    """Whether a link can choose a new password for the account now. Staff
-    keep their own ways back in (P-119-10), also when the account became a
-    staff account after the link was sent."""
-    return _open(link, user.email, now) and service.active_staff_for(db, user.id) is None
+    """Whether a link can choose a new password for the account now. Asked
+    again when it is used: the account may have become a staff account since it
+    was sent (P-119-10), or, with an address nobody confirmed, may hold
+    something by now (D-131)."""
+    return _open(link, user.email, now) and _resettable(db, user)
 
 
 def _wrong_link(db: DbSession, ip: str | None) -> AppError:
@@ -953,6 +1011,20 @@ def reset(
     link.used_at = now
     user.password_hash = hash_password(new_password, min_length=minimum)
     user.password_changed_at = now
+    actor = Actor(type="user", user_id=user.id, ip=ip)
+    if user.email_confirmed_at is None:
+        # Whoever opened this link has the mailbox: the address is theirs, and
+        # so is the account, which holds nothing yet (D-131). What somebody
+        # else asked for with it ends: a corrected address that still waited
+        # (D-128), its links, and what their browser was trusted with.
+        user.email_confirmed_at = now
+        user.new_email = user.new_email_asked_at = None
+        _end_confirmations(db, user, now)
+        browsers.forget_all(db, user.id)
+        audit.record_by(
+            db, actor, "account.email_confirmed", "user", user.id,
+            after={"email": passwords.mask_email(user.email), "link_id": str(link.id)},
+        )  # fmt: skip
     db.flush()
     recovery_codes.revoke_reset_links(db, user.id, now)
     # Whoever knew the old password is signed out everywhere.
@@ -964,7 +1036,6 @@ def reset(
         db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.EMAIL_LINK,
     )  # fmt: skip
-    actor = Actor(type="user", user_id=user.id, ip=ip)
     audit.record_by(
         db, actor, "account.password_recovered", "user", user.id,
         after={"method": "email_link", "link_id": str(link.id)},

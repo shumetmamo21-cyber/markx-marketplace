@@ -26,9 +26,9 @@ from __future__ import annotations
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -96,6 +96,16 @@ def remember(db: Session, user_id: uuid.UUID, token: str, now: datetime) -> bool
         )
     )
     return not known_before
+
+
+def forget_all(db: Session, user_id: uuid.UUID) -> None:
+    """No browser is known to this account any more (D-131): somebody else had
+    it. The rows go with the old ones (`forget_old`)."""
+    db.execute(
+        update(KnownBrowser)
+        .where(KnownBrowser.user_id == user_id)
+        .values(last_signed_in_at=datetime.fromtimestamp(0, UTC))
+    )
 
 
 def forget_old(db: Session, now: datetime) -> int:

@@ -855,7 +855,8 @@
     "telegram_code_six_digits": "The code has six digits.",
     "telegram_code_not_waiting": "No code is waited for here any more. Start again.",
     "account_password_required": "Enter the password of your MarkX account.",
-    "recent_sign_in_required": "You signed in a while ago. Sign in again first, then do this."
+    "recent_sign_in_required": "You signed in a while ago. Sign in again first, then do this.",
+    "earlier_bill_unpaid": "A shop you opened earlier has a MarkX bill that is not paid yet. Pay it first, then apply."
   },
   "seller": {
     "title": "Seller centre",
@@ -1209,7 +1210,13 @@
     "photoWithdrawYes": "Yes, withdraw it",
     "photoWithdrawNo": "Keep it",
     "photosOnlyDown": "Your shop is not active, so no photo can be added now. One that is there can still be withdrawn.",
-    "toPayTogether": "To pay now, together"
+    "toPayTogether": "To pay now, together",
+    "owesTitle": "First pay the MarkX bill of your earlier shop",
+    "owesLead": "A shop you opened earlier has a MarkX bill that is not paid yet. You can open a new shop as soon as it is paid.",
+    "owesThen": "Once you have paid, MarkX records the payment and tells you. Then this page opens the application.",
+    "owesClosed": "This shop still has a MarkX bill to pay",
+    "owesCredit": "MarkX also owes you {amount} for fees it took back. Pay the bill in full all the same; MarkX support arranges with you how you get this amount.",
+    "owesFirst": "You can send this application as soon as the bill below is paid."
   },
   "admin": {
     "title": "MarkX staff",
@@ -1619,7 +1626,7 @@
     "feeNewRateWrong": "Type a percentage from 0 to 20, like 3 or 2.5.",
     "feeNewCapWrong": "Type the maximum in whole birr, or leave it empty.",
     "foundingTitle": "Founding shops' free months",
-    "foundingLead": "A shop approved during MarkX's founding period pays no fee on sales completed in its first months after approval; the founding period's last day and the number of free months are in Settings. Each shop's free months are fixed when it is approved and never change.",
+    "foundingLead": "A shop approved during MarkX's founding period pays no fee on sales completed in its first months after approval; the founding period's last day and the number of free months are in Settings. Each shop's free months are fixed when it is approved and never change. They are given once to a person and once to a TIN.",
     "foundingNone": "No founding shop yet.",
     "foundingShop": "{shop}: no fee on sales completed until {date}",
     "foundingInForce": "Free now",
@@ -1671,7 +1678,23 @@
     "accountsReject": "Reject",
     "accountsApproved": "Approved. The code works from the time shown.",
     "accountsRejected": "Rejected. The code will never work, and the person is told.",
-    "rejectReasonHint": "The applicant reads this, word for word."
+    "rejectReasonHint": "The applicant reads this, word for word.",
+    "earlierTitle": "Other shops of this person and this TIN",
+    "earlierNone": "None. Neither this person nor this TIN has or had another shop on MarkX.",
+    "earlierLead": "Only MarkX staff see this. If the shop was somebody else's, tell the applicant nothing about it.",
+    "earlierSamePerson": "The same person, with another TIN.",
+    "earlierSameTin": "The same TIN, another person.",
+    "earlierSameBoth": "The same person and the same TIN.",
+    "earlierRefused": "MarkX refused it on {date}: {reason}",
+    "earlierClosed": "Closed by its owner on {date}.",
+    "earlierOpen": "Not closed: {status}.",
+    "earlierFree": "It had the free founding months. They are given once.",
+    "earlierNoBills": "No bill is waiting to be paid.",
+    "earlierBillUnpaid": "Unpaid bill for {month}: {amount}",
+    "earlierBillDraft": "Bill for {month}, not sent yet: {amount}",
+    "earlierNotBilled": "MarkX fees that are on no bill yet: {amount}",
+    "earlierClosedOnce": "Closed by its owner.",
+    "earlierCredit": "MarkX owes this shop {amount} for fees taken back."
   },
   "labels": {
     "staffRole": {
@@ -2342,10 +2365,10 @@
     "changeForgotNoTelegram": "Forgot it? Sign out, then open “Forgot password?” on the sign-in page: MarkX support can help you back in.",
     "forgotLeadEmail": "MarkX can email you a link to choose a new password. If that does not work for you, use one of the two other ways below.",
     "wayEmailTitle": "1. By email",
-    "wayEmailText": "Enter the email address of your account. If the address is confirmed, MarkX sends a link to it. The link works once, for {minutes} minutes.",
+    "wayEmailText": "Enter the email address of your account. MarkX sends a link to a confirmed address, and to the address of an account that was not used for anything yet. The link works once, for {minutes} minutes.",
     "askLink": "Email me a link",
     "askingLink": "One moment…",
-    "linkAsked": "If a MarkX account has this address, and the address is confirmed, a link is on its way. Look in the inbox and in the spam folder. The link works once, for {minutes} minutes.",
+    "linkAsked": "If a MarkX account has this address, and the address is confirmed, a link is on its way. The same goes for an address nobody has confirmed, as long as that account was not used for anything yet. Look in the inbox and in the spam folder. The link works once, for {minutes} minutes.",
     "linkAskedNothing": "Nothing after a few minutes? Check that this is the address on your account, or use one of the other ways below.",
     "botCheckForgot": "Please complete the check above, then ask for your link.",
     "wayTelegramSecond": "2. With Telegram",
@@ -2367,7 +2390,7 @@
     "confirmNoLink": "To confirm your address, open the link in MarkX's email. If you need a new one, see your account page.",
     "toAccount": "Go to your account page",
     "confirmed": "Confirmed",
-    "confirmWhy": "Confirm your address with the link MarkX emails you. If you ever forget your password, a link to choose a new one can only go to a confirmed address.",
+    "confirmWhy": "Confirm your address with the link MarkX emails you. Once you have ordered or saved anything here, a link to choose a new password can only go to a confirmed address.",
     "sendConfirm": "Email me the link",
     "confirmSent": "The link is on its way to your address. Look in the inbox and in the spam folder. It works once, for {hours} hours.",
     "correctTitle": "Is this address wrong? Correct it",

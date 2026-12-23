@@ -114,8 +114,23 @@ def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -
     )
 
 
-def _reset_words(language: str, minutes: int) -> _Words:
+def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
     lives = _minutes(minutes, language)
+    # Nobody has confirmed the address yet: whoever reads this may never have
+    # heard of the account (D-131).
+    unconfirmed: dict[str, tuple[str, ...]] = {
+        "en": (
+            "Nobody has confirmed yet that this address is theirs. If you choose a new password, "
+            "MarkX takes it as yours, and whoever typed it before is signed out. If you never "
+            "made a MarkX account, somebody typed your address, perhaps by mistake.",
+        ),
+        "am": (
+            "ይህ አድራሻ የእሱ መሆኑን እስካሁን ማንም አላረጋገጠም። አዲስ የይለፍ ቃል ከመረጡ ማርክኤክስ አድራሻውን የእርስዎ "
+            "አድርጎ ይይዛል፤ ከዚህ በፊት የጻፈው ሰውም ከመለያው ይወጣል። የማርክኤክስ መለያ ፈጥረው የማያውቁ ከሆነ፣ ሌላ ሰው "
+            "ምናልባት በስህተት አድራሻዎን ጽፎታል።",
+        ),
+    }
+    unknown = () if confirmed else unconfirmed[language]
     if language == "am":
         return _Words(
             subject="አዲስ የይለፍ ቃል ይምረጡ",
@@ -127,8 +142,11 @@ def _reset_words(language: str, minutes: int) -> _Words:
             after=(
                 f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። አዲስ የይለፍ ቃል ሲመርጡ በዚያው አሳሽ ይገባሉ፤ "
                 "በሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ግን ከመለያዎ ይወጣሉ።",
+                *unknown,
                 "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ የይለፍ ቃልዎ እንዳለ ይቆያል። ኢሜይልዎን ሌላ ሰው "
-                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።",
+                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።"
+                if confirmed
+                else "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፦ ምንም አይቀየርም።",
                 "ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሠራተኞችም ቢሆን።",
             ),
         )
@@ -142,9 +160,12 @@ def _reset_words(language: str, minutes: int) -> _Words:
         after=(
             f"The link works once, for {lives}. Choosing a new password signs you in there and "
             "signs you out on every other phone and computer.",
+            *unknown,
             "If it was not you, ignore this email: your password stays as it is. If someone else "
             "may be able to read your email, change your password on your account page: this link "
-            "then stops working.",
+            "then stops working."
+            if confirmed
+            else "If it was not you, ignore this email: nothing changes.",
             "Never give this link to anyone, not even to MarkX staff.",
         ),
     )
@@ -377,10 +398,18 @@ def confirm_email(
 
 
 def reset_email(
-    *, to: str, language: str, links: Mapping[str, str], minutes: int, contact: str, origin: str
+    *,
+    to: str,
+    language: str,
+    links: Mapping[str, str],
+    minutes: int,
+    contact: str,
+    origin: str,
+    confirmed: bool = True,
 ) -> OutgoingEmail:
-    """ "Forgot password?": the link that chooses a new one."""
-    words = {code: _reset_words(code, minutes) for code in LANGUAGES}
+    """ "Forgot password?": the link that chooses a new one. `confirmed`: whether
+    the address is the account owner's for certain (D-131)."""
+    words = {code: _reset_words(code, minutes, confirmed) for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )

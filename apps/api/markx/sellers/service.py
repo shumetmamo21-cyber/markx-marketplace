@@ -41,6 +41,7 @@ from markx.accounts.permissions import (
 )
 from markx.audit.service import Actor, record_by
 from markx.billing import founding
+from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
@@ -309,10 +310,12 @@ def application_eligibility(db: Session, user: User) -> dict[str, bool]:
     # Invitations go to phone numbers; an account made with an email address
     # (D-119) has none until Telegram confirms one, so it holds no invitation.
     invited = user.phone is not None and _open_invitation(db, user.phone) is not None
+    owes = billing.owes(db, user.id)
     return {
         "invite_only": invite_only,
         "invited": invited,
-        "may_apply": invited or not invite_only,
+        "may_apply": (invited or not invite_only) and not owes,
+        "owes": owes,
         "individual_enabled": settings_store.get_bool(db, "sellers.individual_enabled"),
     }
 
@@ -358,6 +361,17 @@ class ApplicationInput:
     store_slug: str | None = None
 
 
+def _refuse_while_owing(db: Session, user_id: uuid.UUID) -> None:
+    """Whoever still owes MarkX a bill of a shop they opened, closed or not,
+    pays it before they open another (D-131)."""
+    if billing.owes(db, user_id):
+        raise Conflict(
+            "earlier_bill_unpaid",
+            "A shop you opened earlier has a MarkX bill that is not paid yet. Pay it first; you "
+            "can apply as soon as MarkX has recorded the payment.",
+        )
+
+
 def start_application(db: Session, actor: Actor, user: User, data: ApplicationInput) -> Seller:
     """Create the seller, its owner and its store as a draft application.
 
@@ -397,6 +411,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     )
     if in_progress is not None:
         raise Conflict("application_in_progress", "You already have an application in progress.")
+    _refuse_while_owing(db, user.id)
 
     seller = Seller(
         id=uuid7(),
@@ -522,6 +537,8 @@ def submit_application(db: Session, actor: Actor, seller: Seller) -> Seller:
             "The application is missing some items.",
             details={"missing": missing},
         )
+    # A bill may have come since the application was begun.
+    _refuse_while_owing(db, owner_user_id(db, seller.id))
     before = _seller_snapshot(seller)
     seller.review_state = ReviewState.PENDING
     seller.submitted_at = _now()

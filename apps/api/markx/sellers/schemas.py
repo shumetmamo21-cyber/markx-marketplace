@@ -50,6 +50,11 @@ class EligibilityOut(ApiModel):
     invited: bool
     may_apply: bool
     individual_enabled: bool
+    owes: bool = Field(
+        default=False,
+        description="A shop this person opened earlier has a MarkX bill that is not paid: they "
+        "cannot apply before it is (D-131). `GET /seller/owed` says which, and how to pay.",
+    )
 
 
 class StoreBriefOut(ApiModel):
@@ -272,6 +277,33 @@ class SellerListItemOut(ApiModel):
     store_slug: str | None
 
 
+class EarlierBillOut(ApiModel):
+    id: uuid.UUID
+    month: date
+    status: Literal["draft", "sent"]
+    total_santim: int
+    due_at: datetime | None
+
+
+class EarlierShopOut(ApiModel):
+    """Another shop of the person who applies, or of the application's TIN, for
+    the staff who decide it (D-131). The applicant is never told of one that is
+    not their own."""
+
+    seller_id: uuid.UUID
+    trade_name: str
+    status: str
+    review_state: str
+    reason: str | None = Field(description="Why MarkX refused it, when it did.")
+    ended_at: datetime | None = Field(description="When it was closed or refused.")
+    same_person: bool
+    same_tin: bool
+    had_free_months: bool
+    bills: list[EarlierBillOut] = Field(description="Not paid yet; a draft was not sent yet.")
+    not_billed_santim: int = Field(description="MarkX's fees that are on no bill yet.")
+    credit_santim: int = Field(description="What MarkX owes the shop for fees taken back.")
+
+
 class SellerAdminOut(ApiModel):
     id: uuid.UUID
     kind: str
@@ -292,6 +324,7 @@ class SellerAdminOut(ApiModel):
     members: list[MemberOut]
     documents: list[DocumentOut]
     payout_accounts: list[PayoutAccountOut]
+    earlier_shops: list[EarlierShopOut]
 
 
 class DocumentReviewIn(ApiModel):

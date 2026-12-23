@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { EarlierShops } from "@/components/admin/EarlierShops";
 import { DocumentReview, SellerDecision, SellerStanding } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -32,6 +33,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         <p>{fill(a.address, { address: seller.legal.shop_address })}</p>
         <p>{fill(a.contact, { phone: seller.legal.contact_phone })}</p>
       </section>
+      <EarlierShops shops={seller.earlier_shops} lang={lang} t={t} />
       <section className="space-y-3">
         <h2 className="text-lg font-bold">{a.documents}</h2>
         <ul className="grid gap-3 md:grid-cols-2">
