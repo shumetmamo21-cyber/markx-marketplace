@@ -405,7 +405,7 @@ serve private files only through a personal link like the two above.
 A shop's logo (S-03, D-106) is one public WebP file,
 `<stores.logo_key>-256.webp` (`markx/sellers/logos.py`), drawn again from the
 upload like a picture. **A new kind of stored file must also be added to
-`markx/backup/references.py` (its kind in `KINDS`, and the rows that name it), the
+`markx/core/files.py` (its kind in `KINDS`), `markx/backup/references.py` (the rows that name it), the
 copy tool and `scripts/one_of_everything.py`**, or the rehearsal of a restore on
 GitHub fails (D-138).
 

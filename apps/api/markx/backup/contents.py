@@ -9,7 +9,7 @@ copy, everything is compared with it:
 - **every table**, all its columns and rows, as PostgreSQL itself writes them out,
   byte for byte. A table without a single row proves nothing and fails;
 - **every file** of both stores, byte for byte. Each kind of file in
-  `references.KINDS` must be there; a stored file, or a column of the database
+  `core/files.py` must be there; a stored file, or a column of the database
   that looks like a file's name, that nobody has named there fails.
 
 `scripts/one_of_everything.py` makes one example of each first. Never on a server:
@@ -26,8 +26,9 @@ from typing import Any
 from psycopg import Connection, sql
 
 from markx.backup.database import PgServer
-from markx.backup.references import KINDS, kind_of, unnamed_columns
+from markx.backup.references import unnamed_columns
 from markx.backup.sources import Skipped, Source
+from markx.core.files import KINDS, kind_of
 from markx.core.storage import ObjectStore, StoredFileMissing, StoreName
 
 Row = tuple[str, bool, str]
@@ -95,7 +96,7 @@ def compare_tables(
         unnamed = unnamed_columns(was)
         checks.append((
             "every column that names a file is known", not unnamed,
-            f"{', '.join(unnamed)}: a new kind of file? (backup/references.py, KINDS)"
+            f"{', '.join(unnamed)}: a new kind of file? (core/files.py, KINDS)"
             if unnamed else "",
         ))  # fmt: skip
     return checks
@@ -135,7 +136,7 @@ def compare_files(source: Source, restored: Mapping[StoreName, ObjectStore]) -> 
          f"none of: {', '.join(missing)} (scripts/one_of_everything.py)" if missing else
          f"{len(seen)} kinds"),
         ("every stored file is of a known kind", not unknown,
-         f"{', '.join(sorted(set(unknown))[:5])}: a new kind of file? (backup/references.py, KINDS)"
+         f"{', '.join(sorted(set(unknown))[:5])}: a new kind of file? (core/files.py, KINDS)"
          if unknown else ""),
     ]  # fmt: skip
 

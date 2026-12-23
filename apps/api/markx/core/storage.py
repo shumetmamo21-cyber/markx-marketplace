@@ -70,6 +70,7 @@ from botocore.exceptions import (
 
 from markx.core.config import Config, get_config
 from markx.core.errors import AppError
+from markx.core.files import kind_of
 from markx.core.gcs import GCSClient, GCSError, GCSNotFound, GCSSettings, md5_base64, parse_time
 
 if TYPE_CHECKING:
@@ -218,9 +219,18 @@ def sniff_digital_file_type(data: bytes) -> str | None:
 
 
 def check_object(
-    key: str, data: bytes, content_type: str, max_bytes: int, *, store: StoreName
-) -> None:
+    key: str, data: bytes, content_type: str, max_bytes: int, *, store: StoreName,
+    kinds_only: bool = False,
+) -> None:  # fmt: skip
+    """`kinds_only`: the stores that MarkX itself writes to take only the kinds of
+    file that `core/files.py` names (D-138), so that nothing is kept which nobody
+    can bring back. A restore writes with stores of its own: what was once kept
+    always comes back."""
     checked_key(key)
+    if kinds_only and kind_of(store, key) is None:
+        raise StoredFileRefused(
+            f"{store}:{key.split('/')[0]}/ is no kind of file that core/files.py names"
+        )
     # A digital item's file (D-115): the private store, under `digital/` only.
     digital = store == "private" and key.startswith(DIGITAL_KEY_PREFIX)
     if digital and content_type not in DIGITAL_FILE_TYPES:
@@ -251,8 +261,16 @@ def _check_expiry(expires_in: int) -> int:
 class LocalObjectStore:
     """One folder. Private files are readable by the API's own user only."""
 
-    def __init__(self, root: Path, *, name: StoreName, max_bytes: int = 20_000_000) -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        name: StoreName,
+        max_bytes: int = 20_000_000,
+        kinds_only: bool = False,
+    ) -> None:
         self._root = root
+        self._kinds_only = kinds_only
         self.name: StoreName = name
         self._private = name == "private"
         self._max_bytes = max_bytes
@@ -261,7 +279,8 @@ class LocalObjectStore:
         return self._root / checked_key(key)
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._max_bytes, store=self.name)
+        check_object(key, data, content_type, self._max_bytes, store=self.name,
+                     kinds_only=self._kinds_only)  # fmt: skip
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700 if self._private else 0o755)
         path.write_bytes(data)
@@ -308,16 +327,20 @@ class LocalObjectStore:
 
 
 class LocalPrivateStorage(LocalObjectStore):
-    def __init__(self, root: Path, *, max_bytes: int = 20_000_000) -> None:
-        super().__init__(root, name="private", max_bytes=max_bytes)
+    def __init__(
+        self, root: Path, *, max_bytes: int = 20_000_000, kinds_only: bool = False
+    ) -> None:
+        super().__init__(root, name="private", max_bytes=max_bytes, kinds_only=kinds_only)
 
 
 class LocalPublicStorage(LocalObjectStore):
     """The laptop and test stand-in for the public bucket. Files are served by
     the API's media route, which exists only where dev tools do."""
 
-    def __init__(self, root: Path, *, max_bytes: int = 20_000_000) -> None:
-        super().__init__(root, name="public", max_bytes=max_bytes)
+    def __init__(
+        self, root: Path, *, max_bytes: int = 20_000_000, kinds_only: bool = False
+    ) -> None:
+        super().__init__(root, name="public", max_bytes=max_bytes, kinds_only=kinds_only)
 
 
 # -- S3-compatible object storage: MinIO, Amazon S3, Cloudflare R2 --------------------
@@ -481,8 +504,15 @@ class S3ObjectStore:
     """One bucket on an S3-compatible service."""
 
     def __init__(
-        self, client: S3Client, bucket: str, *, name: StoreName, settings: ObjectStorageSettings
+        self,
+        client: S3Client,
+        bucket: str,
+        *,
+        name: StoreName,
+        settings: ObjectStorageSettings,
+        kinds_only: bool = False,
     ) -> None:
+        self._kinds_only = kinds_only
         self._client = client
         self._bucket = bucket
         self.name: StoreName = name
@@ -493,7 +523,8 @@ class S3ObjectStore:
         return self._bucket
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._settings.max_bytes, store=self.name)
+        check_object(key, data, content_type, self._settings.max_bytes, store=self.name,
+                     kinds_only=self._kinds_only)  # fmt: skip
         md5 = hashlib.md5(data, usedforsecurity=False).digest()
         extra: dict[str, Any] = {}
         encryption = self._settings.encryption
@@ -630,7 +661,16 @@ class GCSObjectStore:
     only checked keys and pictures are written, nothing larger than the
     limit is written or read, and the bytes read must match their MD5."""
 
-    def __init__(self, client: GCSClient, bucket: str, *, name: StoreName, max_bytes: int) -> None:
+    def __init__(
+        self,
+        client: GCSClient,
+        bucket: str,
+        *,
+        name: StoreName,
+        max_bytes: int,
+        kinds_only: bool = False,
+    ) -> None:
+        self._kinds_only = kinds_only
         self._client = client
         self._bucket = bucket
         self.name: StoreName = name
@@ -641,7 +681,8 @@ class GCSObjectStore:
         return self._bucket
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        check_object(key, data, content_type, self._max_bytes, store=self.name)
+        check_object(key, data, content_type, self._max_bytes, store=self.name,
+                     kinds_only=self._kinds_only)  # fmt: skip
         # The same caching as on S3.
         cache = PUBLIC_FILE_CACHE if self.name == "public" else "no-store"
         with _gcs_call(self, "put"):
@@ -762,9 +803,9 @@ def _gcs_stores(settings: GCSStoreSettings) -> tuple[GCSObjectStore, GCSObjectSt
     """One connection pool and one token per configuration, for both stores."""
     client = GCSClient(settings.gcs)
     private = GCSObjectStore(client, settings.private_bucket, name="private",
-                             max_bytes=settings.max_bytes)  # fmt: skip
+                             max_bytes=settings.max_bytes, kinds_only=True)  # fmt: skip
     public = GCSObjectStore(client, settings.public_bucket, name="public",
-                            max_bytes=settings.max_bytes)  # fmt: skip
+                            max_bytes=settings.max_bytes, kinds_only=True)  # fmt: skip
     _open_gcs.append(private)
     return private, public
 
@@ -798,8 +839,10 @@ _open_clients: list[S3ObjectStore] = []
 def _s3_stores(settings: ObjectStorageSettings) -> tuple[S3ObjectStore, S3ObjectStore]:
     """One connection pool per configuration, shared by its two stores."""
     client = make_s3_client(settings)
-    private = S3ObjectStore(client, settings.private_bucket, name="private", settings=settings)
-    public = S3ObjectStore(client, settings.public_bucket, name="public", settings=settings)
+    private = S3ObjectStore(client, settings.private_bucket, name="private", settings=settings,
+                            kinds_only=True)  # fmt: skip
+    public = S3ObjectStore(client, settings.public_bucket, name="public", settings=settings,
+                           kinds_only=True)  # fmt: skip
     _open_clients.append(private)
     return private, public
 
@@ -837,7 +880,9 @@ def get_private_storage() -> ObjectStore:
         # real server never writes a private file to its own disk.
         _local_refused(config, "private")
         return LocalPrivateStorage(
-            config.storage_dir / "private", max_bytes=config.storage_max_object_bytes
+            config.storage_dir / "private",
+            max_bytes=config.storage_max_object_bytes,
+            kinds_only=True,
         )
     if config.file_storage_provider == "gcs":
         return _gcs_stores(gcs_store_settings(config))[0]
@@ -850,7 +895,9 @@ def get_public_storage() -> ObjectStore:
     if config.file_storage_provider == "local":
         _local_refused(config, "public")
         return LocalPublicStorage(
-            config.storage_dir / "public", max_bytes=config.storage_max_object_bytes
+            config.storage_dir / "public",
+            max_bytes=config.storage_max_object_bytes,
+            kinds_only=True,
         )
     if config.file_storage_provider == "gcs":
         return _gcs_stores(gcs_store_settings(config))[1]

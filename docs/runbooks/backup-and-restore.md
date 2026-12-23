@@ -55,7 +55,7 @@ only.** Three more rules:
 | Restore into a NEW database and EMPTY file stores, with full verification | **Tested** |
 | The recovery drill, with seven injected faults | **Tested** in CI on every push (report kept as the `restore-drill` artifact) and in the rehearsal |
 | One example of everything MarkX keeps, every table and every kind of file, brought back and compared with the original byte for byte (`drill --everything`, D-138) | **Tested** in CI on every push. A new table or kind of file without an example fails it |
-| The weekly check of two whole sets (D-138, BK-11) | **Tested** against MinIO and a folder. **Real world**: never run on a server |
+| The weekly check of whole sets (D-138, BK-11) | **Tested** against MinIO and a folder. **Real world**: never run on a server |
 | The off-server drill (`drill --from-destination`) on a throwaway recovery machine, with a read-only key (D-096) | **Tested** in CI on every push: a container with no network, MinIO, test keys. **Real world**: never run against a real bucket |
 | Retention away from the server (`prune`, its own key), version- and lock-aware (D-096) | **Tested** against MinIO (versioned and object-locked buckets). **Real world**: never run |
 | Object lock required on staging and production (D-096) | **Tested** against MinIO's S3 Object Lock. **NOT VERIFIED** on Amazon S3 or Cloudflare R2 |
@@ -111,8 +111,9 @@ The backup id is the start time and a random part, e.g.
 
 **What is not encrypted** (the manifest and `blobs.txt`) names no table and counts
 nothing: rows, files and sizes are in `details.mxb`, and the list of blobs is as
-long as the next power of two, at least 1,024 lines, filled with made-up names that
-only the signing key can tell from real ones (BK-15). **Whoever may list the bucket
+long as the next power of two, at least 1,024 lines, filled with made-up names (BK-15).
+Which names are made up only the signing key can tell; two lists side by side show how
+many names are new. **Whoever may list the bucket
 still sees how many encrypted pieces lie there and how large each is.** A set from
 before D-138 has its counts in the manifest and is read as before; a set from D-138
 on needs this version of MarkX, or a newer one, to be restored.
@@ -431,7 +432,7 @@ a laptop's or CI's own database, which needs the signing key. It refuses
 staging and production like every drill. With `--everything` it then compares
 every table and every file with the original, byte for byte (D-138); make one
 example of each first with `python -m scripts.one_of_everything`. **A new kind of
-file** is added in `markx/backup/references.py` (`KINDS`, and `file_references`
+file** is added in `markx/core/files.py` (`KINDS`) and `markx/backup/references.py` (`file_references`
 where a row names it) and gets its example in that script.
 
 ## Restoring
@@ -579,24 +580,26 @@ using the copied one.
 
 ## The weekly check (D-138, BK-11)
 
-Once a week, after the night's backup, the service reads two sets completely, the
-newest and the older one whose last check is longest ago, and compares every byte
+Once a week, after the night's backup, the service reads sets completely: the newest
+(which must be the last one this server wrote down as complete), the older one that was
+read longest ago, and each one that was found damaged before. It compares every byte
 with the checksum that was written down when it was made. One row of `backup_runs`
 (kind `verify`) says how it went, and the watch tells staff. It changes nothing at the
 bucket, takes no lock and reads piece by piece, so it needs no more memory for a
-large set.
+large set. After six hours it stops and says so (PROVISIONAL P-138-4). What it had found
+by then stands. A check that did not end well is made again the next night.
 
 **It opens nothing: the recovery key is not on the server.** That a set can be opened
 and brought back is what the rehearsal and the monthly drill prove.
 
 When `backup.set_damaged` is open:
 
-1. Make a new set now ("A backup now"). It uploads again every file whose copy is not
-   the one that was checked.
+1. Make a new set now ("A backup now"). It uploads again every file that the check
+   found damaged.
 2. On the recovery machine, `verify --deep` the newest set. If it passes, there is a
    good backup.
-3. The damaged set stays, and so does the alert, until retention removes the set or a
-   later check reads both of its sets well. With an object lock the bytes that were
+3. The damaged set is read again every night, and the alert stays, until it reads well
+   or retention has removed it. With an object lock the bytes that were
    written are still there as an older version, unless the storage itself failed:
    `verify --deep` says so.
 

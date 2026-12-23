@@ -12699,8 +12699,8 @@ seven. Branch `claude/focused-heisenberg-kkv4kz-part2`, from `main` at `37f1238`
 **Builds on** D-094, D-096, D-105, D-111 and D-133. **Closes** BK-8, BK-11, BK-13, BK-14,
 BK-15 and BK-16 of the audit of 19 November 2026 (BK-10 was closed by D-133). BK-9, BK-12
 and BK-18 stay as they are: they need the server or the founder. No migration. **Nothing
-deployed; no account, no paid resource, no money.** Three PROVISIONAL values, P-138-1 to
-P-138-3, and no new question.
+deployed; no account, no paid resource, no money.** Four PROVISIONAL values, P-138-1 to
+P-138-4, and no new question.
 
 ### 1. The rehearsal brings back everything
 
@@ -12709,9 +12709,13 @@ P-138-3, and no new question.
   back and compares it with the original: **95 tables, all their columns, as PostgreSQL
   writes them out, and 9 kinds of file, byte for byte.** GitHub does it with every pull
   request.
+- A column that no row has a value in would prove nothing, so 136 of those get one as
+  well. 98 stay empty, because a rule of their table asks for more than one column can
+  tell; the script prints their names. Every type of column is among those with a value.
 - **Something new cannot be forgotten.** The kinds of file stand in one list
-  (`backup/references.py`, `KINDS`). The rehearsal fails for a kind without an example, a
-  stored file of a kind that is not in the list, a column of the database that is named
+  (`markx/core/files.py`, `KINDS`), and the application's stores refuse a file of any
+  other kind, so a new one fails at its own first test. The rehearsal fails for a kind
+  without an example, a stored file of a kind that is not in the list, a column of the database that is named
   like a file's and that nobody has decided about, and a table without a row. A new table
   gets its row by itself, worked out from its columns and rules; where that is not enough,
   the script says which rule asks for more.
@@ -12721,7 +12725,7 @@ P-138-3, and no new question.
 | Finding | What happens now |
 | --- | --- |
 | BK-8 | On a real server a backup place whose address is this server's, the site's, or in a private network is refused, at the start and by each run |
-| BK-11 | Once a week, after the night's backup, two sets are read completely, the newest and the older one that waited longest, and every byte is compared with the checksum of the day it was written. Written down in `backup_runs`; a failure is tried again every night |
+| BK-11 | Once a week, after the night's backup, sets are read completely: the newest, which must be the last this server wrote down; the older one that was read longest ago; and each that was found damaged before. Every byte is compared with the checksum of the day it was written. Written down in `backup_runs`; a failure is tried again every night, a damaged set stays an alert until it reads well or is gone, and the next backup uploads a damaged file again |
 | BK-13 | After each backup a request without credentials asks for the manifest and the dump. If one is given, that is a critical alert |
 | BK-14 | Every page of unfinished uploads is cleared, not only the first |
 | BK-15 | What is not encrypted counts nothing and names no table. The counts are in a piece of their own, encrypted like the rest, that the signed manifest names |
@@ -12743,19 +12747,21 @@ with a set made by the version before this one. The key that opens them is the s
 **A set made from now on needs this version or a newer one to be restored,** and the drill
 on the recovery machine has to use it too.
 
-### 4. PROVISIONAL values, three
+### 4. PROVISIONAL values, four
 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-138-1 | Two sets once a week | Named by the founder |
-| P-138-2 | After 10 days without a weekly check that ended well staff are told | One missed night is no reason |
-| P-138-3 | The list of blobs has at least 1,024 lines, then the next power of two | It says at most in which range the number of files lies |
+| P-138-2 | After 10 days without a weekly check that ended well staff are told, counted from the first backup of this version | One missed night is no reason |
+| P-138-3 | The list of blobs has at least 1,024 lines, then the next power of two | One list says at most in which range the number of files lies. Two lists side by side show how many names are new |
+| P-138-4 | A weekly check ends after six hours | It must not keep the next night's backup waiting |
 
 ### 5. The existing tests that were changed
 
 | Where | What changed |
 | --- | --- |
 | `tests/storage/test_backup_rn.py` (its helper `_blob_keys`) | It leaves out the names in the list that are no blobs. No check changed |
+| `tests/storage/test_gcs_files.py` | Two tests stored files under made-up names (`sellers/`, `c.png`), which the store refuses now; they use a real kind's name (`seller-documents/`). No check changed |
 | `drill.py`'s own fault "the manifest edited" | It edits a time, because the number of rows is not in the open any more. It must be refused as before |
 
 The CI step of the drill compares everything instead of six sample files, and checks
@@ -12763,24 +12769,34 @@ three lines more of its report.
 
 ### 6. New tests
 
-`tests/storage/test_d138_backups_that_prove_themselves.py` (14),
-`tests/unit/test_d138_backup_place.py` (15), six in `tests/api/test_backup_monitoring.py`, one in
-`tests/unit/test_backup_retention.py`. They fail on the code before D-138.
+`tests/storage/test_d138_backups_that_prove_themselves.py` (23),
+`tests/unit/test_d138_backup_place.py` (16), six in `tests/api/test_backup_monitoring.py`, one in
+`tests/unit/test_backup_retention.py`, one in `tests/storage/test_backup_gcs.py`. They fail on the code before D-138.
 
 ### 7. The independent review
 
-Being done.
+It found eleven things to repair before the merge, and each has a test now: an alert about
+a damaged set closed itself the next night; old sets were read once and never again; what
+was found was lost when the check broke off; a damaged file was counted as good by the
+next backup; two lists side by side told the made-up names from the real ones; a new kind
+of file could be stored without anybody noticing; a newest set whose manifest had gone was
+not missed; a full disk could empty the report of a restore; a database that was only half
+made stayed behind; the first days on a server gave a false alarm; and two of the new tests
+could fail by chance, when two backups fell into one second. Its wish that empty columns be
+filled as well was followed (section 1).
 
 ### 8. What remains
 
 - The three values, for the founder to confirm.
 - **Whoever may list the bucket still sees how many encrypted pieces there are and how
-  large.** Only somebody with rights on the bucket can.
+  large,** and whoever has two lists of blobs sees how many files are new between them.
+  Only somebody with rights on the bucket can.
 - **UNKNOWN:** how long the weekly check takes on the real bucket, and whether Google asks
   money for reading so much (within one region it is said to be free; not checked).
 
 **Where:** `apps/api/markx/backup/weekly.py`, `place.py`, `contents.py` (new), `manifest.py`,
 `runner.py`, `restore.py`, `destination.py`, `references.py`, `__main__.py`;
+`apps/api/markx/core/files.py` (new), `core/storage.py`;
 `apps/api/scripts/one_of_everything.py` (new); `ops/checks.py`; `.github/workflows/ci.yml`;
 `infra/production/compose.yaml`; `docs/runbooks/backup-and-restore.md`.
 

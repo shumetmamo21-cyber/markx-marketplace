@@ -253,7 +253,12 @@ def test_no_weekly_check_for_too_long_is_said_but_not_on_the_first_days(
     _run(migrator_engine)
     _run(migrator_engine, kind="drill")
     assert _watch(db) == {}  # the first backup is an hour old
-    _run(migrator_engine, started_at=NOW - timedelta(days=11), finished_at=NOW - timedelta(days=11))
+    # Backups from before there was a weekly check are no reason: the first days
+    # after this version comes to the server are quiet.
+    _run(migrator_engine, started_at=NOW - timedelta(days=90), finished_at=NOW - timedelta(days=90))
+    assert _watch(db) == {}
+    _run(migrator_engine, started_at=NOW - timedelta(days=11), finished_at=NOW - timedelta(days=11),
+         details=json.dumps({"place": "elsewhere"}))  # fmt: skip
     assert set(_watch(db)) == {"backup.check_overdue"}
     _run(migrator_engine, kind="verify")
     assert _watch(db) == {}

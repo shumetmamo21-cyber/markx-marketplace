@@ -15,6 +15,7 @@ Every test here fails on the code before D-138.
 from __future__ import annotations
 
 import json
+import signal
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -23,19 +24,32 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from botocore.exceptions import ClientError, EndpointConnectionError
 from sqlalchemy.orm import Session as DbSession
 
 from markx.backup import __main__ as cli
-from markx.backup import crypto, manifest, restore, runner, weekly
+from markx.backup import crypto, destination, manifest, restore, runner, weekly
 from markx.backup.contents import compare_files, compare_tables
-from markx.backup.destination import DestinationUnavailable, LocalDestination, S3Destination
+from markx.backup.database import database_exists
+from markx.backup.destination import (
+    DestinationError,
+    DestinationUnavailable,
+    LocalDestination,
+    S3Destination,
+)
 from markx.backup.drill import manifest_with_details, run_drill
-from markx.backup.references import KINDS
+from markx.backup.records import RunRecord
 from markx.backup.restore import verify_set
 from markx.backup.retention import prune
 from markx.backup.runner import MIN_BLOB_LINES, real_blobs, run_backup
 from markx.backup.weekly import run_weekly_check
-from markx.core.storage import get_private_storage, get_public_storage, make_s3_client
+from markx.core.files import KINDS
+from markx.core.storage import (
+    StoredFileRefused,
+    get_private_storage,
+    get_public_storage,
+    make_s3_client,
+)
 from scripts import one_of_everything
 from tests.storage.test_backup_recovery import (
     BOOTSTRAP,
@@ -64,6 +78,13 @@ def _everything() -> None:
         conn.commit()
     assert set(made) == set(KINDS)
     assert min(made.values()) >= 1
+
+
+def _ticking(s: Setup) -> Setup:
+    """Backups made one after the other, a minute apart: two in one second would
+    stand in any order."""
+    began, calls = datetime.now(UTC) - timedelta(days=1), iter(range(10_000))
+    return replace(s, ctx=replace(s.ctx, clock=lambda: began + timedelta(seconds=20 * next(calls))))
 
 
 @contextmanager
@@ -104,8 +125,14 @@ def test_one_of_everything_comes_back_byte_for_byte_and_anything_new_is_noticed(
 
     # A new table without an example; a column that names a kind of file nobody added;
     # a file of such a kind. Each makes the rehearsal fail, and says where to look.
-    get_private_storage().put("invoices/2026/one", one_of_everything._picture("PNG", 1),
-                              "image/png")  # fmt: skip
+    picture = one_of_everything._picture("PNG", 1)
+    with pytest.raises(StoredFileRefused, match=r"core/files\.py"):
+        get_private_storage().put("invoices/2026/one", picture, "image/png")
+    with pytest.raises(StoredFileRefused):  # known, but not in this store
+        get_public_storage().put("gate-photos/one", picture, "image/png")
+    client = make_s3_client(setup.minio)
+    client.put_object(Bucket=setup.minio.private_bucket, Key="invoices/2026/one", Body=picture)
+    client.close()
     with _also(
         "create table quite_new (id int); alter table quite_new owner to markx_migrator", "drop table quite_new",
         "alter table stores add column invoice_file text", "alter table stores drop column invoice_file",
@@ -178,7 +205,18 @@ def test_what_is_not_encrypted_says_nothing_about_the_size_of_the_business(
     lines = setup.reader.read_bytes(f"sets/{backup_id}/blobs.txt", limit=2**24).decode().split()
     assert len(lines) == len(set(lines)) == MIN_BLOB_LINES
     blobs = {obj.key.rsplit("/", 1)[-1] for obj in setup.reader.list("objects/")}
-    assert set(real_blobs(setup.keys.signing, backup_id, lines)) == blobs
+    assert set(real_blobs(setup.keys.signing, lines)) == blobs
+    # The made-up names are the same in every set: what two lists have in common does
+    # not tell the real ones.
+    again = str(run_backup(setup.ctx).backup_id)
+    other = setup.reader.read_bytes(f"sets/{again}/blobs.txt", limit=2**24).decode().split()
+    assert set(other) == set(lines)
+    # Few numbers have few hashes: a salt keeps them from being guessed.
+    salts = [json.loads(verify_set(destination=setup.reader, backup_id=one, signers=setup.signers,
+                                   keys=setup.ring, deep=False).facts["set_details"])["salt"]
+             for one in (backup_id, again)]  # fmt: skip
+    assert len(set(salts)) == 2
+    assert min(map(len, salts)) == 64
     # With the recovery key all of it is there again, as before.
     assert outcome.manifest["database"]["row_counts"]["seller_documents"] == 8
     report = verify_set(destination=setup.reader, backup_id=backup_id, signers=setup.signers,
@@ -188,14 +226,15 @@ def test_what_is_not_encrypted_says_nothing_about_the_size_of_the_business(
     assert details["database"]["row_counts"] == outcome.manifest["database"]["row_counts"]
     # A size stays hidden however it grows: a list is as long as the next power of two.
     many = [f"{n:064x}" for n in range(1500)]
-    assert runner.blob_list(setup.ctx, backup_id, many).count("\n") == 2048
+    assert runner.blob_list(setup.ctx, many).count("\n") == 2048
 
 
 def test_the_details_of_another_set_are_refused_and_so_is_a_drill_without_them(
     setup: Setup, db: DbSession  # noqa: F811
 ) -> None:  # fmt: skip
     _marketplace(db)
-    first, second = run_backup(setup.ctx), run_backup(setup.ctx)
+    s = _ticking(setup)
+    first, second = run_backup(s.ctx), run_backup(s.ctx)
     one, two = (str(outcome.backup_id) for outcome in (first, second))
     client = make_s3_client(setup.minio)
     client.copy_object(
@@ -239,7 +278,7 @@ def _as_before(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     with monkeypatch.context() as patch:
         patch.setattr(manifest, "split", split)
         patch.setattr(manifest, "encode", old)
-        patch.setattr(runner, "blob_list", lambda ctx, backup_id, blobs: "".join(
+        patch.setattr(runner, "blob_list", lambda ctx, blobs: "".join(
             f"{blob}\n" for blob in blobs))  # fmt: skip
         yield
 
@@ -248,19 +287,18 @@ def test_a_set_from_before_is_checked_brought_back_and_kept_as_before(
     setup: Setup, db: DbSession, restored_db: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:  # fmt: skip
     _marketplace(db)
+    s = _ticking(setup)
     with _as_before(monkeypatch):
-        old = str(run_backup(setup.ctx).backup_id)
+        old = str(run_backup(s.ctx).backup_id)
     body = restore.read_manifest(setup.reader, old, setup.signers)
     assert "details" not in body
     assert body["database"]["row_counts"]["seller_documents"] == 8
-    new = str(run_backup(setup.ctx).backup_id)
+    new = str(run_backup(s.ctx).backup_id)
     report = _restore(setup, old, restored_db, _targets(setup.minio))
     assert report.passed, report.text()
     # The weekly check reads both, and retention still knows what both need.
-    record = run_weekly_check(setup.ctx)
-    assert (record.status, [s["backup_id"] for s in record.details["sets"]]) == (
-        "succeeded", [new, old],
-    )  # fmt: skip
+    record = run_weekly_check(s.ctx)
+    assert (record.status, _read_sets(record)) == ("succeeded", {new: [], old: []})
     later = datetime.now(UTC) + timedelta(days=400)
     plan = prune(setup.retention, setup.signers, now=later, retention_days=30, min_sets=2,
                  grace=timedelta(hours=48), execute=False)  # fmt: skip
@@ -276,48 +314,177 @@ def _altered(s: Setup, key: str) -> None:
     client.close()
 
 
-def test_once_a_week_two_whole_sets_are_read_and_a_changed_byte_is_found(
+def _deleted(s: Setup, key: str) -> None:
+    client = make_s3_client(s.minio)
+    client.delete_object(Bucket=s.bucket, Key=f"markx/test/{key}")
+    client.close()
+
+
+def _read_sets(record: RunRecord) -> dict[str, list[str]]:
+    return {one["backup_id"]: one["problems"] for one in record.details["sets"]}
+
+
+def test_once_a_week_whole_sets_are_read_and_the_result_is_written_down(
     setup: Setup, db: DbSession  # noqa: F811
 ) -> None:  # fmt: skip
     _marketplace(db)
-    sets = [str(run_backup(setup.ctx).backup_id) for _ in range(3)]
+    s = _ticking(setup)
+    sets = [str(run_backup(s.ctx).backup_id) for _ in range(3)]
     now = datetime.now(UTC)
-    assert weekly.due(setup.ctx, now)
-    record = run_weekly_check(setup.ctx)
-    assert (record.status, record.verified) == ("succeeded", True)
-    first = record.details["sets"]
-    assert [s["backup_id"] for s in first] == [sets[2], sets[0]]
+    assert weekly.due(s.ctx, now)
+    record = run_weekly_check(s.ctx)
+    assert (record.status, record.verified, _read_sets(record)) == (
+        "succeeded", True, {sets[2]: [], sets[0]: []},
+    )  # fmt: skip
     blobs = sum(1 for _ in setup.reader.list("objects/"))
-    assert [(s["pieces"], s["blobs"]) for s in first] == [(4, blobs), (4, blobs)]
+    assert [(one["pieces"], one["blobs"]) for one in record.details["sets"]] == [(4, blobs)] * 2
     (row,) = _runs(db, "verify")
     assert (row.status, row.verified, row.backup_id) == ("succeeded", True, sets[2])
-    # Not again for a week; then the older set that waited longest.
-    assert not weekly.due(setup.ctx, now + timedelta(days=6))
-    assert weekly.due(setup.ctx, now + timedelta(days=7))
-    assert [s["backup_id"] for s in run_weekly_check(setup.ctx).details["sets"]] == [
-        sets[2], sets[1],
-    ]  # fmt: skip
+    # Not again for a week; then the older set that was read longest ago.
+    assert not weekly.due(s.ctx, record.started_at + timedelta(days=6))
+    assert weekly.due(s.ctx, record.started_at + timedelta(days=7))
+    assert set(_read_sets(run_weekly_check(s.ctx))) == {sets[2], sets[1]}
 
-    # A set and a file go bad where they lie.
-    blob = next(iter(setup.reader.list("objects/"))).key
-    for key in (blob, f"sets/{sets[0]}/database.dump.mxb"):
-        _altered(setup, key)
-    record = run_weekly_check(setup.ctx)
-    assert (record.status, record.verified, record.error_code) == (
-        "failed", False, "a_set_is_damaged",
-    )  # fmt: skip
-    problems = {s["backup_id"]: s["problems"] for s in record.details["sets"]}
-    named = f"blob {blob.rsplit('/', 1)[-1][:16]}: altered"
-    assert problems == {sets[2]: [named], sets[0]: ["database.dump.mxb: altered", named]}
-    # A failure is tried again the next night, not the next week.
-    assert weekly.due(setup.ctx, now + timedelta(days=8))
+
+def test_every_set_is_read_again_in_its_turn_however_many_are_added() -> None:
+    """Seven sets a week are added and one is read: with "never read first" none
+    would ever be read twice."""
+    began = datetime(2027, 1, 1, 23, tzinfo=UTC)
+    notes, sets, read = weekly._Notes(), [], []
+    for night in range(365):
+        sets.insert(0, f"{began + timedelta(days=night):%Y%m%dT%H%M%SZ}-{night:08x}")
+        if night % 7 == 6:
+            newest, *older = weekly.choose(sets, notes)
+            assert newest == sets[0]
+            read += older
+            for one in (newest, *older):
+                notes.read[one] = (began + timedelta(days=night)).isoformat()
+    assert len(read) == 52
+    assert len(set(read)) < len(read) - 3
+    # What was found damaged is read each time, beside the others.
+    notes.damaged = [sets[200], sets[100]]
+    assert set(weekly.choose(sets, notes)[:3]) == {sets[0], sets[100], sets[200]}
+
+
+def test_damage_stays_an_alert_until_the_set_reads_well_or_is_gone(
+    setup: Setup, db: DbSession  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    s = _ticking(setup)
+    sets = [str(run_backup(s.ctx).backup_id) for _ in range(3)]
+    dump = f"sets/{sets[2]}/database.dump.mxb"
+    whole = setup.reader.read_bytes(dump, limit=2**24)
+    _altered(s, dump)
+
+    def damaged() -> bool:
+        record = run_weekly_check(s.ctx)
+        assert (record.status == "failed") == (record.error_code == "a_set_is_damaged")
+        assert weekly.due(s.ctx, record.started_at + timedelta(days=1)) == (
+            record.status == "failed"
+        )
+        return f"{sets[2]}: database.dump.mxb: altered" in (record.error_summary or "")
+
+    assert damaged()
+    for _ in range(3):  # more backups and more nights: it is an older set by then
+        sets.append(str(run_backup(s.ctx).backup_id))
+        assert damaged()
     client = make_s3_client(setup.minio)
-    client.delete_object(Bucket=setup.bucket, Key=f"markx/test/{blob}")
-    client.delete_object(Bucket=setup.bucket, Key=f"markx/test/sets/{sets[0]}/blobs.txt")
+    client.put_object(Bucket=s.bucket, Key=f"markx/test/{dump}", Body=whole)
     client.close()
-    problems = {s["backup_id"]: s["problems"] for s in run_weekly_check(setup.ctx).details["sets"]}
-    assert problems[sets[2]] == [named.replace("altered", "missing")]
-    assert problems[sets[0]] == ["database.dump.mxb: altered", "blobs.txt: missing"]
+    assert not damaged()
+    # A set that retention has removed is no damage either.
+    _altered(s, dump)
+    record = run_weekly_check(s.ctx)
+    while sets[2] not in _read_sets(record):
+        record = run_weekly_check(s.ctx)
+    assert record.status == "failed"
+    for key in [obj.key for obj in setup.reader.list(f"sets/{sets[2]}/")]:
+        _deleted(s, key)
+    assert run_weekly_check(s.ctx).status == "succeeded"
+
+
+def test_what_was_found_before_the_check_broke_off_is_not_lost(
+    setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    s = _ticking(setup)
+    first, second = (str(run_backup(s.ctx).backup_id) for _ in range(2))
+    _altered(s, f"sets/{second}/files.index.mxb")
+    real = S3Destination.reader
+
+    def fails(what: str, exc: Exception) -> Any:
+        def reader(self: S3Destination, key: str, version_id: str | None = None) -> Any:
+            if what in key:
+                raise exc
+            return real(self, key, version_id)
+
+        return reader
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            S3Destination,
+            "reader",
+            fails(f"{first}/files.index", DestinationUnavailable("timeout")),
+        )
+        record = run_weekly_check(s.ctx)
+    assert (record.status, record.error_code) == ("failed", "a_set_is_damaged")
+    assert record.details["broke_off"] == "destination:timeout"
+    assert _read_sets(record)[second] == ["files.index.mxb: altered"]
+    # One object that cannot be read, though the place answers, is damage as well.
+    with monkeypatch.context() as patch:
+        patch.setattr(S3Destination, "reader", fails("details.mxb", DestinationError("provider:x")))
+        record = run_weekly_check(s.ctx)
+    assert "details.mxb: cannot be read (provider:x)" in _read_sets(record)[first]
+
+
+def test_a_damaged_file_is_uploaded_again_by_the_next_backup(
+    setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    s = _ticking(setup)
+    run_backup(s.ctx)
+    blob = next(iter(setup.reader.list("objects/"))).key
+    _altered(s, blob)
+    # Damage as storage has it: size and checksum are still stated as they were.
+    ledger = next(Path(s.ctx.config.work_dir).glob("blob-ledger-*.json"))
+    notes = json.loads(ledger.read_text())
+    head = setup.reader.head(blob)
+    assert head is not None
+    notes[blob.rsplit("/", 1)[-1]] |= {"etag": head.etag, "bytes": head.size}
+    ledger.write_text(json.dumps(notes))
+    assert run_backup(s.ctx).manifest["files"]["new_blobs"] == 0  # nobody can tell yet
+    assert run_weekly_check(s.ctx).error_code == "a_set_is_damaged"
+    again = run_backup(s.ctx)
+    assert (again.status, again.manifest["files"]["new_blobs"]) == ("succeeded", 1)
+    report = verify_set(destination=setup.reader, backup_id=str(again.backup_id),
+                        signers=setup.signers, keys=setup.ring, deep=True)  # fmt: skip
+    assert report.passed, report.text()
+    assert run_weekly_check(s.ctx).status == "succeeded"
+    assert run_backup(s.ctx).manifest["files"]["new_blobs"] == 0
+
+
+def test_the_last_backup_this_server_made_must_be_the_one_that_is_there(
+    setup: Setup, db: DbSession  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    s = _ticking(setup)
+    older, newest = (str(run_backup(s.ctx).backup_id) for _ in range(2))
+    key = f"sets/{newest}/manifest.json"
+    written = setup.reader.read_bytes(key, limit=2**20)
+    problem = {newest: ["manifest: missing, or not this server's"], older: []}
+    _deleted(s, key)
+    assert _read_sets(run_weekly_check(s.ctx)) == problem
+    # Signed by somebody else: the same.
+    stranger = crypto.generate_keys()
+    body = {k: v for k, v in json.loads(written).items()
+            if k not in ("signature", "signer_key_id", "format")}  # fmt: skip
+    client = make_s3_client(setup.minio)
+    client.put_object(Bucket=s.bucket, Key=f"markx/test/{key}",
+                      Body=manifest.encode(body, stranger.signing))  # fmt: skip
+    assert _read_sets(run_weekly_check(s.ctx)) == problem
+    client.put_object(Bucket=s.bucket, Key=f"markx/test/{key}", Body=written)
+    client.close()
+    assert run_weekly_check(s.ctx).status == "succeeded"
 
 
 def test_what_cannot_be_compared_is_a_doubt_and_a_place_that_does_not_answer_a_failure(
@@ -330,6 +497,15 @@ def test_what_cannot_be_compared_is_a_doubt_and_a_place_that_does_not_answer_a_f
         ledger.unlink()
     # Without this server's own notes the store's note beside each object serves.
     assert run_weekly_check(setup.ctx).status == "succeeded"
+    # But this server's own come first: who can write there can write both.
+    run_backup(setup.ctx)
+    with monkeypatch.context() as patch:
+        patch.setattr(S3Destination, "stated_sha256", lambda *_: "0" * 64)
+        assert run_weekly_check(setup.ctx).status == "succeeded"
+    # A check that died is no check that is running.
+    dead = RunRecord(kind="verify", environment="test", destination="x", offsite=False,
+                     started_at=datetime(2026, 1, 1, tzinfo=UTC))  # fmt: skip
+    setup.ctx.recorder.start(dead)
     # A folder keeps no such note.
     local = replace(setup.ctx, destination=LocalDestination(tmp_path / "sets", prefix="markx"))
     run_backup(local)
@@ -341,6 +517,9 @@ def test_what_cannot_be_compared_is_a_doubt_and_a_place_that_does_not_answer_a_f
     assert record.details["sets"][0]["doubt_count"] > 0
 
     assert run_weekly_check(setup.ctx, stop=lambda: True).status == "skipped"
+    with monkeypatch.context() as patch:
+        patch.setattr(weekly, "AT_MOST", timedelta(0))
+        assert run_weekly_check(setup.ctx).error_code == "took_too_long"
 
     def silent(*_: Any, **__: Any) -> Any:
         raise DestinationUnavailable("unreachable")
@@ -349,7 +528,8 @@ def test_what_cannot_be_compared_is_a_doubt_and_a_place_that_does_not_answer_a_f
         patch.setattr(S3Destination, "reader", silent)
         assert run_weekly_check(setup.ctx).error_code == "destination:unreachable"
     assert [run.status for run in _runs(db, "verify")] == [
-        "failed", "succeeded", "succeeded", "incomplete", "skipped", "failed",
+        "abandoned", "failed", "succeeded", "succeeded", "succeeded", "incomplete", "skipped",
+        "failed", "failed",
     ]  # fmt: skip
 
 
@@ -402,11 +582,73 @@ def test_a_backup_that_strangers_can_read_is_found_and_a_doubt_stops_nothing(
     client.close()
     assert found() is True
 
-    def unreachable(*_: Any) -> bool:
-        raise DestinationUnavailable("timeout")
+    # Only the dump open: found as well.
+    client = make_s3_client(setup.minio)
+    client.put_bucket_policy(
+        Bucket=setup.bucket,
+        Policy=json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": {"AWS": ["*"]},
+                        "Action": ["s3:GetObject"],
+                        "Resource": [
+                            f"arn:aws:s3:::{setup.bucket}/markx/test/sets/*/database.dump.mxb"
+                        ],
+                    }
+                ],
+            }
+        ),
+    )
+    client.close()  # fmt: skip
+    assert found() is True
 
-    monkeypatch.setattr(S3Destination, "anonymous_can_read", unreachable)
-    assert found() == "unknown: timeout"
+    # What is no answer is a doubt; a refusal, in whatever words, is a refusal.
+    def answers(status: int | None) -> None:
+        def head_object(**_: Any) -> Any:
+            if status is None:
+                raise EndpointConnectionError(endpoint_url="https://x")
+            raise ClientError({"Error": {"Code": "X"},
+                               "ResponseMetadata": {"HTTPStatusCode": status}}, "HeadObject")  # type: ignore[typeddict-item]  # fmt: skip
+
+        class Nobody:
+            def head_object(self, **given: Any) -> Any:
+                return head_object(**given)
+
+            def list_objects_v2(self, **given: Any) -> Any:
+                return head_object(**given)
+
+            def close(self) -> None: ...
+
+        real = make_s3_client
+        monkeypatch.setattr(
+            destination, "make_s3_client",
+            lambda *a, **k: Nobody() if k.get("unsigned") else real(*a, **k),
+        )  # fmt: skip
+
+    for status, said in ((400, False), (403, False), (429, None), (503, None), (None, None)):
+        answers(status)
+        if said is None:
+            assert str(found()).startswith("unknown: "), status
+        else:
+            assert found() is said, status
+
+
+def test_no_backup_goes_to_this_server_and_a_doubt_is_written_down(
+    setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:  # fmt: skip
+    monkeypatch.setattr(runner, "where_it_goes", lambda config: "here")
+    refused = run_backup(setup.ctx)
+    assert (refused.status, refused.error_code) == (
+        "failed",
+        "destination:destination_is_this_server",
+    )
+    assert list(setup.reader.list("sets/")) == []
+    monkeypatch.setattr(runner, "where_it_goes", lambda config: "unknown: no such name")
+    assert run_backup(setup.ctx).status == "succeeded"
+    assert _runs(db)[-1].details["place"] == "unknown: no such name"
 
 
 # == unfinished uploads (BK-14) ===================================================================
@@ -465,6 +707,56 @@ def test_a_restore_that_breaks_off_says_so_and_leaves_no_half_database(
     assert "RESULT: FAILED" in report.text()
 
 
+def test_a_database_that_was_only_half_made_is_removed_too(
+    setup: Setup, db: DbSession, restored_db: str, tmp_path: Path  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    outcome = run_backup(setup.ctx)
+    script = tmp_path / "bootstrap.sh"
+    script.write_text(f'#!/bin/bash\n"{BOOTSTRAP}" "$@"\nexit 1\n')
+    script.chmod(0o755)
+    report = restore.restore_set(
+        destination=setup.reader, backup_id=str(outcome.backup_id), signers=setup.signers,
+        keys=setup.ring, server=SUPERUSER, target_db=restored_db, confirm=restored_db, files=None,
+        bootstrap_script=script, psql_command=setup.tools.psql,
+        pg_restore_command=setup.tools.pg_restore,
+    )  # fmt: skip
+    assert not report.passed
+    assert ("the half-restored database was removed", True, restored_db) in report.checks
+    assert not database_exists(SUPERUSER, restored_db)
+
+
+def test_a_check_of_a_set_that_breaks_off_says_so(
+    setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:  # fmt: skip
+    _marketplace(db)
+    outcome = run_backup(setup.ctx)
+
+    def breaks(*_: Any, **__: Any) -> None:
+        raise RuntimeError("what nobody thought of")
+
+    monkeypatch.setattr(restore, "verify_blobs", breaks)
+    report = verify_set(destination=setup.reader, backup_id=str(outcome.backup_id),
+                        signers=setup.signers, keys=setup.ring, deep=True)  # fmt: skip
+    assert ("the check ran to its end", False, "RuntimeError") in report.checks
+
+
+def test_a_full_disk_leaves_the_earlier_report_whole(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = tmp_path / "report.json"
+    assert cli._write_report(str(path), {"passed": False})
+
+    def full(self: Path, text: str, **_: Any) -> int:
+        self.write_bytes(text.encode()[:3])
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_text", full)
+    assert not cli._write_report(str(path), {"passed": True})
+    assert json.loads(path.read_text()) == {"passed": False}
+    assert list(tmp_path.iterdir()) == [path]
+
+
 def test_the_report_of_a_restore_is_there_before_it_begins(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -473,7 +765,10 @@ def test_the_report_of_a_restore_is_there_before_it_begins(
     monkeypatch.setattr(cli, "_config", lambda service: config)
     monkeypatch.setattr(cli, "_signers", lambda paths, config=None: [])
     monkeypatch.setattr(cli, "_keys", lambda paths: {})
-    monkeypatch.setattr(cli.signal, "signal", lambda *_: None)
+    told: dict[int, Any] = {}
+    monkeypatch.setattr(
+        cli.signal, "signal", lambda number, handler: told.update({number: handler})
+    )
     where = tmp_path / "restore-report-20261201T000000Z-0a1b2c3d.json"
     seen: list[dict[str, Any]] = []
 
@@ -491,3 +786,6 @@ def test_the_report_of_a_restore_is_there_before_it_begins(
     assert seen[0]["passed"] is False
     assert "has not ended" in seen[0]["checks"][0]["detail"]
     assert json.loads(where.read_text())["checks"][0]["detail"] == "RuntimeError"
+    # Told to stop by the system: as Ctrl-C, so that what it began is cleaned up.
+    with pytest.raises(KeyboardInterrupt):
+        told[signal.SIGTERM](signal.SIGTERM, None)

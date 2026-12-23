@@ -1286,7 +1286,7 @@ def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
             )
         )
     good = _last_run(db, "verify", "succeeded")
-    since = good.started_at if good is not None else _first_backup(db)
+    since = good.started_at if good is not None else _first_checked_backup(db)
     if since is not None and now - since > timedelta(days=WEEKLY_CHECK_DAYS):
         findings.append(
             Finding(
@@ -1300,10 +1300,14 @@ def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
     return findings
 
 
-def _first_backup(db: Session) -> datetime | None:
+def _first_checked_backup(db: Session) -> datetime | None:
+    """The first backup made by a version that has a weekly check: such a one writes
+    down where it went."""
     return db.scalar(
         select(func.min(BackupRun.started_at)).where(
-            BackupRun.kind == "backup", BackupRun.status == "succeeded"
+            BackupRun.kind == "backup",
+            BackupRun.status == "succeeded",
+            BackupRun.details.has_key("place"),
         )
     )
 

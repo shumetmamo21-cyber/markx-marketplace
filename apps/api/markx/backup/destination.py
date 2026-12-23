@@ -482,7 +482,9 @@ class S3Destination:
             anonymous.head_object(Bucket=self._bucket, Key=self._full(key))
         except ClientError as exc:
             status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-            if status in (401, 403, 404):
+            # Refused, in whatever words: R2 is said to answer 400. "Too many" and "too
+            # slow" are no answer.
+            if isinstance(status, int) and 400 <= status < 500 and status not in (408, 429):
                 return False
             raise _translate(exc) from None
         except BotoCoreError as exc:

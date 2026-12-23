@@ -4,7 +4,7 @@
     uv run python -m scripts.one_of_everything  then this
 
 It puts one row into every table that has none, and one file of every kind in
-`markx/backup/references.py` (`KINDS`) into the stores, each the way its own row
+`markx/core/files.py` (`KINDS`) into the stores, each the way its own row
 names it. `python -m markx.backup drill --everything` then backs all of it up,
 brings it back and compares it byte for byte (`markx/backup/contents.py`).
 
@@ -16,6 +16,9 @@ its example in `files`; until then the rehearsal fails.
 
 Laptop and CI only: it writes past the application's own rules, as the database's
 superuser. Nothing in it is real.
+
+A column that no row has a value in would prove nothing, so those get one too, in the
+first row, wherever the table's rules let it stand alone. The others are printed.
 """
 
 from __future__ import annotations
@@ -35,8 +38,8 @@ from psycopg import Connection, sql
 from markx.backup.config import BackupConfig
 from markx.backup.contents import tables
 from markx.backup.database import PgServer
-from markx.backup.references import KINDS
 from markx.core.config import get_config
+from markx.core.files import KINDS
 from markx.core.storage import ObjectStore, get_private_storage, get_public_storage
 from markx.images.service import MAIN_SIDE, THUMB_SIDE
 from markx.sellers.logos import kept_logo_file, logo_file
@@ -78,6 +81,11 @@ ROWS: dict[str, dict[str, Any]] = {
     "team_invitations": {"kind": "seller_member", "role": "manager", "seller_id": A_PARENT},
     "telegram_removals": {"status": "waiting_for_staff", "telegram_id": 7_000_000_001},
 }  # fmt: skip
+
+
+# Nothing writes it, and a backup of a database where it has a value says so
+# (`markx/backup/references.py`, `unclassified_references`).
+STAYS_EMPTY = {"order_items.image_key"}
 
 
 class NoExample(Exception):
@@ -189,6 +197,53 @@ def fill(conn: Connection[Any], table: str) -> None:
         ),
         values,
     )
+
+
+def fill_columns(conn: Connection[Any], table: str) -> tuple[int, list[str]]:
+    """A value in every column that has none in any row, as far as the table's rules
+    let one row have it: how many got one, and the names of the others."""
+    parents, choices = _parents(conn, table), _choices(conn, table)
+    # Columns that point at a row together with another one: triggers are off here, so
+    # PostgreSQL would first refuse them when the backup is restored.
+    together = {
+        str(name)
+        for (name,) in conn.execute(
+            "select a.attname from pg_constraint c join pg_attribute a "
+            "on a.attrelid = c.conrelid and a.attnum = any(c.conkey) "
+            "where c.contype = 'f' and c.conrelid = %s::regclass and array_length(c.conkey, 1) > 1",
+            (f"public.{table}",),
+        ).fetchall()
+    }
+    count, left = 0, []
+    for column in _columns(conn, table):
+        name, known = sql.Identifier(column["name"]), sql.Identifier(table)
+        empty = f"{table}.{column['name']}" in STAYS_EMPTY
+        if column["needed"] or column["made"] or empty or conn.execute(
+            sql.SQL("select exists (select 1 from {} where {} is not null)").format(known, name)
+        ).fetchone() == (True,):  # fmt: skip
+            continue
+        if column["name"] in together:
+            left.append(f"{table}.{column['name']}")
+            continue
+        try:
+            with conn.transaction():
+                if column["name"] in parents:
+                    parent, key = parents[column["name"]]
+                    value: Any = sql.SQL("(select {} from {} order by 1 limit 1)").format(
+                        sql.Identifier(key), sql.Identifier(parent)
+                    )
+                else:
+                    value = sql.Literal(choices.get(column["name"]) or _value(column["type"]))
+                done = conn.execute(
+                    sql.SQL(
+                        "update {t} set {c} = {v} "
+                        "where ctid = (select ctid from {t} order by ctid limit 1)"
+                    ).format(t=known, c=name, v=value)
+                )
+                count += done.rowcount
+        except (NoExample, psycopg.Error):
+            left.append(f"{table}.{column['name']}")
+    return count, left
 
 
 def _empty(conn: Connection[Any]) -> list[str]:
@@ -319,13 +374,19 @@ def main() -> int:
         # Past the application's own triggers; every rule of a table itself holds.
         conn.execute("set session_replication_role = replica")
         filled = fill_tables(conn)
+        columns, left = 0, []
+        for table in tables(conn):
+            count, others = fill_columns(conn, table)
+            columns, left = columns + count, left + others
         made = files(conn, get_private_storage(), get_public_storage())
         conn.commit()
     without = [kind for kind, count in made.items() if not count]
     if without:
         raise SystemExit(f"no example of a file: {', '.join(without)}")
     sys.stdout.write(
-        f"one of everything: a row in {len(filled)} more tables, files of {len(made)} kinds\n"
+        f"one of everything: a row in {len(filled)} more tables, files of {len(made)} kinds,\n"
+        f"a value in {columns} columns that had none. Still without one, because a rule of\n"
+        f"the table asks for more than one column can tell: {len(left)}: {', '.join(left)}\n"
     )
     return 0
 

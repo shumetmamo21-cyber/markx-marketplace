@@ -696,10 +696,12 @@ def restore_set(
         if not report.passed and not accept_incomplete:
             raise SetRefused("blobs_missing")
         check_targets(server, target_db, confirm, files, verified.manifest, report)
+        # From here on it may be there, also when making it breaks off in the middle;
+        # `check_targets` has just seen that there was none of that name.
+        created = True
         create_database(
             server, target_db, bootstrap_script=bootstrap_script, psql_command=psql_command
         )
-        created = True
         owner = server.as_role("markx_migrator")
         prepare_for_owner_restore(owner, target_db)
         pg_restore(
@@ -737,7 +739,8 @@ def restore_set(
         report.check("restore", False, str(reason))
         if created:
             try:
-                drop_database(server, target_db)
+                if database_exists(server, target_db):
+                    drop_database(server, target_db)
                 report.check("the half-restored database was removed", True, target_db)
             except (Exception, KeyboardInterrupt) as drop_error:
                 report.check("the half-restored database was removed", False,

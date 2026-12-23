@@ -25,6 +25,7 @@ Nothing secret is ever printed.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
 import hashlib
 import json
@@ -316,9 +317,21 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
-def _write_report(path: str | None, data: dict[str, Any]) -> None:
-    if path:
-        Path(path).write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+def _write_report(path: str | None, data: dict[str, Any]) -> bool:
+    """Beside the one that is there, and then in its place: a disk that is full
+    leaves the earlier report whole (BK-16)."""
+    if not path:
+        return False
+    beside = Path(f"{path}.tmp")
+    try:
+        beside.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+        os.replace(beside, path)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            beside.unlink(missing_ok=True)
+        say(f"the report could not be written to {path}: {type(exc).__name__}", file=sys.stderr)
+        return False
+    return True
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -403,9 +416,10 @@ def cmd_restore(args: argparse.Namespace) -> int:
         bootstrap_script=_default_bootstrap(), psql_command=config.psql_command,
         pg_restore_command=config.pg_restore_command, accept_incomplete=args.accept_incomplete,
     )  # fmt: skip
-    _write_report(path, report.as_dict())
+    written = _write_report(path, report.as_dict())
     say(report.text())
-    say(f"the report: {path}")
+    if written:
+        say(f"the report: {path}")
     return 0 if report.passed else EXIT_FAILED
 
 

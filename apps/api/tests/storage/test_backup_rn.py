@@ -85,7 +85,7 @@ def _overwrite(setup: Setup, key: str, data: bytes) -> None:
 def _blob_keys(setup: Setup, manifest: dict[str, Any]) -> list[str]:
     data = setup.reader.read_bytes(manifest["files"]["blobs_object"], limit=2**24)
     # The list also names blobs that never were (BK-15, D-138).
-    names = real_blobs(setup.keys.signing, str(manifest["backup_id"]), data.decode().splitlines())
+    names = real_blobs(setup.keys.signing, data.decode().splitlines())
     return [manifest_mod.blob_key(b) for b in names]
 
 

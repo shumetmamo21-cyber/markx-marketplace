@@ -82,6 +82,12 @@ def test_the_service_does_not_start_against_this_server() -> None:
     cli._refuse_this_server(_config("http://127.0.0.1:9000", env="local", destination="minio"))
 
 
+def test_the_service_asks_before_it_does_anything(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_config", lambda service: _config("https://127.0.0.1"))
+    monkeypatch.setattr(cli, "_context", lambda config: pytest.fail("it went on"))
+    assert cli.main(["serve"]) == cli.EXIT_USAGE
+
+
 def test_the_server_says_where_the_site_answers() -> None:
     compose = (ROOT / "infra" / "production" / "compose.yaml").read_text()
     service = compose[compose.index("\n  backup:\n") :]

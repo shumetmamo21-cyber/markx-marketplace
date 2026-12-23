@@ -302,6 +302,17 @@ def _save_ledger(path: Path, ledger: dict[str, LedgerEntry]) -> None:
     os.replace(tmp, path)
 
 
+DAMAGED = "damaged-blobs.json"
+
+
+def damaged_blobs(work_dir: Path) -> list[str]:
+    """What the weekly check found damaged since the last backup."""
+    try:
+        return [str(blob) for blob in json.loads((work_dir / DAMAGED).read_text("utf-8"))]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
 def known_checksums(ctx: BackupContext) -> dict[str, str]:
     """Each blob's encrypted SHA-256 as this server wrote it down when it read the
     blob back, also under the keys it had before (BK-11)."""
@@ -428,6 +439,11 @@ def backup_files(
     catalog = _load_catalog(_catalog_path(ctx, work_dir))
     ledger_path = _ledger_path(ctx, work_dir)
     ledger = _load_ledger(ledger_path)
+    # BK-11: a blob that the weekly check found damaged is never reused, although
+    # the store may still state the size and checksum it once had. Its file goes up
+    # again: over it (S3), or under the next name (Google keeps what was written).
+    for blob in damaged_blobs(work_dir):
+        ledger.pop(blob, None)
     remote: dict[str, RemoteObject] = {
         obj.key.rsplit("/", 1)[-1]: obj for obj in ctx.destination.list("objects/")
     }
@@ -500,6 +516,7 @@ def backup_files(
     finally:
         # Even an interrupted run keeps what it proved, for the next run.
         _save_ledger(ledger_path, ledger)
+        (work_dir / DAMAGED).unlink(missing_ok=True)
     present = {(e.store, e.key) for e in entries}
     missing = [ref for ref in refs if (ref.store, ref.key) not in present]
     return FilesResult(entries, new, reused, missing, skipped, proved, changed)
@@ -680,7 +697,7 @@ def _make_set(
     destination.put_file(f"{prefix}/files.index.mxb", index_path, index_digest.ciphertext_sha256)
     blobs = sorted({e.blob for e in files.entries})
     blobs_path = set_dir / "blobs.txt"
-    blobs_path.write_text(blob_list(ctx, backup_id, blobs), encoding="ascii")
+    blobs_path.write_text(blob_list(ctx, blobs), encoding="ascii")
     blobs_sha = _sha256_file(blobs_path)
     destination.put_file(f"{prefix}/blobs.txt", blobs_path, blobs_sha)
 
@@ -848,16 +865,17 @@ def _overwrites(destination: Destination, changed_blobs: list[str]) -> tuple[lis
 MIN_BLOB_LINES = 1024
 
 
-def blob_list(ctx: BackupContext, backup_id: str, blobs: list[str]) -> str:
-    """The set's blob names, one a line, mixed with names of no blob."""
+def blob_list(ctx: BackupContext, blobs: list[str]) -> str:
+    """The set's blob names, one a line, mixed with names of no blob. Two lists side
+    by side still show how many names are new in the later one."""
     lines = max(MIN_BLOB_LINES, 1 << len(blobs).bit_length())
-    names = [*blobs, *filler_ids(ctx.signing, backup_id, lines - len(blobs))]
+    names = [*blobs, *filler_ids(ctx.signing, lines - len(blobs))]
     return "".join(f"{name}\n" for name in sorted(names))
 
 
-def real_blobs(signing: SigningKey, backup_id: str, lines: list[str]) -> list[str]:
+def real_blobs(signing: SigningKey, lines: list[str]) -> list[str]:
     """The names in a set's blob list that are blobs."""
-    made_up = set(filler_ids(signing, backup_id, len(lines)))
+    made_up = set(filler_ids(signing, len(lines)))
     return [name for name in lines if name not in made_up]
 
 

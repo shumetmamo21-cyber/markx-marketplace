@@ -139,7 +139,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 **Part 2 of the founder's request for the night of 23 December 2026.** Branch
 `claude/focused-heisenberg-kkv4kz-part2`, from `main` at `37f1238`. No migration; nothing
-deployed; no account or paid resource. Three PROVISIONAL values, P-138-1 to P-138-3. The
+deployed; no account or paid resource. Four PROVISIONAL values, P-138-1 to P-138-4. The
 audit's items BK-8, BK-11, BK-13, BK-14, BK-15 and BK-16 are closed. Details:
 `docs/DECISIONS.md`, D-138; what to do with each alert: `docs/runbooks/backup-and-restore.md`.
 

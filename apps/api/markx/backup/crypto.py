@@ -512,13 +512,12 @@ def blob_id(
     return hmac.new(signing.blob_key(), message.encode("ascii"), hashlib.sha256).hexdigest()
 
 
-def filler_ids(signing: SigningKey, backup_id: str, count: int) -> list[str]:
+def filler_ids(signing: SigningKey, count: int) -> list[str]:
     """Names of no blob, for a set's blob list (BK-15): only the holder of the
-    signing key can tell them from real ones."""
+    signing key can tell them from real ones. The same in every set: names that
+    changed from set to set would be told from the ones that stay."""
     return [
-        hmac.new(
-            signing.blob_key(), f"no blob:{backup_id}:{n}".encode("ascii"), hashlib.sha256
-        ).hexdigest()
+        hmac.new(signing.blob_key(), f"no blob:{n}".encode("ascii"), hashlib.sha256).hexdigest()
         for n in range(count)
     ]
 
