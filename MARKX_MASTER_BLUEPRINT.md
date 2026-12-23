@@ -50,7 +50,7 @@ If the blueprint and the repository disagree about what exists, the repository i
 
 - **Checked:** the repository with its complete history at `main`, commit `ef363b2` (300 commits, pull requests #1 to #34); its checks on GitHub for that commit (CI run 244 and Browser journeys run 120, both passed); the Project's STATUS.md and DECISIONS.md of 23 December 2026.
 - **Looked up:** a few public figures about large marketplaces, to size the goal (section 16). Like every checked fact in this file, they are starting points for the founder's own check.
-- **Not done:** no research on the Ethiopian market and no legal research was repeated; decision 9 of section N stands. Nothing was built, bought or deployed. The live server was not read: its state is that of STATUS.md, checked on 22 December 2026.
+- **Not done:** no research on the Ethiopian market and no legal research was repeated; decision 9 of section N stands. Nothing was built, bought or deployed. The live server was not read for this edition: its state is that of STATUS.md, as the architect checked it on 23 December 2026 at 03:55.
 - **Not touched:** no line of edition 2.0 was removed or changed.
 
 ### 1.5 Keeping the blueprint alive
@@ -76,7 +76,7 @@ Verified against the repository at `ef363b2`, unless a line names STATUS.md.
 | Added since the launch | White and green design in one design system. Shops sell anything legal: the shared catalogue, a shop's own listings, made-to-order items, 25 starting categories, a list of things never sold. Digital products. MarkX's fee of 3% with monthly bills. Three free months for founding shops. One account that buys and sells, with "Become a seller". Sign-in by email and password. Emails that confirm an address and reset a password |
 | Size | 32 pull requests merged, 125 recorded engineering decisions, 35 database migrations, 86 tables, 250 API operations, 74 pages, and 2,240 texts each in English and Amharic |
 | Tests | 3,036 API test runs, 703 website tests, browser journeys with an accessibility check on 158 pages in both languages, and a rehearsal of the whole production stack. Every check passed on `ef363b2` |
-| The live site | `https://35-234-81-91.sslip.io`, on one Google Cloud machine in Europe, live for testing since 2 December 2026. On 22 December (STATUS.md): release `3b15b0c`, healthy, backups every night, email switched on; one test shop, 13 offers, 3 test orders, 4 accounts |
+| The live site | `https://35-234-81-91.sslip.io`, on one Google Cloud machine in Europe, live for testing since 2 December 2026. On 23 December (STATUS.md): release `ef363b2`, the same version as `main`; healthy; backups every night; email switched on; one test shop, 13 offers, 4 test orders, 4 accounts |
 | How it is built | Claude Code sessions build on their own branches. The founder's Claude Project is the architect. The founder approves every merge, from his phone |
 
 ### 2.3 What does not exist yet
@@ -178,7 +178,7 @@ Every input is an assumption [A]: an average order of ETB 5,000, as in section K
 
 What the table says:
 
-1. **A billion dollars of goods sold is about 2.7 million delivered orders a month**, close to 88,000 a day. MarkX has had three test orders.
+1. **A billion dollars of goods sold is about 2.7 million delivered orders a month**, close to 88,000 a day. MarkX has had four test orders.
 2. **Three percent alone does not make a billion-dollar company.** At a billion dollars of goods sold it brings US$30 million a year. Jumia keeps a gross profit of 13.7% of the goods it sells [V3], from commissions, delivery and advertising together. MercadoLibre's revenue from all its services was 47% of the goods it sold in the same quarter [V3]. The value is in the layers above the marketplace (section 6.4).
 3. **The first step is small and near.** A hundred delivered orders a month is the first proof. Everything in sections 7 and 13 serves it.
 
@@ -277,7 +277,7 @@ Stage 0 is where MarkX is today. Its gate is the launch checklist that was passe
 | 3 | The terms, a privacy notice, a returns policy and the notice before ordering are published in both languages, in the founder's words, after a lawyer has read them | The founder |
 | 4 | Every secret used during testing is changed | The founder with the architect |
 | 5 | The key that opens the backups is off the server and in two safe places, and a backup was restored on a separate machine | The founder with the architect |
-| 6 | An outside monitor watches the site, and alerts reach a group that the founder and a second trusted person see | The founder with the architect |
+| 6 | An outside monitor watches the site, alerts reach a group that the founder and a second trusted person see, and the "are you a person" check is on | The founder with the architect |
 | 7 | A native Amharic reader has read every text, and the corrections are in | The founder finds the reader; Claude Code corrects |
 | 8 | The main journeys work on a low-cost Android phone, on an iPhone, and in Safari and Firefox | Claude Code; the founder tries his own phone |
 | 9 | The audit's open items M1, M5 and L4 are closed | Claude Code |
@@ -311,7 +311,7 @@ Part Two's rule stands (section B.11): add a category, a city or a country only 
 | 1.x | Make it real | Now | Section 8.2 |
 | 2 | Pay and protect | The gate of Stage 1 is passed, a provider has signed and the founder's legal check allows it | Protected checkout as designed in sections D.12, G.10 and J: payment after the shop confirms, held until the handover code, refunds, statements, settlement. New in this edition: MarkX's fee taken at payment (decision 46), a written MarkX guarantee (question 49), and a human review with a penetration test before the first real payment (decision 47) |
 | 3 | Deliver | Protected checkout works | The first courier's system connected; a promised time for each zone; pickup points; returns; the first other city |
-| 4 | Grow | The gate of Stage 2 is in sight | Promoted offers with their label, plans for shops, help with listings by AI under the rules of E.1, price alerts and wish lists, coupons and referrals, the Android app, Afaan Oromo and then other languages |
+| 4 | Grow | The gate of Stage 2 is in sight | Promoted offers with their label, plans for shops, help with listings by AI under the rules of E.1, price alerts and wish lists, coupons and referrals, the Android app (first as the wrapper of section F.15), Afaan Oromo and then other languages |
 | 5 | Beyond | The gate of Stage 3 is in sight | Payment by foreign cards for family abroad, a shop window for Ethiopian goods abroad, more than one currency, a second country with its own database (section F.14) |
 
 Nothing of a later release is built before its start, unless the founder decides it (decision 44).
@@ -320,17 +320,16 @@ Nothing of a later release is built before its start, unless the founder decides
 
 | # | Work | State on 23 December 2026 |
 | --- | --- | --- |
-| 1 | Part 4 of the redesign on the live site | Merged; waits for the founder's yes |
-| 2 | Checks that tell the truth; a team member joins only by an invitation that person accepts (F-37); correcting a wrong email address (F-38) | The prompt of 23 December 2026 |
-| 3 | The repaired version of the picture library | Due before 15 January 2027, when the exception ends |
-| 4 | The move to the domain; Google sign-in; MarkX's own email | Waits for the domain |
-| 5 | The outside monitor and the alert group; the backup key off the server; a restore on a separate machine | Waits for the founder's choices (F-18, F-19, F-32) |
-| 6 | M1, M5 and L4 from the audit | Not started |
-| 7 | iPhone, Safari, Firefox and a low-cost Android phone | Not started |
-| 8 | The Amharic corrections | Waits for the reader |
+| 1 | Part 4 of the redesign on the live site | Done on 23 December 2026 |
+| 2 | Checks that tell the truth; a team member joins only by an invitation that person accepts (F-37); correcting a wrong email address (F-38); small repairs | Being built since 23 December 2026 (D-126 to D-128) |
+| 3 | The repaired version of the picture library; GitHub's ready-made actions brought up to date | Early January; the exception ends on 15 January 2027 |
+| 4 | Ready for real customers: the outside monitor and the alert group; the backup key off the server and a restore on a separate machine; the "are you a person" check on; the test data replaced; the secrets changed | Waits for the founder's choices (F-18, F-19, F-32) and his accounts |
+| 5 | The domain: the site and the pictures move to it; MarkX's own email; Google sign-in; safer cookies | Waits for the domain (F-15, F-17) |
+| 6 | Real shops: a short guide for sellers in Amharic; the Amharic corrections; a rule for real deals; a warning to a shop before its products are hidden, if it is not there yet | Waits for the reader and for the founder's rule |
+| 7 | The smaller findings: M1, M5 and L4 from the audit, the backup items, the staff pages in the new design | Not started |
+| 8 | iPhone, Safari, Firefox and a low-cost Android phone | Not started |
 | 9 | Product pages that search engines read well, one for each product, with its price | After the domain |
-| 10 | A rule for real deals on the home page | Waits for the founder's rule |
-| 11 | The marks of the gates on the staff dashboard, so that the founder sees on his phone how far each gate is | Not started |
+| 10 | The marks of the gates on the staff dashboard, so that the founder sees on his phone how far each gate is | Not started |
 
 ### 8.3 The technology, step by step
 
