@@ -3938,6 +3938,11 @@
             "title": "Bills",
             "type": "array"
           },
+          "credit_santim": {
+            "description": "What MarkX owes the shop for fees taken back.",
+            "title": "Credit Santim",
+            "type": "integer"
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -4009,7 +4014,8 @@
           "same_tin",
           "had_free_months",
           "bills",
-          "not_billed_santim"
+          "not_billed_santim",
+          "credit_santim"
         ],
         "title": "EarlierShopOut",
         "type": "object"
@@ -7016,6 +7022,51 @@
           "count"
         ],
         "title": "OutboxCountOut",
+        "type": "object"
+      },
+      "OwedBillsOut": {
+        "additionalProperties": false,
+        "description": "What the shops of one person still have to pay MarkX (D-131).",
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "credit_santim": {
+            "title": "Credit Santim",
+            "type": "integer"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "bills",
+          "credit_santim"
+        ],
+        "title": "OwedBillsOut",
         "type": "object"
       },
       "PaymentRecordIn": {
@@ -24097,7 +24148,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillsOut"
+                  "$ref": "#/components/schemas/OwedBillsOut"
                 }
               }
             },

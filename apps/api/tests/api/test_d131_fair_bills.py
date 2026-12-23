@@ -397,3 +397,91 @@ def test_an_invited_person_who_owes_is_told_so_and_not_that_they_lack_an_invitat
     answer = owner.get("/seller/eligibility").json()
     assert (answer["invited"], answer["may_apply"], answer["owes"]) == (True, False, True)
     assert error_code(_apply(owner)) == "earlier_bill_unpaid"
+
+
+# == what the independent review asked for ============================================================
+
+
+@pytest.mark.founders_open_applications
+@pytest.mark.usefixtures("rule")
+def test_a_fee_taken_back_is_set_against_the_bill_of_a_closed_shop(
+    bazaar: Bazaar, db: Session
+) -> None:
+    """A closed shop gets no later bill the credit could come off, so its owner
+    must not be told to pay what MarkX owes them."""
+    buyer, order, part = _order(bazaar, {bazaar.a128["id"]: 1})
+    _complete(bazaar, buyer, order, part)
+    assert bazaar.a.post(f"/seller/{bazaar.a_id}/close").status_code == 200
+    _, after = _after_this_month()
+    billing.prepare_monthly_bills(db, after)
+    db.commit()
+    bill = _bill(db, bazaar.a_id)
+    assert bazaar.staff.post(f"/admin/bills/{bill.id}/send").status_code == 200
+    fee = A128 * 3 // 100
+    owed = bazaar.a.get("/seller/owed").json()
+    assert ([b["total_santim"] for b in owed["bills"]], owed["credit_santim"]) == ([fee], 0)
+    # Another, smaller bill: with the first one's fee taken back something is
+    # still to pay, and the page says what MarkX owes.
+    second = _sent_bill(db, bazaar.a_id, date(2026, 9, 1), total=fee)
+    taken = bazaar.staff.post(
+        f"/admin/seller-orders/{part}/fee-reversal",
+        json={"reason": "refunded", "note": "Refunded by the shop"},
+    )
+    assert taken.status_code == 200, taken.text
+    owed = bazaar.a.get("/seller/owed").json()
+    assert (len(owed["bills"]), owed["credit_santim"]) == (2, fee)
+    assert bazaar.a.get("/seller/eligibility").json()["owes"] is True
+    assert bazaar.staff.post(
+        f"/admin/bills/{second}/paid", json={"method": "telebirr"}
+    ).status_code == 200  # fmt: skip
+    # Now MarkX owes as much as the bill: nothing is to pay, and staff see both.
+    assert bazaar.a.get("/seller/owed").json()["bills"] == []
+    assert bazaar.a.get("/seller/eligibility").json()["may_apply"] is True
+    started = _apply(bazaar.a)
+    assert started.status_code == 201, started.text
+    submit_application(bazaar.a, started.json()["id"])
+    seen = bazaar.staff.get(f"/admin/sellers/{started.json()['id']}").json()["earlier_shops"]
+    assert [(s["credit_santim"], s["not_billed_santim"], len(s["bills"])) for s in seen] == [
+        (fee, 0, 1)
+    ]
+    # The next month's job writes the credit down as a bill below nothing: the
+    # same balance, and never shown to staff as something the shop has to pay.
+    billing.prepare_monthly_bills(db, after + timedelta(days=32))
+    db.commit()
+    assert bazaar.a.get("/seller/eligibility").json()["owes"] is False
+    [seen] = bazaar.staff.get(f"/admin/sellers/{started.json()['id']}").json()["earlier_shops"]
+    assert (seen["credit_santim"], [b["total_santim"] for b in seen["bills"]]) == (fee, [fee])
+
+
+@pytest.mark.founders_free_months
+def test_working_in_a_founding_shop_takes_nobodys_own_free_months(db: Session) -> None:
+    """Only shops a person opened count, and only the person who opens the new
+    one, not the members of its team."""
+    staff = staff_client(db, "0911000200")
+    owner, founding = make_seller(staff, OWNER, tin="0011111111", trade_name="Founding")
+    manager = ApiClient()
+    manager.sign_in("0911000003")
+    join_team(owner, founding, manager)
+    _, own = make_seller(staff, "0911000003", tin="0022222222", trade_name="The Managers Own")
+    assert _free(db, own)
+    seen = staff.get(f"/admin/sellers/{own}").json()["earlier_shops"]
+    assert seen == []  # the shop they only work in is not theirs
+
+
+@pytest.mark.founders_open_applications
+def test_staff_read_when_and_why_an_application_was_refused_and_no_paid_bill(db: Session) -> None:
+    staff = staff_client(db, "0911000200")
+    client, first = start_application(staff, OWNER, tin=TIN)
+    submit_application(client, first)
+    refused = staff.post(f"/admin/sellers/{first}/reject", json={"reason": "Unreadable"})
+    assert refused.status_code == 200
+    bill = _sent_bill(db, first)
+    assert staff.post(f"/admin/bills/{bill}/paid", json={"method": "telebirr"}).status_code == 200
+    _sent_bill(db, first, date(2026, 11, 1), total=0)
+    again = _apply(client, tin=TIN)
+    assert again.status_code == 201, again.text
+    submit_application(client, again.json()["id"])
+    [seen] = staff.get(f"/admin/sellers/{again.json()['id']}").json()["earlier_shops"]
+    assert (seen["reason"], seen["bills"], seen["credit_santim"]) == ("Unreadable", [], 0)
+    ended = datetime.fromisoformat(seen["ended_at"])
+    assert datetime.now(UTC) - ended < timedelta(minutes=5)

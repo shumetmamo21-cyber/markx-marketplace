@@ -38,7 +38,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, func, or_, select, text
@@ -856,26 +856,52 @@ def _unpaid() -> list[ColumnElement[bool]]:
     return [SellerBill.status == BillStatus.SENT, SellerBill.total_santim > 0]
 
 
-def owed_by(db: Session, user_id: uuid.UUID) -> list[dict[str, Any]]:
-    """What a person's shops still owe MarkX, the oldest first; those of a shop
-    that closed too (D-131)."""
-    bills = db.scalars(
-        select(SellerBill)
-        .where(SellerBill.seller_id.in_(owned_shops(user_id)), *_unpaid())
-        .order_by(SellerBill.month, SellerBill.id)
+@dataclass(frozen=True, slots=True)
+class Owed:
+    """What a person's shops owe MarkX on balance (D-131)."""
+
+    bills: list[SellerBill]
+    # What MarkX owes them: fees taken back that no paid or later bill holds.
+    credit_santim: int
+
+
+def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
+    """The bills that a person's shops still have to pay, the oldest first,
+    those of a closed shop too; and what MarkX owes them. None where MarkX owes
+    them as much: a fee that was taken back after its bill was sent is set
+    against it, for a closed shop gets no later bill it could come off
+    (PROVISIONAL P-131-6)."""
+    bills = list(
+        db.scalars(
+            select(SellerBill)
+            .where(SellerBill.seller_id.in_(owned_shops(user_id)), *_unpaid())
+            .order_by(SellerBill.month, SellerBill.id)
+        )
     )
-    return [bill_out(db, bill, with_lines=False) for bill in bills]
+    if not bills:
+        return Owed([], 0)
+    credit = sum(credit_of(db, shop, now) for shop in db.scalars(owned_shops(user_id)))
+    if sum(bill.total_santim for bill in bills) <= credit:
+        return Owed([], 0)
+    return Owed(bills, credit)
 
 
 def owes(db: Session, user_id: uuid.UUID) -> bool:
-    return (
-        db.scalar(
-            select(SellerBill.id)
-            .where(SellerBill.seller_id.in_(owned_shops(user_id)), *_unpaid())
-            .limit(1)
+    return bool(owed_by(db, user_id, datetime.now(UTC)).bills)
+
+
+def credit_of(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
+    """What MarkX owes a shop: bills that came to less than nothing and are on
+    no later bill, and fees taken back since the last one."""
+    carried = select(SellerBillLine.from_bill_id).where(SellerBillLine.kind == BillLineKind.CREDIT)
+    below = db.scalar(
+        select(func.coalesce(func.sum(SellerBill.total_santim), 0)).where(
+            SellerBill.seller_id == seller_id,
+            SellerBill.total_santim < 0,
+            SellerBill.id.not_in(carried),
         )
-        is not None
     )
+    return -int(below or 0) + max(0, -not_billed_yet(db, seller_id, now))
 
 
 def open_bills(db: Session, seller_id: uuid.UUID) -> list[SellerBill]:

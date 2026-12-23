@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { FoldTitle } from "@/components/Fold";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
+import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { CloseShopForm, SubmitApplicationForm } from "@/components/seller/SellerForms";
@@ -57,6 +58,9 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   const active = shop.status === "active";
   const applying = shop.status === "applied";
   const suspended = shop.status === "suspended";
+  // The owner's own application, which can still be sent to MarkX.
+  const sending = applying && mayChangeApplication(shop.review_state) && shop.capabilities.includes("change_legal_details");
+  const owed = sending ? await tried(api.GET("/api/v1/seller/owed", {})) : null;
   const standing = fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) });
   const levelAndRole = `${fill(s.homeLevel, { level: shop.verification_level })} · ${fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}`;
   const paused = summary.data?.orders_paused_since;
@@ -99,7 +103,16 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       ) : null}
 
       {/* The API checks once more that nothing is missing (application_incomplete). */}
-      {applying && mayChangeApplication(shop.review_state) && shop.capabilities.includes("change_legal_details") ? (
+      {owed && !owed.data ? <NotLoaded t={t} /> : null}
+      {owed?.data?.bills.length ? (
+        // A bill came while the application was being written (D-131): which
+        // one, and how to pay it, in place of a button that would be refused.
+        <Note tone="ask" as="section" aria-labelledby="owes" className="space-y-3">
+          <h2 id="owes" className={HEADING}>{s.owesTitle}</h2>
+          <p>{s.owesFirst}</p>
+          <OwedBills owed={owed.data} lang={lang} t={{ seller: s }} />
+        </Note>
+      ) : sending ? (
         <SubmitApplicationForm sellerId={sellerId} missing={stillMissing(t, lang, shop.missing)} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       ) : null}
 

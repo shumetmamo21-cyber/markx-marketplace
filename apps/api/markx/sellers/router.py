@@ -32,7 +32,7 @@ from markx.accounts.permissions import (
 )
 from markx.accounts.schemas import InvitationLinkOut
 from markx.billing import service as billing
-from markx.billing.router import BillsOut
+from markx.billing.router import OwedBillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
@@ -126,12 +126,17 @@ def read_eligibility(principal: CurrentPrincipal, db: Db) -> EligibilityOut:
     return EligibilityOut(**service.application_eligibility(db, principal.user))
 
 
-@router.get("/owed", response_model=BillsOut)
-def read_owed_bills(principal: CurrentPrincipal, db: Db) -> BillsOut:
+@router.get("/owed", response_model=OwedBillsOut)
+def read_owed_bills(principal: CurrentPrincipal, db: Db) -> OwedBillsOut:
     """The bills that the shops this person opened still have to pay MarkX, those of a closed shop
     too, and how to pay (D-131)."""
-    return BillsOut.model_validate(
-        {"bills": billing.owed_by(db, principal.user.id), **billing.payment_terms(db)}
+    owed = billing.owed_by(db, principal.user.id, datetime.now(UTC))
+    return OwedBillsOut.model_validate(
+        {
+            "bills": [billing.bill_out(db, bill, with_lines=False) for bill in owed.bills],
+            "credit_santim": owed.credit_santim,
+            **billing.payment_terms(db),
+        }
     )
 
 

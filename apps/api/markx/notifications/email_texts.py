@@ -144,7 +144,9 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
                 "በሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ግን ከመለያዎ ይወጣሉ።",
                 *unknown,
                 "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ የይለፍ ቃልዎ እንዳለ ይቆያል። ኢሜይልዎን ሌላ ሰው "
-                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።",
+                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።"
+                if confirmed
+                else "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፦ ምንም አይቀየርም።",
                 "ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሠራተኞችም ቢሆን።",
             ),
         )
@@ -161,7 +163,9 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
             *unknown,
             "If it was not you, ignore this email: your password stays as it is. If someone else "
             "may be able to read your email, change your password on your account page: this link "
-            "then stops working.",
+            "then stops working."
+            if confirmed
+            else "If it was not you, ignore this email: nothing changes.",
             "Never give this link to anyone, not even to MarkX staff.",
         ),
     )

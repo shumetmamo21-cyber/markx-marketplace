@@ -301,6 +301,7 @@ class EarlierShopOut(ApiModel):
     had_free_months: bool
     bills: list[EarlierBillOut] = Field(description="Not paid yet; a draft was not sent yet.")
     not_billed_santim: int = Field(description="MarkX's fees that are on no bill yet.")
+    credit_santim: int = Field(description="What MarkX owes the shop for fees taken back.")
 
 
 class SellerAdminOut(ApiModel):

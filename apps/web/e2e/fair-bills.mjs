@@ -8,7 +8,9 @@
 //    "Become a seller" says so, which bill it is and how to pay, and offers no
 //    application; the closed shop's own page shows the bill as well. English
 //    and Amharic.
-// 2. MarkX records the payment: the same page opens the application.
+// 2. MarkX records the payment: the same page opens the application. Another
+//    bill comes while it is being written: the application's own page says which
+//    one and how to pay it, in place of the button that sends it.
 // 3. Somebody else applies with the same TIN. They are told nothing about it.
 //    Staff see on the application the earlier shop, how it ended and what it
 //    did not pay. English and Amharic.
@@ -57,9 +59,9 @@ try {
     await page.waitForURL(`${BASE}/en/seller`);
     return page;
   };
-  const apply = async (page, name) => {
+  const apply = async (page, name, tin = TIN) => {
     const made = await caller(page)('POST', '/api/v1/seller/applications', {
-      kind: 'business', legal_name: 'Selam Trading PLC (DEMO)', trade_name: name, tin: TIN, licence_number: 'AA/14/2/000123/2018',
+      kind: 'business', legal_name: 'Selam Trading PLC (DEMO)', trade_name: name, tin, licence_number: 'AA/14/2/000123/2018',
       contact_phone: '0911000001', shop_address: 'Bole Medhanialem, Alem Building, shop 12',
     });
     expect(made.status === 201, `an application: ${made.status} ${JSON.stringify(made.body)}`);
@@ -115,18 +117,27 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
   await owner.goto(`${BASE}/en/seller`, { waitUntil: 'networkidle' });
   await main(owner).locator('form').first().waitFor();
   expect(await main(owner).locator('[data-owed-bills]').count() === 0, 'the paid bill still stands there');
-  console.log('2 once MarkX has recorded the payment, the application is open');
-
-  // 3. The same TIN, another person; and another bill the first shop did not pay.
+  const begun = await apply(owner, `Selam Again ${digits(4)} (DEMO)`, `9${digits(9)}`);
   inTheRecords(`
 db.add(SellerBill(seller_id=shop.id, month=date(2026, 11, 1), status="sent", sales_santim=700000, fees_santim=21000, reversals_santim=0, credit_santim=0, total_santim=21000, sent_at=now, due_at=now + timedelta(days=7)))`, shopId);
+  for (const [lang, words] of [['am', am.seller.owesFirst], ['en', 'You can send this application as soon as the bill below is paid.']]) {
+    await owner.goto(`${BASE}/${lang}/seller/${begun}`, { waitUntil: 'networkidle' });
+    await main(owner).getByText(words).waitFor();
+    expect((await main(owner).locator('[data-owed-bills]').innerText()).includes('210') && await main(owner).getByRole('button', { name: 'Send my application' }).count() === 0, `the application can be sent while a bill is unpaid, or does not say which (${lang})`);
+    await accessible(owner, `an application, and then a bill (${lang})`);
+    await fits(owner, `an application, and then a bill (${lang})`);
+    await shot(owner, `begun-${lang}`);
+  }
+  console.log('2 once MarkX has recorded the payment, the application is open; a bill that comes while it is written stands on its page, in place of the button');
+
+  // 3. The same TIN, another person.
   const other = await person('somebody else with the same TIN');
   const secondId = await apply(other, `New Hope ${digits(4)} (DEMO)`);
   await other.goto(`${BASE}/en/seller/${secondId}`, { waitUntil: 'networkidle' });
   const told = await main(other).innerText();
   expect(!told.includes(NAME) && !/earlier|unpaid/i.test(told), `the applicant is told about somebody else's shop: ${told}`);
   inTheRecords('shop.review_state, shop.submitted_at = "pending", now', secondId);
-  for (const [lang, title, same, unpaid] of [['am', am.admin.earlierTitle, null, null], ['en', 'Earlier shops of this person and this TIN', 'The same TIN, another person.', 'Unpaid bill for November 2026: ETB 210']]) {
+  for (const [lang, title, same, unpaid] of [['am', am.admin.earlierTitle, null, null], ['en', 'Other shops of this person and this TIN', 'The same TIN, another person.', 'Unpaid bill for November 2026: ETB 210']]) {
     await staff.goto(`${BASE}/${lang}/admin/sellers/${secondId}`, { waitUntil: 'networkidle' });
     const part = staff.locator('[data-earlier-shops="1"]');
     await part.getByRole('heading', { name: title }).waitFor();

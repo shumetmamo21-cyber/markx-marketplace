@@ -11673,6 +11673,124 @@ code that is shown again.
 `TelegramConnection.tsx`, `lib/telegram-code.ts`; pictures and the bot's words:
 `docs/design/screenshots/telegram-code.md`.
 
+## D-131 Fair bills, and email addresses that cannot be taken (the founder's request of 23 December 2026, part 2)
+
+**Asked for by the founder on 23 December 2026, built the same day** as part 2
+of that request. Branch `claude/loving-franklin-mjelvq-part2`, from `main` at
+`389ff5e` (the merge of pull request #39, D-130). **Follows** D-098 (staff
+decide nothing about their own shop), D-116 and D-117 (the fee, the bills, the
+founding shops' free months) and D-122 (what "Forgot password?" may tell). No
+migration. **Nothing deployed; no account, no paid resource, no money.** Six
+PROVISIONAL values, P-131-1 to P-131-6, and no new question.
+
+### 1. What happens now
+
+1. **Nobody decides the bill of their own shop.** Staff who belong to a shop
+   cannot send its bill, mark it paid or take back one of its fees; nor the fee
+   on an order they placed themselves. It is the one check of D-098, so each try
+   is refused, written in the audit log, and shown to nobody but staff.
+2. **A bill comes before a new shop.** Whoever opened a shop that still owes
+   MarkX a bill cannot begin or send another application. "Become a seller" says
+   so, names the shop, the month and the amount, and how to pay. Once staff have
+   recorded the payment the application is open. When the bill comes while an
+   application is being written, it stands on the application's own page, in place
+   of the button that sends it.
+3. **The free founding months are given once:** not again to a person who opened
+   a founding shop before, and not again to the same TIN, whoever applies with
+   it. An application MarkX refused never had them, so it uses nothing up.
+4. **Staff see what went before.** Every application shows the earlier shops of
+   the person and of the TIN: how each ended and when, why MarkX refused it, its
+   bills not paid yet, and MarkX's fees that are on no bill yet. The applicant is
+   told nothing of a shop that was not theirs: they read the same words whether
+   or not the TIN was here before.
+5. **A shop may still close.** Its bills stay; staff see and record them as
+   before; the closed shop's page shows its owner what is still to pay.
+6. **An address comes back to whoever reads its mailbox.** "Forgot password?"
+   also sends its link to an address nobody ever confirmed, while the account
+   holds nothing yet. Using the link confirms the address, drops a corrected
+   address that still waited, ends every other sign-in and forgets the browsers
+   that were known there. The page says the same in every case (D-122); its words
+   now name this case for everybody.
+
+### 2. "Holds nothing yet"
+
+The founder's list: no order, no shop or application, no place in a team, no
+open invitation, no saved address, no Telegram, no staff role. It is asked when
+the link is sent and again when it is used, so an account that has something by
+then keeps it, and the link does nothing. An account with a phone number counts
+as holding something (P-131-1): somebody proved that number. So does one that has
+asked MarkX about its data (P-131-5): the request and its words are nobody else's.
+
+Because such links go to addresses nobody confirmed, they are counted by inbox
+now, however the address is written, as the links that confirm an address are
+(P-122-4); and a browser that made an account with somebody's address has no
+share of its own.
+
+### 3. PROVISIONAL values, six
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-131-1 | An account with a confirmed phone number holds something, so an unconfirmed address of it gets no link | Its owner proved the number; the mailbox alone must not outweigh that |
+| P-131-2 | Only a bill that was sent and has something to pay stands in the way of a new shop; a draft does not, and staff see it | The person has not been told of a draft yet |
+| P-131-3 | The bill stands in the way of the person who opened the shop (its owner), not of the members of its team | They owe nothing |
+| P-131-4 | The free months count as given once a shop was approved in the founding period, also when it closed early | They were promised once, not "until used" |
+| P-131-5 | An account that has asked MarkX about its data holds something | The founder's list does not name it; without it the next owner of the address would read the request, and staff would carry it out on the wrong person |
+| P-131-6 | What MarkX owes a person's shops for fees taken back is set against their bills: they owe nothing where it is as much. The page and staff see it | A closed shop gets no later bill it could come off, so its owner would have to pay what is owed to them |
+
+### 4. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d118_open_applications.py` (2), `test_seller_onboarding.py` (1) | The answer to "may I apply?" has one field more, `owes`; the whole answer is still compared |
+| `test_d122_email_links.py`, `test_the_answer_never_says…` | An unconfirmed address may get a link now, so the case "gets none" is an account that holds something; the equal answers are compared for one case more |
+
+### 5. New tests
+
+`tests/api/test_d131_fair_bills.py` (20), `tests/api/test_d131_the_address_comes_back.py`
+(18), `fair-bills.test.ts`, and the journey `fair-bills`. All fail on the code
+before D-131.
+
+### 6. What the independent review found, and what was done
+
+One independent review ran the new tests and took 30 rules out one at a time.
+**No applicant can learn anything of somebody else's shop, and the six rules hold
+on their main ways.** Repaired, each with a test:
+
+- **Somebody's inbox:** one stranger with many accounts could have had more links
+  sent to one person than the limits mean. They are counted by inbox now.
+- **A bill that was no debt:** a fee taken back after its bill was sent did not
+  help the owner of a closed shop, who had to pay what MarkX owed them (P-131-6).
+- **A request about one's data** passed on to the next owner of the address
+  (P-131-5).
+- **A bill that comes while an application is written** was named only by a
+  refusal. The application's page says which bill, and how to pay.
+- Clearer words on "Forgot password?" and in its email; a failed answer about the
+  bills is said; four rules that no test had noticed have one: who counts as the
+  person for the free months and for the list, when an application was refused,
+  and that a paid bill is not shown as unpaid.
+
+CHECKED
+
+### 7. What remains
+
+- **For the founder to decide:** how MarkX gives a closed shop back what it owes
+  it. Today it is written down and set against what the person owes; no page pays
+  it out.
+- An account that comes back to the owner of its address keeps the name and the
+  cart that were there. Clearing them would also hit people who only forgot to
+  confirm their own address.
+- `billing.markx_payment_details` is empty until the founder fills it in Settings;
+  until then the page says that staff tell how to pay.
+- Fees of a closed shop that are on no bill yet are billed as always, at the end
+  of the month. Until then they stand in nobody's way: staff see them on the new
+  application and can wait with it.
+- **UNKNOWN:** a native speaker's review of the Amharic.
+
+**Where:** `apps/api/markx/billing/service.py`, `billing/founding.py`,
+`sellers/history.py` (new), `sellers/service.py`, `accounts/email_links.py`;
+`apps/web/src/components/OwedBills.tsx`, `components/admin/EarlierShops.tsx`
+(new); pictures: `docs/design/screenshots/fair-bills.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -11692,7 +11810,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 (OPEN; a recommendation given) and F-25,
 which the founder decided on 23 December 2026: with a code (D-130). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

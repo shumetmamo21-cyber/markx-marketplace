@@ -1,11 +1,15 @@
 # Development status
 
-**Last updated:** 23 December 2026, by the session carrying out **part 1 of the
-founder's four-part request of 23 December 2026** (D-130: a Telegram link alone
-opens nothing), on branch `claude/loving-franklin-mjelvq`, from `main` at
-`8ab42c2` (the merge of pull request #38, D-128) with the complete history. The
-pull request's runs and its merge are in the session's report. Before it, the
-same day: **part 3, the
+**Last updated:** 23 December 2026, by the session carrying out **part 2 of the
+founder's four-part request of 23 December 2026** (D-131: fair bills, and email
+addresses that cannot be taken), on branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e` (the merge of
+pull request #39, D-130). The pull request's runs and its merge are in the
+session's report. Before it, the same day and session: **part 1 of that request**
+(D-130: a Telegram link alone opens nothing), on branch
+`claude/loving-franklin-mjelvq`, from `main` at `8ab42c2` (the merge of pull
+request #38, D-128) with the complete history; pull request #39, merged as
+`389ff5e`. Before it, the same day: **part 3, the
 last, of the founder's three-part request of 22 December 2026** (D-128: seven
 small repairs), on branch `claude/gifted-keller-ydh0rc-part3`, from `main` at
 `d469f7e` (the merge of pull request #37, D-127) with the complete history;
@@ -53,7 +57,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -71,6 +75,25 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
+
+**Part 2 of the founder's four-part request of 23 December 2026.** Branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e`. No migration;
+nothing deployed; no account or paid resource. Six PROVISIONAL values, P-131-1
+to P-131-6. Details: `docs/DECISIONS.md`, D-131. Pictures:
+`docs/design/screenshots/fair-bills.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. Staff cannot send a bill, mark it paid or cancel a fee for their own shop | The one conflict check of D-098, also for the fee on their own order | `test_staff_decide_no_bill_and_no_fee_of_their_own_shop`, `test_staff_take_back_no_fee_on_their_own_order` |
+| 2. An unpaid bill of an earlier shop comes before a new application | The page says which bill and how to pay; the application is refused until staff recorded the payment | `test_whoever_owes_a_bill_opens_no_new_shop_until_it_is_paid`; the journey `fair-bills` |
+| 3. The free months once per person and once per TIN | So they are | `test_a_person_gets_the_free_months_once`, `test_a_tin_gets_the_free_months_once_whoever_applies` |
+| 4. Staff see the earlier shops of the person and the TIN; the applicant hears nothing of somebody else's | On every application: how each ended, bills not paid, fees on no bill yet | `test_staff_see_the_earlier_shops_of_the_person_and_of_the_tin`, `fair-bills` |
+| 5. A shop may still close; its bills stay | They do; its owner and staff see them | `test_a_closed_shop_is_still_billed_and_staff_and_its_owner_see_it` |
+| 6. "Forgot password?" also for an address nobody confirmed, while the account holds nothing | The link confirms the address and ends everything else that was asked for with the account; the page says the same in every case | `test_d131_the_address_comes_back.py` |
+
+**One independent review,** and one check of its repairs: D-131, section 6.
 
 ## A Telegram link alone opens nothing (23 December 2026, D-130)
 

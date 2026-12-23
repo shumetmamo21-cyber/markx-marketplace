@@ -20,6 +20,10 @@ describe("a bill of an earlier shop comes first (D-131)", () => {
     expect(read("components/OwedBills.tsx")).toContain("<PaymentTerms");
     // A closed shop's own page has them too: the message about a bill leads there.
     expect(read("app/[lang]/seller/[sellerId]/layout.tsx")).toContain("<OwedBills");
+    // And so does an application that was begun before the bill came.
+    const applying = read("app/[lang]/seller/[sellerId]/page.tsx");
+    expect(applying.indexOf("<OwedBills")).toBeGreaterThan(0);
+    expect(applying.indexOf("<OwedBills")).toBeLessThan(applying.indexOf("<SubmitApplicationForm"));
   });
 
   it("has every word in both languages", () => {
@@ -48,8 +52,8 @@ describe("what staff see of an application (D-131)", () => {
   });
 
   it("“Forgot password?” says that an unused account's address gets a link too", () => {
-    expect(en.email.wayEmailText).toContain("nothing was done with it yet");
-    expect(en.email.linkAsked).toContain("while nothing was done with the account yet");
+    expect(en.email.wayEmailText).toContain("not used for anything yet");
+    expect(en.email.linkAsked).toContain("not used for anything yet");
     expect(am.email.linkAsked).toMatch(ETHIOPIC);
   });
 });

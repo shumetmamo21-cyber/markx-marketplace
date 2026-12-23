@@ -54,7 +54,7 @@ Also for an address nobody confirmed, while nothing was done with the account ye
 >
 > Nobody has confirmed yet that this address is theirs. If you choose a new password, MarkX takes it as yours, and whoever typed it before is signed out. If you never made a MarkX account, somebody typed your address, perhaps by mistake.
 >
-> If it was not you, ignore this email: your password stays as it is. If someone else may be able to read your email, change your password on your account page: this link then stops working.
+> If it was not you, ignore this email: nothing changes.
 >
 > Never give this link to anyone, not even to MarkX staff.
 >
@@ -72,7 +72,7 @@ Also for an address nobody confirmed, while nothing was done with the account ye
 >
 > ይህ አድራሻ የእሱ መሆኑን እስካሁን ማንም አላረጋገጠም። አዲስ የይለፍ ቃል ከመረጡ ማርክኤክስ አድራሻውን የእርስዎ አድርጎ ይይዛል፤ ከዚህ በፊት የጻፈው ሰውም ከመለያው ይወጣል። የማርክኤክስ መለያ ፈጥረው የማያውቁ ከሆነ፣ ሌላ ሰው ምናልባት በስህተት አድራሻዎን ጽፎታል።
 >
-> የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ የይለፍ ቃልዎ እንዳለ ይቆያል። ኢሜይልዎን ሌላ ሰው ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።
+> የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፦ ምንም አይቀየርም።
 >
 > ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሠራተኞችም ቢሆን።
 >

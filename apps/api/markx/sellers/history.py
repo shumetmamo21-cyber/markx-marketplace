@@ -1,4 +1,4 @@
-"""What went before an application (D-131): the earlier shops of the person who
+"""What went before an application (D-131): the other shops of the person who
 applies and of its TIN, for the staff who decide it.
 
 Only staff see it. When somebody else applies with a TIN that a shop had
@@ -84,7 +84,8 @@ def earlier_shops(db: Session, seller: Seller, now: datetime) -> list[dict[str, 
                 }
                 for bill in billing.open_bills(db, shop.id)
             ],
-            "not_billed_santim": billing.not_billed_yet(db, shop.id, now),
+            "not_billed_santim": max(0, billing.not_billed_yet(db, shop.id, now)),
+            "credit_santim": billing.credit_of(db, shop.id, now),
         }
         for shop in shops
     ]

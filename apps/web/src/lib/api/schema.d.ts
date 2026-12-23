@@ -6122,6 +6122,11 @@ export interface components {
              */
             bills: components["schemas"]["EarlierBillOut"][];
             /**
+             * Credit Santim
+             * @description What MarkX owes the shop for fees taken back.
+             */
+            credit_santim: number;
+            /**
              * Ended At
              * @description When it was closed or refused.
              */
@@ -7336,6 +7341,22 @@ export interface components {
             status: string;
             /** Topic */
             topic: string;
+        };
+        /**
+         * OwedBillsOut
+         * @description What the shops of one person still have to pay MarkX (D-131).
+         */
+        OwedBillsOut: {
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Credit Santim */
+            credit_santim: number;
+            /** Due Days */
+            due_days: number;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
         };
         /** PaymentRecordIn */
         PaymentRecordIn: {
@@ -16269,7 +16290,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BillsOut"];
+                    "application/json": components["schemas"]["OwedBillsOut"];
                 };
             };
         };

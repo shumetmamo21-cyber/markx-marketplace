@@ -174,10 +174,16 @@ def _a_staff_role_switched_off(db: DbSession, client: ApiClient) -> None:
     db.commit()
 
 
+def _a_request_about_their_data(db: DbSession, client: ApiClient) -> None:
+    asked = client.post("/me/data-requests", json={"kind": "delete", "note": "Call 0911 223 344"})
+    assert asked.status_code in (200, 201), asked.text
+
+
 @pytest.mark.founders_open_applications
 @pytest.mark.parametrize(
     "holds",
     [
+        _a_request_about_their_data,
         _an_address,
         _an_address_removed_again,
         _an_application,
@@ -282,3 +288,26 @@ def test_only_sessions_of_that_account_end(email_on: SmtpStandIn, db: DbSession)
     assert db.scalar(
         select(func.count()).select_from(Session).where(Session.revoked_at.is_(None))
     ) == 2  # fmt: skip
+
+
+def test_many_accounts_cannot_fill_one_persons_inbox(email_on: SmtpStandIn, db: DbSession) -> None:
+    """Links for a new password are counted by inbox as well, however the
+    address is written, also for the browser that made the accounts."""
+    makers = []
+    for number in range(5):
+        makers.append(_registered(f"abebe+{number}@example.com", ip=f"203.0.113.{71 + number}"))
+    _worker()
+    before = len(email_on.taken)
+    answers = []
+    for number, maker in enumerate(makers):
+        answers += [_ask(maker, f"abebe+{number}@example.com").status_code for _ in range(2)]
+    _worker()
+    assert answers.count(202) == 3
+    assert set(answers) == {202, 429}
+    assert len(email_on.taken) - before == 3
+    # The same is said for addresses nobody has.
+    nobodys = [
+        _ask(ApiClient(ip="203.0.113.78"), f"nobody+{number}@example.com").status_code
+        for number in range(5)
+    ]
+    assert nobodys == [202, 202, 202, 429, 429]

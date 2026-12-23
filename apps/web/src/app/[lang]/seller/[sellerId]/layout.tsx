@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { OpeningScreen } from "@/components/OpeningScreen";
+import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { RecoveryWarning } from "@/components/RecoveryWarning";
@@ -58,7 +59,7 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
             {openShop(me.sellers) ? null : <PageLink href={`/${lang}/seller`} className={BUTTON}>{t.account.becomeSeller}</PageLink>}
             <PageLink href={`/${lang}/help`} className={BUTTON_QUIET}>{t.menu.help}</PageLink>
           </EmptyState>
-          {data && bills.length ? (
+          {!data ? <NotLoaded t={t} /> : bills.length ? (
             <div className="space-y-3">
               <h2 className={HEADING}>{t.seller.owesClosed}</h2>
               <OwedBills owed={{ ...data, bills }} lang={lang} t={{ seller: t.seller }} />

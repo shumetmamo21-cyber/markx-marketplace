@@ -100,6 +100,7 @@ from markx.accounts.models import (
     AccountInvitation,
     AccountInvitationStatus,
     Address,
+    DataRequest,
     EmailLink,
     EmailLinkPurpose,
     Session,
@@ -228,6 +229,9 @@ def _holds_nothing(db: DbSession, user: User) -> bool:
                     TeamInvitation.status == TeamInvitationStatus.ACCEPTED,
                 ),
                 exists().where(Address.user_id == user.id),
+                # What they asked MarkX to do with their data, and wrote to it:
+                # nobody else's to read or to carry out (PROVISIONAL P-131-5).
+                exists().where(DataRequest.user_id == user.id),
             )
         )
     )
@@ -357,7 +361,10 @@ def _share(db: DbSession, place: str, ip: str | None) -> list[_Bucket]:
 
 
 def _count_for_address(db: DbSession, address: str, ip: str | None, known: str | None) -> None:
-    place = f"email:ask:{passwords._email_ref(address)}"
+    """By inbox, as confirmations are, whoever has an account and whoever has
+    none: since a link may go to an address nobody confirmed (D-131), many
+    accounts could otherwise fill one person's inbox."""
+    place = f"email:ask:{passwords._email_ref(_inbox(address))}"
     if known is not None:
         _hit_for_address(_part(f"{place}:browser:{known}"))
         return
@@ -480,6 +487,10 @@ def ask_reset(
     now = _now()
     user = db.scalar(select(User).where(User.email == address))
     known = passwords._known(db, user, browser_token, now)
+    if user is not None and user.email_confirmed_at is None:
+        # A browser that made an account with somebody's address says nothing
+        # about whose address it is: it gets no share of its own (D-131).
+        known = None
     if known is None:
         _count_request(db, ip)
     _refuse_while_none_goes_out(db, EmailPurpose.RESET, now)

@@ -8,7 +8,7 @@ import { LINK } from "@/lib/ui";
 
 type Shop = components["schemas"]["EarlierShopOut"];
 
-/** The earlier shops of the person who applies and of the application's TIN,
+/** The other shops of the person who applies and of the application's TIN,
  * for the staff who decide it (D-131): how each ended, what it still owes. */
 export function EarlierShops({ shops, lang, t }: { shops: Shop[]; lang: Locale; t: Messages }) {
   const a = t.admin;
@@ -38,6 +38,7 @@ export function EarlierShops({ shops, lang, t }: { shops: Shop[]; lang: Locale; 
                       ))}
                     </ul>
                   )}
+                  {shop.credit_santim > 0 ? <p className="font-semibold">{fill(a.earlierCredit, { amount: formatPrice(shop.credit_santim, lang) })}</p> : null}
                   {shop.not_billed_santim > 0 ? <p className="font-semibold">{fill(a.earlierNotBilled, { amount: formatPrice(shop.not_billed_santim, lang) })}</p> : null}
                 </li>
               );
