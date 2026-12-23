@@ -12519,7 +12519,7 @@ memory is not small.
 `tests/api/test_search.py`, `test_filters`: it also asks for a price longer than any
 price. The journey `telegram-off` (D-135) waits until the page takes the next action
 before it types: it had typed while the page was being read again, and failed for that
-on `main` once. It checks what it did before. Nothing else. New:
+on `main` twice, before a third run of the same commit passed. It checks what it did before. Nothing else. New:
 `lib/early-press.test.ts` (8).
 
 ### 7. What the independent review found, and what was done
