@@ -77,6 +77,8 @@ from markx.backup.crypto import (
     RecipientKey,
     SigningKey,
     blob_id,
+    canonical,
+    filler_ids,
 )
 from markx.backup.database import DumpFailed, PgServer, dump
 from markx.backup.destination import (
@@ -86,6 +88,7 @@ from markx.backup.destination import (
     RemoteObject,
     VerificationFailed,
 )
+from markx.backup.place import HERE, where_it_goes
 from markx.backup.records import Recorder, RunRecord
 from markx.backup.references import (
     FileReference,
@@ -297,6 +300,15 @@ def _save_ledger(path: Path, ledger: dict[str, LedgerEntry]) -> None:
     tmp.write_text(json.dumps({b: vars_(e) for b, e in sorted(ledger.items())}), encoding="utf-8")
     tmp.chmod(0o600)
     os.replace(tmp, path)
+
+
+def known_checksums(ctx: BackupContext) -> dict[str, str]:
+    """Each blob's encrypted SHA-256 as this server wrote it down when it read the
+    blob back, also under the keys it had before (BK-11)."""
+    known: dict[str, str] = {}
+    for path in sorted(ctx.config.work_dir.resolve().glob("blob-ledger-*.json")):
+        known |= {blob: entry.sha256 for blob, entry in _load_ledger(path).items()}
+    return known
 
 
 def _reusable(blob: str, remote: dict[str, RemoteObject], ledger: dict[str, LedgerEntry]) -> bool:
@@ -627,6 +639,11 @@ def _make_set(
 ) -> BackupOutcome:  # fmt: skip
     config = ctx.config
     destination = ctx.destination
+    # BK-8: never onto this server. When that cannot be told, the backup goes on
+    # and the watch says so.
+    place = where_it_goes(config)
+    if place == HERE:
+        raise DestinationError("destination_is_this_server")
     destination.check_access()
     destination.abort_stale_uploads(timedelta(hours=24))
     prefix = manifest_mod.set_prefix(backup_id)
@@ -663,7 +680,7 @@ def _make_set(
     destination.put_file(f"{prefix}/files.index.mxb", index_path, index_digest.ciphertext_sha256)
     blobs = sorted({e.blob for e in files.entries})
     blobs_path = set_dir / "blobs.txt"
-    blobs_path.write_text("".join(f"{b}\n" for b in blobs), encoding="ascii")
+    blobs_path.write_text(blob_list(ctx, backup_id, blobs), encoding="ascii")
     blobs_sha = _sha256_file(blobs_path)
     destination.put_file(f"{prefix}/blobs.txt", blobs_path, blobs_sha)
 
@@ -736,13 +753,26 @@ def _make_set(
             "references": "complete" if complete else "missing",
         },
     }
-    manifest_bytes = manifest_mod.encode(body, ctx.signing)
+    # What counts and measures goes encrypted (BK-15); the manifest names it.
+    open_part, details = manifest_mod.split(body, salt=secrets.token_hex(32))
+    details_path = set_dir / "details.mxb"
+    details_digest = _encrypt_bytes_to(ctx, canonical(details), details_path)
+    destination.put_file(f"{prefix}/details.mxb", details_path, details_digest.ciphertext_sha256)
+    body["details"] = open_part["details"] = {
+        "object": f"{prefix}/details.mxb",
+        "ciphertext_sha256": details_digest.ciphertext_sha256,
+        "plaintext_sha256": details_digest.plaintext_sha256,
+    }
+    manifest_bytes = manifest_mod.encode(open_part, ctx.signing)
     manifest_path = set_dir / "manifest.json"
     manifest_path.write_bytes(manifest_bytes)
     destination.put_file(
         manifest_mod.manifest_key(backup_id), manifest_path, _sha256_file(manifest_path)
     )
 
+    # BK-13: can anybody read what was just written? Asked, never assumed.
+    strangers = _strangers_read(destination, [manifest_mod.manifest_key(backup_id),
+                                              f"{prefix}/database.dump.mxb"])  # fmt: skip
     # RN-1: has anything at the destination been written again since?
     overwritten, overwrite_check = _overwrites(destination, files.overwritten)
     # BK-4: the outside heartbeat, after a verified set only.
@@ -762,6 +792,7 @@ def _make_set(
         "recipient_key_id": ctx.recipient.key_id,
         "overwritten": {"count": len(overwritten), "keys": overwritten[:20]},
         "overwrite_check": overwrite_check, "heartbeat": beat,
+        "readable_by_strangers": strangers, "place": place,
     }  # fmt: skip
     if not complete:
         record.error_code = (
@@ -810,6 +841,33 @@ def _overwrites(destination: Destination, changed_blobs: list[str]) -> tuple[lis
             extra={"count": len(found)},
         )
     return found, ("ok" if not copies.notes else f"unavailable: {copies.notes[0]}")
+
+
+# The blob list is as long as the next power of two, and never shorter than this:
+# it is not encrypted, and would say how many files there are (BK-15).
+MIN_BLOB_LINES = 1024
+
+
+def blob_list(ctx: BackupContext, backup_id: str, blobs: list[str]) -> str:
+    """The set's blob names, one a line, mixed with names of no blob."""
+    lines = max(MIN_BLOB_LINES, 1 << len(blobs).bit_length())
+    names = [*blobs, *filler_ids(ctx.signing, backup_id, lines - len(blobs))]
+    return "".join(f"{name}\n" for name in sorted(names))
+
+
+def real_blobs(signing: SigningKey, backup_id: str, lines: list[str]) -> list[str]:
+    """The names in a set's blob list that are blobs."""
+    made_up = set(filler_ids(signing, backup_id, len(lines)))
+    return [name for name in lines if name not in made_up]
+
+
+def _strangers_read(destination: Destination, keys: list[str]) -> bool | str:
+    """Whether a request without credentials can read one of these objects (BK-13):
+    True, False, or why nobody can tell."""
+    try:
+        return any(destination.anonymous_can_read(key) for key in keys)
+    except DestinationError as exc:
+        return f"unknown: {exc.reason}"
 
 
 def _by_kind(refs: list[FileReference]) -> dict[str, int]:

@@ -217,6 +217,31 @@ def read_original_manifest(
     raise SetRefused(first_reason or "no_manifest: the set is unfinished or does not exist")
 
 
+MAX_DETAILS_BYTES = 4 * 1024 * 1024
+
+
+def _with_details(
+    copies: Copies, body: dict[str, Any], keys: dict[str, RecoveryKey], workdir: Path,
+    report: Report,
+) -> dict[str, Any]:  # fmt: skip
+    """The whole manifest: what counts is opened with the recovery key, and is
+    exactly what the signed part names. Kept with the report, which can prove by
+    it what the set holds where there is no recovery key (RN-5)."""
+    path = workdir / "details.mxb"
+    _download(copies, body["details"]["object"], path, body["details"]["ciphertext_sha256"], None)
+    if path.stat().st_size > MAX_DETAILS_BYTES:
+        raise SetRefused("details_too_large")
+    try:
+        plain = b"".join(_plaintext(path, keys))
+        whole = manifest_mod.merge(body, plain)
+    except DecryptionError as exc:
+        raise SetRefused(f"details_do_not_decrypt: {exc}") from None
+    except manifest_mod.ManifestRefused as exc:
+        raise SetRefused(exc.reason) from None
+    report.facts["set_details"] = plain.decode("ascii")
+    return whole
+
+
 def _download(
     copies: Copies, key: str, path: Path, expected_sha: str, expected_size: int | None
 ) -> None:
@@ -287,6 +312,9 @@ def fetch_and_verify(
     recipient = body["encryption"]["recipient_key_id"]
     if recipient not in keys:
         raise SetRefused(f"recovery_key_missing: the set needs recovery key {recipient}")
+    if "details" in body:  # everything that counts, encrypted since D-138 (BK-15)
+        body = _with_details(copies, body, keys, workdir, report)
+        database, files = body["database"], body["files"]
     dump_path = workdir / "database.dump.mxb"
     _download(copies, database["object"], dump_path, database["ciphertext_sha256"],
               int(database["ciphertext_bytes"]))  # fmt: skip
@@ -698,16 +726,20 @@ def restore_set(
     except SetRefused as exc:
         report.check("set and targets accepted", False, exc.reason)
         return report
-    except (RestoreFailed, DestinationError, DecryptionError, psycopg.Error) as exc:
-        # psycopg.Error: the PostgreSQL given cannot be reached or refused us
-        # (RN-4: a socket path too long ends here as FAILED, not a traceback).
+    except (Exception, KeyboardInterrupt) as exc:
+        # Whatever it was, the report says that it failed (BK-16, D-138), and why
+        # by its reason or its kind: psycopg.Error where the PostgreSQL given cannot
+        # be reached (RN-4: a socket path too long ends here, not as a traceback),
+        # a full disk, a store that breaks off, somebody who stops it.
         reason = getattr(exc, "reason", None) or type(exc).__name__
+        if not isinstance(exc, (RestoreFailed, DestinationError, DecryptionError, psycopg.Error)):
+            logger.exception("the restore broke off")
         report.check("restore", False, str(reason))
         if created:
             try:
                 drop_database(server, target_db)
                 report.check("the half-restored database was removed", True, target_db)
-            except (RestoreFailed, psycopg.Error) as drop_error:
+            except (Exception, KeyboardInterrupt) as drop_error:
                 report.check("the half-restored database was removed", False,
                              f"{target_db}: {type(drop_error).__name__}")  # fmt: skip
         return report
@@ -735,6 +767,9 @@ def verify_set(
         report.check("set accepted", False, exc.reason)
     except DestinationError as exc:
         report.check("destination readable", False, exc.reason)
+    except (Exception, KeyboardInterrupt) as exc:  # never without a report (BK-16)
+        logger.exception("the check of a set broke off")
+        report.check("the check ran to its end", False, type(exc).__name__)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     return report

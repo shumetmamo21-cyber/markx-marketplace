@@ -123,6 +123,18 @@ def test_blobs_are_collected_only_when_unneeded_and_old(dest: LocalDestination) 
     assert dest.head(manifest_mod.manifest_key(new)) is not None
 
 
+def test_a_list_that_names_no_blob_that_is_there_deletes_nothing(dest: LocalDestination) -> None:
+    """A list also names blobs that never were (BK-15, D-138), so an empty
+    marketplace's list is not empty; it is still no reason to delete every blob."""
+    keys = crypto.generate_keys()
+    _make_set(dest, keys, 1, [_blob(7), _blob(8)], 1)
+    _put(dest, manifest_mod.blob_key(_blob(9)), b"x", timedelta(days=90))
+    result = prune(dest, [keys.signing.signer], now=NOW, retention_days=30, min_sets=1,
+                   grace=timedelta(hours=48), execute=True)  # fmt: skip
+    assert result.delete_blobs == []
+    assert any("no blob is deleted" in note for note in result.notes)
+
+
 def test_an_unreadable_blob_list_stops_all_blob_deletion(dest: LocalDestination) -> None:
     keys = crypto.generate_keys()
     kept = _make_set(dest, keys, 1, [_blob(1)], 1)

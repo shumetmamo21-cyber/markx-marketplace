@@ -34,6 +34,71 @@ from markx.images.service import MAIN_SIDE, THUMB_SIDE
 from markx.sellers.logos import logo_file
 
 
+@dataclass(frozen=True, slots=True)
+class KindOfFile:
+    """One kind of file that MarkX keeps: where, and how its name begins."""
+
+    store: StoreName
+    prefix: str
+    # The columns that name such files; none for a file that no row names.
+    columns: tuple[str, ...] = ()
+
+
+# **Every kind of file that MarkX keeps** (D-138). The rehearsal of a restore, on
+# GitHub, makes one example of each, brings it back and compares it byte for byte
+# (`contents.py`, `scripts/one_of_everything.py`), and fails when it meets a file
+# or a column of the database that is not named here. So a new kind of file is
+# added here, in `file_references` below where a row names it, and as an example.
+KINDS: dict[str, KindOfFile] = {
+    "seller_document": KindOfFile("private", "seller-documents/", ("seller_documents.file_key",)),
+    "problem_photo": KindOfFile("private", "problem-photos/", ("problem_photos.file_key",)),
+    "gate_photo": KindOfFile("private", "gate-photos/", ("gate_photos.file_key",)),
+    "picture_source": KindOfFile(
+        "private", "product-image-sources/", ("product_images.source_key",)
+    ),
+    "picture_copy": KindOfFile("public", "products/", ("product_images.file_key",)),
+    "store_logo": KindOfFile("public", "stores/", ("stores.logo_key",)),
+    # A logo that no shop shows any more (D-137): the record of actions has its key.
+    "store_logo_taken_down": KindOfFile("private", "logos-taken-down/"),
+    "digital_file": KindOfFile("private", "digital/", ("digital_assets.storage_key",)),
+    # The watch's own small picture, by which it asks whether the store is private.
+    "privacy_canary": KindOfFile("private", "ops/"),
+}
+# Columns named like a file's that name none.
+NOT_FILES = frozenset(
+    {
+        "categories.path",
+        "ops_alerts.key",
+        "product_variants.attribute_key",
+        "products.proposal_key",
+        "rate_limit_counters.bucket",
+        "search_documents.category_path",
+        "settings.key",
+        "order_items.image_key",  # nothing writes it: see `unclassified_references`
+    }
+)
+
+
+def kind_of(store: str, key: str) -> str | None:
+    """The kind of a stored file, by its name."""
+    for name, kind in KINDS.items():
+        if kind.store == store and key.startswith(kind.prefix):
+            return name
+    return None
+
+
+def unnamed_columns(conn: Connection[Any]) -> list[str]:
+    """Columns that look like a file's name and that nobody has decided about."""
+    known = {column for kind in KINDS.values() for column in kind.columns} | NOT_FILES
+    rows = conn.execute(
+        "select table_name || '.' || column_name from information_schema.columns "
+        "where table_schema = 'public' and data_type in ('text', 'character varying') "
+        "and column_name ~ '(^|_)(key|file|path|object|blob|bucket|url|image|photo|picture|video|"
+        "document|attachment)$' and column_name !~ '^(idempotency|proposal)_key$' order by 1"
+    ).fetchall()
+    return [str(row[0]) for row in rows if str(row[0]) not in known]
+
+
 @dataclass(frozen=True, slots=True, order=True)
 class FileReference:
     store: StoreName

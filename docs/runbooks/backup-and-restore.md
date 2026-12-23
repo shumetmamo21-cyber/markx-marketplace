@@ -54,6 +54,8 @@ only.** Three more rules:
 | A set before every migration (`deploy.sh deploy`) and on demand (`deploy.sh backup`) | **Tested** in the rehearsal |
 | Restore into a NEW database and EMPTY file stores, with full verification | **Tested** |
 | The recovery drill, with seven injected faults | **Tested** in CI on every push (report kept as the `restore-drill` artifact) and in the rehearsal |
+| One example of everything MarkX keeps, every table and every kind of file, brought back and compared with the original byte for byte (`drill --everything`, D-138) | **Tested** in CI on every push. A new table or kind of file without an example fails it |
+| The weekly check of two whole sets (D-138, BK-11) | **Tested** against MinIO and a folder. **Real world**: never run on a server |
 | The off-server drill (`drill --from-destination`) on a throwaway recovery machine, with a read-only key (D-096) | **Tested** in CI on every push: a container with no network, MinIO, test keys. **Real world**: never run against a real bucket |
 | Retention away from the server (`prune`, its own key), version- and lock-aware (D-096) | **Tested** against MinIO (versioned and object-locked buckets). **Real world**: never run |
 | Object lock required on staging and production (D-096) | **Tested** against MinIO's S3 Object Lock. **NOT VERIFIED** on Amazon S3 or Cloudflare R2 |
@@ -72,7 +74,8 @@ only.** Three more rules:
 ```text
 <bucket>/<prefix>/sets/<backup id>/database.dump.mxb   pg_dump custom format, encrypted
 <bucket>/<prefix>/sets/<backup id>/files.index.mxb     which file is which blob, encrypted
-<bucket>/<prefix>/sets/<backup id>/blobs.txt           opaque blob names the set needs
+<bucket>/<prefix>/sets/<backup id>/blobs.txt           opaque blob names the set needs, among made-up ones
+<bucket>/<prefix>/sets/<backup id>/details.mxb         everything that counts, encrypted (since D-138)
 <bucket>/<prefix>/sets/<backup id>/manifest.json       written LAST, signed
 <bucket>/<prefix>/objects/<id[:2]>/<id>                one encrypted blob per distinct file
 ```
@@ -102,6 +105,21 @@ The backup id is the start time and a random part, e.g.
    lock, the object must also be locked. A reused blob whose lock would end
    too soon has it lengthened.
 6. **Manifest last**, signed. Only now does the set exist.
+7. **Can strangers read it?** One request without credentials for the manifest
+   and one for the dump. The answer, or that there was none, is recorded for the
+   watch; it stops nothing (D-138, BK-13).
+
+**What is not encrypted** (the manifest and `blobs.txt`) names no table and counts
+nothing: rows, files and sizes are in `details.mxb`, and the list of blobs is as
+long as the next power of two, at least 1,024 lines, filled with made-up names that
+only the signing key can tell from real ones (BK-15). **Whoever may list the bucket
+still sees how many encrypted pieces lie there and how large each is.** A set from
+before D-138 has its counts in the manifest and is read as before; a set from D-138
+on needs this version of MarkX, or a newer one, to be restored.
+
+**The place** (BK-8): on a real server a backup place whose address is this server,
+or in its private network, is refused at the start and by every run. When the
+address cannot be looked up the backup goes on and the watch says so.
 
 **Why the files match the database.** Every MarkX upload writes the file
 before the row that names it commits, and none is rewritten. The only files a
@@ -211,6 +229,12 @@ switched on automatically on staging and production):
 | `backup.drill_failed` | the last restore drill failed | critical |
 | `backup.drill_overdue` | no drill passed in `MARKX_RESTORE_DRILL_MAX_AGE_DAYS` (35) | warning |
 | `backup.overwritten` | a backup run or an entered drill found a backup file written again at the destination, in the last 30 days (PROVISIONAL P-105-3): see "A backup file was overwritten" | critical |
+| `backup.set_damaged` | the weekly check read a set whose bytes are not the ones that were written; open until a later check reads both sets well | critical |
+| `backup.check_failed` | the weekly check did not end; tried again every night | warning |
+| `backup.check_in_doubt` | the weekly check had nothing to compare some files with | warning |
+| `backup.check_overdue` | no weekly check has ended well for 10 days (PROVISIONAL P-138-2) | warning |
+| `backup.readable_by_strangers` | a request without credentials could read the last backup: see "A backup that strangers can read" | critical |
+| `backup.privacy_in_doubt`, `backup.place_in_doubt` | whether strangers can read it, or whether it leaves this server, could not be found out; the backup is good | warning |
 | `backup.overwrite_check_unavailable` | the server's key cannot list the bucket's versions, so an overwrite would go unseen | warning |
 
 Each attempt's record (`backup_runs`: status, sizes, object counts, the
@@ -386,7 +410,10 @@ verifies with the server's own signer, and **does not believe the report's
 own "passed"** (D-105, RN-5): every restore check must be there and have
 passed, every injected fault must have been refused, the secrets step must
 have passed when it ran, and what was restored (files, rows, the set's
-time) must match the set's signed manifest. A report that says PASSED
+time) must match the set's signed manifest. What the set counts is encrypted
+(D-138), so the report brings it, and it is believed only when it is exactly what
+the signed manifest names: drill with the same version as the server, or a newer
+one. A report that says PASSED
 without showing it is recorded as a FAILED drill, and the watch alerts:
 
 ```bash
@@ -401,7 +428,11 @@ Then retention, if it is due (below), and the cleanup of the recovery
 machine. On a laptop or in CI, `python -m markx.backup drill` (without
 `--from-destination`) is the **rehearsal**: it takes a new set first, from
 a laptop's or CI's own database, which needs the signing key. It refuses
-staging and production like every drill.
+staging and production like every drill. With `--everything` it then compares
+every table and every file with the original, byte for byte (D-138); make one
+example of each first with `python -m scripts.one_of_everything`. **A new kind of
+file** is added in `markx/backup/references.py` (`KINDS`, and `file_references`
+where a row names it) and gets its example in that script.
 
 ## Restoring
 
@@ -445,7 +476,10 @@ always starts on the recovery machine (above).
    readable by others, the migration version and every table's row count
    equal to the snapshot's, no invalid index or unvalidated constraint, the
    audit log still protected from `markx_app`, and every file a row refers
-   to present. Look at the data you expect to recover (as `markx_migrator`,
+   to present. **There is always a report** (BK-16): without `--report` it is
+   `restore-report-<id>.json` in this folder; it is written before anything begins and
+   says that it has not ended, so that also a machine that stops in the middle leaves
+   one. Look at the data you expect to recover (as `markx_migrator`,
    through the socket: `psql -h "$PGHOST" -U markx_migrator markx_restored`).
 5. **Put it in place**, once the founder agrees in writing. The verified
    set is restored a second time, now into the **new or repaired server's**
@@ -542,6 +576,36 @@ modes `deploy.sh check` asks for; `deploy.sh check`; restore the newest set
 delete the folder on the recovery machine (`shred -u`, `rm -rf`). If the
 site's domain or certificate changed, make a new certificate instead of
 using the copied one.
+
+## The weekly check (D-138, BK-11)
+
+Once a week, after the night's backup, the service reads two sets completely, the
+newest and the older one whose last check is longest ago, and compares every byte
+with the checksum that was written down when it was made. One row of `backup_runs`
+(kind `verify`) says how it went, and the watch tells staff. It changes nothing at the
+bucket, takes no lock and reads piece by piece, so it needs no more memory for a
+large set.
+
+**It opens nothing: the recovery key is not on the server.** That a set can be opened
+and brought back is what the rehearsal and the monthly drill prove.
+
+When `backup.set_damaged` is open:
+
+1. Make a new set now ("A backup now"). It uploads again every file whose copy is not
+   the one that was checked.
+2. On the recovery machine, `verify --deep` the newest set. If it passes, there is a
+   good backup.
+3. The damaged set stays, and so does the alert, until retention removes the set or a
+   later check reads both of its sets well. With an object lock the bytes that were
+   written are still there as an older version, unless the storage itself failed:
+   `verify --deep` says so.
+
+## A backup that strangers can read (D-138, BK-13)
+
+The sets are encrypted and signed, so nobody can open or change one, but nobody else
+should have them either. Take the public access away at the provider (on Google: the
+bucket's Permissions, remove `allUsers` and `allAuthenticatedUsers`; on Amazon: Block
+Public Access). The next backup asks again and closes the alert.
 
 ## A backup file was overwritten (D-105, RN-1)
 

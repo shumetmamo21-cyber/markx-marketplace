@@ -98,6 +98,30 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000 — Backups that prove themselves (23 December 2026, D-138)
+
+Part 2 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part2`, from `main` at `37f1238`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-138.
+
+**For the founder, in plain words:**
+
+1. **With every change GitHub now makes a backup of one example of everything MarkX keeps,
+   brings it back and compares it, letter by letter.** Whoever adds something new and
+   forgets it is stopped there.
+2. **Once a week, at night, the server reads two whole backups** and tells your staff when
+   one has gone bad.
+3. **The part of a backup that is not encrypted no longer says how many orders, shops or
+   files you have.**
+4. **A backup made from now on needs this version, or a newer one, to be brought back.**
+   Old backups stay as they are.
+5. **What needs you:** the values P-138-1 to P-138-3.
+
+**For the next engineer:** a new kind of file goes into `KINDS` (`backup/references.py`) and
+into `scripts/one_of_everything.py`; a new table usually needs nothing. What a manifest
+counts is named in `_COUNTED` (`backup/manifest.py`). `Destination.anonymous_can_read`
+raises when it cannot tell.
+
 # Part A.00000000000000000000000000000000000000000000000000000 — What the second look left (23 December 2026, D-137)
 
 Part 1 of the founder's request for the night of 23 December 2026. Branch

@@ -344,6 +344,8 @@ services:
       PGHOST: postgres
       PGUSER: markx_migrator
       MARKX_BACKUP_DATABASE: markx
+      # The backups never go to where the site itself answers (BK-8).
+      MARKX_BACKUP_SITE_HOSTNAME: ${MARKX_SITE_HOSTNAME:?set MARKX_SITE_HOSTNAME to the site's hostname}
       MARKX_BACKUP_WORK_DIR: /backups
       MARKX_BACKUP_PUBLIC_KEY_FILE: /run/secrets/backup-public.key
       MARKX_BACKUP_SIGNING_KEY_FILE: /run/secrets/backup-signing.key

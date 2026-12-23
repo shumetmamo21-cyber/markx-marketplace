@@ -227,14 +227,21 @@ jobs:
           # their phone in the off-server drill's sign-in (D-105). Demo data.
           uv run python -m scripts.seed_demo | sed -n 's/^  Staff authenticator secret: //p' > "$RUNNER_TEMP/demo-staff-totp"
           test -s "$RUNNER_TEMP/demo-staff-totp"
+          # D-138: one example of everything MarkX keeps, in every table and of
+          # every kind of file, so that "--everything" below can bring all of it
+          # back and compare it with the original, byte for byte. A new table or
+          # kind of file without an example fails this step.
+          uv run python -m scripts.one_of_everything
           keys="$RUNNER_TEMP/backup-keys"
           uv run python -m markx.backup keygen --out "$keys" > /dev/null
           export MARKX_BACKUP_PUBLIC_KEY_FILE="$keys/backup-public.key" MARKX_BACKUP_SIGNING_KEY_FILE="$keys/signing.key"
           export MARKX_BACKUP_WORK_DIR="$RUNNER_TEMP/backup-work"
-          uv run python -m markx.backup drill --seed-sample-files \
+          uv run python -m markx.backup drill --everything \
             --recovery-key "$keys/recovery.key" --signer "$keys/signer-public.key" \
             --report "$RUNNER_TEMP/restore-drill-report.json" | tee "$RUNNER_TEMP/restore-drill.txt"
           grep -q "DRILL PASSED" "$RUNNER_TEMP/restore-drill.txt"
+          grep -q "ok    compared: every table came back byte for byte" "$RUNNER_TEMP/restore-drill.txt"
+          grep -q "ok    compared: every file came back byte for byte" "$RUNNER_TEMP/restore-drill.txt"
           # D-105 (BK-5): this runner's secrets copy, as deploy.sh makes one on a
           # server: the development keys the demo data was made with, encrypted
           # to the recovery key, put in the bucket with the server's key.

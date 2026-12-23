@@ -512,6 +512,17 @@ def blob_id(
     return hmac.new(signing.blob_key(), message.encode("ascii"), hashlib.sha256).hexdigest()
 
 
+def filler_ids(signing: SigningKey, backup_id: str, count: int) -> list[str]:
+    """Names of no blob, for a set's blob list (BK-15): only the holder of the
+    signing key can tell them from real ones."""
+    return [
+        hmac.new(
+            signing.blob_key(), f"no blob:{backup_id}:{n}".encode("ascii"), hashlib.sha256
+        ).hexdigest()
+        for n in range(count)
+    ]
+
+
 def canonical(document: dict[str, Any]) -> bytes:
     return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
         "ascii"

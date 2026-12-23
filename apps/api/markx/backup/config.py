@@ -103,6 +103,9 @@ class BackupConfig(BaseSettings):
     destination_bucket: str | None = None
     # Everything goes under this prefix in the bucket, e.g. "markx/production".
     destination_prefix: str = "markx"
+    # The site's own host name (compose.yaml): the backups must not go to where it
+    # answers (BK-8, `place.py`).
+    site_hostname: str | None = None
     destination_access_key_id: SecretStr | None = None
     destination_secret_access_key: SecretStr | None = None
     destination_connect_timeout_seconds: float = Field(default=10.0, gt=0, le=60)

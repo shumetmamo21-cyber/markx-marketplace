@@ -183,6 +183,10 @@ class Destination(Protocol):
 
     def abort_stale_uploads(self, older_than: timedelta) -> int: ...
 
+    def anonymous_can_read(self, key: str) -> bool: ...
+
+    def stated_sha256(self, key: str) -> str | None: ...
+
 
 def _hash_stream(stream: IO[bytes]) -> tuple[str, int]:
     digest = hashlib.sha256()
@@ -313,6 +317,13 @@ class LocalDestination:
 
     def extend_lock(self, key: str, until: datetime) -> datetime | None:
         return None
+
+    def anonymous_can_read(self, key: str) -> bool:
+        """A folder is read by who may read this machine's files, by nobody else."""
+        return False
+
+    def stated_sha256(self, key: str) -> str | None:
+        return None  # nothing is written beside a file
 
     def abort_stale_uploads(self, older_than: timedelta) -> int:
         cutoff = datetime.now(UTC) - older_than
@@ -464,14 +475,27 @@ class S3Destination:
         return True
 
     def anonymous_can_read(self, key: str) -> bool:
+        """Whether a request without credentials can read the object. Raises when
+        the answer is neither (BK-13): unreachable is a doubt, not a "no"."""
         anonymous = make_s3_client(self._settings, unsigned=True)
         try:
             anonymous.head_object(Bucket=self._bucket, Key=self._full(key))
-        except (ClientError, BotoCoreError):
-            return False
+        except ClientError as exc:
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status in (401, 403, 404):
+                return False
+            raise _translate(exc) from None
+        except BotoCoreError as exc:
+            raise _translate(exc) from None
         finally:
             anonymous.close()
         return True
+
+    def stated_sha256(self, key: str) -> str | None:
+        """The SHA-256 written beside the object when it was put there."""
+        with _provider():
+            response = self._client.head_object(Bucket=self._bucket, Key=self._full(key))
+        return response.get("Metadata", {}).get(SHA256_METADATA)
 
     def put_file(self, key: str, path: Path, sha256: str) -> RemoteObject:
         extra: dict[str, object] = {
@@ -625,16 +649,16 @@ class S3Destination:
     def abort_stale_uploads(self, older_than: timedelta) -> int:
         cutoff = datetime.now(UTC) - older_than
         aborted = 0
+        # Every page (BK-14): one answer names a thousand at most.
+        paginator = self._client.get_paginator("list_multipart_uploads")
         with _provider():
-            response = self._client.list_multipart_uploads(
-                Bucket=self._bucket, Prefix=self._prefix + "/"
-            )
-            for upload in response.get("Uploads", []):
-                if upload["Initiated"] < cutoff:
-                    self._client.abort_multipart_upload(
-                        Bucket=self._bucket, Key=upload["Key"], UploadId=upload["UploadId"]
-                    )
-                    aborted += 1
+            for page in paginator.paginate(Bucket=self._bucket, Prefix=self._prefix + "/"):
+                for upload in page.get("Uploads", []):
+                    if upload["Initiated"] < cutoff:
+                        self._client.abort_multipart_upload(
+                            Bucket=self._bucket, Key=upload["Key"], UploadId=upload["UploadId"]
+                        )
+                        aborted += 1
         return aborted
 
     def close(self) -> None:
@@ -806,6 +830,14 @@ class GCSDestination:
     def anonymous_can_read(self, key: str) -> bool:
         with _google():
             return self._client.anonymous_can(self._bucket, self._full(key))
+
+    def stated_sha256(self, key: str) -> str | None:
+        """The SHA-256 written beside the object when it was put there."""
+        with _google():
+            found = self._client.get_object(self._bucket, self._full(key))
+        metadata = found.get("metadata")
+        stated = metadata.get(SHA256_METADATA) if isinstance(metadata, dict) else None
+        return str(stated) if stated else None
 
     def put_file(self, key: str, path: Path, sha256: str) -> RemoteObject:
         try:

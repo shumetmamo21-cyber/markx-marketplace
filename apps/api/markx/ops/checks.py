@@ -1226,6 +1226,133 @@ def restore_drills(db: Session, now: datetime) -> list[Finding]:
     return findings
 
 
+# PROVISIONAL (P-138-2): the weekly check of the sets (BK-11) runs at night; this long
+# after the last one that ended well, staff are told that none has.
+WEEKLY_CHECK_DAYS = 10
+
+
+def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
+    """The weekly check read a damaged set, could not tell, broke off, or has not
+    ended well for too long (BK-11, D-138). It is tried again every night until it
+    does."""
+    if not get_config().backup_watched:
+        return []
+    findings: list[Finding] = []
+    ended = _last_run(db, "verify", "succeeded", "incomplete", "failed", "abandoned")
+    # What a later check that could not read the sets says about them: nothing.
+    read = db.scalar(
+        select(BackupRun)
+        .where(
+            BackupRun.kind == "verify",
+            or_(
+                BackupRun.status.in_(("succeeded", "incomplete")),
+                BackupRun.error_code == "a_set_is_damaged",
+            ),
+        )
+        .order_by(BackupRun.started_at.desc())
+        .limit(1)
+    )
+    if read is not None and read.status == "failed":
+        findings.append(
+            Finding(
+                key="backup.set_damaged",
+                severity="critical",
+                summary="A backup set at the backup place is damaged: the weekly check read "
+                f"it and its bytes are not the ones that were written "
+                f"({(read.error_summary or '')[:160]}). Another set may still be good: "
+                "docs/runbooks/backup-and-restore.md, 'The weekly check'.",
+                details={**_run_facts(read), "sets": (read.details or {}).get("sets")},
+            )
+        )
+    if read is not None and read.status == "incomplete":
+        findings.append(
+            Finding(
+                key="backup.check_in_doubt",
+                severity="warning",
+                summary="The weekly check read the backup sets completely, but this server "
+                "has nothing to compare some files with. A drill on a separate machine tells "
+                "(docs/runbooks/backup-and-restore.md, 'The weekly check').",
+                details={**_run_facts(read), "sets": (read.details or {}).get("sets")},
+            )
+        )
+    if ended is not None and ended is not read:
+        findings.append(
+            Finding(
+                key="backup.check_failed",
+                severity="warning",
+                summary=f"The weekly check of the backup sets did not end ({ended.error_code}); "
+                "it is tried again every night. See the backup service's log.",
+                details=_run_facts(ended),
+            )
+        )
+    good = _last_run(db, "verify", "succeeded")
+    since = good.started_at if good is not None else _first_backup(db)
+    if since is not None and now - since > timedelta(days=WEEKLY_CHECK_DAYS):
+        findings.append(
+            Finding(
+                key="backup.check_overdue",
+                severity="warning",
+                summary=f"No weekly check of the backup sets has ended well for "
+                f"{(now - since).days} days (docs/runbooks/backup-and-restore.md).",
+                details={"last": good.started_at.isoformat() if good is not None else None},
+            )
+        )
+    return findings
+
+
+def _first_backup(db: Session) -> datetime | None:
+    return db.scalar(
+        select(func.min(BackupRun.started_at)).where(
+            BackupRun.kind == "backup", BackupRun.status == "succeeded"
+        )
+    )
+
+
+def backup_seen_by_strangers(db: Session, now: datetime) -> list[Finding]:
+    """A backup that anybody can read (BK-13), or one whose place cannot be told
+    from this server (BK-8): what the last backup that was made found out. A doubt
+    is said as a doubt; it stopped nothing."""
+    if not get_config().backup_watched:
+        return []
+    last = _last_run(db, "backup", "succeeded", "incomplete")
+    details = (last.details or {}) if last is not None else {}
+    findings: list[Finding] = []
+    readable = details.get("readable_by_strangers")
+    if last is not None and readable is True:
+        findings.append(
+            Finding(
+                key="backup.readable_by_strangers",
+                severity="critical",
+                summary="Anybody can read the backups: a request without a password got one. "
+                "They are encrypted, but take the public access away now "
+                "(docs/runbooks/backup-and-restore.md, 'A backup that strangers can read').",
+                details=_run_facts(last),
+            )
+        )
+    elif last is not None and isinstance(readable, str):
+        findings.append(
+            Finding(
+                key="backup.privacy_in_doubt",
+                severity="warning",
+                summary="Whether strangers can read the backups could not be found out at the "
+                f"last backup ({readable[:120]}). The backup itself is good.",
+                details=_run_facts(last),
+            )
+        )
+    place = details.get("place")
+    if last is not None and isinstance(place, str) and place.startswith("unknown"):
+        findings.append(
+            Finding(
+                key="backup.place_in_doubt",
+                severity="warning",
+                summary="Whether the backups really leave this server could not be found out at "
+                f"the last backup ({place[:160]}). The backup itself is good.",
+                details=_run_facts(last),
+            )
+        )
+    return findings
+
+
 # PROVISIONAL (P-105-3, D-105): an overwrite found by a backup run or a drill
 # keeps its alert open this long, so it is never resolved by the next quiet
 # night before a person has seen it.
@@ -1316,6 +1443,8 @@ WATCH: tuple[Check, ...] = (
     backups,
     restore_drills,
     backup_overwrites,
+    backup_weekly_check,
+    backup_seen_by_strangers,
     tls_certificate,
 )
 

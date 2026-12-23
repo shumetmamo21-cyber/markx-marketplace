@@ -41,7 +41,7 @@ from markx.backup.__main__ import main as backup_main
 from markx.backup.drill import run_offsite_drill
 from markx.backup.models import BackupRun
 from markx.backup.restore import restore_set, verify_set
-from markx.backup.runner import run_backup
+from markx.backup.runner import real_blobs, run_backup
 from markx.core.storage import make_s3_client
 from markx.ops import service as ops
 from markx.ops.models import OpsAlert
@@ -84,7 +84,9 @@ def _overwrite(setup: Setup, key: str, data: bytes) -> None:
 
 def _blob_keys(setup: Setup, manifest: dict[str, Any]) -> list[str]:
     data = setup.reader.read_bytes(manifest["files"]["blobs_object"], limit=2**24)
-    return [manifest_mod.blob_key(b) for b in data.decode().splitlines() if b]
+    # The list also names blobs that never were (BK-15, D-138).
+    names = real_blobs(setup.keys.signing, str(manifest["backup_id"]), data.decode().splitlines())
+    return [manifest_mod.blob_key(b) for b in names]
 
 
 def _offsite(setup: Setup, **kw: Any) -> Any:
