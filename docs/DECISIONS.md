@@ -12289,15 +12289,16 @@ four. Branch `claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`.
 **Builds on** D-130, section 4, D-132, section 3, and D-134 (the conversation on an
 order). One migration (`0042`: one new, empty table; three empty columns; the
 database's own rule about a Telegram account allows one more move). **Nothing
-deployed; no account, no paid resource, no money.** Six PROVISIONAL values, P-135-1
-to P-135-6, and no new question. **F-24 is decided** and no longer in the list of
+deployed; no account, no paid resource, no money.** Seven PROVISIONAL values, P-135-1
+to P-135-7, and no new question. **F-24 is decided** and no longer in the list of
 questions.
 
 ### 1. Taking a Telegram account off for good
 
 1. **The owner asks** under "Sign-in and security", signed in, with the account's
    password. The account must have an email address and a password: they are the way
-   in afterwards. A wrong password changes nothing.
+   in afterwards, and both have stood for some days (7, the time of P-122-9). A wrong
+   password changes nothing.
 2. **With a confirmed email address it begins at once.** Signing in with that
    Telegram account stops, on the website, in the bot and in the Mini App; so does
    signing in with the phone number that came with it. Every other phone and
@@ -12314,8 +12315,10 @@ questions.
    its own.
 6. **Without a confirmed email address,** or where the server sends no email, nothing
    changes until two members of staff agree: one checks an order with the person,
-   as for a recovery code (D-119), another approves. Then it goes on as above, and
-   MarkX support can call it back.
+   as for a recovery code (D-119), another approves. The owner is told when it is
+   asked, in MarkX and in that Telegram. Until staff agree the owner can take the
+   request back; a new password ends it, and so do 30 days without an answer. Then it
+   goes on as above, and MarkX support can call it back.
 7. **Staff can end any request while it waits,** with a reason: it only ever keeps
    what was. Nobody does any of this for their own account or for somebody in a shop
    they belong to (D-098).
@@ -12329,9 +12332,13 @@ questions.
 - **A member of MarkX staff keeps theirs,** because it belongs to how they sign in to
   the staff area. A super administrator switches the staff role off first. An account
   that becomes a staff account while a request waits keeps its Telegram too.
-- **Not in the first days after a new password by email or with a staff code**
-  (P-119-20, P-122-9): whoever has just come in that way may not be the owner, who
-  can still stop them with Telegram.
+- **Not in the first days of a new address or a new password,** however it was chosen
+  (P-119-20, P-122-9): the owner has been told of it and has time to say no.
+- **A blocked account keeps what it has** until it is not blocked any more.
+- **No SMS goes to that number while it waits.** Staff see its last four digits, to
+  find the account of somebody who calls.
+- **The rule about reviews (D-134) outlives it:** a keyed hash of what was taken off
+  is kept, only for that.
 - **The database** still refuses to change a Telegram account to another, and lets go
   of one only for a request whose time has come.
 
@@ -12350,7 +12357,7 @@ Where the buyer asked MarkX for help (D-132), staff can now:
 **Staff can never record a payment, release the item or move money.** If the shop
 records the payment at the very moment staff end the order, one of the two happens.
 
-### 3. PROVISIONAL values, six
+### 3. PROVISIONAL values, seven
 
 | Id | Value | Why |
 | --- | --- | --- |
@@ -12360,6 +12367,7 @@ records the payment at the very moment staff end the order, one of the two happe
 | P-135-4 | Both sides can answer for 7 days after staff ended an order | The same time as for "Did you get this order?" |
 | P-135-5 | One member of staff can end a request while it waits | It keeps what was; taking off is what needs two |
 | P-135-6 | An account without orders cannot be checked by staff, as for recovery | There is nothing only its owner would know; the person can make a new account |
+| P-135-7 | A request that waits for staff ends after 30 days | Nobody keeps it open for ever; it can be asked again |
 
 ### 4. The existing tests that were changed
 
@@ -12373,18 +12381,30 @@ records the payment at the very moment staff end the order, one of the two happe
 
 ### 5. New tests
 
-`tests/api/test_d135_telegram_off_for_good.py` (13) and
-`test_d135_staff_and_a_paid_digital_order.py` (7), and the journeys `telegram-off` and
+`tests/api/test_d135_telegram_off_for_good.py` (28) and
+`test_d135_staff_and_a_paid_digital_order.py` (8), and the journeys `telegram-off` and
 `staff-ends-digital` (English and Amharic, on a phone and a desktop screen, with the
 accessibility check). They fail on the code before D-135.
 
 ### 6. What the independent review found, and what was done
 
-REVIEW
+One independent review, then a check of the repairs. Repaired, each with a test:
+
+- a new address or password has to stand for some days first;
+- a sign-in in the Mini App at the very moment it begins does not stay;
+- a request that waits for staff ends with a new password, can be taken back, and
+  ends after 30 days; the owner is told when it is asked;
+- no SMS to the number while it waits; nothing is cut, and the email is not given up,
+  for a blocked account; where the server may send no email, staff agree first;
+- the words where no email was sent; the rule about reviews afterwards;
+- the job takes the accounts in the same order as everything else;
+- tests for the rules that no test held.
+
+@@CHECK3@@
 
 ### 7. What remains
 
-- The six values, for the founder to confirm.
+- The seven values, for the founder to confirm.
 - **Somebody who cannot sign in at all** (their number is on an account that belongs to
   another Telegram account, and they have no password) is still told to contact
   support, and staff have no tool for them: they make a new account with another

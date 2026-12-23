@@ -110,7 +110,7 @@ deployed: no server, account or paid resource. Nothing was deleted.** Details:
    under "Account recovery". **With one member of staff alone it cannot be done.**
 3. **A digital order that was said to be paid** can be looked at, talked about and ended
    in the orders desk. MarkX still cannot give money back: it never holds any.
-4. **What needs you:** the six values P-135-1 to P-135-6.
+4. **What needs you:** the seven values P-135-1 to P-135-7.
 
 **For the next engineer:** `recovery_codes.telegram_removal_waits` is asked wherever a
 Telegram account or its number signs in or is connected; a new way in must ask it too.

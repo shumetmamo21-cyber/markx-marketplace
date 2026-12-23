@@ -91,7 +91,7 @@ try {
   await button(sees(staff), a.reportLook).click();
   await sees(staff).getByText('Looked at on', { exact: false }).waitFor();
   await inBothLanguages(staff, '/admin/problems', (page) => page.locator('li', { hasText: order.code }).getByText(/Looked at on|የታየው/), 'the list, looked at', { shots, name: 'digital-staff-list' });
-  await inBothLanguages(buyer, mine, (page) => main(page).getByText(/MarkX staff looked at it on|የMarkX ሰራተኞች በ.+ ተመልክተውታል/), 'the buyer reads that it was looked at', { shots, name: 'digital-looked-at' });
+  await inBothLanguages(buyer, mine, (page) => main(page).getByText(/MarkX staff looked at it on|የማርክኤክስ ሰራተኞች በ.+ ተመልክተውታል/), 'the buyer reads that it was looked at', { shots, name: 'digital-looked-at' });
   console.log('1 staff looked at the report, and the buyer reads it');
 
   // 2. Written to both.

@@ -137,8 +137,8 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 **Part 3 of the founder's second four-part request of 23 December 2026.** Branch
 `claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. One migration
 (`0042`: one new, empty table, three empty columns, one more move allowed by the
-database's own rule); nothing deployed; no account or paid resource. Six PROVISIONAL
-values, P-135-1 to P-135-6. Details: `docs/DECISIONS.md`, D-135. Pictures and what is
+database's own rule); nothing deployed; no account or paid resource. Seven PROVISIONAL
+values, P-135-1 to P-135-7. Details: `docs/DECISIONS.md`, D-135. Pictures and what is
 said: `docs/design/screenshots/telegram-off.md`.
 
 | The founder decided | What was built | Proof |
