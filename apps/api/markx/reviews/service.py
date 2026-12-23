@@ -7,6 +7,14 @@
   whose text carries a phone number or a link, or a buyer's fourth review
   of one seller in 30 days, is `held` until staff look at it. Held and
   hidden reviews are never shown or counted.
+* **A shop does not praise itself** (D-134, the audit's M1). A review also
+  waits for staff when the buyer's account and somebody in the shop's team
+  have signed in in the same browser, or when the order carries a phone number
+  of somebody in the team or of the shop (PROVISIONAL P-134-1). It may be a
+  family with one phone, so staff decide; the buyer reads only that it is being
+  checked. Once staff have published it, the same tie holds it no more.
+* **One buyer counts once in a shop's rating:** the newest of their published
+  reviews of it (PROVISIONAL P-134-2). All of them can still be read.
 * **The seller replies** (S-16) and cannot remove a review. The buyer may
   edit theirs until the seller replies or the window closes.
 * **Staff moderate** (AD-12): publish a held review, hide any, show a hidden
@@ -22,12 +30,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, func, literal, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Text, exists, func, literal, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from markx.accounts.models import User
+from markx.accounts.models import KnownBrowser, User
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
 from markx.core import settings_store
@@ -101,6 +109,43 @@ def _pattern_hold(db: Session, user_id: uuid.UUID, seller_id: uuid.UUID, body: s
     return None
 
 
+TEAM_BROWSER, TEAM_PHONE = "same_browser_as_team", "phone_of_team"
+
+
+def _tie_to_the_team(
+    db: Session, user: User, seller_id: uuid.UUID, order_id: uuid.UUID
+) -> str | None:
+    """What ties a buyer to the shop they review, or None: whoever is or was in
+    its team."""
+    team = select(SellerMember.user_id).where(SellerMember.seller_id == seller_id)
+    theirs, own = aliased(KnownBrowser), aliased(KnownBrowser)
+    never = datetime.fromtimestamp(0, UTC)  # an account that changed hands (`browsers.forget_all`)
+    if db.scalar(
+        select(own.id)
+        .join(theirs, theirs.browser_hash == own.browser_hash)
+        .where(
+            own.user_id == user.id,
+            theirs.user_id.in_(team),
+            own.last_signed_in_at > never,
+            theirs.last_signed_in_at > never,
+        )
+        .limit(1)
+    ):
+        return TEAM_BROWSER
+    address = db.scalar(select(Order.address_snapshot).where(Order.id == order_id)) or {}
+    numbers = {address.get("phone"), address.get("phone2"), user.phone} - {None}
+    if numbers and db.scalar(
+        select(
+            or_(
+                exists().where(User.id.in_(team), User.phone.in_(numbers)),
+                exists().where(Seller.id == seller_id, Seller.contact_phone.in_(numbers)),
+            )
+        )
+    ):
+        return TEAM_PHONE
+    return None
+
+
 def write_review(
     db: Session,
     user: User,
@@ -137,7 +182,9 @@ def write_review(
             "review_limit", "You have written many reviews today. Please try again tomorrow."
         )
     text = body.strip()
-    held = _pattern_hold(db, user.id, seller_order.seller_id, text, now=now)
+    held = _tie_to_the_team(
+        db, user, seller_order.seller_id, seller_order.order_id
+    ) or _pattern_hold(db, user.id, seller_order.seller_id, text, now=now)
     review = Review(
         order_item_id=item.id,
         buyer_user_id=user.id,
@@ -198,6 +245,9 @@ def edit_review(
         raise Conflict("review_window_closed", "The time to change this review has passed.")
     text = body.strip()
     held = _pattern_hold(db, user.id, review.seller_id, text, now=now, excluding=review.id)
+    if review.moderated_at is None:
+        # Staff who have looked at it know whose it is.
+        held = _tie_to_the_team(db, user, review.seller_id, seller_order.order_id) or held
     was_published = review.moderation_status == ReviewStatus.PUBLISHED
     review.product_rating, review.seller_rating, review.body = product_rating, seller_rating, text
     if held:
@@ -302,14 +352,23 @@ def recount(db: Session, subject_type: str, subject_id: uuid.UUID) -> RatingSumm
             )
         )
     )
-    column = Review.product_id if subject_type == "product" else Review.seller_id
-    rating = Review.product_rating if subject_type == "product" else Review.seller_rating
-    rows = dict(
-        db.execute(
-            select(rating, func.count())
-            .where(column == subject_id, Review.moderation_status == ReviewStatus.PUBLISHED)
-            .group_by(rating)
-        ).all()
+    if subject_type == "product":
+        counted = select(Review.product_rating.label("rating")).where(
+            Review.product_id == subject_id, Review.moderation_status == ReviewStatus.PUBLISHED
+        )
+    else:
+        # One buyer counts once: the newest of their reviews (P-134-2).
+        counted = (
+            select(Review.seller_rating.label("rating"))
+            .where(
+                Review.seller_id == subject_id, Review.moderation_status == ReviewStatus.PUBLISHED
+            )
+            .ext(distinct_on(Review.buyer_user_id))
+            .order_by(Review.buyer_user_id, Review.created_at.desc(), Review.id.desc())
+        )
+    ratings = counted.subquery()
+    rows: dict[int, int] = dict(
+        db.execute(select(ratings.c.rating, func.count()).group_by(ratings.c.rating)).all()
     )
     counts = {f"count_{star}": int(rows.get(star, 0)) for star in range(1, 6)}
     values: dict[str, Any] = {

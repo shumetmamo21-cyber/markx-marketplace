@@ -33,7 +33,6 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import browsers, telegram_link
 from markx.accounts.models import (
     Address,
-    DataRequest,
     OtpChallenge,
     OtpLock,
     Session,
@@ -1234,20 +1233,3 @@ def get_own_address(db: DbSession, user_id: uuid.UUID, address_id: uuid.UUID) ->
 
 def archive_address(db: DbSession, user_id: uuid.UUID, address_id: uuid.UUID) -> None:
     get_own_address(db, user_id, address_id).archived_at = _now()
-
-
-def create_data_request(db: DbSession, user: User, *, kind: str, note: str | None) -> DataRequest:
-    request = DataRequest(user_id=user.id, kind=kind, note=(note or "").strip() or None)
-    db.add(request)
-    db.flush()
-    return request
-
-
-def list_data_requests(db: DbSession, user_id: uuid.UUID) -> list[DataRequest]:
-    return list(
-        db.scalars(
-            select(DataRequest)
-            .where(DataRequest.user_id == user_id)
-            .order_by(DataRequest.created_at.desc())
-        )
-    )

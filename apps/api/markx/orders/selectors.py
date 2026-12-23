@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -29,13 +30,16 @@ from markx.delivery.models import MAX_HANDOVER_ATTEMPTS, DeliveryZone, Shipment,
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import digital, notice, paying, service
+from markx.orders import digital, notice, paying, received, service, talk
 from markx.orders.models import (
     Cart,
     DigitalPayment,
     Order,
     OrderItem,
     OrderStatusEvent,
+    ReceivedAnswer,
+    ReceivedDecision,
+    ReceivedQuestion,
     SellerOrder,
     SellerOrderStatus,
 )
@@ -305,9 +309,12 @@ _NO_FEE = frozenset(
 )
 
 
-def _fee_status(seller_order: SellerOrder, reversed_fee: bool) -> str:
+def _fee_status(seller_order: SellerOrder, reversed_fee: bool, sold_after_all: bool) -> str:
     """`estimate` until the part completes, then `charged` (or `reversed` once
-    staff took it back); `none` for a part that ended any other way."""
+    staff took it back); `none` for a part that ended any other way, unless
+    staff decided that it was delivered (`sold_after_all`, D-134)."""
+    if sold_after_all:
+        return "reversed" if reversed_fee else "charged"
     if seller_order.status in _NO_FEE:
         return "none"
     if seller_order.completed_at is not None:
@@ -480,6 +487,7 @@ def _buyer_order_out(
         if order.is_digital and (reveal_digital or for_staff)
         else {}
     )
+    asked, talks = _asked_and_said(db, [part for part, _, _ in rows])
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -517,6 +525,8 @@ def _buyer_order_out(
                 and now < seller_order.problem_window_ends_at,
                 "problem": problems.get(seller_order.id),
                 "digital_payment": payments.get(seller_order.id),
+                "received": asked.get(seller_order.id),
+                "conversation": talks.get(seller_order.id),
                 # Only while a handover is awaited, and only to the signed-in
                 # buyer or by a guest order's own link (D-108).
                 "handover_code": service.handover_code(shipment) if awaiting_handover else None,
@@ -667,11 +677,19 @@ def _seller_order_out(
     free_sale_until: datetime | None = None,
     digital_payment: dict[str, Any] | None = None,
     where_to_pay_missing: bool = False,
+    asked: dict[str, Any] | None = None,
+    conversation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    # One that was still open goes on as every delivered order (D-134).
+    sold_after_all = (
+        asked is not None
+        and asked["decision"] == ReceivedDecision.DELIVERED
+        and seller_order.status in (SellerOrderStatus.RETURNED, SellerOrderStatus.CANCELLED)
+    )
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
     fee = seller_order_fee(service.fee_lines(items)).amount
-    fee_status = _fee_status(seller_order, reversed_fee)
+    fee_status = _fee_status(seller_order, reversed_fee, sold_after_all)
     # D-117 (F-34): in its free founding months the shop sees a fee of 0 and
     # the moment its free months end; a sale completed after that pays the
     # fee copied onto its lines, which is shown beside it. A completed sale
@@ -700,7 +718,9 @@ def _seller_order_out(
         "total_santim": seller_order.total_santim,
         # Shown in birr before the seller confirms (blueprint D.19).
         "estimated_fee_santim": estimate,
-        "fee_santim": seller_order.commission_santim if seller_order.completed_at else None,
+        "fee_santim": seller_order.commission_santim
+        if seller_order.completed_at or sold_after_all
+        else None,
         # D-116: the rate and cap copied onto the lines at placement, and
         # where the fee stands (estimate, charged, reversed, none).
         "fee_rate_bps": max((item.commission_bps for item in items), default=0),
@@ -729,6 +749,10 @@ def _seller_order_out(
         "where_to_pay_missing": order.is_digital
         and seller_order.status == "placed"
         and where_to_pay_missing,
+        # What the buyer says of an order the shop calls failed, what staff
+        # decided, and what is written about it (D-134).
+        "received": asked,
+        "conversation": conversation,
         # The seller's own rider: always shown to the seller.
         "shipment": _shipment_out(shipment, tracking, show_rider=True),
         # Enough to decide whether the order can be delivered, and no more.
@@ -748,6 +772,14 @@ def _seller_order_out(
         "items": [_item_out(item, language, thumbs) for item in items],
         "events": events,
     }  # fmt: skip
+
+
+def _asked_and_said(
+    db: Session, parts: list[SellerOrder]
+) -> tuple[dict[uuid.UUID, dict[str, Any]], dict[uuid.UUID, dict[str, Any]]]:
+    """D-134: "Did you get this order?" with what came of it, and what staff and
+    both sides wrote."""
+    return received.views(db, parts, now=datetime.now(UTC)), talk.views(db, parts)
 
 
 def _digital_payments(
@@ -794,6 +826,7 @@ def seller_orders(
     free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
     free_sales = _free_sales(db, ids)
     payments, missing = _digital_payments(db, seller_id, rows)
+    asked, talks = _asked_and_said(db, [part for part, _ in rows])
     return [
         _seller_order_out(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
@@ -803,6 +836,7 @@ def seller_orders(
             reversed_fee=seller_order.id in reversed_fees, free_now=free_now,
             free_sale_until=free_sales.get(seller_order.id),
             digital_payment=payments.get(seller_order.id), where_to_pay_missing=missing,
+            asked=asked.get(seller_order.id), conversation=talks.get(seller_order.id),
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -827,6 +861,7 @@ def seller_order(
     ids = [found.id]
     shipments, items = _shipments(db, ids), _items(db, ids)
     payments, missing = _digital_payments(db, seller_id, [(found, order)])
+    asked, talks = _asked_and_said(db, [found])
     return _seller_order_out(
         order, found, items.get(found.id, []), _events(db, ids).get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
@@ -836,6 +871,7 @@ def seller_order(
         free_now=founding.free_rule_at(db, seller_id, datetime.now(UTC)),
         free_sale_until=_free_sales(db, ids).get(found.id),
         digital_payment=payments.get(found.id), where_to_pay_missing=missing,
+        asked=asked.get(found.id), conversation=talks.get(found.id),
     )  # fmt: skip
 
 
@@ -976,6 +1012,9 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     out["address"] = {key: out["address"].get(key) for key in _TRACKING_ADDRESS_KEYS}
     for seller_order in out["seller_orders"]:
         if not guest:
+            # The buyer answers, and reads what staff ask, on their own page (D-134).
+            seller_order["received"] = None
+            seller_order["conversation"] = None
             seller_order["handover_code"] = None
             seller_order["closed_reason"] = None
             seller_order["shipment"]["failure_reason"] = None
@@ -1055,6 +1094,58 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
         for part_id, reported_at, order, store in unreleased
         if reported_at is not None
     ]
+    # Orders whose buyer says they got them, and whose shop says they did not
+    # (D-134).
+    after_all = db.execute(
+        select(ReceivedQuestion.seller_order_id, ReceivedQuestion.answered_at, Order, Store)
+        .join(SellerOrder, SellerOrder.id == ReceivedQuestion.seller_order_id)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .where(
+            received.waiting_for_staff(),
+            ReceivedQuestion.answer == ReceivedAnswer.YES,
+            ReceivedQuestion.decision.is_(None),
+        )
+        .order_by(ReceivedQuestion.answered_at, ReceivedQuestion.seller_order_id)
+        .limit(limit)
+    ).all()
+    found += [
+        {
+            "seller_order_id": part_id,
+            "order_code": order.code,
+            "store_slug": store.slug,
+            "problem_type": "received_after_all",
+            "status": CaseStatus.OPEN.value,
+            "opened_at": answered_at,
+            "decision_due_at": answered_at + decide,
+        }
+        for part_id, answered_at, order, store in after_all
+        if answered_at is not None
+    ]
     # `limit` of each: orders that wait for a shop never push a problem that
     # waits for a decision off the list.
     return sorted(found, key=lambda row: row["decision_due_at"])
+
+
+def shops_without_sale(db: Session, now: datetime) -> dict[str, Any]:
+    """D-134: accepted orders that ended without a sale, for each shop and for
+    all of them together, the shops with the most first."""
+    shops, every = received.without_sale(db, now)
+    names: dict[uuid.UUID, str] = dict(
+        db.execute(select(Seller.id, Seller.trade_name).where(Seller.id.in_(list(shops)))).all()
+    )
+
+    def out(figures: received.WithoutSale) -> dict[str, Any]:
+        return {**asdict(figures), "share": figures.share}
+
+    return {
+        "days": received.WITHOUT_SALE_DAYS,
+        "all_shops": out(every),
+        "shops": [
+            {**out(figures), "seller_id": seller_id, "trade_name": names[seller_id]}
+            for seller_id, figures in sorted(
+                shops.items(),
+                key=lambda item: (-item[1].without_sale, -item[1].accepted, str(item[0])),
+            )
+        ],
+    }

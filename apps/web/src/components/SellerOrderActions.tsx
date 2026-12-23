@@ -6,9 +6,10 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } from "@/lib/digital";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill } from "@/lib/i18n";
 import { paymentLabel } from "@/lib/labels";
 import { readyByBounds } from "@/lib/listing";
+import type { SellerOrderWords } from "@/lib/order-words";
 import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
@@ -59,7 +60,7 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
  * `trades`: whether the shop is active; another one may not accept an order,
  * and is told so instead of being refused (it may still decline it, and go on
  * with those it has). The answer to a problem stands with the problem. */
-export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> & { digitalPay: Pick<Messages["digitalPay"], "sayNotReceived" | "sayNotReceivedLead" | "endOrder" | "endOrderLead"> } }) {
+export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: SellerOrderWords }) {
   const s = t.seller;
   const d = t.digital;
   // "Mark as packed" comes to stand where "Accept the order" stood.

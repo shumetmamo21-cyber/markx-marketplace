@@ -36,7 +36,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts import service as accounts
 from markx.accounts.models import Address, User, UserStatus
@@ -86,7 +86,7 @@ from markx.offers.models import (
     OfferStatus,
     ReservationStatus,
 )
-from markx.orders import paying, stalled
+from markx.orders import paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -98,6 +98,8 @@ from markx.orders.models import (
     OrderItem,
     OrderStatusEvent,
     PaymentMode,
+    ReceivedCause,
+    ReceivedQuestion,
     ReminderKind,
     SellerOrder,
     SellerOrderReminder,
@@ -2612,6 +2614,8 @@ def report_delivery_failed(
         db, shipment, ShipmentStatus.DELIVERY_FAILED, actor_type=ActorType.SELLER,
         actor_user_id=member.user_id, note=reason,
     )  # fmt: skip
+    # The message also asks whether they got it after all (D-134).
+    received.ask(db, seller_order, ReceivedCause.FAILED, now=now)
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.delivery_failed")
     return seller_order
 
@@ -2643,6 +2647,7 @@ def return_to_seller(
         db, shipment, ShipmentStatus.RETURNED, actor_type=ActorType.SELLER,
         actor_user_id=member.user_id, note=reason,
     )  # fmt: skip
+    received.ask(db, seller_order, ReceivedCause.RETURNED, now=now)
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.returned")
     return seller_order
 
@@ -2699,6 +2704,18 @@ def complete_seller_order(
     )  # fmt: skip
     seller_order.completed_at = now
     _commit_held_stock(db, seller_order, actor_user_id=actor_user_id, now=now)
+    charge_fee_for(db, seller_order, now=now)
+    order = _parent(db, seller_order)
+    _notify_buyer(db, seller_order, order, "order.completed")
+    _notify_seller(db, seller_order, order, "order.completed_for_seller")
+    return seller_order
+
+
+def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> None:
+    """MarkX's fee on a sale that stands: one that completes, or one that staff
+    find was delivered although the shop had said otherwise (D-134). Once for
+    each part (the database refuses a second). The caller holds the seller
+    order's lock."""
     items = list(
         db.scalars(
             select(OrderItem)
@@ -2728,9 +2745,6 @@ def complete_seller_order(
         ).id  # fmt: skip
     db.add(charge)
     db.flush()
-    _notify_buyer(db, seller_order, order, "order.completed")
-    _notify_seller(db, seller_order, order, "order.completed_for_seller")
-    return seller_order
 
 
 def confirm_received(
@@ -2876,8 +2890,44 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
     )
     for seller_order in due:
         order = _parent(db, seller_order)
+        received.ask(db, seller_order, ReceivedCause.NOT_MARKED, now=now)
         _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
         _notify_seller(db, seller_order, order, "order.cancelled_not_fulfilled_for_seller")
+    return len(due)
+
+
+def ask_about_the_road(db: Session, *, now: datetime | None = None) -> int:
+    """The job: a part that the shop sent out and never spoke of again never ends
+    by itself, because nobody knows where the goods are (D-099). Once its time on
+    the road is over its buyer is asked whether they got it (D-134)."""
+    now = now or _now()
+    asked, event = aliased(ReceivedQuestion), aliased(OrderStatusEvent)
+    due = list(
+        db.scalars(
+            select(SellerOrder)
+            .where(
+                stalled.stalled_on_the_road(db, now),
+                ~exists().where(
+                    asked.seller_order_id == SellerOrder.id,
+                    asked.asked_at
+                    >= select(func.max(event.occurred_at))
+                    .where(
+                        event.seller_order_id == SellerOrder.id,
+                        event.to_status == SellerOrderStatus.OUT_FOR_DELIVERY,
+                    )
+                    .scalar_subquery(),
+                ),
+                # A "yes" that waits for staff is not asked again.
+                ~received.waiting_for_staff(),
+            )
+            .order_by(SellerOrder.id)
+            .limit(EXPIRY_BATCH)
+            .with_for_update(key_share=True, skip_locked=True, of=SellerOrder)
+        )
+    )
+    for seller_order in due:
+        received.ask(db, seller_order, ReceivedCause.ON_THE_ROAD, now=now)
+        _notify_buyer(db, seller_order, _parent(db, seller_order), "order.did_you_get_it")
     return len(due)
 
 

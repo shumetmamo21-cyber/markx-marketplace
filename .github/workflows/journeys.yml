@@ -97,7 +97,7 @@ jobs:
       # often seconds apart; the API's limits against attackers (five codes a
       # phone, twenty an address, one code a minute per phone, D-089) are not
       # what they test, so this throwaway database allows more.
-      - name: Room for every journey's sign-ins
+      - name: Room for every journey's sign-ins and guests
         working-directory: apps/api
         run: |
           uv run python - <<'PY'
@@ -107,6 +107,9 @@ jobs:
               settings_store.set_setting(db, "auth.otp_per_phone_per_hour", 30)
               settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
               settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
+              # Each journey with a guest leaves an order open, all from one address
+              # (three at a time, P-108-4; tested in tests/api).
+              settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 10)
           PY
 
       - name: Build and start the web app
@@ -352,6 +355,17 @@ jobs:
       - name: Paying for a digital item when the shop does not find the money
         working-directory: apps/web
         run: node e2e/digital-paying.mjs "$RUNNER_TEMP/shots"
+
+      # D-134: an order that the shop says did not arrive. A guest, on the
+      # order's own link, and a member are asked whether they got it; staff see
+      # the "yes", write to both sides, both answer, and staff decide; the shop
+      # reads that the fee is charged. Then the shops' accepted orders without a
+      # sale, and a request about somebody's data with the staff's answer.
+      # English and Amharic, on a phone and on a desktop screen. Before the journeys
+      # that cancel guests' orders: after three, orders of guests pause (D-109).
+      - name: Did you get this order, and answers about somebody's data
+        working-directory: apps/web
+        run: node e2e/after-delivery.mjs "$RUNNER_TEMP/shots"
 
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a

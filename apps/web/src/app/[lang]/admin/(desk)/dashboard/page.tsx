@@ -33,6 +33,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
     [a.kDelivered, share(data.delivery_success_share)],
     [a.kProblemsOpened, String(data.problems_opened)],
     [a.kProblemsOpen, String(data.problems_open)],
+    [a.kDataRequests, String(data.data_requests_open)],
     [a.kLiveOffers, String(data.live_offers)],
     [a.kProductsWithOffers, String(data.products_with_offers)],
     [a.kOffersPerProduct, data.offers_per_product == null ? a.notYet : data.offers_per_product.toFixed(1)],

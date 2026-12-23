@@ -12,7 +12,10 @@ export function adminMenu(lang: string, capabilities: readonly string[], t: Pick
     ["handle_cases", "problems", a.navProblems],
     // Account recovery for someone without Telegram (D-119).
     ["handle_cases", "accounts", a.navAccounts],
+    // People who ask about their data, and orders that ended without a sale (D-134).
+    ["handle_cases", "data-requests", a.navDataRequests],
     ["find_orders", "orders", a.navOrders],
+    ["handle_cases", "without-sale", a.navWithoutSale],
     ["intervene_in_orders", "dispatch", a.navDispatch],
     ["find_orders", "dashboard", a.navDashboard],
     ["review_sellers", "sellers", a.navSellers],

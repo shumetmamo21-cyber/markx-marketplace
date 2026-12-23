@@ -22,6 +22,7 @@ from cryptography import x509
 from sqlalchemy import and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
+from markx.accounts.models import DataRequest
 from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
 from markx.billing.models import BillStatus, SellerBill
@@ -45,13 +46,14 @@ from markx.notifications.models import (
     SmsStatus,
 )
 from markx.offers.models import Inventory, InventoryReservation, ReservationStatus
-from markx.orders import paying, stalled
+from markx.orders import paying, received, stalled
 from markx.orders.models import (
     DigitalPayment,
     Order,
     OrderItem,
     OrderStatusEvent,
     PaymentClaim,
+    ReceivedQuestion,
     SellerOrder,
     SellerOrderStatus,
 )
@@ -365,6 +367,62 @@ def digital_payments_waiting(db: Session, now: datetime) -> list[Finding]:
                 )
             )
     return findings
+
+
+def received_waiting(db: Session, now: datetime) -> list[Finding]:
+    """Orders whose buyer says they got them although the shop says they did
+    not (D-134), past the time staff have for a problem."""
+    decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
+    count, codes = _codes(
+        db,
+        and_(
+            received.waiting_for_staff(),
+            SellerOrder.id.in_(
+                select(ReceivedQuestion.seller_order_id).where(
+                    ReceivedQuestion.answered_at < now - decide
+                )
+            ),
+        ),
+    )
+    if not count:
+        return []
+    return [
+        Finding(
+            key="orders.received_after_all_overdue",
+            severity="warning",
+            summary=f"{count} order(s) wait for a decision: the buyer got them, the shop says "
+            f"otherwise ({', '.join(codes)}).",
+            details={"count": count, "order_codes": codes},
+        )
+    ]
+
+
+# PROVISIONAL (P-134-4, D-134): so long may somebody's request about their data
+# wait before staff are told once more.
+DATA_REQUEST_DAYS = 14
+
+
+def data_requests_waiting(db: Session, now: datetime) -> list[Finding]:
+    """People who asked MarkX about their data and have no answer (D-134)."""
+    count = db.scalar(
+        select(func.count())
+        .select_from(DataRequest)
+        .where(
+            DataRequest.status == "open",
+            DataRequest.created_at < now - timedelta(days=DATA_REQUEST_DAYS),
+        )
+    )
+    if not count:
+        return []
+    return [
+        Finding(
+            key="accounts.data_requests_overdue",
+            severity="warning",
+            summary=f"{count} request(s) about people's data have waited more than "
+            f"{DATA_REQUEST_DAYS} days.",
+            details={"count": count},
+        )
+    ]
 
 
 def stalled_deliveries(db: Session, now: datetime) -> list[Finding]:
@@ -1195,6 +1253,8 @@ WATCH: tuple[Check, ...] = (
     paid_orders_waiting,
     stalled_deliveries,
     digital_payments_waiting,
+    received_waiting,
+    data_requests_waiting,
     overdue_problems,
     sms_budget,
     sms_failures,
@@ -1290,6 +1350,32 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
     )
     if missing:
         problems.append(f"{missing} completed part(s) have no fee charge")
+    # A fee stands on a completed sale, or on one that staff decided was
+    # delivered (D-134), and on nothing else.
+    baseless = db.scalar(
+        select(func.count())
+        .select_from(FeeCharge)
+        .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
+        .where(
+            SellerOrder.status != SellerOrderStatus.COMPLETED,
+            ~received.decided_delivered(),
+        )
+    )
+    if baseless:
+        problems.append(f"{baseless} fee charge(s) are on a part that was not sold")
+    uncharged = db.scalar(
+        select(func.count())
+        .select_from(SellerOrder)
+        .outerjoin(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
+        .where(
+            received.decided_delivered(),
+            # One that was completed after all is charged when it completes.
+            SellerOrder.status.in_((SellerOrderStatus.RETURNED, SellerOrderStatus.CANCELLED)),
+            FeeCharge.id.is_(None),
+        )
+    )
+    if uncharged:
+        problems.append(f"{uncharged} part(s) decided as delivered have no fee charge")
     unequal = db.scalar(
         select(func.count())
         .select_from(FeeCharge)

@@ -430,6 +430,63 @@ class DigitalPaymentOut(ApiModel):
     end_opens_at: datetime | None = None
 
 
+class ReceivedOut(ApiModel):
+    """ "Did you get this order?" (D-134): why it was asked, the buyer's word,
+    and what staff decided beside what the shop said."""
+
+    cause: Literal["failed", "returned", "not_marked", "on_the_road"]
+    asked_at: datetime
+    answer_until: datetime
+    can_answer: bool
+    answer: Literal["yes", "no"] | None
+    answered_at: datetime | None
+    waits_for_staff: bool
+    decision: Literal["delivered", "not_delivered"] | None
+    decision_reason: str | None
+    decided_at: datetime | None
+
+
+class OrderMessageOut(ApiModel):
+    author_type: Literal["buyer", "seller", "staff"]
+    body: str
+    created_at: datetime
+
+
+class ConversationOut(ApiModel):
+    """What staff, the buyer and the shop write about a part that waits for
+    staff (D-134). All three read all of it."""
+
+    # Staff may write; the two sides may answer once staff have written.
+    open: bool
+    messages: list[OrderMessageOut]
+
+
+class ReceivedAnswerIn(ApiModel):
+    got_it: bool
+
+
+class WithoutSaleOut(ApiModel):
+    accepted: int
+    without_sale: int
+    returned: int
+    not_marked: int
+    share: float | None
+
+
+class ShopWithoutSaleOut(WithoutSaleOut):
+    seller_id: uuid.UUID
+    trade_name: str
+
+
+class WithoutSaleListOut(ApiModel):
+    """Accepted orders of the last days that ended without a sale (D-134): for
+    every shop, the most first, and for all of them together."""
+
+    days: int
+    all_shops: WithoutSaleOut
+    shops: list[ShopWithoutSaleOut]
+
+
 class BuyerSellerOrderOut(ApiModel):
     id: uuid.UUID
     store_slug: str
@@ -460,6 +517,9 @@ class BuyerSellerOrderOut(ApiModel):
     problem: ProblemOut | None
     # An accepted digital part (D-132): never on the tracking link.
     digital_payment: DigitalPaymentOut | None = None
+    # Not on a signed-in buyer's tracking link (D-134).
+    received: ReceivedOut | None = None
+    conversation: ConversationOut | None = None
     # The one-time code (C-15), shown only while a handover is awaited, to
     # the signed-in buyer and, on a guest's order, on its tracking page
     # (D-108). Give it only after seeing the goods.
@@ -525,6 +585,11 @@ class ProblemMessageIn(ApiModel):
     body: LongText
     # The same message sent again after a lost connection arrives once (D-128).
     idempotency_key: IdempotencyKey | None = None
+
+
+class DecideReceivedIn(ApiModel):
+    delivered: bool
+    reason: Reason
 
 
 class ResolveProblemIn(ApiModel):
@@ -663,6 +728,8 @@ class SellerOrderOut(ApiModel):
     problem: ProblemOut | None
     # An accepted digital part: what the buyer said of paying (D-132).
     digital_payment: DigitalPaymentOut | None = None
+    received: ReceivedOut | None = None
+    conversation: ConversationOut | None = None
     # A digital part waits for the shop's answer, and the shop's owner has
     # not written where buyers pay: it cannot be accepted yet (D-132).
     where_to_pay_missing: bool = False

@@ -19,7 +19,7 @@ const CODES = {
   alertSeverity: ["warning", "critical"],
   outboxStatus: ["pending", "done", "failed"],
   reviewStatus: ["held", "published", "hidden"],
-  heldReason: ["contact_details", "many_reviews_of_one_seller"],
+  heldReason: ["contact_details", "many_reviews_of_one_seller", "same_browser_as_team", "phone_of_team"],
   reportStatus: ["open", "actioned", "dismissed"],
   reportTarget: ["product", "offer", "store", "review"],
   reportReason: ["counterfeit", "prohibited", "wrong_information", "offensive", "fraud", "spam", "other"],

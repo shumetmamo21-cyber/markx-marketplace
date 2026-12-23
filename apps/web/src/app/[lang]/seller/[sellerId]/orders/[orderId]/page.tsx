@@ -20,6 +20,7 @@ import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
+import { sellerOrderWords } from "@/lib/order-words";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { BuyerSaidPaid } from "@/components/DigitalPayPart";
@@ -28,6 +29,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
 import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProductThumb } from "@/components/ProductThumb";
+import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
@@ -159,6 +161,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
       >
         {/* A problem that waits for an answer comes before everything else. */}
         {answers ? problem : null}
+        <ShopReceived part={order} whose={{ sellerId, partId: order.id }} t={t} />
 
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}
         {order.where_to_pay_missing ? (
@@ -180,7 +183,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           </Note>
         ) : null}
         {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
-        <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={{ seller: t.seller, checkout: t.checkout, apiErrors: t.apiErrors, digital: t.digital, digitalPay: { sayNotReceived: t.digitalPay.sayNotReceived, sayNotReceivedLead: t.digitalPay.sayNotReceivedLead, endOrder: t.digitalPay.endOrder, endOrderLead: t.digitalPay.endOrderLead } }} />
+        <SellerOrderActions sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={sellerOrderWords(t)} />
         {/* The fee of this order stands above the button; what is the same for every order, below it. */}
         {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (
           <p className="px-4 text-sm text-slate">

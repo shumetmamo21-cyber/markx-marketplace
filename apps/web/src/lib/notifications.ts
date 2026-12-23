@@ -22,6 +22,7 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };
+  if (n.template === "account.data_request_answered") return { text, href: `${accountHref(lang, "help")}#privacy` };
   // About signing in: the part of the account where it is put right. "Sign out
   // on every device" is what the warning about a strange sign-in asks for.
   if (n.template.startsWith("auth.")) return { text, href: `${accountHref(lang, "security")}${n.template === "auth.new_sign_in" ? "#security" : ""}` };
