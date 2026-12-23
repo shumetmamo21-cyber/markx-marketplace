@@ -5,9 +5,12 @@
 //
 // Safe on a phone others use too: the key alone opens nothing. MarkX wants
 // this browser's own cookie with it, which no script can read, and answers
-// only for `KEPT_MINUTES` after the order. No other tab sees the key; it ends
-// with the tab, is in no address and no history, and goes at once when the
-// guest takes the link away with the button beside it.
+// only for `KEPT_MINUTES` after the order. A tab somebody else opens does not
+// have the key. It is in no address and no history, and goes at once when the
+// guest takes the link away with the button beside it, or when somebody signs
+// out here. A computer's browser may open a closed tab again, and the order
+// with it, within those minutes. The order's own page, once opened, is in the
+// browser's history as every page is: the link is its address (D-108).
 
 /** PROVISIONAL P-128-3, as the API has it (`GUEST_LINK_AGAIN`). */
 export const KEPT_MINUTES = 30;

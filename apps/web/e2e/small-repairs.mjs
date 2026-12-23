@@ -17,7 +17,8 @@
 // 3. A guest orders and loads the page again: the link to the order is still
 //    there. Another tab of the same phone does not have it. The guest takes it
 //    away, and it is gone. Another guest's answer is lost with the connection,
-//    and they load the page again: they find their order all the same.
+//    and they load the page again: they find their order all the same, until
+//    somebody has signed in and out in that tab.
 // 4. A problem with an order. The buyer's message and photo, and the shop's
 //    answer, whose answers were lost, are sent again and are there once.
 //    MarkX then decides while the shop's page is open: what the shop sends
@@ -219,8 +220,8 @@ try {
   // What the browser keeps opens nothing by itself, and says nothing of anybody.
   const kept = await guest.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]));
   expect(!/Demo Guest|0918|green gate|track\/|signature/.test(kept), `the browser keeps something of the guest's: ${kept}`);
-  await button(main(guest), 'ከዚህ ስልክ አስወግድ').tap();
-  await readOut(guest, 'ሊንኩ ከዚህ ስልክ ተወግዷል።', 'after the link was taken away');
+  await button(main(guest), 'ከዚህ ገጽ አስወግድ').tap();
+  await readOut(guest, 'ይህ ገጽ ሊንኩን ከእንግዲህ አያሳይም።', 'after the link was taken away');
   await guest.reload();
   await main(guest).getByText('ጋሪዎ ባዶ ነው።').first().waitFor();
   expect(await link.count() === 0, 'the link is shown again after it was taken away');
@@ -246,10 +247,20 @@ try {
   await lost.reload();
   const found = main(lost).locator('[data-guest-link]');
   await found.waitFor();
-  await cancel(lost, (await found.innerText()).trim());
+  const second = (await found.innerText()).trim();
+  // Somebody else signs in and out again in that very tab: the guest's order is not theirs to see.
+  await lost.goto(`${BASE}/en/sign-in?next=/en/account?show=menu`);
+  await signIn(lost, `0918${randomInt(100000, 1000000)}`);
+  await lost.waitForURL(menu);
+  await main(lost).getByRole('button', { name: 'Sign out', exact: true }).tap();
+  await lost.waitForURL(`${BASE}/en`);
+  await lost.goto(`${BASE}/en/checkout/guest`);
+  await main(lost).getByText('Your cart is empty', { exact: false }).first().waitFor();
+  expect(await found.count() === 0, "after somebody signed in and out the guest's order is shown again");
+  await cancel(lost, second);
   await guestContext.close();
   await lostContext.close();
-  console.log(`3 a guest who loads the page again finds the link to their order, in the same tab and nowhere else, until they take it away; so does one whose answer was lost`);
+  console.log(`3 a guest who loads the page again finds the link to their order, in the same tab and nowhere else, until they take it away or somebody signs out there; so does one whose answer was lost`);
 
   // 4. A problem, whose messages are lost on the way, and a decision in between.
   const buyerContext = await browser.newContext(PHONE);

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -48,6 +48,24 @@ describe("the key of a guest's last order", () => {
     expect(checkout.indexOf("keepKey(made.idempotency_key);")).toBeGreaterThan(0);
     expect(checkout.indexOf("keepKey(made.idempotency_key);")).toBeLessThan(checkout.indexOf('browserApi.POST("/api/v1/checkout/guest",'));
     expect(checkout.match(/keepKey\(/g)).toHaveLength(1);
+  });
+
+  it("is over when somebody signs out in this tab: a guest may have ordered here before them", () => {
+    const components = new URL("../components/", import.meta.url);
+    const signOut = readdirSync(components, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => ({ file, code: readFileSync(new URL(file, components), "utf8") }))
+      .filter(({ code }) => code.includes('"/api/v1/auth/sign-out'));
+    expect(signOut.map(({ file }) => file).sort()).toEqual(["AccountForms.tsx", "SideMenu.tsx", "SignOutButton.tsx"]);
+    // After the answer, not before it: a sign-out that did not arrive changes nothing.
+    for (const { file, code } of signOut) expect(code.slice(code.indexOf('"/api/v1/auth/sign-out')), file).toMatch(/^[^}]*\{\}\);[\s\S]{0,260}?\n\s+forgetKey\(\);\n/);
+  });
+
+  it("is taken from this page, and the words do not promise more: a page that was opened stays in the browser's history", () => {
+    expect(en.guest.removeLink).toBe("Remove it from this page");
+    expect(en.guest.removed).toMatch(/^This page does not show the link any more\..*the browser's history still has it: delete it there too\.$/);
+    expect(am.guest.removed).toContain("በአሳሹ ታሪክ (history)");
+    for (const t of [en, am]) expect(t.guest.removed).not.toMatch(/phone|ስልክ/);
   });
 
   it("gives the link again for as long as the API says, and the page says how long (P-128-3)", () => {

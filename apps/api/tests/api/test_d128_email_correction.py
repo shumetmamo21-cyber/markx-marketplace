@@ -12,6 +12,7 @@ address.
 
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,7 +21,7 @@ from sqlalchemy import event, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import email_links
+from markx.accounts import email_links, passwords
 from markx.accounts.models import EmailLink, StaffRole, User
 from markx.audit.models import AuditLog
 from markx.core import settings_store
@@ -45,6 +46,17 @@ from tests.standins.smtp import SmtpStandIn
 TYPO = "abebe@exmaple.com"
 RIGHT = "abebe@example.com"
 SARA = "sara@example.com"
+
+
+@pytest.fixture(autouse=True)
+def _room_before_the_clock_turns() -> None:
+    """MarkX counts by the clock: by days, by hours, and by the quarters of an
+    hour for which wrong passwords pause a sign-in. A test that asks until it
+    is refused never begins in the last moments of one, or its count would
+    begin again halfway (D-126)."""
+    left = 900 - time.time() % 900
+    if left < 20:
+        time.sleep(left + 0.1)
 
 
 def _correct(
@@ -195,8 +207,10 @@ def test_a_correction_needs_the_password_and_wrong_ones_pause_only_this_sign_in(
     link = _token(email_on, "confirm-email")
     db.rollback()
     counted = set(db.scalars(select(RateLimitCounter.bucket)))
-    for _ in range(settings_store.get_int(db, "auth.password_failures_before_pause")):
-        wrong = _correct(owner, password="not the password")
+    # The password first: with a wrong one "no address" reads the same.
+    typed = [RIGHT, "no address"]
+    for n in range(settings_store.get_int(db, "auth.password_failures_before_pause")):
+        wrong = _correct(owner, typed[n % 2], password="not the password")
         assert (wrong.status_code, error_code(wrong)) == (400, "current_password_wrong")
     paused = _correct(owner)
     assert (paused.status_code, error_code(paused)) == (429, "current_password_paused")
@@ -212,6 +226,35 @@ def test_a_correction_needs_the_password_and_wrong_ones_pause_only_this_sign_in(
     assert _sign_in(elsewhere, TYPO).status_code == 200
     assert _correct(elsewhere).status_code == 202
     assert _confirm(owner, link).status_code == 400  # ended by the correction
+
+
+def test_the_password_is_looked_at_ten_times_an_hour_here_and_for_a_new_one_together(
+    email_on: SmtpStandIn, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Looking at a password keeps a processor busy for a moment. Uncounted,
+    one account with its own right password could have kept MarkX busy for
+    everybody (found in the review), and whoever has somebody's session would
+    have got more guesses by using both ways."""
+    owner = _registered(TYPO)
+    looked: list[bool] = []
+    real = passwords.verify_password
+
+    def look(stored: str, typed: str) -> bool:
+        looked.append(True)
+        return real(stored, typed)
+
+    monkeypatch.setattr(passwords, "verify_password", look)
+    answers = [_correct(owner, "no address") for _ in range(12)]
+    assert [a.status_code for a in answers] == [422] * 10 + [429] * 2
+    assert (error_code(answers[0]), error_code(answers[-1])) == ("email_invalid", "rate_limited")
+    assert len(looked) == 10
+    changed = owner.post(
+        "/me/password", json={"current_password": PASSWORD, "new_password": "another long one 42"}
+    )
+    assert (changed.status_code, error_code(changed), len(looked)) == (429, "rate_limited", 10)
+    # It is this account's count and nobody else's.
+    assert _correct(_registered("sara@exmaple.com", ip="203.0.113.47"), SARA).status_code == 202
+    assert _addresses(owner) == (TYPO, None, False)
 
 
 def test_only_an_address_that_is_not_confirmed_yet_is_corrected(
@@ -245,6 +288,72 @@ def test_while_email_is_off_no_address_is_corrected(
     assert (refused.status_code, error_code(refused)) == (403, "email_sending_off")
     assert _addresses(owner) == (TYPO, None, False)
     assert mail_server.connections == 0
+
+
+def test_the_email_about_a_corrected_address_says_where_to_sign_in(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    """The new address signs nobody in before it is confirmed, so its email
+    must not send people to a sign-in that cannot work (found in the review).
+    It never names the old one: nobody has shown yet whose inbox this is."""
+    ordinary = "to the MarkX account that has this address; if you are not, MarkX asks you"
+    corrected = "sign in with the one you used until now"
+    owner = _registered(TYPO)
+    _worker()
+    assert _correct(owner).status_code == 202
+    _worker()
+    first, second = (taken.part("plain") for taken in email_on.taken)
+    assert ordinary in first
+    assert corrected not in first
+    for words in (corrected, "እስካሁን በተጠቀሙበት አድራሻ ይግቡ"):
+        assert words in second
+    assert ordinary not in second
+    assert TYPO not in second
+
+
+def test_a_link_to_the_corrected_address_works_in_its_time_and_not_after_it_was_ended(
+    email_on: SmtpStandIn, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_links, "ASKED_PER_HOUR", 9)
+    owner = _registered(TYPO)
+    assert _correct(owner).status_code == 202
+    _worker()
+    ended = _token(email_on, "confirm-email")
+    # Corrected to something else and back again: the link from before went to
+    # the very address that waits now, and is over all the same.
+    assert _correct(owner, SARA).status_code == 202
+    assert _correct(owner).status_code == 202
+    assert _confirm(owner, ended).status_code == 400
+    _worker()
+    late = _token(email_on, "confirm-email")
+    db.execute(
+        text(
+            "update email_links set created_at = created_at - interval '2 days', "
+            "expires_at = expires_at - interval '2 days'"
+        )
+    )
+    db.commit()
+    assert _confirm(owner, late).status_code == 400
+    assert _addresses(owner) == (TYPO, RIGHT, False)
+
+
+def test_two_accounts_that_wait_for_one_address_each_have_a_link_of_their_own(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    links = {}
+    people = {
+        name: _registered(f"{name}@exmaple.com", ip=f"203.0.113.{n}")
+        for n, name in ((48, "one"), (49, "two"))
+    }
+    for name, person in people.items():
+        assert _correct(person).status_code == 202
+        _worker()
+        links[name] = _token(email_on, "confirm-email")
+    refused = _confirm(people["two"], links["one"])
+    assert (refused.status_code, error_code(refused)) == (400, "email_link_invalid")
+    for name, person in people.items():
+        assert _addresses(person) == (f"{name}@exmaple.com", RIGHT, False)
+    assert _confirm(people["two"], links["two"]).status_code == 200
 
 
 def test_the_link_of_a_correction_works_only_signed_in_to_that_account(

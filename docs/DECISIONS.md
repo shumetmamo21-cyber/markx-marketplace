@@ -11279,10 +11279,12 @@ new question. No existing test was changed.
 ### 1. An email address that is not confirmed yet can be corrected
 
 On the account page, under "How you sign in": "Is this address wrong? Correct
-it". It needs the password; wrong ones pause this sign-in only, as when a
-password is changed. **The new address waits beside the old one until the link
+it". It needs the password; wrong ones pause this sign-in only, and all tries
+count together with those of changing the password (10 an hour). **The new address waits beside the old one until the link
 that goes to it is opened,** signed in to the account; then it is the account's
-address, confirmed at once. Until then the person signs in with the old one.
+address, confirmed at once. Until then the person signs in with the old one; the
+email says so, without naming it, and so does the page of the link where nobody
+is signed in.
 
 That is so for two reasons. A second mistake locks nobody out. And **the
 answer is the same whether or not another account has the new address** (the
@@ -11342,10 +11344,14 @@ keeps the key the order was placed with, and MarkX gives the link again for it
 (`POST /checkout/guest/again`). **In a way that is safe on a phone others use
 too:** the key alone opens nothing. It takes this browser's own cookie with it,
 which no script can read, for 30 minutes after the order (P-128-3), and not
-while somebody is signed in. Another tab does not have the key; it ends with the
-tab, is in no address and no history, and holds no name, number, address or
-link. The page says so, with a button "Remove it from this phone". That also
-helps a guest whose order arrived while its answer was lost, and who loads the
+while somebody is signed in. A tab somebody else opens does not have the key. It
+is in no address and no history, and holds no name, number, address or link. It
+goes with the button "Remove it from this page", when somebody signs out in that
+tab, and an order that was cancelled as a whole is not found again. **What it
+cannot do:** the order's own page, once opened, stands in the browser's history,
+as every page does and as before (the link is its address, D-108); the page says
+so when the link is removed. And a computer's browser may open a closed tab
+again, within the 30 minutes. That also helps a guest whose order arrived while its answer was lost, and who loads the
 page again: before, they read "Your cart is empty" and nothing of an order.
 
 ### 6. The words of the bar at the bottom stay on one line
@@ -11403,28 +11409,31 @@ Each fails on the code before D-128 (tried on it), and passes on the new. The
 API's were repeated 1,100 times side by side: one of them failed at first when a
 second turned while it ran, and does not now.
 
-- `tests/api/test_d128_email_correction.py` (16 tests, 21 runs): the whole way;
+- `tests/api/test_d128_email_correction.py` (20 tests, 25 runs): the whole way;
   a correction that is corrected or taken back; a request that still waited; the
-  password; who may; email off; whose link works; the same answer, and the same
-  questions to the database, for an address somebody has; an address somebody
-  else gets first; each limit; a pause; the 7 days; the database's own rules.
+  password, and how often it is looked at; who may; email off; what the email
+  says; whose link works, and when; the same answer, and the same questions to
+  the database, for an address somebody has; an address somebody else gets
+  first; each limit; a pause; the 7 days; the database's own rules.
 - `tests/api/test_d128_arrives_once.py` (8 tests): the buyer's message, the
   shop's answer, a photo and a suggestion, each there once and told once; what
   had arrived says so after the decision too, and whatever happened to the shop.
-- `tests/api/test_d128_guest_link_again.py` (4 tests): for half an hour; also
-  after a lost answer; neither the browser nor the key alone; never an account's.
-- `tests/db/test_d128_contention.py` (5 tests, 25 runs): two accounts that wait
-  for one address, an account made with it at the same moment, an old link
+- `tests/api/test_d128_guest_link_again.py` (5 tests): for half an hour; also
+  after a lost answer; neither the browser nor the key alone; not once it is
+  cancelled; never an account's.
+- `tests/db/test_d128_contention.py` (6 tests, 30 runs): two accounts that wait
+  for one address, one link pressed twice, an account made with the address at
+  the same moment, an old link
   against the correction, and two of the same message, photo or suggestion at
   once.
 - `tests/deployment/test_preflight_and_worker_heartbeat.py`: two more, what the
   check loads, and a worker stuck in a pass.
-- 34 rules were taken out of a scratch copy of the API, one after another. 32
+- 43 rules were taken out of a scratch copy of the API, one after another. 41
   are noticed. The other two guard the same thing, that one address belongs to
   one account: whether another account has it is looked at, the address is
   locked, and the database allows it once.
 - `apps/web`: `send-once.test.ts`, `guest-order.test.ts`,
-  `small-repairs.test.ts` (16 tests; 738 in all, 722 before). Twenty mistakes
+  `small-repairs.test.ts` (18 tests; 740 in all, 722 before). Twenty mistakes
   were made on purpose in a scratch copy, one at a time: each is noticed.
 - The journey `e2e/small-repairs.mjs`: repairs 2 to 6 and section 8 in a real
   browser on phones of 320 and 360 pixels, with answers that are really lost on
@@ -11432,12 +11441,38 @@ second turned while it ran, and does not now.
   with a mail server the journey plays itself (`e2e/mail.mjs`). Both are steps
   of their own on GitHub.
 
-### 12. What remains
+### 12. What the independent review found, and what was done
+
+Three things had to be repaired, and are. **The password was looked at without a
+count:** looking takes a processor a moment's full work, so one account that sent
+its own right password again and again could have made MarkX slow for everybody
+(others waited over 20 seconds instead of about 12 thousandths of one, tried
+with one processor); now it is counted first, together with changing the
+password, and others wait 0.05 seconds at most (120 requests in 6 seconds). **The
+email about a corrected address, and the page of its link, sent people to a
+sign-in that cannot work yet;** some would have made a second account. **"The
+link is removed from this phone" was not true** once the order's page had been
+opened there. Also repaired: a second tap on the link at the same moment read a
+refusal; a guest's order was shown again after somebody had signed in and out in
+that tab, or after it was cancelled; the words when a link is asked for again
+said that older ones no longer work, and they do; two rules had no test that
+noticed when they were taken out; and one test could fail when a quarter of an
+hour turned while it ran.
+
+**Smaller wishes, not done:** what somebody typed to a problem that was decided
+meanwhile is gone with its form, and cannot be copied; a button that is off is
+faint (allowed, but faint).
+
+### 13. What remains
 
 - **An address is not corrected while email is off** (section 1).
 - The older journey "Browsing" can still stop by bad luck where it begins to
   listen for suggestions: the pause before the ones for "tecno spark" may end in
   that very moment. It was not seen. Its check was not changed here.
+- **The limit of an inbox tells a little:** five confirmations an hour go to one
+  inbox. If the person who has the address asked for one in that hour, the fifth
+  correction to it is refused, and for a free address it is not. "Create an
+  account" tells more, at once (P-119-9), until F-38's option (a).
 - A guest who puts something new in the cart sees the new checkout, not the last
   order; its link is then only where they saved it.
 - What is typed again by hand after the page was loaded again has a new key: a

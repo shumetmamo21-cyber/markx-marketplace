@@ -34,7 +34,7 @@ const RUN = `${randomInt(1e7, 1e8)}`;
 const PASSWORD = `journey correct ${randomInt(1e5, 1e6)}`;
 const TYPO = `sara.${RUN}@exmaple.com`;
 const RIGHT = `sara.${RUN}@example.com`;
-const SENT = 'If no other MarkX account has this address, a link is on its way to it. It works once, for 24 hours. Look in the inbox and in the spam folder. Older links no longer work.';
+const SENT = 'If no other MarkX account has this address, a link is on its way to it. It works once, for 24 hours. Look in the inbox and in the spam folder.';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/correct-email-${name}.png`, fullPage: true }) : null);
 
@@ -87,6 +87,8 @@ try {
   await shot(page, 'waiting-en');
   const sent = mail.deliver();
   expect(sent.length === 1 && sent[0].to === RIGHT && sent[0].link, `after the correction emails went to: ${sent.map(({ to }) => to).join(', ')}`);
+  // Its reader is told where to sign in, and not with which address: nobody has shown yet whose inbox it is.
+  expect(sent[0].text.includes('sign in with the one you used until now') && sent[0].text.includes('እስካሁን በተጠቀሙበት አድራሻ ይግቡ') && !sent[0].text.includes(TYPO), `the email says: ${sent[0].text}`);
   // Asked for again, the link goes to the corrected address, and the words are the same.
   await button(ways(page), 'Email me the link').tap();
   await readOut(page, SENT, 'after the link was asked for again');
@@ -112,7 +114,13 @@ try {
   expect(!(await signsIn(RIGHT)), 'the new address signs in before it is confirmed');
   console.log('2 until the link is opened the old address signs in, and the new one does not');
 
-  // 3. The link.
+  // 3. The link. Opened somewhere else, where nobody is signed in, the page says with what to sign in.
+  const elsewhere = await (await browser.newContext(PHONE)).newPage();
+  watch(elsewhere, 'elsewhere');
+  await elsewhere.goto(sent[0].link);
+  await main(elsewhere).getByText('If you corrected your address, sign in with the one you used until now.', { exact: false }).waitFor();
+  await accessible(elsewhere, 'confirming a corrected address, signed out (en)');
+  await elsewhere.context().close();
   await page.goto('about:blank'); // only what stands after the # would change
   await page.goto(sent[0].link);
   await main(page).getByText(`Press the button to confirm that ${RIGHT} is your address.`).waitFor();

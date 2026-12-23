@@ -101,7 +101,9 @@ was deleted.** Details: `docs/DECISIONS.md`, D-128.
 5. **A new shop reads what is missing** before it presses "Send my application".
 6. **A guest who loads the page again after ordering** finds the link to the order
    for 30 minutes, only in the same tab, with a button that removes it. The next
-   person on a shared phone does not see it in a tab of their own.
+   person on a shared phone does not see it in a tab of their own, nor after
+   signing in and out. If the order's own page was opened there, the browser's
+   history has it, as before; the page says so.
 7. **"Categories" stays on one line** on a small phone too.
 8. **The background worker** is no longer called unhealthy because the question
    whether it is well takes too long.
@@ -119,8 +121,9 @@ of MarkX: a test looks at what the check loads. `useSay`, `users.new_email` and
 the outbox have one trap each: a page without `<Notices>` says nothing; an
 address that waits is not the account's, so ask for `email` wherever the person
 is meant; and a confirmation that was asked for before a correction must not go
-out (`_may_have`). A journey that needs emails plays the mail server with
-`e2e/mail.mjs`.
+out (`_may_have`). Whatever looks at a password counts first (`ratelimit.hit`), or
+one account can keep the server busy. A new way to sign out calls `forgetKey()`. A
+journey that needs emails plays the mail server with `e2e/mail.mjs`.
 
 # Part A.0000000000000000000000000000000000000000000 — Nobody joins a team by a typed phone number (23 December 2026, D-127)
 

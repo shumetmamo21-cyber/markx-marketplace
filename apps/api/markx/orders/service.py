@@ -34,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select, text, update
+from sqlalchemy import ColumnElement, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -1854,7 +1854,9 @@ def guest_order_again(
     It takes two things together: this browser's cart cookie, which no script
     can read, and the key the order was placed with, which only the tab that
     placed it has. So on a phone others use too, another tab finds nothing;
-    and after `GUEST_LINK_AGAIN` nobody does. One answer for everything else."""
+    and after `GUEST_LINK_AGAIN` nobody does. Nor is an order that was
+    cancelled as a whole found again: "is placed" is no longer so, and the
+    page is there for the next one. One answer for everything else."""
     now = now or _now()
     cart = cart_for_token(db, cart_token)
     order = (
@@ -1863,6 +1865,10 @@ def guest_order_again(
                 Order.guest_browser_hash == cart.anon_token_hash,
                 Order.idempotency_key == idempotency_key,
                 Order.created_at > now - GUEST_LINK_AGAIN,
+                exists().where(
+                    SellerOrder.order_id == Order.id,
+                    SellerOrder.status != SellerOrderStatus.CANCELLED.value,
+                ),
             )
         )
         if cart is not None and cart.anon_token_hash is not None

@@ -78,13 +78,16 @@ PROVISIONAL values, P-128-1 to P-128-3. No existing test was changed. Details:
 
 | The founder asked | What was built | Proof |
 | --- | --- | --- |
-| 1. An email address that is not confirmed yet can be corrected on the account page (F-38, option b): with the password, a link to the new address, the old links ended, the limits and the equal answers of D-122 | "Is this address wrong? Correct it". The new address waits until its link is opened, so the page says the same whether or not another account has it, and a second mistake locks nobody out (P-128-1). Offered where the server sends email | `test_d128_email_correction.py` (16 tests), of them `test_the_answer_is_the_same_whether_or_not_another_account_has_the_address`; the journey `correct-email` |
+| 1. An email address that is not confirmed yet can be corrected on the account page (F-38, option b): with the password, a link to the new address, the old links ended, the limits and the equal answers of D-122 | "Is this address wrong? Correct it". The new address waits until its link is opened, so the page says the same whether or not another account has it, and a second mistake locks nobody out (P-128-1). Offered where the server sends email | `test_d128_email_correction.py` (20 tests), of them `test_the_answer_is_the_same_whether_or_not_another_account_has_the_address`; the journey `correct-email` |
 | 2. A message about a problem, or a suggested product, sent again after a lost connection arrives only once | Each carries a key, as an order does; so does a photo of a problem | `test_d128_arrives_once.py`, `test_d128_contention.py`, `send-once.test.ts`; the journey `small-repairs`, steps 4 and 5 |
 | 3. When MarkX has already decided a problem, the shop's page is read again and shows the decision | So it does, for the shop and for the buyer | `small-repairs`, step 4; `small-repairs.test.ts` |
 | 4. "Send my application" says what is missing before it is pressed | The button is off until nothing is missing, and says under it what is | `small-repairs`, step 2; `small-repairs.test.ts` |
-| 5. A guest who loads the page again after ordering still finds the link, safely on a shared phone (PROVISIONAL) | The same tab gets the link again for 30 minutes (P-128-3); the key it keeps opens nothing without this browser's own cookie; a button takes it away | `test_d128_guest_link_again.py`, `guest-order.test.ts`; `small-repairs`, step 3 |
+| 5. A guest who loads the page again after ordering still finds the link, safely on a shared phone (PROVISIONAL) | The same tab gets the link again for 30 minutes (P-128-3); the key it keeps opens nothing without this browser's own cookie; a button takes it away, and so does signing out in that tab | `test_d128_guest_link_again.py`, `guest-order.test.ts`; `small-repairs`, step 3 |
 | 6. "Categories" stays on one line, also on a small phone with wide letters | The columns of the bar share the room by what their words need | `small-repairs`, step 1 |
 | 7. The worker's health check is light and still finds a stuck worker | It needs nothing but Python itself: 0.02 seconds of a processor in place of 1.3 to 2.5 | `test_the_check_loads_nothing_of_the_application`, `test_a_worker_that_is_stuck_in_a_pass_is_still_found` |
+
+**One independent review,** and one check of its repairs: what was found and what
+was done is in D-128, section 12.
 
 **Found on the way and repaired:** the search box showed the suggestions for the
 words before under the next ones until theirs arrived. On a slow day that also

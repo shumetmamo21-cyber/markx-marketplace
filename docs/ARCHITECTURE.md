@@ -635,6 +635,10 @@ again later (`DEFERRED_WAITS`). Using a link: `POST /me/email/confirm` (signed
 in) and `POST /auth/email/reset`, both under the account's row lock and then
 the link's; `POST /auth/email/reset/check` says which account a link is for
 and uses nothing up. The operator's test: `python -m markx.ops.email_test`.
+An address that is not confirmed yet is corrected with the password
+(`ask_correction`, `POST /me/email/correct`, D-128): the new one waits in
+`users.new_email`, where it reserves and opens nothing, until the link that went
+to it is opened; the answer never says whether another account has it.
 
 ### Connecting Telegram (D-093)
 

@@ -16,15 +16,16 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.orders import service
-from markx.orders.models import Order
+from markx.orders.models import Order, SellerOrder
 from tests.api.test_d108_guest_checkout import _place, _split, _stored, _track, _visitor
+from tests.api.test_d109_guest_cancel import _cancel
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, new_idempotency_key
+from tests.factories import add_to_cart, make_offer, make_seller, new_idempotency_key
 
 
 @pytest.fixture
@@ -108,6 +109,29 @@ def test_on_a_shared_phone_neither_the_browser_nor_the_key_alone_opens_anything(
     assert visitor.post("/auth/sign-out").status_code == 200
     assert _not_found(_again(visitor, key))
     assert _stored(db, placed["order_code"]).guest_phone is not None
+
+
+def test_an_order_the_guest_has_cancelled_is_not_shown_as_placed_again(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Two shops: while one part goes on the order is found; once both are
+    cancelled the page is there for the next order."""
+    gamma, gamma_id = make_seller(bazaar.staff, "0911000033", tin="0000000303", trade_name="Gamma")
+    offer = make_offer(gamma, gamma_id, bazaar.v128, price_santim=1_700_000, quantity=3)
+    visitor, key = _visitor(), new_idempotency_key()
+    add_to_cart(visitor, bazaar.a128["id"], 1)
+    add_to_cart(visitor, offer["id"], 1)
+    placed = _place(visitor, bazaar, {"alpha": "seller_rider", "gamma": "seller_rider"}, key=key)
+    assert placed.status_code == 201, placed.text
+    path = placed.json()["tracking_path"]
+    order = _stored(db, placed.json()["order_code"])
+    parts = db.scalars(select(SellerOrder.id).where(SellerOrder.order_id == order.id)).all()
+    assert len(parts) == 2
+    assert _cancel(path, parts[0]).status_code == 200
+    assert _again(visitor, key).json()["order_code"] == placed.json()["order_code"]
+    assert _cancel(path, parts[1]).status_code == 200
+    assert _not_found(_again(visitor, key))
+    assert _track(path)["code"] == placed.json()["order_code"]  # the saved link works on
 
 
 def test_an_accounts_own_order_is_never_found_this_way(bazaar: Bazaar, db: DbSession) -> None:

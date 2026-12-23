@@ -85,10 +85,15 @@ describe("an address that is not confirmed yet (F-38, D-128)", () => {
     // What is said then is true for an address somebody has as well as for a free one.
     expect(en.email.waitingFor).toContain("No link comes if another MarkX account has it.");
     expect(en.email.correctSent).toMatch(/^If no other MarkX account has this address, /);
+    // The same words when it is asked for again: the link from before then still works (D-122).
+    for (const t of [en, am]) expect(t.email.correctSent).not.toMatch(/[Oo]lder links|የቀድሞዎቹ/);
     // Asked for again, too: the words of a link that surely comes are for the account's own address.
     const settings = source("./EmailSettings.tsx");
     expect(settings).toContain("fill(corrected ? t.email.correctSent : t.email.confirmSent, { hours })");
     expect(source("../app/[lang]/(shop)/account/page.tsx")).toContain("corrected={Boolean(me.new_email)}");
+    // Opened where nobody is signed in: the new address signs nobody in yet.
+    expect(en.email.confirmSignIn).toContain("If you corrected your address, sign in with the one you used until now.");
+    expect(am.email.confirmSignIn).toContain("አድራሻዎን አስተካክለው ከሆነ፣ እስካሁን በተጠቀሙበት ይግቡ።");
     // The page behind the link names the address it is for.
     expect(source("../app/[lang]/(shop)/confirm-email/page.tsx")).toContain("address: me.new_email ?? me.email ?? null");
   });

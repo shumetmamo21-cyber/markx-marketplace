@@ -528,6 +528,11 @@ def ask_correction(
     passwords._require_customer_session(session)
     if user.email is None:
         raise Conflict("no_password_yet", "Add an email address and a password first.")
+    # Counted before the password is looked at, and together with the tries to
+    # change it: looking keeps a processor busy for a moment, and whoever has
+    # somebody's session gets no more guesses for coming here too (found in
+    # the review of D-128).
+    ratelimit.hit(f"password:change:user:{user.id}", passwords.CHANGES_PER_ACCOUNT_PER_HOUR, _HOUR)
     user = passwords._lock_user(db, user.id)
     assert user.email is not None
     if user.email_confirmed_at is not None:
@@ -692,6 +697,7 @@ def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
                 to=address, language=ask.language, links=links, hours=hours,
                 contact=contact, origin=origin,
                 recovers=service.active_staff_for(db, user.id) is None,
+                corrected=user.new_email is not None,
             )
         )  # fmt: skip
         return _Ready(record_id=record.id, link_id=link.id, message=message)
@@ -861,6 +867,10 @@ def _confirm_corrected(db: DbSession, user: User, found: EmailLink, actor: Actor
     assert address is not None
     passwords._lock_email(db, address)
     user = passwords._lock_user(db, user.id, new_address=True)
+    if user.email == address and user.email_confirmed_at is not None:
+        # Pressed twice at once: the other press has done it, and this one
+        # says so again (as in `confirm`).
+        return user
     link = _locked(db, found)
     now = _now()
     if user.new_email != address or not _open(link, address, now):

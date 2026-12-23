@@ -111,6 +111,23 @@ def test_of_two_accounts_that_wait_for_one_address_the_first_gets_it(
 
 
 @AGAIN
+def test_the_same_link_pressed_twice_at_once_says_confirmed_both_times(
+    db: DbSession, attempt: int
+) -> None:
+    """As a first confirmation does (D-122): a second tap reads no refusal."""
+    user_id, token = _waits(db, "one@exmaple.com", "203.0.113.71")
+    assert _race(2, lambda n: _confirm(user_id, token)) == [WANTED] * 2
+    db.rollback()
+    user = db.get(User, user_id)
+    assert user is not None
+    assert (user.email, user.new_email, user.email_confirmed_at is None) == (WANTED, None, False)
+    told = select(func.count(Notification.id)).where(
+        Notification.template == "auth.email_corrected"
+    )
+    assert db.scalar(told) == 1
+
+
+@AGAIN
 def test_an_account_made_with_the_address_at_the_same_moment_leaves_one_owner(
     db: DbSession, attempt: int
 ) -> None:
