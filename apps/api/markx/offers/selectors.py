@@ -712,7 +712,11 @@ def seller_listings(
 
 
 def seller_listing_detail(
-    db: Session, seller_id: uuid.UUID, product_id: uuid.UUID, language: str
+    db: Session,
+    seller_id: uuid.UUID,
+    product_id: uuid.UUID,
+    language: str,
+    viewer_user_id: uuid.UUID,
 ) -> dict[str, Any]:
     """One of the shop's own listings with everything its edit page needs.
     Another shop's listing, or a shared product, is not found."""
@@ -767,7 +771,7 @@ def seller_listing_detail(
         **digital.shop_view(db, offer),
         "photos": [
             {key: picture[key] for key in ("id", "status", "position", "thumb_url", "main_url")}
-            for picture in (image_selectors.one(image) for image in photos)
+            for picture in (image_selectors.one(image, viewer_user_id) for image in photos)
         ],
     }
 

@@ -22,7 +22,14 @@ from cryptography import x509
 from sqlalchemy import and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import DataRequest
+from markx.accounts.models import (
+    DataRequest,
+    RemovalRoute,
+    RemovalStatus,
+    TelegramRemoval,
+    User,
+    UserStatus,
+)
 from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
 from markx.billing.models import BillStatus, SellerBill
@@ -419,6 +426,43 @@ def data_requests_waiting(db: Session, now: datetime) -> list[Finding]:
             summary=f"{count} request(s) about people's data have waited more than "
             f"{DATA_REQUEST_DAYS} days.",
             details={"count": count},
+        )
+    ]
+
+
+# PROVISIONAL (P-137-4): an owner who took a Telegram account off waits this long
+# for the email with the link that calls it back, before staff are told.
+REMOVAL_EMAIL_HOURS = 3
+
+
+def telegram_removals_stuck(db: Session, now: datetime) -> list[Finding]:
+    """Taking a Telegram account off begins its seven days only when the email
+    that can call it back has gone out (D-135). When it cannot, the owner waits
+    for something that never comes (D-137)."""
+    count, first = db.execute(
+        select(func.count(), func.min(TelegramRemoval.started_at))
+        .select_from(TelegramRemoval)
+        .join(User, User.id == TelegramRemoval.user_id)
+        .where(
+            TelegramRemoval.status == RemovalStatus.WAITING,
+            TelegramRemoval.route == RemovalRoute.EMAIL,
+            TelegramRemoval.link_sent_at.is_(None),
+            TelegramRemoval.started_at < now - timedelta(hours=REMOVAL_EMAIL_HOURS),
+            # A blocked account waits for another reason.
+            User.status == UserStatus.ACTIVE,
+        )
+    ).one()
+    if not count:
+        return []
+    return [
+        Finding(
+            key="accounts.telegram_removals_stuck",
+            severity="warning",
+            summary=f"Taking a Telegram account off is stuck for {count} account(s): the email "
+            f"with the link that calls it back could not go out for more than "
+            f"{REMOVAL_EMAIL_HOURS} hours, and nothing is final before it does. Look at "
+            "“Account recovery” in the staff area, and at the server's email settings.",
+            details={"count": count, "since": first.isoformat() if first else None},
         )
     ]
 
@@ -1253,6 +1297,7 @@ WATCH: tuple[Check, ...] = (
     digital_payments_waiting,
     received_waiting,
     data_requests_waiting,
+    telegram_removals_stuck,
     overdue_problems,
     sms_budget,
     sms_failures,

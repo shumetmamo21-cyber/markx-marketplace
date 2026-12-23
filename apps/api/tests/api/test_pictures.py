@@ -104,7 +104,8 @@ def test_a_catalogue_picture_is_cleaned_rendered_and_shown(bazaar: Bazaar, db: D
         served = _fetch(url)
         assert served.status_code == 200
         assert served.headers["content-type"] == "image/webp"
-        assert "immutable" in served.headers["cache-control"]
+        # Remembered for a day, not longer: it can be taken down (D-137).
+        assert served.headers["cache-control"] == "public, max-age=86400"
         assert "set-cookie" not in served.headers
         assert len(served.content) <= budget
         picture = assert_bare(served.content)

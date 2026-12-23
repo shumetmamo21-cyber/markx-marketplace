@@ -96,6 +96,12 @@ DIGITAL_FILE_TYPES = frozenset(
 # as long as the API's own document links (D-020).
 MAX_SIGNED_URL_SECONDS = 300
 
+# How long a browser, and the provider in front of its bucket, may show a public
+# picture without asking again. The bytes under a key never change (D-062), but a
+# picture can be taken down (D-137): what remembers it forgets it within a day.
+# PROVISIONAL (P-137-3); it was a year.
+PUBLIC_FILE_CACHE = "public, max-age=86400"
+
 StoreName = Literal["private", "public"]
 
 
@@ -493,9 +499,8 @@ class S3ObjectStore:
         encryption = self._settings.encryption
         if encryption is not None:
             extra["ServerSideEncryption"] = encryption
-        # Rendered pictures never change under their key (D-062); private
-        # files are never cached by anything in between.
-        cache = "public, max-age=31536000, immutable" if self.name == "public" else "no-store"
+        # Private files are never cached by anything in between.
+        cache = PUBLIC_FILE_CACHE if self.name == "public" else "no-store"
         with _provider_call(self, "put"):
             self._client.put_object(
                 Bucket=self._bucket,
@@ -544,7 +549,8 @@ class S3ObjectStore:
 
     def delete(self, key: str) -> None:
         """Removes the object; removing one that is not there is not an error.
-        No MarkX feature deletes a file today (D-062, D-090)."""
+        MarkX removes public copies of pictures that were taken down, and
+        nothing else (D-137)."""
         checked_key(key)
         with _provider_call(self, "delete"):
             self._client.delete_object(Bucket=self._bucket, Key=key)
@@ -636,9 +642,8 @@ class GCSObjectStore:
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         check_object(key, data, content_type, self._max_bytes, store=self.name)
-        # The same caching as on S3: rendered pictures never change under
-        # their key (D-062); private files are never cached by anything.
-        cache = "public, max-age=31536000, immutable" if self.name == "public" else "no-store"
+        # The same caching as on S3.
+        cache = PUBLIC_FILE_CACHE if self.name == "public" else "no-store"
         with _gcs_call(self, "put"):
             # Google checks the MD5 sent with the bytes (markx/core/gcs.py).
             self._client.insert(self._bucket, key, data, content_type=content_type,

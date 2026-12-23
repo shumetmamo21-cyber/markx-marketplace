@@ -87,8 +87,8 @@ def file_references(db: Session) -> list[FileRef]:
     for image in db.scalars(select(ProductImage).order_by(ProductImage.id)):
         if image.source_key is not None:
             refs.append(FileRef("picture_source", image.id, "private", image.source_key, None))
-        # Rendered once; a picture removed later keeps its files (D-062).
-        if image.processed_at is not None:
+        # Rendered once; those of a picture that was taken down are taken out (D-137).
+        if image.processed_at is not None and image.public_copies_removed_at is None:
             refs.append(
                 FileRef("picture_thumb", image.id, "public", thumb_key(image), "image/webp")
             )

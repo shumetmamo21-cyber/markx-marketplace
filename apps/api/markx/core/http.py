@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -88,6 +89,17 @@ def _clean_inbound_request_id(value: str | None) -> str | None:
     return None
 
 
+def _zero_character_answer(request: Request) -> JSONResponse | None:
+    """No text in MarkX holds the zero character, and the database refuses to look
+    for one. In an address it names nothing; after the question mark it is not a
+    valid value (D-137). Said here, once, for every route."""
+    if "\x00" in request.scope["path"]:
+        return _json_error(404, "not_found", "Not Found")
+    if b"%00" in request.scope["query_string"] or b"\x00" in request.scope["query_string"]:
+        return _json_error(422, "validation_failed", "Some fields are not valid.")
+    return None
+
+
 async def _request_context_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
@@ -95,7 +107,7 @@ async def _request_context_middleware(
     token = request_id_var.set(request_id)
     started = time.perf_counter()
     try:
-        response = await call_next(request)
+        response = _zero_character_answer(request) or await call_next(request)
     except Exception:
         logger.exception("unhandled error", extra={"path": request.url.path})
         response = JSONResponse(
@@ -188,6 +200,14 @@ def install_error_handlers(app: FastAPI) -> None:
         return _json_error(
             422, "validation_failed", "Some fields are not valid.", {"fields": fields}
         )
+
+    @app.exception_handler(DataError)
+    async def _data_error(_: Request, exc: DataError) -> JSONResponse:
+        # The zero character in what somebody typed or sent (D-137): the only
+        # letter that PostgreSQL holds in no text. Everything else stays a fault.
+        if "NUL (0x00)" in str(exc.orig) or "\\u0000" in str(exc.orig):
+            return _json_error(422, "validation_failed", "Some fields are not valid.")
+        raise exc
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

@@ -7,6 +7,8 @@
 // pressed. Links, a panel that opens by itself and forms that lead to an
 // address (search, filters) need no script and go on as they are. One press, one
 // action: pressed twice it is done once, and a link pressed after it takes it back.
+// That it waits is also said aloud: the words that `EARLY_SAID` carries become its
+// text, which a screen reader reads as soon as something stands there (D-137).
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type Early = { button: HTMLButtonElement | null; fields: Field[]; event: Event | null; stop: () => void };
@@ -15,6 +17,8 @@ declare global {
     markxEarly?: Early;
   }
 }
+
+export const EARLY_SAID = "early-said";
 
 /** Runs in the page before anything else: plain, and as old as any phone's browser. */
 function keep(w: Window, d: Document) {
@@ -34,6 +38,8 @@ function keep(w: Window, d: Document) {
     early.button = button;
     early.event = event;
     if (button) button.setAttribute("data-early", "");
+    const said = d.getElementById("early-said");
+    if (said) said.textContent = button ? said.getAttribute("data-words") : "";
   }
   function pressed(event: Event) {
     const at = event.target as Element | null;
@@ -64,6 +70,11 @@ function keep(w: Window, d: Document) {
 
 export const EARLY_PRESS = `(${keep.toString()})(window,document)`;
 
+const sayNoMore = (w: Window) => {
+  const said = w.document?.getElementById(EARLY_SAID);
+  if (said) said.textContent = "";
+};
+
 /** The page is awake: from here on it hears everything itself. A press that woke it
  * is heard by it too, so it is not kept as well. */
 export function wake(w: Window) {
@@ -73,6 +84,7 @@ export function wake(w: Window) {
   if (early.button && early.event && w.event === early.event) {
     early.button.removeAttribute("data-early");
     early.button = null;
+    sayNoMore(w);
   }
 }
 
@@ -113,6 +125,7 @@ export function pressEarly(w: Window) {
   // Once the page has taken in what was typed.
   setTimeout(() => {
     button.removeAttribute("data-early");
+    sayNoMore(w);
     if (button.isConnected && !button.disabled) button.click();
   }, 0);
 }

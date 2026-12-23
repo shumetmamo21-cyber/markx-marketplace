@@ -3910,6 +3910,11 @@
             "title": "Can Answer",
             "type": "boolean"
           },
+          "can_answer_staff": {
+            "default": false,
+            "title": "Can Answer Staff",
+            "type": "boolean"
+          },
           "can_claim": {
             "title": "Can Claim",
             "type": "boolean"
@@ -31066,6 +31071,69 @@
         "summary": "Weekly Reports",
         "tags": [
           "seller: performance"
+        ]
+      }
+    },
+    "/api/v1/taken-down-pictures/{image_id}": {
+      "get": {
+        "description": "A photo of a listing that MarkX staff took down (D-137), which has no public\ncopy meanwhile: for staff and for its own shop, behind a link of five minutes\nthat works only for the person it was made for.",
+        "operationId": "read_taken_down_picture_api_v1_taken_down_pictures__image_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Taken Down Picture",
+        "tags": [
+          "orders"
         ]
       }
     },

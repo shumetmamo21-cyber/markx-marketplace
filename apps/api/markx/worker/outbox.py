@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import email_links, telegram_removal
 from markx.core.db import session_scope
+from markx.images import copies
 from markx.images import service as images
 from markx.notifications import delivery, security
 from markx.notifications.models import Outbox
@@ -96,6 +97,7 @@ HANDLERS: dict[str, Handler] = {
     TOPIC_PUSH: push_notification,
     search.TOPIC_REBUILD: search.handle_rebuild,
     images.TOPIC_RENDER: images.handle_render,
+    copies.TOPIC_COPIES: copies.handle,
     ops.TOPIC_ALERT: ops.handle_alert,
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
     email_links.TOPIC_LINK: email_links.handle,

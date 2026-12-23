@@ -161,7 +161,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
       >
         {/* A problem that waits for an answer comes before everything else. */}
         {answers ? problem : null}
-        <EndedByStaff shop ended={order.digital_payment?.ended_by_staff} t={t} />
+        <EndedByStaff shop payment={order.digital_payment} t={t} />
         <ShopReceived part={order} whose={{ sellerId, partId: order.id }} t={t} />
 
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}

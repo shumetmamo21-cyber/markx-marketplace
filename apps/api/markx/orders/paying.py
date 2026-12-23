@@ -400,6 +400,10 @@ def views(
             else None,
             "looked_at": payment.looked_at if payment is not None else None,
             "ended_by_staff": payment is not None and payment.ended_by_staff_at is not None,
+            # As in `ended_by_staff_lately`.
+            "can_answer_staff": payment is not None
+            and payment.ended_by_staff_at is not None
+            and payment.ended_by_staff_at > now - ANSWER_AFTER_END,
             "can_end": ends is not None and now >= ends,
             "end_opens_at": ends,
         }

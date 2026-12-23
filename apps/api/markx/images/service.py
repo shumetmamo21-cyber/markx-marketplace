@@ -14,7 +14,11 @@ Product pictures go through two steps:
    `ready`; only ready pictures are ever shown.
 
 Staff remove a picture with a reason (AD-03); a seller withdraws its own.
-Nothing is deleted: the row records who removed it, when and why.
+Nothing is lost: the row records who removed it, when and why, and the private
+original stays. Its two public copies are taken out (`markx/images/copies.py`,
+D-137), and so are those of a listing while staff have taken it down. Until they
+are back, staff and the shop see such a photo through a five-minute link of
+their own (`taken_down_url`).
 
 Problem photos are evidence for a reported problem (C-16). They are private:
 re-encoded to WebP without metadata at upload, kept in private storage,
@@ -62,7 +66,12 @@ from markx.core.images import (
     sanitize_photo,
 )
 from markx.core.security import constant_time_equal, sign
-from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
+from markx.core.storage import (
+    StoredFileMissing,
+    get_private_storage,
+    get_public_storage,
+    sniff_image_type,
+)
 from markx.notifications.models import Outbox
 from markx.offers.models import Offer, OfferStatus
 from markx.orders.models import Order, SellerOrder
@@ -344,7 +353,7 @@ def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str)
     if image.status == ImageStatus.REMOVED:
         raise Conflict("image_already_removed", "That picture was already removed.")
     before = image.status
-    _mark_removed(image, actor, reason)
+    _mark_removed(db, image, actor, reason)
     db.flush()
     record_by(
         db, actor, "product_image.remove", "product_image", image.id,
@@ -355,7 +364,10 @@ def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str)
     return image
 
 
-def _mark_removed(image: ProductImage, actor: Actor, reason: str) -> None:
+def _mark_removed(db: Session, image: ProductImage, actor: Actor, reason: str) -> None:
+    from markx.images import copies
+
+    copies.queue(db, [image.id])  # its public copies go (D-137)
     image.status = ImageStatus.REMOVED.value
     image.removed_at = _now()
     image.removed_reason = reason
@@ -439,7 +451,7 @@ def remove_listing_photo(
     if not others:
         raise Conflict("last_photo", "Add another photo before you take this one down.")
     before = image.status
-    _mark_removed(image, actor, "Taken down by the shop")
+    _mark_removed(db, image, actor, "Taken down by the shop")
     db.flush()
     record_by(
         db, actor, "listing.photo_remove", "product_image", image.id,
@@ -486,6 +498,18 @@ def add_real_photo(
         raise Conflict(
             "no_offer_for_product", "Add an offer for this product before adding photos of it."
         )
+    if db.scalar(
+        select(Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(
+            ProductVariant.product_id == product.id,
+            Offer.seller_id == seller.id,
+            Offer.removed_by_staff_at.is_not(None),
+        )
+        .limit(1)
+    ):
+        # Its photos of this product are out of sight, perhaps because of one (D-137).
+        raise Conflict("offer_removed_by_staff", "MarkX staff took this listing down.")
     upload = clean_upload(db, data)
     _lock_product_uploads(db, product.id)
     limit = settings_store.get_int(db, "images.max_real_photos_per_seller")
@@ -513,7 +537,7 @@ def withdraw_real_photo(
     if image.status == ImageStatus.REMOVED:
         raise Conflict("image_already_removed", "That picture was already removed.")
     before = image.status
-    _mark_removed(image, actor, "withdrawn by the seller")
+    _mark_removed(db, image, actor, "withdrawn by the seller")
     db.flush()
     record_by(
         db, actor, "product_image.withdraw", "product_image", image.id,
@@ -529,35 +553,113 @@ def render_product_image(db: Session, image_id: uuid.UUID) -> ProductImage | Non
     """Render one picture's two WebP sizes and mark it ready. Safe to run
     twice: a picture that is no longer `processing` is left alone. A source
     that cannot be rendered marks the picture `failed`, which is final; a
-    storage error raises, so the outbox tries again later."""
+    storage error raises, so the outbox tries again later. While staff have taken
+    its listing down it becomes ready without its public copies (D-137)."""
+    from markx.images import copies
+
     image = db.scalar(select(ProductImage).where(ProductImage.id == image_id).with_for_update())
     if image is None or image.status != ImageStatus.PROCESSING:
         return image
-    assert image.source_key is not None, "a picture in processing always has its source"
-    source = get_private_storage().get(image.source_key)
     try:
-        picture = decode_clean(source)
-        thumb = render_webp(picture, longest_side=THUMB_SIDE, max_bytes=THUMB_MAX_BYTES)
-        main = render_webp(picture, longest_side=MAIN_SIDE, max_bytes=MAIN_MAX_BYTES)
+        thumb, main = draw_copies(image)
     except (NotAnImage, ImageTooComplex) as exc:
         image.status = ImageStatus.FAILED.value
         image.failure_reason = str(exc)[:500]
         db.flush()
         return image
-    public = get_public_storage()
-    public.put(thumb_key(image), thumb.data, "image/webp")
-    public.put(main_key(image), main.data, "image/webp")
-    image.width, image.height = main.width, main.height
-    image.thumb_bytes, image.main_bytes = len(thumb.data), len(main.data)
+    if copies.is_taken_down(db, image.id):
+        image.public_copies_removed_at = _now()
+        _note_sizes(image, thumb, main)
+    else:
+        publish_copies(image, thumb, main)
     image.processed_at = _now()
     image.status = ImageStatus.READY.value
     db.flush()
     return image
 
 
+def draw_copies(image: ProductImage) -> tuple[RenderedImage, RenderedImage]:
+    """The thumbnail and the main picture, drawn from the private original."""
+    assert image.source_key is not None, "a picture that is drawn has its original"
+    picture = decode_clean(get_private_storage().get(image.source_key))
+    return (
+        render_webp(picture, longest_side=THUMB_SIDE, max_bytes=THUMB_MAX_BYTES),
+        render_webp(picture, longest_side=MAIN_SIDE, max_bytes=MAIN_MAX_BYTES),
+    )
+
+
+def publish_copies(image: ProductImage, thumb: RenderedImage, main: RenderedImage) -> None:
+    public = get_public_storage()
+    public.put(thumb_key(image), thumb.data, "image/webp")
+    public.put(main_key(image), main.data, "image/webp")
+    _note_sizes(image, thumb, main)
+
+
+def _note_sizes(image: ProductImage, thumb: RenderedImage, main: RenderedImage) -> None:
+    image.width, image.height = main.width, main.height
+    image.thumb_bytes, image.main_bytes = len(thumb.data), len(main.data)
+
+
 def handle_render(db: Session, row: Outbox) -> None:
     """The outbox handler for `images.render`."""
     render_product_image(db, uuid.UUID(str(row.payload["image_id"])))
+
+
+# -- a photo of a listing that staff took down (D-137) --------------------------------------
+
+
+def _taken_down_signature(image_id: uuid.UUID, viewer_user_id: uuid.UUID, expires: int) -> str:
+    return sign("taken-down-picture", str(image_id), str(viewer_user_id), str(expires), length=43)
+
+
+def taken_down_url(image: ProductImage, viewer_user_id: uuid.UUID) -> str:
+    """Where one signed-in person sees a photo that has no public copy now. It
+    works for five minutes, for that person, who must still be allowed to."""
+    expires = int(_now().timestamp()) + PROBLEM_PHOTO_LINK_SECONDS
+    signature = _taken_down_signature(image.id, viewer_user_id, expires)
+    return f"/api/v1/taken-down-pictures/{image.id}?expires={expires}&signature={signature}"
+
+
+def open_taken_down_picture(
+    db: Session,
+    viewer_user_id: uuid.UUID,
+    image_id: uuid.UUID,
+    *,
+    expires: int,
+    signature: str,
+    staff_role: str | None,
+) -> tuple[bytes, str]:
+    """The private original behind such a link, and its type: for staff who look
+    after listings, and for the members of its own shop who manage its offers.
+    Every failure gives the same answer."""
+    invalid = PermissionDenied("photo_link_invalid", "This link is not valid any more.")
+    now = int(_now().timestamp())
+    if not constant_time_equal(signature, _taken_down_signature(image_id, viewer_user_id, expires)):
+        raise invalid
+    if expires < now or expires > now + PROBLEM_PHOTO_LINK_SECONDS:
+        raise invalid
+    image = db.get(ProductImage, image_id)
+    if image is None or image.source_key is None or image.status != ImageStatus.READY:
+        raise invalid
+    if staff_role is not None:
+        allowed = staff_can(staff_role, StaffCapability.MODERATE_LISTINGS)
+    else:
+        role = db.scalar(
+            select(SellerMember.role).where(
+                SellerMember.seller_id
+                == (image.seller_id or _shop_of_listing(db, image.product_id)),
+                SellerMember.user_id == viewer_user_id,
+                SellerMember.is_active,
+            )
+        )
+        allowed = role is not None and seller_can(role, SellerCapability.MANAGE_OFFERS)
+    if not allowed:
+        raise invalid
+    try:
+        data = get_private_storage().get(image.source_key)
+    except StoredFileMissing as exc:
+        raise NotFound("photo_file_missing", "The file for this photo is missing.") from exc
+    return data, sniff_image_type(data) or "image/webp"
 
 
 # -- problem photos (C-16) ------------------------------------------------------------------

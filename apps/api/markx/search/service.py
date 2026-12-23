@@ -246,7 +246,7 @@ _PRODUCT_COLUMNS = ("status", "category_id", "brand_id", "model", "specs", "merg
 _VARIANT_COLUMNS = ("is_active", "attribute_values", "model_code", "product_id")
 _SELLER_COLUMNS = ("status", "verification_level", "bill_paused_at")
 # A picture becoming ready or removed can show or hide its product (D-113).
-_IMAGE_COLUMNS = ("status", "kind", "product_id")
+_IMAGE_COLUMNS = ("status", "kind", "product_id", "public_copies_removed_at")
 
 
 def _changed(obj: Any, columns: Iterable[str]) -> bool:

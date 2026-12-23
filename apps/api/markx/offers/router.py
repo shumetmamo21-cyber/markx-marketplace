@@ -281,7 +281,9 @@ def _listing(
     db: Db, context: SellerContext, product_id: uuid.UUID, lang: str
 ) -> SellerListingDetailOut:
     return SellerListingDetailOut.model_validate(
-        selectors.seller_listing_detail(db, context.seller.id, product_id, lang)
+        selectors.seller_listing_detail(
+            db, context.seller.id, product_id, lang, context.member.user_id
+        )
     )
 
 

@@ -1178,8 +1178,9 @@ def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> St
     """The shop's own logo (S-03). The upload is checked like every picture
     (a JPEG, PNG or WebP under the upload limit), decoded and drawn again, so
     nothing but its pixels survives (no camera metadata), fitted inside a
-    square of `LOGO_SIDE` pixels and kept as one public WebP file. A logo it
-    replaces keeps its file (no feature deletes a file), unreferenced."""
+    square of `LOGO_SIDE` pixels and kept as one public WebP file. The file of
+    a logo it replaces goes to the private store (D-137)."""
+    from markx.images import copies
     from markx.images.service import private_photo  # the shared upload check
 
     rendered = private_photo(db, data, longest_side=LOGO_SIDE, max_bytes=LOGO_MAX_BYTES)
@@ -1191,6 +1192,8 @@ def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> St
     before = store.logo_key
     store.logo_key = key
     db.flush()
+    if before is not None:
+        copies.queue_logo(db, before)
     record_by(
         db, actor, "store.logo_set", "store", store.id, before={"logo_key": before},
         after={"logo_key": key, "width": rendered.width, "height": rendered.height,
@@ -1200,13 +1203,16 @@ def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> St
 
 
 def remove_store_logo(db: Session, actor: Actor, seller: Seller) -> Store:
-    """The shop shows no logo again. Its file stays (no feature deletes one)."""
+    """The shop shows no logo again. Its file goes to the private store (D-137)."""
+    from markx.images import copies
+
     seller = _lock(db, seller)
     store = get_store(db, seller.id)
     if store.logo_key is not None:
         before = store.logo_key
         store.logo_key = None
         db.flush()
+        copies.queue_logo(db, before)
         record_by(
             db, actor, "store.logo_removed", "store", store.id, before={"logo_key": before},
             after={"logo_key": None},

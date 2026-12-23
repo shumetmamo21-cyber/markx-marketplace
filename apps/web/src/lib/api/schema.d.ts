@@ -5167,6 +5167,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/taken-down-pictures/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Taken Down Picture
+         * @description A photo of a listing that MarkX staff took down (D-137), which has no public
+         *     copy meanwhile: for staff and for its own shop, behind a link of five minutes
+         *     that works only for the person it was made for.
+         */
+        get: operations["read_taken_down_picture_api_v1_taken_down_pictures__image_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/telegram/webhook": {
         parameters: {
             query?: never;
@@ -6626,6 +6648,11 @@ export interface components {
         DigitalPaymentOut: {
             /** Can Answer */
             can_answer: boolean;
+            /**
+             * Can Answer Staff
+             * @default false
+             */
+            can_answer_staff: boolean;
             /** Can Claim */
             can_claim: boolean;
             /**
@@ -20416,6 +20443,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeeklyReportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_taken_down_picture_api_v1_taken_down_pictures__image_id__get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

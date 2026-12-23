@@ -103,6 +103,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "search.rebuild_all": 1,  # the one approved product
         "sellers.weekly_report": 0,  # the seller did not exist last week (D-069)
         "reviews.recount_all": 0,  # no review yet (D-066)
+        "images.sweep_copies": 0,  # no picture was taken down (D-137)
         "billing.prepare_monthly": 0,  # no fee charged yet (D-116)
         "billing.remind_and_pause": 0,  # no bill sent (D-116)
         "accounts.cut_telegram": 0,  # nobody takes one off (D-135)
@@ -131,6 +132,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "search.rebuild_all": (True, 1),
         "sellers.weekly_report": (True, 1),  # its first whole week has ended
         "reviews.recount_all": (True, 0),
+        "images.sweep_copies": (True, 0),
         "billing.prepare_monthly": (True, 0),
         "billing.remind_and_pause": (True, 0),
         "accounts.cut_telegram": (True, 0),

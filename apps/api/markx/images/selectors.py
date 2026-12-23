@@ -15,14 +15,19 @@ from markx.catalog.selectors import resolve_merged
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.core.storage import public_url
-from markx.images.service import main_key, thumb_key
+from markx.images.copies import taken_down_with_its_listing
+from markx.images.service import main_key, taken_down_url, thumb_key
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.selectors import named_stores
 
 
-def _urls(image: ProductImage) -> dict[str, str | None]:
+def _urls(image: ProductImage, viewer_user_id: uuid.UUID | None = None) -> dict[str, str | None]:
     if image.status != ImageStatus.READY:
         return {"thumb_url": None, "main_url": None}
+    if image.public_copies_removed_at is not None:
+        # Staff took its listing down (D-137): only they and its shop see it.
+        own = taken_down_url(image, viewer_user_id) if viewer_user_id else None
+        return {"thumb_url": own, "main_url": own}
     return {"thumb_url": public_url(thumb_key(image)), "main_url": public_url(main_key(image))}
 
 
@@ -46,6 +51,7 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
                 ProductImage.product_id == product.id,
                 ProductImage.kind == ImageKind.CATALOGUE,
                 ProductImage.status == ImageStatus.READY,
+                ProductImage.public_copies_removed_at.is_(None),
             )
             .order_by(ProductImage.position, ProductImage.created_at, ProductImage.id)
         )
@@ -59,6 +65,8 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
             ProductImage.product_id == product.id,
             ProductImage.kind == ImageKind.SELLER_REAL_PHOTO,
             ProductImage.status == ImageStatus.READY,
+            ProductImage.public_copies_removed_at.is_(None),
+            ~taken_down_with_its_listing(),
             Seller.status == SellerStatus.ACTIVE,
             Seller.verification_level >= min_level,
         )
@@ -98,6 +106,7 @@ def _first(db: Session, product_ids: list[uuid.UUID]) -> list[ProductImage]:
             ProductImage.product_id.in_(product_ids),
             ProductImage.kind == ImageKind.CATALOGUE,
             ProductImage.status == ImageStatus.READY,
+            ProductImage.public_copies_removed_at.is_(None),
         )
         .order_by(
             ProductImage.product_id,
@@ -110,7 +119,7 @@ def _first(db: Session, product_ids: list[uuid.UUID]) -> list[ProductImage]:
     return list(db.scalars(first))
 
 
-def _row(image: ProductImage) -> dict[str, Any]:
+def _row(image: ProductImage, viewer_user_id: uuid.UUID | None = None) -> dict[str, Any]:
     return {
         "id": image.id,
         "product_id": image.product_id,
@@ -125,16 +134,18 @@ def _row(image: ProductImage) -> dict[str, Any]:
         "failure_reason": image.failure_reason,
         "removed_reason": image.removed_reason,
         "created_at": image.created_at,
-        **_urls(image),
+        **_urls(image, viewer_user_id),
     }
 
 
-def staff_images(db: Session, product_id: uuid.UUID) -> list[dict[str, Any]]:
+def staff_images(
+    db: Session, product_id: uuid.UUID, viewer_user_id: uuid.UUID
+) -> list[dict[str, Any]]:
     """Every picture of a product, in every state, for moderation (AD-03)."""
     if db.get(Product, product_id) is None:
         raise NotFound("product_not_found", "That product was not found.")
     return [
-        _row(image)
+        _row(image, viewer_user_id)
         for image in db.scalars(
             select(ProductImage)
             .where(ProductImage.product_id == product_id)
@@ -143,11 +154,13 @@ def staff_images(db: Session, product_id: uuid.UUID) -> list[dict[str, Any]]:
     ]
 
 
-def seller_images(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> list[dict[str, Any]]:
+def seller_images(
+    db: Session, seller_id: uuid.UUID, product_id: uuid.UUID, viewer_user_id: uuid.UUID
+) -> list[dict[str, Any]]:
     """A seller's own photos of one product, in every state. Never another
     seller's photos, and never the catalogue's."""
     return [
-        _row(image)
+        _row(image, viewer_user_id)
         for image in db.scalars(
             select(ProductImage)
             .where(ProductImage.product_id == product_id, ProductImage.seller_id == seller_id)
@@ -156,5 +169,5 @@ def seller_images(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> l
     ]
 
 
-def one(image: ProductImage) -> dict[str, Any]:
-    return _row(image)
+def one(image: ProductImage, viewer_user_id: uuid.UUID | None = None) -> dict[str, Any]:
+    return _row(image, viewer_user_id)
