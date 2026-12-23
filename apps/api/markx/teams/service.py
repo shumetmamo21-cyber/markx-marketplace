@@ -31,8 +31,9 @@ person might have had an account already, with an email address. Now:
   (PROVISIONAL P-127-2).
 * Its maker can cancel it, and so can anyone else who may invite to that
   team (PROVISIONAL P-127-3). Only its maker can confirm it. The open links
-  of whoever stops managing the team end with that: nobody could confirm
-  them any more, and in a shop's team each would go on holding a place.
+  of whoever stops managing the team end with that (PROVISIONAL P-127-10):
+  nobody could confirm them any more, and in a shop's team each would go on
+  holding a place.
 * Nobody accepts their own link (a database rule too).
 * Every wrong, used, cancelled or old link gets one answer
   (`invitation_ended`), which says nothing about why.
@@ -42,7 +43,8 @@ person might have had an account already, with an email address. Now:
   so the super administrator never knows them. They wait on the invitation,
   hashed and encrypted, and move to the staff account at the confirmation.
   Staff sign in with Telegram first (D-101), so a staff invitation is
-  accepted only from a session that could take the staff step.
+  accepted only from a session that could take the staff step (PROVISIONAL
+  P-127-9).
 
 Making, accepting, declining, confirming and cancelling are each recorded in
 the audit log, never with the token.
@@ -244,7 +246,8 @@ def open_rows(
 
 def who_accepted(person: User | None, *, whole_number: bool) -> dict[str, str | None] | None:
     """What the maker of a link sees of the person who accepted it, to know
-    whom they are about to let in. The person was told so before accepting.
+    whom they are about to let in (PROVISIONAL P-127-8). The person was told
+    so before accepting.
 
     A name is whatever its owner typed. The number is the one Telegram or an
     SMS code proved (a shop sees it whole, as in its team list; among staff

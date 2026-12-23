@@ -33,6 +33,8 @@ apps/
                             settings store, file storage (D-090), image checks
       accounts/             users, login codes, sessions, staff, addresses,
                             permissions (the blueprint's C.3 and C.4 tables)
+      teams/                invitations to a shop's team and to MarkX's staff: the
+                            link, the acceptance, what waits meanwhile (D-127)
       audit/                the append-only audit log
       notifications/        outbox, in-app notifications, SMS and Telegram adapters,
                             delivery to outside channels, their texts (D-092)
@@ -232,6 +234,15 @@ data. The rule has one home.
   this way. Anything addressed by its own id (a document, a member, an
   offer) is always queried **together with** `seller_id`.
 - Membership is read on every request, so a removed member is out at once.
+- **A membership comes into being in one way** (F-37, D-127): a link for one
+  role (`sellers.service.invite_member`), the acceptance of a person signed in
+  to their own account (`teams.service.accept`), and the confirmation of
+  whoever made the link (`sellers.service.confirm_invitation`), with the
+  shop's row locked and every rule checked again. No route takes a phone
+  number for it, and no account is made. `sellers.service.restore_member`
+  puts back whom the same person took off the team a few minutes ago. MarkX's
+  staff join the same way (`admin.service.invite_staff`,
+  `confirm_staff_invitation`); only the first staff account is made by hand.
 - Staff sessions are refused on seller routes. Staff use `/admin/...`
   routes, each behind `require_staff(capability)`.
 - `tests/api/test_seller_isolation.py` reads the route list from the API

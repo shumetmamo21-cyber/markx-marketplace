@@ -9170,10 +9170,10 @@ the question on by
 | P-121-5 | A link conveys only what its maker gave: when it is accepted, every seat another shop gave to the same number is switched off (that shop can add the person again); a shop's link never reaches a staff account, and no link an account that owns a shop | Nobody is handed access that someone else gave to the same number, and no other shop can stop an invitation |
 | P-121-6 | The link is not enough by itself: the Telegram account that opens it must share the number the account was made with | A forwarded or stolen link opens nothing; a recycled number opens nothing without the link |
 | P-121-7 | A link is used up by its first use, accepted or refused; only the first Telegram account that opens it can finish it (and may open it again while it waits); a newer link from the same shop, or from staff, ends the older one, and never another shop's | No second try with another number or another Telegram account; no other shop's link keeps a person out |
-| P-121-8 | While a number is on an account that has no Telegram account, "Create a new account" with that number is refused | One number, one account; see F-37 for what that leaves open |
+| P-121-8 | While a number is on an account that has no Telegram account, "Create a new account" with that number is refused | One number, one account; what that left open (F-37) was decided and built in D-127 |
 | P-121-9 | The person is asked first; the question does not say that the number is on an account. They learn it only after they choose: "Create a new account" (`phone_on_other_account`), or signing in with the email address of a different account (`phone_in_use`) | "Everything else asks first", as F-35 decided |
 | P-121-10 | Invitation rows are deleted 30 days after they were made; the audit log keeps who invited whom | Nothing kept longer than needed; the same as a Telegram sign-in's row |
-| P-121-11 | Signing in with an SMS code is unchanged: with SMS switched on, a code sent to a number signs in to the account that has that number, and Telegram can then be connected on the account page | F-36 is about Telegram; SMS is off on the server (D-101). To decide before SMS is ever switched on (F-37) |
+| P-121-11 | Signing in with an SMS code is unchanged: with SMS switched on, a code sent to a number signs in to the account that has that number, and Telegram can then be connected on the account page | F-36 is about Telegram; SMS is off on the server (D-101). To decide before SMS is ever switched on (D-127, section 9) |
 | P-121-12 | A shop adds team members once MarkX has approved it, not before, and is told so with the same words whatever number it types | Anyone may apply to sell; a number typed for someone new is kept from its holder until the invitation link is used; and an applicant must not learn from the answer who uses MarkX |
 
 **What this does not change, and what remains:**
@@ -9196,7 +9196,8 @@ the question on by
   that account joins the team at once, whoever holds the number today. The
   decision is about Telegram sign-in, so adding by number is unchanged; the
   Team page shows the member's name and number, and the owner can remove
-  them. Raised again as **F-37**, with a recommendation.
+  them. Raised again as **F-37**, with a recommendation. **Decided on 22
+  December 2026, option (a), and built in D-127: nobody is added by a number.**
 - **A number typed for someone stays on that unused account** until its
   link is used. Removing the team member does not free it: the unused
   account keeps the number (every account must have a number or an email
@@ -9208,7 +9209,8 @@ the question on by
   register and sign in with an email address, and connect Telegram on the
   account page. Who can cause it is now limited to shops MarkX has approved
   (P-121-12; 20 additions an hour, each in the audit log) and to super
-  administrators; a typing mistake is enough. Also in F-37.
+  administrators; a typing mistake is enough. Also in F-37. **Since D-127 no
+  number is typed for anybody, so no new account of this kind is made.**
 - **What the unused account already received goes with it.** Notices MarkX
   sent to that account before anyone signed in to it are there for whoever
   accepts the link, as they were for whoever first signed in before D-121.
@@ -9219,7 +9221,7 @@ the question on by
   while signed in to it, is not built: a link always opens the account made
   for the number. Someone with an email account is warned (section 3), and
   the way to keep one account goes through connecting Telegram first. This
-  is F-37's option (a).
+  is F-37's option (a). **Built in D-127.**
 - The Mini App's own screens are still not built (a known gap since D-093);
   its sign-in never connected by number and still does not.
 - A native speaker's review of the new Amharic texts: UNKNOWN, as for every
@@ -10991,6 +10993,199 @@ really calls its wait.
 `apps/web/e2e/admin-queues.mjs` and the thirteen other journeys named
 above; `apps/web/src/lib/journeys.test.ts`.
 
+## D-127 Nobody joins a team by a typed phone number: a link for one role, the person's own acceptance, the maker's confirmation (F-37, option a)
+
+**Decided by the founder: F-37, option (a), in the request of 22 December
+2026; built on 23 December 2026** as part 2 of that request. Branch
+`claude/gifted-keller-ydh0rc-part2`, from `main` at `c8b13e7` (the merge of
+pull request #36, D-126) with the complete history; pull request #37.
+**Changes** D-024 (a shop adds a team member by phone number), D-065 (a super
+administrator makes a staff account from one) and what D-121 left open.
+**Follows** D-119 (one account for everyone), D-101 (staff sign in with
+Telegram first), D-122 (what stands after the "#" of a link never reaches a
+server) and D-124 (the way back after a tap on the wrong person). One
+migration (`0036`, one new table and two new columns; no row is changed or
+deleted). **Nothing deployed; no account, no paid resource, no money.** Ten
+PROVISIONAL values, P-127-1 to P-127-10, and no new question.
+
+### 1. What happens now
+
+1. A shop's owner or manager presses "Make an invitation link" on the Team
+   page; a super administrator does so on the Staff accounts page, after
+   choosing a role. **No phone number is typed, and no account is made.** The
+   link is shown once, to be given to the person.
+2. The person opens it. Whoever is not signed in is asked to sign in or to
+   make an account, and comes back to the invitation. They see who invites
+   them, to which team and for which role, and what the inviter will see of
+   them. **They accept or decline.**
+3. **Accepting adds nothing.** The one who made the link gets a message, sees
+   who accepted (name and number), and confirms with one tap, or ends the
+   invitation. **Only then** can the person see or do anything.
+
+A link is for one person: once somebody has accepted or declined it, it works
+for nobody else. It ends 72 hours after it was made, confirmation included. Its
+maker can cancel it at any time before the confirmation. A link that was used,
+declined, cancelled, is too old or never was gets one answer, which does not
+say why.
+
+### 2. The rules, and the PROVISIONAL values
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-127-1 | The link alone is not enough: until its maker confirms, the person who accepted can see and do nothing | The founder's own safe default: a link can be sent on, or end in the wrong hands |
+| P-127-2 | A link, its acceptance and its confirmation all end 72 hours after it was made (`auth.invitation_link_hours`, the setting of D-121; 1 to 336) | One time to explain, for both kinds of link |
+| P-127-3 | Only its maker confirms a link; anyone who may invite to that team may cancel it | Only the maker knows whom they gave it to; stopping something is always safe |
+| P-127-4 | One person may look at, accept or decline links 60 times an hour | A link cannot be guessed (256 random bits); this only stops one account from trying by the thousand |
+| P-127-5 | Whoever took somebody off a shop's team can put them back with one tap for 10 minutes, with the role they had. Not somebody who left by themselves, and nobody else can | D-124's way back typed the number again; the seat is now switched on again instead |
+| P-127-6 | An open link holds a place in a shop's team | Otherwise a shop could hand out more links than it has places, and the last person to accept would be refused |
+| P-127-7 | An invitation is deleted 30 days after it ended, as the links of D-121; who invited whom stays in the audit log | The privacy rule for one-time links (H.2) |
+| P-127-8 | The maker sees of the person: the name; for a shop the whole number, for staff its last four digits (as the two lists show them); an email address only if it is confirmed. The person is told before accepting. Someone whose account has no name gives one | The maker has to recognise the person; an address nobody confirmed proves nothing |
+| P-127-9 | An invitation to MarkX's staff is accepted only by someone who signed in with Telegram (or an SMS code while SMS is on) | The staff step is taken only from such a session (D-101, D-119): any other person could never use the account |
+| P-127-10 | The open links of somebody who leaves a team, is taken off it, or stops being a super administrator end at once | Nobody could confirm them any more, and in a shop each would hold a place |
+
+**Unchanged:** who may invite (a shop's owner and manager; a super
+administrator), the one role a shop can give today (manager), the number of
+places, the rule that only an approved shop has a team (P-121-12), 20 links an
+hour for a shop and for a person, the authenticator for staff, the audit log,
+and F-36: a number never connects Telegram to an account.
+
+### 3. MarkX's staff
+
+A member of staff signs in with a password and an authenticator app (blueprint
+C.5). Until now the super administrator chose the password and read out the
+authenticator secret. **Now the person chooses both while accepting, and nobody
+else at MarkX ever sees them:** the page shows them their own secret once, and
+accepting needs a code from it. Until the confirmation the password (hashed)
+and the secret (encrypted) wait on the invitation; the confirmation moves them
+to the staff account, and they are removed whenever the invitation ends any
+other way (a database rule too). The code that proved the authenticator is not
+taken a second time.
+
+**The first staff account is still made by hand on the server**
+(`docs/DEPLOYMENT.md`, "After the launch").
+
+### 4. What the pages no longer offer
+
+The API now says what it would refuse (`GET /seller/{id}/invitations`), and the
+Team page offers nothing else: the roles that can be given today (one: it is
+said, not asked), a link only while a place is free, and for a shop that is not
+approved, an individual seller or a full team the reason instead of a button.
+
+### 5. What is stored, and who can read it
+
+- **`team_invitations`**: the kind of team, the shop, the role, who made it, a
+  keyed hash of the link's token (never the token), when it ends, who accepted
+  and when, how it ended. The database itself refuses an owner's role, a
+  person who accepts their own link, an accepted link without a person, and a
+  staff password on anything but an accepted staff link. Its read-only role
+  may not read the table, as it may not read the staff accounts.
+- **`seller_members.removed_at` and `removed_by_user_id`**: for the way back.
+- The shop's row is locked first, then the invitation's, as everywhere; what
+  the inviter may do is checked again once the row is held.
+
+**Everyone who was a member of a team or of staff stays.** Nothing was deleted.
+The two routes that made accounts from a typed number are gone
+(`POST /seller/{id}/members`, `POST /admin/staff`). The Telegram links of D-121
+stay, only for the accounts that were made from a number before this.
+
+### 6. How a number held by an unused account can be freed
+
+Accounts made from a typed number that nobody ever signed in to still exist
+where a shop or an administrator made them before this change. No new ones are
+made. **How many there are on the live server is UNKNOWN:** nothing was run
+there; `docs/DEPLOYMENT.md` ("After the launch") has a question for the
+database that counts them. Two ways:
+
+1. **The person takes the account.** While they are in the team, whoever added
+   them makes the older link on the Team page (or the Staff accounts page), and
+   the person opens it in Telegram and shares that number. Nothing is deleted.
+2. **By hand on the server, with the founder's written approval for that one
+   number.** An account must have a number or an email address, so the number
+   cannot simply be taken off: the unused account itself has to go, with what
+   hangs on it (its team seat, the notices it was sent, its old links). There is
+   no tool for it, on purpose (F-24).
+
+Until then the number's real holder can still register with an email address;
+only "Create a new account" with Telegram is refused (P-121-8).
+
+### 7. The existing tests that were changed
+
+The request allows it for tests and helpers that add a person by number. None
+is removed without a test of the new rule in its place.
+
+| Where | What changed |
+| --- | --- |
+| `tests/factories.py` | New helpers for the only way into a team (`join_team`, `join_staff`), and one that makes what D-121's links are for: a member as before this change (`add_to_team_by_number`) |
+| `test_seller_team.py` | `_add_manager` and five tests join by a link. "The owner adds a manager by phone number" is now "… lets a manager in by an invitation link", with the same checks and more |
+| `test_d121_number_never_connects_telegram.py` | The members and staff its links are for are made directly in the database, since no route makes them any more. "A shop not approved adds nobody", "a shop closed while an addition waits adds nobody" and "someone with an email account keeps one account" test the same three things of a link |
+| `test_seller_isolation.py` | Another shop now also attacks the four new routes and an invitation somebody has accepted; the shop's state it compares includes its invitations |
+| `test_admin_tools.py`, `test_staff_conflict.py`, `test_checkout.py`, `test_offers.py`, `test_seller_documents.py`, `test_d119_email_sign_in.py`, `test_d119_review_fixes.py`, `test_telegram_linking.py`, `test_telegram_recycled_number.py` | The person they need in a team joins by a link (the last one: is there as before this change). Their own checks are as they were |
+| `test_phone_digits.py`, `test_phone_digit_limits.py` | "Add a team member / make a staff account with other digits": no number is typed there any more. They now check the staff account made by hand, and that somebody who signs in with any digits is the same member |
+| `apps/web`: `account-and-seller-pages.test.ts`, `invitation-link.test.ts`, `notifications.test.ts` | "Say before a member is added which role can be given" is now "offer only what would not be refused"; the words about typing a number are the new words; four new messages |
+| Journeys `invitation-link`, `admin-queues`, `account-and-seller-centre`, `lost-and-changed` | They let people in by a link. `page-weight` and `every-page-a11y` look at one page more |
+
+### 8. New tests
+
+- `tests/api/test_d127_team_invitations.py` (37 tests, 42 runs): the old routes
+  make nobody any more; the whole way into a shop's team and into MarkX's
+  staff; one person for one link and one answer for every dead one; 72 hours;
+  cancelling, declining, taking back; who may confirm, cancel or see; the
+  places; the roles; the shop that is closed, not approved or an individual
+  seller; the way back and its limits; the links of a manager or an
+  administrator who stops being one, and what a manager's request still does
+  when they are taken off the team while it waits (nothing; that order of
+  events is made on purpose); what a future member of staff chose never
+  outlives the invitation; the name; the limits; a blocked account; D-121's
+  links for the accounts made before.
+- `tests/db/test_team_invitation_contention.py` (7 tests, 40 runs): two links
+  for the last place, two people with one link, a confirmation and a
+  cancellation, a confirmation pressed twice, an acceptance and a
+  cancellation, two confirmations for one place, and a manager taken off the
+  team while their own request waits, each at the same moment, five times.
+  With the lock on the shop's row taken out of a scratch copy 16 of the 40
+  fail, with the lock on the invitation taken out 10.
+- `tests/db/test_team_invitation_rules.py` (6 tests, 25 runs): the database
+  refuses every invitation that cannot be, and its read-only role cannot read
+  them.
+- `apps/web`: `invited.test.ts`, `team-words.test.ts`, and more in
+  `account-and-seller-pages.test.ts` and `notifications.test.ts` (721 tests in
+  all, 711 before).
+- The journey `e2e/team-invitation.mjs`, a step of its own on GitHub: both
+  teams from the first tap to the last, on a phone and on a computer, in
+  English and Amharic, with the accessibility and the width checked 17
+  times on the way.
+
+All of them fail on the code before D-127, which has no such routes, table or
+pages.
+
+**Page weight.** The Staff accounts page was over the limit before this change
+already (216 KB before images, the limit is 210); it is 196 KB now. A shop's
+Team page went from 201 to 185 KB, and an invitation weighs 191. The three send
+only their own words, held to the API's code by `team-words.test.ts`. Checkout
+was not touched.
+
+### 9. What remains
+
+- **The Amharic words were written by the engineer.** A native speaker's
+  review: UNKNOWN, as for every Amharic text.
+- **Before SMS is ever switched on:** a code sent to a number signs in to the
+  account that has it (P-121-11), an unused one made from a typed number too.
+  SMS is off (D-101).
+- An invitation to staff cannot be accepted by somebody who has only an email
+  address and a password, until they connect Telegram and sign in with it. The
+  page says how.
+- Whether a shop will ever give the roles "catalogue", "orders" and "finance"
+  is as open as before (Release 2); the links are ready for them.
+
+**Where:** `apps/api/markx/teams/` (new), `markx/sellers/service.py` and
+`router.py`, `markx/admin/service.py` and `router.py`, `markx/ops/retention.py`,
+`migrations/versions/20261223_0900_nobody_joins_a_team_by_a_typed_number.py`;
+`apps/web/src/app/[lang]/(shop)/invitation/page.tsx`,
+`components/Invited.tsx`, `components/TeamInvitations.tsx`,
+`components/seller/TeamList.tsx`, `lib/invited.ts`, `lib/team-words.ts`;
+`apps/web/e2e/team-invitation.mjs`; pictures:
+`docs/design/screenshots/teams.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -11010,7 +11205,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -11667,43 +11862,8 @@ deciding, but product pages are shared by every seller."
   decided. Built in D-121, which sets twelve PROVISIONAL values, P-121-1 to
   P-121-12. The decision is about Telegram sign-in: the case in "Today"
   above, where the typed number already has an account and that account
-  joins the team at once, is unchanged and is raised again as F-37.
-
-### F-37 Adding a person by typing their phone number, after D-121
-
-- **Today:** a shop's owner or manager adds a team member, and a super
-  administrator a member of staff, by typing a phone number. (1) If an
-  account has that number, **that account joins at once**, whoever holds
-  the number today (F-36's original case; the Team page shows the member's
-  name and number, and the owner can remove them). (2) If no account has
-  it, MarkX makes an unused account with the number, and since D-121 the
-  person gets in only with the invitation link. Until the link is used the
-  number stays on that unused account, **even after the member is removed**:
-  the number's holder cannot then make an account with Telegram ("Create a
-  new account" is refused, P-121-8), though they can register with an email
-  address. A typing mistake can so keep one number out of Telegram sign-up,
-  and no staff tool frees it (F-24). Only a shop MarkX has approved and a
-  super administrator can do this (P-121-12). Someone who already has an
-  account with an email address and accepts the link has two accounts
-  afterwards, and their Telegram account stays with the second (they are
-  warned first; D-121, section 3). (3) With SMS switched on, a
-  code sent to a number signs in to the account that has it, which is what
-  an SMS code proves and has the same weakness for recycled numbers; whoever
-  signed in that way can then press "Connect Telegram" on the account page
-  (P-121-11). SMS is off on the server (D-101).
-- **Options:** (a) nobody is added by number: the owner or administrator
-  makes an invitation link, the person opens it while signed in to their
-  own account (or makes one), and accepts; no account is ever made from a
-  typed number, nothing is added without the person's acceptance, and nobody
-  ends up with two accounts. (b)
-  Keep adding by number, and delete an unused account made by number when
-  its member is removed or its link expires, which frees the number. (c)
-  As today.
-- **Engineer's recommendation:** (a), before a shop has a team in
-  production; and before SMS is ever switched on, decide whether an SMS
-  code may sign in to an account that has never been signed in to.
-- **Founder's approval required: yes** (shop teams, staff accounts, account
-  ownership).
+  joins the team at once, was raised again as F-37, which the founder decided
+  on 22 December 2026: nobody is added by a number any more (D-127).
 
 ### F-38 Should an account with an email address wait for the confirmation link, once email works? (D-122)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,9 +21,15 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffMember, StaffRole, TeamInvitation, User
 from markx.audit.models import AuditLog
+from markx.audit.service import Actor
 from markx.core import settings_store
+from markx.core.db import get_session_factory
 from markx.notifications.models import Notification
-from markx.sellers.models import SellerMember
+from markx.sellers import service as sellers
+from markx.sellers.models import Seller, SellerMember
+from tests.api.test_d121_number_never_connects_telegram import (
+    _wait_until_someone_waits_for_a_lock,
+)
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
     STAFF_PASSWORD,
@@ -506,6 +513,58 @@ def test_the_links_of_a_manager_who_leaves_end_with_that(
         assert (room["places_free"], len(room["invitations"])) == (3, 1)
         assert _view(other, owners).json()["state"] == "open"
         assert _cancel(owner, seller_id, owners_id).status_code == 200
+
+
+@pytest.mark.parametrize("asked", ["a link", "a confirmation", "a cancellation", "the way back"])
+def test_a_manager_taken_off_the_team_while_their_request_waits_does_nothing_more(
+    db: DbSession, shop: tuple[ApiClient, str], asked: str
+) -> None:
+    """The request saw them in the team and then waited for the shop's row,
+    which the owner's request held to take them off it. This order of events is
+    made on purpose: at the same moment it hardly ever comes by chance."""
+    owner, seller_id = shop
+    _seats(db, 6)
+    manager, person = _person(OTHER_PERSON), _person(PERSON)
+    member = join_team(owner, seller_id, manager)
+    base = f"/seller/{seller_id}"
+    method, path = "POST", f"{base}/invitations"
+    owners_id, _ = make_team_link(owner, seller_id)
+    if asked == "a confirmation":
+        invitation_id, token = make_team_link(manager, seller_id)
+        assert _accept(person, token).status_code == 200
+        path = f"{path}/{invitation_id}/confirm"
+    elif asked == "a cancellation":
+        method, path = "DELETE", f"{path}/{owners_id}"
+    elif asked == "the way back":
+        gone = join_team(owner, seller_id, person)
+        assert manager.delete(f"{base}/members/{gone['id']}").status_code == 200
+        path = f"{base}/members/{gone['id']}/restore"
+    owner_id = uuid.UUID(owner.get("/me").json()["id"])
+
+    with ThreadPoolExecutor(max_workers=1) as pool, get_session_factory()() as removing:
+        seller = removing.get(Seller, uuid.UUID(seller_id))
+        assert seller is not None
+        acting = removing.scalar(
+            select(SellerMember).where(
+                SellerMember.seller_id == seller.id, SellerMember.user_id == owner_id
+            )
+        )
+        assert acting is not None
+        sellers.remove_member(
+            removing, Actor(type="user", user_id=owner_id), seller, acting, uuid.UUID(member["id"])
+        )
+        body = {"role": "manager"} if method == "POST" else None
+        asking = pool.submit(manager.request, method, path, json=body)
+        _wait_until_someone_waits_for_a_lock(db)
+        removing.commit()
+        answer = asking.result(timeout=30)
+    # What their next request would be told, too.
+    assert (answer.status_code, error_code(answer)) == (404, "seller_not_found"), answer.text
+    assert manager.get(base).status_code == 404
+    # Nothing was made, confirmed, ended or put back by them.
+    assert _shops_of(person) == []
+    assert [i["id"] for i in _room(owner, seller_id)["invitations"]] == [owners_id]
+    assert len(owner.get(f"{base}/members").json()) == 1
 
 
 def test_a_confirmed_link_says_nothing_once_the_person_has_left(

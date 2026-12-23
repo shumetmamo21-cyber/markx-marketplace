@@ -1,8 +1,8 @@
 # Screenshots of the redesigned pages
 
 Every page of the new design on a phone and on a computer, in English and in
-Amharic: the pages for browsing (D-123) and the account, the orders, the cart,
-checkout and the seller centre (D-124). **Every shop, person, product, price
+Amharic: the pages for browsing (D-123), the account, the orders, the cart,
+checkout and the seller centre (D-124), and the invitations to a team (D-127). **Every shop, person, product, price
 and review in them is made up:** they come from demo data on a developer's
 computer, not from MarkX's own shops.
 
@@ -16,3 +16,4 @@ The names say what a picture shows:
 - [The account](account.md): 10 pages
 - [Orders, cart and checkout](orders-and-buying.md): 11 pages
 - [The seller centre](seller-centre.md): 18 pages
+- [Teams: invitations to a shop's team and to MarkX's staff](teams.md): 12 pages

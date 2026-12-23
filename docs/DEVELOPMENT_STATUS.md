@@ -1,11 +1,15 @@
 # Development status
 
-**Last updated:** 23 December 2026, by the session carrying out **part 1
-of the founder's three-part request of 22 December 2026** (D-126: the checks
+**Last updated:** 23 December 2026, by the session carrying out **part 2
+of the founder's three-part request of 22 December 2026** (D-127: nobody joins
+a team by a typed phone number), on branch
+`claude/gifted-keller-ydh0rc-part2`, from `main` at `c8b13e7` (the merge of
+pull request #36, D-126) with the complete history; pull request #37. The pull
+request's runs and its merge are in the session's report. Before it, the same
+day and session: **part 1 of that request** (D-126: the checks
 tell the truth), on branch `claude/gifted-keller-ydh0rc`, from `main` at
-`ef363b2` (the merge of pull request #34, D-124) with the complete history;
-pull request #36. The pull request's runs and its merge are in the session's
-report. Before it: 22 December 2026, by the session carrying out **part 4,
+`ef363b2` (the merge of pull request #34, D-124); pull request #36, merged as
+`c8b13e7`. Before it: 22 December 2026, by the session carrying out **part 4,
 the last, of the founder's four-part request of 11 December 2026** (D-124:
 the account, the shop and buying in the new design), on branch
 `claude/dreamy-volta-uplbjm-part4`, from `main` at `3b15b0c` (the merge
@@ -41,7 +45,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -59,6 +63,44 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Nobody joins a team by a typed phone number (23 December 2026, D-127)
+
+**Part 2 of the founder's three-part request of 22 December 2026: F-37, option
+(a), decided by the founder.** Branch `claude/gifted-keller-ydh0rc-part2`, from
+`main` at `c8b13e7`; pull request #37. One migration (`0036`; no row is changed
+or deleted); nothing deployed; no account or paid resource. Ten PROVISIONAL
+values, P-127-1 to P-127-10. Details: `docs/DECISIONS.md`, D-127. Pictures:
+`docs/design/screenshots/teams.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. A link for one role, no phone number typed, no account made from one | "Make an invitation link" on a shop's Team page and on the Staff accounts page. The two routes that made accounts from a typed number are gone | `test_nobody_is_added_to_a_shops_team_by_a_typed_phone_number`, `test_no_member_of_staff_is_made_from_a_typed_phone_number` |
+| 2. The person signs in or makes an account, sees who invites them and for which role, accepts or declines | The page `/invitation`. It also says what the inviter will see of them. The link stays in the tab through signing in and is out of the address at once | `test_the_whole_way_into_a_shops_team`, `test_a_person_with_an_email_account_keeps_the_one_they_have`, `test_a_person_declines_or_takes_an_acceptance_back`; the journey `team-invitation` |
+| 3. The link alone is not enough: its maker sees who accepted and confirms with one tap (PROVISIONAL P-127-1) | A message, the name and number, "Yes, confirm" or "No, end the invitation". Until then the shop answers "not found" to the person | `test_only_its_maker_confirms_an_invitation`, `test_the_whole_way_to_markxs_staff` |
+| 4. It works once, ends after 72 hours, its maker can cancel it | One person for one link; every dead link gets one answer | `test_a_link_works_for_one_person_and_every_dead_link_answers_alike`, `test_an_invitation_ends_after_72_hours_and_the_place_is_free_again`, `test_the_maker_cancels_a_link_and_an_acceptance_ends_with_it` |
+| 5. Everyone who is there stays; the first staff account by hand; the links of D-121 only for accounts made from a number; nothing deleted | So it is. How a number held by an unused account can be freed: D-127, section 6 | `test_an_account_made_from_a_number_before_still_gets_its_d121_link`; the tests of D-121 |
+| 6. Every other rule stays | Who may invite, the roles, the places, the limits, the authenticator, the audit log, F-36. A member of staff now chooses their own password and authenticator, and nobody else sees them | The tests named in D-127, section 8 |
+| 7. The Team page no longer offers what would be refused | The API says what it would refuse; the page says the reason instead of a button | `test_a_shop_not_approved_and_an_individual_seller_invite_nobody`, `test_only_the_roles_that_can_be_given_are_offered_and_taken`, `test_an_open_link_holds_a_place`; "offer on the team page only what would not be refused" |
+| 8. Tests that add a person by number are changed to the new rule | Listed in D-127, section 7; none is removed without a test of the new rule in its place | The whole suite |
+
+**Found on the way and repaired:** the Staff accounts page weighed 216 KB, over
+the 210 KB limit, before this change; it is 196 KB now. Two refusals of that
+page had no words ("MarkX must keep one active super administrator", and
+changing one's own staff account).
+
+**Found and left alone:** a shop's list of its own listings, with letters twice
+as large on a phone 360 pixels wide, squeezes a very long listing name to a few
+letters in a line (seen when the journeys ran here in another order than on
+GitHub). It is older than this change.
+
+**Needs the founder:** the ten PROVISIONAL values of D-127 before going live;
+nothing now.
+
+**Tests executed (this session).** API_RUN_OF_D127 The website's lint, types and
+721 tests; the journeys JOURNEYS_OF_D127. The runs on GitHub, on the pull
+request's last commit and on `main` after the merge, are in the session's
+report.
 
 ## The checks tell the truth (23 December 2026, D-126)
 
@@ -375,7 +417,7 @@ the new question F-37: `docs/DECISIONS.md`, D-121.
 | Nothing brings the old rule back | It is not a setting. The old path stays in the code only for nine tests written before D-121, switched on by a test fixture alone | `test_no_setting_and_no_code_path_brings_the_old_rule_back` |
 | Tests fail before the change and pass after; nothing weakened; every new message in English and Amharic | 51 API tests (53 runs), 8 web tests and 1 browser journey, new; on `main` at `b7fd976` with only the new test file and the fixture, all 53 fail. 13 new texts on the website (the refusal, 3 error messages, 8 for the invitation link, 1 note on the Team page) and 1 changed (the Team page's first paragraph, which said people sign in with their phone number), 4 bot answers and 1 setting description, each in both languages. No existing test or check changed; `journeys.yml` gained one step | "Tests executed" below and the session's report |
 
-**Needs the founder:** F-37 (new): adding a person by typing a number still
+**Needs the founder** (decided on 22 December 2026 and built: D-127)**:** F-37 (new): adding a person by typing a number still
 adds the account that has that number at once, and a number typed for
 someone new stays on an unused account until its link is used. **UNKNOWN:**
 how many accounts made by number have no Telegram account on the server;
