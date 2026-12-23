@@ -122,6 +122,7 @@ from markx.core.errors import AppError, RateLimited
 from markx.core.ids import uuid7
 from markx.core.phone import InvalidPhoneNumber, mask_phone, normalize_phone
 from markx.core.security import keyed_hash, new_token
+from markx.notifications import security
 from markx.notifications import service as notifications
 
 logger = logging.getLogger("markx.accounts.telegram_sign_in")
@@ -556,6 +557,23 @@ def contact_from_telegram(
     return _show_code(db, row)
 
 
+def code_again(db: DbSession, telegram_id: int) -> dict[str, Any] | None:
+    """The code this Telegram account was shown and that is still waited for;
+    None where there is none. For an answer that was lost on its way to
+    Telegram (`telegram_link.handle_update`). Changes nothing."""
+    row = db.scalar(
+        select(TelegramSignIn)
+        .where(
+            TelegramSignIn.telegram_id == telegram_id,
+            TelegramSignIn.status == TelegramSignInStatus.CODE_SHOWN,
+            TelegramSignIn.expires_at > _now(),
+        )
+        .order_by(TelegramSignIn.opened_at.desc())
+        .limit(1)
+    )
+    return _show_code(db, row) if row is not None else None
+
+
 def _show_code(db: DbSession, row: TelegramSignIn) -> dict[str, Any]:
     """The bot's message with the code, and with F-35's two choices when it
     looks as if they will be needed. Only this Telegram account reads it."""
@@ -662,6 +680,8 @@ def _reconnect(db: DbSession, user: User, telegram_id: int, now: datetime) -> No
         db, Actor(type="user", user_id=user.id), "telegram.linked", "user", user.id,
         after={"method": "telegram_sign_in"},
     )  # fmt: skip
+    # Its messages go there again: the owner is told as of any connecting.
+    security.tell(db, user, security.TELEGRAM_CONNECTED)
 
 
 class _Changed(Exception):

@@ -393,9 +393,10 @@ def _collect_telegram_sign_in(
 
     def open_session(user: User, is_new_account: bool) -> str:
         now = service._now()
-        signed_in_elsewhere = passwords._had_other_sessions(db, user.id, now)
         if previous:
             service.end_previous_session(db, user, previous)
+        # Not this browser's own session, which has just ended.
+        signed_in_elsewhere = passwords._had_other_sessions(db, user.id, now)
         token = service.start_session(
             db,
             user,

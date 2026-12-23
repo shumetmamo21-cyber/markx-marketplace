@@ -388,7 +388,8 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
     Opening it in Telegram connects nothing (F-25, D-130): it says which
     Telegram account opened it, and the bot shows that account a code. The
     link stays `pending` until the code is typed on the account page, in the
-    session that asked. The Telegram account is kept only until then.
+    session that asked. The Telegram account is kept only until then, or
+    until the daily job after the link's time ran out (`ops.retention`).
     """
 
     __tablename__ = "telegram_link_tokens"

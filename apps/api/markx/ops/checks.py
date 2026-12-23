@@ -551,6 +551,7 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
     (P-122-1), or of those that confirm an address (P-122-2)."""
     total = settings_store.get_int(db, "email.daily_total")
     confirmations = min(total, settings_store.get_int(db, "email.daily_confirmations"))
+    notices = min(total, settings_store.get_int(db, "email.daily_notices"))
     used = email.counted(db, now)
     findings: list[Finding] = []
     for key, sent, limit, what, used_up in (
@@ -562,6 +563,12 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
             "email.confirmations", used.confirmations, confirmations,
             "emails that confirm an address which MarkX may send in 24 hours",
             "new accounts get none until some hours have passed. “Forgot password?” still works",
+        ),
+        (
+            "email.notices", used.notices, notices,
+            "emails about changes on an account which MarkX may send in 24 hours",
+            "people are told of such changes in MarkX and in Telegram only until some hours "
+            "have passed",
         ),
     ):  # fmt: skip
         if limit <= 0 or sent < limit * SMS_WARNING_SHARE:

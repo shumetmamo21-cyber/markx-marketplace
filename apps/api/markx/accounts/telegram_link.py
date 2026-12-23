@@ -692,7 +692,8 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     An update is handled once: its id is stored in the same transaction as
     whatever it changed. A repeated bot update changes nothing and is
     answered with the current state, so an answer lost on the way back to
-    Telegram is not lost for good (D-102).
+    Telegram is not lost for good (D-102). That is so for a code as well
+    (D-130): the bot is the only place that shows it.
     """
     # Imported here: the bot builds on the accounts package.
     from markx.telegram_bot import service as bot
@@ -707,7 +708,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     ).first()
     if first_time is None:
         logger.info("telegram update ignored", extra={"outcome": "duplicate"})
-        again = bot.handle(db, data, replay=True)
+        again = _code_again(db, data) or bot.handle(db, data, replay=True)
         return again if again is not None else WebhookReply.nothing()
 
     callback = data.get("callback_query")
@@ -799,6 +800,52 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     if code is not None:
         return telegram_codes.message(chat_id, code, REPLIES[outcome])
     return WebhookReply.message(chat_id, REPLIES[outcome])
+
+
+def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:
+    """Telegram delivers an update again when it did not get the answer. Where
+    that answer was a code which is still waited for, the bot shows the same
+    code once more. Only reads: nothing is opened, counted or changed."""
+    from markx.accounts import telegram_sign_in
+    from markx.telegram_bot import service as bot
+
+    callback = data.get("callback_query")
+    if isinstance(callback, dict):
+        if callback.get("data") not in telegram_sign_in.CHOICES:
+            return None
+        who = bot._sender_and_chat(callback.get("message"), callback.get("from"))
+        return telegram_sign_in.code_again(db, who[0]) if who is not None else None
+    message = data.get("message")
+    if not isinstance(message, dict):
+        return None
+    who = bot._sender_and_chat(message, message.get("from"))
+    if who is None:
+        return None
+    sender_id, text = who[0], message.get("text")
+    if text is None and isinstance(message.get("contact"), dict):
+        return telegram_sign_in.code_again(db, sender_id)
+    if not isinstance(text, str) or len(text) > 4096:
+        return None
+    if text in telegram_sign_in.CHOICES:
+        return telegram_sign_in.code_again(db, sender_id)
+    match = _START.fullmatch(text)
+    payload = match.group(1) if match is not None else None
+    if payload is None:
+        return None
+    if telegram_sign_in.PAYLOAD.fullmatch(payload):
+        return telegram_sign_in.code_again(db, sender_id)
+    row = db.scalar(
+        select(TelegramLinkToken).where(
+            TelegramLinkToken.token_hash == token_hash(payload),
+            TelegramLinkToken.status == TelegramLinkStatus.PENDING,
+            TelegramLinkToken.telegram_id == sender_id,
+            TelegramLinkToken.expires_at > _now(),
+        )
+    )
+    if row is None:
+        return None
+    code = telegram_codes.code_for("connect", row.id, sender_id)
+    return telegram_codes.message(sender_id, code, REPLIES[Outcome.CODE_SHOWN])
 
 
 def _ignored(why: str) -> dict[str, Any]:

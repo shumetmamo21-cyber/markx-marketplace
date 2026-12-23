@@ -905,7 +905,7 @@ def _refusal(db: DbSession, user: User) -> AppError | None:
         return Conflict(
             "recovery_through_telegram",
             "This account has a Telegram account. The person recovers it themselves: "
-            "“Continue with Telegram”, then choose a new password. Staff make no code for it.",
+            "“Continue with Telegram”. Staff make no code for it.",
         )
     if not _has_orders(db, user.id):
         return Conflict(

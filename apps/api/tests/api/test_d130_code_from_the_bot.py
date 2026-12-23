@@ -562,3 +562,133 @@ def test_disconnecting_never_needs_the_password(db: DbSession) -> None:
     assert client.post("/me/telegram/code", json={"code": code}).json()["state"] == "connected"
     _sign_in_was(db, client, 600)
     assert client.delete("/me/telegram").status_code == 200
+
+
+# == what the independent review asked for =========================================================
+
+
+def _again(update_sent: dict[str, Any]) -> dict[str, Any]:
+    """Telegram did not get the answer and delivers the very same update again."""
+    return tg.webhook(update_sent)
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """What Telegram delivered, so that a test can deliver it once more."""
+    kept: list[dict[str, Any]] = []
+    real = tg.webhook
+
+    def keep(delivered: dict[str, Any]) -> dict[str, Any]:
+        kept.append(delivered)
+        return real(delivered)
+
+    monkeypatch.setattr(tg, "webhook", keep)
+    return kept
+
+
+def test_a_code_lost_on_its_way_comes_with_telegrams_second_delivery(
+    db: DbSession, sent: list[dict[str, Any]]
+) -> None:
+    """The bot is the only place that shows the code, so a repeated update
+    shows it again, and changes nothing."""
+    browser = ApiClient(ip="203.0.113.60")
+    first = _shared(browser)
+    assert _again(sent[-1]) == first
+    pressed = tg.press(PERSON_TG, "si:create")
+    assert _again(sent[-1]) == pressed
+    assert tg.code_of(pressed) == tg.code_of(first)
+    assert tg.type_code(browser, first).status_code == 200
+    # Typed: nothing is shown any more, also for the older deliveries.
+    for delivered in sent[1:3]:
+        assert _again(delivered) == {"ok": True}
+
+    client = _email_account()
+    shown = tg.open_link(_link_token(client), PERSON_TG + 7)
+    delivered = sent[-1]
+    assert _again(delivered) == shown
+    assert client.post("/me/telegram/code", json={"code": tg.code_of(shown)}).status_code == 200
+    assert _again(delivered) == {"ok": True}
+    assert client.get("/me/telegram").json()["state"] == "connected"
+
+
+def test_the_code_is_shown_again_to_nobody_else(db: DbSession, sent: list[dict[str, Any]]) -> None:
+    _shared(ApiClient(ip="203.0.113.61"))
+    delivered = sent[-1]
+    message = dict(delivered["message"])
+    for changed in (
+        {**message, "from": {**message["from"], "id": 99}, "chat": {**message["chat"], "id": 99}},
+        {**message, "chat": {"id": -5, "type": "group"}},
+        {**message, "from": {**message["from"], "is_bot": True}},
+    ):
+        assert _again({**delivered, "message": changed}) == {"ok": True}
+
+
+def test_an_expired_code_makes_and_connects_nothing(db: DbSession) -> None:
+    browser = ApiClient(ip="203.0.113.62")
+    answer = _shared(browser)
+    db.execute(
+        update(TelegramSignIn).values(
+            expires_at=TelegramSignIn.created_at + timedelta(milliseconds=1)
+        )
+    )
+    db.commit()
+    accounts = _count(db, User)
+    assert tg.type_code(browser, answer).json()["state"] == "expired"
+    assert _count(db, User) == accounts
+    db.rollback()
+    row = db.scalars(select(TelegramSignIn)).one()
+    assert (row.code_typed_at, row.user_id, row.status) == (None, None, "code_shown")
+
+
+def test_starting_again_in_a_browser_ends_the_sign_in_that_waited_there(db: DbSession) -> None:
+    browser = ApiClient(ip="203.0.113.63")
+    answer = _shared(browser)
+    tg.start(browser)
+    db.rollback()
+    old = db.scalars(select(TelegramSignIn).order_by(TelegramSignIn.created_at)).first()
+    assert old is not None
+    assert (old.status, old.phone) == ("revoked", None)
+    assert tg.type_code(browser, answer).json()["state"] == "waiting"
+
+
+def test_whoever_never_types_the_code_leaves_no_number_and_no_telegram_account(
+    db: DbSession,
+) -> None:
+    from markx.ops import retention
+
+    _shared(ApiClient(ip="203.0.113.64"))
+    client = _email_account()
+    tg.open_link(_link_token(client), PERSON_TG + 7)
+    now = datetime.now(UTC)
+    retention.prune(db, now)
+    db.commit()
+    # Still waited for: untouched.
+    assert db.scalars(select(TelegramSignIn.phone)).one() == E164
+    retention.prune(db, now + timedelta(hours=2))
+    db.commit()
+    sign_in = db.scalars(select(TelegramSignIn)).one()
+    link = db.scalars(select(TelegramLinkToken)).one()
+    assert (sign_in.phone, sign_in.telegram_id, sign_in.status) == (None, None, "revoked")
+    assert (link.telegram_id, link.status) == (None, "revoked")
+    entry = db.scalar(select(AuditLog).where(AuditLog.action == "retention.prune"))
+    assert entry is not None
+    assert entry.after is not None
+    assert entry.after["telegram_codes_given_up"] == 2
+
+
+def test_guessing_the_password_there_is_limited_for_the_account_in_every_session(
+    db: DbSession,
+) -> None:
+    """Not only by the pause of one session."""
+    from markx.accounts import passwords
+
+    client = _email_account()
+    codes = []
+    for _ in range(passwords.CHANGES_PER_ACCOUNT_PER_HOUR + 1):
+        db.execute(text("delete from rate_limit_counters where bucket like '%session%'"))
+        db.commit()
+        _sign_in_was(db, client, 60)
+        codes.append(
+            error_code(client.post("/me/telegram/link", json={"password": "wrong wrong 1"}))
+        )
+    assert codes[-1] == "rate_limited", codes

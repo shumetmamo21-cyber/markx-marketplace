@@ -55,6 +55,9 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
   // The page may have been open for longer than a sign-in counts as recent.
   const [needs, setNeeds] = useState(proof);
   const [password, setPassword] = useState("");
+  // While a link or its code waits, a new one is asked for first: until then
+  // nothing else on this page asks for a password (D-130).
+  const [renewing, setRenewing] = useState(false);
   // An answer that was asked for before the code was sent says nothing new.
   const turn = useRef(0);
   const now = useSyncExternalStore(subscribe, clientNow, serverNow);
@@ -106,11 +109,13 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
     if (error || !data) {
       if (errorCode(error) === "account_password_required") setNeeds("password");
       if (errorCode(error) === "recent_sign_in_required") setNeeds("sign_in");
+      setRenewing(true);
       setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)), retry: () => void start() });
       void refresh();
       return false;
     }
     setPassword("");
+    setRenewing(false);
     show({ ...data, link: null });
     setLink(safeTelegramLink(data.link));
     return true;
@@ -148,8 +153,10 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
     return true;
   });
 
-  const asksPassword = shown.start !== null && needs === "password";
-  const asksSignIn = shown.start !== null && needs === "sign_in";
+  const waits = shown.status === "waiting" || shown.status === "code";
+  const asks = shown.start !== null && (!waits || renewing);
+  const asksPassword = asks && needs === "password";
+  const asksSignIn = asks && needs === "sign_in";
   const startLabel = shown.start === "newLink" ? g.newLink : shown.start === "tryAgain" ? g.tryAgain : g.connect;
   const locked = requesting || busy;
 
@@ -160,7 +167,8 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
         <span className={`rounded-full px-3 py-1 text-sm font-bold ${PILL[shown.tone]}`}>{g.status[shown.status]}</span>
       </div>
       <p className="text-sm text-slate">{g.lead}</p>
-      <p className="font-semibold">{shown.status === "failed" && connection.wrong_codes ? g.wrongCodes : g.explain[shown.status]}</p>
+      {/* Said aloud when it changes: the bot has shown a code, or the code was wrong too often. */}
+      <p aria-live="polite" className="font-semibold">{shown.status === "failed" && connection.wrong_codes ? g.wrongCodes : g.explain[shown.status]}</p>
 
       {shown.status === "code" ? (
         <TelegramCode t={t.telegramCode} lead={t.telegramCode.leadConnect} submit={t.telegramCode.connect} triesLeft={connection.tries_left ?? null} busy={locked} onCode={enterCode} />
@@ -215,7 +223,7 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
 
       <div className="flex flex-wrap gap-3">
         {shown.start && !asksSignIn ? (
-          <button type={asksPassword ? "submit" : "button"} form={asksPassword ? "telegram-password" : undefined} onClick={asksPassword ? undefined : start} disabled={locked} className={shown.status === "waiting" || shown.status === "code" ? BUTTON_QUIET : BUTTON}>{startLabel}</button>
+          <button type={asksPassword ? "submit" : "button"} form={asksPassword ? "telegram-password" : undefined} onClick={asksPassword ? undefined : waits && needs !== "none" ? () => setRenewing(true) : start} disabled={locked} className={waits ? BUTTON_QUIET : BUTTON}>{startLabel}</button>
         ) : null}
         {requesting ? (
           <button type="button" disabled aria-busy="true" className={BUTTON}>{g.status.requested}</button>

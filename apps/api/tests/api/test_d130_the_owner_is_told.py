@@ -35,11 +35,11 @@ from tests.api.test_d119_email_sign_in import (
     _usable_code,
     _user,
 )
-from tests.api.test_d122_email_links import _confirmed
+from tests.api.test_d122_email_links import _confirmed, _reset, _reset_token
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import make_staff, staff_client
-from tests.standins.smtp import SmtpStandIn
+from tests.standins.smtp import HANG_UP, SmtpStandIn
 
 EMAIL = "abebe@example.com"
 ETHIOPIC = re.compile(r"[\u1200-\u137f]")
@@ -382,3 +382,136 @@ def test_notices_are_held_to_the_time_the_worker_has_for_email(
     assert len(email_on.taken) == before
     waiting = "select count(*) from outbox where status = 'pending' and topic <> 'email.notice'"
     assert db.scalar(text(waiting)) == 0
+
+
+# == what the independent review asked for =========================================================
+
+
+@pytest.mark.usefixtures("telegram_linking")
+def test_telegram_connected_again_by_signing_in_is_told_too(db: DbSession) -> None:
+    owner = _registered()
+    _connect_telegram(owner)
+    assert owner.delete("/me/telegram").status_code == 200
+    before = _told(db).count("auth.telegram_connected")
+    tg.sign_in(ApiClient(ip="198.51.100.90"), TG, TG_PHONE)
+    assert _told(db).count("auth.telegram_connected") == before + 1
+    # Signing in while it is connected connects nothing.
+    tg.sign_in(ApiClient(ip="198.51.100.91"), TG, TG_PHONE)
+    assert _told(db).count("auth.telegram_connected") == before + 1
+
+
+@pytest.mark.usefixtures("telegram_linking")
+def test_signing_in_again_in_the_only_browser_is_no_strange_sign_in(db: DbSession) -> None:
+    owner = _registered()
+    _connect_telegram(owner)
+    tg.sign_in(owner, TG, TG_PHONE)
+    assert "auth.new_sign_in" not in _told(db)
+
+
+def test_with_email_off_a_telegram_sign_in_still_opens_the_way_to_a_new_password(
+    db: DbSession,
+) -> None:
+    """Email is off here, as MarkX ships: a confirmed address does not help."""
+    from markx.accounts import passwords
+
+    _registered()
+    db.execute(update(User).values(email_confirmed_at=func.now()))
+    db.commit()
+    assert passwords.email_can_reset(db, _user(db)) is False
+    assert passwords.needs_current_password(db, _user(db), "telegram", None) is False
+
+
+def test_a_new_password_by_a_link_or_by_a_staff_code_is_told(
+    email_on: SmtpStandIn, bazaar: Bazaar, db: DbSession
+) -> None:
+    _, order = _buyer_with_an_order(bazaar)
+    support = staff_client(db, "0911000321", StaffRole.SUPPORT)
+    code = _usable_code(db, support, bazaar.staff, order)
+    used = ApiClient(ip="198.51.100.93").post(
+        "/auth/email/recover", json={"email": EMAIL, "code": code, "new_password": NEW_PASSWORD}
+    )
+    assert used.status_code == 200, used.text
+    assert _told(db).count("auth.password_changed") == 1
+    db.execute(update(User).where(User.email == EMAIL).values(email_confirmed_at=func.now()))
+    db.commit()
+    strange = _told(db).count("auth.new_sign_in")
+    token = _reset_token(email_on)
+    before = len(email_on.taken)
+    assert _reset(ApiClient(ip="198.51.100.94"), token, PASSWORD).status_code == 200
+    _worker()
+    assert _told(db).count("auth.password_changed") == 2
+    # In words of its own, not as a strange sign-in as well.
+    assert _told(db).count("auth.new_sign_in") == strange
+    assert ["Your password was changed" in s for s in _subjects(email_on)[before:]] == [True]
+
+
+def test_a_notice_is_given_up_a_day_after_it_happened(email_on: SmtpStandIn, db: DbSession) -> None:
+    owner = _confirmed(email_on)
+    settings_store.set_setting(db, "email.daily_notices", 0)
+    db.commit()
+    before = len(email_on.taken)
+    _passwords(owner, 1)
+    _worker()
+    waiting = "select count(*) from outbox where topic = 'email.notice' and status = 'pending'"
+    assert db.scalar(text(waiting)) == 1
+    db.rollback()
+    long_ago = (datetime.now(UTC) - timedelta(hours=23, minutes=30)).isoformat()
+    db.execute(
+        text(
+            "update outbox set run_after = now(), payload = "
+            "jsonb_set(payload, '{happened_at}', to_jsonb(cast(:at as text))) "
+            "where topic = 'email.notice' and status = 'pending'"
+        ),
+        {"at": long_ago},
+    )
+    db.commit()
+    _worker()
+    assert db.scalar(text(waiting)) == 0
+    assert len(email_on.taken) == before
+
+
+def test_the_accounts_own_share_never_holds_back_the_warning(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner = _confirmed(email_on)
+    _passwords(owner, 6)
+    _worker()
+    before = len(email_on.taken)
+    security.tell(db, _user(db), security.RECOVERY_CODE_ISSUED)
+    db.commit()
+    _worker()
+    assert "recovery code" in _subjects(email_on)[before]
+
+
+def test_a_notice_that_may_have_gone_out_is_not_sent_twice(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner = _confirmed(email_on)
+    email_on.answers = {"MESSAGE": HANG_UP}
+    _passwords(owner, 1)
+    _worker()
+    assert db.scalar(
+        select(EmailRecord.status).order_by(EmailRecord.created_at.desc()).limit(1)
+    ) == "unknown"  # fmt: skip
+    email_on.answers = {}
+    seen = len(email_on.taken)
+    db.execute(text("update outbox set run_after = now() where status = 'pending'"))
+    db.commit()
+    _worker()
+    assert len(email_on.taken) == seen
+
+
+def test_the_operations_watch_says_when_the_notices_are_used_up(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    from markx.ops import checks
+
+    owner = _confirmed(email_on)
+    settings_store.set_setting(db, "email.daily_notices", 1)
+    db.commit()
+    now = datetime.now(UTC)
+    assert "email.notices" not in [f.key for f in checks.email_budget(db, now)]
+    _passwords(owner, 1)
+    _worker()
+    found = {f.key: f.severity for f in checks.email_budget(db, datetime.now(UTC))}
+    assert found["email.notices"] == "critical"
