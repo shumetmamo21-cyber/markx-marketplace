@@ -47,10 +47,7 @@ from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.images import (
-    ImageTooComplex,
     NotAnImage,
-    decode_clean,
-    render_webp,
     sanitize_image,
 )
 from markx.core.security import constant_time_equal, encrypt_text, sign
@@ -436,6 +433,9 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
         db.rollback()
         raise Conflict("tin_taken", "A seller with that TIN is already registered.") from exc
 
+    # The trade name becomes the shop's name. Whether another shop has it, staff
+    # see when they compare it with the papers.
+    names.check_what_it_says(data.trade_name)
     slug = data.store_slug
     if slug is not None:
         if db.scalar(select(Store.id).where(Store.slug == slug)) is not None:
@@ -1180,15 +1180,9 @@ def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> St
     nothing but its pixels survives (no camera metadata), fitted inside a
     square of `LOGO_SIDE` pixels and kept as one public WebP file. A logo it
     replaces keeps its file (no feature deletes a file), unreferenced."""
-    from markx.images.service import clean_upload  # the shared upload check
+    from markx.images.service import private_photo  # the shared upload check
 
-    upload = clean_upload(db, data)
-    try:
-        rendered = render_webp(
-            decode_clean(upload.data), longest_side=LOGO_SIDE, max_bytes=LOGO_MAX_BYTES
-        )
-    except (NotAnImage, ImageTooComplex) as exc:
-        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
+    rendered = private_photo(db, data, longest_side=LOGO_SIDE, max_bytes=LOGO_MAX_BYTES)
     seller = _lock(db, seller)
     store = get_store(db, seller.id)
     # Unguessable, and no personal data in it.

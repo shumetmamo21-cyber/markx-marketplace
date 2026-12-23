@@ -469,6 +469,27 @@ def test_a_worker_that_dies_in_the_middle_of_a_message_does_not_lose_it(db: Sess
     assert (row.status, row.attempts, row.last_error) == ("done", 2, None)
 
 
+def test_a_worker_that_stood_still_leaves_the_message_to_the_one_that_has_it(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Between counting the attempt and handling it, this process stood still for
+    so long that the message was due again and another worker took it (D-133)."""
+    outbox_id = _queue(db)
+    real = outbox._take_next
+
+    def slow(now: datetime, not_now: Any) -> Any:
+        taken = real(now, not_now)
+        if taken is not None:
+            assert real(outbox.retry_delay(1) + now, not_now) == (outbox_id, "test.topic", 2)
+        return taken
+
+    monkeypatch.setattr(outbox, "_take_next", slow)
+    handler = Recorder()
+    outbox.drain(T0, handlers={"test.topic": handler}, limit=1)
+    assert handler.seen == []
+    assert _row(db, outbox_id).attempts == 2
+
+
 def test_a_message_that_ends_the_worker_each_time_keeps_nothing_else_waiting(
     db: Session, caplog: pytest.LogCaptureFixture
 ) -> None:

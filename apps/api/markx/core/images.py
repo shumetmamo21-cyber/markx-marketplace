@@ -2,7 +2,8 @@
 
 The declared file name and content type are ignored. The bytes are decoded,
 and the picture is written out again, which drops location data and anything
-hidden after the image.
+hidden after the image. A photo that carries a second picture (a brighter copy,
+a depth map), as many phones write it, is read as the photo it shows.
 
 **One picture at a time (D-133).** A picture of 40 megapixels needs up to a
 few hundred megabytes while it is decoded, whatever its file weighs. So a
@@ -26,6 +27,8 @@ from markx.core.errors import AppError
 
 _FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 MAX_PIXELS = 40_000_000  # a 40-megapixel phone photo
+# The same memory for a picture with a fourth channel (see-through, or for print).
+MAX_PIXELS_OF_FOUR = 30_000_000  # PROVISIONAL (P-133-2)
 # Reading a WebP takes four times the memory of any other picture of its size.
 MAX_WEBP_PIXELS = 16_000_000  # PROVISIONAL (P-133-2)
 # PROVISIONAL (P-133-2, D-133): the longest side of a picture MarkX keeps. The
@@ -42,6 +45,7 @@ _one_at_a_time = threading.Lock()
 WAITING_AT_MOST = 8
 _waiting = threading.BoundedSemaphore(WAITING_AT_MOST)
 # The modes whose colours can be mixed as they are.
+_FOUR = ("CMYK", "P")
 _MIXED = ("L", "LA", "RGB", "RGBA", "CMYK", "YCbCr")
 
 
@@ -87,8 +91,10 @@ def _decode(data: bytes) -> tuple[Image.Image, str]:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             image: Image.Image = Image.open(io.BytesIO(data), formats=list(_FORMATS))
-            image_format = image.format or ""
-            most = MAX_WEBP_PIXELS if image_format == "WEBP" else MAX_PIXELS
+            image_format = "JPEG" if image.format == "MPO" else image.format or ""
+            most = MAX_PIXELS_OF_FOUR if image.mode in _FOUR or _has_alpha(image) else MAX_PIXELS
+            if image_format == "WEBP":
+                most = MAX_WEBP_PIXELS
             if image.width * image.height > most:
                 raise NotAnImage("the picture is too large")
             scale = KEPT_SIDE / max(image.width, image.height)
@@ -126,11 +132,17 @@ def _decode(data: bytes) -> tuple[Image.Image, str]:
 
 def sanitize_image(data: bytes) -> tuple[bytes, str]:
     """Return the cleaned image and its content type, or raise NotAnImage."""
+    clean, content_type, _ = sanitize_photo(data)
+    return clean, content_type
+
+
+def sanitize_photo(data: bytes) -> tuple[bytes, str, tuple[int, int]]:
+    """The same, with the width and height of what is kept: one turn."""
     with _turn():
         return _sanitized(data)
 
 
-def _sanitized(data: bytes) -> tuple[bytes, str]:
+def _sanitized(data: bytes) -> tuple[bytes, str, tuple[int, int]]:
     image, image_format = _decode(data)
     # Apply the camera's rotation before its metadata is dropped.
     image = ImageOps.exif_transpose(image)
@@ -145,7 +157,7 @@ def _sanitized(data: bytes) -> tuple[bytes, str]:
         if image.mode not in ("RGB", "RGBA"):
             image = image.convert("RGBA")
         image.save(out, "WEBP", quality=90)
-    return out.getvalue(), _FORMATS[image_format]
+    return out.getvalue(), _FORMATS[image_format], image.size
 
 
 # -- the product image pipeline (blueprint F.6, D.26, P5; D-062) ----------------------
@@ -173,8 +185,7 @@ _SMALLEST_SIDE = 64
 
 
 def decode_clean(data: bytes) -> Image.Image:
-    """Decode a picture already cleaned by `sanitize_image` and return it
-    upright, in RGB or RGBA, with nothing but pixels: no EXIF, XMP, ICC
+    """Decode a picture and return it upright, in RGB or RGBA, with nothing but pixels: no EXIF, XMP, ICC
     profile or comments survive into what is rendered from it."""
     with _turn():
         return _clean_pixels(data)

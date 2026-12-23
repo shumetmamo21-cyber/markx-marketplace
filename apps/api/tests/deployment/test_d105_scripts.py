@@ -212,7 +212,7 @@ def test_a_container_that_never_gets_past_its_start_is_told_like_any_other(serve
 def test_a_disk_that_is_nearly_full_is_told_and_stops_a_deployment(server: Server) -> None:
     server.containers()
     for low in (
-        {"FAKE_DISK_FREE": "2900000"},  # less than 3 GB
+        {"FAKE_DISK_TOTAL": "20000000", "FAKE_DISK_FREE": "2900000"},  # less than 3 GB
         {"FAKE_DISK_TOTAL": "100000000", "FAKE_DISK_FREE": "9000000"},  # less than a tenth
     ):
         result = server.deploy_sh("watch", **low)

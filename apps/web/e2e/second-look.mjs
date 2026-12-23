@@ -128,8 +128,8 @@ try {
   // 2. A unit is sold while the page is open.
   await page.goto(`${BASE}/en/seller/${shop}/offers`, { waitUntil: 'networkidle' });
   const mine = async () => (await call('GET', `/api/v1/seller/${shop}/offers?lang=en`)).body;
-  const offer = (await mine()).find((one) => one.status === 'active' && !one.digital_delivery && !one.made_to_order_days && one.on_hand - one.reserved > 2);
-  expect(offer, 'the demo shop has nothing with stock on sale');
+  const offer = (await mine()).find((one) => one.status === 'active' && !one.digital_delivery && !one.made_to_order_days && one.on_hand >= 1 && one.on_hand >= one.reserved);
+  expect(offer, `the demo shop has nothing with stock on sale: ${JSON.stringify((await mine()).map((one) => [one.product_name, one.status, one.on_hand, one.reserved]))}`);
   const row = main(page).locator('li').filter({ has: page.locator('input[name=stock]') }).filter({ hasText: offer.product_name }).filter({ hasText: offer.variant_label ?? '' }).first();
   const now = async () => (await mine()).find((one) => one.id === offer.id);
   const stock = row.locator('input[name=stock]');

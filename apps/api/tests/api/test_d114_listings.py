@@ -500,7 +500,10 @@ def test_staff_see_each_new_listing_with_its_reports_and_take_one_down(bazaar: B
         f"/admin/offers/{gabi['offer_id']}/remove", json={"reason": "A copy of a famous brand"}
     )
     assert down.status_code == 200, down.text
-    assert visitor.get(f"/catalog/products/{gabi['slug']}/offers").json()["offers"] == []
+    # Not only what it costs: nothing of it is shown any more (D-133).
+    for page in ("", "/offers", "/images"):
+        gone = visitor.get(f"/catalog/products/{gabi['slug']}{page}")
+        assert (gone.status_code, error_code(gone)) == (404, "product_not_found"), page
     detail = _detail(bazaar.a, bazaar.a_id, gabi["product_id"])
     assert (detail["offer_status"], detail["removed_by_staff"], detail["shown_to_buyers"]) == (
         "removed", True, False,

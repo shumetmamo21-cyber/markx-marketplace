@@ -11998,7 +11998,7 @@ the complete history. **Follows** the audit of 23 December (D-130 to D-132) and
 looks at what it did not reach: the pages and what stays in the browser, the
 staff pages and their exports, reviews, pictures and files, search, the
 backups, the server's scripts and the database's set-up. One migration
-(`0040`: rights only; no table, column or row changes). **Nothing deployed; no
+(`0040`: rights and one index; no table, column or row changes). **Nothing deployed; no
 account, no paid resource, no money.** Seven PROVISIONAL values, P-133-1 to
 P-133-7, and no new question.
 
@@ -12018,8 +12018,11 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
    last ten minutes, as connecting Telegram does (P-130-2). An account without a
    password signs in again and comes straight back. The page says why it asks.
 2. **Photos.** One is decoded at a time in each process, and none is kept with a
-   side longer than 3,000 pixels, so no photo needs more memory than the API and
-   the worker have. Too many at once are asked to come again in a moment.
+   side longer than 3,000 pixels, so one photo no longer takes the memory that the
+   API and the worker need for everything else. Too many at once are asked to come
+   again in a moment, and nobody waits for an order, an address or a listing while
+   its photo waits. A photo that carries a second one, as many phones write it, is
+   read as well.
 3. **The worker's queue.** An attempt at a message is counted before it begins.
    A message that ends the worker's process waits its turn like any that failed,
    everything behind it goes out, and after eight attempts it is given up with
@@ -12042,7 +12045,8 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
     the audit log once an hour. Finance sees an order without the buyer's phone,
     landmark and notes.
 11. **A shop's name** is written with Latin or Ethiopic letters, and is neither
-    MarkX's nor another trading shop's.
+    MarkX's nor another trading shop's. A new application's name is checked for
+    the first two; whether another shop has it, staff see.
 12. **The proxy:** waiting for Telegram no longer uses up a carrier address's
     tries to sign in; files on their way wait on the disk, a few at a time; an
     order's own link is not written into its error log; a page's many small
@@ -12050,16 +12054,17 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
 13. **The server's watch** also tells when a container never gets past its start,
     and when the disk is nearly full; a deployment does not begin then. What to
     do: `docs/runbooks/deploy.md`, "The disk is nearly full".
-14. **The database's role for analysis** reads no table of signing in, no address
-    and only the columns of an account that say nothing of who it is. A test
-    names every table, so whoever adds one decides it.
+14. **The database's role for analysis** reads no table of signing in, and in the
+    tables that figures need no column that says who somebody is, how to reach
+    them, where they live or what they wrote. A test names every table and every
+    such column, so whoever adds one decides it.
 
 ### 2. PROVISIONAL values, seven
 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-133-1 | The first payout account of an application needs no proof; every change does, and where buyers pay always | Nothing is changed by it, and staff compare it with the papers |
-| P-133-2 | Photos are kept with a longest side of 3,000 pixels; a WebP may have 16 megapixels, a JPEG or PNG 40 as before | The largest picture MarkX shows has 1,200; papers stay easy to read |
+| P-133-2 | Photos are kept with a longest side of 3,000 pixels; a WebP may have 16 megapixels, a picture with a fourth channel 30, any other 40 as before | The largest picture MarkX shows has 1,200; papers stay easy to read |
 | P-133-3 | A photo waits up to 15 seconds for its turn, and at most eight wait | The API keeps room for everything else |
 | P-133-4 | No shop has "MarkX" (also in Amharic) or a trading shop's name in place of its own | Buyers pay the shop directly: its name is what they trust |
 | P-133-5 | The role "finance" sees an order without how to reach the buyer | It decides about bills, not about deliveries |
@@ -12071,13 +12076,15 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
 | Where | What changed |
 | --- | --- |
 | `tests/worker/test_worker.py`, `test_a_worker_that_dies_in_the_middle_of_a_message_does_not_lose_it` | The attempt counts and the message waits its delay, instead of being as if nothing had happened. It still checks that nothing of the handler's work survives and that the message is delivered once |
+| `tests/api/test_notification_delivery.py`, the four tests of a worker that ends before or after a provider answers | The same rule: they first check that the message is not taken again at once, then look when it is due. What is sent, and how often, is checked as before |
+| `tests/api/test_d114_listings.py`, `test_staff_see_each_new_listing_with_its_reports_and_take_one_down` | After staff take a listing down it had no offers; now its page, its offers and its photos are gone, and all three are checked |
 | `tests/deployment/test_d105_scripts.py` | Its server has a disk of its own (a stand-in for `df`), so that no test depends on the computer it runs on. No check changed |
 
 ### 4. New tests
 
-`tests/api/test_d133_second_look.py` (10), eleven in `tests/unit/test_images.py`
-(the memory of the largest pictures is measured), one more in
-`tests/worker/test_worker.py`, `tests/storage/test_backup_recovery.py` and
+`tests/api/test_d133_second_look.py` (13), fifteen in `tests/unit/test_images.py`
+(the memory of the largest pictures is measured), two more in
+`tests/worker/test_worker.py`, one or two in `tests/storage/test_backup_recovery.py` and
 `tests/db/test_protection.py`, five in `tests/deployment`, `money-proof.test.ts`,
 cases in `browser.test.ts` and `safe-next.test.ts`, and the journey
 `second-look`. They fail on the code before D-133. The proxy's new rules were
@@ -12085,7 +12092,22 @@ also tried in the real nginx image, with 20 MB files.
 
 ### 5. What the independent review found, and what was done
 
-REVIEW
+One reviewer read everything, took 26 of the new rules out one by one and ran the
+tests: 18 were noticed. It found no fault about money, no message sent twice and
+no deadlock. Repaired after it, each with a test where one can be written:
+
+- The analysis role still read some columns about people in the tables of orders,
+  shops and deliveries. They are taken out, and a test names them (point 14).
+- A photo of a problem or of a gate waited for its turn while its order or address
+  was locked. It is now drawn before anything is locked, in one turn.
+- Looking for listings that staff took down had no index, and made search slower
+  with every listing. It has one.
+- Staff whose shop once proposed a *shared* product may remove its photos as
+  before: that is question F-23, which is the founder's.
+- "Landmark XL Store" and names like it are free to use; "TheMarkX" is not.
+- A piece sold in the moment a new number of pieces is saved is taken off that
+  number on the shop's page.
+- Seven rules that no test had noticed have one now.
 
 ### 6. What remains
 

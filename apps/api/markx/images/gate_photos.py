@@ -5,7 +5,7 @@ brings the order finds the right door. The photo is private, exactly like
 problem photos (C-16):
 
 - **Stored privately.** The upload is checked like every picture
-  (`images.service.clean_upload`), decoded and written out again as WebP,
+  (`images.service.private_photo`), decoded and written out again as WebP,
   so nothing but its pixels survives: no camera metadata, no location. It
   goes to private storage under an unguessable key and is never edited or
   deleted (the table is append-only).
@@ -37,13 +37,12 @@ from sqlalchemy.orm import Session
 from markx.accounts.models import Address, GatePhoto
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
-from markx.core.errors import NotFound, PermissionDenied, ValidationFailed
+from markx.core.errors import NotFound, PermissionDenied
 from markx.core.ids import uuid7
-from markx.core.images import ImageTooComplex, NotAnImage, decode_clean, render_webp
 from markx.core.security import constant_time_equal, sign
 from markx.core.storage import StoredFileMissing, get_private_storage
 from markx.delivery.models import DeliveryMode, Shipment
-from markx.images.service import clean_upload
+from markx.images.service import private_photo
 from markx.orders.models import Order, SellerOrder
 from markx.orders.models import SellerOrderStatus as S
 from markx.sellers.models import SellerMember
@@ -65,12 +64,15 @@ def _now() -> datetime:
 # -- the buyer -------------------------------------------------------------------------
 
 
-def _own_address(db: Session, user_id: uuid.UUID, address_id: uuid.UUID) -> Address:
-    address = db.scalar(
-        select(Address)
-        .where(Address.id == address_id, Address.user_id == user_id, Address.archived_at.is_(None))
-        .with_for_update()
+def _own_address(
+    db: Session, user_id: uuid.UUID, address_id: uuid.UUID, *, lock: bool = True
+) -> Address:
+    query = select(Address).where(
+        Address.id == address_id, Address.user_id == user_id, Address.archived_at.is_(None)
     )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    address = db.scalar(query)
     if address is None:
         # The same answer whether the address is missing or someone else's.
         raise NotFound("address_not_found", "That address was not found.")
@@ -82,14 +84,10 @@ def set_gate_photo(
 ) -> Address:
     """Add or replace the gate photo of one of the buyer's own addresses. The
     old photo's file stays: an order placed with it still shows it."""
+    _own_address(db, user_id, address_id, lock=False)
+    # Before the lock: the picture may wait for its turn (D-133).
+    rendered = private_photo(db, data, longest_side=GATE_SIDE, max_bytes=GATE_MAX_BYTES)
     address = _own_address(db, user_id, address_id)
-    upload = clean_upload(db, data)
-    try:
-        rendered = render_webp(
-            decode_clean(upload.data), longest_side=GATE_SIDE, max_bytes=GATE_MAX_BYTES
-        )
-    except (NotAnImage, ImageTooComplex) as exc:
-        raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
     photo_id = uuid7()
     file_key = f"gate-photos/{photo_id}-{secrets.token_hex(16)}"
     get_private_storage().put(file_key, rendered.data, "image/webp")

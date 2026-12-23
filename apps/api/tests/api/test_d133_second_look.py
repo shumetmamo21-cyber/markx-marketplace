@@ -26,17 +26,22 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import Session, StaffRole
+from markx.accounts.models import Address, Session, StaffRole
 from markx.audit.models import AuditLog
+from markx.catalog.models import Product
 from markx.core import images
-from markx.sellers.models import BuyerPaymentAccount, SellerPayoutAccount
+from markx.orders.models import SellerOrder
+from markx.sellers.models import BuyerPaymentAccount, Seller, SellerPayoutAccount, Store
 from markx.trust.conflict import REFUSED_ACTION
 from markx.worker.runner import run_once
+from tests.api.test_disputes import Delivered
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
     add_to_cart,
+    application_body,
     image_bytes,
+    invite_seller,
     join_team,
     make_listing,
     payout_body,
@@ -131,6 +136,20 @@ def test_only_the_first_payout_account_of_an_application_needs_no_proof(
     assert (refused.status_code, error_code(refused)) == (403, "recent_sign_in_required")
     applicant.sign_in("0911000051")
     assert applicant.put(path, json=payout_body(account_number="1000777")).status_code == 200
+
+
+def test_a_trading_shop_without_a_payout_account_proves_its_first_one(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    db.execute(
+        update(SellerPayoutAccount)
+        .where(SellerPayoutAccount.seller_id == bazaar.a_id)
+        .values(status="replaced")
+    )
+    db.commit()
+    _signed_in_ago(db, bazaar.a, 45)
+    refused = bazaar.a.put(f"/seller/{bazaar.a_id}/payout-account", json=payout_body())
+    assert (refused.status_code, error_code(refused)) == (403, "recent_sign_in_required")
 
 
 # == a listing stands and falls with its shop =====================================================
@@ -284,6 +303,12 @@ def test_what_staff_open_is_written_down_and_finance_sees_no_way_to_reach_the_bu
     bazaar: Bazaar, db: DbSession
 ) -> None:
     buyer, address = bazaar.buyer()
+    db.execute(
+        update(Address)
+        .where(Address.id == address)
+        .values(phone2="+251911000306", latitude=9.01, longitude=38.76, driver_notes="Ring twice")
+    )
+    db.commit()
     add_to_cart(buyer, bazaar.a128["id"], 1)
     choices = [{"store_slug": "alpha", "method": "seller_rider"}]
     quote = buyer.post("/checkout/quote", json={"address_id": address, "deliveries": choices})
@@ -305,7 +330,7 @@ def test_what_staff_open_is_written_down_and_finance_sees_no_way_to_reach_the_bu
     hidden = {
         key for key, value in whole.items() if value is not None and less["address"][key] is None
     }
-    assert {"phone", "landmark"} <= hidden
+    assert {"phone", "phone2", "landmark", "latitude", "longitude", "driver_notes"} <= hidden
     assert not {"recipient_name", "area_name_en", "zone_code"} & hidden
     assert less["grand_total_santim"] == placed["grand_total_santim"]
     for _ in range(2):
@@ -326,7 +351,9 @@ def test_what_staff_open_is_written_down_and_finance_sees_no_way_to_reach_the_bu
 # == a shop's name ================================================================================
 
 
-def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(bazaar: Bazaar) -> None:
+def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(
+    bazaar: Bazaar, db: DbSession
+) -> None:
     path = f"/seller/{bazaar.a_id}/store"
     before = bazaar.a.get(path).json()["name"]
     for name, code in (
@@ -339,18 +366,48 @@ def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(bazaar: B
         ("Bet\u200ba", "store_name_invalid"),
         ("B\u0435ta", "store_name_invalid"),  # a Cyrillic letter
         ("...", "store_name_invalid"),
+        ("TheMarkX", "store_name_ours"),
+        ("MarkXpress", "store_name_ours"),
+        ("Mark\u00d7 Shop", "store_name_ours"),  # a multiplication sign
+        ("M\u0251rk X", "store_name_invalid"),  # a letter of phonetic writing
     ):
         refused = bazaar.a.patch(path, json={"name": name})
         assert (refused.status_code in (409, 422), error_code(refused)) == (True, code), name
         assert bazaar.a.get(path).json()["name"] == before
-    for name in ("Alpha & Sons (Bole) №1", "አልፋ ኤሌክትሮኒክስ", "Beta Two"):
+    for name in (
+        "Alpha & Sons (Bole) №1",
+        "አልፋ ኤሌክትሮኒክስ",
+        "Beta Two",
+        "Landmark XL Store",
+        "Denmark Xpress",
+        "Mark Xavier Shoes",
+        "Bo\u02bcaa",
+    ):
         done = bazaar.a.patch(path, json={"name": name})
         assert (done.status_code, done.json()["name"]) == (200, name)
-    # What else is saved with an unchanged name is saved as before.
+    # What else is saved with an unchanged name is saved as before, and a name
+    # from before this rule stays with its shop.
+    db.execute(update(Store).where(Store.name == "Beta").values(name="B\u0435ta"))
+    db.commit()
     saved = bazaar.b.patch(
-        f"/seller/{bazaar.b_id}/store", json={"name": "Beta", "working_hours": "9 to 5"}
+        f"/seller/{bazaar.b_id}/store", json={"name": "B\u0435ta", "working_hours": "9 to 5"}
     )
     assert (saved.status_code, saved.json()["working_hours"]) == (200, "9 to 5")
+
+
+def test_the_name_of_a_shop_that_does_not_trade_is_free_and_an_application_is_checked_too(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    db.execute(update(Seller).where(Seller.id == bazaar.b_id).values(status="closed"))
+    db.commit()
+    done = bazaar.a.patch(f"/seller/{bazaar.a_id}/store", json={"name": "Beta"})
+    assert (done.status_code, done.json()["name"]) == (200, "Beta")
+    invite_seller(bazaar.staff, "0911000305")
+    for name, code in (("MarkX Official", "store_name_ours"), ("...", "store_name_invalid")):
+        applicant = ApiClient()
+        applicant.sign_in("0911000305")
+        refused = applicant.post("/seller/applications", json=application_body(trade_name=name))
+        assert (refused.status_code, error_code(refused)) == (422, code)
 
 
 # == photos, one at a time ========================================================================
@@ -400,3 +457,40 @@ def test_photos_are_decoded_one_at_a_time_and_too_many_are_asked_to_wait(
     assert (most, answers[-1].status_code) == (1, 200)
     # Nobody's turn was lost.
     assert [send(*one).status_code for one in buyers] == [200, 200, 200]
+
+
+def test_nobody_waits_for_an_order_while_its_photo_waits_for_its_turn(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    d = Delivered(bazaar)
+    assert d.report().status_code == 200
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["phones"])
+    ours = f"/seller/{bazaar.a_id}/listings/{listing['product_id']}/photos"
+    buyer, address = bazaar.buyer()
+    photo = {"file": ("p.png", image_bytes(), "image/png")}
+    waiting: list[str] = []
+    real = images._decode
+
+    def look(data: bytes) -> Any:
+        """What is locked while a photo is being decoded."""
+        db.rollback()
+        for what, query in (
+            ("order", select(SellerOrder.id).where(SellerOrder.id == d.so_id)),
+            ("address", select(Address.id).where(Address.id == address)),
+            ("listing", select(Product.id).where(Product.id == listing["product_id"])),
+        ):
+            if db.scalar(query.with_for_update(skip_locked=True)) is None:
+                waiting.append(what)
+        db.rollback()
+        return real(data)
+
+    monkeypatch.setattr(images, "_decode", look)
+    for client, path in (
+        (d.buyer, f"{d.mine}/problem/photos"),
+        (bazaar.a, f"{d.seller}/problem/photos"),
+        (buyer, f"/me/addresses/{address}/gate-photo"),
+        (bazaar.a, ours),
+    ):
+        sent = client.post(path, files=photo)
+        assert sent.status_code in (200, 201, 202), (path, sent.text)
+    assert waiting == []

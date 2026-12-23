@@ -114,9 +114,14 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
               if (price !== offer.price_santim) {
                 const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: price } });
                 if (error) return { error };
+                stood.current.price = String(price / 100);
               }
               if (stock !== offer.on_hand) {
-                return browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
+                const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
+                if (error) return { error };
+                // What is saved is no longer only typed: one that is sold before
+                // the page answers is taken off the number that stands there.
+                stood.current.stock = String(stock);
               }
               return {};
             }, s.saved, true);
