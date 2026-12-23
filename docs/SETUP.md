@@ -758,6 +758,9 @@ node e2e/account-and-seller-centre.mjs  # the account, one purchase and the
                                # seller centre, in the same design (D-124)
 node e2e/lost-and-changed.mjs  # an answer that is lost, another tab, and what
                                # changes while somebody is buying or selling
+node e2e/main-journeys.mjs     # the main journeys in one file; needs the test-only
+                               # Telegram values named at its top, MARKX_BROWSER for
+                               # the engine, MARKX_PHONE=small-and-slow for that phone
 ```
 
 Those that sign in as staff want the authenticator secret that `seed_demo`

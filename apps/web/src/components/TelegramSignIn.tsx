@@ -123,7 +123,11 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in", { body: { language: lang } });
     turn.current += 1;
     setStarting(false);
-    if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    if (error || !data) {
+      setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+      // The answer that was put aside may have been "one is waiting": asked again.
+      return void check();
+    }
     setLink(safeTelegramSignInLink(data.link));
     setChoice(null);
     setState({ state: "waiting", expires_at: data.expires_at });

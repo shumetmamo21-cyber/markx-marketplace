@@ -21,7 +21,8 @@
 //
 // Everything is done on the pages, as a person does it. On every page: nothing is
 // wider than the screen, and on the small phone nothing is hard to press and no
-// page takes longer than it may.
+// page takes longer than it may. What is pressed before a page's scripts have come
+// is done when they have (an account, a phone in the cart).
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -32,6 +33,7 @@ import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
 const SLOW = process.env.MARKX_PHONE === 'small-and-slow';
+expect(['small-and-slow', 'ordinary', '', undefined].includes(process.env.MARKX_PHONE), `no such phone: ${process.env.MARKX_PHONE}`);
 const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
 const SECRET = process.env.MARKX_TELEGRAM_WEBHOOK_SECRET;
 const BOT = process.env.MARKX_TELEGRAM_BOT_USERNAME;
@@ -105,6 +107,23 @@ async function handy(page, label) {
   if (shots) await page.screenshot({ path: `${shots}/${SLOW ? 'small' : ENGINE}-${String(number).padStart(2, '0')}-${label.replace(/\W+/g, '-')}.png` });
 }
 
+/** The page is there and its scripts are not yet, as on a slow phone: what `act`
+ * presses then waits, marked, and is done once when they have come. */
+async function beforeItAnswers(page, path, act) {
+  let come;
+  const scripts = new Promise((resolve) => { come = resolve; });
+  let held = 0;
+  const hold = async (route) => { held += 1; await scripts; await route.continue().catch(() => {}); };
+  await page.route('**/_next/static/**/*.js*', hold);
+  await page.goto(`${BASE}${path}`, { waitUntil: 'commit' });
+  await act();
+  await page.locator('[data-early]').waitFor();
+  expect(held > 0, `no script of ${path} was held back`);
+  come();
+  await page.locator('[data-early]').waitFor({ state: 'detached' });
+  await page.unroute('**/_next/static/**/*.js*', hold);
+}
+
 const press = (what) => what.tap({ timeout: PATIENCE });
 const texted = async (call, phone) => (await call('GET', `/api/v1/dev/sms-inbox?phone=${phone}`)).body.at(-1).text.match(/\b\d{6}\b/)[0];
 
@@ -135,9 +154,16 @@ try {
     const since = Date.now();
     await page.goto(`${BASE}${path}`, { waitUntil: 'commit' });
     await shows(page, what, label, { ...options, since });
-    // Nothing is pressed before the page answers: what it says in its place is tested elsewhere.
+    // Pressed before that it waits: `beforeItAnswers`.
     await page.waitForLoadState('load', { timeout: PATIENCE });
     inTime(since, `${label}, until it answers`, options?.first ?? false);
+  };
+  /** A page loaded again. */
+  const again = async (page, what, label) => {
+    const since = Date.now();
+    await page.reload({ waitUntil: 'commit' });
+    await shows(page, what, label, { since });
+    await page.waitForLoadState('load', { timeout: PATIENCE });
   };
   /** A page opened by pressing something. */
   const follow = async (page, link, what, label) => {
@@ -163,7 +189,8 @@ try {
     const add = button(main(page).locator('li', { hasText: brings.store_name }), 'Add to cart').first();
     await follow(page, found, add, 'the product');
     await handy(page, 'product');
-    await press(add);
+    if (first) await beforeItAnswers(page, new URL(page.url()).pathname + new URL(page.url()).search, () => press(add));
+    else await press(add);
     await main(page).getByText('Added to your cart').waitFor();
     await go(page, '/en/cart', main(page).getByRole('link', { name: 'Continue to checkout' }), 'the cart');
     await handy(page, 'cart');
@@ -180,10 +207,12 @@ try {
   const email = `main.${ENGINE}.${RUN}@example.com`;
   await go(buyer, '/en/register', button(main(buyer), 'Create account'), 'making an account', { first: true });
   await handy(buyer, 'register');
-  await buyer.getByLabel('Your name').fill('Main Journey (DEMO)');
-  await buyer.locator('input[name=email]').fill(email);
-  await buyer.locator('input[name=password]').fill(PASSWORD);
-  await press(button(main(buyer), 'Create account'));
+  await beforeItAnswers(buyer, '/en/register', async () => {
+    await buyer.getByLabel('Your name').fill('Main Journey (DEMO)');
+    await buyer.locator('input[name=email]').fill(email);
+    await buyer.locator('input[name=password]').fill(PASSWORD);
+    await press(button(main(buyer), 'Create account'));
+  });
   await buyer.waitForURL((url) => url.pathname === '/en/account');
   await go(buyer, '/en/account?show=menu', button(main(buyer), 'Sign out'), 'the account');
   await handy(buyer, 'account');
@@ -193,7 +222,7 @@ try {
   await handy(buyer, 'sign-in');
   await buyer.locator('input[autocomplete=current-password]').fill(PASSWORD);
   await buyer.locator('form:has(input[autocomplete=current-password]) input[name=email]').fill(email);
-  await press(button(main(buyer), 'Continue with email'));
+  await follow(buyer, button(main(buyer), 'Continue with email'), main(buyer).getByRole('heading', { level: 1, name: 'Your cart' }), 'signed in, the cart');
   await buyer.waitForURL((url) => url.pathname === '/en/cart');
   console.log('1 an account with an email address: made, signed out, signed in again');
 
@@ -208,10 +237,9 @@ try {
   await press(review);
   await places(buyer).waitFor();
   await handy(buyer, 'checkout-review');
-  await press(places(buyer));
+  const title = main(buyer).getByRole('heading', { level: 1, name: /MX-[A-Z0-9]{6}/ });
+  await follow(buyer, places(buyer), title, 'placing the order');
   await buyer.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
-  const title = main(buyer).getByRole('heading', { level: 1 });
-  await title.waitFor();
   const code = (await title.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
   await handy(buyer, 'order');
   console.log(`2 a phone found by its name, and ordered: ${code}`);
@@ -220,14 +248,14 @@ try {
   const guest = await open('the guest');
   await findsAPhone(guest, true);
   await follow(guest, main(guest).getByRole('link', { name: 'Continue to checkout' }), main(guest).getByRole('link', { name: 'Order as a guest' }), 'signing in, for a guest');
+  await handy(guest, 'guest-sign-in');
   await follow(guest, main(guest).getByRole('link', { name: 'Order as a guest' }), guest.locator('input[name=landmark]'), 'the guest\'s checkout');
   await address(guest, { phone: `0911${digits(6)}`, guest: true });
   await main(guest).getByText('Guests are delivered to their door.').waitFor();
   await handy(guest, 'guest-checkout');
   await press(button(main(guest), 'Review'));
   await places(guest).waitFor();
-  await press(places(guest));
-  await main(guest).getByText('Save this link now.').waitFor();
+  await follow(guest, places(guest), main(guest).getByText('Save this link now.'), 'placing the guest\'s order');
   await handy(guest, 'guest-placed');
   await follow(guest, main(guest).getByRole('link', { name: 'Open your order page' }), main(guest).getByText('You ordered as a guest.'), 'the guest\'s order');
   await handy(guest, 'guest-order');
@@ -255,14 +283,15 @@ try {
   await shop.locator('input[name=name]').fill('Demo Rider');
   await press(shop.locator('form button[type=submit]'));
   await shop.getByText('On the way').first().waitFor();
-  await buyer.reload();
-  const handover = (await buyer.locator('[data-handover-code] .price').innerText()).trim();
+  const shownCode = buyer.locator('[data-handover-code] .price');
+  await again(buyer, shownCode, 'the order on its way');
+  const handover = (await shownCode.innerText()).trim();
   await handy(buyer, 'order-on-the-way');
   await press(button(main(shop), 'Enter the buyer\'s code'));
   await shop.locator('input[name=code]').fill(handover);
   await press(shop.locator('form button[type=submit]'));
   await shop.getByText('Delivered').first().waitFor();
-  await buyer.reload();
+  await again(buyer, button(main(buyer), 'The goods are right'), 'the order that arrived');
   await press(button(main(buyer), 'The goods are right'));
   await main(buyer).getByText('Completed').first().waitFor();
   console.log('4 the shop accepted, packed and sent it, and typed the buyer\'s code; the buyer has the phone');
@@ -284,6 +313,7 @@ try {
   await press(person.getByRole('button', { name: 'Continue with Telegram' }));
   await (await answered).finished();
   await person.locator('section[data-telegram-sign-in=waiting] a').waitFor();
+  expect(held > 0, 'no answer was held back');
   begun();
   await person.waitForTimeout(1_500);
   const link = person.locator('section[data-telegram-sign-in=waiting] a');
@@ -333,19 +363,20 @@ try {
   await press(button(main(person), 'Add to cart').first());
   await main(person).getByText('Added to your cart').waitFor();
   await go(person, '/en/cart', main(person).getByRole('link', { name: 'Continue to checkout' }), 'the cart with it');
+  await handy(person, 'digital-cart');
   await follow(person, main(person).getByRole('link', { name: 'Continue to checkout' }), button(main(person), 'Review'), 'its checkout');
+  await handy(person, 'digital-checkout');
   await press(button(main(person), 'Review'));
   await places(person).waitFor();
-  await press(places(person));
-  await person.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
-  await main(person).getByRole('heading', { level: 1 }).waitFor();
+  await follow(person, places(person), main(person).getByRole('heading', { level: 1, name: /MX-[A-Z0-9]{6}/ }), 'placing the digital order');
+  await handy(person, 'digital-order');
   const digital = (await main(person).getByRole('heading', { level: 1 }).innerText()).match(/MX-[A-Z0-9]{6}/)[0];
   await go(seller, orders, main(seller).getByRole('link', { name: new RegExp(`^Order ${digital}`) }), 'the shop\'s orders again');
   await follow(seller, main(seller).getByRole('link', { name: new RegExp(`^Order ${digital}`) }), button(main(seller), 'Accept the order'), 'the digital order, for the shop');
   await press(button(main(seller), 'Accept the order'));
   await seller.getByText('Confirmed by the shop').first().waitFor();
-  await person.reload();
   const pay = main(person).locator('[data-digital-pay]');
+  await again(person, pay, 'where to pay');
   await pay.getByText('+251 911 000 998', { exact: false }).or(pay.getByText('0911000998', { exact: false })).or(pay.getByText('0911 000 998', { exact: false })).first().waitFor();
   await handy(person, 'digital-pay');
   await press(button(pay, 'I have paid'));
@@ -353,7 +384,7 @@ try {
   await handy(person, 'digital-paid-form');
   await press(button(pay, 'Tell the shop'));
   await pay.getByText(`reference DEMO${RUN}.`, { exact: false }).waitFor();
-  await seller.reload();
+  await again(seller, main(seller).locator('[data-buyer-said-paid]'), 'what the buyer says');
   await main(seller).locator('[data-buyer-said-paid]').getByText(`reference DEMO${RUN}`, { exact: false }).waitFor();
   await handy(seller, 'digital-shop');
   await press(button(main(seller), 'Record the payment and release the item'));
@@ -362,8 +393,7 @@ try {
   await handy(seller, 'digital-release');
   await press(button(release, 'Record the payment and release the item'));
   await main(seller).getByText('Released to the buyer.').waitFor();
-  await person.reload();
-  await main(person).getByText(KEY).waitFor();
+  await again(person, main(person).getByText(KEY), 'the key');
   await handy(person, 'digital-key');
   console.log('6 a digital item: where to pay, "I have paid", the payment recorded, and the key is there');
 

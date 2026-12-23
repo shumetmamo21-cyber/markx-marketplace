@@ -401,6 +401,12 @@ dialog.side-menu::backdrop {
   }
 }
 
+/* Pressed before the page could answer: it waits, and is done then (D-136). */
+[data-early] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
 /* With a contrast theme the colours are the computer's own: what is chosen
    shows in its colour for that. */
 @media (forced-colors: active) {

@@ -12468,16 +12468,23 @@ than before.
   came after the new link, it took the link off the page. An answer to an earlier
   question changes nothing now, there and where Telegram is connected on the account
   page. The journey holds that answer back each time, in all three jobs.
-- **A price longer than any price,** typed into the search's filter, was an error; now
-  it finds nothing dearer. (Found by the way, from the list of D-133.)
+- **A button pressed in the first seconds did nothing.** On the slow phone a page is
+  there after about a second and its scripts after about five; what was pressed between
+  was lost, and a form lost what was typed. Now the last press waits, marked, and is done
+  once when the page answers: 0.4 KB at the top of every page (`lib/early-press.ts`).
+  The journey makes an account and fills a cart that way in all three jobs. Links,
+  search and filters never needed a script.
+- **A price longer than any price** in the address of the API's search was an error; now
+  it finds nothing dearer. The page itself already left such a number out.
 - **Nothing was too wide or hard to press at 320 pixels.**
 
 ### 3. How fast it is on the slow phone
 
-What a person came for is on the screen within about 2.3 seconds on every page. The
-first page of a visit answers a press after about 5 seconds, when its scripts have
-arrived; the pages after it at once. The checks allow 15 seconds for a first page and
-8 for the others.
+What a person came for is on the screen within about 3 seconds on every page that is
+opened, and after signing in and placing an order. The first page of a visit answers a
+press after about 5 seconds, when its scripts have arrived, and does then what was
+pressed before; the pages after it answer at once. The checks allow 15 seconds for a
+first page and 8 for the others.
 
 ### 4. PROVISIONAL values, two
 
@@ -12489,8 +12496,11 @@ arrived; the pages after it at once. The checks allow 15 seconds for a first pag
 ### 5. What this proves, and what only a real phone can prove
 
 **It proves** that the main journeys work from the first press to the last in the
-engines of Safari and Firefox, that nothing is too wide or too small at 320 pixels, and
-that a slow network and a slow processor break nothing.
+engines of Safari and Firefox, that nothing on these pages is too wide or too small at
+320 pixels, and that they can be done on a slow network with a slow processor.
+
+**This WebKit is not Safari itself:** it is the newest engine, built for the computers
+of GitHub. An older iPhone has an older engine, and other letters and films.
 
 **Only a real phone can prove:** how Safari on an iPhone itself behaves (its keyboard
 over a field, its bars, its zoom, "Add to Home Screen", what it forgets after some
@@ -12503,19 +12513,29 @@ memory is not small.
 ### 6. The existing tests that were changed
 
 `tests/api/test_search.py`, `test_filters`: it also asks for a price longer than any
-price. Nothing else.
+price. Nothing else. New: `lib/early-press.test.ts` (5).
 
 ### 7. What the independent review found, and what was done
 
-REVIEW
+One independent review, then a check of the repairs. It found no weakened test. Repaired:
+
+- the press in the first seconds, which the journey had waited around (section 2);
+- a sign-in that was waiting was not found again when a new start failed;
+- the time limits did not cover signing in, placing an order and loading again;
+- two checks of the journey could have checked nothing without saying so;
+- three sentences here that said more than was proved.
+
+@@CHECK4@@
 
 ### 8. What remains
 
 - The two values, for the founder to confirm.
 - The main journeys run in English there; both languages are tested in Chromium.
+- Of several presses before a page answers only the last is done.
 - **UNKNOWN:** all that section 5 names as provable on a real phone only.
 
-**Where:** `apps/web/e2e/main-journeys.mjs` (new), `.github/workflows/journeys.yml`
+**Where:** `apps/web/e2e/main-journeys.mjs`, `src/lib/early-press.ts`,
+`src/components/EarlyPress.tsx` (new), `.github/workflows/journeys.yml`
 (the job `main-journeys`), `apps/web/src/components/TelegramSignIn.tsx`,
 `TelegramConnection.tsx`, `apps/api/markx/search/router.py`.
 
