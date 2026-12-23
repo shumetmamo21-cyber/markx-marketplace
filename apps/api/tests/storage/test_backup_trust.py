@@ -540,7 +540,7 @@ def _forged_set(setup: Setup, name: str, mark: str) -> str:
         conn.execute("insert into planted values (1)")
         conn.execute("create or replace function public.f(int) returns boolean volatile "
                      "language plpgsql as $$ begin "
-                     f"execute 'copy (select 1) to program ''cat > {mark}''';"
+                     f"execute 'copy (select 1) to program ''cat >> {mark}''';"
                      " return true; end $$")  # fmt: skip
     config = setup.ctx.config.model_copy(update={"database": name})
     outcome = run_backup(replace(setup.ctx, config=config, recorder=Recorder(MIGRATOR, name)))

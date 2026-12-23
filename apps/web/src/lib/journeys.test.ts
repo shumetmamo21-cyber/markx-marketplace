@@ -59,10 +59,13 @@ describe("the key admin-queues sends with its order", () => {
 
 /** A page played here: `titledAfter` waits for the title are needed before it
  * has one (Infinity: it never has). Axe is played too: it finds what a page
- * without a title has wrong, "document-title", and nothing else. */
-function played(titledAfter: number) {
+ * without a title has wrong, "document-title", and nothing else. `gone` takes
+ * the title away for axe's first look, after the wait saw it; `also` is
+ * something else axe finds then. */
+function played(titledAfter: number, { gone = false, also = "" } = {}) {
   const asked: string[] = [];
   let waits = 0;
+  let looks = 0;
   const page = {
     asked,
     async waitForFunction(ready: () => boolean, _arg: unknown, options: { timeout: number }) {
@@ -76,9 +79,16 @@ function played(titledAfter: number) {
     async evaluate(inPage: unknown) {
       if (!String(inPage).includes("axe.run")) return true; // axe is on the page already
       asked.push("axe looks");
-      const titled = waits >= titledAfter;
+      looks += 1;
+      const first = looks === 1;
       const missing = { id: "document-title", impact: "serious", help: "Documents must have <title> element to aid in navigation", nodes: [{ target: ["html"] }] };
-      return { violations: titled ? [] : [missing] };
+      const other = { id: also, impact: "critical", help: "Images must have alternate text", nodes: [{ target: ["img"] }] };
+      return {
+        violations: [
+          ...(waits < titledAfter || (gone && first) ? [missing] : []),
+          ...(also && first ? [other] : []),
+        ],
+      };
     },
   };
   return page;
@@ -99,6 +109,26 @@ describe("the accessibility check of the journeys", () => {
     await check(page, "a page read again");
     expect(page.asked[0]).toMatch(/^wait for .*document\.title !== ''.* \(10000 ms\)$/);
     expect(page.asked.at(-1)).toBe("axe looks");
+  });
+
+  it("looks once more when the title goes between the wait and the look", async () => {
+    // The wait saw the title; a tenth of a second later the page was read
+    // again and had none, and the check failed by chance all the same.
+    const check = await load();
+    const page = played(1, { gone: true });
+    await check(page, "a page read again just then");
+    expect(page.asked.filter((one) => one === "axe looks")).toHaveLength(2);
+  });
+
+  it("forgives nothing but the title when it looks once more", async () => {
+    // What else the first look found stays, though the second does not see it.
+    const check = await load();
+    const page = played(1, { gone: true, also: "image-alt" });
+    await expect(check(page, "a picture without words")).rejects.toThrow(/^accessibility, a picture without words:\n {2}image-alt \[critical\] x1: Images must have alternate text \(img\)$/);
+    // And what it found is never thrown away for a title that is fine.
+    const sound = played(1, { also: "image-alt" });
+    await expect(check(sound, "a picture without words")).rejects.toThrow(/image-alt/);
+    expect(sound.asked.filter((one) => one === "axe looks")).toHaveLength(1);
   });
 
   it("still fails a page whose title is missing for good, in axe's own words", async () => {

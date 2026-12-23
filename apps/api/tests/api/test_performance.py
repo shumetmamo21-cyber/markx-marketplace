@@ -7,6 +7,7 @@ Addis Ababa time, never sent twice.
 from __future__ import annotations
 
 import os
+import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -113,7 +114,23 @@ def test_the_performance_page_counts_what_really_happened(bazaar: Bazaar) -> Non
     )
 
 
+# The orders of the test below take about two seconds, and the clock that
+# chooses the week is read after them: when Monday began in between, the week
+# reported had none of them (the independent review of D-126). So the test
+# first lets a Monday that is about to begin begin.
+MONDAY_IS_NEAR = timedelta(minutes=1)
+
+
+def _until_the_week_has_turned(now: datetime) -> timedelta:
+    """How long to wait for a Monday 00:00 Addis Ababa that is less than
+    `MONDAY_IS_NEAR` away; nothing when none is."""
+    _, turns = performance.week_bounds(performance.last_complete_week(now + timedelta(days=7)))
+    wait = turns - now
+    return wait + timedelta(seconds=1) if wait < MONDAY_IS_NEAR else timedelta(0)
+
+
 def test_the_weekly_message_goes_once_to_every_trading_store(bazaar: Bazaar, db: DbSession) -> None:
+    time.sleep(_until_the_week_has_turned(datetime.now(UTC)).total_seconds())
     _alpha_week(bazaar)
     next_week = datetime.now(UTC) + timedelta(days=7)
     week = performance.last_complete_week(next_week)
@@ -175,6 +192,28 @@ def test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911(
     for note in notes:
         assert "0911" in note.params["seller_id"], "the bad luck was not made"
         assert "0911" in note.params["report_id"], "the bad luck was not made"
+
+
+def test_the_weekly_message_test_waits_for_a_monday_that_is_about_to_begin() -> None:
+    """Orders made on one side of Monday 00:00 Addis Ababa (Sunday 21:00
+    UTC) and a clock read on the other belong to two weeks (D-126)."""
+    monday = datetime(2026, 12, 27, 21, tzinfo=UTC)
+    for before, waits in (
+        (timedelta(seconds=2), timedelta(seconds=3)),
+        (timedelta(microseconds=1), timedelta(seconds=1, microseconds=1)),
+        (timedelta(seconds=59), timedelta(seconds=60)),
+        (timedelta(minutes=1), timedelta(0)),
+        (timedelta(days=3), timedelta(0)),
+        (timedelta(0), timedelta(0)),  # it has begun: the next is a week away
+        (-timedelta(seconds=1), timedelta(0)),
+    ):
+        now = monday - before
+        assert _until_the_week_has_turned(now) == waits, before
+        after = now + waits
+        # What is made in the next half minute and the clock read after it
+        # are in one week, on either side of Monday.
+        later = after + timedelta(seconds=30)
+        assert performance.last_complete_week(after) == performance.last_complete_week(later)
 
 
 def test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands(
