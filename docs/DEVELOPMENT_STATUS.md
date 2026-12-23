@@ -1,6 +1,11 @@
 # Development status
 
-**Last updated:** 23 December 2026, by the session carrying out **part 3, the
+**Last updated:** 23 December 2026, by the session carrying out **part 1 of the
+founder's four-part request of 23 December 2026** (D-130: a Telegram link alone
+opens nothing), on branch `claude/loving-franklin-mjelvq`, from `main` at
+`8ab42c2` (the merge of pull request #38, D-128) with the complete history. The
+pull request's runs and its merge are in the session's report. Before it, the
+same day: **part 3, the
 last, of the founder's three-part request of 22 December 2026** (D-128: seven
 small repairs), on branch `claude/gifted-keller-ydh0rc-part3`, from `main` at
 `d469f7e` (the merge of pull request #37, D-127) with the complete history;
@@ -48,7 +53,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -66,6 +71,29 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A Telegram link alone opens nothing (23 December 2026, D-130)
+
+**Part 1 of the founder's four-part request of 23 December 2026: F-25, "with a
+code", decided by the founder.** Branch `claude/loving-franklin-mjelvq`, from
+`main` at `8ab42c2`. One migration (`0038`; no row is changed or deleted);
+nothing deployed; no account or paid resource. Eight PROVISIONAL values, P-130-1
+to P-130-8. The founder accepted the 13 values of D-127 and D-128. Details:
+`docs/DECISIONS.md`, D-130. Pictures and the bot's words:
+`docs/design/screenshots/telegram-code.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1, 2, 5. Signing in, connecting Telegram and the staff page need a six-digit code from the bot, typed where the step began | Until then nobody is signed in, and no account is made or connected. The bot's two choices of F-35 wait for the code too | `test_d130_code_from_the_bot.py` (40 tests); the journeys `telegram-sign-in`, `telegram-choice`, `telegram-connection` |
+| 3. What the bot says with every code | Only on the MarkX page where you started yourself, never give it to anyone, MarkX never asks for it; a button copies it | `test_the_bot_says_what_the_code_is_for_and_makes_copying_easy` |
+| 4. Once, ends with its link, five wrong tries, easy on a phone | So it is (P-130-1). Number keys, a pasted code is taken, the page waits while the person is in Telegram | `test_five_wrong_codes_end_the_sign_in`, `test_wrong_codes_sent_all_at_once_are_all_counted`, `test_a_code_works_once_and_ends_with_its_link` |
+| 6. A new password needs the old one, also after a Telegram sign-in | Except where "Forgot password?" by email cannot help; the pages say so | `test_with_a_confirmed_address_a_telegram_sign_in_is_not_enough_for_a_new_password` and the two after it |
+| 7. Connecting Telegram or adding an address needs the password or a sign-in of the last ten minutes | So it does (P-130-2). An account without a password signs in again | `test_after_ten_minutes_connecting_telegram_needs_the_password`, `test_adding_an_email_address_needs_a_recent_sign_in` |
+| 8. The owner is told at once | In MarkX and in Telegram; all but a new sign-in also by email to a confirmed address, the warning about a recovery code to any | `test_d130_the_owner_is_told.py` (26 tests) |
+| 9. How a wrong Telegram account could be taken off for good (F-24) | Described in D-130, section 4; not built | |
+
+**One independent review,** and one check of its repairs: no way around the code
+or the password; what was found and done is in D-130, section 7.
 
 ## Seven small repairs (23 December 2026, D-128)
 
@@ -5219,8 +5247,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0035` | `20261221_2300_email_messages_and_links.py` | Email (D-122): `email_messages`, one delivery record per email, written before it is sent, and `email_links`, the one-time links (keyed hashes of the token and of the address, never the text, the link or the address itself; 12 CHECKs); `sessions.sign_in_method` gains `email_link`. Forward-only; no row changed or deleted |
 | `0036` | `20261223_0900_nobody_joins_a_team_by_a_typed_number.py` | Nobody joins a team by a typed phone number (D-127): `team_invitations`, one link for one role with only a keyed hash of its token; `seller_members.removed_at` and `removed_by_user_id`, for the way back after a tap on the wrong person. No row changed or deleted |
 | `0037` | `20261223_1100_a_corrected_address_and_things_that_arrive_once.py` | A corrected address and things that arrive once (D-128): `users.new_email` and `new_email_asked_at`, the address that waits until its link is opened; `dispute_messages.idempotency_key`, `problem_photos.idempotency_key` and `products.proposal_key`, each unique for its sender. No row changed or deleted |
+| `0038` | `20261223_1500_a_telegram_link_alone_opens_nothing.py` | A code from the bot (D-130): `telegram_sign_ins` gains the state `code_shown`, `code_attempts`, `code_typed_at` and `choice`; `telegram_link_tokens` gains `telegram_id` and `opened_at` (only while the code is waited for) and `code_attempts`; both one more refusal reason, `wrong_codes`; `email_messages.purpose` gains `notice` and `warning`. The code itself is stored nowhere. No row changed or deleted |
 
-The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037`; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037` and `0038`; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

@@ -537,7 +537,7 @@ try {
   await lost.getByRole('button', { name: 'አዲሱን የይለፍ ቃል አስቀምጥ እና ግባ', exact: true }).tap();
   await lost.waitForURL(/\/am\/account/, { timeout: 20_000 });
   expect((await me(lost)).email === SECOND.email, 'signed in to another account than the link\'s');
-  expect(deliver().length === 0, 'another email was sent');
+  thePasswordNotice(SECOND);
   console.log('6 another account\'s link in the same tab never stands under the first one\'s address; too short a password and a lost connection are said in words, and the link stays good');
 
   // 7. Sent by the browser itself, before any script ran: nothing typed is in
