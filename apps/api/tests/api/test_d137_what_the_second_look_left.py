@@ -42,6 +42,7 @@ from markx.main import app
 from markx.notifications.models import Outbox
 from markx.offers.models import Offer
 from markx.ops import checks
+from markx.search.service import TOPIC_REBUILD
 from markx.sellers.models import SellerMember, Store
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar
@@ -181,11 +182,21 @@ def test_no_photo_of_a_listing_is_public_while_staff_have_it_down_and_all_come_b
     late = of_shop.replace("expires=", "expires=1")
     assert bazaar.a.http.get(late).status_code == 403
     owner = uuid.UUID(bazaar.a.get("/me").json()["id"])
+    other_shop = uuid.UUID(bazaar.b.get("/me").json()["id"])
     support = staff_client(db, "0911000301", StaffRole.SUPPORT)
     viewer = uuid.UUID(support.get("/me").json()["id"])
     a_link = images.taken_down_url
     assert bazaar.a.http.get(a_link(down[0], owner)).status_code == 200
-    # Staff who do not look after listings; one who left the team; a day later.
+    # Another shop, with a link made for it; a picture that was taken down itself;
+    # staff who do not look after listings; one who left the team; ten minutes later.
+    assert bazaar.b.http.get(a_link(down[0], other_shop)).status_code == 403
+    db.execute(update(ProductImage).where(ProductImage.id == down[1].id)
+               .values(status="removed", removed_at=datetime.now(UTC), removed_reason="x"))  # fmt: skip
+    db.commit()
+    assert bazaar.a.http.get(a_link(down[1], owner)).status_code == 403
+    db.execute(update(ProductImage).where(ProductImage.id == down[1].id)
+               .values(status="ready", removed_at=None, removed_reason=None))  # fmt: skip
+    db.commit()
     assert support.http.get(a_link(down[0], viewer)).status_code == 403
     db.execute(update(SellerMember).where(SellerMember.user_id == owner).values(is_active=False))
     db.commit()
@@ -279,6 +290,55 @@ def test_a_pass_that_ended_halfway_is_put_right_whatever_staff_decide_then(
     assert bazaar.staff.post(f"{offer}/remove", json={"reason": "Not theirs"}).status_code == 200
     _worker()
     assert _public(_pictures(db, listing["product_id"])[0]) == [None, None]
+
+
+def test_a_copy_the_store_would_not_remove_for_hours_goes_with_the_next_daily_look(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
+    offer = f"/admin/offers/{listing['offer_id']}"
+    assert bazaar.staff.post(f"{offer}/remove", json={"reason": "A copy"}).status_code == 200
+    now = datetime.now(UTC)
+
+    def refuse(self: Any, key: str) -> None:
+        raise StorageUnavailable("refused")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(get_public_storage()), "delete", refuse)
+        for hour in range(12):
+            _worker(now + timedelta(hours=hour))
+    row = db.scalars(select(Outbox).where(Outbox.status == "failed")).one()
+    assert row.topic == copies.TOPIC_COPIES
+    assert None not in _public(_pictures(db, listing["product_id"])[0])
+    assert copies.sweep(db, now) == 1
+    db.commit()
+    _worker()
+    assert _public(_pictures(db, listing["product_id"])[0]) == [None, None]
+    assert copies.sweep(db, now) == 0
+
+
+def test_a_product_is_shown_again_only_with_its_photos_and_found_again_with_them(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    listing = make_listing(
+        bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="Hand made olive bowl"
+    )
+    page = f"/catalog/products/{listing['slug']}"
+    without = "/admin/catalog/products?missing_photo=true"
+    offer = f"/admin/offers/{listing['offer_id']}"
+    assert bazaar.staff.post(f"{offer}/remove", json={"reason": "A copy"}).status_code == 200
+    _worker()
+    # It has a photo: staff are not told that one is missing.
+    assert bazaar.staff.get(without).json() == []
+    assert bazaar.staff.post(f"{offer}/restore", json={"reason": "Theirs"}).status_code == 200
+    assert ApiClient().get(page).status_code == 404  # a buyer always sees a photo (D-113)
+    db.execute(delete(Outbox).where(Outbox.topic == TOPIC_REBUILD))
+    db.commit()
+    _worker()
+    assert ApiClient().get(page).status_code == 200
+    # Nothing else changed: the copies themselves bring it back into the search.
+    rebuilt = db.scalars(select(Outbox).where(Outbox.topic == TOPIC_REBUILD)).all()
+    assert listing["product_id"] in str([row.payload for row in rebuilt])
 
 
 def test_a_photo_that_is_ready_only_after_the_takedown_never_becomes_public(

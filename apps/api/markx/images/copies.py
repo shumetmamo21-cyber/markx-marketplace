@@ -297,8 +297,42 @@ def sweep(db: Session, now: datetime) -> int:
         .order_by(func.random())
         .limit(SWEEP_LIMIT)
     ).all()
-    queue(db, wrong)
-    return len(wrong) + _sweep_logos(db)
+    halfway = [one for one in _given_up(db) if one not in wrong]
+    queue(db, [*wrong, *halfway])
+    return len(wrong) + len(halfway) + _sweep_logos(db)
+
+
+def _given_up(db: Session) -> list[uuid.UUID]:
+    """Pictures that are out by their row while a copy is still there: the store
+    refused to remove it until the message was given up."""
+    named = db.scalars(
+        select(Outbox.payload["image_id"].astext)
+        .where(
+            Outbox.topic == TOPIC_COPIES,
+            Outbox.status == "failed",
+            Outbox.payload["image_id"].astext.is_not(None),
+        )
+        .distinct()
+    ).all()
+    if not named:
+        return []
+    out = db.scalars(
+        select(ProductImage)
+        .where(
+            ProductImage.id.in_([uuid.UUID(one) for one in named]),
+            ProductImage.public_copies_removed_at.is_not(None),
+        )
+        .limit(SWEEP_LIMIT)
+    ).all()
+    public = get_public_storage()
+    try:
+        return [
+            image.id
+            for image in out
+            if public.exists(images.thumb_key(image)) or public.exists(images.main_key(image))
+        ]
+    except StorageUnavailable:
+        return []  # the watch says so; tomorrow again
 
 
 def _name_what_staff_archived_before(db: Session) -> None:

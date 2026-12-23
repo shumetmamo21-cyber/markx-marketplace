@@ -12581,7 +12581,7 @@ P-136-1 and P-136-2.** They are decided and need no more confirming.
 - **A logo** that its shop replaced or took down goes to the private store.
 - **Nothing is lost:** a copy is removed only once its original is found; none is
   removed while a backup is being made, however long that takes; a pass that ended
-  halfway is put right by the next one.
+  halfway is put right by the next one, or by the daily job when it was given up.
 - **What was taken down before this version goes too:** a daily job finds those
   pictures, the listings that staff archived and the logos that no shop shows.
 - **What a buyer bought stays on the order,** without the photo while the listing is
@@ -12639,7 +12639,7 @@ sure which releases to keep, it removes nothing.
 
 ### 6. New tests
 
-`tests/api/test_d137_what_the_second_look_left.py` (37), `tests/deployment/test_d137_old_images.py`
+`tests/api/test_d137_what_the_second_look_left.py` (39), `tests/unit/test_ids.py` (3), `tests/deployment/test_d137_old_images.py`
 (7), one in `tests/storage/test_backup_recovery.py`, two checks in the rehearsal of a
 deployment, and the journeys `taken-down` and `zero-character`. They fail on the code
 before D-137.
@@ -12659,6 +12659,15 @@ Repaired, each with a test:
 - three more kinds of letters that nobody sees;
 - the staff's list of products without a photo named those that staff had taken down;
 - eleven rules that no test had noticed have one now.
+
+The check of the repairs found that a deletion which the store refused for hours was then
+never found again (the daily job looks for it now), and five rules still without a test
+(they have one).
+
+**An old test that failed by chance** (`test_one_bad_message_does_not_block_the_rest`, on
+`main` too): keys made in the same millisecond had no order, so messages written together
+could leave in any. Keys rise within a process now (`core/ids.py`), and the test is as it
+was.
 
 **On GitHub** two checks failed on the way, both from this change: journeys that look for
 the first "status" on a page found the new line for screen readers (it is announced
@@ -12680,7 +12689,7 @@ without that role now), and the help of `deploy.sh` ended one line too early.
 `images/selectors.py`, `catalog/visibility.py`, `core/ethiopic.py`, `core/http.py`,
 `ops/checks.py`, `backup/runner.py` (the lock), `backup/references.py`;
 `migrations/versions/20261224_1500_public_copies_that_are_taken_out.py`;
-`infra/production/deploy.sh` (`remove_old_images`); `apps/web/src/lib/early-press.ts`;
+`core/ids.py`; `infra/production/deploy.sh` (`remove_old_images`); `apps/web/src/lib/early-press.ts`;
 pictures: `docs/design/screenshots/taken-down.md`.
 
 ## Decisions that need the founder
