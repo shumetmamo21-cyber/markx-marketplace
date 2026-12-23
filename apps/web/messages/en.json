@@ -1215,7 +1215,7 @@
     "owesLead": "A shop you opened earlier has a MarkX bill that is not paid yet. You can open a new shop as soon as it is paid.",
     "owesThen": "Once you have paid, MarkX records the payment and tells you. Then this page opens the application.",
     "owesClosed": "This shop still has a MarkX bill to pay",
-    "owesCredit": "MarkX owes you {amount} for fees it took back. Ask MarkX support before you pay: only the difference is yours to pay.",
+    "owesCredit": "MarkX also owes you {amount} for fees it took back. Pay the bill in full all the same; MarkX support arranges with you how you get this amount.",
     "owesFirst": "You can send this application as soon as the bill below is paid."
   },
   "admin": {

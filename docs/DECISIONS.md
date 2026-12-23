@@ -11735,7 +11735,7 @@ share of its own.
 | P-131-3 | The bill stands in the way of the person who opened the shop (its owner), not of the members of its team | They owe nothing |
 | P-131-4 | The free months count as given once a shop was approved in the founding period, also when it closed early | They were promised once, not "until used" |
 | P-131-5 | An account that has asked MarkX about its data holds something | The founder's list does not name it; without it the next owner of the address would read the request, and staff would carry it out on the wrong person |
-| P-131-6 | What MarkX owes a person's shops for fees taken back is set against their bills: they owe nothing where it is as much. The page and staff see it | A closed shop gets no later bill it could come off, so its owner would have to pay what is owed to them |
+| P-131-6 | What MarkX owes a person's shops for fees taken back covers their bills, the oldest first and whole bills only; any other bill is paid in full, and the rest stays theirs. The page and staff see it | A closed shop gets no later bill it could come off, so its owner would have to pay what is owed to them |
 
 ### 4. The existing tests that were changed
 
@@ -11746,7 +11746,7 @@ share of its own.
 
 ### 5. New tests
 
-`tests/api/test_d131_fair_bills.py` (20), `tests/api/test_d131_the_address_comes_back.py`
+`tests/api/test_d131_fair_bills.py` (21), `tests/api/test_d131_the_address_comes_back.py`
 (18), `fair-bills.test.ts`, and the journey `fair-bills`. All fail on the code
 before D-131.
 
@@ -11769,7 +11769,10 @@ on their main ways.** Repaired, each with a test:
   person for the free months and for the list, when an application was refused,
   and that a paid bill is not shown as unpaid.
 
-CHECKED
+The check of the repairs found one flaw in them: what MarkX owes could count
+twice, once as "pay only the difference" and once against a later bill. It
+covers whole bills only now, and every bill that is paid is paid and recorded in
+full; two tests hold it.
 
 ### 7. What remains
 

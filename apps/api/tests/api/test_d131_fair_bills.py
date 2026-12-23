@@ -420,23 +420,31 @@ def test_a_fee_taken_back_is_set_against_the_bill_of_a_closed_shop(
     fee = A128 * 3 // 100
     owed = bazaar.a.get("/seller/owed").json()
     assert ([b["total_santim"] for b in owed["bills"]], owed["credit_santim"]) == ([fee], 0)
-    # Another, smaller bill: with the first one's fee taken back something is
-    # still to pay, and the page says what MarkX owes.
-    second = _sent_bill(db, bazaar.a_id, date(2026, 9, 1), total=fee)
     taken = bazaar.staff.post(
         f"/admin/seller-orders/{part}/fee-reversal",
         json={"reason": "refunded", "note": "Refunded by the shop"},
     )
     assert taken.status_code == 200, taken.text
-    owed = bazaar.a.get("/seller/owed").json()
-    assert (len(owed["bills"]), owed["credit_santim"]) == (2, fee)
-    assert bazaar.a.get("/seller/eligibility").json()["owes"] is True
-    assert bazaar.staff.post(
-        f"/admin/bills/{second}/paid", json={"method": "telebirr"}
-    ).status_code == 200  # fmt: skip
-    # Now MarkX owes as much as the bill: nothing is to pay, and staff see both.
+    # MarkX owes as much as the bill: nothing is to pay, and staff see both.
     assert bazaar.a.get("/seller/owed").json()["bills"] == []
     assert bazaar.a.get("/seller/eligibility").json()["may_apply"] is True
+    # A larger bill of another month is not covered: it is paid in full, once,
+    # and what MarkX owes is told beside it, never taken off twice.
+    second = _sent_bill(db, bazaar.a_id, date(2026, 9, 1), total=2 * fee)
+    owed = bazaar.a.get("/seller/owed").json()
+    assert [b["id"] for b in owed["bills"]] == [str(second)]
+    assert owed["credit_santim"] == 0  # it covers the other one
+    assert bazaar.a.get("/seller/eligibility").json()["owes"] is True
+    third = _sent_bill(db, bazaar.a_id, date(2026, 8, 1), total=fee)
+    # Two bills as large as the credit: it covers the older, and only that.
+    assert [b["id"] for b in bazaar.a.get("/seller/owed").json()["bills"]] == [
+        str(second), str(bill.id),
+    ]  # fmt: skip
+    for paid in (second, third):
+        assert bazaar.staff.post(
+            f"/admin/bills/{paid}/paid", json={"method": "telebirr"}
+        ).status_code == 200  # fmt: skip
+    assert bazaar.a.get("/seller/owed").json()["bills"] == []
     started = _apply(bazaar.a)
     assert started.status_code == 201, started.text
     submit_application(bazaar.a, started.json()["id"])
@@ -485,3 +493,26 @@ def test_staff_read_when_and_why_an_application_was_refused_and_no_paid_bill(db:
     assert (seen["reason"], seen["bills"], seen["credit_santim"]) == ("Unreadable", [], 0)
     ended = datetime.fromisoformat(seen["ended_at"])
     assert datetime.now(UTC) - ended < timedelta(minutes=5)
+
+
+@pytest.mark.usefixtures("rule")
+def test_a_credit_smaller_than_the_bill_is_told_beside_it(bazaar: Bazaar, db: Session) -> None:
+    buyer, order, part = _order(bazaar, {bazaar.a128["id"]: 1})
+    _complete(bazaar, buyer, order, part)
+    fee = A128 * 3 // 100
+    taken = bazaar.staff.post(
+        f"/admin/seller-orders/{part}/fee-reversal",
+        json={"reason": "refunded", "note": "Refunded by the shop"},
+    )
+    assert taken.status_code == 200, taken.text
+    # The sale and its fee taken back are on no bill yet: together nothing.
+    bill = _sent_bill(db, bazaar.a_id, date(2026, 9, 1), total=2 * fee)
+    assert bazaar.a.get("/seller/owed").json()["credit_santim"] == 0
+    minus = SellerBill(
+        seller_id=uuid.UUID(bazaar.a_id), month=date(2026, 10, 1), status="draft", sales_santim=0,
+        fees_santim=0, reversals_santim=fee, credit_santim=0, total_santim=-fee,
+    )  # fmt: skip
+    db.add(minus)
+    db.commit()
+    owed = bazaar.a.get("/seller/owed").json()
+    assert ([b["id"] for b in owed["bills"]], owed["credit_santim"]) == ([str(bill)], fee)

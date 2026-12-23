@@ -860,17 +860,19 @@ def _unpaid() -> list[ColumnElement[bool]]:
 class Owed:
     """What a person's shops owe MarkX on balance (D-131)."""
 
+    # To be paid, each in full.
     bills: list[SellerBill]
-    # What MarkX owes them: fees taken back that no paid or later bill holds.
+    # What MarkX owes them besides: fees taken back that are on no later bill.
     credit_santim: int
 
 
 def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
     """The bills that a person's shops still have to pay, the oldest first,
-    those of a closed shop too; and what MarkX owes them. None where MarkX owes
-    them as much: a fee that was taken back after its bill was sent is set
+    those of a closed shop too. A bill that MarkX's own debt to them covers is
+    none of these: a fee that was taken back after its bill was sent is set
     against it, for a closed shop gets no later bill it could come off
-    (PROVISIONAL P-131-6)."""
+    (PROVISIONAL P-131-6). It covers whole bills only, the oldest first: every
+    other is paid, and recorded, in full, so that nothing counts twice."""
     bills = list(
         db.scalars(
             select(SellerBill)
@@ -881,9 +883,13 @@ def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
     if not bills:
         return Owed([], 0)
     credit = sum(credit_of(db, shop, now) for shop in db.scalars(owned_shops(user_id)))
-    if sum(bill.total_santim for bill in bills) <= credit:
-        return Owed([], 0)
-    return Owed(bills, credit)
+    to_pay = []
+    for bill in bills:
+        if bill.total_santim <= credit:
+            credit -= bill.total_santim
+        else:
+            to_pay.append(bill)
+    return Owed(to_pay, credit)
 
 
 def owes(db: Session, user_id: uuid.UUID) -> bool:
