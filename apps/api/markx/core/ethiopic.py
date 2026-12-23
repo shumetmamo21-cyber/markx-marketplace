@@ -82,12 +82,13 @@ def normalize_text(text: str) -> str:
 # marks, tags), the control characters except the tab and the ends of a line,
 # and the few that Unicode files elsewhere although nothing is drawn for them:
 # joiners, fillers of the Hangul and Khmer scripts, variation selectors, an empty
-# Braille cell.
+# Braille cell, and the places that Unicode keeps free for more of them.
 _UNSEEN_ELSEWHERE = frozenset(
-    {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0}
+    {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x2800, 0x3164, 0xFFA0}
     | set(range(0x180B, 0x1810))
     | set(range(0xFE00, 0xFE10))
-    | set(range(0xE0100, 0xE01F0))
+    | set(range(0xFFF0, 0xFFF9))
+    | set(range(0xE0000, 0xE1000))
 )
 _UNSEEN_MARK = "\x00"
 

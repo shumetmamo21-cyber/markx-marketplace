@@ -110,7 +110,8 @@ no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-137.
    exact address. Phones and Google may remember it for a day; one that was put up
    before this version, for up to a year.
 2. **The first day after you put this version on the server,** the public copies of all
-   pictures that were taken down before are removed too. The originals stay.
+   pictures, listings and logos that were taken down before are removed too. The
+   originals stay.
 3. **After each deployment** the server throws away the program files of all but the last
    three versions.
 4. **What needs you:** the values P-137-1 to P-137-5.
@@ -120,7 +121,8 @@ no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-137.
 `ProductImage.public_copies_removed_at` is asked wherever a public address is given. Who
 removes a public file holds `COPIES_LOCK`, which a backup holds alone. `mark_unseen`
 and `unseen_pattern` (`core/ethiopic.py`) are how a word is looked for in what a shop
-wrote.
+wrote. The release before this one makes incomplete backups of a database that this one
+has worked on.
 
 # Part A.0000000000000000000000000000000000000000000000000000 — Other browsers and small phones (23 December 2026, D-136)
 

@@ -18,27 +18,41 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import psycopg
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import TelegramRemoval, User
+from markx.accounts.models import StaffRole, TelegramRemoval, User
 from markx.audit.models import AuditLog
-from markx.catalog.models import ProductImage
+from markx.backup.references import file_references
+from markx.catalog.models import Product, ProductImage
 from markx.core.config import get_config
-from markx.core.storage import get_private_storage, get_public_storage, sniff_image_type
+from markx.core.storage import (
+    StorageUnavailable,
+    get_private_storage,
+    get_public_storage,
+    sniff_image_type,
+)
 from markx.images import copies
 from markx.images import service as images
 from markx.main import app
 from markx.notifications.models import Outbox
+from markx.offers.models import Offer
 from markx.ops import checks
-from markx.sellers.models import Store
+from markx.sellers.models import SellerMember, Store
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import image_bytes, make_buyer, make_listing, render_product_pictures
+from tests.factories import (
+    image_bytes,
+    make_buyer,
+    make_listing,
+    render_product_pictures,
+    staff_client,
+)
 
 NO_JOBS = ()
 
@@ -59,6 +73,7 @@ def _pictures(db: DbSession, product_id: str) -> list[ProductImage]:
             select(ProductImage)
             .where(ProductImage.product_id == uuid.UUID(product_id))
             .order_by(ProductImage.id)
+            .execution_options(populate_existing=True)
         )
     )
 
@@ -126,7 +141,7 @@ def test_a_shops_own_photo_of_a_shared_product_leaves_it_too(bazaar: Bazaar, db:
 
 
 def test_no_photo_of_a_listing_is_public_while_staff_have_it_down_and_all_come_back(
-    bazaar: Bazaar, db: DbSession
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=2)
     other = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="Scarf")
@@ -165,6 +180,22 @@ def test_no_photo_of_a_listing_is_public_while_staff_have_it_down_and_all_come_b
     assert ApiClient().http.get(of_shop).status_code == 401
     late = of_shop.replace("expires=", "expires=1")
     assert bazaar.a.http.get(late).status_code == 403
+    owner = uuid.UUID(bazaar.a.get("/me").json()["id"])
+    support = staff_client(db, "0911000301", StaffRole.SUPPORT)
+    viewer = uuid.UUID(support.get("/me").json()["id"])
+    a_link = images.taken_down_url
+    assert bazaar.a.http.get(a_link(down[0], owner)).status_code == 200
+    # Staff who do not look after listings; one who left the team; a day later.
+    assert support.http.get(a_link(down[0], viewer)).status_code == 403
+    db.execute(update(SellerMember).where(SellerMember.user_id == owner).values(is_active=False))
+    db.commit()
+    assert bazaar.a.http.get(a_link(down[0], owner)).status_code == 403
+    db.execute(update(SellerMember).where(SellerMember.user_id == owner).values(is_active=True))
+    db.commit()
+    with monkeypatch.context() as patch:
+        patch.setattr(images, "_now", lambda: datetime.now(UTC) - timedelta(minutes=6))
+        old = a_link(down[0], owner)
+    assert bazaar.a.http.get(old).status_code == 403
 
     lifted = bazaar.staff.post(f"{offer}/restore", json={"reason": "It is their own work"})
     assert lifted.status_code == 200, lifted.text
@@ -191,8 +222,67 @@ def test_a_listing_that_staff_archive_has_no_public_photo_and_one_its_shop_ends_
     assert None not in _public(_pictures(db, by_shop["product_id"])[0])
 
 
+def test_staff_archive_a_listing_that_its_shop_had_ended(bazaar: Bazaar, db: DbSession) -> None:
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
+    product = f"/admin/catalog/products/{listing['product_id']}/archive"
+    ended = bazaar.a.post(f"/seller/{bazaar.a_id}/listings/{listing['product_id']}/end")
+    assert ended.status_code == 200
+    assert bazaar.staff.post(product, json={"note": "Not allowed"}).status_code == 200
+    _worker()
+    assert _public(_pictures(db, listing["product_id"])[0]) == [None, None]
+
+
+@pytest.mark.parametrize("then", ["lifted", "left"])
+def test_a_pass_that_ended_halfway_is_put_right_whatever_staff_decide_then(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, then: str
+) -> None:
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
+    offer = f"/admin/offers/{listing['offer_id']}"
+    before = _public(_pictures(db, listing["product_id"])[0])
+    now = datetime.now(UTC)
+    store = type(get_public_storage())
+
+    def halfway(what: str) -> None:
+        """The store fails at the second of the two files."""
+        real, calls = getattr(store, what), []
+
+        def once(self: Any, *args: Any) -> None:
+            calls.append(args)
+            if self.name == "public" and len(calls) > 1:
+                raise StorageUnavailable("halfway")
+            real(self, *args)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, what, once)
+            _worker()
+        assert len(calls) == 2
+
+    # The takedown gets halfway: the row says so already, so that no page shows it
+    # and no backup looks for it.
+    assert bazaar.staff.post(f"{offer}/remove", json={"reason": "A copy"}).status_code == 200
+    halfway("delete")
+    (image,) = _pictures(db, listing["product_id"])
+    assert (_public(image)[0], _public(image)[1] is None) == (None, False)
+    assert image.public_copies_removed_at is not None
+    if then == "lifted":
+        assert bazaar.staff.post(f"{offer}/restore", json={"reason": "Theirs"}).status_code == 200
+        _worker()
+        (image,) = _pictures(db, listing["product_id"])
+        assert (_public(image), image.public_copies_removed_at) == (before, None)
+        return
+    _worker(now + timedelta(minutes=2))
+    assert _public(_pictures(db, listing["product_id"])[0]) == [None, None]
+    # The way back gets halfway, and staff take it down again.
+    assert bazaar.staff.post(f"{offer}/restore", json={"reason": "Theirs"}).status_code == 200
+    halfway("put")
+    assert _public(_pictures(db, listing["product_id"])[0]) == [before[0], None]
+    assert bazaar.staff.post(f"{offer}/remove", json={"reason": "Not theirs"}).status_code == 200
+    _worker()
+    assert _public(_pictures(db, listing["product_id"])[0]) == [None, None]
+
+
 def test_a_photo_that_is_ready_only_after_the_takedown_never_becomes_public(
-    bazaar: Bazaar, db: DbSession
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
     photo = bazaar.a.post(
@@ -204,7 +294,16 @@ def test_a_photo_that_is_ready_only_after_the_takedown_never_becomes_public(
         f"/admin/offers/{listing['offer_id']}/remove", json={"reason": "A copy"}
     )
     assert down.status_code == 200
+    written: list[str] = []
+    store, real = type(get_public_storage()), type(get_public_storage()).put
+
+    def put(self: Any, key: str, *args: Any) -> None:
+        written.append(f"{self.name}:{key}")
+        real(self, key, *args)
+
+    monkeypatch.setattr(store, "put", put)
     _worker()
+    assert not [one for one in written if one.startswith("public:")]  # not for a moment
     late = next(i for i in _pictures(db, listing["product_id"]) if str(i.id) == photo.json()["id"])
     assert (late.status, _public(late)) == ("ready", [None, None])
 
@@ -226,6 +325,9 @@ def test_a_shops_real_photos_go_with_its_offer_of_a_shared_product(
     _worker()
     mine = next(i for i in _pictures(db, product_id) if i.seller_id is not None)
     assert _public(mine) == [None, None]
+    # The shop sells another version of it still, and adds no photo meanwhile.
+    refused = bazaar.a.post(path, files=photo)
+    assert (refused.status_code, error_code(refused)) == (409, "offer_removed_by_staff")
     assert len(ApiClient().get(page).json()["catalogue"]) == 1  # MarkX's own picture stays
     assert bazaar.staff.post(f"{offer}/restore", json={"reason": "It was"}).status_code == 200
     _worker()
@@ -274,12 +376,15 @@ def test_a_copy_is_removed_only_while_the_original_is_there_and_no_backup_is_bei
             select(Outbox).where(Outbox.topic == copies.TOPIC_COPIES).order_by(Outbox.id.desc())
         ).first()
         assert row is not None
-        return str(row.last_error)
+        return f"{row.status} {row.attempts} {row.last_error}"
 
+    # However long the backup takes, it waits and is not given up.
     with _a_backup():
-        _worker(now)
+        for hour in range(12):
+            _worker(now + timedelta(hours=hour))
     assert None not in _public(first)
-    assert "a backup is being made" in said()
+    assert said() == "pending 0 None"
+    now += timedelta(hours=12)
 
     # The original is not there: what is public stays, and staff hear of it.
     assert first.source_key is not None
@@ -303,6 +408,52 @@ def _a_backup() -> Iterator[None]:
         yield
 
 
+def test_the_daily_look_finds_listings_and_logos_from_before_and_brings_copies_back(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    held, archived, live = (
+        make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en=title)
+        for title in ("Gabi", "Scarf", "Bowl")
+    )
+    assert (
+        bazaar.staff.post(
+            f"/admin/catalog/products/{archived['product_id']}/archive", json={"note": "No"}
+        ).status_code
+        == 200
+    )
+    logo = f"/seller/{bazaar.a_id}/store/logo"
+    keys = []
+    for size in ((64, 64), (80, 40)):
+        sent = bazaar.a.post(logo, files={"file": ("l.png", image_bytes(size=size), "image/png")})
+        keys.append(str(sent.json()["logo_url"]).removeprefix("/api/v1/media/"))
+    (bowl,) = _pictures(db, live["product_id"])
+    # As the code before D-137 left all of it: nothing queued, and no column set.
+    now = datetime.now(UTC)
+    db.execute(update(Offer).where(Offer.id == uuid.UUID(held["offer_id"]))
+               .values(status="removed", removed_by_staff_at=now))  # fmt: skip
+    db.execute(update(Product).values(archived_by_staff_at=None))
+    db.execute(delete(Outbox).where(Outbox.topic == copies.TOPIC_COPIES))
+    # One whose copies are out although it is live again.
+    for key in (images.thumb_key(bowl), images.main_key(bowl)):
+        get_public_storage().delete(key)
+    db.execute(update(ProductImage).where(ProductImage.id == bowl.id)
+               .values(public_copies_removed_at=now))  # fmt: skip
+    db.commit()
+    assert copies.sweep(db, now) == 4
+    db.commit()
+    _worker()
+    assert _public(_pictures(db, held["product_id"])[0]) == [None, None]
+    assert _public(_pictures(db, archived["product_id"])[0]) == [None, None]
+    assert None not in _public(_pictures(db, live["product_id"])[0])
+    assert [get_public_storage().exists(key) for key in keys] == [False, True]
+    assert copies.sweep(db, now) == 0
+    # A message about a logo that a shop shows does nothing to it.
+    copies.queue_logo(db, keys[1].removesuffix("-256.webp"))
+    db.commit()
+    _worker()
+    assert get_public_storage().exists(keys[1])
+
+
 def test_the_daily_look_finds_what_was_taken_down_before_and_does_nothing_twice(
     bazaar: Bazaar, db: DbSession
 ) -> None:
@@ -323,6 +474,24 @@ def test_the_daily_look_finds_what_was_taken_down_before_and_does_nothing_twice(
     assert copies.sweep(db, datetime.now(UTC)) == 0
 
 
+def test_a_set_from_before_names_all_public_copies(bazaar: Bazaar, migrator_engine: Engine) -> None:
+    """Its database has no such column yet: every copy was there."""
+    down = bazaar.staff.get(f"/admin/catalog/products/{bazaar.product['id']}/images").json()[0]
+    reason = {"reason": "Somebody's face"}
+    assert bazaar.staff.post(f"/admin/catalog/images/{down['id']}/remove", json=reason).is_success
+    _worker()
+
+    def public(connection: Any) -> int:
+        return sum(1 for ref in file_references(connection) if ref.store == "public")
+
+    with migrator_engine.connect() as connection:
+        raw: Any = connection.connection.driver_connection
+        assert public(raw) == 0
+        raw.execute("alter table product_images drop column public_copies_removed_at")
+        assert public(raw) == 2
+        raw.rollback()
+
+
 # == a banned word ==========================================================================
 
 UNSEEN = {
@@ -336,6 +505,9 @@ UNSEEN = {
     "variation selector": "️",
     "grapheme joiner": "͏",
     "control character": "\x1f",
+    "a place kept free": "\u2065",
+    "another": "\ufff0",
+    "a third": "\U000e0002",
 }
 
 

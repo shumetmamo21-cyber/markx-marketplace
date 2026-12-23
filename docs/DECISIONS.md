@@ -12580,8 +12580,10 @@ P-136-1 and P-136-2.** They are decided and need no more confirming.
   of five minutes that opens only for the person it was made for.
 - **A logo** that its shop replaced or took down goes to the private store.
 - **Nothing is lost:** a copy is removed only once its original is found; none is
-  removed while a backup is being made; a daily job finds what was missed, and the
-  pictures that were taken down before this version.
+  removed while a backup is being made, however long that takes; a pass that ended
+  halfway is put right by the next one.
+- **What was taken down before this version goes too:** a daily job finds those
+  pictures, the listings that staff archived and the logos that no shop shows.
 - **What a buyer bought stays on the order,** without the photo while the listing is
   down. A listing that its shop ended keeps its photos for that reason.
 
@@ -12637,20 +12639,40 @@ sure which releases to keep, it removes nothing.
 
 ### 6. New tests
 
-`tests/api/test_d137_what_the_second_look_left.py` (29), `tests/deployment/test_d137_old_images.py`
+`tests/api/test_d137_what_the_second_look_left.py` (37), `tests/deployment/test_d137_old_images.py`
 (7), one in `tests/storage/test_backup_recovery.py`, two checks in the rehearsal of a
 deployment, and the journeys `taken-down` and `zero-character`. They fail on the code
 before D-137.
 
-### 7. The independent review
+### 7. What the independent review found, and what was done
 
-Being done.
+One reviewer stopped the worker, the store and the backup at the wrong moments, took 18
+rules out one by one and read every place that gives a picture's address. It found no
+deadlock, no place that gives the address of a picture that is out, and no weakened test.
+Repaired, each with a test:
+
+- a takedown that ended halfway and was then lifted, or the other way round, was never
+  put right. The row is written first now, and the store is compared each time;
+- a takedown was given up when a backup took more than an hour. It waits now;
+- listings that staff had archived before, and those their shop had ended first, kept
+  their photos;
+- three more kinds of letters that nobody sees;
+- the staff's list of products without a photo named those that staff had taken down;
+- eleven rules that no test had noticed have one now.
+
+**On GitHub** two checks failed on the way, both from this change: journeys that look for
+the first "status" on a page found the new line for screen readers (it is announced
+without that role now), and the help of `deploy.sh` ended one line too early.
 
 ### 8. What remains
 
 - The five values, for the founder to confirm.
-- Logos that shops replaced before this version stay in the public store: no row names
-  them any more.
+- **Going back to an older release is not backward-compatible for the backups.** The
+  release before this one expects every public copy: once one has been taken out, each
+  backup it makes is "incomplete", with its alert, until this version runs again
+  (`docs/runbooks/rollback.md`).
+- The messages about an order that staff ended still say "for 7 days" in the list of
+  messages, where each has its date.
 - **UNKNOWN:** how many pictures were taken down on the live server before; a native
   speaker's review of the Amharic.
 

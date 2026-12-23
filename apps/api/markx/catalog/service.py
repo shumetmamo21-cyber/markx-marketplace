@@ -775,12 +775,18 @@ def archive_product(
     _refuse_own_proposal(db, actor, product, "product.archive")
     if product.status == ProductStatus.MERGED:
         raise Conflict("product_not_editable", "This product was merged into another.")
-    if product.status == ProductStatus.ARCHIVED:
-        return product
-    if product.owner_seller_id is not None and actor.type == "staff":
-        # A shop's own listing is taken down for good: its photos go too (D-137).
+    takes_down = (
+        product.owner_seller_id is not None
+        and actor.type == "staff"
+        and product.archived_by_staff_at is None
+    )
+    if takes_down:
+        # A shop's own listing is taken down for good: its photos go too (D-137),
+        # also when its shop had ended it already.
         product.archived_by_staff_at = datetime.now(UTC)
         copies.queue_for_listing(db, product.id)
+    if product.status == ProductStatus.ARCHIVED and not takes_down:
+        return product
     return _change_status(db, actor, product, ProductStatus.ARCHIVED, "product.archive", note=note)
 
 
