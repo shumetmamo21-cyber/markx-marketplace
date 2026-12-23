@@ -24,7 +24,7 @@ const SOURCES = [
   ...python("accounts"),
   ...python("core"),
   readFileSync(join(API, "images", "gate_photos.py"), "utf8"),
-  functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), "clean_upload"),
+  ...["private_photo", "_check_size"].map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
 ].join("\n");
 /** What the browser finds out by itself: no connection, no answer. */
 const OWN = ["network_unavailable", "server_unavailable"];

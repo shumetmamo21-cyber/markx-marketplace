@@ -65,6 +65,7 @@ HIDDEN_COLUMNS = {
     "rate_limit_counters": ("bucket",),
     "reports": ("note", "resolution_note"),
     "seller_bills": ("paid_reference",),
+    "seller_orders": ("closed_reason",),
     "seller_documents": ("file_key", "review_note"),
     "sellers": (
         "legal_name", "tin", "licence_number", "contact_phone", "shop_address", "shop_latitude",

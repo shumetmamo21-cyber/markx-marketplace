@@ -367,6 +367,12 @@ def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(
         ("B\u0435ta", "store_name_invalid"),  # a Cyrillic letter
         ("...", "store_name_invalid"),
         ("TheMarkX", "store_name_ours"),
+        ("THEMARKX", "store_name_ours"),
+        ("official_markx", "store_name_ours"),
+        ("24MarkX", "store_name_ours"),
+        ("24Mark X", "store_name_ours"),
+        ("የማርክኤክስ", "store_name_ours"),
+        ("ከማርክኤክስ ሱቅ", "store_name_ours"),
         ("MarkXpress", "store_name_ours"),
         ("Mark\u00d7 Shop", "store_name_ours"),  # a multiplication sign
         ("M\u0251rk X", "store_name_invalid"),  # a letter of phonetic writing
@@ -380,6 +386,7 @@ def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(
         "Beta Two",
         "Landmark XL Store",
         "Denmark Xpress",
+        "LandmarkX",
         "Mark Xavier Shoes",
         "Bo\u02bcaa",
     ):

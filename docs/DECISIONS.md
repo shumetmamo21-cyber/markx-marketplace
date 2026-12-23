@@ -12056,7 +12056,8 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
     do: `docs/runbooks/deploy.md`, "The disk is nearly full".
 14. **The database's role for analysis** reads no table of signing in, and in the
     tables that figures need no column that says who somebody is, how to reach
-    them, where they live or what they wrote. A test names every table and every
+    them, where they live or what they wrote to somebody (what people search for
+    and ask for is what the figures are about). A test names every table and every
     such column, so whoever adds one decides it.
 
 ### 2. PROVISIONAL values, seven
@@ -12076,8 +12077,9 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
 | Where | What changed |
 | --- | --- |
 | `tests/worker/test_worker.py`, `test_a_worker_that_dies_in_the_middle_of_a_message_does_not_lose_it` | The attempt counts and the message waits its delay, instead of being as if nothing had happened. It still checks that nothing of the handler's work survives and that the message is delivered once |
-| `tests/api/test_notification_delivery.py`, the four tests of a worker that ends before or after a provider answers | The same rule: they first check that the message is not taken again at once, then look when it is due. What is sent, and how often, is checked as before |
+| `tests/api/test_notification_delivery.py`, the four tests of a worker that ends before or after a provider answers | The same rule: they look for the message when it is due again; two of them also check that it is not taken at once. What is sent, and how often, is checked as before |
 | `tests/api/test_d114_listings.py`, `test_staff_see_each_new_listing_with_its_reports_and_take_one_down` | After staff take a listing down it had no offers; now its page, its offers and its photos are gone, and all three are checked |
+| `apps/web/src/lib/account-words.test.ts` | It reads the refusals of a gate's photo from the two functions that give them now. No check changed |
 | `tests/deployment/test_d105_scripts.py` | Its server has a disk of its own (a stand-in for `df`), so that no test depends on the computer it runs on. No check changed |
 
 ### 4. New tests
@@ -12104,7 +12106,8 @@ no deadlock. Repaired after it, each with a test where one can be written:
   with every listing. It has one.
 - Staff whose shop once proposed a *shared* product may remove its photos as
   before: that is question F-23, which is the founder's.
-- "Landmark XL Store" and names like it are free to use; "TheMarkX" is not.
+- "Landmark XL Store" and names like it are free to use. The check of the fixes
+  found that names with a word joined to ours had become free too; they are not.
 - A piece sold in the moment a new number of pieces is saved is taken off that
   number on the shop's page.
 - Seven rules that no test had noticed have one now.

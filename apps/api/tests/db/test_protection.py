@@ -413,6 +413,7 @@ HIDDEN_COLUMNS = {
     "rate_limit_counters": {"bucket"},
     "reports": {"note", "resolution_note"},
     "seller_bills": {"paid_reference"},
+    "seller_orders": {"closed_reason"},
     "seller_documents": {"file_key", "review_note"},
     "sellers": {
         "legal_name", "tin", "licence_number", "contact_phone", "shop_address", "shop_latitude",
@@ -478,7 +479,7 @@ def test_the_readonly_role_reads_nothing_about_a_person_in_any_table(
         )
         # What figures need is still there.
         connection.execute(text("select id, code, channel, created_at from orders"))
-        connection.execute(text("select action, target_type, created_at from audit_log"))
+        connection.execute(text("select action, target_type, occurred_at from audit_log"))
     for statement in (
         "select * from orders", "select address_snapshot from orders",
         "select guest_phone from orders", "select contact_phone from sellers",

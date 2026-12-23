@@ -23,7 +23,10 @@ from markx.sellers.models import Seller, SellerStatus, Store
 # PROVISIONAL (P-133-4, D-133): what no shop may have in its name.
 #   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
 #   GOES LIVE.
-OURS = ("markx", "ማርክኤክስ", "ማርኬክስ")
+OURS = "markx"
+OURS_IN_AMHARIC = ("ማርክኤክስ", "ማርኬክስ")
+# Words that end in "mark" and may have an "x" behind them.
+HONEST_BEFORE_MARK = "(land|den|bench|book|hall|trade|post|birth|ear|water)"
 # Signs that are read as a letter, and an apostrophe that Unicode calls a letter.
 _READ_AS = str.maketrans({"\u00d7": "x", "\u2715": "x", "\u2716": "x"})
 _APOSTROPHE = "\u02bc"
@@ -36,29 +39,37 @@ def _fold(name: str) -> str:
     return "".join(c for c in apart if c.isalnum() and c != _APOSTROPHE)
 
 
-def _says(ours: str, name: str) -> bool:
-    """Whether somebody reads `ours` in this name: from the beginning of a word,
-    and either inside that one word ("MarkXpress") or up to the end of one
-    ("M a r k - X"). So "Benchmark Xpress" and "Mark Xavier" are names of their
-    own."""
-    # A capital after a small letter begins a word too ("TheMarkX").
-    words = re.sub(r"(?<=[a-z])(?=[A-Z])", " \0", name.translate(_READ_AS))
-    folded, begins, ends, breaks = "", set(), set(), set()
-    for word in re.split(r"[^\w\0]+", words):
-        glued, part = word.startswith("\0"), _fold(word.replace("\0", ""))
-        if not part:
-            continue
-        begins.add(len(folded))
-        if not glued:
-            breaks.add(len(folded))
-        folded += part
+def _says_ours(name: str) -> bool:
+    """Whether somebody reads MarkX's name in this one.
+
+    In Amharic wherever it stands, because small words are joined to it there
+    ("MarkX's" is one word). In Latin letters inside one word ("TheMarkX",
+    "markxpress"), or spread over several from the beginning of a word to the end
+    of one ("M a r k - X"). "Benchmark Xpress", "Mark Xavier" and "LandmarkX" are
+    names of their own."""
+    if any(_fold(ours) in _fold(name) for ours in OURS_IN_AMHARIC):
+        return True
+    folded, begins, ends, breaks = "", set[int](), set[int](), set[int]()
+    for word in re.split(r"[\W_]+", name.translate(_READ_AS)):
+        breaks.add(len(folded))
+        before = " "
+        for letter in word:
+            # A capital after a small letter begins a word too, and so does a
+            # letter after a digit.
+            if (before.islower() and letter.isupper()) or before.isdigit() != letter.isdigit():
+                begins.add(len(folded))
+                ends.add(len(folded))
+            folded += _fold(letter)
+            before = letter
         ends.add(len(folded))
-    at = folded.find(ours)
-    while at >= 0:
-        end = at + len(ours)
-        if at in begins and (end in ends or not any(at < b < end for b in breaks)):
+    begins |= breaks
+    for found in re.finditer(f"(?={OURS})", folded):
+        at, end = found.start(), found.start() + len(OURS)
+        if any(at < one < end for one in breaks):
+            if at in begins and end in ends:
+                return True
+        elif not re.search(HONEST_BEFORE_MARK + "$", folded[:at]):
             return True
-        at = folded.find(ours, at + 1)
     return False
 
 
@@ -80,7 +91,7 @@ def check_what_it_says(raw: str) -> str:
         raise ValidationFailed(
             "store_name_invalid", "Write the name with Latin or Ethiopic letters and digits."
         )
-    if any(_says(_fold(ours), name) for ours in OURS):
+    if _says_ours(name):
         raise ValidationFailed("store_name_ours", "Only MarkX itself may use its name.")
     return name
 
