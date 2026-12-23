@@ -17,7 +17,7 @@ import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramConnection } from "@/components/TelegramConnection";
 import { TelegramOff } from "@/components/TelegramOff";
 import { accountHref, accountSignIn, accountView, initialOf, showsMenu, showsPart } from "@/lib/account-parts";
-import { accountErrors, addressWords } from "@/lib/account-words";
+import { accountErrors, accountWords, addressWords } from "@/lib/account-words";
 import { serverApi } from "@/lib/api/server";
 import { settingsWords, shownAs } from "@/lib/email-sign-in";
 import { formatDateTime } from "@/lib/format";
@@ -97,7 +97,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const a = t.account;
   const e = t.email;
   const apiErrors = accountErrors(t);
-  const text = { account: t.account, apiErrors };
+  const text = { account: accountWords(t.account), apiErrors };
   // What connecting Telegram, or adding an email address, needs now (D-130).
   const proof = me.proof_needed ?? "none";
   const signInAgain = accountSignIn(lang, view);

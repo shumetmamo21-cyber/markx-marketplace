@@ -113,6 +113,15 @@ export function accountErrors(t: Pick<Messages, "apiErrors">): AccountErrors {
   return Object.fromEntries(ACCOUNT_ERRORS.map((code) => [code, t.apiErrors[code]])) as AccountErrors;
 }
 
+const FORMS = [
+  "name", "language", "languageAm", "languageEn", "save", "saved", "addressRemove", "markRead", "requestKind", "requestNote", "requestSend", "requestSent", "signOutEverywhere", "telegram", "gateTitle", "gateLead", "gateChoose", "gateUpload", "gateSaved", "gateRemove", "gateRemoved", "gateAlt", "recoveryCancel", "recoveryCancelled", "gateThere", "addressRemoved", "allRead",
+] as const satisfies readonly (keyof Messages["account"])[];
+export type AccountFormTexts = ErrorTexts & { account: Pick<Messages["account"], (typeof FORMS)[number]> };
+
+export function accountWords(account: Messages["account"]): AccountFormTexts["account"] {
+  return Object.fromEntries(FORMS.map((key) => [key, account[key]])) as AccountFormTexts["account"];
+}
+
 const ADDRESS = ["recipient", "phone", "area", "chooseArea", "landmark", "notes", "saveAddress", "addressSaved", "useSaved", "signIn"] as const satisfies readonly (keyof Messages["checkout"])[];
 export type AddressTexts = ErrorTexts & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
 

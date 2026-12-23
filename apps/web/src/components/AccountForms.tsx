@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import type { AccountFormTexts } from "@/lib/account-words";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { forgetKey } from "@/lib/guest-order";
-import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CHOICE, FIELD } from "@/lib/ui";
 
@@ -20,7 +21,7 @@ import { ProblemNotice } from "./Resilience";
 // The buyer's account (blueprint I.5, C-08, H.5): each form sends the
 // person's choice and shows the API's answer in words.
 
-type T = Pick<Messages, "account"> & ErrorTexts;
+type T = AccountFormTexts;
 
 /** `leaves`: what it does takes the form off the page, so the words stand above
  * the list it is in (`Notices`). */

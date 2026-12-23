@@ -33,6 +33,7 @@ import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
+import { buyerOrderWords } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
@@ -65,6 +66,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   if (answer.response.status === 403) return <NotForStaff lang={lang} t={t} />;
   const order = found(answer);
   const o = t.orders;
+  const pressed = buyerOrderWords(o);
   // Items the API says are waiting for a review (completed, window open).
   const toRate = new Set((pending.data ?? []).filter((item) => item.order_id === order.id).map((item) => item.order_item_id));
   const reviewText = { reviews: t.reviews, apiErrors: t.apiErrors };
@@ -94,7 +96,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const address = goesTo(order, lang);
   // An order that is over is opened to order the same again: on top then.
   const over = isOver(order);
-  const again = <ReorderButton orderId={order.id} lang={lang} t={o} />;
+  const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -135,7 +137,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             signIn={{ href: `/${lang}/sign-in?next=/${lang}/orders/${order.id}`, words: t.checkout.signIn, why: t.apiErrors.not_authenticated }}
             cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
-            t={o}
+            t={pressed}
             types={t.problemType}
           />
         );
