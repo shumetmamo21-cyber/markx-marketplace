@@ -3,6 +3,10 @@
 # database, on GitHub's free hosted runners. Nothing here is deployed or paid
 # for. Any failing journey fails the run (D-081, D-084).
 #
+# D-136: beside them, at the same time, the main journeys (one file) in WebKit,
+# the engine of Safari and of every browser on an iPhone, in Firefox, and once on
+# a small, slow phone.
+#
 # D-097: it runs on every pull request that changes code or infrastructure
 # (each push to it), on every push to main that does, and by hand from the
 # Actions tab on any branch. A change to documents only does not start it.
@@ -549,5 +553,139 @@ jobs:
           retention-days: 7
 
       - name: Stop Compose
+        if: always()
+        run: $COMPOSE down --volumes
+
+  # D-136: looking for a product and ordering it, as a member and as a guest;
+  # signing in with email, and with Telegram and its code; the shop answering an
+  # order; paying for a digital product. Each engine has a runner and a fresh
+  # demo database of its own, so a pull request waits no longer than for the job
+  # above. What a real phone does is not proved here (D-136, section 5).
+  main-journeys:
+    name: Main journeys (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: WebKit, as in Safari and on the iPhone
+            browser: webkit
+            phone: ordinary
+          - name: Firefox
+            browser: firefox
+            phone: ordinary
+          - name: a small, slow phone
+            browser: chromium
+            phone: small-and-slow
+    env:
+      # The runner's tools (seed, single worker passes) reach the Compose
+      # database on 127.0.0.1:5432 and the Compose MinIO on 127.0.0.1:9000
+      # with the laptop-only defaults, so the pictures the worker renders go
+      # to the same buckets the API serves them from (D-090), and they share
+      # the development folder with the API container (compose.ci.yaml).
+      MARKX_ENV: local
+      MARKX_FILE_STORAGE_PROVIDER: minio
+      MARKX_STORAGE_ENDPOINT_URL: http://127.0.0.1:9000
+      MARKX_STORAGE_ACCESS_KEY_ID: markx-dev-only
+      MARKX_STORAGE_SECRET_ACCESS_KEY: markx-minio-dev-only-password
+      MARKX_STORAGE_PRIVATE_BUCKET: markx-private
+      MARKX_STORAGE_PUBLIC_BUCKET: markx-public
+      # The site's public address, which the web app needs for share links and
+      # QR codes (S-10, D-107): the same value the Compose API has.
+      MARKX_PUBLIC_ORIGIN: http://localhost:3000
+      COMPOSE: docker compose -f infra/compose/compose.yaml -f infra/compose/compose.ci.yaml
+      # Telegram's settings are TEST-ONLY values: no bot exists, the journey plays
+      # Telegram, and nothing reaches it.
+      MARKX_TELEGRAM_LINKING_ENABLED: "true"
+      MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+      MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+      MARKX_BROWSER: ${{ matrix.browser }}
+      MARKX_PHONE: ${{ matrix.phone }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Shared picture folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/storage"
+          {
+            echo "MARKX_HOST_STORAGE=$RUNNER_TEMP/storage"
+            echo "MARKX_STORAGE_DIR=$RUNNER_TEMP/storage"
+            echo "MARKX_UID=$(id -u)"
+            echo "MARKX_GID=$(id -g)"
+          } >> "$GITHUB_ENV"
+
+      - name: Start PostgreSQL, MinIO, the migrations and the API from Compose
+        run: $COMPOSE up -d --build --wait api
+
+      - name: The demo data
+        working-directory: apps/api
+        run: |
+          uv sync --locked
+          uv run python -m scripts.seed_demo | tee "$RUNNER_TEMP/seed.log"
+          secret=$(sed -n 's/.*Staff authenticator secret: *\([A-Z2-7=]*\).*/\1/p' "$RUNNER_TEMP/seed.log" | head -1)
+          test -n "$secret"
+          echo "::add-mask::$secret"
+          echo "MARKX_DEMO_TOTP_SECRET=$secret" >> "$GITHUB_ENV"
+
+      # The journeys sign the same demo phones in many times in one hour,
+      # often seconds apart; the API's limits against attackers (five codes a
+      # phone, twenty an address, one code a minute per phone, D-089) are not
+      # what they test, so this throwaway database allows more.
+      - name: Room for every journey's sign-ins
+        working-directory: apps/api
+        run: |
+          uv run python - <<'PY'
+          from markx.core import settings_store
+          from markx.core.db import session_scope
+          with session_scope() as db:
+              settings_store.set_setting(db, "auth.otp_per_phone_per_hour", 30)
+              settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
+              settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
+          PY
+
+      - name: Build and start the web app
+        working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          nohup npm run start > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/en > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+
+      - name: The browser
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps "$MARKX_BROWSER"
+          mkdir -p "$RUNNER_TEMP/shots"
+
+      - name: The main journeys
+        working-directory: apps/web
+        run: node e2e/main-journeys.mjs "$RUNNER_TEMP/shots"
+
+      # The demo data's own pictures and made-up people only.
+      - name: The pictures, when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-journeys-${{ matrix.browser }}-${{ matrix.phone }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+      - name: Logs, when something failed
+        if: failure()
+        run: |
+          tail -40 "$RUNNER_TEMP/web.log" || true
+          $COMPOSE logs --no-color --tail 60 api || true
+      - name: Stop
         if: always()
         run: $COMPOSE down --volumes
