@@ -74,7 +74,9 @@ founder's four-part request of 23 December 2026, part 1, a Telegram link alone o
 A.0000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair bills and
 email addresses that cannot be taken (D-131), and Part
 A.00000000000000000000000000000000000000000000000 the same day by the same session, part 3, a buyer of a
-digital product is not left alone (D-132).
+digital product is not left alone (D-132), and Part
+A.000000000000000000000000000000000000000000000000 the same day by the same session, part 4, the
+blueprint's edition 3.0 and less to read (D-129).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -85,6 +87,26 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.000000000000000000000000000000000000000000000000 — The blueprint's edition 3.0, and less to read (23 December 2026, D-129)
+
+Part 4, the last, of the founder's four-part request of 23 December 2026:
+documents only. The blueprint: pull request #35, merged as `16f7cfe`. The rest:
+branch `claude/loving-franklin-mjelvq-part4`, from `main` at `16f7cfe`. Details:
+`docs/DECISIONS.md`, D-129.
+
+**For the founder, in plain words:**
+
+1. **The blueprint in the repository is edition 3.0,** the same file as in your
+   Claude Project. Whoever changes one changes both.
+2. **The next engineer reads much less before starting,** and
+   `docs/DEVELOPMENT_STATUS.md` begins with what is built, what is live, what is not
+   and what comes next.
+3. **What needs you:** nothing in this part. What the four parts leave open is in
+   the session's report and at the end of `docs/DECISIONS.md`.
+
+**For the next engineer:** keep the short state at the top of
+`docs/DEVELOPMENT_STATUS.md` true and under 40 lines; put your own part under it.
 
 # Part A.00000000000000000000000000000000000000000000000 — A buyer of a digital product is not left alone (23 December 2026, D-132)
 

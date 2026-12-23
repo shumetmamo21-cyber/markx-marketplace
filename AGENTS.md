@@ -7,19 +7,25 @@ completely before you change anything.
 
 1. **`MARKX_MASTER_BLUEPRINT.md`** — the single source of truth for the product:
    strategy, requirements, architecture, data model, security rules, roadmap.
-   It is the founder's file "All In One MarkX master Blue Print.md"
-   (consolidated edition 2.0, 16 November 2026), committed byte for byte.
-   Read all of it. Section Q is addressed to you.
+   It is the founder's file "All In One MarkX master Blue Print.md", edition
+   3.0 of 23 December 2026: the same bytes here and in the founder's Claude
+   Project. Whoever changes it changes both (D-129). **Read Part One
+   completely**; of Part Two (edition 2.0, word for word, never edited) section
+   Q, which is addressed to you, and every section your task touches. Where the
+   two disagree, Part One wins.
 2. **`docs/DEVELOPMENT_STATUS.md`** — what is built, what is tested, what is
-   not, and known problems. Next task: waiting for the founder's choice.
+   not, and known problems. Read the short state at the top and the newest
+   part. Next task: waiting for the founder's choice.
 3. **`docs/DECISIONS.md`** — engineering decisions, including every place the
-   implementation departs from the blueprint and why.
+   implementation departs from the blueprint and why. Read the entries your
+   task touches: search for its words, its files and its `D-`, `F-` and `P-`
+   numbers. An entry may have been changed by a later one; the search shows it.
 4. **`docs/ARCHITECTURE.md`** — how the code is organised.
 5. **`docs/SETUP.md`** — how to run and test the project.
 6. **`docs/HANDOFF.md`** — the previous session's report and the brief it left
    for you: the commands, the traps already paid for, and the decisions that
-   are the founder's to make, not yours. Next task: waiting for the founder's
-   choice.
+   are the founder's to make, not yours. Read its newest part. Next task:
+   waiting for the founder's choice.
 
 Then inspect the existing code and the Git history before writing anything.
 Do not assume a document is current if the code says otherwise; if they

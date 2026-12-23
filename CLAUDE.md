@@ -4,9 +4,13 @@ Before doing anything in this repository:
 
 1. Read **`AGENTS.md`**. It holds the rules for every AI agent on this project
    and applies to you in full.
-2. Read **`MARKX_MASTER_BLUEPRINT.md`**, the single source of truth for MarkX.
-3. Read **`docs/DEVELOPMENT_STATUS.md`** for the current state, then
-   **`docs/DECISIONS.md`**. Next task: waiting for the founder's choice.
+2. Read **`MARKX_MASTER_BLUEPRINT.md`** (edition 3.0), the single source of
+   truth for MarkX: Part One completely; of Part Two section Q and every section
+   your task touches.
+3. Read the short state at the top of **`docs/DEVELOPMENT_STATUS.md`** and its
+   newest part, the newest part of **`docs/HANDOFF.md`**, and of
+   **`docs/DECISIONS.md`** the entries your task touches, found by searching.
+   Next task: waiting for the founder's choice.
 
 Do not rely on conversation history from an earlier session. Everything a new
 session needs is in those files and in the code.
