@@ -305,7 +305,8 @@ def test_the_bot_says_what_the_code_is_for_and_makes_copying_easy() -> None:
     known = _shared(ApiClient(ip="203.0.113.24"))
     new = _shared(ApiClient(ip="203.0.113.25"), SENDER_TG, "251911000777")
     connecting = tg.open_link(_link_token(_email_account()), 741_000_300)
-    for answer in (known, new, connecting):
+    pressed = [tg.press(SENDER_TG, data) for data in ("si:create", "si:email")]
+    for answer in (known, new, connecting, *pressed):
         words = tg.words_of(answer)
         assert "Type it only on the MarkX page where you started yourself" in words
         assert "Never give it to anyone" in words

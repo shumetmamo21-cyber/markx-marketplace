@@ -54,6 +54,8 @@ DEFAULT_BATCH = 100
 # that everything else goes out, the jobs run and the worker shows in time
 # that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
 EMAIL_SECONDS_PER_PASS = 60.0
+# What talks to the mail server: links (D-122) and notices (D-130).
+EMAIL_TOPICS = (email_links.TOPIC_LINK, security.TOPIC_NOTICE)
 
 Handler = Callable[[Session, Outbox], None]
 
@@ -189,11 +191,11 @@ def drain(
     while (limit is None or report.handled < limit) and not (stop is not None and stop.is_set()):
         enough = limit is not None and with_email >= EMAIL_SECONDS_PER_PASS
         began = time.monotonic()
-        handled = _handle_next(now, handlers, not_now=(email_links.TOPIC_LINK,) if enough else ())
+        handled = _handle_next(now, handlers, not_now=EMAIL_TOPICS if enough else ())
         if handled is None:
             break
         outcome, topic = handled
-        if topic == email_links.TOPIC_LINK:
+        if topic in EMAIL_TOPICS:
             with_email += time.monotonic() - began
         setattr(report, outcome, getattr(report, outcome) + 1)
     return report

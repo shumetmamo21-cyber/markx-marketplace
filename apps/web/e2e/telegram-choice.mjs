@@ -111,7 +111,7 @@ try {
   expect(buttons.length === 2 && /Create a new account/.test(buttons[0]) && /Sign in with email and connect Telegram/.test(buttons[1]), `bot buttons: ${JSON.stringify(buttons)}`);
   // Pressed in the bot before the code is typed here, a choice makes nothing.
   const early = await presses(telegramId, 'si:email');
-  expect(/Now type the code on the MarkX page/.test(early.text), `pressed too early: ${JSON.stringify(early)}`);
+  expect(/First type the code/.test(early.text) && codeOf(early) === codeOf(asked), `pressed too early: ${JSON.stringify(early)}`);
   await signInBox(page).waitFor({ timeout: 15_000 });
   expect((await me(page)).status === 401, 'signed in before the code');
   await typeCode(signInBox(page), codeOf(asked));

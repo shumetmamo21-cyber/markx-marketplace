@@ -366,3 +366,19 @@ def test_staff_who_forgot_their_own_password_keep_the_way_through_telegram(
     db.commit()
     assert passwords.needs_current_password(db, user, "telegram", long_ago) is True
     assert db.scalar(select(func.count()).select_from(Session)) == 0
+
+
+def test_notices_are_held_to_the_time_the_worker_has_for_email(
+    email_on: SmtpStandIn, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A slow mail server must not keep everything else waiting (D-122)."""
+    from markx.worker import outbox
+
+    owner = _confirmed(email_on)
+    before = len(email_on.taken)
+    _passwords(owner, 2)
+    monkeypatch.setattr(outbox, "EMAIL_SECONDS_PER_PASS", 0.0)
+    drain(limit=100)
+    assert len(email_on.taken) == before
+    waiting = "select count(*) from outbox where status = 'pending' and topic <> 'email.notice'"
+    assert db.scalar(text(waiting)) == 0

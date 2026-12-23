@@ -392,18 +392,20 @@ REPLIES: dict[str, str] = {
         "Nothing is made or connected until you type the code on that page."
     ),
     "create_after_code": (
-        "እሺ፦ አዲስ መለያ። አሁን ኮዱን በጀመሩበት የማርክኤክስ ገጽ ላይ ይጻፉ፤ መለያው የሚፈጠረው ያኔ ነው።"
+        "እሺ፦ አዲስ መለያ። የሚፈጠረው ኮዱን ሲጽፉ ነው። "
+        + telegram_codes.NEVER_GIVE["am"]
         + _BOTH
-        + "All right: a new account. Now type the code on the MarkX page where you started. "
-        "Your account is made then, not before."
+        + "All right: a new account. It is made when you type the code. "
+        + telegram_codes.NEVER_GIVE["en"]
     ),
     "email_after_code": (
-        "እሺ፦ በኢሜይል። አሁን ኮዱን በጀመሩበት የማርክኤክስ ገጽ ላይ ይጻፉ፣ ከዚያ እዚያው በመለያዎ ኢሜይል አድራሻና "
-        "የይለፍ ቃል ይግቡ። ያኔ ይህ የቴሌግራም መለያ ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም።"
+        "እሺ፦ በኢሜይል። መጀመሪያ ኮዱን ይጻፉ፣ ከዚያ እዚያው ገጽ ላይ በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ፤ ያኔ ይህ "
+        "የቴሌግራም መለያ ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም። "
+        + telegram_codes.NEVER_GIVE["am"]
         + _BOTH
-        + "All right: with email. Now type the code on the MarkX page where you started, then "
-        "sign in there with your account's email address and password. This Telegram account is "
-        "connected to that account then. No new account is made."
+        + "All right: with email. First type the code, then sign in on that page with your "
+        "account's email address and password; this Telegram account is connected to that account "
+        "then. No new account is made. " + telegram_codes.NEVER_GIVE["en"]
     ),
     # Pressed once the code was typed on the page.
     "created": (
