@@ -174,6 +174,30 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
 # What changed on an account, told to its owner (D-130). None names a person,
 # an order or the other address: the reader may not be the account's owner.
 _NOTICE_WORDS: dict[str, dict[str, _Words]] = {
+    "seller.payment_details_changed": {
+        "en": _Words(
+            subject="Where your buyers pay you was changed",
+            before=(
+                "Where the buyers of your shop’s digital products pay you was just written or "
+                "changed on MarkX.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: correct it in your Seller centre under “Where buyers pay "
+                "you”, change your password, sign out on every device, and contact MarkX support "
+                "at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ገዢዎች የሚከፍሉዎት ቦታ ተቀይሯል",
+            before=(
+                "የሱቅዎ ዲጂታል ዕቃዎች ገዢዎች የሚከፍሉዎት ቦታ አሁን በማርክኤክስ ላይ ተጽፏል ወይም ተቀይሯል።",
+                "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
+                "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
     "auth.telegram_connected": {
         "en": _Words(
             subject="Telegram was connected to your account",

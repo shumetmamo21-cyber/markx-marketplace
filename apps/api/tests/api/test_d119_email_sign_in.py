@@ -52,6 +52,7 @@ from tests.factories import (
     join_team,
     make_seller,
     make_staff,
+    say_where_buyers_pay,
     staff_client,
 )
 
@@ -879,6 +880,7 @@ def test_an_account_without_a_phone_buys_a_digital_item_and_its_shop_sees_no_num
     fails: the item reaches the buyer once the shop records the payment. The
     shop's list of customers, kept by phone number (S-11), leaves this buyer
     out."""
+    say_where_buyers_pay(bazaar.a, bazaar.a_id)  # or it could accept none (D-132)
     listing = digital_items._digital(bazaar, "file")
     added = digital_items._upload(bazaar, listing["product_id"], digital_items.PHOTO)
     assert added.status_code == 200, added.text

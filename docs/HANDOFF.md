@@ -72,7 +72,9 @@ small repairs (D-128), and Part
 A.000000000000000000000000000000000000000000000 the same day by the session that carried out the
 founder's four-part request of 23 December 2026, part 1, a Telegram link alone opens nothing (D-130), and Part
 A.0000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair bills and
-email addresses that cannot be taken (D-131).
+email addresses that cannot be taken (D-131), and Part
+A.00000000000000000000000000000000000000000000000 the same day by the same session, part 3, a buyer of a
+digital product is not left alone (D-132).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -83,6 +85,36 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000000000 — A buyer of a digital product is not left alone (23 December 2026, D-132)
+
+Part 3 of the founder's four-part request of 23 December 2026. Branch
+`claude/loving-franklin-mjelvq-part3`, from `main` at `49b7327`. **Nothing
+deployed: no server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-132.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/digital-paying.md`.
+2. **Every shop that sells digital items has one thing to do:** its owner writes
+   where buyers pay, in the Seller centre under "Where buyers pay you". Until then
+   it cannot accept an order for a digital item. **Tell your shops before you
+   deploy this.**
+3. **The buyer reads the number and the name** on their order once the shop has
+   accepted, pays, and presses "I have paid" with the payment's reference.
+4. **The shop records the payment, or answers "I have not received it".** Nothing
+   is released before the shop records it.
+5. **If the shop does not answer for a day, or says no, the buyer can call you.**
+   You find the order under "Problems". You can speak with both sides; you cannot
+   end the order or give money back (D-132, section 3, says what is missing).
+6. **What needs you:** the PROVISIONAL values of D-132, and whether staff should
+   get the tools of section 3.
+
+**For the next engineer:** what is said about a payment lives in
+`orders/paying.py`; every function there is called with the seller order's row
+held. The full number leaves the server in two answers only, the owner's page and
+the buyer's own order (`full_number`). A row of `seller_buyer_payment_accounts` is
+never rewritten, because orders point at it.
 
 # Part A.0000000000000000000000000000000000000000000000 — Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
 

@@ -455,3 +455,70 @@ class SellerOrderReminder(Base):
     sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class DigitalPayment(Timestamps, Base):
+    """How the buyer of an accepted digital part pays the shop (D-132): where
+    they were told to pay, kept with the order, and whether they asked MarkX
+    for help because the shop does not record it. MarkX moves no money: only
+    the shop's own record releases the item (D-115)."""
+
+    __tablename__ = "digital_payments"
+    __table_args__ = (
+        CheckConstraint(
+            "(problem_reported_at is null) = (problem_text is null)", name="problem_and_its_words"
+        ),
+        Index(
+            "ix_digital_payments_problem",
+            "problem_reported_at",
+            postgresql_where=text("problem_reported_at is not null"),
+        ),
+    )
+
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT"), primary_key=True
+    )
+    # Null for a part accepted before shops wrote where buyers pay.
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_buyer_payment_accounts.id", ondelete="RESTRICT")
+    )
+    problem_reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    problem_text: Mapped[str | None] = mapped_column(Text)
+
+
+class ClaimAnswer(StrEnum):
+    NOT_RECEIVED = "not_received"
+
+
+class PaymentClaim(UUIDPrimaryKey, Base):
+    """The buyer of a digital part said "I have paid" (D-132): the way of
+    paying and the payment's reference. The buyer's word only; it releases
+    nothing. Correcting the reference writes another row, so what was said
+    before stays."""
+
+    __tablename__ = "payment_claims"
+    __table_args__ = (
+        in_check("method", DirectPaymentMethod),
+        in_check("answer", ClaimAnswer),
+        CheckConstraint("method <> 'cash'", name="not_cash"),
+        CheckConstraint(
+            "(answer is null) = (answered_at is null)"
+            " and (answer is null) = (answered_by_user_id is null)",
+            name="answer_fields_together",
+        ),
+        Index("ix_payment_claims_seller_order", "seller_order_id", "claimed_at"),
+    )
+
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("digital_payments.seller_order_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    method: Mapped[str] = mapped_column(Text, nullable=False)
+    reference: Mapped[str] = mapped_column(Text, nullable=False)
+    claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    answer: Mapped[str | None] = mapped_column(Text)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )

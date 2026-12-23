@@ -385,6 +385,51 @@ class ProblemOut(ApiModel):
     messages: list[ProblemMessageOut]
 
 
+class PayToOut(ApiModel):
+    """Where the buyer of a digital product pays the shop (D-132)."""
+
+    kind: Literal["telebirr", "bank"]
+    bank_name: str | None
+    account_name: str
+    # Only on the signed-in buyer's own order page.
+    account_number: str | None
+    account_last4: str
+
+
+class PaymentClaimOut(ApiModel):
+    """The buyer said "I have paid" (D-132). Their word, never a record."""
+
+    id: uuid.UUID
+    method: str
+    reference: str
+    claimed_at: datetime
+    answer: Literal["not_received"] | None
+    answered_at: datetime | None
+
+
+class DigitalPaymentOut(ApiModel):
+    """How an accepted digital part is being paid (D-132)."""
+
+    # Null for a part accepted before shops wrote where buyers pay.
+    pay_to: PayToOut | None
+    claims: list[PaymentClaimOut]
+    can_claim: bool
+    # The shop may answer "I have not received it".
+    can_answer: bool
+    can_report_problem: bool
+    # From when a problem may be reported, once "I have paid" was said.
+    problem_opens_at: datetime | None
+    problem_reported_at: datetime | None
+    # The buyer's words to MarkX: never in what the shop is sent.
+    problem_text: str | None
+    # Why the buyer should not pay to `pay_to` now: MarkX has suspended the
+    # shop, or the shop has written another place since.
+    hold_back: Literal["shop_suspended", "changed_since"] | None = None
+    # The shop may end the order: the buyer did not come back.
+    can_end: bool = False
+    end_opens_at: datetime | None = None
+
+
 class BuyerSellerOrderOut(ApiModel):
     id: uuid.UUID
     store_slug: str
@@ -413,6 +458,8 @@ class BuyerSellerOrderOut(ApiModel):
     # "Report a problem" is open: delivered, and inside the problem window.
     can_report_problem: bool
     problem: ProblemOut | None
+    # An accepted digital part (D-132): never on the tracking link.
+    digital_payment: DigitalPaymentOut | None = None
     # The one-time code (C-15), shown only while a handover is awaited, to
     # the signed-in buyer and, on a guest's order, on its tracking page
     # (D-108). Give it only after seeing the goods.
@@ -527,6 +574,23 @@ class PaymentRecordIn(ApiModel):
     digital_keys: dict[uuid.UUID, DigitalKey] = Field(default_factory=dict, max_length=30)
 
 
+class PaymentClaimIn(ApiModel):
+    """ "I have paid": how, and the payment's reference (D-132)."""
+
+    method: Literal["telebirr", "bank_transfer", "ethqr"]
+    reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class NotReceivedIn(ApiModel):
+    """The shop answers one "I have paid": the one it has read (D-132)."""
+
+    claim_id: uuid.UUID
+
+
+class PaymentProblemIn(ApiModel):
+    description: LongText
+
+
 class ReasonIn(ApiModel):
     reason: Reason
 
@@ -597,6 +661,11 @@ class SellerOrderOut(ApiModel):
     # order to the door, and only to the roles that see buyers' contacts.
     has_gate_photo: bool = False
     problem: ProblemOut | None
+    # An accepted digital part: what the buyer said of paying (D-132).
+    digital_payment: DigitalPaymentOut | None = None
+    # A digital part waits for the shop's answer, and the shop's owner has
+    # not written where buyers pay: it cannot be accepted yet (D-132).
+    where_to_pay_missing: bool = False
     shipment: ShipmentOut
     delivery_area: DeliveryAreaOut
     # Null until this seller confirms (blueprint C.5).

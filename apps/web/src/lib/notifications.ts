@@ -19,6 +19,7 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "seller.invitation_accepted" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/team` };
   if (n.template === "staff.invitation_accepted") return { text, href: `/${lang}/admin/staff` };
   if (n.template === "staff.invitation_confirmed") return { text, href: `/${lang}/admin` };
+  if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };
   // About signing in: the part of the account where it is put right. "Sign out

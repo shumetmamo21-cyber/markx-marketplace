@@ -40,6 +40,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
+from markx.orders import paying
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
 from markx.search.models import SearchQuery
 from markx.sellers.models import Seller, SellerStatus, Store
@@ -542,6 +543,10 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         select(func.count())
         .select_from(DisputeCase)
         .where(DisputeCase.status != CaseStatus.RESOLVED),
+    ) + _count(
+        # A digital product paid for and not released (D-132).
+        db,
+        select(func.count()).select_from(SellerOrder).where(paying.waiting_for_staff()),
     )
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     live = (

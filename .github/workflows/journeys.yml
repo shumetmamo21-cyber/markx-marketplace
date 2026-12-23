@@ -332,7 +332,8 @@ jobs:
       # photo, the words, a price and the photo it sells, kept by MarkX); it
       # is live at once. A guest finds it but is told a digital item needs an
       # account; a new buyer orders it with no address and no cash. The shop
-      # accepts, records the buyer's telebirr payment, and that releases the
+      # says where buyers pay (D-132), accepts, reads "I have paid", records
+      # the buyer's telebirr payment, and that releases the
       # photo: the buyer downloads exactly the bytes the shop sold, and the
       # same link refuses a visitor, the shop and a forged signature. Before
       # the page sweep, which then checks the shop's digital order and
@@ -340,6 +341,17 @@ jobs:
       - name: A digital photo, listed, ordered, paid to the shop and downloaded
         working-directory: apps/web
         run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
+
+      # D-132: the buyer of a digital item is not left alone. The shop says
+      # where buyers pay; the buyer says "I have paid" with the payment's
+      # reference; the shop answers that it received nothing; the buyer
+      # corrects the reference and asks MarkX for help; staff see the order in
+      # their list and all that was said; the shop records the payment after
+      # all, which alone releases the key. English and Amharic. It leaves a
+      # delivered digital order in the demo data.
+      - name: Paying for a digital item when the shop does not find the money
+        working-directory: apps/web
+        run: node e2e/digital-paying.mjs "$RUNNER_TEMP/shots"
 
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a

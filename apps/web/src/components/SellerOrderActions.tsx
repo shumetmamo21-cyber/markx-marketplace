@@ -17,7 +17,7 @@ import { ProblemNotice } from "./Resilience";
 
 type Order = components["schemas"]["SellerOrderOut"];
 type Payment = components["schemas"]["PaymentRecordIn"]["method"];
-type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed" | "return" | "payment" | "release" | "reply";
+type Kind = "confirm" | "decline" | "ready" | "dispatch" | "handover" | "failed" | "return" | "payment" | "release" | "unpaid" | "endUnpaid" | "reply";
 
 // Only once the goods are handed over, as the API decides (F-09, D-087): never in advance.
 const PAYABLE = ["delivered", "completed", "disputed"];
@@ -25,14 +25,17 @@ const PAYABLE = ["delivered", "completed", "disputed"];
 /** Refusals that say the order stands elsewhere by now: another tab or another
  * member was faster, or the answer to the same action was lost and this is its
  * second try. */
-export const MOVED_ON = ["order_not_awaiting_response", "order_move_not_allowed", "order_not_awaiting_handover", "order_not_dispatched", "payment_not_recordable", "already_paid"];
+export const MOVED_ON = ["order_not_awaiting_response", "order_move_not_allowed", "order_not_awaiting_handover", "order_not_dispatched", "payment_not_recordable", "already_paid", "order_not_awaiting_payment", "nothing_to_answer", "payment_claim_changed", "payment_problem_with_markx"];
 
 /** What this seller may do next, by the life cycle (G.6); the API checks again.
  * A digital order (D-115) is never packed or carried: once accepted, the
  * shop records the buyer's payment, which releases the item at once. */
-export function nextActions(order: Pick<Order, "status" | "delivery_method" | "paid_at" | "problem">): Kind[] {
+export function nextActions(order: Pick<Order, "status" | "delivery_method" | "paid_at" | "problem"> & Partial<Pick<Order, "digital_payment" | "where_to_pay_missing">>): Kind[] {
   if (order.delivery_method === "digital") {
-    const digital: Kind[] = order.status === "placed" ? ["confirm", "decline"] : order.status === "confirmed" && !order.paid_at ? ["release"] : [];
+    // Accepted only once the shop has said where buyers pay (D-132).
+    const digital: Kind[] = order.status === "placed" ? (order.where_to_pay_missing ? ["decline"] : ["confirm", "decline"]) : order.status === "confirmed" && !order.paid_at ? ["release"] : [];
+    if (order.digital_payment?.can_answer) digital.push("unpaid");
+    if (order.digital_payment?.can_end) digital.push("endUnpaid");
     if (order.problem && order.problem.status !== "resolved") digital.push("reply");
     return digital;
   }
@@ -56,7 +59,7 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
  * `trades`: whether the shop is active; another one may not accept an order,
  * and is told so instead of being refused (it may still decline it, and go on
  * with those it has). The answer to a problem stands with the problem. */
-export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> }) {
+export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: Pick<Messages, "seller" | "checkout" | "apiErrors" | "digital"> & { digitalPay: Pick<Messages["digitalPay"], "sayNotReceived" | "sayNotReceivedLead" | "endOrder" | "endOrderLead"> } }) {
   const s = t.seller;
   const d = t.digital;
   // "Mark as packed" comes to stand where "Accept the order" stood.
@@ -110,7 +113,7 @@ export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }
   if (!actions.length && !acted) return null;
   const label: Record<Kind, string> = {
     confirm: s.confirm, decline: s.decline, ready: s.markReady, dispatch: s.dispatch, handover: s.handover,
-    failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, release: d.release, reply: s.problemReply,
+    failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, release: d.release, unpaid: t.digitalPay.sayNotReceived, endUnpaid: t.digitalPay.endOrder, reply: s.problemReply,
   };
   // Declining and a failed delivery take something away: red (D-113).
   return (
@@ -138,7 +141,7 @@ export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }
               disabled={busy}
               autoFocus={closed === kind && open === null}
               onClick={() => show(kind)}
-              className={kind === "confirm" || kind === "release" ? BUTTON : kind === "decline" || kind === "failed" ? BUTTON_DANGER : BUTTON_QUIET}
+              className={kind === "confirm" || kind === "release" ? BUTTON : kind === "decline" || kind === "failed" || kind === "unpaid" || kind === "endUnpaid" ? BUTTON_DANGER : BUTTON_QUIET}
             >
               {label[kind]}
             </button>
@@ -262,7 +265,7 @@ export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }
           <p className="rounded-card border border-clay p-3 text-sm font-semibold">{d.releaseLead}</p>
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.paymentMethod}</span>
-            <select name="method" autoFocus defaultValue={DIGITAL_PAYMENTS.includes(order.payment_method as Payment) ? (order.payment_method as Payment) : "telebirr"} className={FIELD}>
+            <select name="method" autoFocus defaultValue={DIGITAL_PAYMENTS.find((m) => m === order.digital_payment?.claims.at(-1)?.method) ?? DIGITAL_PAYMENTS.find((m) => m === order.payment_method) ?? "telebirr"} className={FIELD}>
               {DIGITAL_PAYMENTS.map((m) => <option key={m} value={m}>{t.checkout[`pay_${m}`]}</option>)}
             </select>
           </label>
@@ -274,6 +277,34 @@ export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }
             </label>
           ))}
           {foot(d.release)}
+        </form>
+      ) : null}
+
+      {open === "unpaid" ? (
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // The claim this page shows: one the buyer has made since is not answered unread.
+            const claim = order.digital_payment?.claims.at(-1);
+            if (claim) void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment-not-received", { ...path, body: { claim_id: claim.id } }));
+          }}
+        >
+          <p className="text-sm font-semibold">{t.digitalPay.sayNotReceivedLead}</p>
+          {foot(t.digitalPay.sayNotReceived, BUTTON_FINAL)}
+        </form>
+      ) : null}
+
+      {open === "endUnpaid" ? (
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/end-unpaid", path));
+          }}
+        >
+          <p className="text-sm font-semibold">{t.digitalPay.endOrderLead}</p>
+          {foot(t.digitalPay.endOrder, BUTTON_FINAL)}
         </form>
       ) : null}
 

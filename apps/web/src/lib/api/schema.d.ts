@@ -3019,6 +3019,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say I Have Paid
+         * @description "I have paid" for a digital product the shop has accepted (D-132), or
+         *     its correction. The shop is told; nothing is released by it.
+         */
+        post: operations["say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/payment-problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report A Payment Problem
+         * @description The buyer paid for a digital product and does not get it: MarkX staff
+         *     are asked to look (D-132).
+         */
+        post: operations["report_a_payment_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__payment_problem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem": {
         parameters: {
             query?: never;
@@ -3603,6 +3645,27 @@ export interface paths {
         /** My Bill */
         get: operations["my_bill_api_v1_seller__seller_id__bills__bill_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/buyer-payment-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Buyer Payment Account
+         * @description Where this shop's buyers pay for a digital product. The owner only.
+         */
+        get: operations["read_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_get"];
+        /** Change Buyer Payment Account */
+        put: operations["change_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4260,6 +4323,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/end-unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Unpaid
+         * @description The buyer said they had paid, the shop found nothing, and nothing came
+         *     after that for a week: the shop ends the order (D-132).
+         */
+        post: operations["end_unpaid_api_v1_seller__seller_id__orders__seller_order_id__end_unpaid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo": {
         parameters: {
             query?: never;
@@ -4319,6 +4403,26 @@ export interface paths {
          *     link or key (typed here, `digital_keys`) to the buyer at once.
          */
         post: operations["record_seller_order_payment_api_v1_seller__seller_id__orders__seller_order_id__payment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment-not-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Not Received
+         * @description The shop's answer to "I have paid" when the money is not there (D-132).
+         */
+        post: operations["say_not_received_api_v1_seller__seller_id__orders__seller_order_id__payment_not_received_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5468,6 +5572,45 @@ export interface components {
             /** Recipient Name */
             recipient_name: string | null;
         };
+        /**
+         * BuyerPaymentAccountIn
+         * @description Where the buyers of this shop's digital products pay it (D-132).
+         */
+        BuyerPaymentAccountIn: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Bank Name */
+            bank_name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
+        /**
+         * BuyerPaymentAccountOut
+         * @description In full, to the shop's owner only: buyers are shown it as it stands.
+         */
+        BuyerPaymentAccountOut: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Bank Name */
+            bank_name: string | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
         /** BuyerSellerOrderOut */
         BuyerSellerOrderOut: {
             /** Can Cancel */
@@ -5488,6 +5631,7 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            digital_payment?: components["schemas"]["DigitalPaymentOut"] | null;
             /** Events */
             events: components["schemas"]["StatusEventOut"][];
             /** Handover Code */
@@ -5988,6 +6132,36 @@ export interface components {
         DigitalLinkIn: {
             /** Link */
             link: string;
+        };
+        /**
+         * DigitalPaymentOut
+         * @description How an accepted digital part is being paid (D-132).
+         */
+        DigitalPaymentOut: {
+            /** Can Answer */
+            can_answer: boolean;
+            /** Can Claim */
+            can_claim: boolean;
+            /**
+             * Can End
+             * @default false
+             */
+            can_end: boolean;
+            /** Can Report Problem */
+            can_report_problem: boolean;
+            /** Claims */
+            claims: components["schemas"]["PaymentClaimOut"][];
+            /** End Opens At */
+            end_opens_at?: string | null;
+            /** Hold Back */
+            hold_back?: ("shop_suspended" | "changed_since") | null;
+            pay_to: components["schemas"]["PayToOut"] | null;
+            /** Problem Opens At */
+            problem_opens_at: string | null;
+            /** Problem Reported At */
+            problem_reported_at: string | null;
+            /** Problem Text */
+            problem_text: string | null;
         };
         /** DispatchIn */
         DispatchIn: {
@@ -7027,6 +7201,17 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * NotReceivedIn
+         * @description The shop answers one "I have paid": the one it has read (D-132).
+         */
+        NotReceivedIn: {
+            /**
+             * Claim Id
+             * Format: uuid
+             */
+            claim_id: string;
+        };
         /** NotificationOut */
         NotificationOut: {
             /**
@@ -7357,6 +7542,67 @@ export interface components {
             pause_after_days: number;
             /** Payment Details */
             payment_details: string | null;
+        };
+        /**
+         * PayToOut
+         * @description Where the buyer of a digital product pays the shop (D-132).
+         */
+        PayToOut: {
+            /** Account Last4 */
+            account_last4: string;
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string | null;
+            /** Bank Name */
+            bank_name: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
+        /**
+         * PaymentClaimIn
+         * @description "I have paid": how, and the payment's reference (D-132).
+         */
+        PaymentClaimIn: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "telebirr" | "bank_transfer" | "ethqr";
+            /** Reference */
+            reference: string;
+        };
+        /**
+         * PaymentClaimOut
+         * @description The buyer said "I have paid" (D-132). Their word, never a record.
+         */
+        PaymentClaimOut: {
+            /** Answer */
+            answer: "not_received" | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Claimed At
+             * Format: date-time
+             */
+            claimed_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Method */
+            method: string;
+            /** Reference */
+            reference: string;
+        };
+        /** PaymentProblemIn */
+        PaymentProblemIn: {
+            /** Description */
+            description: string;
         };
         /** PaymentRecordIn */
         PaymentRecordIn: {
@@ -8974,6 +9220,7 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            digital_payment?: components["schemas"]["DigitalPaymentOut"] | null;
             /** Estimated Fee Santim */
             estimated_fee_santim: number;
             /** Events */
@@ -9052,6 +9299,11 @@ export interface components {
             status: string;
             /** Total Santim */
             total_santim: number;
+            /**
+             * Where To Pay Missing
+             * @default false
+             */
+            where_to_pay_missing: boolean;
         };
         /**
          * SellerOut
@@ -15416,6 +15668,82 @@ export interface operations {
             };
         };
     };
+    say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_a_payment_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__payment_problem_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentProblemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_a_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_post: {
         parameters: {
             query?: {
@@ -16376,6 +16704,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerPaymentAccountOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerPaymentAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerPaymentAccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -17778,6 +18172,40 @@ export interface operations {
             };
         };
     };
+    end_unpaid_api_v1_seller__seller_id__orders__seller_order_id__end_unpaid_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     seller_order_gate_photo_api_v1_seller__seller_id__orders__seller_order_id__gate_photo_get: {
         parameters: {
             query?: never;
@@ -17863,6 +18291,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PaymentRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_not_received_api_v1_seller__seller_id__orders__seller_order_id__payment_not_received_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotReceivedIn"];
             };
         };
         responses: {

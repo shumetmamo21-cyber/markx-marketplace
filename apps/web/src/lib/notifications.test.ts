@@ -19,6 +19,7 @@ const TEMPLATES = [
   "report.resolved", "review.received_for_seller", "review.seller_replied", "seller.application_approved",
   "seller.application_rejected", "seller.documents_requested", "seller.member_added", "seller.payout_account_changed",
   "seller.reinstated", "seller.suspended", "seller.verification_level_changed", "seller.weekly_report",
+  "order.digital_paid_for_seller", "order.digital_not_received", "order.digital_problem_for_seller", "order.digital_ended_unpaid", "seller.payment_details_changed",
   "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
   "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
 ];

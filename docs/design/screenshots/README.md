@@ -20,3 +20,4 @@ The names say what a picture shows:
 - [Small repairs of 23 December 2026](repairs.md): 8 pages
 - [The code from the bot](telegram-code.md): 7 pages, and what the bot and the emails say
 - [Fair bills, and an address that comes back](fair-bills.md): 4 pages, and the email
+- [Paying for a digital item](digital-paying.md): 11 pages, and what the bot and the email say

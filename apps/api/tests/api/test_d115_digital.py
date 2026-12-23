@@ -47,7 +47,13 @@ from markx.orders.models import OrderItem
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, image_bytes, make_listing, new_idempotency_key
+from tests.factories import (
+    add_to_cart,
+    image_bytes,
+    make_listing,
+    new_idempotency_key,
+    say_where_buyers_pay,
+)
 
 PHOTO = image_bytes("PNG", (96, 64))
 LINK = "https://downloads.example.com/markx/entoto-guide.pdf?token=abc123"
@@ -61,7 +67,11 @@ MIGRATION_0026 = (
 
 @pytest.fixture
 def bazaar(db: DbSession) -> Bazaar:
-    return Bazaar(db)
+    made = Bazaar(db)
+    # A shop accepts a digital order only once its owner has written where
+    # buyers pay (D-132, `test_d132_paying_for_a_digital_item.py`).
+    say_where_buyers_pay(made.a, made.a_id)
+    return made
 
 
 def _digital(bazaar: Bazaar, kind: str, **overrides: Any) -> dict[str, Any]:
