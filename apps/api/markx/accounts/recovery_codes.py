@@ -34,7 +34,13 @@ from enum import StrEnum
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import AccountRecoveryCode, EmailLink, EmailLinkPurpose
+from markx.accounts.models import (
+    AccountRecoveryCode,
+    EmailLink,
+    EmailLinkPurpose,
+    RemovalStatus,
+    TelegramRemoval,
+)
 from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import settings_store
@@ -155,6 +161,22 @@ def revoke_reset_links(db: Session, user_id: uuid.UUID, now: datetime) -> int:
         .execution_options(synchronize_session=False)
     ).all()
     return len(ended)
+
+
+def telegram_removal_waits(db: Session, user_id: uuid.UUID) -> bool:
+    """Whether the account's Telegram account is being taken off for good and can
+    still be called back (F-24, D-135, `telegram_removal`): until then neither it
+    nor the number that came with it signs in. The caller holds the account's
+    row, so nothing begins or ends meanwhile."""
+    return (
+        db.scalar(
+            select(TelegramRemoval.id).where(
+                TelegramRemoval.user_id == user_id,
+                TelegramRemoval.status == RemovalStatus.WAITING.value,
+            )
+        )
+        is not None
+    )
 
 
 def telegram_blocked_until(db: Session, user_id: uuid.UUID, now: datetime) -> datetime | None:

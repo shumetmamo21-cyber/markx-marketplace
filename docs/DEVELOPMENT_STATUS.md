@@ -3,7 +3,7 @@
 ## The state in short (23 December 2026)
 
 **Built and tested** (the code is on `main`, at `bad5d4f` when this was written,
-and on the branch of D-134):
+and on the branch of D-135):
 
 - Everything the blueprint planned for Release 1: catalogue, search, offers,
   cart, checkout (also as a guest), orders to the handover, problems, reviews,
@@ -16,31 +16,34 @@ and on the branch of D-134):
   fair bills, and an address that comes back to its owner (D-131); a buyer of a
   digital product who is not left alone (D-132); the blueprint is edition 3.0
   (D-129); a second look before real customers (D-133); fair reviews, "Did you get
-  this order?", old records that go, and answers about people's data (D-134).
+  this order?", old records that go, and answers about people's data (D-134); a
+  Telegram account taken off for good, and staff who can end a digital order (D-135).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-134 was deployed by the
+version the founder last put there; **none of D-126 to D-135 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
 MarkX holds no money); a courier's system; an outside monitor; a restore of a
-backup on a separate machine; staff tools for the cases named in D-132, section 3,
-and for F-24. A native speaker's review of the Amharic, and a try of the bot's
+backup on a separate machine; a way to delete an account. A native speaker's review of the Amharic, and a try of the bot's
 newest messages on a real phone, are open.
 
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
 end of `docs/DECISIONS.md`.
 
-**Next task:** parts 3 and 4 of the founder's request "make MarkX ready for the first
-real customers" (D-135 and D-136).
+**Next task:** part 4 of the founder's request "make MarkX ready for the first
+real customers" (D-136).
 
 *How to read on: the newest part stands first; older text below is kept as it was
 written. Decisions: `docs/DECISIONS.md`. The last session's report:
 `docs/HANDOFF.md`.*
 
-**Last updated:** 23 December 2026, by the session carrying out **part 2 of the
-founder's second four-part request of 23 December 2026** (D-134: the three old
+**Last updated:** 23 December 2026, by the session carrying out **part 3 of the
+founder's second four-part request of 23 December 2026** (D-135: a Telegram account
+taken off for good; staff and a digital order), on branch
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. Before it, the
+same day and session: **part 2 of that request** (D-134: the three old
 findings of the first audit), on branch `claude/modest-albattani-t6v1dd-part2`,
 from `main` at `bad5d4f`. Before it, the same day and session: **part 1 of that
 request** (D-133: the second look
@@ -128,6 +131,23 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
+
+**Part 3 of the founder's second four-part request of 23 December 2026.** Branch
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. One migration
+(`0042`: one new, empty table, three empty columns, one more move allowed by the
+database's own rule); nothing deployed; no account or paid resource. Six PROVISIONAL
+values, P-135-1 to P-135-6. Details: `docs/DECISIONS.md`, D-135. Pictures and what is
+said: `docs/design/screenshots/telegram-off.md`.
+
+| The founder decided | What was built | Proof |
+| --- | --- | --- |
+| 1. A Telegram account is taken off for good by the owner (F-24) | It stops at once, both sides are told, a link in the email calls it back for 7 days, then the tie is cut | `test_d135_telegram_off_for_good.py`; the journey `telegram-off` |
+| 1. Without a confirmed address: two members of staff | One checks an order, another approves | `test_without_a_confirmed_address_two_members_of_staff_agree_first` |
+| 2. Staff and a digital order that was said to be paid | Looked at, written to both, ended with a reason; never a payment, the item or money | `test_d135_staff_and_a_paid_digital_order.py`; the journey `staff-ends-digital` |
+
+**One independent review,** and one check of its repairs: D-135, section 6.
 
 ## Fair reviews, sales not lost, old records, people's data (23 December 2026, D-134)
 

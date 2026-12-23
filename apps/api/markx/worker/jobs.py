@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from markx.accounts import telegram_removal
 from markx.billing import service as billing
 from markx.core.db import session_scope
 from markx.offers import service as offers
@@ -109,6 +110,9 @@ JOBS: tuple[Job, ...] = (
     # the pause on new orders when it stays unpaid.
     Job("billing.prepare_monthly", timedelta(hours=1), billing.prepare_monthly_bills),
     Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause),
+    # The Telegram accounts that owners take off for good, seven days after they
+    # were told how to call it back (D-135).
+    Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),
     # Deleting old search logs and rate-limit counters (H.2). PROVISIONAL
     # periods (F-08, D-083): the founder must confirm them before going live.
     Job("retention.prune", timedelta(days=1), retention.prune),

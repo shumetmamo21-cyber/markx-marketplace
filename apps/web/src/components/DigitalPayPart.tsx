@@ -56,6 +56,7 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
             <>
               <p className="font-semibold">{fill(w.helpAsked, { date: date(payment.problem_reported_at) })}</p>
               <p className="whitespace-pre-line wrap-anywhere text-sm text-slate">{payment.problem_text}</p>
+              {payment.looked_at ? <p className="text-sm font-semibold">{fill(w.lookedAt, { date: date(payment.looked_at) })}</p> : null}
             </>
           ) : payment.problem_opens_at && !payment.can_report_problem ? (
             <p className="text-sm text-slate">{fill(w.helpFrom, { time: date(payment.problem_opens_at) })}</p>
@@ -77,6 +78,18 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
           apiErrors: t.apiErrors,
         }}
       />
+    </Note>
+  );
+}
+
+/** MarkX staff ended the order (D-135): that they did, and who has the money. */
+export function EndedByStaff({ ended, shop = false, t }: { ended: boolean | undefined; shop?: boolean; t: Pick<Messages, "digitalPay"> }) {
+  const w = t.digitalPay;
+  if (!ended) return null;
+  return (
+    <Note tone="problem" className="space-y-1 text-sm" data-ended-by-staff="">
+      <p className="font-semibold">{w.staffEnded}</p>
+      <p>{shop ? w.staffEndedShop : w.staffEndedBuyer}</p>
     </Note>
   );
 }
@@ -131,6 +144,7 @@ export function StaffPaid({ part, lang, t }: { part: Part; lang: Locale; t: Mess
         <>
           <p className="font-semibold">{fill(w.staffHelp, { date: date(payment.problem_reported_at) })}</p>
           <p className="whitespace-pre-line wrap-anywhere">{payment.problem_text}</p>
+          {payment.looked_at ? <p>{fill(w.lookedAt, { date: date(payment.looked_at) })}</p> : null}
         </>
       ) : null}
       {part.status === "confirmed" ? <p>{w.staffDo}</p> : null}

@@ -16,12 +16,12 @@ type T = Pick<Messages, "received" | "labels" | "apiErrors">;
 type Asked = { received?: Received | null; conversation?: Talk | null };
 
 /** What was written, and the field for an answer once staff have asked. */
-function TalkPart({ talk, whose, t }: { talk: Talk | null | undefined; whose: Whose; t: T }) {
+function TalkPart({ talk, whose, t, alone = false }: { talk: Talk | null | undefined; whose: Whose; t: T; alone?: boolean }) {
   const w = t.received;
   if (!talk?.messages.length) return null;
   return (
-    <div className="space-y-2 border-t border-line pt-3">
-      <h4 className="font-semibold">{w.talkTitle}</h4>
+    <div className={`space-y-2 ${alone ? "" : "border-t border-line pt-3"}`}>
+      <h3 className="font-semibold">{w.talkTitle}</h3>
       <p className="text-slate">{w.talkAll}</p>
       <ul className="space-y-1">
         {talk.messages.map((message, index) => (
@@ -63,7 +63,7 @@ export function ReceivedPart({ part, whose, lang, t }: { part: Asked; whose: Who
           <TalkPart talk={talk} whose={whose} t={t} />
         </Note>
       ) : talk?.messages.length ? (
-        <Note as="section" className="space-y-2 text-sm"><TalkPart talk={talk} whose={whose} t={t} /></Note>
+        <Note as="section" tone={talk.open ? "ask" : "plain"} className="space-y-2 text-sm" data-buyer-talk=""><TalkPart alone talk={talk} whose={whose} t={t} /></Note>
       ) : null}
     </Notices>
   );
@@ -74,7 +74,10 @@ export function ReceivedPart({ part, whose, lang, t }: { part: Asked; whose: Who
 export function ShopReceived({ part, whose, t }: { part: Asked; whose: Whose; t: T }) {
   const w = t.received;
   const { received: asked, conversation: talk } = part;
-  if (asked?.answer !== "yes") return null;
+  if (asked?.answer !== "yes") {
+    // A digital order whose buyer asked MarkX for help (D-135).
+    return talk?.messages.length ? <Note as="section" tone={talk.open ? "ask" : "plain"} className="space-y-2 text-sm" data-shop-talk=""><TalkPart alone talk={talk} whose={whose} t={t} /></Note> : null;
+  }
   return (
     <Note as="section" tone={asked.waits_for_staff ? "problem" : "plain"} className="space-y-2 text-sm" data-shop-received="">
       <h2 className="text-base font-bold">{w.shopTitle}</h2>

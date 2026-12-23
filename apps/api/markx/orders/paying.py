@@ -21,7 +21,10 @@ MarkX releases the item (D-115). Around that:
 - if the shop is silent for `orders.digital_silence_hours`, or has answered
   that it received nothing, the buyer can report a problem. MarkX staff then
   see the order in their list of problems until it ends, and it no longer
-  counts against the buyer's open orders (PROVISIONAL P-132-2 and P-132-4).
+  counts against the buyer's open orders (PROVISIONAL P-132-2 and P-132-4);
+- staff can mark that report as looked at, write to both sides (`talk`) and end
+  the order with a reason (D-135, `aftercare`). They never record a payment,
+  release the item or move money.
 
 Every function here is called with the seller order's row locked, as every
 move of a part is (`orders.service`)."""
@@ -35,7 +38,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import and_, exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
@@ -53,6 +56,14 @@ from markx.sellers.models import BuyerPaymentAccount, Seller, SellerStatus
 CLAIMS_PER_ORDER = 5  # PROVISIONAL P-132-3
 END_UNPAID_AFTER = timedelta(days=7)  # PROVISIONAL P-132-8
 END_REPORTED_AFTER = timedelta(days=30)  # PROVISIONAL P-132-8
+# PROVISIONAL (P-135-3, D-135): a report that staff have looked at comes back to
+# the top of their list, and to the watch, after this time.
+#   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
+#   GOES LIVE.
+LOOK_AGAIN_AFTER = timedelta(days=7)
+# PROVISIONAL (P-135-4, D-135): how long both sides can still answer after staff
+# ended the order.
+ANSWER_AFTER_END = timedelta(days=7)
 # The letters, digits and signs that telebirr's and the banks' own references
 # are made of; nothing that could be a sentence or a link.
 _REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9/._-]{3,39}")
@@ -90,6 +101,62 @@ def waiting_for_staff() -> Any:
         # Also inside a query that reads those rows itself.
         .correlate(SellerOrder),
     )
+
+
+def due(reported_at: datetime, looked_at: datetime | None, decide: timedelta) -> datetime:
+    """By when staff look at a report: within their usual time, and once they
+    have looked, again later."""
+    return reported_at + decide if looked_at is None else looked_at + LOOK_AGAIN_AFTER
+
+
+def overdue(now: datetime, decide: timedelta) -> Any:
+    """The same as a condition on `DigitalPayment`."""
+    return or_(
+        and_(DigitalPayment.looked_at.is_(None), DigitalPayment.problem_reported_at < now - decide),
+        DigitalPayment.looked_at < now - LOOK_AGAIN_AFTER,
+    )
+
+
+def ended_by_staff_lately(now: datetime) -> Any:
+    """Staff ended the order, and both sides can still answer: a condition on
+    `SellerOrder`."""
+    return (
+        exists()
+        .where(
+            DigitalPayment.seller_order_id == SellerOrder.id,
+            DigitalPayment.ended_by_staff_at > now - ANSWER_AFTER_END,
+        )
+        .correlate(SellerOrder)
+    )
+
+
+def look_at(db: Session, seller_order: SellerOrder, *, user_id: uuid.UUID, now: datetime) -> bool:
+    """Staff have looked at the buyer's report. False: they had already."""
+    payment = _reported(db, seller_order)
+    if payment.looked_at is not None and now < payment.looked_at + LOOK_AGAIN_AFTER:
+        return False
+    payment.looked_at = now
+    payment.looked_by_user_id = user_id
+    db.flush()
+    return True
+
+
+def _reported(db: Session, seller_order: SellerOrder) -> DigitalPayment:
+    """The payment of a part whose buyer asked MarkX for help and that still
+    waits for the shop."""
+    _refuse_unless_waiting(seller_order)
+    payment = db.get(DigitalPayment, seller_order.id, populate_existing=True)
+    if payment is None or payment.problem_reported_at is None:
+        raise Conflict(
+            "payment_not_reported", "The buyer has not asked MarkX for help with this order."
+        )
+    return payment
+
+
+def ended_by_staff(db: Session, seller_order: SellerOrder, *, now: datetime) -> None:
+    """Called before the part moves: staff end only what was reported."""
+    _reported(db, seller_order).ended_by_staff_at = now
+    db.flush()
 
 
 def claims_of(db: Session, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[PaymentClaim]]:
@@ -331,6 +398,8 @@ def views(
             "problem_text": payment.problem_text
             if payment is not None and reader is not Reader.SHOP
             else None,
+            "looked_at": payment.looked_at if payment is not None else None,
+            "ended_by_staff": payment is not None and payment.ended_by_staff_at is not None,
             "can_end": ends is not None and now >= ends,
             "end_opens_at": ends,
         }

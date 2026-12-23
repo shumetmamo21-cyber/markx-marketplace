@@ -14,7 +14,14 @@ of their own (D-098), with a written reason, once.
   over. A wrong decision is put right by taking the fee back (D-116).
 * *Not delivered.* Nothing is charged and nothing changes.
 
-Nothing here records a payment or moves the buyer's or the shop's money.
+**A digital order that was said to be paid** (D-135). The buyer paid the shop,
+the shop does not release the item, and the buyer asked MarkX for help
+(`paying`). Staff mark the report as looked at, write to both sides, and can end
+the order with a reason, which is the last message of the conversation: both are
+told and can answer it. Whether money was paid, staff cannot know, and MarkX never
+holds it.
+
+Nothing here records a payment, releases an item or moves anybody's money.
 """
 
 from __future__ import annotations
@@ -32,7 +39,7 @@ from markx.audit.service import Actor
 from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict, NotFound
 from markx.delivery.models import ShipmentStatus
-from markx.orders import received, service, talk
+from markx.orders import paying, received, service, talk
 from markx.orders.models import (
     ActorType,
     Order,
@@ -131,6 +138,49 @@ def staff_write(
         order = service._parent(db, part)
         service._notify_buyer(db, part, order, "order.talk")
         service._notify_seller(db, part, order, "order.talk_for_seller")
+    return part
+
+
+def look_at_report(
+    db: Session, actor: Actor, seller_order_id: uuid.UUID, *, now: datetime | None = None
+) -> SellerOrder:
+    """Staff have looked at a buyer's report about a digital order (D-135): the
+    buyer reads that they have, and it comes back to the list later."""
+    assert actor.user_id is not None
+    part = service._lock_seller_order(db, seller_order_id)
+    service._refuse_staff_conflict(db, actor, part, "order.look_at_report")
+    if paying.look_at(db, part, user_id=actor.user_id, now=now or _now()):
+        audit.record_by(db, actor, "order.look_at_report", "seller_order", part.id)
+    return part
+
+
+def end_reported(
+    db: Session, actor: Actor, seller_order_id: uuid.UUID, *, reason: str,
+    now: datetime | None = None,
+) -> SellerOrder:  # fmt: skip
+    """Staff end a digital order whose buyer asked for help (D-135). The item is
+    not released, no payment is recorded, and what is held for it is free."""
+    part = service._lock_seller_order(db, seller_order_id)
+    service._refuse_staff_conflict(db, actor, part, "order.end_reported")
+    now = now or _now()
+    paying.ended_by_staff(db, part, now=now)
+    service._move(
+        db, part, SellerOrderStatus.CANCELLED, actor_type=ActorType.STAFF,
+        actor_user_id=actor.user_id, reason="ended_by_staff", now=now,
+    )  # fmt: skip
+    service._release_everything(
+        db, [part.id], actor_type=ActorType.STAFF, actor_user_id=actor.user_id, now=now
+    )
+    talk.write(
+        db, part, author=ActorType.STAFF, user_id=actor.user_id, body=reason,
+        idempotency_key=None, now=now, counted=False,
+    )  # fmt: skip
+    audit.record_by(
+        db, actor, "order.end_reported", "seller_order", part.id, after={"reason": reason}
+    )
+    order = service._parent(db, part)
+    service._notify_buyer(db, part, order, "order.ended_by_staff")
+    service._notify_seller(db, part, order, "order.ended_by_staff_for_seller")
     return part
 
 

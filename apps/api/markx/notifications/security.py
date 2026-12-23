@@ -47,6 +47,12 @@ PASSWORD_CHANGED = "auth.password_changed"  # noqa: S105 (a template's name)
 RECOVERY_CODE_ISSUED = "auth.recovery_code_issued"
 # Where a shop's buyers pay it (D-132): told to the shop's owner like these.
 PAYMENT_DETAILS_CHANGED = "seller.payment_details_changed"
+# A Telegram account taken off for good (D-135). The first one's email has the
+# link that calls it back and is sent by `accounts.telegram_removal`.
+TELEGRAM_REMOVAL_STARTED = "auth.telegram_removal_started"
+TELEGRAM_REMOVAL_CALLED_BACK = "auth.telegram_removal_called_back"
+TELEGRAM_REMOVAL_REFUSED = "auth.telegram_removal_refused"
+TELEGRAM_REMOVED = "auth.telegram_removed"
 
 # What also goes by email, and what it counts as.
 EMAILED: dict[str, EmailPurpose] = {
@@ -56,6 +62,8 @@ EMAILED: dict[str, EmailPurpose] = {
     PASSWORD_CHANGED: EmailPurpose.NOTICE,
     RECOVERY_CODE_ISSUED: EmailPurpose.WARNING,
     PAYMENT_DETAILS_CHANGED: EmailPurpose.NOTICE,
+    TELEGRAM_REMOVAL_CALLED_BACK: EmailPurpose.NOTICE,
+    TELEGRAM_REMOVED: EmailPurpose.NOTICE,
 }
 # How long the worker keeps trying: a late notice still helps.
 GIVE_UP = timedelta(hours=24)

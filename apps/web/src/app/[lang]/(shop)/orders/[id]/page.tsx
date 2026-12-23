@@ -3,7 +3,7 @@ import { cache } from "react";
 
 import { AddToCart } from "@/components/AddToCart";
 import { DigitalItem } from "@/components/DigitalItem";
-import { DigitalPayPart } from "@/components/DigitalPayPart";
+import { DigitalPayPart, EndedByStaff } from "@/components/DigitalPayPart";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -141,7 +141,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         );
         const first = (
           <>
-            {/* The shop says it did not arrive: the buyer is asked (D-134). */}
+            <EndedByStaff ended={part.digital_payment?.ended_by_staff} t={t} />
+            {/* The shop says it did not arrive: the buyer is asked (D-134). Or staff write about it. */}
             <ReceivedPart part={part} whose={{ orderId: order.id, partId: part.id }} lang={lang} t={t} />
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
             {stage === "pay_shop" ? (

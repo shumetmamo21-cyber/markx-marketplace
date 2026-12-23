@@ -104,7 +104,65 @@ TelegramSignInRefusal = Literal[
     "telegram_in_use",
     "phone_on_other_account",
     "wrong_codes",
+    "telegram_being_removed",
 ]
+
+
+class TelegramRemovalStateOut(ApiModel):
+    """Whether the signed-in person can take their account's Telegram account off
+    for good, and how far it is when they have asked (F-24, D-135)."""
+
+    # There is one, connected or only remembered.
+    has_telegram: bool
+    # Null: they can ask. An account needs an email address and a password as its
+    # way in afterwards; the account of MarkX staff keeps its Telegram account.
+    refusal: Literal["needs_email", "staff_account"] | None
+    # The owner calls it back by email; otherwise two members of staff agree first.
+    by_email: bool
+    open: TelegramRemovalOut | None
+
+
+class TelegramRemovalOut(ApiModel):
+    """A Telegram account being taken off for good."""
+
+    status: Literal["waiting_for_staff", "waiting"]
+    asked_at: datetime
+    # When it is done; until then the link in the email calls it back.
+    cuts_at: datetime | None
+    by_email: bool
+    # That email has not gone out yet; the time runs from when it has.
+    waits_for_email: bool
+
+
+class TelegramRemovalIn(ApiModel):
+    password: Annotated[str, StringConstraints(min_length=1, max_length=256)] | None = None
+
+
+class TelegramRecallIn(ApiModel):
+    token: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9a-f]{64}$")]
+
+
+class StaffTelegramRemovalOut(ApiModel):
+    """For staff (D-135): who asks, and how far it is."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    name: str | None
+    email: str | None
+    status: Literal["waiting_for_staff", "waiting"]
+    route: Literal["email", "staff"]
+    asked_at: datetime
+    checked_by: str | None
+    checked_by_you: bool
+    checked_at: datetime | None
+    checked_order: str | None
+    cuts_at: datetime | None
+    waits_for_email: bool
+    has_orders: bool
+
+
+class TelegramRemovalStopIn(ApiModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
 class TelegramWebSignInStateOut(ApiModel):

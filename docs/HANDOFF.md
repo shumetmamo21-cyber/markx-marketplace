@@ -80,7 +80,9 @@ blueprint's edition 3.0 and less to read (D-129), and Part
 A.0000000000000000000000000000000000000000000000000 the same day by the session that carried out the founder's
 second four-part request of that day, part 1, the second look before real customers (D-133), and Part
 A.00000000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair reviews,
-sales not lost, old records and people's data (D-134).
+sales not lost, old records and people's data (D-134), and Part
+A.000000000000000000000000000000000000000000000000000 the same day by the same session,
+part 3, a Telegram account taken off for good, and staff and a digital order (D-135).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -91,6 +93,29 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.000000000000000000000000000000000000000000000000000 — A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
+
+Part 3 of the founder's second four-part request of 23 December 2026. Branch
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. **Nothing
+deployed: no server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-135.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/telegram-off.md`.
+2. **Somebody with a wrong Telegram account on their MarkX account** opens "Sign-in and
+   security" and takes it off, with their password. Until this server sends email, or
+   where the address is not confirmed, it needs two of your staff, in the staff area
+   under "Account recovery". **With one member of staff alone it cannot be done.**
+3. **A digital order that was said to be paid** can be looked at, talked about and ended
+   in the orders desk. MarkX still cannot give money back: it never holds any.
+4. **What needs you:** the six values P-135-1 to P-135-6.
+
+**For the next engineer:** `recovery_codes.telegram_removal_waits` is asked wherever a
+Telegram account or its number signs in or is connected; a new way in must ask it too.
+`talk.open_now` says when an order may be spoken about. The database's rule about
+`users.bound_telegram_id` is in migration `0042`.
 
 # Part A.00000000000000000000000000000000000000000000000000 — Fair reviews, sales not lost, old records, people's data (23 December 2026, D-134)
 

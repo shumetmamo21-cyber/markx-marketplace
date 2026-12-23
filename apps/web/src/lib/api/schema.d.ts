@@ -1007,6 +1007,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/end-reported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff End A Reported Order
+         * @description Staff end such an order, with a written reason that both sides read and can
+         *     answer (D-135). No payment is recorded and the item is not released.
+         */
+        post: operations["staff_end_a_reported_order_api_v1_admin_orders_seller_orders__seller_order_id__end_reported_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/look-at-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Have Looked At A Report
+         * @description Staff have looked at the buyer's report about a digital order that was said
+         *     to be paid (D-135).
+         */
+        post: operations["staff_have_looked_at_a_report_api_v1_admin_orders_seller_orders__seller_order_id__look_at_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/problem/photos": {
         parameters: {
             query?: never;
@@ -1698,6 +1740,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/telegram-removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Telegram Removals
+         * @description Owners who take a Telegram account off their account for good, the oldest
+         *     first: those that wait for two members of staff, and those that can still be
+         *     called back.
+         */
+        get: operations["list_telegram_removals_api_v1_admin_telegram_removals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/telegram-removals/{removal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Telegram Removal
+         * @description The second of two, never the one who checked it: signing in with that
+         *     Telegram account stops, and it is taken off seven days later. Logged.
+         */
+        post: operations["approve_telegram_removal_api_v1_admin_telegram_removals__removal_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/telegram-removals/{removal_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Telegram Removal
+         * @description The first of two: what the person told you about one of the account's own
+         *     orders, as for a recovery code. Logged, a wrong try too.
+         */
+        post: operations["check_telegram_removal_api_v1_admin_telegram_removals__removal_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/telegram-removals/{removal_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Telegram Removal
+         * @description Refuse it, or call it back while it can still be: the Telegram account
+         *     stays. Logged with the reason.
+         */
+        post: operations["stop_telegram_removal_api_v1_admin_telegram_removals__removal_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email": {
         parameters: {
             query?: never;
@@ -2002,6 +2129,27 @@ export interface paths {
         put?: never;
         /** Telegram Sign In */
         post: operations["telegram_sign_in_api_v1_auth_telegram_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram/removal/call-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call Telegram Removal Back
+         * @description The link in the email about it (D-135): everything is as before, and every
+         *     phone and computer is signed out. Nobody has to be signed in.
+         */
+        post: operations["call_telegram_removal_back_api_v1_auth_telegram_removal_call_back_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3554,6 +3702,34 @@ export interface paths {
          *     sign-in is recent. Replaces any earlier link not used yet.
          */
         post: operations["start_telegram_link_api_v1_me_telegram_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/telegram/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Telegram Removal
+         * @description Taking the account's Telegram account off for good: whether the person can
+         *     ask, and how far it is (F-24, D-135).
+         */
+        get: operations["read_telegram_removal_api_v1_me_telegram_removal_get"];
+        put?: never;
+        /**
+         * Ask For Telegram Removal
+         * @description Take the Telegram account off for good, with the account's password (F-24,
+         *     D-135). With a confirmed email address signing in with it stops at once, and a
+         *     link in the email calls it back for seven days; without one two members of
+         *     staff agree first.
+         */
+        post: operations["ask_for_telegram_removal_api_v1_me_telegram_removal_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6442,8 +6618,15 @@ export interface components {
             claims: components["schemas"]["PaymentClaimOut"][];
             /** End Opens At */
             end_opens_at?: string | null;
+            /**
+             * Ended By Staff
+             * @default false
+             */
+            ended_by_staff: boolean;
             /** Hold Back */
             hold_back?: ("shop_suspended" | "changed_since") | null;
+            /** Looked At */
+            looked_at?: string | null;
             pay_to: components["schemas"]["PayToOut"] | null;
             /** Problem Opens At */
             problem_opens_at: string | null;
@@ -7612,6 +7795,8 @@ export interface components {
              * Format: date-time
              */
             decision_due_at: string;
+            /** Looked At */
+            looked_at?: string | null;
             /**
              * Opened At
              * Format: date-time
@@ -10158,6 +10343,55 @@ export interface components {
             /** Totp Code */
             totp_code: string;
         };
+        /**
+         * StaffTelegramRemovalOut
+         * @description For staff (D-135): who asks, and how far it is.
+         */
+        StaffTelegramRemovalOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Checked At */
+            checked_at: string | null;
+            /** Checked By */
+            checked_by: string | null;
+            /** Checked By You */
+            checked_by_you: boolean;
+            /** Checked Order */
+            checked_order: string | null;
+            /** Cuts At */
+            cuts_at: string | null;
+            /** Email */
+            email: string | null;
+            /** Has Orders */
+            has_orders: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "email" | "staff";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting_for_staff" | "waiting";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Waits For Email */
+            waits_for_email: boolean;
+        };
         /** StatusEventOut */
         StatusEventOut: {
             /** Actor Type */
@@ -10608,7 +10842,7 @@ export interface components {
              * Reason
              * @description Why the Telegram account was not connected.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes" | "telegram_being_removed") | null;
             /** Telegram Connected */
             telegram_connected: boolean;
         };
@@ -10620,6 +10854,57 @@ export interface components {
         TelegramLinkIn: {
             /** Password */
             password?: string | null;
+        };
+        /** TelegramRecallIn */
+        TelegramRecallIn: {
+            /** Token */
+            token: string;
+        };
+        /** TelegramRemovalIn */
+        TelegramRemovalIn: {
+            /** Password */
+            password?: string | null;
+        };
+        /**
+         * TelegramRemovalOut
+         * @description A Telegram account being taken off for good.
+         */
+        TelegramRemovalOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** By Email */
+            by_email: boolean;
+            /** Cuts At */
+            cuts_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting_for_staff" | "waiting";
+            /** Waits For Email */
+            waits_for_email: boolean;
+        };
+        /**
+         * TelegramRemovalStateOut
+         * @description Whether the signed-in person can take their account's Telegram account off
+         *     for good, and how far it is when they have asked (F-24, D-135).
+         */
+        TelegramRemovalStateOut: {
+            /** By Email */
+            by_email: boolean;
+            /** Has Telegram */
+            has_telegram: boolean;
+            open: components["schemas"]["TelegramRemovalOut"] | null;
+            /** Refusal */
+            refusal: ("needs_email" | "staff_account") | null;
+        };
+        /** TelegramRemovalStopIn */
+        TelegramRemovalStopIn: {
+            /** Reason */
+            reason: string;
         };
         /** TelegramSignInIn */
         TelegramSignInIn: {
@@ -10674,7 +10959,7 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes" | "telegram_being_removed") | null;
             /**
              * State
              * @description `waiting_for_code` (F-25, D-130): the bot shows a code, which is typed on this page; nobody is signed in, and nothing is made or connected, before. `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
@@ -12798,6 +13083,76 @@ export interface operations {
             };
         };
     };
+    staff_end_a_reported_order_api_v1_admin_orders_seller_orders__seller_order_id__end_reported_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["markx__orders__schemas__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_have_looked_at_a_report_api_v1_admin_orders_seller_orders__seller_order_id__look_at_report_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     staff_problem_photos_api_v1_admin_orders_seller_orders__seller_order_id__problem_photos_get: {
         parameters: {
             query?: never;
@@ -14014,6 +14369,127 @@ export interface operations {
             };
         };
     };
+    list_telegram_removals_api_v1_admin_telegram_removals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTelegramRemovalOut"][];
+                };
+            };
+        };
+    };
+    approve_telegram_removal_api_v1_admin_telegram_removals__removal_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                removal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_telegram_removal_api_v1_admin_telegram_removals__removal_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                removal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_telegram_removal_api_v1_admin_telegram_removals__removal_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                removal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramRemovalStopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     email_offer_api_v1_auth_email_get: {
         parameters: {
             query?: never;
@@ -14444,6 +14920,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_telegram_removal_back_api_v1_auth_telegram_removal_call_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramRecallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
@@ -17003,6 +17512,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_telegram_removal_api_v1_me_telegram_removal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramRemovalStateOut"];
+                };
+            };
+        };
+    };
+    ask_for_telegram_removal_api_v1_me_telegram_removal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramRemovalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramRemovalStateOut"];
                 };
             };
             /** @description Validation Error */

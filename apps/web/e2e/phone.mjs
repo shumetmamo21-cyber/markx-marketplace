@@ -175,3 +175,36 @@ export async function findOffers(call, enough) {
   }
   throw new Error('no demo shop sells what this journey needs');
 }
+
+/** The demo administrator, signed in to the staff area on a desktop screen. A
+ * code opens one session, and another journey may have used this half minute's:
+ * then the next one. Returns how many were refused. */
+export async function signInStaff(page, secret) {
+  await page.goto(`${BASE}/en/admin/sign-in`);
+  await page.fill('input[name=phone]', '0911000900');
+  await page.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
+  for (let refusals = 0; ; refusals += 1) {
+    expect(refusals < 3, 'the administrator cannot sign in');
+    await page.fill('input[name=totp]', totp(secret));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    if ((await Promise.race([page.waitForURL(/\/en\/admin\/(?!sign-in)/).then(() => 'in'), page.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') return refusals;
+    await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
+  }
+}
+
+/** A page in both languages, checked; `part(page, lang)` of it is waited for
+ * and, with a folder for `shots`, kept on a phone's and on a desktop's screen. */
+export async function inBothLanguages(page, path, part, label, { shots, name } = {}) {
+  for (const lang of ['am', 'en']) {
+    await page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
+    await part(page, lang).first().waitFor();
+    for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+      await page.setViewportSize(size);
+      await accessible(page, `${label} (${lang}, ${device})`);
+      if (!shots) continue;
+      await part(page, lang).first().evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${shots}/${name}-${device}-${lang}.png` });
+    }
+  }
+}

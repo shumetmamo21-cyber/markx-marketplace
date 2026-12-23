@@ -315,6 +315,84 @@ _NOTICE_WORDS: dict[str, dict[str, _Words]] = {
     },
 }
 
+_NOTICE_WORDS["auth.telegram_removal_called_back"] = {
+    "en": _Words(
+        subject="Your Telegram account stays",
+        before=(
+            "Taking the Telegram account off your MarkX account was called back. That Telegram "
+            "account can sign in again, and every phone and computer was signed out.",
+            "Somebody who knew your password may have asked for it. Sign in and choose a new "
+            "password now.",
+            "If it was not you: contact MarkX support at once.",
+        ),
+        button="Open sign-in and security",
+    ),
+    "am": _Words(
+        subject="የቴሌግራም መለያዎ ይቆያል",
+        before=(
+            "የቴሌግራም መለያውን ከማርክኤክስ መለያዎ የማንሳቱ ጥያቄ ተሰርዟል። ያ የቴሌግራም መለያ እንደገና መግባት "
+            "ይችላል፤ ሁሉም ስልኮችና ኮምፒውተሮች ወጥተዋል።",
+            "ይህን የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል። አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።",
+            "እርስዎ ካልሆኑ፦ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ።",
+        ),
+        button="መግቢያና ደህንነትን ክፈት",
+    ),
+}
+_NOTICE_WORDS["auth.telegram_removed"] = {
+    "en": _Words(
+        subject="The Telegram account was taken off",
+        before=(
+            "The Telegram account, and the phone number that came with it, no longer belong to "
+            "your MarkX account. You sign in with your email address and password.",
+            "You can connect another Telegram account in your account, under “Sign-in and "
+            "security”.",
+            "If it was not you: change your password and contact MarkX support at once.",
+        ),
+        button="Open sign-in and security",
+    ),
+    "am": _Words(
+        subject="የቴሌግራም መለያው ተነስቷል",
+        before=(
+            "የቴሌግራም መለያውና ከእሱ ጋር የመጣው ስልክ ቁጥር ከእንግዲህ የማርክኤክስ መለያዎ አይደሉም። በኢሜይል አድራሻዎና "
+            "በይለፍ ቃልዎ ይገባሉ።",
+            "በመለያዎ «መግቢያና ደህንነት» ውስጥ ሌላ የቴሌግራም መለያ ማገናኘት ይችላሉ።",
+            "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+        ),
+        button="መግቢያና ደህንነትን ክፈት",
+    ),
+}
+
+
+def _removal_words(language: str, days: int) -> _Words:
+    if language == "am":
+        return _Words(
+            subject="የቴሌግራም መለያ ከመለያዎ እየተነሳ ነው",
+            before=(
+                "በማርክኤክስ መለያዎ ገብቶ የይለፍ ቃሉን ያስገባ ሰው የቴሌግራም መለያውን ለዘለቄታው እንዲነሳ ጠይቋል። "
+                "ያ የቴሌግራም መለያና ከእሱ ጋር የመጣው ስልክ ቁጥር ከአሁን ጀምሮ መግባት አይችሉም፤ ሌሎች ስልኮችና "
+                "ኮምፒውተሮች ሁሉ ወጥተዋል።",
+                f"እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ከ{days} ቀናት በኋላ ይፈጸማል።",
+                f"እርስዎ ካልሆኑ ወይም ሐሳብዎን ከቀየሩ፦ በ{days} ቀናት ውስጥ ይህን ይጫኑ። ሁሉም ነገር እንደነበረ ይሆናል።",
+            ),
+            button="የቴሌግራም መለያውን አቆይ",
+            after=("ከዚያ አዲስ የይለፍ ቃል ይምረጡ።",),
+        )
+    return _Words(
+        subject="A Telegram account is being taken off your account",
+        before=(
+            "Somebody who is signed in to your MarkX account, and typed its password, asked to "
+            "take the Telegram account off for good. That Telegram account, and the phone number "
+            "that came with it, cannot sign in from now on, and every other phone and computer "
+            "was signed out.",
+            f"If it was you, there is nothing to do: it is done in {days} days.",
+            f"If it was not you, or you changed your mind: press this within {days} days. "
+            "Everything is as before then.",
+        ),
+        button="Keep the Telegram account",
+        after=("Then choose a new password.",),
+    )
+
+
 _TEST_WORDS = {
     "en": _Words(
         subject="Test email",
@@ -448,6 +526,17 @@ def notice_email(
         to=to, language=language, words=_NOTICE_WORDS[template], links=links, contact=contact,
         origin=origin,
     )  # fmt: skip
+
+
+def removal_email(
+    *, to: str, language: str, links: Mapping[str, str], days: int, contact: str, origin: str
+) -> OutgoingEmail:
+    """A Telegram account is being taken off for good (D-135): with the link that
+    calls it back."""
+    words = {code: _removal_words(code, days) for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=words, links=links, contact=contact, origin=origin
+    )
 
 
 def test_email(*, to: str, language: str, contact: str, origin: str) -> OutgoingEmail:

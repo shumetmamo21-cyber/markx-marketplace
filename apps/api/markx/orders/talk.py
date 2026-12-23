@@ -3,7 +3,9 @@
 One conversation for each shop's part of an order, which the buyer, the shop
 and staff read alike; the pages say so. Staff begin it. It is open while the
 part waits for staff: the buyer says they got an order that the shop calls
-failed (`received`). Afterwards it stays to be read.
+failed (`received`), or that they paid for a digital item that the shop does not
+release (`paying`; D-135); there also for some days after staff ended the order,
+so that both can answer. Afterwards it stays to be read.
 
 A problem on a delivered order keeps its own messages (D.17). Nothing here
 decides anything, moves money or changes a status. The caller holds the seller
@@ -17,11 +19,11 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.core.errors import Conflict
-from markx.orders import received
+from markx.orders import paying, received
 from markx.orders.models import ActorType, OrderMessage, SellerOrder
 
 # PROVISIONAL (P-134-5, D-134): what one side can write about one order.
@@ -30,14 +32,19 @@ from markx.orders.models import ActorType, OrderMessage, SellerOrder
 MESSAGES_PER_SIDE = 20
 
 
-def waits(db: Session, seller_order: SellerOrder) -> bool:
-    """Whether staff are looking at this part, so that it can be spoken about."""
+def open_now(now: datetime) -> Any:
+    """Whether staff are looking at this part, so that it can be spoken about: a
+    condition on `SellerOrder`."""
+    return or_(
+        received.waiting_for_staff(),
+        paying.waiting_for_staff(),
+        paying.ended_by_staff_lately(now),
+    )
+
+
+def waits(db: Session, seller_order: SellerOrder, now: datetime) -> bool:
     return bool(
-        db.scalar(
-            select(SellerOrder.id).where(
-                SellerOrder.id == seller_order.id, received.waiting_for_staff()
-            )
-        )
+        db.scalar(select(SellerOrder.id).where(SellerOrder.id == seller_order.id, open_now(now)))
     )
 
 
@@ -58,9 +65,11 @@ def write(
     body: str,
     idempotency_key: str | None,
     now: datetime,
+    counted: bool = True,
 ) -> bool:
     """One message. False: the same one was there already, sent again after an
-    answer that was lost (D-128)."""
+    answer that was lost (D-128). `counted`: not for the reason staff end an
+    order with, which is always said."""
     if idempotency_key is not None and db.scalar(
         select(OrderMessage.id).where(
             OrderMessage.seller_order_id == seller_order.id,
@@ -69,7 +78,7 @@ def write(
         )
     ):
         return False
-    if not waits(db, seller_order):
+    if not waits(db, seller_order, now):
         raise Conflict("order_talk_closed", "MarkX staff are not looking at this order any more.")
     if author != ActorType.STAFF and not _begun(db, seller_order.id):
         raise Conflict("order_talk_not_begun", "MarkX staff have not asked anything yet.")
@@ -81,7 +90,7 @@ def write(
             OrderMessage.author_type == author.value,
         )
     )
-    if int(said or 0) >= MESSAGES_PER_SIDE:
+    if counted and int(said or 0) >= MESSAGES_PER_SIDE:
         raise Conflict(
             "order_talk_full", "Too many messages about one order. Call MarkX support instead."
         )
@@ -95,17 +104,15 @@ def write(
     return True
 
 
-def views(db: Session, parts: Iterable[SellerOrder]) -> dict[uuid.UUID, dict[str, Any]]:
+def views(
+    db: Session, parts: Iterable[SellerOrder], *, now: datetime
+) -> dict[uuid.UUID, dict[str, Any]]:
     """The conversation about each part that has one, or that staff may begin.
     Authors by role, never by person."""
     ids = [part.id for part in parts]
     if not ids:
         return {}
-    waiting = set(
-        db.scalars(
-            select(SellerOrder.id).where(SellerOrder.id.in_(ids), received.waiting_for_staff())
-        )
-    )
+    waiting = set(db.scalars(select(SellerOrder.id).where(SellerOrder.id.in_(ids), open_now(now))))
     out: dict[uuid.UUID, dict[str, Any]] = {
         part_id: {"open": True, "messages": []} for part_id in waiting
     }

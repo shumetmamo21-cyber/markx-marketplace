@@ -15,6 +15,7 @@ from markx.accounts import (
     recovery_codes,
     service,
     telegram_link,
+    telegram_removal,
 )
 from markx.accounts import telegram_sign_in as web_sign_in
 from markx.accounts.deps import (
@@ -62,6 +63,9 @@ from markx.accounts.schemas import (
     TelegramConnectionOut,
     TelegramEmailConnectOut,
     TelegramLinkIn,
+    TelegramRecallIn,
+    TelegramRemovalIn,
+    TelegramRemovalStateOut,
     TelegramSignInIn,
     TelegramWebSignInIn,
     TelegramWebSignInOut,
@@ -824,6 +828,61 @@ def disconnect_telegram(
     """Disconnect Telegram and cancel any link not used yet (D-093). Always
     allowed; the next sign-in with Telegram connects it again (D-101)."""
     return _connection_out(telegram_link.disconnect(db, principal.user, principal.actor(request)))
+
+
+def _removal_out(db: Db, user: User) -> TelegramRemovalStateOut:
+    now = telegram_removal.standing(db, user)
+    row = now.row
+    return TelegramRemovalStateOut.model_validate(
+        {
+            "has_telegram": now.has_telegram,
+            "refusal": now.refusal,
+            "by_email": now.by_email,
+            "open": None
+            if row is None
+            else {
+                "status": row.status,
+                "asked_at": row.asked_at,
+                "cuts_at": row.cuts_at,
+                "by_email": row.route == "email",
+                "waits_for_email": row.status == "waiting"
+                and row.route == "email"
+                and row.link_sent_at is None,
+            },
+        }
+    )
+
+
+@router.get("/me/telegram/removal", response_model=TelegramRemovalStateOut, tags=["me"])
+def read_telegram_removal(principal: CurrentPrincipal, db: Db) -> TelegramRemovalStateOut:
+    """Taking the account's Telegram account off for good: whether the person can
+    ask, and how far it is (F-24, D-135)."""
+    return _removal_out(db, principal.user)
+
+
+@router.post(
+    "/me/telegram/removal", response_model=TelegramRemovalStateOut, status_code=201, tags=["me"]
+)
+def ask_for_telegram_removal(
+    body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db
+) -> TelegramRemovalStateOut:
+    """Take the Telegram account off for good, with the account's password (F-24,
+    D-135). With a confirmed email address signing in with it stops at once, and a
+    link in the email calls it back for seven days; without one two members of
+    staff agree first."""
+    telegram_removal.ask(
+        db, principal.user, principal.session, password=body.password,
+        actor=principal.actor(request),
+    )  # fmt: skip
+    return _removal_out(db, principal.user)
+
+
+@router.post("/auth/telegram/removal/call-back", response_model=Ok, tags=["auth"])
+def call_telegram_removal_back(body: TelegramRecallIn, request: Request, db: Db) -> Ok:
+    """The link in the email about it (D-135): everything is as before, and every
+    phone and computer is signed out. Nobody has to be signed in."""
+    telegram_removal.call_back(db, token=body.token, ip=client_ip(request))
+    return Ok()
 
 
 @router.post(

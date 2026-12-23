@@ -292,7 +292,8 @@
       "refused_telegram_in_use": "This Telegram account was just connected to another MarkX account, so it cannot be connected to yours.",
       "refused": "Signing in with Telegram did not work. Start again.",
       "step4": "Come back to this page and type the code here.",
-      "refused_wrong_codes": "The code was wrong five times, so this sign-in has ended. Nobody was signed in. Start again."
+      "refused_wrong_codes": "The code was wrong five times, so this sign-in has ended. Nobody was signed in. Start again.",
+      "refused_telegram_being_removed": "The owner of the MarkX account is taking this Telegram account off it, so it cannot sign in there. If the account is yours and it was not you: the email sent to the account's address has a link that keeps everything as it was, or contact MarkX support."
     },
     "sellLead": "Want to sell? Sign in, then apply. MarkX staff review every application before a shop opens.",
     "sellNext": "Sign in to apply to sell on MarkX."
@@ -501,7 +502,8 @@
     "movedOn": "The order had already moved on. This page now shows how it stands.",
     "nothingToPay": "Nothing to pay",
     "failedNext": "The shop brings it again or takes it back. Call the shop to agree on a time.",
-    "reason_payment_not_received": "The shop did not receive the payment"
+    "reason_payment_not_received": "The shop did not receive the payment",
+    "reason_ended_by_staff": "MarkX staff ended this order"
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -885,7 +887,20 @@
     "data_requests_waiting": "MarkX has your earlier requests and has not answered them yet. Please wait for the answer.",
     "data_request_closed": "This request is closed already.",
     "data_request_unanswered": "Write an answer first: the person reads it.",
-    "data_request_not_found": "That request was not found."
+    "data_request_not_found": "That request was not found.",
+    "telegram_none_to_remove": "Your account has no Telegram account.",
+    "staff_account_keeps_telegram": "This is the account of a member of MarkX staff. A super administrator switches the staff role off first.",
+    "telegram_removal_needs_email": "Add an email address and a password first: without Telegram they are the way into your account.",
+    "telegram_removal_open": "You have asked for this already. Refresh the page to see how far it is.",
+    "telegram_removal_after_recovery": "The password of this account was replaced a few days ago. For safety this has to wait some days.",
+    "telegram_removal_waits": "Your old Telegram account is still being taken off. Connect another one when that is done.",
+    "telegram_recall_invalid": "This link does not work any more: it was used already, or the seven days are over.",
+    "telegram_removal_not_found": "That request was not found.",
+    "telegram_removal_not_waiting": "This request does not wait any more. Refresh the page.",
+    "telegram_removal_unchecked": "Another member of staff checks it first.",
+    "telegram_removal_by_someone_else": "You checked it, so another member of staff must approve it.",
+    "number_does_not_sign_in": "This number does not sign in to this account now. Sign in with the account's email address and password.",
+    "payment_not_reported": "The buyer has not asked MarkX for help with this order."
   },
   "seller": {
     "title": "Seller centre",
@@ -1765,7 +1780,28 @@
     "dataCloseAfter": "You can close it once you have answered.",
     "kDataRequests": "Requests about data waiting",
     "afterAllShop_on_the_road": "The shop sent it out and said nothing more; the buyer was asked on {date}.",
-    "askBothNoteGuest": "The shop is told. This buyer ordered as a guest and gets no message: call the number on the order and say that there is a question on the order's own link. Both read all of it and can answer here. Never ask for a password or a code."
+    "askBothNoteGuest": "The shop is told. This buyer ordered as a guest and gets no message: call the number on the order and say that there is a question on the order's own link. Both read all of it and can answer here. Never ask for a password or a code.",
+    "reportLook": "I have looked at it",
+    "reportLookNote": "The buyer reads that you have. It comes back to the top of the list after 7 days if it is still open.",
+    "reportLooked": "Looked at on {date}",
+    "reportEnd": "End this order",
+    "reportEndNote": "Nothing is released, no payment is recorded and no money moves: MarkX holds none. If the shop has the money, it has to give it back or record the payment before you end the order.",
+    "reportEndReason": "Written reason (the buyer and the shop read it, and can answer)",
+    "removalsTitle": "Telegram accounts being taken off for good",
+    "removalsLead": "Owners who take a Telegram account off their MarkX account. Those without a confirmed email address need two of you: one checks an order with the person, another approves. A phone number, or a Telegram account, proves nothing.",
+    "removalsNone": "Nobody has asked for it.",
+    "removalAsked": "Asked {date}",
+    "removalWaitsStaff": "Waits for two members of staff",
+    "removalWaits": "Stopped; final on {date}",
+    "removalNoEmail": "The email with the link has not gone out yet.",
+    "removalCheck": "The details are right",
+    "removalCheckLead": "First member of staff: call the account's owner and ask for the code of one of their orders, one item in it and the day they placed it.",
+    "removalNoOrders": "This account has no orders, so nobody can check whose it is. Refuse it: the person can make a new account.",
+    "removalChecked": "Checked by {name} on {date}, with order {code}",
+    "removalCheckedYou": "You checked it. Another member of staff approves it.",
+    "removalApprove": "Approve: stop that Telegram account now",
+    "removalStop": "Keep the Telegram account",
+    "removalStopReason": "Why it stays (kept in the audit log)"
   },
   "labels": {
     "staffRole": {
@@ -2168,7 +2204,13 @@
     "order_decided_delivered_for_seller": "MarkX staff decided that order {code} was delivered. The usual fee is charged. Please check your stock.",
     "order_decided_not_delivered_for_seller": "MarkX staff decided that order {code} was not delivered. Nothing is charged.",
     "account_data_request_answered": "MarkX has answered your request about your data.",
-    "order_did_you_get_it": "The shop sent order {code} to you some days ago and has not said what came of it. Did you get it? Please say yes or no."
+    "order_did_you_get_it": "The shop sent order {code} to you some days ago and has not said what came of it. Did you get it? Please say yes or no.",
+    "auth_telegram_removal_started": "Your Telegram account is being taken off your MarkX account for good. If it was not you, use the link in the email or contact MarkX support at once.",
+    "auth_telegram_removal_called_back": "The Telegram account stays with your MarkX account, and every phone and computer was signed out. Choose a new password now.",
+    "auth_telegram_removal_refused": "MarkX staff did not agree to take the Telegram account off your account. Nothing has changed.",
+    "auth_telegram_removed": "The Telegram account, and the phone number that came with it, no longer belong to your MarkX account. You can connect another one.",
+    "order_ended_by_staff": "MarkX staff ended order {code}. Read the reason; you can answer it for 7 days.",
+    "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for 7 days."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -2669,7 +2711,7 @@
     "buyerAsked": "The buyer asked MarkX for help on {date}. Staff see this order.",
     "staffTitle": "The buyer says they have paid",
     "staffHelp": "The buyer asked for help on {date}:",
-    "staffDo": "MarkX holds no money. Speak with the shop and with the buyer: the shop can record the payment, which releases the item, and the buyer can cancel. The order stays in the list of problems until one of them does.",
+    "staffDo": "MarkX holds no money. Speak with the shop and with the buyer: the shop can record the payment, which releases the item, the buyer can cancel, and you can end the order below. It stays in the list of problems until one of these is done.",
     "staffClaim": "{date}: {method}, reference {reference}",
     "staffUnanswered": "the shop has not answered",
     "staffAnswered": "the shop answered on {date}: not received",
@@ -2681,7 +2723,11 @@
     "endOrderLead": "The order is cancelled and the buyer is told. Do this only if the money has not come. This cannot be undone.",
     "toldBefore": "You were told to pay here: {where} {number}, name: {name}.",
     "notReceivedEnds": "If you do nothing, the shop can end this order from {date}. If you have paid, correct the reference or ask MarkX for help before then.",
-    "reportedEnds": "If nothing comes of it, the shop can end this order from {date}."
+    "reportedEnds": "If nothing comes of it, the shop can end this order from {date}.",
+    "lookedAt": "MarkX staff looked at it on {date}.",
+    "staffEnded": "MarkX staff ended this order. Their reason is in the messages below, and you can answer there for 7 days.",
+    "staffEndedBuyer": "MarkX never held your money. If you paid the shop, ask it to give the money back.",
+    "staffEndedShop": "If you did receive the money, give it back to the buyer."
   },
   "moneyProof": {
     "lead": "This is where money goes, so we ask whether it is you. Enter the password of your MarkX account.",
@@ -2721,5 +2767,32 @@
     "talkClosed": "MarkX staff have finished with this order, so what you wrote was not added. The page now shows how it stands.",
     "why_on_the_road": "The shop sent it to you some days ago and has not told MarkX what came of it.",
     "shopSaid_on_the_road": "You sent it out and have not told MarkX what came of it."
+  },
+  "telegramOff": {
+    "title": "Take this Telegram account off for good",
+    "lead": "For a Telegram account that is not yours, or not yours any more. “Disconnect Telegram” only stops messages: that Telegram account could still sign in here.",
+    "happens1": "Signing in with that Telegram account, and with the phone number that came with it, stops at once.",
+    "happens2": "Every other phone and computer is signed out. You stay signed in here.",
+    "happens3": "For 7 days a link in an email to you keeps everything as it was. Then it is final.",
+    "happens4": "The phone number leaves your account with it. You get a number again when you sign in with your own Telegram account.",
+    "byStaff": "Your email address is not confirmed, or this server sends no email. So two members of MarkX staff agree first: contact MarkX support and have the code of one of your orders at hand. Nothing changes before that.",
+    "needsEmail": "First add an email address and a password above. Without Telegram they are your way into this account.",
+    "staffAccount": "This is the account of a member of MarkX staff. A super administrator switches the staff role off first.",
+    "password": "The password of your MarkX account",
+    "send": "Take it off for good",
+    "waitingTitle": "The Telegram account is being taken off",
+    "waiting": "It cannot sign in here any more. It is final on {date}.",
+    "waitingEmail": "Changed your mind? Until then the link in the email we sent you keeps everything as it was.",
+    "waitingForEmail": "The email with the link that keeps everything as it was has not gone out yet. The 7 days begin when it has.",
+    "waitingStaff": "Changed your mind? Contact MarkX support before then.",
+    "forStaffTitle": "MarkX staff look at your request",
+    "forStaff": "You asked on {date} to take the Telegram account off for good. Contact MarkX support and have the code of one of your orders at hand. Until two members of staff agree, nothing has changed and that Telegram account can still sign in.",
+    "keepTitle": "Keep the Telegram account",
+    "keepLead": "Somebody asked to take the Telegram account off your MarkX account for good. Press the button to keep it: everything is as before then, and every phone and computer is signed out.",
+    "keep": "Keep it",
+    "kept": "Done. The Telegram account stays, and every phone and computer was signed out.",
+    "keptNext": "Whoever asked for it knew your password. Choose a new one now.",
+    "newPassword": "Choose a new password",
+    "noLink": "This page needs the link from the email. Open it from there."
   }
 }

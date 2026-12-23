@@ -8,7 +8,7 @@ import { cleanReference, copiedNumber, lastSaid, shownNumber } from "./digital-p
 import { describeNotification } from "./notifications";
 
 const claim = { id: "c-1", method: "telebirr", reference: "TESTONLY01", claimed_at: "2026-12-23T08:00:00Z", answer: null, answered_at: null };
-const payment = { can_end: false, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
+const payment = { can_end: false, ended_by_staff: false, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
 
 describe("paying for a digital item (D-132)", () => {
   it("shows a telebirr number as people type it, and copies it without spaces", () => {

@@ -779,7 +779,8 @@ def _asked_and_said(
 ) -> tuple[dict[uuid.UUID, dict[str, Any]], dict[uuid.UUID, dict[str, Any]]]:
     """D-134: "Did you get this order?" with what came of it, and what staff and
     both sides wrote."""
-    return received.views(db, parts, now=datetime.now(UTC)), talk.views(db, parts)
+    now = datetime.now(UTC)
+    return received.views(db, parts, now=now), talk.views(db, parts, now=now)
 
 
 def _digital_payments(
@@ -1073,12 +1074,22 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
     ]
     decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
     unreleased = db.execute(
-        select(DigitalPayment.seller_order_id, DigitalPayment.problem_reported_at, Order, Store)
+        select(
+            DigitalPayment.seller_order_id,
+            DigitalPayment.problem_reported_at,
+            DigitalPayment.looked_at,
+            Order,
+            Store,
+        )
         .join(SellerOrder, SellerOrder.id == DigitalPayment.seller_order_id)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
         .where(paying.waiting_for_staff())
-        .order_by(DigitalPayment.problem_reported_at, DigitalPayment.seller_order_id)
+        .order_by(
+            DigitalPayment.looked_at.asc().nulls_first(),
+            DigitalPayment.problem_reported_at,
+            DigitalPayment.seller_order_id,
+        )
         .limit(limit)
     ).all()
     found += [
@@ -1089,9 +1100,10 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
             "problem_type": "paid_not_released",
             "status": CaseStatus.OPEN.value,
             "opened_at": reported_at,
-            "decision_due_at": reported_at + decide,
+            "decision_due_at": paying.due(reported_at, looked_at, decide),
+            "looked_at": looked_at,
         }
-        for part_id, reported_at, order, store in unreleased
+        for part_id, reported_at, looked_at, order, store in unreleased
         if reported_at is not None
     ]
     # Orders whose buyer says they got them, and whose shop says they did not
