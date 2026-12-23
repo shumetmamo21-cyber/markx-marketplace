@@ -23,7 +23,7 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { teamToken } from './phone.mjs';
+import { nameTheInviter, teamToken } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -249,7 +249,8 @@ let browser;
   const makeLink = owner.getByRole('button', { name: 'Make an invitation link' });
   await owner.goto(`${BASE}${base}/team`, { waitUntil: 'networkidle' });
   await makeLink.waitFor();
-  expect(await owner.locator('main input:visible, main select').count() === 0, 'the team page asks for a number, or offers roles to choose from');
+  expect(await owner.locator('main input:visible:not([name=name]), main select').count() === 0, 'the team page asks for a number, or offers roles to choose from');
+  await nameTheInviter(owner.locator('main'), 'Demo Owner');
   expect(await owner.locator('main input[name=role]').inputValue() === 'manager', 'the only role offered is not the manager');
   // As from a page that offered more roles.
   await owner.route(`**/api/v1/seller/${sellerId}/invitations*`, (route) => route.continue({ postData: JSON.stringify({ role: 'orders' }) }), { times: 1 });
@@ -266,7 +267,7 @@ let browser;
   await makeLink.click();
   const link = owner.locator('[data-team-link]');
   await link.waitFor();
-  const accepted = await asHelper('POST', '/api/v1/me/team-invitation/accept', { token: teamToken((await link.innerText()).trim()) });
+  const accepted = await asHelper('POST', '/api/v1/me/team-invitation/accept', { token: teamToken((await link.innerText()).trim()), name: helperNumber });
   expect(accepted.status === 200, `the manager cannot accept: ${accepted.status} ${JSON.stringify(accepted.body)}`);
   await owner.reload({ waitUntil: 'networkidle' });
   await owner.getByText(`${helperNumber} accepted. Is this the person you invited?`).waitFor();

@@ -222,8 +222,24 @@ def _lock_staff_table(db: Session) -> None:
     db.execute(select(func.pg_advisory_xact_lock(0x4D585354)))  # "MXST"
 
 
+def _still_administers(db: Session, actor: Actor) -> None:
+    """The caller's own staff account was checked before the staff table's
+    lock was waited for: a super administrator who was switched off or given
+    another role meanwhile lets nobody in any more. The answer is the one a
+    member of staff without that right gets."""
+    caller = db.scalar(
+        select(StaffMember.id).where(
+            StaffMember.user_id == actor.user_id,
+            StaffMember.role == StaffRole.SUPER_ADMIN.value,
+            StaffMember.is_active,
+        )
+    )
+    if caller is None:
+        raise PermissionDenied("permission_denied", "Your role does not allow this.")
+
+
 def invite_staff(
-    db: Session, actor: Actor, *, role: StaffRole, language: str
+    db: Session, actor: Actor, *, role: StaffRole, language: str, maker_name: str | None = None
 ) -> team_invitations.Made:
     """An invitation link to MarkX's staff, for one role (F-37, D-127).
 
@@ -231,10 +247,12 @@ def invite_staff(
     person opens the link from their own signed-in account, chooses their own
     password and authenticator, and accepts; then the super administrator
     who made the link confirms (`confirm_staff_invitation`). The very first
-    staff account is still made by hand on the server
-    (`scripts/create_staff.py`). The rules of the link are in
-    `markx.teams.service`.
+    staff account is still made by hand on the server, with
+    `accounts.service.create_staff` (docs/DEPLOYMENT.md, "The first staff
+    account"). The rules of the link are in `markx.teams.service`.
     """
+    _lock_staff_table(db)
+    _still_administers(db, actor)
     return team_invitations.make(
         db,
         actor,
@@ -242,12 +260,13 @@ def invite_staff(
         seller_id=None,
         role=role.value,
         language=language,
+        maker_name=maker_name,
     )
 
 
 def staff_invitations(db: Session, viewer_id: uuid.UUID) -> list[dict[str, Any]]:
     """The open invitations to MarkX's staff, oldest first. Of the person
-    who accepted, the super administrator sees what the staff list shows of
+    who accepted, whoever made the link sees what the staff list shows of
     everyone: the name and the last four digits of the number."""
     rows = team_invitations.open_rows(
         db, kind=AccountInvitationKind.STAFF, seller_id=None, now=datetime.now(UTC)
@@ -261,7 +280,9 @@ def staff_invitations(db: Session, viewer_id: uuid.UUID) -> list[dict[str, Any]]
             "expires_at": row.expires_at,
             "invited_by": maker.name,
             "accepted_at": row.accepted_at,
-            "accepted_by": team_invitations.who_accepted(person, whole_number=False),
+            "accepted_by": team_invitations.who_accepted(
+                row, person, viewer_id=viewer_id, whole_number=False
+            ),
             "mine": row.created_by_user_id == viewer_id,
         }
         for row, maker, person in rows
@@ -275,6 +296,7 @@ def confirm_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID
     and do nothing. A second confirmation (the first answer was lost)
     changes nothing."""
     _lock_staff_table(db)
+    _still_administers(db, actor)
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.STAFF, seller_id=None
     )
@@ -314,6 +336,8 @@ def confirm_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID
 def cancel_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID) -> None:
     """Cancel an open invitation to MarkX's staff: its maker, or any other
     super administrator (PROVISIONAL P-127-3)."""
+    _lock_staff_table(db)
+    _still_administers(db, actor)
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.STAFF, seller_id=None
     )

@@ -1445,7 +1445,8 @@ export interface paths {
          *     authenticator, and accepts; nobody becomes staff until whoever made the
          *     link confirms. The link works for one person, ends when `expires_at` is
          *     reached and can be cancelled; it is shown only here. `lang` is the
-         *     language the page behind the link opens in.
+         *     language the page behind the link opens in; `name` is needed when the
+         *     caller's own account has none.
          */
         post: operations["make_staff_invitation_api_v1_admin_staff_invitations_post"];
         delete?: never;
@@ -3602,9 +3603,10 @@ export interface paths {
          *     made the link confirms the person who accepted. The link works for one
          *     person, ends when `expires_at` is reached and can be cancelled; it is
          *     shown only here. `lang` is the language the page behind the link opens
-         *     in. Refused as adding a member was: `role_not_available`,
-         *     `member_needs_approved_shop`, `individual_has_no_team`,
-         *     `seat_limit_reached` (an open link holds a place).
+         *     in; `name` is needed when the caller's own account has none. Refused as
+         *     adding a member was: `role_not_available`, `member_needs_approved_shop`,
+         *     `individual_has_no_team`, `seat_limit_reached` (an open link holds a
+         *     place).
          */
         post: operations["make_team_invitation_api_v1_seller__seller_id__invitations_post"];
         delete?: never;
@@ -8998,11 +9000,16 @@ export interface components {
         };
         /**
          * StaffInvitationIn
-         * @description A new invitation link to MarkX's staff (F-37, D-127). No phone number,
-         *     no name and no password: the person who opens the link signs in to their
+         * @description A new invitation link to MarkX's staff (F-37, D-127). No phone number
+         *     and no password of the person: whoever opens the link signs in to their
          *     own account and chooses their own password and authenticator.
          */
         StaffInvitationIn: {
+            /**
+             * Name
+             * @description The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.
+             */
+            name?: string | null;
             role: components["schemas"]["StaffRole"];
         };
         /**
@@ -9416,7 +9423,7 @@ export interface components {
         TeamInvitationAcceptIn: {
             /**
              * Name
-             * @description The person's own name, for whoever invited them. Taken only when the account has none yet; an account that has a name keeps it.
+             * @description The person's own name, for whoever invited them. Needed when the account has none yet (`name_required`); an account that has a name keeps it.
              */
             name?: string | null;
             /** Password */
@@ -9435,6 +9442,11 @@ export interface components {
          *     number: the person who opens the link signs in to their own account.
          */
         TeamInvitationIn: {
+            /**
+             * Name
+             * @description The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.
+             */
+            name?: string | null;
             /**
              * Role
              * @default manager
@@ -9465,6 +9477,7 @@ export interface components {
         TeamInvitationOut: {
             /** Accepted At */
             accepted_at: string | null;
+            /** @description Who accepted, for whoever made the link and nobody else (`mine`). */
             accepted_by: components["schemas"]["InvitedPersonOut"] | null;
             /**
              * Created At
@@ -9518,7 +9531,7 @@ export interface components {
              * Cannot Accept
              * @description Why accepting would be refused, so the page says it instead.
              */
-            cannot_accept: ("already_member" | "already_staff" | "staff_telegram_required") | null;
+            cannot_accept: ("already_member" | "already_staff" | "staff_telegram_required" | "staff_sign_in_again") | null;
             /**
              * Expires At
              * Format: date-time

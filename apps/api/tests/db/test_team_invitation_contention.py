@@ -19,7 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import Session as UserSession
-from markx.accounts.models import TeamInvitation, User
+from markx.accounts.models import StaffMember, StaffRole, TeamInvitation, User
+from markx.admin import service as staff_service
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import settings_store
@@ -32,12 +33,20 @@ from markx.sellers.models import Seller, SellerMember
 from markx.teams import service as team_invitations
 from tests.conftest import ApiClient
 from tests.db.test_fulfilment_contention import _race
-from tests.factories import make_seller, make_team_link, staff_client
+from tests.factories import (
+    INVITED,
+    accept_staff_link,
+    make_seller,
+    make_staff_link,
+    make_team_link,
+    staff_client,
+)
 
 OPS = "0911000201"
 OWNER = "0911000001"
 MANAGER = "0911000055"
 PEOPLE = ("0911000050", "0911000051")
+ADMINS = ("0911000200", "0911000202")
 
 
 class Shop:
@@ -54,7 +63,9 @@ class Shop:
         # The manager joins the only way there is.
         invitation_id, token = make_team_link(self.owner, seller_id)
         assert (
-            self.manager.post("/me/team-invitation/accept", json={"token": token}).status_code
+            self.manager.post(
+                "/me/team-invitation/accept", json={"token": token, "name": INVITED}
+            ).status_code
             == 200
         )
         assert (
@@ -89,7 +100,7 @@ def _accept(session: Session, phone: str, token: str) -> str:
         .order_by(UserSession.created_at.desc())
     )
     assert row is not None
-    return team_invitations.accept(session, _actor(user), user, row, token).state
+    return team_invitations.accept(session, _actor(user), user, row, token, name=INVITED).state
 
 
 def _shop(session: Session, seller_id: uuid.UUID) -> Seller:
@@ -194,6 +205,69 @@ def test_a_confirmation_and_a_cancellation_at_once_one_wins(db: Session, round_:
         assert state == "cancelled", results
         assert _codes(results) == ["invitation_over"], results
         assert _members(db, shop.id) == 2
+
+
+@pytest.mark.parametrize("round_", range(5))
+def test_a_confirmation_and_an_acceptance_taken_back_at_once_one_wins(
+    db: Session, round_: int
+) -> None:
+    """Whoever changes their mind in the same moment is either in the team,
+    and may leave it, or was never in it."""
+    shop = Shop(db, seats=5)
+    invitation_id, token = shop.link()
+    with session_scope() as session:
+        assert _accept(session, PEOPLE[0], token) == "waiting"
+
+    def task(index: int) -> Any:
+        with session_scope() as session:
+            if index == 0:
+                maker = _actor(_user(session, OWNER))
+                return service.confirm_invitation(
+                    session, maker, _shop(session, shop.id), invitation_id
+                ).id
+            person = _user(session, PEOPLE[0])
+            signed_in = session.scalar(select(UserSession).where(UserSession.user_id == person.id))
+            assert signed_in is not None
+            team_invitations.decline(session, _actor(person), person, signed_in, token)
+            return "taken back"
+
+    results = _race(2, task)
+    state = _state(db, invitation_id)
+    if state == "confirmed":
+        assert _codes(results) == ["invitation_ended"], results
+        assert _members(db, shop.id) == 3
+    else:
+        assert state == "declined", results
+        assert _codes(results) == ["invitation_over"], results
+        assert _members(db, shop.id) == 2
+
+
+@pytest.mark.parametrize("round_", range(5))
+def test_two_administrators_confirming_one_person_at_once_make_one_account(
+    db: Session, round_: int
+) -> None:
+    """Each made a link, the person accepted both, and both confirm at the
+    same moment: the staff table's lock lets them take turns."""
+    admins = [staff_client(db, phone) for phone in ADMINS]
+    person = ApiClient()
+    person.sign_in(PEOPLE[0])
+    links = []
+    for admin, role in zip(admins, (StaffRole.SUPPORT, StaffRole.FINANCE), strict=True):
+        link_id, token = make_staff_link(admin, role)
+        accepted, _ = accept_staff_link(person, token)
+        assert accepted.status_code == 200, accepted.text
+        links.append(uuid.UUID(link_id))
+    db.rollback()
+
+    def task(index: int) -> Any:
+        with session_scope() as session:
+            who = _user(session, ADMINS[index])
+            return staff_service.confirm_staff_invitation(session, _actor(who), links[index]).id
+
+    results = _race(2, task)
+    assert _codes(results) == ["already_staff"], results
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(StaffMember)) == 3
 
 
 @pytest.mark.parametrize("round_", range(5))

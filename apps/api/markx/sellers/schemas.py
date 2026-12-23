@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
-from markx.teams.schemas import TeamInvitationOut
+from markx.teams.schemas import OwnName, TeamInvitationOut
 
 StoreSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", min_length=3, max_length=60)]  # fmt: skip
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
@@ -151,6 +151,11 @@ class TeamInvitationIn(ApiModel):
     number: the person who opens the link signs in to their own account."""
 
     role: Literal["manager", "catalogue", "orders", "finance"] = "manager"
+    name: OwnName | None = Field(
+        default=None,
+        description="The caller's own name, which the invited person sees. Needed when the "
+        "caller's account has none yet (`name_required`); one that has a name keeps it.",
+    )
 
 
 class TeamRoomOut(ApiModel):

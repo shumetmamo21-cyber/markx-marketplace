@@ -343,7 +343,11 @@ def _team_invitation_out(
         accepted_at=row.accepted_at,
         accepted_by=(
             InvitedPersonOut(**who)
-            if (who := team_invitations.who_accepted(person, whole_number=True))
+            if (
+                who := team_invitations.who_accepted(
+                    row, person, viewer_id=context.principal.user.id, whole_number=True
+                )
+            )
             else None
         ),
     )
@@ -387,13 +391,15 @@ def make_team_invitation(
     made the link confirms the person who accepted. The link works for one
     person, ends when `expires_at` is reached and can be cancelled; it is
     shown only here. `lang` is the language the page behind the link opens
-    in. Refused as adding a member was: `role_not_available`,
-    `member_needs_approved_shop`, `individual_has_no_team`,
-    `seat_limit_reached` (an open link holds a place)."""
+    in; `name` is needed when the caller's own account has none. Refused as
+    adding a member was: `role_not_available`, `member_needs_approved_shop`,
+    `individual_has_no_team`, `seat_limit_reached` (an open link holds a
+    place)."""
     ratelimit.hit(f"seller-member:{context.seller.id}", 20, timedelta(hours=1))
     made = service.invite_member(
-        db, context.principal.actor(request), context.seller, role=body.role, language=lang
-    )
+        db, context.principal.actor(request), context.seller, role=body.role, language=lang,
+        maker_name=body.name,
+    )  # fmt: skip
     return TeamInvitationMadeOut(
         link=made.link,
         invitation=_team_invitation_out(made.invitation, context.principal.user, None, context),

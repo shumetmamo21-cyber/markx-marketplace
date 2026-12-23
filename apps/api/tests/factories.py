@@ -59,9 +59,15 @@ def invitation_token(link: str) -> str:
     return match.group(2)
 
 
+# The names of the two sides of an invitation whose accounts have none yet: one
+# that has a name keeps it (P-127-8).
+INVITER = "Almaz Inviter (test)"
+INVITED = "Tesfa Invited (test)"
+
+
 def make_team_link(owner: ApiClient, seller_id: str, role: str = "manager") -> tuple[str, str]:
     """A shop's new invitation link. Returns the invitation's id and its token."""
-    made = owner.post(f"/seller/{seller_id}/invitations", json={"role": role})
+    made = owner.post(f"/seller/{seller_id}/invitations", json={"role": role, "name": INVITER})
     assert made.status_code == 201, made.text
     return made.json()["invitation"]["id"], invitation_token(made.json()["link"])
 
@@ -73,7 +79,7 @@ def join_team(
     only way there is: a link, their own acceptance, the maker's confirmation.
     Returns the member as the API lists it."""
     invitation_id, token = make_team_link(owner, seller_id, role)
-    accepted = person.post("/me/team-invitation/accept", json={"token": token})
+    accepted = person.post("/me/team-invitation/accept", json={"token": token, "name": INVITED})
     assert accepted.status_code == 200, accepted.text
     confirmed = owner.post(f"/seller/{seller_id}/invitations/{invitation_id}/confirm")
     assert confirmed.status_code == 200, confirmed.text
@@ -82,7 +88,7 @@ def join_team(
 
 def make_staff_link(admin: ApiClient, role: StaffRole) -> tuple[str, str]:
     """A new invitation link to MarkX's staff: its id and its token."""
-    made = admin.post("/admin/staff/invitations", json={"role": role.value})
+    made = admin.post("/admin/staff/invitations", json={"role": role.value, "name": INVITER})
     assert made.status_code == 201, made.text
     return made.json()["invitation"]["id"], invitation_token(made.json()["link"])
 
@@ -104,7 +110,12 @@ def accept_staff_link(
     return (
         person.post(
             "/me/team-invitation/accept",
-            json={"token": token, "password": password, "totp_code": pyotp.TOTP(secret).now()},
+            json={
+                "token": token,
+                "name": INVITED,
+                "password": password,
+                "totp_code": pyotp.TOTP(secret).now(),
+            },
         ),
         secret,
     )

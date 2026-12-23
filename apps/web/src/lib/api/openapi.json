@@ -11760,8 +11760,22 @@
         "type": "object"
       },
       "StaffInvitationIn": {
-        "description": "A new invitation link to MarkX's staff (F-37, D-127). No phone number,\nno name and no password: the person who opens the link signs in to their\nown account and chooses their own password and authenticator.",
+        "description": "A new invitation link to MarkX's staff (F-37, D-127). No phone number\nand no password of the person: whoever opens the link signs in to their\nown account and chooses their own password and authenticator.",
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.",
+            "title": "Name"
+          },
           "role": {
             "$ref": "#/components/schemas/StaffRole"
           }
@@ -13003,7 +13017,7 @@
                 "type": "null"
               }
             ],
-            "description": "The person's own name, for whoever invited them. Taken only when the account has none yet; an account that has a name keeps it.",
+            "description": "The person's own name, for whoever invited them. Needed when the account has none yet (`name_required`); an account that has a name keeps it.",
             "title": "Name"
           },
           "password": {
@@ -13047,6 +13061,20 @@
         "additionalProperties": false,
         "description": "A new invitation link to this shop's team (F-37, D-127). No phone\nnumber: the person who opens the link signs in to their own account.",
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.",
+            "title": "Name"
+          },
           "role": {
             "default": "manager",
             "enum": [
@@ -13106,7 +13134,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Who accepted, for whoever made the link and nobody else (`mine`)."
           },
           "created_at": {
             "format": "date-time",
@@ -13195,7 +13224,8 @@
                 "enum": [
                   "already_member",
                   "already_staff",
-                  "staff_telegram_required"
+                  "staff_telegram_required",
+                  "staff_sign_in_again"
                 ],
                 "type": "string"
               },
@@ -18505,7 +18535,7 @@
         ]
       },
       "post": {
-        "description": "A new invitation link to MarkX's staff, for one role (F-37, D-127).\nNo member of staff is made from a typed phone number. The person opens\nthe link, signs in to their own account, chooses their own password and\nauthenticator, and accepts; nobody becomes staff until whoever made the\nlink confirms. The link works for one person, ends when `expires_at` is\nreached and can be cancelled; it is shown only here. `lang` is the\nlanguage the page behind the link opens in.",
+        "description": "A new invitation link to MarkX's staff, for one role (F-37, D-127).\nNo member of staff is made from a typed phone number. The person opens\nthe link, signs in to their own account, chooses their own password and\nauthenticator, and accepts; nobody becomes staff until whoever made the\nlink confirms. The link works for one person, ends when `expires_at` is\nreached and can be cancelled; it is shown only here. `lang` is the\nlanguage the page behind the link opens in; `name` is needed when the\ncaller's own account has none.",
         "operationId": "make_staff_invitation_api_v1_admin_staff_invitations_post",
         "parameters": [
           {
@@ -23972,7 +24002,7 @@
         ]
       },
       "post": {
-        "description": "A new invitation link to this shop's team, for one role (F-37,\nD-127). No phone number is typed and no account is made: the person\nopens the link, signs in to their own account, sees who invites them and\nfor which role, and accepts or declines. Nobody is added until whoever\nmade the link confirms the person who accepted. The link works for one\nperson, ends when `expires_at` is reached and can be cancelled; it is\nshown only here. `lang` is the language the page behind the link opens\nin. Refused as adding a member was: `role_not_available`,\n`member_needs_approved_shop`, `individual_has_no_team`,\n`seat_limit_reached` (an open link holds a place).",
+        "description": "A new invitation link to this shop's team, for one role (F-37,\nD-127). No phone number is typed and no account is made: the person\nopens the link, signs in to their own account, sees who invites them and\nfor which role, and accepts or declines. Nobody is added until whoever\nmade the link confirms the person who accepted. The link works for one\nperson, ends when `expires_at` is reached and can be cancelled; it is\nshown only here. `lang` is the language the page behind the link opens\nin; `name` is needed when the caller's own account has none. Refused as\nadding a member was: `role_not_available`, `member_needs_approved_shop`,\n`individual_has_no_team`, `seat_limit_reached` (an open link holds a\nplace).",
         "operationId": "make_team_invitation_api_v1_seller__seller_id__invitations_post",
         "parameters": [
           {

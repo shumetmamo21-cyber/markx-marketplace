@@ -10,6 +10,9 @@ from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel
 
+# A person's own name, for whoever has to recognise them.
+OwnName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
 
 class InvitedPersonOut(ApiModel):
     """The person who accepted an invitation to a team, as its maker sees
@@ -43,7 +46,9 @@ class TeamInvitationOut(ApiModel):
     invited_by: str | None = Field(description="The name of whoever made the link.")
     mine: bool = Field(description="The caller made this link: only they can confirm it.")
     accepted_at: datetime | None
-    accepted_by: InvitedPersonOut | None
+    accepted_by: InvitedPersonOut | None = Field(
+        description="Who accepted, for whoever made the link and nobody else (`mine`)."
+    )
 
 
 class TeamInvitationMadeOut(ApiModel):
@@ -67,13 +72,10 @@ class TeamInvitationAcceptIn(TeamInvitationTokenIn):
     staff password, and a code from the authenticator app they set up with
     `/me/team-invitation/staff-setup`."""
 
-    name: (
-        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-        | None
-    ) = Field(
+    name: OwnName | None = Field(
         default=None,
-        description="The person's own name, for whoever invited them. Taken only when the "
-        "account has none yet; an account that has a name keeps it.",
+        description="The person's own name, for whoever invited them. Needed when the "
+        "account has none yet (`name_required`); an account that has a name keeps it.",
     )
     password: Annotated[str, Field(max_length=200)] | None = None
     totp_code: Annotated[str, Field(max_length=12)] | None = None
@@ -93,9 +95,10 @@ class TeamInvitationViewOut(ApiModel):
         "has not confirmed yet, and nothing was added to your account. `joined`: confirmed. "
         "`made_by_you`: you made this link yourself."
     )
-    cannot_accept: Literal["already_member", "already_staff", "staff_telegram_required"] | None = (
-        Field(description="Why accepting would be refused, so the page says it instead.")
-    )
+    cannot_accept: (
+        Literal["already_member", "already_staff", "staff_telegram_required", "staff_sign_in_again"]
+        | None
+    ) = Field(description="Why accepting would be refused, so the page says it instead.")
 
 
 class StaffSetupOut(ApiModel):

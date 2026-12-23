@@ -46,15 +46,22 @@ export function teamToken(link) {
   return found[2];
 }
 
+/** Whoever makes an invitation link gives a name when their account has none:
+ * the person they invite sees who invites them (D-127). */
+export async function nameTheInviter(part, name = 'Almaz Kebede (DEMO)') {
+  const field = part.getByLabel('Your name, as the person you invite sees it');
+  if (await field.count()) await field.fill(name);
+}
+
 /** The only way into a shop's team (F-37, D-127): a link of `owner`'s, the
  * acceptance of `person` with their own account, and `owner`'s confirmation.
  * By the API, for a journey about something else; `team-invitation.mjs` goes
  * through the pages. Both are callers of the API, signed in. */
 export async function joinTeam(owner, sellerId, person, role = 'manager') {
   const links = `/api/v1/seller/${sellerId}/invitations`;
-  const made = await owner('POST', `${links}?lang=en`, { role });
+  const made = await owner('POST', `${links}?lang=en`, { role, name: 'Almaz Kebede (DEMO)' });
   expect(made.status === 201, `an invitation link: ${made.status} ${JSON.stringify(made.body)}`);
-  const accepted = await person('POST', '/api/v1/me/team-invitation/accept', { token: teamToken(made.body.link) });
+  const accepted = await person('POST', '/api/v1/me/team-invitation/accept', { token: teamToken(made.body.link), name: 'Tesfa Alemu (DEMO)' });
   expect(accepted.status === 200, `accepting it: ${accepted.status} ${JSON.stringify(accepted.body)}`);
   const confirmed = await owner('POST', `${links}/${made.body.invitation.id}/confirm`);
   expect(confirmed.status === 200, `confirming it: ${confirmed.status} ${JSON.stringify(confirmed.body)}`);

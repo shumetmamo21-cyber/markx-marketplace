@@ -16,4 +16,4 @@ The names say what a picture shows:
 - [The account](account.md): 10 pages
 - [Orders, cart and checkout](orders-and-buying.md): 11 pages
 - [The seller centre](seller-centre.md): 18 pages
-- [Teams: invitations to a shop's team and to MarkX's staff](teams.md): 12 pages
+- [Teams: invitations to a shop's team and to MarkX's staff](teams.md): 14 pages

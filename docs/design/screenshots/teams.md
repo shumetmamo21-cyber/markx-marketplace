@@ -13,6 +13,15 @@ Nowhere to type a number. The page says the one role that can be given today and
 <p><img src="seller-team-desktop-en.png" width="48%" alt="A shop's team: inviting someone, computer, English">
 <img src="seller-team-desktop-am.png" width="48%" alt="A shop's team: inviting someone, computer, Amharic"></p>
 
+## The first link: whoever invites has a name
+
+An account made with Telegram or a phone code has no name. Whoever makes a link gives theirs once, because the person they invite sees who invites them.
+
+<p><img src="seller-team-first-link-phone-en.png" width="48%" alt="The first link: whoever invites has a name, phone, English">
+<img src="seller-team-first-link-phone-am.png" width="48%" alt="The first link: whoever invites has a name, phone, Amharic"></p>
+<p><img src="seller-team-first-link-desktop-en.png" width="48%" alt="The first link: whoever invites has a name, computer, English">
+<img src="seller-team-first-link-desktop-am.png" width="48%" alt="The first link: whoever invites has a name, computer, Amharic"></p>
+
 ## The link, just made
 
 Shown once. It holds the place, so no second one is offered while no other place is free. (The link in the picture is made up.)
@@ -30,6 +39,15 @@ Who it was, by name and number. Only now, with one tap, can that person see or d
 <img src="seller-team-accepted-phone-am.png" width="48%" alt="Somebody accepted: the shop confirms, phone, Amharic"></p>
 <p><img src="seller-team-accepted-desktop-en.png" width="48%" alt="Somebody accepted: the shop confirms, computer, English">
 <img src="seller-team-accepted-desktop-am.png" width="48%" alt="Somebody accepted: the shop confirms, computer, Amharic"></p>
+
+## Somebody accepted who is only a name
+
+The account has no phone number, and nobody has confirmed its email address: anyone can have typed that name. The page says so before the button.
+
+<p><img src="seller-team-only-a-name-phone-en.png" width="48%" alt="Somebody accepted who is only a name, phone, English">
+<img src="seller-team-only-a-name-phone-am.png" width="48%" alt="Somebody accepted who is only a name, phone, Amharic"></p>
+<p><img src="seller-team-only-a-name-desktop-en.png" width="48%" alt="Somebody accepted who is only a name, computer, English">
+<img src="seller-team-only-a-name-desktop-am.png" width="48%" alt="Somebody accepted who is only a name, computer, Amharic"></p>
 
 ## The invited person opens the link
 

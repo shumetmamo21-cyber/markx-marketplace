@@ -65,6 +65,7 @@ from tests.api.test_d119_email_sign_in import (
 from tests.bazaar import Bazaar
 from tests.conftest import TEST_BOT_USERNAME, ApiClient, error_code
 from tests.factories import (
+    INVITED,
     STAFF_PASSWORD,
     add_to_cart,
     add_to_team_by_number,
@@ -900,7 +901,7 @@ def test_a_shop_closed_while_an_invitation_waits_adds_nobody(db: DbSession, wait
     path = f"/seller/{seller_id}/invitations"
     if waiting == "a confirmation":
         invitation_id, token = make_team_link(owner, seller_id)
-        accepted = person.post("/me/team-invitation/accept", json={"token": token})
+        accepted = person.post("/me/team-invitation/accept", json={"token": token, "name": INVITED})
         assert accepted.status_code == 200, accepted.text
         path = f"{path}/{invitation_id}/confirm"
     people = _users(db)

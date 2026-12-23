@@ -97,15 +97,17 @@ staff stays.** Details: `docs/DECISIONS.md`, D-127.
 3. **The person decides.** They sign in to their own account or make one, see
    who invites them and for which role, and accept or decline. Someone who
    already has an account with an email address keeps that one account.
-4. **You decide too.** Accepting adds nothing. Whoever made the link sees the
-   name and number of whoever accepted, and confirms with one tap. Only then
-   can that person see or do anything.
+4. **You decide too.** Accepting adds nothing. Whoever made the link, and
+   nobody else, sees the name and number of whoever accepted, and confirms with
+   one tap. Only then can that person see or do anything. Someone who has only
+   an email address that is not confirmed is nothing but a typed name: the page
+   says so, and to ask the person first.
 5. **A link works for one person, for 72 hours,** and can be cancelled.
 6. **New staff choose their own password and authenticator app.** Nobody else
    at MarkX sees them any more. Your own first staff account is still made by
    hand on the server.
 7. **Someone taken off a team by mistake** can be put back with one tap, for ten
-   minutes, by whoever removed them.
+   minutes, by whoever removed them, as long as they stay on the page.
 8. **A number that is stuck on an account nobody ever used** (from the time when
    numbers were typed) can be freed in two ways: the person takes the account
    with the older link, or it is removed by hand on the server with your

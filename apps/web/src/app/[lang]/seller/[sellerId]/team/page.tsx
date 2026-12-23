@@ -48,6 +48,7 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
         roles={room.roles}
         places={{ free: room.places_free, seats: room.seats }}
         cannot={room.reason ? apiErrorText(t, room.reason) : null}
+        needsName={!me?.name}
         invitations={room.invitations}
         roleWords={t.labels.sellerRole}
         roleLabel={t.admin.staffRole}

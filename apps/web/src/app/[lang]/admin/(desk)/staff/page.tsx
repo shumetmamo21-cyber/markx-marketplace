@@ -2,12 +2,14 @@ import { notFound } from "next/navigation";
 
 import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffAccounts";
 import { InvitationLink } from "@/components/InvitationLink";
+import { NotLoaded } from "@/components/NotLoaded";
 import { TeamInvitations } from "@/components/TeamInvitations";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { getMe } from "@/lib/session";
 import { STAFF_ROLES } from "@/lib/staff-roles";
 import { staffAccountWords, teamErrors } from "@/lib/team-words";
 
@@ -25,7 +27,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const [{ data, response }, open] = await Promise.all([api.GET("/api/v1/admin/staff", {}), api.GET("/api/v1/admin/staff/invitations", {})]);
+  const [{ data, response }, open, me] = await Promise.all([api.GET("/api/v1/admin/staff", {}), api.GET("/api/v1/admin/staff/invitations", {}), getMe()]);
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const apiErrors = teamErrors(t);
@@ -35,17 +37,21 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.staffTitle}</h1>
-      <TeamInvitations
-        team={{ kind: "staff" }}
-        roles={[...STAFF_ROLES]}
-        places={null}
-        cannot={null}
-        invitations={open.data ?? []}
-        roleWords={roles}
-        roleLabel={a.staffRole}
-        lang={lang}
-        t={{ invite: t.invite, apiErrors, link: t.invitation }}
-      />
+      {/* A list that could not be read is never shown as "none". */}
+      {open.data ? (
+        <TeamInvitations
+          team={{ kind: "staff" }}
+          roles={[...STAFF_ROLES]}
+          places={null}
+          cannot={null}
+          needsName={!me?.name}
+          invitations={open.data}
+          roleWords={roles}
+          roleLabel={a.staffRole}
+          lang={lang}
+          t={{ invite: t.invite, apiErrors, link: t.invitation }}
+        />
+      ) : <NotLoaded t={t} />}
       <p className="text-sm text-slate">{a.sessionsEnd}</p>
       <ul className="space-y-3">
         {rows.map((member) => (

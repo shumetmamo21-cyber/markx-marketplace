@@ -145,9 +145,10 @@ def make_staff_invitation(
     authenticator, and accepts; nobody becomes staff until whoever made the
     link confirms. The link works for one person, ends when `expires_at` is
     reached and can be cancelled; it is shown only here. `lang` is the
-    language the page behind the link opens in."""
+    language the page behind the link opens in; `name` is needed when the
+    caller's own account has none."""
     actor = staff.actor(request)
-    made = service.invite_staff(db, actor, role=body.role, language=lang)
+    made = service.invite_staff(db, actor, role=body.role, language=lang, maker_name=body.name)
     (row,) = [
         r for r in service.staff_invitations(db, staff.user.id) if r["id"] == made.invitation.id
     ]

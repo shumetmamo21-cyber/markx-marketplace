@@ -350,7 +350,9 @@ The owner or a manager types a phone number. If no account exists for it,
 one is created; the person proves the number is theirs at their first
 sign-in, as every user does. (**Changed by D-121:** a phone number never
 connects Telegram to an existing account; someone new gets in with an
-invitation link, and a shop adds people once MarkX has approved it.)
+invitation link, and a shop adds people once MarkX has approved it.
+**Replaced by D-127:** nobody is added by a typed number any more; the person
+accepts an invitation link, and whoever made it confirms.)
 Membership gives powers and takes nothing from
 the person, and they can leave at any time, so there is no accept screen.
 Release 1 gives only the manager role, and two seats in total
@@ -1428,7 +1430,10 @@ and P2. **Accepted.** Migration `0009`.
 
 **Follows** blueprint D.18, C.4 and P11 (AD-05, AD-06, AD-13, AD-14,
 AD-17). **Accepted.** No migration. The web screens are the web app's
-owner's to build on these routes (D-061 lists them as additions).
+owner's to build on these routes (D-061 lists them as additions). **Changed by
+D-127:** a staff account is no longer made with `POST /admin/staff`, but by an
+invitation link the person accepts (`/admin/staff/invitations`); the secret of
+the authenticator is shown to that person only.
 
 | Route | What | Who (C.4) |
 | --- | --- | --- |
@@ -11016,11 +11021,16 @@ PROVISIONAL values, P-127-1 to P-127-10, and no new question.
    link is shown once, to be given to the person.
 2. The person opens it. Whoever is not signed in is asked to sign in or to
    make an account, and comes back to the invitation. They see who invites
-   them, to which team and for which role, and what the inviter will see of
-   them. **They accept or decline.**
+   them by name, to which team and for which role, and what the inviter will
+   see of them. **They accept or decline.**
 3. **Accepting adds nothing.** The one who made the link gets a message, sees
-   who accepted (name and number), and confirms with one tap, or ends the
-   invitation. **Only then** can the person see or do anything.
+   who accepted, and confirms with one tap, or ends the invitation. **Only
+   then** can the person see or do anything. The maker sees the name and the
+   number. **An account made with an email address has no number, and while
+   nobody has confirmed the address nothing but a name stands for the person,
+   which anyone can type:** the page then says that MarkX cannot say who this
+   is, and to ask the person before confirming. That is the ordinary case as
+   long as the server sends no email (D-122).
 
 A link is for one person: once somebody has accepted or declined it, it works
 for nobody else. It ends 72 hours after it was made, confirmation included. Its
@@ -11039,8 +11049,8 @@ say why.
 | P-127-5 | Whoever took somebody off a shop's team can put them back with one tap for 10 minutes, with the role they had. Not somebody who left by themselves, and nobody else can | D-124's way back typed the number again; the seat is now switched on again instead |
 | P-127-6 | An open link holds a place in a shop's team | Otherwise a shop could hand out more links than it has places, and the last person to accept would be refused |
 | P-127-7 | An invitation is deleted 30 days after it ended, as the links of D-121; who invited whom stays in the audit log | The privacy rule for one-time links (H.2) |
-| P-127-8 | The maker sees of the person: the name; for a shop the whole number, for staff its last four digits (as the two lists show them); an email address only if it is confirmed. The person is told before accepting. Someone whose account has no name gives one | The maker has to recognise the person; an address nobody confirmed proves nothing |
-| P-127-9 | An invitation to MarkX's staff is accepted only by someone who signed in with Telegram (or an SMS code while SMS is on) | The staff step is taken only from such a session (D-101, D-119): any other person could never use the account |
+| P-127-8 | The maker, and nobody else, sees of the person: the name; for a shop the whole number, for staff its last four digits (as the two lists show them); an email address only if it is confirmed. The person is told before accepting. The others who manage the team see that somebody accepted. Both sides have a name: whoever makes a link or accepts one gives theirs when their account has none | The maker has to recognise the person, and the person has to see who invites them; an address nobody confirmed proves nothing |
+| P-127-9 | An invitation to MarkX's staff is accepted only by someone who signed in with Telegram (or an SMS code while SMS is on), at most 30 minutes before they set up their authenticator and at most 60 before they accept | The staff step is taken only from such a session (D-101, D-119). A sign-in lasts for months: a phone left lying about must not be enough to choose a staff password, as it is not for an ordinary one (P-119-11) |
 | P-127-10 | The open links of somebody who leaves a team, is taken off it, or stops being a super administrator end at once | Nobody could confirm them any more, and in a shop each would hold a place |
 
 **Unchanged:** who may invite (a shop's owner and manager; a super
@@ -11057,9 +11067,11 @@ authenticator secret. **Now the person chooses both while accepting, and nobody
 else at MarkX ever sees them:** the page shows them their own secret once, and
 accepting needs a code from it. Until the confirmation the password (hashed)
 and the secret (encrypted) wait on the invitation; the confirmation moves them
-to the staff account, and they are removed whenever the invitation ends any
-other way (a database rule too). The code that proved the authenticator is not
-taken a second time.
+to the staff account, and they are removed when the invitation is declined,
+taken back or cancelled (a database rule too). When its time runs out nobody
+can use them any more, and the worker's daily job removes them and tells the
+person that they were not confirmed. The code that proved the authenticator is
+not taken a second time.
 
 **The first staff account is still made by hand on the server**
 (`docs/DEPLOYMENT.md`, "After the launch").
@@ -11070,6 +11082,9 @@ The API now says what it would refuse (`GET /seller/{id}/invitations`), and the
 Team page offers nothing else: the roles that can be given today (one: it is
 said, not asked), a link only while a place is free, and for a shop that is not
 approved, an individual seller or a full team the reason instead of a button.
+When something is refused all the same, because somebody was faster or the
+answer to an earlier tap was lost with the connection, the page is read again
+and shows how it stands.
 
 ### 5. What is stored, and who can read it
 
@@ -11081,7 +11096,8 @@ approved, an individual seller or a full team the reason instead of a button.
   may not read the table, as it may not read the staff accounts.
 - **`seller_members.removed_at` and `removed_by_user_id`**: for the way back.
 - The shop's row is locked first, then the invitation's, as everywhere; what
-  the inviter may do is checked again once the row is held.
+  the inviter may do is checked again once the row is held. Among MarkX's
+  staff the staff table's lock stands in the shop's place, in the same way.
 
 **Everyone who was a member of a team or of staff stays.** Nothing was deleted.
 The two routes that made accounts from a typed number are gone
@@ -11115,7 +11131,7 @@ is removed without a test of the new rule in its place.
 
 | Where | What changed |
 | --- | --- |
-| `tests/factories.py` | New helpers for the only way into a team (`join_team`, `join_staff`), and one that makes what D-121's links are for: a member as before this change (`add_to_team_by_number`) |
+| `tests/factories.py` | New helpers for the only way into a team (`join_team`, `join_staff`; both sides give a name), and one that makes what D-121's links are for: a member as before this change (`add_to_team_by_number`) |
 | `test_seller_team.py` | `_add_manager` and five tests join by a link. "The owner adds a manager by phone number" is now "… lets a manager in by an invitation link", with the same checks and more |
 | `test_d121_number_never_connects_telegram.py` | The members and staff its links are for are made directly in the database, since no route makes them any more. "A shop not approved adds nobody", "a shop closed while an addition waits adds nobody" and "someone with an email account keeps one account" test the same three things of a link |
 | `test_seller_isolation.py` | Another shop now also attacks the four new routes and an invitation somebody has accepted; the shop's state it compares includes its invitations |
@@ -11138,7 +11154,7 @@ value in the same file are all still found.
 
 ### 8. New tests
 
-- `tests/api/test_d127_team_invitations.py` (37 tests, 42 runs): the old routes
+- `tests/api/test_d127_team_invitations.py` (46 tests, 57 runs): the old routes
   make nobody any more; the whole way into a shop's team and into MarkX's
   staff; one person for one link and one answer for every dead one; 72 hours;
   cancelling, declining, taking back; who may confirm, cancel or see; the
@@ -11146,26 +11162,32 @@ value in the same file are all still found.
   seller; the way back and its limits; the links of a manager or an
   administrator who stops being one, and what a manager's request still does
   when they are taken off the team while it waits (nothing; that order of
-  events is made on purpose); what a future member of staff chose never
-  outlives the invitation; the name; the limits; a blocked account; D-121's
-  links for the accounts made before.
-- `tests/db/test_team_invitation_contention.py` (7 tests, 40 runs): two links
+  events is made on purpose), and the same for an administrator who is
+  switched off; what a future member of staff chose never outlives the
+  invitation; the names of both sides; who sees whom; how long ago a future
+  member of staff may have signed in; the limits, each by itself; a blocked
+  account; what is told and kept when the time runs out; D-121's links for
+  the accounts made before.
+- `tests/db/test_team_invitation_contention.py` (9 tests, 50 runs): two links
   for the last place, two people with one link, a confirmation and a
-  cancellation, a confirmation pressed twice, an acceptance and a
-  cancellation, two confirmations for one place, and a manager taken off the
-  team while their own request waits, each at the same moment, five times.
+  cancellation, a confirmation and an acceptance taken back, a confirmation
+  pressed twice, an acceptance and a cancellation, two confirmations for one
+  place, two administrators who confirm one person, and a manager taken off
+  the team while their own request waits, each at the same moment, five times.
   With the lock on the shop's row taken out of a scratch copy 16 of the 40
   fail, with the lock on the invitation taken out 10.
 - `tests/db/test_team_invitation_rules.py` (6 tests, 25 runs): the database
   refuses every invitation that cannot be, and its read-only role cannot read
   them.
 - `apps/web`: `invited.test.ts`, `team-words.test.ts`, and more in
-  `account-and-seller-pages.test.ts` and `notifications.test.ts` (721 tests in
+  `account-and-seller-pages.test.ts` and `notifications.test.ts` (722 tests in
   all, 711 before).
 - The journey `e2e/team-invitation.mjs`, a step of its own on GitHub: both
   teams from the first tap to the last, on a phone and on a computer, in
-  English and Amharic, with the accessibility and the width checked 17
-  times on the way.
+  English and Amharic, answers that are lost on the way, an acceptance that is
+  taken back while the other page still offers to confirm it, somebody who is
+  only a name, and the keyboard's place; with the accessibility and the width
+  checked 21 times on the way.
 
 All of them fail on the code before D-127, which has no such routes, table or
 pages.
@@ -11176,7 +11198,34 @@ Team page went from 201 to 185 KB, and an invitation weighs 191. The three send
 only their own words, held to the API's code by `team-words.test.ts`. Checkout
 was not touched.
 
-### 9. What remains
+### 9. What the independent review found, and what was done
+
+No way into a team or onto MarkX's staff without both the acceptance and the
+confirmation. Repaired: the maker was asked "Is this the person you invited?"
+about somebody who was nothing but a typed name, and was not told so; after an
+acceptance whose answer was lost, the page called the link dead; by keyboard
+"Set up my authenticator app" ended on "Decline"; the Team page was not read
+again after a refusal and contradicted itself; everybody who manages a shop saw
+who had accepted, though the person was told that only the inviter does; a
+sign-in of months ago was enough to choose a staff password; the person who
+invites often had no name; the name was asked for only by the page; the way
+back opened to an account that had been blocked; a request to invite staff was
+not asked again after its maker was switched off; nobody told the person who
+waited when the time ran out. Twelve rules had no test that noticed when they
+were taken out; now each has (tried by taking out one after another in a
+scratch copy: two are guarded twice, and noticed once both guards are gone).
+Two tests of the limits could fail when the hour turned while they ran, and
+wait for the next one now.
+
+**Smaller wishes, not done:** a question before "Cancel this invitation" and
+"No, end the invitation"; "Put back" again after the Team page is loaded again
+(the API would allow it for the rest of the ten minutes); a message to the
+maker when somebody declines or takes an acceptance back; plainer words for
+somebody who is signed in to the staff area in another tab, or whose staff
+account was switched off; the name of an authenticator app for people who have
+none.
+
+### 10. What remains
 
 - **The Amharic words were written by the engineer.** A native speaker's
   review: UNKNOWN, as for every Amharic text.

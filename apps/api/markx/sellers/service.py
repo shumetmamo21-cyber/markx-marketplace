@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import invitations
 from markx.accounts import service as accounts
-from markx.accounts.models import AccountInvitationKind, TeamInvitationStatus, User
+from markx.accounts.models import AccountInvitationKind, TeamInvitationStatus, User, UserStatus
 from markx.accounts.permissions import (
     RELEASE_1_SELLER_ROLES,
     SellerCapability,
@@ -1305,7 +1305,13 @@ def team_room(db: Session, seller: Seller) -> TeamRoom:
 
 
 def invite_member(
-    db: Session, actor: Actor, seller: Seller, *, role: str, language: str
+    db: Session,
+    actor: Actor,
+    seller: Seller,
+    *,
+    role: str,
+    language: str,
+    maker_name: str | None = None,
 ) -> team_invitations.Made:
     """An invitation link to this shop's team, for one role (F-37, D-127).
 
@@ -1332,6 +1338,7 @@ def invite_member(
         seller_id=seller.id,
         role=role,
         language=language,
+        maker_name=maker_name,
     )
 
 
@@ -1511,10 +1518,15 @@ def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UU
     if member.is_active:
         return member
     now = _now()
+    person = db.get(User, member.user_id)
     if (
         member.removed_at is None
         or member.removed_by_user_id != actor.user_id
         or member.removed_at + MEMBER_BACK <= now
+        # Blocked or deleted meanwhile: such an account joins no team, as at
+        # a confirmation (`teams.service.accepted_person`).
+        or person is None
+        or person.status != UserStatus.ACTIVE
     ):
         raise Conflict(
             "member_back_over",

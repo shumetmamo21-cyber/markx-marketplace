@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { accountHref } from "@/lib/account-parts";
 import { useActing } from "@/lib/acting";
-import { browserApi, errorCode } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
@@ -46,12 +46,18 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
     const { error } = back
       ? await browserApi.POST("/api/v1/seller/{seller_id}/members/{member_id}/restore", one)
       : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", one);
-    if (error) setFailed({ member, back, code: errorCode(error) });
-    else if (member.user_id === myId) {
+    const code = error ? errorCode(error) : "";
+    const me = member.user_id === myId;
+    // Out already: the answer to the first tap was lost on the way. Whoever
+    // has left the team themselves finds the shop closed to them.
+    const out = !back && code === (me ? "seller_not_found" : "member_not_found");
+    if (code && !out) setFailed({ member, back, code });
+    else if (me) {
       tellNextPage("left-shop", shop);
       router.push(accountHref(lang, "menu"));
     } else setLast({ member, back });
-    return !error;
+    // Also after a refusal: the team is not as this page says any more.
+    return !isConnectionProblem(code);
   });
   const problem = failed ? <ProblemNotice code={failed.code} text={apiErrorText(t, failed.code)} retry={() => void change(failed.member, failed.back)} busy={busy} /> : null;
 
@@ -66,6 +72,8 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
           {failed?.back ? problem : null}
         </Note>
       ) : null}
+      {/* About somebody who is not in the list any more. */}
+      {failed && !failed.back && !members.some((member) => member.id === failed.member.id) ? problem : null}
       <ul className="space-y-2">
         {members.map((member) => (
           <li key={member.id} className={`${CARD} space-y-2 p-4`}>

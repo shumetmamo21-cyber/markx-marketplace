@@ -26,6 +26,10 @@ person might have had an account already, with an email address. Now:
 * A link is for one person: once somebody has accepted or declined it,
   nobody else can use it. The person who accepted may take it back while it
   waits.
+* Both sides have a name (PROVISIONAL P-127-8): whoever makes a link gives
+  one when their account has none, so that the invited person sees who
+  invites them, and so does the person who accepts. Only the maker sees who
+  accepted; everyone else who manages the team sees that somebody did.
 * It ends `auth.invitation_link_hours` after it was made (72, the same
   setting as the links of D-121), acceptance and confirmation included
   (PROVISIONAL P-127-2).
@@ -43,8 +47,9 @@ person might have had an account already, with an email address. Now:
   so the super administrator never knows them. They wait on the invitation,
   hashed and encrypted, and move to the staff account at the confirmation.
   Staff sign in with Telegram first (D-101), so a staff invitation is
-  accepted only from a session that could take the staff step (PROVISIONAL
-  P-127-9).
+  accepted only from a session that could take the staff step, and that was
+  signed in a moment ago, as for a new password (PROVISIONAL P-127-9): a
+  phone left signed in for weeks makes nobody a member of staff.
 
 Making, accepting, declining, confirming and cancelling are each recorded in
 the audit log, never with the token.
@@ -59,11 +64,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pyotp
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import aliased
 
-from markx.accounts import invitations, service
+from markx.accounts import invitations, passwords, service
 from markx.accounts.models import (
     AccountInvitationKind,
     Session,
@@ -99,6 +104,13 @@ OPEN = (TeamInvitationStatus.PENDING.value, TeamInvitationStatus.ACCEPTED.value)
 #   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
 #   GOES LIVE.
 LOOKS_PER_PERSON_PER_HOUR = 60
+
+# PROVISIONAL (P-127-9, D-127): how long ago a future member of staff may have
+# signed in when they set up their authenticator, as for a new password
+# without the old one (P-119-11); and when they accept, so that whoever began
+# in time can finish.
+STAFF_SET_UP_WITHIN = timedelta(minutes=passwords.TELEGRAM_PROOF_MINUTES)
+STAFF_ACCEPT_WITHIN = 2 * STAFF_SET_UP_WITHIN
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,10 +175,13 @@ def make(
     seller_id: uuid.UUID | None,
     role: str,
     language: str,
+    maker_name: str | None,
 ) -> Made:
     """A new link for one role. The caller has checked who may invite, which
     role, and that a place is free (`sellers.service.invite_member`,
-    `admin.service.invite_staff`)."""
+    `admin.service.invite_staff`). `maker_name`: taken when the maker's
+    account has no name yet, as an account made with Telegram; the invited
+    person sees who invites them (P-127-8)."""
     assert actor.user_id is not None
     # One limit for every link a person makes, those of D-121 included.
     ratelimit.hit(
@@ -174,6 +189,9 @@ def make(
         invitations.LINKS_PER_INVITER_PER_HOUR,
         timedelta(hours=1),
     )
+    maker = db.get(User, actor.user_id)
+    assert maker is not None
+    _give_a_name(maker, maker_name)
     now = _now()
     token = secrets.token_hex(32)
     row = TeamInvitation(
@@ -201,6 +219,25 @@ def make(
     return Made(invitation=row, link=link_for(token, language))
 
 
+def _give_a_name(user: User, name: str | None) -> None:
+    """An account that has no name gets the one its owner gives now, in one
+    line; one that has a name keeps it. Without either: `name_required`."""
+    if not user.name:
+        user.name = passwords._clean_name(name or "")
+
+
+def _of_someone_who_can_join() -> ColumnElement[bool]:
+    """Nobody accepted yet, or an account that is in use. One that was blocked
+    or deleted meanwhile joins no team (`accepted_person`), so its invitation
+    is over: it holds no place and is not offered for confirmation."""
+    return or_(
+        TeamInvitation.accepted_by_user_id.is_(None),
+        TeamInvitation.accepted_by_user_id.in_(
+            select(User.id).where(User.status == UserStatus.ACTIVE.value)
+        ),
+    )
+
+
 def open_count(db: DbSession, seller_id: uuid.UUID, now: datetime) -> int:
     """The invitations to this shop's team that still hold a place."""
     return int(
@@ -211,6 +248,7 @@ def open_count(db: DbSession, seller_id: uuid.UUID, now: datetime) -> int:
                 TeamInvitation.seller_id == seller_id,
                 TeamInvitation.status.in_(OPEN),
                 TeamInvitation.expires_at > now,
+                _of_someone_who_can_join(),
             )
         )
         or 0
@@ -228,6 +266,7 @@ def open_rows(
         TeamInvitation.kind == kind.value,
         TeamInvitation.status.in_(OPEN),
         TeamInvitation.expires_at > now,
+        _of_someone_who_can_join(),
     ]
     where.append(
         TeamInvitation.seller_id == seller_id
@@ -244,10 +283,13 @@ def open_rows(
     return [(row[0], row[1], row[2]) for row in rows]
 
 
-def who_accepted(person: User | None, *, whole_number: bool) -> dict[str, str | None] | None:
+def who_accepted(
+    row: TeamInvitation, person: User | None, *, viewer_id: uuid.UUID, whole_number: bool
+) -> dict[str, str | None] | None:
     """What the maker of a link sees of the person who accepted it, to know
     whom they are about to let in (PROVISIONAL P-127-8). The person was told
-    so before accepting.
+    so before accepting, so nobody else sees it: not the others who manage
+    the team, who cannot confirm it either.
 
     A name is whatever its owner typed. The number is the one Telegram or an
     SMS code proved (a shop sees it whole, as in its team list; among staff
@@ -255,7 +297,7 @@ def who_accepted(person: User | None, *, whole_number: bool) -> dict[str, str | 
     only once its owner has confirmed it (D-122): one that was only typed
     proves nothing about who this is.
     """
-    if person is None:
+    if person is None or row.created_by_user_id != viewer_id:
         return None
     phone = person.phone
     return {
@@ -401,8 +443,20 @@ def end_open_links_of(
 
 def note_expired(db: DbSession, now: datetime) -> int:
     """The daily clean-up: an invitation whose time ran out is written down
-    as expired, and what a future member of staff chose is removed. The time
-    itself decides everywhere else; this only tidies up."""
+    as expired, what a future member of staff chose is removed, and whoever
+    had accepted and was waiting is told. The time itself decides everywhere
+    else; this only tidies up."""
+    waited = db.scalars(
+        select(TeamInvitation.accepted_by_user_id)
+        .where(
+            TeamInvitation.status == TeamInvitationStatus.ACCEPTED.value,
+            TeamInvitation.expires_at <= now,
+        )
+        .order_by(TeamInvitation.id)
+    ).all()
+    for user_id in waited:
+        if user_id is not None:
+            notifications.notify(db, user_id, "invitation.not_confirmed", {})
     result = db.execute(
         update(TeamInvitation)
         .where(TeamInvitation.status.in_(OPEN), TeamInvitation.expires_at <= now)
@@ -470,9 +524,17 @@ def _state(row: TeamInvitation, user: User, now: datetime) -> str | None:
     return "open"
 
 
-def _cannot_accept(db: DbSession, row: TeamInvitation, user: User, session: Session) -> str | None:
+def _cannot_accept(
+    db: DbSession,
+    row: TeamInvitation,
+    user: User,
+    session: Session,
+    now: datetime,
+    within: timedelta = STAFF_SET_UP_WITHIN,
+) -> str | None:
     """Why this person cannot accept this open invitation, as a code the page
-    has words for; None when they can."""
+    has words for; None when they can. `within`: how long ago they may have
+    signed in, for MarkX's staff."""
     if row.kind == AccountInvitationKind.STAFF:
         if db.scalar(select(StaffMember.id).where(StaffMember.user_id == user.id)) is not None:
             return "already_staff"
@@ -481,6 +543,10 @@ def _cannot_accept(db: DbSession, row: TeamInvitation, user: User, session: Sess
             # code (D-101, D-119): only such a session could ever use the
             # staff account this invitation leads to.
             return "staff_telegram_required"
+        if session.created_at < now - within:
+            # Sessions last for months. Whoever has the phone in their hand
+            # now chooses a staff password: they sign in once more first.
+            return "staff_sign_in_again"
         return None
     member = db.scalar(
         select(SellerMember.id).where(
@@ -499,6 +565,12 @@ def _refusal(problem: str) -> Conflict | PermissionDenied:
         return PermissionDenied(
             "staff_telegram_required",
             "Staff sign in with Telegram first, then with their password and code.",
+        )
+    if problem == "staff_sign_in_again":
+        return PermissionDenied(
+            "staff_sign_in_again",
+            "You signed in a while ago. Sign out, continue with Telegram again, and open the "
+            "link once more.",
         )
     return Conflict("already_member", "You are already in this team.")
 
@@ -530,7 +602,7 @@ def _view(db: DbSession, row: TeamInvitation, user: User, session: Session, now:
         state=state,
         shop_name=seller.trade_name if seller is not None else None,
         invited_by=maker.name if maker is not None else None,
-        cannot_accept=_cannot_accept(db, row, user, session) if state == "open" else None,
+        cannot_accept=_cannot_accept(db, row, user, session, now) if state == "open" else None,
     )
 
 
@@ -561,10 +633,10 @@ def staff_setup(db: DbSession, user: User, session: Session, token: str) -> tupl
     """A new authenticator secret for the person about to accept a staff
     invitation: shown to them once, kept encrypted on the invitation. Asking
     again makes a new one and ends the one before."""
-    row, state, _ = _open_for(db, user, session, token)
+    row, state, now = _open_for(db, user, session, token)
     if row.kind != AccountInvitationKind.STAFF or state != "open":
         raise ended()
-    problem = _cannot_accept(db, row, user, session)
+    problem = _cannot_accept(db, row, user, session, now)
     if problem is not None:
         raise _refusal(problem)
     secret = pyotp.random_base32()
@@ -590,9 +662,9 @@ def accept(
     for its maker's confirmation; nothing is added before that. Accepting a
     second time (the first answer was lost) changes nothing.
 
-    `name` is taken only when the account has none: whoever confirms has to
-    recognise the person, and an account made with a phone code knows only a
-    number."""
+    `name` is needed when the account has none, and taken only then: whoever
+    confirms has to recognise the person, and an account made with Telegram
+    or a phone code knows only a number (P-127-8)."""
     row, state, now = _open_for(db, user, session, token)
     if state == "made_by_you":
         raise Conflict(
@@ -602,9 +674,10 @@ def accept(
         return _view(db, row, user, session, now)
     if row.seller_id is not None and _shop(db, row) is None:
         raise ended()
-    problem = _cannot_accept(db, row, user, session)
+    problem = _cannot_accept(db, row, user, session, now, STAFF_ACCEPT_WITHIN)
     if problem is not None:
         raise _refusal(problem)
+    _give_a_name(user, name)
     if row.kind == AccountInvitationKind.STAFF:
         if row.staff_totp_secret_encrypted is None:
             raise Conflict(
@@ -624,8 +697,6 @@ def accept(
             )
         row.staff_password_hash = password_hash
         row.staff_totp_step = step
-    if name and not user.name:
-        user.name = name
     row.status = TeamInvitationStatus.ACCEPTED.value
     row.accepted_by_user_id = user.id
     row.accepted_at = now

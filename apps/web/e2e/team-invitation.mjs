@@ -11,8 +11,9 @@
 // skipped, and says so.
 //
 // 1. The owner of a demo shop makes a link: nowhere to type a number, the one
-//    role that can be given is said, the link is copied, and no second one is
-//    offered while the first holds the last place (English and Amharic).
+//    role that can be given is said, the owner gives their own name when their
+//    account has none, the link is copied, and no second one is offered while
+//    the first holds the last place (English and Amharic).
 // 2. Somebody without an account opens it: asked to sign in or make one, and
 //    brought back; the link is out of the address at once. They see who
 //    invites them, for which role, and what the shop will see of them; they
@@ -21,16 +22,22 @@
 // 4. The owner reads the message that somebody accepted, sees who, and
 //    confirms with one tap; a second tap does nothing else. The person opens
 //    the shop from the same page.
-// 5. The owner takes them off the team and puts them back with one tap.
+// 5. The owner takes them off the team and puts them back with one tap, also
+//    when the answer to the first tap was lost with the connection.
 // 6. A link is declined, after a question; another is cancelled by the owner.
+//    A third is accepted and taken back while the owner's page still offers to
+//    confirm: the page is read again and says that it has ended. A fourth is
+//    accepted by somebody whose account has only an email address nobody has
+//    confirmed: the owner is told that MarkX cannot say who that is.
 // 7. MarkX's staff: the super administrator (on a computer) makes a link for
-//    support; the person sets up their own authenticator and password and
-//    accepts; nobody is staff before the confirmation, and afterwards the
-//    person signs in to the staff area. The account is switched off again.
+//    support; the person sets up their own authenticator and password, by
+//    keyboard, and accepts. The answer is lost, and the page still says that
+//    they have accepted. Nobody is staff before the confirmation; afterwards
+//    the person signs in to the staff area. The account is switched off again.
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, letters, main, menu, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -42,6 +49,12 @@ const OTHER = `0925${randomInt(100000, 1000000)}`;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/team-invitation-${name}.png`, fullPage: true }) : null);
 const LINK = 'Make an invitation link';
+/** The next call to `path` reaches MarkX, and its answer is lost on the way. */
+const loseAnswer = (page, path) => page.route(path, async (route) => {
+  connection.drop();
+  await route.fetch();
+  await route.abort('connectionfailed');
+}, { times: 1 });
 
 const browser = await chromium.launch();
 let undo = null; // what a journey that fails on the way still puts right
@@ -68,6 +81,7 @@ try {
   await inviting.getByText('Role: Manager').waitFor();
   expect(await main(owner).locator('input[type=tel], input[name=phone], select').count() === 0, 'the Team page has somewhere to type a number, or offers a role that cannot be given');
   await accessible(owner, 'the team, inviting somebody (en)');
+  await nameTheInviter(inviting);
   await tapTwice(owner, button(inviting, LINK));
   const shown = inviting.locator('[data-team-link]');
   await shown.waitFor();
@@ -105,7 +119,8 @@ try {
   await signIn(person, PERSON);
   await person.waitForURL(`${BASE}/en/invitation`);
   const invited = main(person).locator('[data-invited-to=seller_member]');
-  await invited.getByText(`the team of ${shopName}.`, { exact: false }).or(invited.getByText(`${shopName} invites you to its team.`)).first().waitFor();
+  // Who, and to which team: somebody by name, whoever has made links here before.
+  expect(/^\S.* invites you to the team of .+\.$/m.test(await invited.innerText()) && (await invited.innerText()).includes(shopName), `who invites them is not said: ${await invited.innerText()}`);
   await invited.getByText('Your role: Manager').waitFor();
   const told = await invited.innerText();
   expect(told.includes('sees the name you give and your phone number (+251') && told.includes('Until then nothing is added to your account.'), `what the shop will see is not said: ${told}`);
@@ -173,18 +188,23 @@ try {
   expect((await asPerson('GET', own)).status === 200, 'the shop is still closed after the confirmation');
   console.log('4 the owner is told, sees the name and number of whoever accepted, and confirms with one tap; the shop opens for them');
 
-  // 5. Off the team, and back.
+  // 5. Off the team, and back. The answer to the first tap is lost.
+  await loseAnswer(owner, `**${own}/members/*`);
   await button(row, 'Remove from the team').tap();
+  await button(row, 'Try again').waitFor();
+  connection.back();
+  await button(row, 'Try again').tap();
   await row.waitFor({ state: 'detached' });
+  await main(owner).getByRole('status').filter({ hasText: `${NAME} is no longer in the team.` }).waitFor();
   await button(main(owner), 'Put back').tap();
   await readOut(owner, `${NAME} is in the team again.`, 'after somebody was put back');
   expect((await asPerson('GET', own)).status === 200, 'put back, and still outside');
   await button(row, 'Remove from the team').tap();
   await row.waitFor({ state: 'detached' });
   expect((await asPerson('GET', own)).status === 404, 'off the team, and still inside');
-  console.log('5 taken off the team, put back with one tap, taken off again');
+  console.log('5 taken off the team though the answer was lost, put back with one tap, taken off again');
 
-  // 6. Declined, and cancelled.
+  // 6. Declined, cancelled, taken back, and accepted by nobody knows whom.
   const again = async () => {
     await owner.goto(team, { waitUntil: 'networkidle' });
     await button(inviting, LINK).tap();
@@ -208,7 +228,42 @@ try {
   await inviting.locator('[data-team-link]').waitFor({ state: 'detached' }); // it leads nowhere now
   await button(invited, 'Accept').tap();
   await main(person).getByText('This invitation link does not work any more.', { exact: false }).waitFor();
-  console.log('6 a link declined after a question, and one cancelled while its page was open: neither works, and the place is free again');
+  await again();
+  await button(invited, 'Accept').tap();
+  await main(person).locator('[data-waiting]').waitFor();
+  await owner.reload({ waitUntil: 'networkidle' });
+  await button(asking, 'Yes, confirm').waitFor();
+  await button(main(person), 'Take my acceptance back').tap();
+  await button(main(person), 'Yes, take it back').tap();
+  await readOut(person, 'You took your acceptance back. Nothing was added to your account.', 'after taking the acceptance back');
+  await button(asking, 'Yes, confirm').tap();
+  await inviting.getByRole('alert').filter({ hasText: 'This invitation has ended. Make a new link for the person.' }).waitFor();
+  await asking.waitFor({ state: 'detached' });
+  await inviting.getByText('Free places: 1 of 2.', { exact: false }).waitFor();
+  await accessible(owner, 'the team, somebody took their acceptance back (en)');
+  const mailContext = await browser.newContext(PHONE);
+  const mail = await mailContext.newPage();
+  watch(mail, 'mail');
+  await mail.goto(`${BASE}/en/register`);
+  // The invited person's own name, typed by somebody else.
+  const registered = await caller(mail)('POST', '/api/v1/auth/email/register', { name: NAME, email: `team.${randomInt(1e9)}@example.com`, password: 'a long enough password', language: 'en' });
+  expect(registered.status === 201, `an account with an email address: ${registered.status}`);
+  await button(inviting, LINK).tap();
+  const passedOn = teamToken((await inviting.locator('[data-team-link]').innerText()).trim());
+  expect((await caller(mail)('POST', '/api/v1/me/team-invitation/accept', { token: passedOn })).status === 200, 'the link was not accepted');
+  await mailContext.close();
+  await owner.reload();
+  await asking.getByText('MarkX cannot say who this is', { exact: false }).waitFor();
+  await accessible(owner, 'the team, somebody accepted who is only a name (en)');
+  await shot(owner, 'only-a-name-phone-en');
+  await owner.goto(team.replace('/en/', '/am/'));
+  await main(owner).locator('[data-unproven]').waitFor();
+  await accessible(owner, 'the team, somebody accepted who is only a name (am)');
+  await shot(owner, 'only-a-name-phone-am');
+  await owner.goto(team, { waitUntil: 'networkidle' });
+  await button(asking, 'No, end the invitation').tap();
+  await readOut(owner, 'The invitation has ended.', 'after the owner said no');
+  console.log('6 a link declined after a question, one cancelled while its page was open, one taken back before the confirmation: none works, and the place is free again; of somebody who is only a name the owner is told so');
 
   // 7. MarkX's staff.
   if (SECRET) {
@@ -241,7 +296,13 @@ try {
     await joining.getByText('Your role: Support').waitFor();
     await accessible(person, "an invitation to MarkX's staff (en)");
     await shot(person, 'staff-phone-en');
-    await button(joining, 'Set up my authenticator app').tap();
+    // By keyboard: the reader is taken to the secret, not to "Decline".
+    await button(joining, 'Set up my authenticator app').focus();
+    await person.keyboard.press('Enter');
+    await joining.locator('[data-staff-setup]').waitFor();
+    await person.waitForFunction(() => document.activeElement?.textContent === 'Your authenticator secret — shown once', null, { timeout: 5_000 }).catch(async () => {
+      throw new Error(`after setting up the authenticator the keyboard is on "${await person.evaluate(() => document.activeElement?.textContent?.slice(0, 60))}"`);
+    });
     const secret = (await joining.locator('[data-staff-setup] code').innerText()).trim();
     expect(/^[A-Z2-7]{32}$/.test(secret), `the authenticator secret: ${secret}`);
     expect((await joining.getByRole('link', { name: 'Open in my authenticator app' }).getAttribute('href')).startsWith('otpauth://totp/'), 'no link for the authenticator app');
@@ -253,8 +314,14 @@ try {
     await button(joining, 'Accept').tap();
     await joining.getByText('That code is not right.', { exact: false }).waitFor();
     await joining.getByLabel('The code the app shows now').fill(totp(secret));
+    await loseAnswer(person, '**/api/v1/me/team-invitation/accept');
     await button(joining, 'Accept').tap();
-    await readOut(person, 'You accepted. Now whoever invited you has to confirm.', 'after accepting a staff invitation');
+    await joining.getByRole('alert').waitFor();
+    connection.back();
+    // Whatever they try next leads to what has happened.
+    await button(joining, 'Set it up again').tap();
+    await main(person).locator('[data-waiting]').getByText('You accepted. Now whoever invited you has to confirm.').waitFor();
+    await accessible(person, 'a staff invitation accepted, its answer lost (en)');
     const early = await asPerson('POST', '/api/v1/auth/staff/sign-in', { phone: PERSON, password, totp_code: totp(secret, 1) });
     expect(early.status === 401, `a member of staff before the confirmation: ${early.status}`);
     await desk.reload();
@@ -285,9 +352,10 @@ try {
 
   // The refusals the steps ask for: the shop before the confirmation and off
   // the team is "not found" (not noted); a link that ended (404, not noted);
-  // a wrong authenticator code (422); the sign-in of somebody who is not
-  // staff yet, and a code of the administrator's taken twice (401).
-  nothingElseWentWrong([['person', 422], ['person', 401], ['staff', 401], ['staff', 401]]);
+  // a confirmation that came too late (409); a wrong authenticator code
+  // (422); the sign-in of somebody who is not staff yet, and a code of the
+  // administrator's taken twice (401).
+  nothingElseWentWrong([['owner', 409], ['person', 422], ['person', 401], ['staff', 401], ['staff', 401]]);
   console.log('invitations to a team: all steps passed');
 } finally {
   if (undo) await undo().catch(() => {});

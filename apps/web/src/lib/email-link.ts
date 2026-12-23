@@ -22,9 +22,9 @@ export type Tab = {
 const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation" };
 
 // 64 letters and digits (markx/accounts/email_links.py, `_new_token`, and
-// markx/accounts/team_invitations.py, `make`). Whatever
-// a mail program added behind them is left off; another "#…" (the link that
-// skips to the page's content) is not one.
+// markx/teams/service.py, `make`). Whatever a mail program added behind them
+// is left off; another "#…" (the link that skips to the page's content) is not
+// one.
 const TOKEN = /^#?([0-9a-f]{64})(?![0-9a-z])/i;
 
 function tokenIn(text: string | null): string | null {

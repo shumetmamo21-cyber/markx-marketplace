@@ -77,12 +77,15 @@ values, P-127-1 to P-127-10. Details: `docs/DECISIONS.md`, D-127. Pictures:
 | --- | --- | --- |
 | 1. A link for one role, no phone number typed, no account made from one | "Make an invitation link" on a shop's Team page and on the Staff accounts page. The two routes that made accounts from a typed number are gone | `test_nobody_is_added_to_a_shops_team_by_a_typed_phone_number`, `test_no_member_of_staff_is_made_from_a_typed_phone_number` |
 | 2. The person signs in or makes an account, sees who invites them and for which role, accepts or declines | The page `/invitation`. It also says what the inviter will see of them. The link stays in the tab through signing in and is out of the address at once | `test_the_whole_way_into_a_shops_team`, `test_a_person_with_an_email_account_keeps_the_one_they_have`, `test_a_person_declines_or_takes_an_acceptance_back`; the journey `team-invitation` |
-| 3. The link alone is not enough: its maker sees who accepted and confirms with one tap (PROVISIONAL P-127-1) | A message, the name and number, "Yes, confirm" or "No, end the invitation". Until then the shop answers "not found" to the person | `test_only_its_maker_confirms_an_invitation`, `test_the_whole_way_to_markxs_staff` |
+| 3. The link alone is not enough: its maker sees who accepted and confirms with one tap (PROVISIONAL P-127-1) | A message, the name and number, "Yes, confirm" or "No, end the invitation". Of somebody who is only a typed name the page says that MarkX cannot say who it is. Until then the shop answers "not found" to the person | `test_only_its_maker_confirms_an_invitation`, `test_the_whole_way_to_markxs_staff`; "show whoever made a link who accepted it, and let nobody else confirm" |
 | 4. It works once, ends after 72 hours, its maker can cancel it | One person for one link; every dead link gets one answer | `test_a_link_works_for_one_person_and_every_dead_link_answers_alike`, `test_an_invitation_ends_after_72_hours_and_the_place_is_free_again`, `test_the_maker_cancels_a_link_and_an_acceptance_ends_with_it` |
 | 5. Everyone who is there stays; the first staff account by hand; the links of D-121 only for accounts made from a number; nothing deleted | So it is. How a number held by an unused account can be freed: D-127, section 6 | `test_an_account_made_from_a_number_before_still_gets_its_d121_link`; the tests of D-121 |
 | 6. Every other rule stays | Who may invite, the roles, the places, the limits, the authenticator, the audit log, F-36. A member of staff now chooses their own password and authenticator, and nobody else sees them | The tests named in D-127, section 8 |
 | 7. The Team page no longer offers what would be refused | The API says what it would refuse; the page says the reason instead of a button | `test_a_shop_not_approved_and_an_individual_seller_invite_nobody`, `test_only_the_roles_that_can_be_given_are_offered_and_taken`, `test_an_open_link_holds_a_place`; "offer on the team page only what would not be refused" |
 | 8. Tests that add a person by number are changed to the new rule | Listed in D-127, section 7; none is removed without a test of the new rule in its place | The whole suite |
+
+**One independent review,** and one check of its repairs: no way in without both
+steps; what it found and what was done is in D-127, section 9.
 
 **Found on the way and repaired:** the Staff accounts page weighed 216 KB, over
 the 210 KB limit, before this change; it is 196 KB now. Two refusals of that
@@ -97,10 +100,16 @@ GitHub). It is older than this change.
 **Needs the founder:** the ten PROVISIONAL values of D-127 before going live;
 nothing now.
 
-**Tests executed (this session).** API_RUN_OF_D127 The website's lint, types and
-721 tests; the journeys JOURNEYS_OF_D127. The runs on GitHub, on the pull
-request's last commit and on `main` after the merge, are in the session's
-report.
+**Tests executed (this session).** The API's 3,154 tests passed whole before
+the independent review; after its repairs every test file they touch passed
+again here, and the whole suite on GitHub. The website's lint, types and 722
+tests. The journeys that let somebody into a team, and those that look at every
+page, passed here on a new demo database in GitHub's order: page weight, seller
+dashboard, admin screens, the invitation link of D-121, the account and the
+seller centre, what is lost or changes on the way, the new one
+(`team-invitation`), and every page's accessibility (156 pages).
+The runs on GitHub, on the pull request's last commit and on `main` after the
+merge, are in the session's report.
 
 ## The checks tell the truth (23 December 2026, D-126)
 
@@ -5164,8 +5173,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0033` | `20261210_1500_ask_before_a_new_account_from_telegram.py` | Asked before Telegram makes a new account (D-120, F-35): `telegram_sign_ins` gains the state `choosing` and the column `phone` (the number Telegram confirmed, kept only while the person chooses, by a CHECK) and two refusal reasons for the email way, `account_has_other_telegram` and `telegram_in_use`. No row changed or deleted (added to this table on 21 December 2026) |
 | `0034` | `20261212_0900_a_number_never_connects_telegram.py` | A phone number never connects Telegram to an existing account (D-121, F-36): `telegram_sign_ins` gains the refusal reason `phone_on_other_account`; the table `account_invitations` holds the invitation links (a keyed hash of the token, for whom, by whom, for which shop, the Telegram account that opened it, status, expiry and refusal reason; CHECKs tie each status to its fields; one open link per account and maker). Forward-only; no row changed or deleted |
 | `0035` | `20261221_2300_email_messages_and_links.py` | Email (D-122): `email_messages`, one delivery record per email, written before it is sent, and `email_links`, the one-time links (keyed hashes of the token and of the address, never the text, the link or the address itself; 12 CHECKs); `sessions.sign_in_method` gains `email_link`. Forward-only; no row changed or deleted |
+| `0036` | `20261223_0900_nobody_joins_a_team_by_a_typed_number.py` | Nobody joins a team by a typed phone number (D-127): `team_invitations`, one link for one role with only a keyed hash of its token; `seller_members.removed_at` and `removed_by_user_id`, for the way back after a tap on the wrong person. No row changed or deleted |
 
-The schema has 86 tables (87 with `alembic_version`, counted on a fresh database at `0035` on 22 December 2026; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

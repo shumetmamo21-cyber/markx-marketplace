@@ -8,6 +8,7 @@ the confirmation nothing at all is added.
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -16,15 +17,18 @@ from typing import Any
 
 import pyotp
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
+from markx.accounts.models import Session as UserSession
 from markx.accounts.models import StaffMember, StaffRole, TeamInvitation, User
+from markx.admin import service as admin_service
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import settings_store
 from markx.core.db import get_session_factory
 from markx.notifications.models import Notification
+from markx.ops import retention
 from markx.sellers import service as sellers
 from markx.sellers.models import Seller, SellerMember
 from tests.api.test_d121_number_never_connects_telegram import (
@@ -32,6 +36,8 @@ from tests.api.test_d121_number_never_connects_telegram import (
 )
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
+    INVITED,
+    INVITER,
     STAFF_PASSWORD,
     accept_staff_link,
     add_to_team_by_number,
@@ -39,7 +45,6 @@ from tests.factories import (
     approve_seller,
     invitation_token,
     invite_seller,
-    join_staff,
     join_team,
     make_seller,
     make_staff_link,
@@ -59,6 +64,8 @@ PERSON = "0911000050"
 OTHER_PERSON = "0911000051"
 THIRD_PERSON = "0911000052"
 HOURS = 72
+# A shop that MarkX has not approved, or not any more.
+NOT_APPROVED = "status = 'applied', review_state = 'needs_documents', verification_level = 0"
 
 
 # -- helpers ----------------------------------------------------------------------------------
@@ -104,7 +111,7 @@ def _view(person: ApiClient, token: str) -> Any:
 
 
 def _accept(person: ApiClient, token: str) -> Any:
-    return person.post("/me/team-invitation/accept", json={"token": token})
+    return person.post("/me/team-invitation/accept", json={"token": token, "name": INVITED})
 
 
 def _decline(person: ApiClient, token: str) -> Any:
@@ -165,6 +172,25 @@ def _let_it_expire(db: DbSession, invitation_id: str) -> None:
             "expires_at = expires_at - interval '73 hours' where id = :id"
         ),
         {"id": invitation_id},
+    )
+    db.commit()
+
+
+def _hour_with_room(seconds: int = 60) -> None:
+    """MarkX counts by the hours of the clock. A test that asks until it is
+    refused never starts in the last moments of one, or its count would begin
+    again halfway (the kind of bad luck D-126 took out of the older tests)."""
+    left = 3600 - time.time() % 3600
+    if left < seconds:
+        time.sleep(left + 0.1)
+
+
+def _signed_in_ago(db: DbSession, person: ApiClient, minutes: int) -> None:
+    user_id = person.get("/me").json()["id"]
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == uuid.UUID(user_id))
+        .values(created_at=func.now() - timedelta(minutes=minutes))
     )
     db.commit()
 
@@ -340,6 +366,54 @@ def test_the_person_gives_a_name_only_when_their_account_has_none(
         assert error_code(refused) == "validation_failed"
 
 
+def test_both_sides_of_an_invitation_have_a_name(
+    db: DbSession, shop: tuple[ApiClient, str]
+) -> None:
+    """The founder's rule: the person sees who invites them. An account made
+    with Telegram or a phone code has no name, so its owner gives one, in one
+    line; the API asks for it, not only the page (P-127-8)."""
+    owner, seller_id = shop
+    path = f"/seller/{seller_id}/invitations"
+    refused = owner.post(path, json={"role": "manager"})
+    assert (refused.status_code, error_code(refused)) == (422, "name_required")
+    assert _count(db, TeamInvitation) == 0
+    made = owner.post(path, json={"role": "manager", "name": "  Almaz \n  Kebede "})
+    assert made.status_code == 201, made.text
+    assert owner.get("/me").json()["name"] == "Almaz Kebede"
+    token = invitation_token(made.json()["link"])
+
+    person = _person(PERSON)
+    assert _view(person, token).json()["invited_by"] == "Almaz Kebede"
+    bare = person.post("/me/team-invitation/accept", json={"token": token})
+    assert (bare.status_code, error_code(bare)) == (422, "name_required")
+    assert _view(person, token).json()["state"] == "open"
+    taken = person.post(
+        "/me/team-invitation/accept", json={"token": token, "name": "Sara\n\nTesfaye"}
+    )
+    assert taken.status_code == 200, taken.text
+    [waiting] = _room(owner, seller_id)["invitations"]
+    assert waiting["accepted_by"]["name"] == "Sara Tesfaye"
+
+    # The same among MarkX's staff.
+    admin = staff_client(db, ADMIN)
+    admin_id = admin.get("/me").json()["id"]
+    db.execute(update(User).where(User.id == uuid.UUID(admin_id)).values(name=None))
+    db.commit()
+    refused = admin.post("/admin/staff/invitations", json={"role": "support"})
+    assert (refused.status_code, error_code(refused)) == (422, "name_required")
+    staff_id, staff_token = make_staff_link(admin, StaffRole.SUPPORT)
+    other = _person(OTHER_PERSON)
+    assert _view(other, staff_token).json()["invited_by"] == INVITER
+    setup = other.post("/me/team-invitation/staff-setup", json={"token": staff_token}).json()
+    body = {
+        "token": staff_token, "password": STAFF_PASSWORD,
+        "totp_code": pyotp.TOTP(setup["totp_secret"]).now(),
+    }  # fmt: skip
+    bare = other.post("/me/team-invitation/accept", json=body)
+    assert (bare.status_code, error_code(bare)) == (422, "name_required")
+    assert _row(db, staff_id).staff_password_hash is None
+
+
 # -- a link is for one person, for 72 hours, and can be cancelled ------------------------------
 
 
@@ -474,8 +548,17 @@ def test_only_its_maker_confirms_an_invitation(db: DbSession, shop: tuple[ApiCli
 
     refused = _confirm(manager, seller_id, invitation_id)
     assert (refused.status_code, error_code(refused)) == (403, "invitation_not_yours")
+    # Only whoever made the link sees who accepted: the person was told so.
+    # Everyone else who manages the team sees that somebody did.
     [listed] = _room(manager, seller_id)["invitations"]
-    assert (listed["mine"], listed["invited_by"]) == (False, None)
+    assert (listed["mine"], listed["invited_by"]) == (False, INVITER)
+    assert (listed["status"], listed["accepted_by"]) == ("accepted", None)
+    assert listed["accepted_at"] is not None
+    room = json.dumps(_room(manager, seller_id))
+    assert INVITED not in room
+    assert PERSON[-6:] not in room
+    [own] = _room(owner, seller_id)["invitations"]
+    assert own["accepted_by"]["name"] == INVITED
     assert _shops_of(person) == []
     # A manager may make and confirm their own, and cancel anyone's.
     mine_id, mine = make_team_link(manager, seller_id)
@@ -725,6 +808,21 @@ def test_a_shop_closed_meanwhile_lets_nobody_in(db: DbSession, shop: tuple[ApiCl
     assert db.scalar(select(func.count()).select_from(SellerMember)) == 1
 
 
+@pytest.mark.parametrize("change", ["status = 'closed'", NOT_APPROVED, "kind = 'individual'"])
+def test_a_link_to_a_shop_that_takes_nobody_any_more_cannot_be_accepted(
+    db: DbSession, shop: tuple[ApiClient, str], change: str
+) -> None:
+    """Asked at the acceptance itself, also when the page was opened before."""
+    owner, seller_id = shop
+    invitation_id, token = make_team_link(owner, seller_id)
+    person = _person(PERSON)
+    assert _view(person, token).json()["state"] == "open"
+    db.execute(text(f"update sellers set {change} where id = :id"), {"id": seller_id})
+    db.commit()
+    _ended(_accept(person, token))
+    assert _row(db, invitation_id).status == "pending"
+
+
 def test_an_open_link_holds_a_place(db: DbSession, shop: tuple[ApiClient, str]) -> None:
     owner, seller_id = shop
     first_id, _ = make_team_link(owner, seller_id)
@@ -818,6 +916,45 @@ def test_the_way_back_has_its_limits(db: DbSession, shop: tuple[ApiClient, str])
     assert (nobody.status_code, error_code(nobody)) == (404, "member_not_found")
 
 
+def test_the_way_back_follows_the_rules_for_a_new_person(
+    db: DbSession, shop: tuple[ApiClient, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What a new link would be refused for, the way back is refused for too."""
+    from markx.sellers.models import SellerRole
+
+    owner, seller_id = shop
+    manager = _person(PERSON)
+    member = join_team(owner, seller_id, manager)
+    path = f"/seller/{seller_id}/members/{member['id']}"
+    assert owner.delete(path).status_code == 200
+
+    def refused(status: int, code: str) -> None:
+        answer = owner.post(f"{path}/restore")
+        assert (answer.status_code, error_code(answer)) == (status, code), answer.text
+        assert _shops_of(manager) == []
+
+    def change(table: str, values: str, row_id: str) -> None:
+        db.execute(text(f"update {table} set {values} where id = :id"), {"id": row_id})
+        db.commit()
+
+    # An account that was blocked or deleted meanwhile joins no team.
+    for status in ("blocked", "deleted"):
+        change("users", f"status = '{status}'", member["user_id"])
+        answer = owner.post(f"{path}/restore")
+        assert (answer.status_code, error_code(answer)) == (409, "member_back_over")
+    change("users", "status = 'active'", member["user_id"])
+    change("sellers", NOT_APPROVED, seller_id)
+    refused(409, "member_needs_approved_shop")
+    change(
+        "sellers", "status = 'active', review_state = 'approved', verification_level = 2", seller_id
+    )
+    with monkeypatch.context() as patched:
+        patched.setattr(sellers, "RELEASE_1_SELLER_ROLES", frozenset({SellerRole.OWNER}))
+        refused(422, "role_not_available")
+    assert owner.post(f"{path}/restore").status_code == 200
+    assert _shops_of(manager) == [(seller_id, "manager")]
+
+
 def test_the_owner_is_never_restored_or_removed(db: DbSession, shop: tuple[ApiClient, str]) -> None:
     owner, seller_id = shop
     [mine] = owner.get(f"/seller/{seller_id}/members").json()
@@ -828,21 +965,60 @@ def test_the_owner_is_never_restored_or_removed(db: DbSession, shop: tuple[ApiCl
 # -- the limits -------------------------------------------------------------------------------
 
 
-def test_links_are_limited_for_each_shop_and_each_maker(
-    db: DbSession, shop: tuple[ApiClient, str]
-) -> None:
+def test_links_are_limited_for_each_shop(db: DbSession, shop: tuple[ApiClient, str]) -> None:
+    """Twenty an hour for one shop, whoever makes them: neither the owner nor
+    the manager comes near a limit of their own here."""
     owner, seller_id = shop
     _seats(db, 50)
+    manager = _person(OTHER_PERSON)
+    join_team(owner, seller_id, manager)  # the first of the twenty
+    _hour_with_room()
+    ratelimited = 0
+    for number in range(22):
+        answer = (owner if number % 2 else manager).post(
+            f"/seller/{seller_id}/invitations", json={"role": "manager", "name": INVITER}
+        )
+        if answer.status_code == 429:
+            assert error_code(answer) == "rate_limited"
+            ratelimited += 1
+        else:
+            assert answer.status_code == 201, answer.text
+            assert not ratelimited, "made after the limit"
+    # The first one counts too, unless a new hour began after it.
+    assert ratelimited in (2, 3)
+
+
+def test_links_are_limited_for_each_maker(db: DbSession) -> None:
+    """Twenty an hour for one person. Among MarkX's staff, where no shop is
+    counted, it is the only limit; another administrator is not held up."""
+    admin, other = staff_client(db, ADMIN), staff_client(db, OTHER_ADMIN)
+    _hour_with_room()
     for _ in range(20):
-        make_team_link(owner, seller_id)
-    refused = owner.post(f"/seller/{seller_id}/invitations", json={"role": "manager"})
+        make_staff_link(admin, StaffRole.SUPPORT)
+    refused = admin.post("/admin/staff/invitations", json={"role": "support"})
     assert (refused.status_code, error_code(refused)) == (429, "rate_limited")
+    make_staff_link(other, StaffRole.SUPPORT)
+    assert _count(db, TeamInvitation) == 21
 
 
 def test_looking_at_links_is_limited_for_each_person(shop: tuple[ApiClient, str]) -> None:
     person = _person(PERSON)
+    _hour_with_room()
     answers = [_view(person, f"{n:064x}").status_code for n in range(61)]
     assert answers == [404] * 60 + [429]
+
+
+@pytest.mark.parametrize("path", ["accept", "decline", "staff-setup"])
+def test_answering_counts_with_the_looking(shop: tuple[ApiClient, str], path: str) -> None:
+    """Whoever tries links by the thousand is stopped whichever way they do."""
+    person = _person(PERSON)
+    _hour_with_room()
+    answers = [
+        person.post(f"/me/team-invitation/{path}", json={"token": f"{n:064x}"}).status_code
+        for n in range(61)
+    ]
+    assert answers == [404] * 60 + [429]
+    assert _view(person, f"{99:064x}").status_code == 429
 
 
 # -- an account that is not there any more ------------------------------------------------------
@@ -863,6 +1039,10 @@ def test_a_blocked_or_deleted_account_joins_no_team(
     refused = _confirm(owner, seller_id, invitation_id)
     assert (refused.status_code, error_code(refused)) == (409, "invitation_over")
     assert db.scalar(select(func.count()).select_from(SellerMember)) == 1
+    # Over is over: it is not offered for confirmation, and holds no place.
+    room = _room(owner, seller_id)
+    assert (room["invitations"], room["places_free"], room["can_invite"]) == ([], 1, True)
+    make_team_link(owner, seller_id)
 
 
 # -- MarkX's staff -------------------------------------------------------------------------------
@@ -944,7 +1124,7 @@ def test_the_code_that_proved_the_authenticator_is_not_taken_again(db: DbSession
     code = pyotp.TOTP(setup["totp_secret"]).now()
     accepted = person.post(
         "/me/team-invitation/accept",
-        json={"token": token, "password": STAFF_PASSWORD, "totp_code": code},
+        json={"token": token, "name": INVITED, "password": STAFF_PASSWORD, "totp_code": code},
     )
     assert accepted.status_code == 200, accepted.text
     assert admin.post(f"/admin/staff/invitations/{invitation_id}/confirm").status_code == 200
@@ -957,8 +1137,6 @@ def test_the_code_that_proved_the_authenticator_is_not_taken_again(db: DbSession
 def test_what_a_future_member_of_staff_chose_never_outlives_the_invitation(
     db: DbSession,
 ) -> None:
-    from markx.ops import retention
-
     admin = staff_client(db, ADMIN)
     person = _person(PERSON)
 
@@ -1007,15 +1185,75 @@ def test_a_staff_invitation_needs_a_session_that_could_take_the_staff_step(
     assert _row(db, invitation_id).status == "pending"
 
 
+def test_a_staff_invitation_needs_somebody_who_has_just_signed_in(db: DbSession) -> None:
+    """People stay signed in for months. A new password for an ordinary
+    account needs a sign-in with Telegram of the last half hour (P-119-11);
+    choosing a password and an authenticator for MarkX's staff needs no less.
+    Whoever set theirs up in time has as long again to accept."""
+    admin = staff_client(db, ADMIN)
+    invitation_id, token = make_staff_link(admin, StaffRole.SUPER_ADMIN)
+    person = _person(PERSON)
+    _signed_in_ago(db, person, 31)
+    assert _view(person, token).json()["cannot_accept"] == "staff_sign_in_again"
+    refused = person.post("/me/team-invitation/staff-setup", json={"token": token})
+    assert (refused.status_code, error_code(refused)) == (403, "staff_sign_in_again")
+
+    _signed_in_ago(db, person, 29)
+    assert _view(person, token).json()["cannot_accept"] is None
+    setup = person.post("/me/team-invitation/staff-setup", json={"token": token})
+    assert setup.status_code == 200, setup.text
+
+    def accept() -> Any:
+        code = pyotp.TOTP(setup.json()["totp_secret"]).now()
+        body = {"name": INVITED, "password": STAFF_PASSWORD, "totp_code": code}
+        return person.post("/me/team-invitation/accept", json={"token": token, **body})
+
+    _signed_in_ago(db, person, 61)
+    late = accept()
+    assert (late.status_code, error_code(late)) == (403, "staff_sign_in_again")
+    assert _row(db, invitation_id).status == "pending"
+    _signed_in_ago(db, person, 59)
+    assert accept().status_code == 200
+    # A shop's team asks for nothing of the kind.
+    owner, seller_id = make_seller(staff_client(db, OPS, StaffRole.OPERATIONS), OWNER)
+    _, shops = make_team_link(owner, seller_id)
+    _signed_in_ago(db, person, 60 * 24 * 60)
+    assert _accept(person, shops).status_code == 200
+
+
 def test_a_member_of_staff_is_not_made_twice(db: DbSession) -> None:
     admin = staff_client(db, ADMIN)
     person = _person(PERSON)
-    join_staff(admin, person, StaffRole.CATALOGUE)
+    # Two invitations, both accepted before either is confirmed.
+    links = [make_staff_link(admin, role) for role in (StaffRole.SUPPORT, StaffRole.FINANCE)]
+    for _, token in links:
+        accepted, _ = accept_staff_link(person, token)
+        assert accepted.status_code == 200, accepted.text
+    first, second = (f"/admin/staff/invitations/{link_id}/confirm" for link_id, _ in links)
+    assert admin.post(first).status_code == 200
+    twice = admin.post(second)
+    assert (twice.status_code, error_code(twice)) == (409, "already_staff")
+    # And a later one cannot be accepted.
     _, token = make_staff_link(admin, StaffRole.SUPPORT)
     assert _view(person, token).json()["cannot_accept"] == "already_staff"
     refused = person.post("/me/team-invitation/staff-setup", json={"token": token})
     assert (refused.status_code, error_code(refused)) == (409, "already_staff")
     assert _count(db, StaffMember) == 2
+
+
+def test_a_confirmed_staff_link_says_nothing_once_the_account_is_switched_off(
+    db: DbSession,
+) -> None:
+    admin = staff_client(db, ADMIN)
+    person = _person(PERSON)
+    invitation_id, token = make_staff_link(admin, StaffRole.SUPPORT)
+    accepted, _ = accept_staff_link(person, token)
+    assert accepted.status_code == 200, accepted.text
+    account = admin.post(f"/admin/staff/invitations/{invitation_id}/confirm").json()
+    assert _view(person, token).json()["state"] == "joined"
+    off = {"active": False, "reason": "left MarkX"}
+    assert admin.post(f"/admin/staff/{account['id']}/active", json=off).status_code == 200
+    _ended(_view(person, token))
 
 
 def test_only_a_super_administrator_invites_staff_and_only_its_maker_confirms(
@@ -1044,7 +1282,8 @@ def test_only_a_super_administrator_invites_staff_and_only_its_maker_confirms(
     refused = other.post(f"{base}/confirm")
     assert (refused.status_code, error_code(refused)) == (403, "invitation_not_yours")
     assert _count(db, StaffMember) == 3
-    assert [row["mine"] for row in other.get("/admin/staff/invitations").json()] == [False]
+    [listed] = other.get("/admin/staff/invitations").json()
+    assert (listed["mine"], listed["status"], listed["accepted_by"]) == (False, "accepted", None)
     # Another super administrator may stop it.
     assert other.delete(base).status_code == 200
     _ended(_view(person, token))
@@ -1075,6 +1314,79 @@ def test_the_links_of_an_administrator_who_stops_being_one_end_with_that(
     _ended(_view(person, waiting))
     assert _row(db, mine_id).status == "pending"
     assert _count(db, StaffMember) == 2
+
+
+@pytest.mark.parametrize("asked", ["a link", "a confirmation", "a cancellation"])
+def test_an_administrator_switched_off_while_their_request_waits_does_nothing_more(
+    db: DbSession, asked: str
+) -> None:
+    """As in a shop's team: the request saw a super administrator, and then
+    waited for the staff table's lock, which the request that switched them
+    off held. Made on purpose: by chance it hardly ever comes."""
+    admin, other = staff_client(db, ADMIN), staff_client(db, OTHER_ADMIN)
+    person = _person(PERSON)
+    [theirs] = [r for r in admin.get("/admin/staff").json() if r["phone_last4"] == OTHER_ADMIN[-4:]]
+    mine_id, _ = make_staff_link(admin, StaffRole.SUPPORT)
+    method, path = "POST", "/admin/staff/invitations"
+    if asked == "a confirmation":
+        link_id, token = make_staff_link(other, StaffRole.SUPPORT)
+        accepted, _ = accept_staff_link(person, token)
+        assert accepted.status_code == 200, accepted.text
+        path = f"{path}/{link_id}/confirm"
+    elif asked == "a cancellation":
+        method, path = "DELETE", f"{path}/{mine_id}"
+    admin_id = uuid.UUID(admin.get("/me").json()["id"])
+    with ThreadPoolExecutor(max_workers=1) as pool, get_session_factory()() as switching:
+        admin_service.set_staff_active(
+            switching, Actor(type="staff", user_id=admin_id), uuid.UUID(theirs["id"]),
+            active=False, reason="left MarkX",
+        )  # fmt: skip
+        body = {"role": "support", "name": INVITER} if method == "POST" else None
+        asking = pool.submit(other.request, method, path, json=body)
+        _wait_until_someone_waits_for_a_lock(db)
+        switching.commit()
+        answer = asking.result(timeout=30)
+    assert (answer.status_code, error_code(answer)) == (403, "permission_denied"), answer.text
+    assert [r["id"] for r in admin.get("/admin/staff/invitations").json()] == [mine_id]
+    assert _count(db, StaffMember) == 2
+
+
+# -- what is kept, and who is told when the time runs out ----------------------------------------
+
+
+def test_an_invitation_whose_time_ran_out_is_told_to_whoever_waited_and_kept_30_days(
+    db: DbSession, shop: tuple[ApiClient, str]
+) -> None:
+    """The daily job writes it down as expired and tells the person who had
+    accepted; the row goes 30 days after its end (P-127-7), and never one
+    that is still open."""
+    owner, seller_id = shop
+    _seats(db, 5)
+    person = _person(PERSON)
+    accepted_id, accepted = make_team_link(owner, seller_id)
+    assert _accept(person, accepted).status_code == 200
+    unused_id, _ = make_team_link(owner, seller_id)
+    open_id, _ = make_team_link(owner, seller_id)
+    for one in (accepted_id, unused_id):
+        _let_it_expire(db, one)
+    now = datetime.now(UTC)
+    for _ in range(2):  # told once, however often the job runs
+        retention.prune(db, now)
+        db.commit()
+    assert [_row(db, i).status for i in (accepted_id, unused_id, open_id)] == [
+        "expired", "expired", "pending",
+    ]  # fmt: skip
+    assert _templates(db, PERSON).count("invitation.not_confirmed") == 1
+    assert "invitation.not_confirmed" not in _templates(db, OWNER)
+
+    db.execute(text("update team_invitations set expires_at = expires_at + interval '60 days'"))
+    db.commit()
+    retention.prune(db, now + timedelta(days=30) - timedelta(minutes=1))
+    db.commit()
+    assert _count(db, TeamInvitation) == 3
+    retention.prune(db, now + timedelta(days=30) + timedelta(minutes=1))
+    db.commit()
+    assert db.scalars(select(TeamInvitation.id)).all() == [uuid.UUID(open_id)]
 
 
 # -- the invitation links of D-121 stay, for accounts already made from a number ---------------

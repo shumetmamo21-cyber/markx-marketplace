@@ -43,6 +43,7 @@ export const TEAM_ERRORS = [
   "staff_code_invalid",
   "staff_not_found",
   "staff_setup_missing",
+  "staff_sign_in_again",
   "staff_telegram_required",
   "unknown",
   "validation_failed",

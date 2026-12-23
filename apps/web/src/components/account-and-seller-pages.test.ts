@@ -1192,12 +1192,38 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     const mine = await drawn(accepted);
     expect(mine).toContain(fill(en.invite.accepted, { who: "Sara" }));
     for (const detail of ["+251911000050", "sara@example.com", en.invite.doubt, `>${en.invite.confirm}</button>`, `>${en.invite.notThem}</button>`]) expect(mine).toContain(detail);
-    const others = await drawn({ ...accepted, mine: false, invited_by: "Abel" });
-    expect(others).toContain(fill(en.invite.acceptedOther, { who: "Sara", maker: "Abel" }));
-    expect(others).not.toContain(`>${en.invite.confirm}</button>`);
-    expect(others).toContain(`>${en.invite.cancel}</button>`);
+    expect(mine).not.toContain(en.invite.unproven);
+    // Both answers say of whom, for whoever goes by ear.
+    expect(mine.match(/aria-describedby="accepted-i"/g)).toHaveLength(2);
+    expect(mine).toContain('id="accepted-i"');
+    // Everyone else who manages the team sees that somebody accepted, and not
+    // who: the person was told that only whoever invited them sees it.
+    for (const seen of [null, accepted.accepted_by]) {
+      const others = await drawn({ ...accepted, accepted_by: seen, mine: false, invited_by: "Abel" });
+      expect(others).toContain(fill(en.invite.acceptedOther, { maker: "Abel" }));
+      for (const detail of ["Sara", "+251911000050", "sara@example.com", `>${en.invite.confirm}</button>`]) expect(others).not.toContain(detail);
+      expect(others).toContain(`>${en.invite.cancel}</button>`);
+    }
     // Someone whose account has no name is called by their number.
     expect(await drawn({ ...accepted, accepted_by: { ...accepted.accepted_by, name: null } })).toContain(fill(en.invite.accepted, { who: "+251911000050" }));
+    // An account made with an email address nobody has confirmed: anyone can
+    // have typed that name, and the page says so before the button.
+    const nameOnly = await drawn({ ...accepted, accepted_by: { name: "Sara", phone: null, phone_last4: null, email: null } });
+    expect(nameOnly.indexOf(en.invite.unproven)).toBeGreaterThan(0);
+    expect(nameOnly.indexOf(en.invite.unproven)).toBeLessThan(nameOnly.indexOf(`>${en.invite.confirm}</button>`));
+    // Among MarkX's staff only the last digits are shown: they are proof too.
+    expect(await drawn({ ...accepted, accepted_by: { name: "Sara", phone: null, phone_last4: "0050", email: null } })).not.toContain(en.invite.unproven);
+  });
+
+  it("ask whoever makes a link for a name when their account has none, so that the person sees who invites them (D-127)", async () => {
+    answers[`${SHOP}/members`] = [];
+    answers[`${SHOP}/invitations`] = room({});
+    const before = me.name;
+    me.name = null;
+    expect(await draw(TeamPage)).toMatch(new RegExp(`${en.invite.yourName}</span><input[^>]* required=""[^>]* name="name"|${en.invite.yourName}</span><input[^>]*name="name"[^>]*required`));
+    me.name = "Almaz";
+    expect(await draw(TeamPage)).not.toContain(en.invite.yourName);
+    me.name = before;
   });
 
   it("tell MarkX staff, where they refuse a shop's application, that the shop reads their reason", () => {

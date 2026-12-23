@@ -73,7 +73,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -678,9 +678,11 @@ try {
   await signIn(joining, `0${helper}`);
   await joining.waitForURL(menu);
   await shop.goto(`${overview}/team`, { waitUntil: 'networkidle' });
+  await nameTheInviter(main(shop));
   await shop.getByRole('button', { name: 'Make an invitation link' }).tap();
   const token = teamToken((await shop.locator('[data-team-link]').innerText()).trim());
-  expect((await caller(joining)('POST', '/api/v1/me/team-invitation/accept', { token })).status === 200, 'the link was not accepted');
+  // Their account is called by its number: the name is their number here too.
+  expect((await caller(joining)('POST', '/api/v1/me/team-invitation/accept', { token, name: `+251${helper}` })).status === 200, 'the link was not accepted');
   await helperContext.close();
   await shop.reload();
   await main(shop).getByText(`+251${helper} accepted. Is this the person you invited?`).waitFor();

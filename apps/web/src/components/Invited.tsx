@@ -37,6 +37,8 @@ type T = {
   signOut: string;
 };
 export type InvitedPerson = { name: string | null; phone: string | null; email: string | null; staffSession: boolean };
+/** The refusals that say something of the invitation the page can show itself. */
+const MOVED_ON: readonly string[] = ["invitation_ended", "already_member", "already_staff", "staff_telegram_required", "staff_sign_in_again"];
 
 export function Invited({ lang, t, me }: { lang: Locale; t: T; me: InvitedPerson | null }) {
   const i = t.invited;
@@ -149,10 +151,16 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   const shop = view.shop_name ?? "";
   const roles: Record<string, string> = t.roles[view.kind];
 
-  const failed = (error: unknown) => {
+  // What is refused because the invitation, or the person, is not what this
+  // page says any more: it is looked at once more and shown as it is now.
+  // "Ended" may only mean that the answer to an acceptance was lost.
+  const failed = async (error: unknown) => {
     const code = errorCode(error);
-    if (code === "invitation_ended") gone(error);
-    else setProblem({ code, text: apiErrorText(t, code) });
+    if (MOVED_ON.includes(code)) {
+      const again = await browserApi.POST("/api/v1/me/team-invitation/view", { body: { token } });
+      if (again.data) changed(again.data);
+      else gone(again.error);
+    } else setProblem({ code, text: apiErrorText(t, code) });
     return false;
   };
   const end = (words: string) => act(async () => {
@@ -211,12 +219,12 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
     );
   }
   if (view.cannot_accept) {
-    const why = { already_member: i.alreadyMember, already_staff: i.staffExists, staff_telegram_required: i.staffTelegram }[view.cannot_accept];
+    const why = { already_member: i.alreadyMember, already_staff: i.staffExists, staff_telegram_required: i.staffTelegram, staff_sign_in_again: i.staffAgain }[view.cannot_accept];
     return (
       <div className="space-y-4" data-cannot-accept={view.cannot_accept}>
         {head}
         <p className="font-semibold">{why}</p>
-        {view.cannot_accept === "staff_telegram_required" ? <SignOutButton label={t.signOut} home={here} /> : null}
+        {view.cannot_accept.startsWith("staff_") ? <SignOutButton label={t.signOut} home={here} /> : null}
       </div>
     );
   }
@@ -266,7 +274,7 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
   t: T;
   token: string;
   busy: boolean;
-  failed: (error: unknown) => boolean;
+  failed: (error: unknown) => Promise<boolean>;
   accept: (form: FormData) => Promise<void>;
   name: ReactNode;
   notice: ReactNode;
@@ -281,9 +289,11 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
     setSecret(data);
     return true;
   });
+  // Two pages in one: each with a key of its own, or the button that stood
+  // here would live on as "Decline", and keep the keyboard's place.
   if (!secret) {
     return (
-      <div className="space-y-4">
+      <div key="start" className="space-y-4">
         <p>{i.setupLead}</p>
         {notice}
         <button type="button" disabled={busy || setting} onClick={() => void setUp()} className={BUTTON}>{i.setupStart}</button>
@@ -292,7 +302,7 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
     );
   }
   return (
-    <div className="space-y-4" data-staff-setup="">
+    <div key="secret" className="space-y-4" data-staff-setup="">
       <Note tone="ask" strong as="section" role="status" className="space-y-2">
         <h2 className="font-bold">{i.secretTitle}</h2>
         <p className="text-sm">{i.secretLead}</p>

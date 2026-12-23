@@ -21,6 +21,7 @@ from markx.main import app
 from markx.sellers.models import Seller, SellerDocument, SellerMember, SellerPayoutAccount, Store
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
+    INVITED,
     join_team,
     make_seller,
     make_team_link,
@@ -127,7 +128,7 @@ def test_seller_a_cannot_change_anything_of_seller_b(two: TwoSellers, db: DbSess
     invitation_id, token = make_team_link(two.b, b)
     person = ApiClient()
     person.sign_in("0911000050")
-    accepted = person.post("/me/team-invitation/accept", json={"token": token})
+    accepted = person.post("/me/team-invitation/accept", json={"token": token, "name": INVITED})
     assert accepted.status_code == 200, accepted.text
     before = _state(db, two.b_id)
     attempts = [
