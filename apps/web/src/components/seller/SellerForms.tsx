@@ -12,6 +12,7 @@ import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE } from "@/lib/ui"
 
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
+import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
 
 // The seller dashboard's forms (blueprint I.5, C.3). Each sends what the
 // member typed and shows the API's answer in words; the API checks the role,
@@ -25,8 +26,9 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim
 const optional = (form: FormData, name: string) => text(form, name) || null;
 
 /** One form: runs the call, shows the refusal in words, refreshes on success.
- * `button`: how its button looks where it takes something away. */
-function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON }: {
+ * `button`: how its button looks where it takes something away. `closed`: it
+ * cannot be sent now, and `children` say why. */
+function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false }: {
   t: T;
   onSubmit: (form: FormData) => Promise<Result>;
   children: ReactNode;
@@ -34,11 +36,14 @@ function SellerForm({ t, onSubmit, children, label, done, reset = false, button 
   done?: string;
   reset?: boolean;
   button?: string;
+  closed?: boolean;
 }) {
   const { busy, act } = useActing();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
+      // Never into the address, should it be sent before the scripts have come.
+      method="post"
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
@@ -53,7 +58,7 @@ function SellerForm({ t, onSubmit, children, label, done, reset = false, button 
       }}
     >
       {children}
-      <button type="submit" disabled={busy} className={button}>{label}</button>
+      {closed ? null : <button type="submit" disabled={busy} className={button}>{label}</button>}
       {message?.ok ? <DoneLine words={message.text} /> : null}
       {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
     </form>
@@ -350,24 +355,30 @@ export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: s
   );
 }
 
-export function PayoutForm({ sellerId, t, kinds }: { sellerId: string; t: T; kinds: Messages["labels"]["payoutKind"] }) {
+/** `proof` and `signIn`: what the owner shows before it is changed (D-133). */
+export function PayoutForm({ sellerId, proof, signIn, t, kinds }: { sellerId: string; proof: Proof; signIn: string; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
   const s = t.seller;
+  const { needs, learn } = useMoneyProof(proof);
   return (
     <SellerForm
       t={t}
       label={s.payoutSave}
       reset
-      onSubmit={(form) =>
-        browserApi.PUT("/api/v1/seller/{seller_id}/payout-account", {
+      closed={needs === "sign_in"}
+      onSubmit={async (form) => {
+        const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/payout-account", {
           params: { path: { seller_id: sellerId } },
           body: {
             kind: text(form, "kind") as Schemas["PayoutAccountIn"]["kind"],
             provider_name: text(form, "provider_name"),
             account_name: text(form, "account_name"),
             account_number: text(form, "account_number"),
+            password: String(form.get("password") ?? "") || null,
           },
-        })
-      }
+        });
+        learn(error);
+        return { error };
+      }}
     >
       <Field label={s.payoutKind}>
         <select name="kind" className={FIELD}>
@@ -377,6 +388,9 @@ export function PayoutForm({ sellerId, t, kinds }: { sellerId: string; t: T; kin
       <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={FIELD} /></Field>
+      <MoneyProof needs={needs} signIn={signIn} t={t.moneyProof}>
+        <input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="money-proof" className={FIELD} />
+      </MoneyProof>
     </SellerForm>
   );
 }

@@ -43,6 +43,7 @@ const markxHeaders: Middleware = {
 export const NETWORK_FAILED = "network_unavailable";
 /** The server answered with a failure that is not the API's own (5xx). */
 export const SERVER_FAILED = "server_unavailable";
+const TOO_MANY = "rate_limited";
 
 /** A call that took longer is given up (PROVISIONAL, D-100). Checkout is safe
  * to send again: it carries its idempotency key. */
@@ -56,12 +57,19 @@ export function isConnectionProblem(code: string): boolean {
   return code === NETWORK_FAILED || code === SERVER_FAILED;
 }
 
+/** Whether signing out is done: the API ended the session, or knows of none
+ * any more. After any other answer the person is still signed in, and is told
+ * so (D-133): the next one to use the phone would have their account. */
+export function hasSignedOut(error: unknown): boolean {
+  return !error || errorCode(error) === "not_authenticated";
+}
+
 /** The error body for a failure, shaped like the API's own (`{error: {code}}`). */
-function failureBody(code: typeof NETWORK_FAILED | typeof SERVER_FAILED) {
+function failureBody(code: typeof NETWORK_FAILED | typeof SERVER_FAILED | typeof TOO_MANY) {
   return { error: { code, message: "" } };
 }
 
-function failureResponse(code: typeof NETWORK_FAILED | typeof SERVER_FAILED, status = 503): Response {
+function failureResponse(code: typeof NETWORK_FAILED | typeof SERVER_FAILED | typeof TOO_MANY, status = 503): Response {
   return new Response(JSON.stringify(failureBody(code)), { status, headers: { "Content-Type": "application/json" } });
 }
 
@@ -83,10 +91,11 @@ function fetchWithin(input: Request | string, init: RequestInit | undefined, ms:
 /** An answer of 500 or more that does not carry the API's error code is
  * someone else's page (a proxy, a crash): replaced by `server_unavailable`. */
 async function normalisedFailure(response: Response): Promise<Response | undefined> {
-  if (response.status < 500) return undefined;
+  if (response.status < 500 && response.status !== 429) return undefined;
   const body: unknown = await response.clone().json().catch(() => null);
   if (errorCode(body) !== "unknown") return undefined;
-  return failureResponse(SERVER_FAILED, response.status);
+  // The proxy's own "too many requests" (D-133): the API's words for it.
+  return failureResponse(response.status === 429 ? TOO_MANY : SERVER_FAILED, response.status);
 }
 
 const serverFailures: Middleware = {

@@ -76,7 +76,9 @@ email addresses that cannot be taken (D-131), and Part
 A.00000000000000000000000000000000000000000000000 the same day by the same session, part 3, a buyer of a
 digital product is not left alone (D-132), and Part
 A.000000000000000000000000000000000000000000000000 the same day by the same session, part 4, the
-blueprint's edition 3.0 and less to read (D-129).
+blueprint's edition 3.0 and less to read (D-129), and Part
+A.0000000000000000000000000000000000000000000000000 the same day by the session that carried out the founder's
+second four-part request of that day, part 1, the second look before real customers (D-133).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -87,6 +89,34 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.0000000000000000000000000000000000000000000000000 — The second look before real customers (23 December 2026, D-133)
+
+Part 1 of the founder's second four-part request of 23 December 2026. Branch
+`claude/modest-albattani-t6v1dd`, from `main` at `f47d8bb`. **Nothing deployed: no
+server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-133.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/second-look.md`.
+2. **Your shops are asked who they are** before where buyers pay, or the payout
+   account, changes: the password, or signing in again.
+3. **When you take a listing down, it is gone for everybody,** and so are the own
+   listings of a shop you suspend. They come back when you lift it.
+4. **A shop cannot take MarkX's name or another shop's.**
+5. **You are told when the server's disk is nearly full.** What to do then is in
+   `docs/runbooks/deploy.md`.
+6. **What needs you:** the seven values P-133-1 to P-133-7, and the points of the
+   session's report.
+
+**For the next engineer:** anything that sends a shop's money elsewhere calls
+`passwords.prove_owner`, with the shop's row held first. Whatever decodes a
+picture goes through `core/images.py`, which takes turns. An outbox handler may
+be begun more than once: the attempt is counted before it. `catalog/visibility.py`
+stays the one rule for what buyers see. A new table is written into one of the
+two lists of `tests/db/test_protection.py`. A staff page with people's names and
+numbers calls `audit.record_view`.
 
 # Part A.000000000000000000000000000000000000000000000000 — The blueprint's edition 3.0, and less to read (23 December 2026, D-129)
 

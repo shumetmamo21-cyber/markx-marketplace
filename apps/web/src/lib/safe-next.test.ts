@@ -40,6 +40,12 @@ describe("safeNext (SEC-1: no redirect off the site after sign-in)", () => {
     "/%09/evil.example",
     "/%0A/evil.example",
     "/%00/evil.example",
+    // Two slashes once "." and ".." are taken out of the path (D-133).
+    "/.//evil.example",
+    "/en/..//evil.example",
+    "/en/../..//evil.example/login",
+    "/%2e//evil.example",
+    "/%2E%2E//evil.example",
     // Not a path at all, or broken encoding.
     "evil.example",
     "",

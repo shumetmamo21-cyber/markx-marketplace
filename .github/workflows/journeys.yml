@@ -415,6 +415,17 @@ jobs:
         working-directory: apps/web
         run: node e2e/small-repairs.mjs "$RUNNER_TEMP/shots"
 
+      # D-133: the second look. Where buyers pay and the payout account ask an
+      # owner who signed in a while ago for the password, or to sign in again
+      # (the journey lets the time pass in the database); saving a price while a
+      # unit is sold leaves the stock alone; "Sign out" that the server did not
+      # do says so; no link of this site leads to another one. axe in English
+      # and in Amharic. The demo shop is left as it was, but for where its
+      # buyers pay.
+      - name: The second look (proof before money moves, a sale while a price is typed, signing out)
+        working-directory: apps/web
+        run: node e2e/second-look.mjs "$RUNNER_TEMP/shots"
+
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed
       # shop shows it too; once MarkX has recorded the payment, the application

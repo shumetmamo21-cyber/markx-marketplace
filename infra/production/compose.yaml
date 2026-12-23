@@ -289,6 +289,8 @@ services:
       - ${MARKX_TLS_DIR:-/etc/markx/tls}:/etc/nginx/tls:ro
       # Certificate challenges, written by the certificate tool on the host.
       - ${MARKX_ACME_DIR:-/var/lib/markx/acme}:/var/www/acme:ro
+      # Files on their way to the API (D-133). Up to 12 at once, 21 MB each.
+      - proxy-files:/var/cache/nginx
     tmpfs:
       - /tmp
       - /etc/nginx/conf.d:uid=101,gid=101
@@ -400,3 +402,5 @@ volumes:
   # The database. Never removed by deploy.sh; `docker compose down -v`
   # would delete it, so never run that on a real server.
   postgres-data:
+  # Files on their way through the proxy (D-133); nothing in it is kept.
+  proxy-files:

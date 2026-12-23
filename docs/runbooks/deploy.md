@@ -103,6 +103,23 @@ API, the worker and the web app are stopped (a safe stop, recorded in
 prints what to do. Either way `deploy` exits with an error.
 `rollback.md` ("When a deployment fails after its migration") explains both.
 
+## The disk is nearly full
+
+The staff group is told when less than 3 GB, or less than a tenth, of the
+server's disk is free (`deploy.sh watch`, D-133), and `deploy.sh deploy` refuses
+to begin. A full disk stops the database, and the shop with it.
+
+1. `df -h` and `docker system df` say what takes the room.
+2. Mostly it is the images of old releases. `deploy.sh status` names the release
+   that runs; keep it and the one before it, for a rollback. Remove an older one
+   by its own name: `docker image rm markx/api:RELEASE markx/web:RELEASE
+   markx/backup:RELEASE`. What the builds left behind goes with
+   `docker builder prune`.
+3. **Never** `docker volume rm`, `docker volume prune`, `docker system prune
+   --volumes` or `docker compose down -v`: the database is a volume.
+4. If that is not enough, the disk is too small. Making it larger costs money:
+   the founder decides.
+
 ## The first deploy
 
 The same command. PostgreSQL creates the three MarkX roles from

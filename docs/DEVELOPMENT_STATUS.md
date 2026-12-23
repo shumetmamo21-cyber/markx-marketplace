@@ -2,7 +2,8 @@
 
 ## The state in short (23 December 2026)
 
-**Built and tested** (the code is on `main`, at `16f7cfe` when this was written):
+**Built and tested** (the code is on `main`, at `f47d8bb` when this was written,
+and on the branch of D-133):
 
 - Everything the blueprint planned for Release 1: catalogue, search, offers,
   cart, checkout (also as a guest), orders to the handover, problems, reviews,
@@ -14,11 +15,11 @@
 - Today: a code from the bot whenever Telegram signs in or is connected (D-130);
   fair bills, and an address that comes back to its owner (D-131); a buyer of a
   digital product who is not left alone (D-132); the blueprint is edition 3.0
-  (D-129).
+  (D-129); a second look before real customers (D-133).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-132 was deployed by the
+version the founder last put there; **none of D-126 to D-133 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -30,13 +31,17 @@ newest messages on a real phone, are open.
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
 end of `docs/DECISIONS.md`.
 
-**Next task: waiting for the founder's choice.**
+**Next task:** parts 2 to 4 of the founder's request "make MarkX ready for the first
+real customers" (D-134 to D-136).
 
 *How to read on: the newest part stands first; older text below is kept as it was
 written. Decisions: `docs/DECISIONS.md`. The last session's report:
 `docs/HANDOFF.md`.*
 
-**Last updated:** 23 December 2026, by the session carrying out **part 4, the
+**Last updated:** 23 December 2026, by the session carrying out **part 1 of the
+founder's second four-part request of 23 December 2026** (D-133: the second look
+before real customers), on branch `claude/modest-albattani-t6v1dd`, from `main` at
+`f47d8bb`. Before it, the same day: **part 4, the
 last, of the founder's four-part request of 23 December 2026** (D-129: the
 blueprint's edition 3.0, and less to read; documents only), on branch
 `claude/loving-franklin-mjelvq-part4`, from `main` at `16f7cfe` (the merge of
@@ -119,6 +124,27 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The second look before real customers (23 December 2026, D-133)
+
+**Part 1 of the founder's second four-part request of 23 December 2026.** Branch
+`claude/modest-albattani-t6v1dd`, from `main` at `f47d8bb`. One migration (`0040`:
+rights only); nothing deployed; no account or paid resource. Seven PROVISIONAL
+values, P-133-1 to P-133-7. The founder accepted the 23 values of D-130 to D-132.
+Details: `docs/DECISIONS.md`, D-133. Pictures: `docs/design/screenshots/second-look.md`.
+
+| What was repaired | Proof |
+| --- | --- |
+| Where a shop's money goes changes only with the password or a sign-in of the last ten minutes | `test_where_money_goes_needs_the_password_or_a_recent_sign_in`, the journey `second-look` |
+| Photos: one at a time, and none needs more memory than there is | `test_the_largest_picture_never_needs_more_memory_than_the_api_has`, `test_photos_are_decoded_one_at_a_time_and_too_many_are_asked_to_wait` |
+| No message holds up the worker's queue | `test_a_message_that_ends_the_worker_each_time_keeps_nothing_else_waiting` |
+| What shops sell as files comes back from a backup (BK-10) | `test_what_shops_sell_comes_back_from_a_backup_like_every_picture` |
+| A listing is shown only while staff have not taken it down and its shop trades | `test_a_listing_that_staff_took_down_is_shown_to_nobody` and the one after it |
+| Links stay on the site; "Sign out" says when it did not happen; a price saved leaves the stock alone | `safe-next.test.ts`, `browser.test.ts`, `second-look` |
+| Fees taken back in the exports; staff and their own shop's listing; what staff opened is written down; shop names | `test_d133_second_look.py` |
+| The proxy's limits, files on their way, the disk's watch; what the role for analysis reads | `tests/deployment`, `test_it_is_decided_for_every_table_whether_the_readonly_role_reads_it` |
+
+**One independent review,** and one check of its repairs: D-133, section 5.
 
 ## A buyer of a digital product is not left alone (23 December 2026, D-132)
 
