@@ -11,7 +11,7 @@ const PAGES = new Set([
   "confirm-email",
   "forgot-password",
   "help",
-  "invitation",
+  "invitation", "keep-telegram",
   "lite",
   "orders",
   "p",

@@ -105,6 +105,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "reviews.recount_all": 0,  # no review yet (D-066)
         "billing.prepare_monthly": 0,  # no fee charged yet (D-116)
         "billing.remind_and_pause": 0,  # no bill sent (D-116)
+        "accounts.cut_telegram": 0,  # nobody takes one off (D-135)
         "retention.prune": 0,  # nothing old enough (F-08, D-083)
         "ops.reconcile": 0,  # nothing out of line (D-064)
         "ops.watch": 0,
@@ -132,6 +133,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "reviews.recount_all": (True, 0),
         "billing.prepare_monthly": (True, 0),
         "billing.remind_and_pause": (True, 0),
+        "accounts.cut_telegram": (True, 0),
         "ops.reconcile": (True, 0),
         "ops.watch": (True, 0),
     }

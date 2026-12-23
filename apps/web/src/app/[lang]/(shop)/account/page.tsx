@@ -15,6 +15,7 @@ import { PageLink } from "@/components/PageLink";
 import { type Place, Rows } from "@/components/Rows";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramConnection } from "@/components/TelegramConnection";
+import { TelegramOff } from "@/components/TelegramOff";
 import { accountHref, accountSignIn, accountView, initialOf, showsMenu, showsPart } from "@/lib/account-parts";
 import { accountErrors, addressWords } from "@/lib/account-words";
 import { serverApi } from "@/lib/api/server";
@@ -27,6 +28,7 @@ import { getMessages } from "@/lib/messages";
 import { describeNotification } from "@/lib/notifications";
 import { getEmailOffer, getSignInMethods, getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
+import { telegramOffWords } from "@/lib/telegram-off-words";
 import { titled } from "@/lib/title";
 import { BADGE, BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 import { zonesWithAreas } from "@/lib/zones";
@@ -80,12 +82,13 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const menu = showsMenu(view);
   const security = showsPart(view, "security");
   // Only what this view shows is asked for.
-  const [addresses, zones, notifications, requests, telegram, methods, offer, waiting, toReview] = await Promise.all([
+  const [addresses, zones, notifications, requests, telegram, removal, methods, offer, waiting, toReview] = await Promise.all([
     menu || showsPart(view, "addresses") ? api.GET("/api/v1/me/addresses", {}) : nothing,
     showsPart(view, "addresses") ? api.GET("/api/v1/delivery/zones", {}) : nothing,
     showsPart(view, "messages") ? api.GET("/api/v1/me/notifications", {}) : nothing,
     showsPart(view, "help") ? api.GET("/api/v1/me/data-requests", {}) : nothing,
     security ? api.GET("/api/v1/me/telegram", {}) : nothing,
+    security ? api.GET("/api/v1/me/telegram/removal", {}) : nothing,
     security ? getSignInMethods() : null,
     security ? getEmailOffer() : null,
     menu ? api.GET("/api/v1/me/orders/count", {}) : nothing,
@@ -283,12 +286,14 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           {me.telegram_connect_blocked_until ? (
             <Note className="text-sm" data-telegram-wait="">{fill(a.telegramWaitUntil, { time: formatDateTime(me.telegram_connect_blocked_until, lang) })}</Note>
           ) : null}
-          {telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={{ ...text, telegramCode: t.telegramCode }} proof={proof} signIn={signInAgain} /> : (
+          {/* While one is being taken off for good, no other is connected (D-135). */}
+          {removal.data?.open?.status === "waiting" ? null : telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={{ ...text, telegramCode: t.telegramCode }} proof={proof} signIn={signInAgain} /> : (
             <section aria-labelledby="telegram" className={box}>
               <h2 id="telegram" className={HEADING}>{a.telegram.title}</h2>
               <NotLoaded t={t} />
             </section>
           )}
+          {removal.data ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
 
           <section aria-labelledby="security" className={box}>
             <h2 id="security" className={HEADING}>{a.securityTitle}</h2>

@@ -145,6 +145,8 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
         set(FOUNDERS_LIST) - {"auth.new_sign_in"}
         # Where a shop's buyers pay it, told to its owner alike (D-132).
         | {"seller.payment_details_changed"}
+        # A Telegram account taken off for good (D-135).
+        | {"auth.telegram_removal_called_back", "auth.telegram_removed"}
     )
     for template in security.EMAILED:
         for language in ("en", "am"):

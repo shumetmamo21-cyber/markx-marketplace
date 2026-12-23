@@ -867,7 +867,9 @@ _SPECS: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-122-9), to be confirmed before going live: days after a new password "
         "was chosen with a link by email during which the account cannot connect a Telegram "
-        "account, as after a code from MarkX staff (P-119-20). 0 switches the wait off.",
+        "account, as after a code from MarkX staff (P-119-20). As long, a new password or a "
+        "new address has to stand before a Telegram account is taken off for good (D-135). "
+        "0 switches both waits off.",
         0,
         30,
     ),

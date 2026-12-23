@@ -24,6 +24,7 @@ export default async function ProblemsPage({ params }: PageProps<"/[lang]/admin/
             <li key={item.seller_order_id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
               <div className="space-y-1">
                 <p className="font-bold">{fill(t.orders.code, { code: item.order_code })} · {item.store_slug}</p>
+                {item.looked_at ? <p className="text-sm font-semibold text-pine">{fill(t.admin.reportLooked, { date: formatDateTime(item.looked_at, lang) })}</p> : null}
                 <p>{t.problemType[item.problem_type as keyof typeof t.problemType] ?? item.problem_type}</p>
                 <p className={late ? "text-sm font-semibold text-clay" : "text-sm text-slate"}>
                   {fill(late ? t.admin.overdue : t.admin.due, { time: formatDateTime(item.decision_due_at, lang) })}

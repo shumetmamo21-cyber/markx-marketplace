@@ -30,7 +30,7 @@ from sqlalchemy import CursorResult, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import browsers, telegram_link
+from markx.accounts import browsers, recovery_codes, telegram_link
 from markx.accounts.models import (
     Address,
     OtpChallenge,
@@ -578,6 +578,14 @@ def verify_login_code(
     user, is_new = _get_or_create_user(db, phone, language)
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
+    telegram_link._lock_user(db, user.id)  # so nothing begins meanwhile
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        # The number came with the Telegram account that is being taken off (D-135).
+        raise PermissionDenied(
+            "number_does_not_sign_in",
+            "This number does not sign in to this account now. Sign in with the account's email "
+            "address and password.",
+        )
 
     if previous_session_token:
         end_previous_session(db, user, previous_session_token)
@@ -1117,6 +1125,18 @@ def telegram_sign_in(
             "No MarkX account uses this Telegram account yet. Create a new account, or sign "
             "in with your email address and connect Telegram.",
             details={"choices": ["create_account", "sign_in_with_email"]},
+        )
+    # Looked at again with the account's row held: it may be taken off at this very
+    # moment (D-135), and every sign-in with it ends then.
+    user = db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if user is None or user.telegram_id != identity.id:
+        raise Conflict(
+            "telegram_not_linked", "No MarkX account uses this Telegram account any more."
         )
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")

@@ -313,6 +313,11 @@ def check(
     if user is None or user.status != UserStatus.ACTIVE:
         db.flush()
         return Checked(State.REFUSED, reason=TelegramSignInFailure.ACCOUNT_INACTIVE.value)
+    telegram_link._lock_user(db, user.id)  # so nothing begins meanwhile
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        # Taken off for good between the code and this moment (D-135).
+        db.flush()
+        return Checked(State.REFUSED, reason=TelegramSignInFailure.TELEGRAM_BEING_REMOVED.value)
     # An account made after this sign-in began was made by it.
     is_new_account = user.created_at >= row.created_at
     token = start_session(user, is_new_account)
@@ -738,6 +743,8 @@ def _settle_account(
         user = by_telegram
         if user.status != UserStatus.ACTIVE:
             return TelegramSignInFailure.ACCOUNT_INACTIVE
+        if recovery_codes.telegram_removal_waits(db, user.id):
+            return TelegramSignInFailure.TELEGRAM_BEING_REMOVED
         _reconnect(db, user, telegram_id, now)
     elif by_telegram is not None:
         # The same Telegram account, a new number Telegram confirmed, and
@@ -745,6 +752,8 @@ def _settle_account(
         user = by_telegram
         if user.status != UserStatus.ACTIVE:
             return TelegramSignInFailure.ACCOUNT_INACTIVE
+        if recovery_codes.telegram_removal_waits(db, user.id):
+            return TelegramSignInFailure.TELEGRAM_BEING_REMOVED
         before = user.phone
         try:
             with db.begin_nested():

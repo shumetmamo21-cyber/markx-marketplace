@@ -11,12 +11,13 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 
-from markx.accounts import data_requests, passwords
+from markx.accounts import data_requests, passwords, telegram_removal
 from markx.accounts.deps import AnyStaff, Principal, require_staff
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.accounts.schemas import (
@@ -30,6 +31,8 @@ from markx.accounts.schemas import (
     RecoveryCodeOut,
     RecoveryRequestOut,
     StaffDataRequestOut,
+    StaffTelegramRemovalOut,
+    TelegramRemovalStopIn,
 )
 from markx.admin import service
 from markx.admin.schemas import (
@@ -351,6 +354,55 @@ def reject_recovery_code(code_id: uuid.UUID, staff: CaseHandler, request: Reques
     """Stop a recovery code before it is used: not approved, or withdrawn.
     The person is told in the app. Logged."""
     passwords.reject_recovery_code(db, staff.actor(request), code_id)
+    return Ok()
+
+
+# -- a Telegram account taken off for good (F-24, D-135) ----------------------------------------
+
+
+@router.get("/telegram-removals", response_model=list[StaffTelegramRemovalOut])
+def list_telegram_removals(
+    staff: CaseHandler, request: Request, db: Db
+) -> list[StaffTelegramRemovalOut]:
+    """Owners who take a Telegram account off their account for good, the oldest
+    first: those that wait for two members of staff, and those that can still be
+    called back."""
+    return [
+        StaffTelegramRemovalOut.model_validate(asdict(row))
+        for row in telegram_removal.for_staff(db, staff.actor(request))
+    ]
+
+
+@router.post("/telegram-removals/{removal_id}/check", response_model=Ok)
+def check_telegram_removal(
+    removal_id: uuid.UUID, body: RecoveryCheckIn, staff: CaseHandler, request: Request, db: Db
+) -> Ok:
+    """The first of two: what the person told you about one of the account's own
+    orders, as for a recovery code. Logged, a wrong try too."""
+    telegram_removal.check(
+        db, staff.actor(request), removal_id,
+        order_code=body.order_code, item=body.item, ordered_on=body.ordered_on,
+    )  # fmt: skip
+    return Ok()
+
+
+@router.post("/telegram-removals/{removal_id}/approve", response_model=Ok)
+def approve_telegram_removal(
+    removal_id: uuid.UUID, staff: CaseHandler, request: Request, db: Db
+) -> Ok:
+    """The second of two, never the one who checked it: signing in with that
+    Telegram account stops, and it is taken off seven days later. Logged."""
+    telegram_removal.approve(db, staff.actor(request), removal_id)
+    return Ok()
+
+
+@router.post("/telegram-removals/{removal_id}/stop", response_model=Ok)
+def stop_telegram_removal(
+    removal_id: uuid.UUID, body: TelegramRemovalStopIn, staff: CaseHandler, request: Request, db: Db
+) -> Ok:
+    """Refuse it, or call it back while it can still be: the Telegram account
+    stays. Logged with the reason."""
+    telegram_removal.stop(db, staff.actor(request), removal_id, reason=body.reason)
     return Ok()
 
 

@@ -37,7 +37,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from markx.accounts import email_links
+from markx.accounts import email_links, telegram_removal
 from markx.core.db import session_scope
 from markx.images import service as images
 from markx.notifications import delivery, security
@@ -62,7 +62,7 @@ DEFAULT_BATCH = 100
 # that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
 EMAIL_SECONDS_PER_PASS = 60.0
 # What talks to the mail server: links (D-122) and notices (D-130).
-EMAIL_TOPICS = (email_links.TOPIC_LINK, security.TOPIC_NOTICE)
+EMAIL_TOPICS = (email_links.TOPIC_LINK, security.TOPIC_NOTICE, telegram_removal.TOPIC_EMAIL)
 
 Handler = Callable[[Session, Outbox], None]
 
@@ -100,6 +100,8 @@ HANDLERS: dict[str, Handler] = {
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
     email_links.TOPIC_LINK: email_links.handle,
     security.TOPIC_NOTICE: security.handle,
+    telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
+    telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
 }
 
 

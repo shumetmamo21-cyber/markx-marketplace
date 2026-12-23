@@ -386,6 +386,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "team_invitations",
         "telegram_init_data_uses",
         "telegram_link_tokens",
+        "telegram_removals",
         "telegram_sign_ins",
         "users",
     ]

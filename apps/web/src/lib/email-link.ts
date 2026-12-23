@@ -1,5 +1,6 @@
-// A one-time link to a page of MarkX: the two that MarkX emails (D-122),
-// `/{language}/confirm-email#…` and `/{language}/reset-password#…`, and an
+// A one-time link to a page of MarkX: those that MarkX emails,
+// `/{language}/confirm-email#…`, `/{language}/reset-password#…` (D-122) and
+// `/{language}/keep-telegram#…` (D-135), and an
 // invitation to a team (D-127), `/{language}/invitation#…`, which whoever
 // invites gives to the person. What stands after the "#" is never sent to
 // a server with the page. As soon as the page has read it, it takes it out of
@@ -10,7 +11,7 @@
 // list of visited pages may keep the address the link was opened with, until
 // the link is used or runs out.
 
-export type EmailLinkKind = "confirm" | "reset" | "invitation";
+export type EmailLinkKind = "confirm" | "reset" | "invitation" | "keep_telegram";
 
 /** The browser's own things this needs; the tests give stand-ins. */
 export type Tab = {
@@ -19,7 +20,7 @@ export type Tab = {
   sessionStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 };
 
-const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation" };
+const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation", keep_telegram: "markx.keep-telegram" };
 
 // 64 letters and digits (markx/accounts/email_links.py, `_new_token`, and
 // markx/teams/service.py, `make`). Whatever a mail program added behind them

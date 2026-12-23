@@ -23,7 +23,7 @@ import { reasonText } from "@/lib/order-reason";
 import { sellerOrderWords } from "@/lib/order-words";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
-import { BuyerSaidPaid } from "@/components/DigitalPayPart";
+import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPayPart";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
@@ -161,6 +161,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
       >
         {/* A problem that waits for an answer comes before everything else. */}
         {answers ? problem : null}
+        <EndedByStaff shop ended={order.digital_payment?.ended_by_staff} t={t} />
         <ShopReceived part={order} whose={{ sellerId, partId: order.id }} t={t} />
 
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}

@@ -262,9 +262,14 @@ published address ranges.
   trigger refuses to clear or change it): only that Telegram account may
   sign in to the account or be connected to it again, so a stranger given
   the same recycled number cannot take the account over (P-101-6).
-- **Staff** have no screen to disconnect someone. If a person has lost their
-  Telegram account, disconnecting does not let them use a new one: they
-  must contact support, and no support tool exists yet (F-24).
+- **Taking a Telegram account off for good** (F-24, D-135): its owner asks under
+  "Sign-in and security", with the password. With a confirmed email address it stops
+  at once and is final seven days after the email with the link that calls it back;
+  without one, two members of staff agree first in the staff area, "Account
+  recovery": one checks an order with the person, another approves. The phone number
+  goes with it. Then another Telegram account can be connected.
+- **Somebody who cannot sign in at all** cannot ask for it, and staff have no tool
+  for them: a phone number proves nothing. They make a new account.
 
 ## What is recorded
 

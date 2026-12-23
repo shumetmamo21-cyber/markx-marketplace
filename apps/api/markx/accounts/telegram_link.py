@@ -34,8 +34,9 @@ Rules, each enforced here and backed by the database:
   the sign-in session that asked (not signed out, not expired).
 * One Telegram account per MarkX account and one MarkX account per Telegram
   account (`users.telegram_id` is unique). The first Telegram account
-  attached is remembered for ever (`users.bound_telegram_id`, unique, never
-  changed or cleared: D-101, P-101-6); disconnecting clears only
+  attached is remembered (`users.bound_telegram_id`, unique, never changed;
+  cleared only when its owner takes it off for good, `telegram_removal`, D-135:
+  D-101, P-101-6); disconnecting clears only
   `telegram_id`. An account can be connected again only to that Telegram
   account, and a remembered Telegram account only to its own account. Every link to one Telegram
   account takes the same advisory lock, so two at once cannot both pass.
@@ -357,6 +358,12 @@ def start_link(
             "telegram_already_connected",
             "Your account is already connected to Telegram. Disconnect it first.",
         )
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        raise Conflict(
+            "telegram_removal_waits",
+            "Your old Telegram account is still being taken off. Connect another one when that "
+            "is done.",
+        )
     _refuse_while_recently_recovered(db, user, now)
     _prove(db, user, session, password, now)
     _revoke_pending(db, user.id, now)
@@ -410,6 +417,9 @@ def _why_not(
     """Why `telegram_id` cannot be connected to the locked `user`, or None.
     Takes the Telegram account's lock."""
     _lock_telegram_account(db, telegram_id)
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        # Being taken off for good (D-135): it does not come back this way.
+        return TelegramLinkFailure.ALREADY_CONNECTED
     if user.telegram_id is not None:
         # The same Telegram account again changes nothing.
         return None if user.telegram_id == telegram_id else TelegramLinkFailure.ALREADY_CONNECTED

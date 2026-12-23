@@ -468,6 +468,13 @@ class DigitalPayment(Timestamps, Base):
         CheckConstraint(
             "(problem_reported_at is null) = (problem_text is null)", name="problem_and_its_words"
         ),
+        CheckConstraint(
+            "(looked_at is null) = (looked_by_user_id is null)", name="looked_at_by_somebody"
+        ),
+        CheckConstraint(
+            "problem_reported_at is not null or (looked_at is null and ended_by_staff_at is null)",
+            name="staff_act_on_a_report",
+        ),
         Index(
             "ix_digital_payments_problem",
             "problem_reported_at",
@@ -484,6 +491,12 @@ class DigitalPayment(Timestamps, Base):
     )
     problem_reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     problem_text: Mapped[str | None] = mapped_column(Text)
+    # What MarkX staff did about the report (D-135): never a payment, never the item.
+    looked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    looked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    ended_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ClaimAnswer(StrEnum):

@@ -161,9 +161,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     telegram_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The Telegram account this account belongs to (D-101, P-101-6): set the
-    # first time any Telegram account is attached, and never cleared or
-    # changed (a database trigger, migration 0021), not even by "Disconnect
-    # Telegram", which clears only `telegram_id` and so stops messages. Only
+    # first time any Telegram account is attached, and never changed (a database
+    # trigger, migration 0021), not even by "Disconnect Telegram", which clears
+    # only `telegram_id` and so stops messages. Cleared only when its owner has
+    # taken it off for good (`TelegramRemoval`; migration 0042). Only
     # this Telegram account may sign in to the account, so a stranger given
     # the same recycled phone number cannot take it over.
     bound_telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
@@ -529,6 +530,8 @@ class TelegramSignInFailure(StrEnum):
     PHONE_ON_OTHER_ACCOUNT = "phone_on_other_account"
     # The code the bot showed was typed wrongly too often (F-25, D-130).
     WRONG_CODES = "wrong_codes"
+    # The account's owner is taking this Telegram account off for good (F-24, D-135).
+    TELEGRAM_BEING_REMOVED = "telegram_being_removed"
 
 
 class TelegramSignInChoice(StrEnum):
@@ -903,6 +906,113 @@ RECOVERY_CODE_REVOKED_REASONS = (
     "rejected",
     "rules_changed",
 )
+
+
+class RemovalRoute(StrEnum):
+    """Who can call it back, and who had to agree (D-135)."""
+
+    EMAIL = "email"  # the owner, with the link sent to their confirmed address
+    STAFF = "staff"  # no confirmed address: two members of staff agreed first
+
+
+class RemovalStatus(StrEnum):
+    WAITING_FOR_STAFF = "waiting_for_staff"  # nothing has changed yet
+    WAITING = "waiting"  # signing in with it has stopped; it can be called back
+    CALLED_BACK = "called_back"
+    REFUSED = "refused"  # staff did not agree
+    DONE = "done"
+
+
+class TelegramRemoval(UUIDPrimaryKey, Base):
+    """An owner takes a Telegram account off their account for good (F-24,
+    decided by the founder; D-135). `telegram_removal` holds the rules. Which
+    Telegram account it was is kept only while the request is open."""
+
+    __tablename__ = "telegram_removals"
+    __table_args__ = (
+        in_check("route", RemovalRoute),
+        in_check("status", RemovalStatus),
+        CheckConstraint(
+            "(telegram_id is null) = (status not in ('waiting_for_staff', 'waiting'))",
+            name="telegram_id_only_while_open",
+        ),
+        CheckConstraint(
+            "(ended_at is null) = (status in ('waiting_for_staff', 'waiting'))",
+            name="ended_when_over",
+        ),
+        CheckConstraint("(started_at is null) = (cuts_at is null)", name="started_with_its_end"),
+        CheckConstraint(
+            "status not in ('waiting', 'called_back', 'done') or started_at is not null",
+            name="begun",
+        ),
+        CheckConstraint("cuts_at is null or cuts_at > started_at", name="time_to_call_back"),
+        CheckConstraint(
+            "(checked_by_user_id is null) = (checked_at is null)", name="checked_together"
+        ),
+        CheckConstraint(
+            "(approved_by_user_id is null) = (approved_at is null)", name="approved_together"
+        ),
+        CheckConstraint(
+            "approved_by_user_id is null or (checked_by_user_id is not null "
+            "and approved_by_user_id <> checked_by_user_id)",
+            name="two_members_of_staff",
+        ),
+        CheckConstraint(
+            "route = 'email' or started_at is null or approved_by_user_id is not null",
+            name="staff_agreed_first",
+        ),
+        CheckConstraint(
+            "token_hash is null or octet_length(token_hash) = 32", name="token_hash_length"
+        ),
+        Index(
+            "uq_telegram_removals_one_open_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status in ('waiting_for_staff', 'waiting')"),
+        ),
+        Index("ix_telegram_removals_due", "cuts_at", postgresql_where=text("status = 'waiting'")),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Whether its messages went there, so that calling back restores that too.
+    was_connected: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    route: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The sign-in that asked: the only one that stays when it begins.
+    asked_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="SET NULL")
+    )
+    checked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT")
+    )
+    approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A keyed hash of the token in the email, never the token.
+    token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    # Once it is done: keyed hashes of what was taken off, only to notice that
+    # whoever reviews a shop has the Telegram account or the number that somebody
+    # in its team had (D-134).
+    telegram_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    phone_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    link_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cuts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The member of staff who ended it; empty for the owner's link and the job.
+    ended_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    end_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class AccountRecoveryCode(UUIDPrimaryKey, CreatedAt, Base):

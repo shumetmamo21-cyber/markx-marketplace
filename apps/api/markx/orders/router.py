@@ -1138,6 +1138,35 @@ def staff_dispatch_seller_order(
     return OrderOut.model_validate(selectors.staff_order_by_id(db, seller_order.order_id, lang))
 
 
+@admin_router.post("/seller-orders/{seller_order_id}/look-at-report", response_model=OrderOut)
+def staff_have_looked_at_a_report(
+    seller_order_id: uuid.UUID,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """Staff have looked at the buyer's report about a digital order that was said
+    to be paid (D-135)."""
+    part = aftercare.look_at_report(db, staff.actor(request), seller_order_id)
+    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
+
+
+@admin_router.post("/seller-orders/{seller_order_id}/end-reported", response_model=OrderOut)
+def staff_end_a_reported_order(
+    seller_order_id: uuid.UUID,
+    body: ReasonIn,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """Staff end such an order, with a written reason that both sides read and can
+    answer (D-135). No payment is recorded and the item is not released."""
+    part = aftercare.end_reported(db, staff.actor(request), seller_order_id, reason=body.reason)
+    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
+
+
 @admin_router.post("/seller-orders/{seller_order_id}/reissue-code", response_model=OrderOut)
 def staff_reissue_handover_code(
     seller_order_id: uuid.UUID,

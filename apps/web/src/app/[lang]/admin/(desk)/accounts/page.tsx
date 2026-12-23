@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AccountRecovery } from "@/components/admin/AccountRecovery";
+import { TelegramRemovals } from "@/components/admin/TelegramRemovals";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
@@ -23,6 +24,7 @@ export default async function AccountsPage({ params }: PageProps<"/[lang]/admin/
       <p className="text-slate">{a.accountsLead}</p>
       <p className="rounded-card border border-line bg-mint p-3 text-sm">{a.accountsCheck}</p>
       <AccountRecovery lang={lang} t={{ admin: a, apiErrors: t.apiErrors }} />
+      <TelegramRemovals lang={lang} t={t} />
     </div>
   );
 }

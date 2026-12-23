@@ -332,9 +332,7 @@ def digital_payments_waiting(db: Session, now: datetime) -> list[Finding]:
             and_(
                 reported,
                 SellerOrder.id.in_(
-                    select(DigitalPayment.seller_order_id).where(
-                        DigitalPayment.problem_reported_at < now - decide
-                    )
+                    select(DigitalPayment.seller_order_id).where(paying.overdue(now, decide))
                 ),
             ),
             "digital part(s) whose buyer paid and asked for help are past the time staff "

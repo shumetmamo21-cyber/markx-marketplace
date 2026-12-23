@@ -379,6 +379,60 @@ TELEGRAM_TEXTS["order.digital_ended_unpaid"] = {
     "pay, contact MarkX support and have the payment’s reference at hand.",
     "am": "MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የMarkX ድጋፍን ያግኙ።",
 }
+# A digital order that was said to be paid, ended by MarkX staff (D-135).
+TELEGRAM_TEXTS["order.ended_by_staff"] = {
+    "en": "MarkX: MarkX staff ended order {code}. The reason is on your order page, and you can "
+    "answer there for 7 days. MarkX never held your money: if you paid the shop, ask it to give the "
+    "money back.",
+    "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code}ን ዘግተዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ፤ እዚያ ለ7 ቀናት መመለስ ይችላሉ። MarkX "
+    "ገንዘብዎን በፍጹም አልያዘም፤ ለሱቁ ከፍለው ከሆነ ገንዘቡን እንዲመልስልዎ ሱቁን ይጠይቁ።",
+}
+TELEGRAM_TEXTS["order.ended_by_staff_for_seller"] = {
+    "en": "MarkX: MarkX staff ended order {code}, whose buyer said they had paid. The reason is on "
+    "the order’s page, and you can answer there for 7 days. If you did receive the money, give it "
+    "back to the buyer.",
+    "am": "MarkX፦ ገዢው ከፍያለሁ ያሉበትን ትዕዛዝ {code} የMarkX ሰራተኞች ዘግተዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ ለ7 ቀናት "
+    "መመለስ ይችላሉ። ገንዘቡ ደርሶዎት ከሆነ ለገዢው ይመልሱ።",
+}
+# A Telegram account taken off for good (D-135). The first one goes to that very
+# Telegram account, whoever has it now; it names no account and nobody.
+TELEGRAM_TEXTS["telegram.removal_there"] = {
+    "en": "MarkX: somebody signed in to a MarkX account, with its password, asked to take this "
+    "Telegram account off it for good. From now on you cannot sign in to it with this Telegram "
+    "account, and its messages no longer come here. It is done in 7 days. If it was you, there is "
+    "nothing to do. If the account is yours and it was not you: contact MarkX support at once. If "
+    "MarkX sent an email to your own address, the link in it keeps everything as it was.",
+    "am": "MarkX፦ የይለፍ ቃሉን አስገብቶ ወደ አንድ የMarkX መለያ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ ጠይቋል። "
+    "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። በ7 ቀናት ውስጥ ይፈጸማል። እርስዎ ከሆኑ "
+    "ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወዲያውኑ የMarkX ድጋፍን ያግኙ። MarkX ወደ ራስዎ አድራሻ "
+    "ኢሜይል ልኮ ከሆነ፣ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_asked"] = {
+    "en": "MarkX: somebody signed in to your MarkX account asked MarkX staff to take this Telegram "
+    "account off it for good. Nothing has changed yet. If it was not you: contact MarkX support at "
+    "once.",
+    "am": "MarkX፦ ወደ MarkX መለያዎ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ የMarkX ሰራተኞችን ጠይቋል። እስካሁን ምንም "
+    "አልተቀየረም። እርስዎ ካልጠየቁ፦ ወዲያውኑ የMarkX ድጋፍን ያግኙ።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_ended"] = {
+    "en": "MarkX: the request to take the Telegram account off your MarkX account has ended. Nothing "
+    "has changed, and you can ask again. If you did not end it, contact MarkX support.",
+    "am": "MarkX፦ የቴሌግራም መለያው ከMarkX መለያዎ እንዲነሳ የቀረበው ጥያቄ አብቅቷል። ምንም አልተቀየረም፤ እንደገና መጠየቅ "
+    "ይችላሉ። ያበቃው በእርስዎ ካልሆነ የMarkX ድጋፍን ያግኙ።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_called_back"] = {
+    "en": "MarkX: this Telegram account stays with your MarkX account and can sign in again. Every "
+    "phone and computer was signed out. Somebody who knew your password may have asked to take it "
+    "off: sign in and choose a new password now.",
+    "am": "MarkX፦ ይህ የቴሌግራም መለያ ከMarkX መለያዎ ጋር ይቆያል፤ እንደገናም መግባት ይችላል። ሁሉም ስልኮችና ኮምፒውተሮች "
+    "ወጥተዋል። እንዲነሳ የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል፤ አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_refused"] = {
+    "en": "MarkX: MarkX staff did not agree to take the Telegram account off your MarkX account. "
+    "Nothing has changed. Contact MarkX support if you still want it.",
+    "am": "MarkX፦ የMarkX ሰራተኞች የቴሌግራም መለያውን ከMarkX መለያዎ ለማንሳት አልተስማሙም። ምንም አልተቀየረም። አሁንም ከፈለጉ "
+    "የMarkX ድጋፍን ያግኙ።",
+}
 TELEGRAM_TEXTS["seller.payment_details_changed"] = {
     "en": "MarkX: where the buyers of your digital products pay you was just written or changed. "
     "If it was you, there is nothing to do. If not: correct it in your Seller centre under "

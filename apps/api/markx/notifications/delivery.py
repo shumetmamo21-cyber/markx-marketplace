@@ -53,6 +53,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from markx.accounts import recovery_codes
 from markx.accounts.models import User, UserStatus
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.core import ratelimit, settings_store
@@ -121,6 +122,7 @@ class Reason:
     NO_TELEGRAM = "no_telegram_linked"
     # An account made with an email address (D-119) has no phone number yet.
     NO_PHONE = "no_phone_number"
+    NUMBER_BEING_REMOVED = "number_being_removed"
     TELEGRAM_UNAVAILABLE = "telegram_provider_not_configured"
     SMS_DISABLED = "sms_notifications_disabled"
     TELEGRAM_PREFERRED = "reached_by_telegram"
@@ -541,6 +543,13 @@ def _sms(
     phone = user.phone
     if phone is None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_PHONE)
+        return
+    if recovery_codes.telegram_removal_waits(db, user.id):
+        # The number goes with the Telegram account: it is somebody else's (D-135).
+        _record(
+            notification, channel, status=DeliveryStatus.SKIPPED,
+            reason=Reason.NUMBER_BEING_REMOVED,
+        )  # fmt: skip
         return
     if existing is not None and recipient_may_receive(db, notification, user) is not None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NOT_AUTHORIZED)

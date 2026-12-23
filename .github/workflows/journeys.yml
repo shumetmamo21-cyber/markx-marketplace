@@ -440,6 +440,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/second-look.mjs "$RUNNER_TEMP/shots"
 
+      # D-135: what staff do about a digital order that was said to be paid. They
+      # mark the buyer's report as looked at, write to both sides, and end the
+      # order with a reason; both read it and answer. No payment is recorded and
+      # the key is shown to nobody. English and Amharic.
+      - name: Staff end a digital order that was said to be paid
+        working-directory: apps/web
+        run: node e2e/staff-ends-digital.mjs "$RUNNER_TEMP/shots"
+
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed
       # shop shows it too; once MarkX has recorded the payment, the application
@@ -482,6 +490,23 @@ jobs:
           MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
         working-directory: apps/web
         run: node e2e/correct-email.mjs "$RUNNER_TEMP/shots"
+      # D-135 (F-24, decided by the founder): a Telegram account taken off for
+      # good. Telegram and the mail server are both played by the journey. With a
+      # confirmed address it stops at once, and the link in the email keeps it;
+      # seven days later (the journey lets them pass in the database) it is
+      # final. Without one, two members of staff agree first. English and Amharic.
+      - name: Take a Telegram account off for good (Telegram and the mail server played by the journey)
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/telegram-off.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always()
         run: $COMPOSE up -d --wait api

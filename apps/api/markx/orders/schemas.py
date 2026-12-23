@@ -422,6 +422,9 @@ class DigitalPaymentOut(ApiModel):
     problem_reported_at: datetime | None
     # The buyer's words to MarkX: never in what the shop is sent.
     problem_text: str | None
+    # MarkX staff have looked at the report, or have ended the order (D-135).
+    looked_at: datetime | None = None
+    ended_by_staff: bool = False
     # Why the buyer should not pay to `pay_to` now: MarkX has suspended the
     # shop, or the shop has written another place since.
     hold_back: Literal["shop_suspended", "changed_since"] | None = None
@@ -607,6 +610,8 @@ class OpenProblemOut(ApiModel):
     status: str
     opened_at: datetime
     decision_due_at: datetime
+    # Staff have looked at it and wait for the shop or the buyer (D-135).
+    looked_at: datetime | None = None
 
 
 class CancelIn(ApiModel):

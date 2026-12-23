@@ -24,6 +24,8 @@ const TEMPLATES = [
   "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
   "order.did_you_get_it", "order.received_after_all_for_seller", "order.talk", "order.talk_for_seller", "order.decided_delivered", "order.decided_not_delivered",
   "order.decided_delivered_for_seller", "order.decided_not_delivered_for_seller", "account.data_request_answered",
+  "auth.telegram_removal_started", "auth.telegram_removal_asked", "auth.telegram_removal_ended", "auth.telegram_removal_called_back", "auth.telegram_removal_refused", "auth.telegram_removed",
+  "order.ended_by_staff", "order.ended_by_staff_for_seller",
 ];
 
 describe("notifications", () => {

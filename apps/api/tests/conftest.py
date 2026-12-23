@@ -357,7 +357,7 @@ def email_on(
     they are refused: none starts in the last seconds of an hour."""
     from pydantic import SecretStr
 
-    from markx.accounts import email_links, passwords
+    from markx.accounts import email_links, passwords, telegram_removal
     from markx.core.config import get_config
     from markx.notifications import email, security
     from markx.ops import checks, email_test, retention
@@ -374,7 +374,10 @@ def email_on(
             "email_timeout_seconds": 5.0,
         }
     )
-    for module in (email, email_links, passwords, security, checks, email_test, retention):
+    modules = (
+        email, email_links, passwords, security, checks, email_test, retention, telegram_removal,
+    )  # fmt: skip
+    for module in modules:
         monkeypatch.setattr(module, "get_config", lambda: config)
     monkeypatch.setenv("SSL_CERT_FILE", str(mail_certificate[0]))
     return mail_server
