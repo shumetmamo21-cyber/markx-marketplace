@@ -1,11 +1,15 @@
 # Development status
 
-**Last updated:** 23 December 2026, by the session carrying out **part 2 of the
-founder's four-part request of 23 December 2026** (D-131: fair bills, and email
+**Last updated:** 23 December 2026, by the session carrying out **part 3 of the
+founder's four-part request of 23 December 2026** (D-132: a buyer of a digital
+product is not left alone), on branch `claude/loving-franklin-mjelvq-part3`,
+from `main` at `49b7327` (the merge of pull request #40, D-131). The pull
+request's runs and its merge are in the session's report. Before it, the same
+day and session: **part 2 of that request** (D-131: fair bills, and email
 addresses that cannot be taken), on branch
 `claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e` (the merge of
-pull request #39, D-130). The pull request's runs and its merge are in the
-session's report. Before it, the same day and session: **part 1 of that request**
+pull request #39, D-130); pull request #40, merged as `49b7327`. Before it,
+**part 1 of that request**
 (D-130: a Telegram link alone opens nothing), on branch
 `claude/loving-franklin-mjelvq`, from `main` at `8ab42c2` (the merge of pull
 request #38, D-128) with the complete history; pull request #39, merged as
@@ -57,7 +61,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -75,6 +79,26 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A buyer of a digital product is not left alone (23 December 2026, D-132)
+
+**Part 3 of the founder's four-part request of 23 December 2026.** Branch
+`claude/loving-franklin-mjelvq-part3`, from `main` at `49b7327`. One migration
+(`0039`: three new, empty tables; no row is changed or deleted); nothing
+deployed; no account or paid resource. Nine PROVISIONAL values, P-132-1 to P-132-9. Details: `docs/DECISIONS.md`, D-132.
+Pictures and the new messages: `docs/design/screenshots/digital-paying.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The shop writes where buyers pay; only its owner; every change is told; needed before accepting; shown on the buyer's own order after it | "Where buyers pay you" in the Seller centre; encrypted; the order keeps what its buyer was told | `test_only_the_owner_reads_and_writes_where_buyers_pay_and_is_told_of_every_change`, `test_a_buyer_sees_where_to_pay_only_on_their_own_order_and_only_once_it_is_accepted` |
+| 2. "I have paid", with the way and the reference | The shop is told at once | `test_i_have_paid_tells_the_shop_at_once_and_releases_nothing`; the journeys `digital-download` and `digital-paying` |
+| 3. "I have not received it"; the buyer corrects or cancels | As asked; all that was said stays | `test_the_shop_answers_that_it_received_nothing_and_the_buyer_corrects_or_cancels` |
+| 4. Not cancelled by itself; a problem after 24 hours or "not received"; staff see it | In the list "Problems", on the order's page and on the dashboard; the operations watch names what waits too long | `test_an_order_said_to_be_paid_is_never_cancelled_by_itself`, `test_a_silent_shop_can_be_reported_after_a_day_and_staff_see_the_order` |
+| 5. "I have paid" releases nothing; the usual limits | Only the shop's recorded payment releases; five times for one order, ten an hour for one person | `test_i_have_paid_tells_the_shop_at_once_and_releases_nothing`, `test_it_is_said_five_times_for_one_order_and_ten_times_an_hour` |
+| 6. What staff can do today, and what is missing | D-132, section 3 | |
+| 7. Two journeys that stopped by bad luck | Both wait for what they look at now | D-132, section 4: how often each passed |
+
+**One independent review,** and one check of its repairs: D-132, section 7.
 
 ## Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
 
@@ -5271,8 +5295,9 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0036` | `20261223_0900_nobody_joins_a_team_by_a_typed_number.py` | Nobody joins a team by a typed phone number (D-127): `team_invitations`, one link for one role with only a keyed hash of its token; `seller_members.removed_at` and `removed_by_user_id`, for the way back after a tap on the wrong person. No row changed or deleted |
 | `0037` | `20261223_1100_a_corrected_address_and_things_that_arrive_once.py` | A corrected address and things that arrive once (D-128): `users.new_email` and `new_email_asked_at`, the address that waits until its link is opened; `dispute_messages.idempotency_key`, `problem_photos.idempotency_key` and `products.proposal_key`, each unique for its sender. No row changed or deleted |
 | `0038` | `20261223_1500_a_telegram_link_alone_opens_nothing.py` | A code from the bot (D-130): `telegram_sign_ins` gains the state `code_shown`, `code_attempts`, `code_typed_at` and `choice`; `telegram_link_tokens` gains `telegram_id` and `opened_at` (only while the code is waited for) and `code_attempts`; both one more refusal reason, `wrong_codes`; `email_messages.purpose` gains `notice` and `warning`. The code itself is stored nowhere. No row changed or deleted |
+| `0039` | `20261223_1900_a_digital_buyer_is_not_left_alone.py` | A buyer of a digital product is not left alone (D-132): `seller_buyer_payment_accounts` (where a shop's buyers pay; the number encrypted; a change adds a row), `digital_payments` (what the buyer of an accepted digital part was told, and their report to MarkX) and `payment_claims` (every "I have paid" and the shop's answer). Hidden from the read-only role. No existing row is touched |
 
-The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037` and `0038`; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037` and `0038`; three more in `0039`, D-132, so 90; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

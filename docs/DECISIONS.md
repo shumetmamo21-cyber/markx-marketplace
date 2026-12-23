@@ -10982,8 +10982,8 @@ really calls its wait.
   journey did not see the total within 30 seconds of choosing an
   area, though the API had answered everything at once. That step, 60 more
   times by itself, passed every time. Why is UNKNOWN.
-- **The journey through the shop's screens can fail by bad luck, and that
-  check was not changed** (it was not among those named). After loading a
+- (Repaired on 23 December 2026: D-132, section 4.) **The journey through the
+  shop's screens can fail by bad luck, and that check was not changed** (it was not among those named). After loading a
   page again it looks at once whether the shop's own photo of a problem is
   there, and the page loads pictures lazily, so the photo may still be on
   its way ("the shop cannot see its own photo"). It happened in two of the
@@ -11471,7 +11471,8 @@ faint (allowed, but faint).
 ### 13. What remains
 
 - **An address is not corrected while email is off** (section 1).
-- The older journey "Browsing" can still stop by bad luck where it begins to
+- (Repaired on 23 December 2026: D-132, section 4.) The older journey
+  "Browsing" can still stop by bad luck where it begins to
   listen for suggestions: the pause before the ones for "tecno spark" may end in
   that very moment. It was not seen. Its check was not changed here.
 - **The limit of an inbox tells a little:** five confirmations an hour go to one
@@ -11794,6 +11795,165 @@ full; two tests hold it.
 `apps/web/src/components/OwedBills.tsx`, `components/admin/EarlierShops.tsx`
 (new); pictures: `docs/design/screenshots/fair-bills.md`.
 
+## D-132 A buyer of a digital product is not left alone (the founder's request of 23 December 2026, part 3)
+
+**Asked for by the founder on 23 December 2026, built the same day** as part 3
+of that request. Branch `claude/loving-franklin-mjelvq-part3`, from `main` at
+`49b7327` (the merge of pull request #40, D-131). **Builds on** D-115
+(digital items: the shop records the payment, and only that releases the item)
+and D-043 (an accepted order that nobody completes is cancelled). One migration
+(`0039`: three new, empty tables; no row is changed or deleted). **Nothing
+deployed; no account, no paid resource, no money.** Nine PROVISIONAL values,
+P-132-1 to P-132-9, and no new question.
+
+### 1. What happens now
+
+1. **The shop writes where buyers pay:** a telebirr number or a bank account,
+   and the name on it, on a page of its own in the Seller centre, "Where buyers
+   pay you". Only the shop's owner reads or changes it, as with the payout
+   account. The owner is told of every change, the first one too: in MarkX, in
+   Telegram and by email. It is kept encrypted. It is not the payout account,
+   which stays secret.
+2. **Without it no digital order can be accepted** (P-132-1), neither on the site
+   nor in the bot, and the shop reads why. It can still decline.
+3. **The buyer sees it on their own order only, once the shop has accepted:** the
+   number, large, with a button that copies it, and the name to look for before
+   paying. Never before, not in the list of orders, not on the link that opens
+   without signing in, and in no message. The shop and staff see the last four
+   digits. The order keeps what its buyer was told, whatever the shop changes
+   afterwards; then the page says to call the shop before paying, for the first
+   place may have been wrong. Of a shop that MarkX has suspended no number is
+   shown, and the page says not to pay (P-132-9).
+4. **"I have paid":** the way of paying and the payment's reference number. The
+   shop is told at once. It releases nothing: it is the buyer's word. It may be
+   corrected; all that was said stays.
+5. **The shop records the payment as before, or answers "I have not received
+   it".** The page tells the shop to look in its own account, never at a picture.
+   The answer is to the reference the shop has read: one that was corrected in
+   the meantime is never answered unread. The buyer reads the answer, and
+   corrects the reference, cancels, or asks MarkX. If the buyer does not come back
+   for seven days, the shop can end the order itself (P-132-8).
+6. **From the first "I have paid" the order is not cancelled by itself.** Before
+   the buyer cancels it themselves, the page says that MarkX does not hold their
+   money.
+7. **If the shop is silent for 24 hours, or says it received nothing, the buyer
+   can report a problem.** Staff find the order in their list "Problems", with
+   everything that was said, and it counts on the dashboard. What the buyer writes
+   to MarkX is not sent to the shop. One such order does not use up one of the
+   buyer's open orders. The operations watch names an order
+   whose report has waited longer than the 48 hours staff have, and one that was
+   said to be paid and is still open after the 14 days for fulfilment.
+
+### 2. PROVISIONAL values, nine
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-132-1 | A shop cannot accept a digital order before it has written where buyers pay | Named by the founder |
+| P-132-2 | 24 hours of silence before the buyer can report a problem (`orders.digital_silence_hours`), counted from the first "I have paid"; at once after "not received" | Named by the founder. A correction does not start the day again |
+| P-132-3 | "I have paid" at most 5 times for one order, and 10 times an hour for one person; at most 5 reports a day | Enough to correct a number; the shop is not flooded |
+| P-132-4 | One order reported this way does not count against the buyer's open orders; any further one does | The shop's silence must not stop the buyer; but reporting again and again must not open more and more orders |
+| P-132-5 | One place to pay for each shop; a change holds for the orders accepted from then on | One is easier to check than several |
+| P-132-6 | A reference is 4 to 40 letters and digits | What telebirr and banks give; no sentences or links |
+| P-132-7 | An order accepted before this keeps working: its page has "I have paid" too, and the shop tells the buyer where to pay as until now | Nobody loses an open order |
+| P-132-8 | Seven days after "I have not received it", with nothing new from the buyer, the shop can end the order; where the buyer asked MarkX for help, not before 30 days after that. The buyer reads from when | It is a person's decision, never a job's. Without it one false "I have paid" would keep the order open, and the shop from closing, for ever |
+| P-132-9 | The buyer is held back from paying when the shop is suspended, and warned when the shop has written another place since | A number that was wrong, or that somebody else wrote, must not go on collecting money |
+
+### 3. What staff can do in such a case today, and what is missing
+
+**Today** staff see the order in their list, what the buyer was told, every "I
+have paid" with its reference, every answer and the buyer's report. They can call
+the shop and the buyer. The shop can still record the payment, which releases the
+item and ends the matter; the buyer can still cancel. Staff can suspend a shop
+that does this again and again.
+
+**Missing, for the founder to decide:**
+
+- Staff cannot **end** such an order, nor mark a report as looked at. It stays in
+  the list until the shop records the payment, the buyer cancels, or the shop ends
+  it, which it can 30 days after the report at the earliest.
+- Staff cannot **write to the two sides** inside the order, as they can with a
+  problem on a delivered one; nor can the shop answer the report in words.
+- MarkX cannot **give money back**: it never holds any. A shop that took the
+  money and stays silent can only be suspended.
+- MarkX cannot **check a reference** with telebirr or a bank.
+
+### 4. Two journeys that stopped by bad luck
+
+The founder approved changing both; each checks at least as much as before.
+
+- **"Browsing"** began to listen for suggestions while those of the words before
+  might still be asked for. It now waits until they have been asked for, which it
+  did not check until now.
+- **"The shop's screens"** looked once whether a photo was there, though pages
+  load photos only near the screen. It now brings each one there and gives it 15
+  seconds; one that is broken or does not come still fails. And it forgets the
+  reports of the runs before it, because MarkX takes 10 an hour from one address.
+
+**How often each passed,** on this session's computer, busy with other work: 25 of
+25 times each, every round on a fresh demo database, as on GitHub. Before that,
+one after another on the same database: "The shop's screens" 6 of 6 times within
+eight minutes, which the limit of 10 reports would have stopped; "Browsing" 4 of
+5 times. The fifth stopped because the runs before it had bought the last phones
+of the second shop, so a product had one offer left; on fresh data that cannot
+happen.
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d115_digital.py`, `test_d119_email_sign_in.py` (1) | Their shop first writes where buyers pay, or it could accept nothing |
+| `test_d130_the_owner_is_told.py` (1) | The list of what goes by email has one message more |
+| `menu.test.ts`, `notifications.test.ts` | One page and four messages more |
+| `order-reason.test.ts` | One reason more |
+| Journey `every-page-a11y` | One page more, `buyers-pay` |
+| Journey `digital-download` | The shop writes where buyers pay; the buyer reads the number and the name and says "I have paid"; the tracking link does not show the number |
+
+### 6. New tests
+
+`tests/api/test_d132_paying_for_a_digital_item.py` (38), `digital-pay.test.ts`, and the
+journey `digital-paying`. All fail on the code before D-132.
+
+### 7. What the independent review found, and what was done
+
+One independent review ran the new tests, seven calls at the same moment for
+several rounds, and took rules out one at a time. **"I have paid" releases
+nothing, and the whole number reaches nobody but the order's own buyer and the
+shop's owner.** Repaired, each with a test:
+
+- **An order nobody could end:** after a false "I have paid" only that buyer
+  could. The shop can now, after seven days (P-132-8).
+- **An answer to the wrong reference:** "I have not received it" could meet one
+  the buyer had corrected a moment before.
+- **"Try again"** did nothing after a lost connection, on the buyer's two forms.
+- **What the buyer writes to MarkX** was in what the shop's page is sent, though
+  it did not show it.
+- **More and more open orders** by reporting each one (P-132-4).
+- **A number that was wrong or not the shop's** stayed under "Pay here" on orders
+  already accepted (P-132-9).
+- Names take Latin and Ethiopic letters only: nothing invisible, no letters that
+  look like others, no long number. A message for the telephone was too long. The
+  list of problems keeps room for those that wait for a decision. Nine rules that
+  no test had noticed have one.
+
+The check of the repairs found that a false claim followed by a report still kept
+an order open for ever, that the buyer did not read from when the shop may end it,
+and that a telephone number still fitted into the name with commas or brackets.
+All three are repaired and tested.
+
+### 8. What remains
+
+- **UNKNOWN:** whether every bank's reference fits 4 to 40 letters and digits; a
+  native speaker's review of the Amharic.
+- Changing where buyers pay does not ask for the password again; the owner is
+  told at once. A wait before a change counts, as for the payout account, would
+  be a decision for the founder.
+
+**Where:** `apps/api/markx/orders/paying.py` (new), `orders/service.py`,
+`sellers/buyer_payments.py` (new);
+`migrations/versions/20261223_1900_a_digital_buyer_is_not_left_alone.py`;
+`apps/web/src/components/DigitalPay.tsx`, `DigitalPayPart.tsx`,
+`seller/BuyersPayForm.tsx` (new); pictures: `docs/design/screenshots/digital-paying.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -11813,7 +11973,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 (OPEN; a recommendation given) and F-25,
 which the founder decided on 23 December 2026: with a code (D-130). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7).** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
