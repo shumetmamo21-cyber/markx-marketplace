@@ -14,6 +14,9 @@ free months (`billing.founding_free_months`, 3) are settings.
   afterwards and no shop's free months ever move (PROVISIONAL P-117-3).
   Shops approved before this existed got theirs from migration 0029,
   counted from their approval.
+* **Once.** The free months are given once: not again to a person who opened a
+  founding shop before, and not again to the same TIN, whoever applies with it
+  (D-131). A shop that closed early does not bring them back.
 * **Completion decides.** Placement still copies the marketplace's rule onto
   each line (D-042): it is what a sale completed after the free months pays.
   A sale that completes while its shop's founding rule is in force costs
@@ -30,13 +33,13 @@ import calendar
 import uuid
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.payments.models import CommissionRule, RuleScope
-from markx.sellers.models import Seller
+from markx.sellers.models import Seller, SellerMember, SellerRole
 
 # Founding rules are for direct orders, the only kind there is (Protected
 # checkout is Release 2, `payments.protected_enabled`).
@@ -69,6 +72,8 @@ def start_free_months(
     if founding_rule(db, seller.id) is not None:
         # A shop is approved once; its free months never start again.
         return None
+    if had_free_months(db, seller):
+        return None
     seller.is_founding = True
     rule = CommissionRule(
         scope=RuleScope.FOUNDING.value,
@@ -83,6 +88,33 @@ def start_free_months(
     db.add(rule)
     db.flush()
     return rule
+
+
+def had_free_months(db: Session, seller: Seller) -> bool:
+    """Whether the free months were given before, to another shop of the person
+    who opened this one or to another shop with its TIN (D-131)."""
+    owner = select(SellerMember.user_id).where(
+        SellerMember.seller_id == seller.id, SellerMember.role == SellerRole.OWNER
+    )
+    same_person = select(SellerMember.seller_id).where(
+        SellerMember.role == SellerRole.OWNER, SellerMember.user_id.in_(owner)
+    )
+    earlier: list[ColumnElement[bool]] = [Seller.id.in_(same_person)]
+    if seller.tin is not None:
+        earlier.append(Seller.tin == seller.tin)
+    return (
+        db.scalar(
+            select(CommissionRule.id)
+            .join(Seller, Seller.id == CommissionRule.seller_id)
+            .where(
+                CommissionRule.scope == RuleScope.FOUNDING,
+                Seller.id != seller.id,
+                or_(*earlier),
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def founding_rule(db: Session, seller_id: uuid.UUID) -> CommissionRule | None:

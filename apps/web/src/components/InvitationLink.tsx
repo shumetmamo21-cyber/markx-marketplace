@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeInvitationLink } from "@/lib/invitation-link";
 import { BUTTON_QUIET } from "@/lib/ui";
 
@@ -16,7 +16,7 @@ import { ProblemNotice } from "./Resilience";
 // decides who may make one and for whom; it is shown here once, from the
 // API's answer, and never stored or sent anywhere else.
 
-type T = Pick<Messages, "invitation" | "apiErrors">;
+type T = Pick<Messages, "invitation"> & ErrorTexts;
 
 export type InvitationTarget =
   | { kind: "member"; sellerId: string; memberId: string }

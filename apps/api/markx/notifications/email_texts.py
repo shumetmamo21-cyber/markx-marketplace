@@ -56,8 +56,27 @@ def _minutes(count: int, language: str) -> str:
     return f"{count} ደቂቃ" if language == "am" else f"{count} minute{'' if count == 1 else 's'}"
 
 
-def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
+def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -> _Words:
     lives = _hours(hours, language)
+    # Where the link works. A corrected address signs nobody in before it is
+    # confirmed (D-128). The one that does is not named: whoever reads this
+    # has not shown yet that they are the person.
+    where = {
+        "en": (
+            "It works only while you are signed in to the MarkX account whose address you "
+            "corrected. This address does not sign you in yet: sign in with the one you used "
+            "until now."
+            if corrected
+            else "It works only while you are signed in to the MarkX account that has this "
+            "address; if you are not, MarkX asks you to sign in first."
+        ),
+        "am": (
+            "የሚሠራውም አድራሻውን ባስተካከሉበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው። ይህ አድራሻ ገና "
+            "አያስገባም፤ እስካሁን በተጠቀሙበት አድራሻ ይግቡ።"
+            if corrected
+            else "የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።"
+        ),
+    }[language]
     # What a confirmed address is good for. Not for staff: their password is
     # never chosen by email (P-119-10).
     good_for = (
@@ -77,8 +96,7 @@ def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
             before=("ይህ የኢሜይል አድራሻ የእርስዎ መሆኑን እባክዎ ያረጋግጡ።",),
             button="አድራሻዬን አረጋግጥ",
             after=(
-                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ "
-                "መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።",
+                f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። {where}",
                 *good_for,
                 "ይህን አድራሻ ለማርክኤክስ የሰጡት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ አድራሻው ሳይረጋገጥ ይቆያል።",
             ),
@@ -88,9 +106,7 @@ def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
         before=("Please confirm that this email address is yours.",),
         button="Confirm my address",
         after=(
-            f"The link works once, for {lives}. It works only while you are signed in to the "
-            "MarkX account that has this address; if you are not, MarkX asks you to sign in "
-            "first.",
+            f"The link works once, for {lives}. {where}",
             *good_for,
             "If you did not give MarkX this address, ignore this email: the address stays "
             "unconfirmed.",
@@ -98,8 +114,23 @@ def _confirm_words(language: str, hours: int, recovers: bool) -> _Words:
     )
 
 
-def _reset_words(language: str, minutes: int) -> _Words:
+def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
     lives = _minutes(minutes, language)
+    # Nobody has confirmed the address yet: whoever reads this may never have
+    # heard of the account (D-131).
+    unconfirmed: dict[str, tuple[str, ...]] = {
+        "en": (
+            "Nobody has confirmed yet that this address is theirs. If you choose a new password, "
+            "MarkX takes it as yours, and whoever typed it before is signed out. If you never "
+            "made a MarkX account, somebody typed your address, perhaps by mistake.",
+        ),
+        "am": (
+            "ይህ አድራሻ የእሱ መሆኑን እስካሁን ማንም አላረጋገጠም። አዲስ የይለፍ ቃል ከመረጡ ማርክኤክስ አድራሻውን የእርስዎ "
+            "አድርጎ ይይዛል፤ ከዚህ በፊት የጻፈው ሰውም ከመለያው ይወጣል። የማርክኤክስ መለያ ፈጥረው የማያውቁ ከሆነ፣ ሌላ ሰው "
+            "ምናልባት በስህተት አድራሻዎን ጽፎታል።",
+        ),
+    }
+    unknown = () if confirmed else unconfirmed[language]
     if language == "am":
         return _Words(
             subject="አዲስ የይለፍ ቃል ይምረጡ",
@@ -111,8 +142,11 @@ def _reset_words(language: str, minutes: int) -> _Words:
             after=(
                 f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። አዲስ የይለፍ ቃል ሲመርጡ በዚያው አሳሽ ይገባሉ፤ "
                 "በሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ግን ከመለያዎ ይወጣሉ።",
+                *unknown,
                 "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ የይለፍ ቃልዎ እንዳለ ይቆያል። ኢሜይልዎን ሌላ ሰው "
-                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።",
+                "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።"
+                if confirmed
+                else "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፦ ምንም አይቀየርም።",
                 "ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሠራተኞችም ቢሆን።",
             ),
         )
@@ -126,13 +160,160 @@ def _reset_words(language: str, minutes: int) -> _Words:
         after=(
             f"The link works once, for {lives}. Choosing a new password signs you in there and "
             "signs you out on every other phone and computer.",
+            *unknown,
             "If it was not you, ignore this email: your password stays as it is. If someone else "
             "may be able to read your email, change your password on your account page: this link "
-            "then stops working.",
+            "then stops working."
+            if confirmed
+            else "If it was not you, ignore this email: nothing changes.",
             "Never give this link to anyone, not even to MarkX staff.",
         ),
     )
 
+
+# What changed on an account, told to its owner (D-130). None names a person,
+# an order or the other address: the reader may not be the account's owner.
+_NOTICE_WORDS: dict[str, dict[str, _Words]] = {
+    "seller.payment_details_changed": {
+        "en": _Words(
+            subject="Where your buyers pay you was changed",
+            before=(
+                "Where the buyers of your shop’s digital products pay you was just written or "
+                "changed on MarkX.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: correct it in your Seller centre under “Where buyers pay "
+                "you”, change your password, sign out on every device, and contact MarkX support "
+                "at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ገዢዎች የሚከፍሉዎት ቦታ ተቀይሯል",
+            before=(
+                "የሱቅዎ ዲጂታል ዕቃዎች ገዢዎች የሚከፍሉዎት ቦታ አሁን በማርክኤክስ ላይ ተጽፏል ወይም ተቀይሯል።",
+                "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
+                "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.telegram_connected": {
+        "en": _Words(
+            subject="Telegram was connected to your account",
+            before=(
+                "A Telegram account was just connected to your MarkX account. It can sign in to "
+                "your account, and your MarkX messages also go there.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: change your password, sign out on every device, and contact "
+                "MarkX support at once. “Disconnect Telegram” alone is not enough: that Telegram "
+                "account could still sign in.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ቴሌግራም ከመለያዎ ጋር ተገናኝቷል",
+            before=(
+                "አንድ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ ወደ መለያዎ መግባት ይቻላል፤ "
+                "የማርክኤክስ መልዕክቶችዎም ወደዚያ ይላካሉ።",
+                "ያገናኙት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን "
+                "ያግኙ። «ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም፤ ያ የቴሌግራም መለያ አሁንም መግባት ይችላል።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.email_added": {
+        "en": _Words(
+            subject="An email address was added to your account",
+            before=(
+                "An email address and a password were just added to your MarkX account. They can "
+                "sign in to it.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: sign out on every device and contact MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="የኢሜይል አድራሻ ወደ መለያዎ ተጨምሯል",
+            before=(
+                "የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ ማርክኤክስ መለያዎ ተጨምረዋል። በእነሱ ወደ መለያዎ መግባት ይቻላል።",
+                "የጨመሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.email_corrected": {
+        "en": _Words(
+            subject="Your account has a new email address",
+            before=(
+                "The email address of your MarkX account was just corrected to this one. You sign "
+                "in with it from now on.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: change your password, sign out on every device, and contact "
+                "MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="መለያዎ አዲስ የኢሜይል አድራሻ አለው",
+            before=(
+                "የማርክኤክስ መለያዎ የኢሜይል አድራሻ አሁን ወደዚህ ተስተካክሏል። ከአሁን በኋላ በዚህ ይገባሉ።",
+                "ያስተካከሉት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.password_changed": {
+        "en": _Words(
+            subject="Your password was changed",
+            before=(
+                "The password of your MarkX account was just changed, and every other phone and "
+                "computer was signed out.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: open “Forgot password?” on the sign-in page and choose a new "
+                "password with a link sent to this address. Then contact MarkX support.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="የይለፍ ቃልዎ ተቀይሯል",
+            before=(
+                "የማርክኤክስ መለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል።",
+                "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?»ን ይክፈቱ፣ ወደዚህ አድራሻ በሚላክ ሊንክ አዲስ "
+                "የይለፍ ቃል ይምረጡ። ከዚያ የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+    "auth.recovery_code_issued": {
+        "en": _Words(
+            subject="A recovery code was made for your account",
+            before=(
+                "Someone told MarkX support that they forgot the password of the MarkX account "
+                "with this email address, and support made a recovery code for it. The code only "
+                "starts working after a waiting period.",
+                "If it was you, there is nothing to do: wait for the time support told you.",
+                "If it was not you: sign in to your account now. Signing in stops the code. If "
+                "you cannot sign in, contact MarkX support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="ለመለያዎ የማስመለሻ ኮድ ተዘጋጅቷል",
+            before=(
+                "ይህ የኢሜይል አድራሻ ላለው የማርክኤክስ መለያ የይለፍ ቃሉን እንደረሳ አንድ ሰው ለማርክኤክስ ድጋፍ "
+                "ነግሯል፤ ድጋፍም የማስመለሻ ኮድ አዘጋጅቷል። ኮዱ መሥራት የሚጀምረው ከጥበቃ ጊዜ በኋላ ብቻ ነው።",
+                "የጠየቁት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ድጋፍ የነገረዎትን ጊዜ ይጠብቁ።",
+                "እርስዎ ካልሆኑ፦ አሁኑኑ ወደ መለያዎ ይግቡ። መግባትዎ ኮዱን ያስቆመዋል። መግባት ካልቻሉ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    },
+}
 
 _TEST_WORDS = {
     "en": _Words(
@@ -229,23 +410,44 @@ def confirm_email(
     contact: str,
     origin: str,
     recovers: bool = True,
+    corrected: bool = False,
 ) -> OutgoingEmail:
     """ "Is this address yours?" `links` holds each language's own link;
-    `recovers`: whether a forgotten password can then be replaced by email."""
-    words = {code: _confirm_words(code, hours, recovers) for code in LANGUAGES}
+    `recovers`: whether a forgotten password can then be replaced by email;
+    `corrected`: the address waits beside the one that signs in (D-128)."""
+    words = {code: _confirm_words(code, hours, recovers, corrected) for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )
 
 
 def reset_email(
-    *, to: str, language: str, links: Mapping[str, str], minutes: int, contact: str, origin: str
+    *,
+    to: str,
+    language: str,
+    links: Mapping[str, str],
+    minutes: int,
+    contact: str,
+    origin: str,
+    confirmed: bool = True,
 ) -> OutgoingEmail:
-    """ "Forgot password?": the link that chooses a new one."""
-    words = {code: _reset_words(code, minutes) for code in LANGUAGES}
+    """ "Forgot password?": the link that chooses a new one. `confirmed`: whether
+    the address is the account owner's for certain (D-131)."""
+    words = {code: _reset_words(code, minutes, confirmed) for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )
+
+
+def notice_email(
+    *, to: str, language: str, template: str, contact: str, origin: str
+) -> OutgoingEmail:
+    """Something about the account's sign-in changed (`notifications.security`)."""
+    links = {code: f"{origin}/{code}/account?show=security" for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=_NOTICE_WORDS[template], links=links, contact=contact,
+        origin=origin,
+    )  # fmt: skip
 
 
 def test_email(*, to: str, language: str, contact: str, origin: str) -> OutgoingEmail:

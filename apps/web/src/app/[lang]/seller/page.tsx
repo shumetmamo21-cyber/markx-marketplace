@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
+import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { ApplicationForm } from "@/components/seller/SellerForms";
 import { SellerHeader } from "@/components/seller/SellerHeader";
@@ -34,12 +35,21 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
   if (first) redirect(sellerLanding(sellerMenu(lang, first.seller_id, first, t), first.seller_id) ?? `/${lang}`);
   const api = await serverApi();
   const eligibility = found(await api.GET("/api/v1/seller/eligibility", {}));
+  const owed = eligibility.owes ? found(await api.GET("/api/v1/seller/owed", {})) : null;
   const s = t.seller;
   return (
     <>
       <SellerHeader lang={lang} name={s.title} t={t} />
       <main id="main" className="mx-auto max-w-xl space-y-4 px-4 py-6 md:py-10">
-        {eligibility.may_apply ? (
+        {owed ? (
+          // A bill of an earlier shop comes first (D-131): which one, and how to pay.
+          <>
+            <h1 className="text-2xl font-extrabold">{s.owesTitle}</h1>
+            <p>{s.owesLead}</p>
+            <OwedBills owed={owed} lang={lang} t={{ seller: s }} />
+            <p className="text-slate">{s.owesThen}</p>
+          </>
+        ) : eligibility.may_apply ? (
           <>
             <h1 className="text-2xl font-extrabold">{s.applyTitle}</h1>
             <p className="text-slate">{s.applyLead}</p>

@@ -3,13 +3,17 @@
 // so each state can be tested without a browser.
 import type { components } from "./api/schema";
 
-export type TelegramConnection = components["schemas"]["TelegramConnectionOut"];
+type Answer = components["schemas"]["TelegramConnectionOut"];
+/** What the API says about a code matters only while one is waited for (D-130). */
+type AboutCode = "wrong_code" | "wrong_codes";
+export type TelegramConnection = Omit<Answer, AboutCode> & Partial<Pick<Answer, AboutCode>>;
 
 export type TelegramStatus =
   | "unavailable"
   | "notConnected"
   | "requested"
   | "waiting"
+  | "code"
   | "connected"
   | "expired"
   | "failed"
@@ -35,6 +39,7 @@ const TONES: Record<TelegramStatus, TelegramTone> = {
   notConnected: "neutral",
   requested: "waiting",
   waiting: "waiting",
+  code: "waiting",
   connected: "good",
   expired: "bad",
   failed: "bad",
@@ -53,9 +58,11 @@ export function telegramPanel(connection: TelegramConnection, { link, requesting
   if (requesting) return panel("requested");
   if (!connection.available) return panel("unavailable");
   switch (connection.state) {
+    case "waiting_for_code": // the bot shows a code, typed here (F-25, D-130)
     case "pending": {
       const expires = connection.expires_at ? Date.parse(connection.expires_at) : 0;
       if (expires <= now) return panel("expired", { start: "newLink" });
+      if (connection.state === "waiting_for_code") return panel("code", { start: "newLink", cancel: true, poll: true });
       return panel("waiting", { openLink: link, start: "newLink", cancel: true, poll: true });
     }
     case "expired":

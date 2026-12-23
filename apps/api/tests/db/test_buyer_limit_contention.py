@@ -28,13 +28,14 @@ from markx.core import settings_store
 from markx.core.db import session_scope
 from markx.core.errors import AppError
 from markx.orders import service
-from markx.orders.models import Order, OrderItem, SellerOrder
+from markx.orders.models import Cart, CartItem, Order, OrderItem, SellerOrder
 from tests.bazaar import Bazaar, assert_stock_is_consistent, stock
 from tests.conftest import ApiClient
 from tests.factories import add_to_cart, new_idempotency_key
 
 ALPHA = {"alpha": "seller_rider"}
 BETA = {"beta": "shop_collection"}
+BOTH = {**BETA, **ALPHA}
 
 
 @pytest.fixture
@@ -42,21 +43,27 @@ def bazaar(db: Session) -> Bazaar:
     return Bazaar(db, stock=20)
 
 
+def _attempt(task: Callable[[], Any]) -> Any:
+    """What `task` returns; an AppError is returned, not raised."""
+    try:
+        return task()
+    except AppError as exc:
+        return exc
+
+
 def _race(workers: int, task: Callable[[int], Any]) -> list[Any]:
     """Run `task(i)` in `workers` threads released together; an AppError is
     returned, not raised. A refusal is any of the limit's own, or one that
     says the cart changed under the order (`cart_empty`: the other order
     spent it; `total_changed`: the other browser changed it after the
-    quote; `delivery_choice_missing`: it added a shop), all of which leave
-    nothing held."""
+    quote; `delivery_choice_missing`: it added a shop;
+    `delivery_choice_unknown`: the other order took a shop's goods out of
+    it), all of which leave nothing held."""
     barrier = threading.Barrier(workers)
 
     def run(index: int) -> Any:
         barrier.wait(timeout=60)
-        try:
-            return task(index)
-        except AppError as exc:
-            return exc
+        return _attempt(lambda: task(index))
 
     with ThreadPoolExecutor(workers) as pool:
         return list(pool.map(run, range(workers)))
@@ -121,6 +128,28 @@ def _units_waiting(db: Session, user_id: uuid.UUID) -> int:
 def _orders(db: Session, user_id: uuid.UUID) -> int:
     db.rollback()
     return int(db.scalar(select(func.count()).where(Order.buyer_user_id == user_id)) or 0)
+
+
+def _in_the_cart(db: Session, user_id: uuid.UUID) -> dict[str, int]:
+    """Offer and quantity of every line in the buyer's cart now."""
+    db.rollback()
+    lines = db.execute(
+        select(CartItem.offer_id, CartItem.quantity)
+        .join(Cart, Cart.id == CartItem.cart_id)
+        .where(Cart.user_id == user_id)
+    )
+    return {str(offer_id): quantity for offer_id, quantity in lines}
+
+
+def _bought(db: Session, order_id: uuid.UUID) -> dict[str, int]:
+    """Offer and quantity of every line of one order."""
+    db.rollback()
+    lines = db.execute(
+        select(OrderItem.offer_id, OrderItem.quantity)
+        .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
+        .where(SellerOrder.order_id == order_id)
+    )
+    return {str(offer_id): quantity for offer_id, quantity in lines}
 
 
 # -- simultaneous orders of one buyer -----------------------------------------------------------
@@ -200,23 +229,39 @@ def test_two_simultaneous_orders_cannot_pass_the_per_shop_limit_together(
     assert_stock_is_consistent(db)
 
 
-@pytest.mark.parametrize("round_", range(5))
-def test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together(
-    bazaar: Bazaar, db: Session, round_: int
-) -> None:
-    """Two orders open of the three allowed: two more at once give one."""
+def _two_open_orders_and_one_item_in_the_cart(
+    db: Session, bazaar: Bazaar
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Two orders open of the three allowed, and Beta's item in the cart."""
     _, user_id, address = _buyer(db, bazaar)
     for _ in range(2):
         _fill(user_id, [(bazaar.b128["id"], 1)])
         _place(user_id, address, BETA)
     _fill(user_id, [(bazaar.b128["id"], 1)])
-    results = _race(
-        2,
-        lambda i: _place(
-            user_id, address, BETA if i == 0 else {**BETA, **ALPHA},
-            add=None if i == 0 else [(bazaar.a128["id"], 1)],
-        ),
-    )  # fmt: skip
+    return user_id, address
+
+
+def _assert_one_more_order_and_a_true_refusal(
+    db: Session, bazaar: Bazaar, user_id: uuid.UUID, address: uuid.UUID, results: list[Any]
+) -> None:
+    """`results[0]` is the buyer's order from Beta alone; `results[1]` the
+    order another browser of theirs makes from both shops after adding
+    Alpha's item. Exactly one was made, and the other was refused for what
+    really happened to it (D-126). Which one depends on who reached the cart
+    first:
+
+    - the first order took the cart before the second browser's item came.
+      That item is alone in the cart now, and the second order's choice for
+      Beta names a shop that is no longer in it: `delivery_choice_unknown`;
+    - the second browser's item came first. The first order has no choice
+      for Alpha, `delivery_choice_missing`, or, when the second order was
+      made already, finds the cart spent, `cart_empty`.
+
+    The limit's own refusal and `total_changed` stay accepted for either, as
+    they always were. Three orders are open afterwards, never four, and one
+    more is refused by the limit itself."""
+    first, second = results
+    alpha, beta = bazaar.a128["id"], bazaar.b128["id"]
     refused = {r.code for r in results if isinstance(r, AppError)}
     assert sum(isinstance(r, uuid.UUID) for r in results) == 1, results
     assert refused <= {
@@ -224,11 +269,92 @@ def test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together(
         "cart_empty",
         "total_changed",
         "delivery_choice_missing",
+        "delivery_choice_unknown",
     }, refused
+    if isinstance(first, uuid.UUID):
+        assert isinstance(second, AppError), results
+        assert second.code not in {"cart_empty", "delivery_choice_missing"}, second.code
+        if second.code == "delivery_choice_unknown":
+            assert second.details == {"store_slugs": ["beta"]}
+        assert _bought(db, first) == {beta: 1}
+        assert _in_the_cart(db, user_id) == {alpha: 1}, "the item that came too late waits"
+        assert stock(db, alpha) == (20, 0)
+    else:
+        assert isinstance(first, AppError), results
+        assert isinstance(second, uuid.UUID), results
+        assert first.code != "delivery_choice_unknown", "Beta's item was in the cart all along"
+        if first.code == "delivery_choice_missing":
+            assert first.details["store_slug"] == "alpha"
+        assert _bought(db, second) == {beta: 1, alpha: 1}
+        assert _in_the_cart(db, user_id) == {}
+        assert stock(db, alpha) == (20, 1)
+    assert stock(db, beta) == (20, 3)
     db.rollback()
     assert service.open_order_count(db, user_id) == 3
     assert settings_store.get_int(db, "orders.max_open_direct_orders") == 3
     assert_stock_is_consistent(db)
+    # Three are open: one more is refused by the limit itself and holds nothing.
+    held = stock(db, alpha)
+    _fill(user_id, [(alpha, 1)])
+    with pytest.raises(AppError) as full:
+        _place(user_id, address, ALPHA)
+    assert full.value.code == "too_many_open_orders"
+    assert stock(db, alpha) == held
+    db.rollback()
+    assert service.open_order_count(db, user_id) == 3
+    assert_stock_is_consistent(db)
+
+
+@pytest.mark.parametrize("round_", range(5))
+def test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together(
+    bazaar: Bazaar, db: Session, round_: int
+) -> None:
+    """Two orders open of the three allowed: two more at once give one."""
+    user_id, address = _two_open_orders_and_one_item_in_the_cart(db, bazaar)
+    results = _race(
+        2,
+        lambda i: _place(
+            user_id, address, BETA if i == 0 else BOTH,
+            add=None if i == 0 else [(bazaar.a128["id"], 1)],
+        ),
+    )  # fmt: skip
+    _assert_one_more_order_and_a_true_refusal(db, bazaar, user_id, address, results)
+
+
+@pytest.mark.parametrize(
+    ("first_at_the_cart", "refusal"),
+    [
+        ("the first order", "delivery_choice_unknown"),
+        ("the second browser's item", "delivery_choice_missing"),
+        ("the second order", "cart_empty"),
+    ],
+)
+def test_whichever_order_reaches_the_cart_first_the_other_is_refused_for_what_happened(
+    bazaar: Bazaar, db: Session, first_at_the_cart: str, refusal: str
+) -> None:
+    """The three ways the race above can go, each made on purpose (D-126).
+    Which one happens there is a matter of a few milliseconds; the first of
+    them was not on the list of refusals the test accepted, so the test
+    failed by bad luck while the limit held."""
+    user_id, address = _two_open_orders_and_one_item_in_the_cart(db, bazaar)
+    item = [(bazaar.a128["id"], 1)]
+
+    def first() -> Any:
+        return _attempt(lambda: _place(user_id, address, BETA))
+
+    def second(add: list[tuple[str, int]] | None) -> Any:
+        return _attempt(lambda: _place(user_id, address, BOTH, add=add))
+
+    if first_at_the_cart == "the first order":
+        results = [first(), second(item)]
+    elif first_at_the_cart == "the second browser's item":
+        _fill(user_id, item)
+        results = [first(), second(None)]
+    else:
+        made = second(item)
+        results = [first(), made]
+    assert [r.code for r in results if isinstance(r, AppError)] == [refusal], results
+    _assert_one_more_order_and_a_true_refusal(db, bazaar, user_id, address, results)
 
 
 # -- expired orders never count against the buyer -----------------------------------------------

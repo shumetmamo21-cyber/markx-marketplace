@@ -12,7 +12,8 @@ Who may see what (blueprint C.5, G.11):
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, select
@@ -21,15 +22,17 @@ from sqlalchemy.orm import Session
 from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog.models import ProductTranslation
+from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.core.money import Money
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS, DeliveryZone, Shipment, TrackingEvent
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import digital, notice, service
+from markx.orders import digital, notice, paying, service
 from markx.orders.models import (
     Cart,
+    DigitalPayment,
     Order,
     OrderItem,
     OrderStatusEvent,
@@ -39,6 +42,7 @@ from markx.orders.models import (
 from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive_order_status
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
+from markx.sellers import buyer_payments
 from markx.sellers.models import Seller, Store
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage
 
@@ -440,7 +444,12 @@ def _intents(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, PaymentIntent
 
 
 def _buyer_order_out(
-    db: Session, order: Order, language: str, *, reveal_digital: bool = False
+    db: Session,
+    order: Order,
+    language: str,
+    *,
+    reveal_digital: bool = False,
+    for_staff: bool = False,
 ) -> dict[str, Any]:
     """The order as its buyer sees it. `reveal_digital` only on the signed-in
     buyer's own order page (D-115): a released licence key, and whether a
@@ -459,6 +468,18 @@ def _buyer_order_out(
     tracking = _tracking(db, shipments)
     problems = _problems(db, ids)
     now = datetime.now(UTC)
+    # Where the buyer pays, and what they said of it (D-132): in full only on
+    # the signed-in buyer's own order page, never on the tracking link.
+    payments = (
+        paying.views(
+            db,
+            [part for part, _, _ in rows],
+            now=now,
+            reader=paying.Reader.BUYER if reveal_digital else paying.Reader.STAFF,
+        )
+        if order.is_digital and (reveal_digital or for_staff)
+        else {}
+    )
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -495,6 +516,7 @@ def _buyer_order_out(
                 and seller_order.problem_window_ends_at is not None
                 and now < seller_order.problem_window_ends_at,
                 "problem": problems.get(seller_order.id),
+                "digital_payment": payments.get(seller_order.id),
                 # Only while a handover is awaited, and only to the signed-in
                 # buyer or by a guest order's own link (D-108).
                 "handover_code": service.handover_code(shipment) if awaiting_handover else None,
@@ -643,6 +665,8 @@ def _seller_order_out(
     reversed_fee: bool = False,
     free_now: CommissionRule | None = None,
     free_sale_until: datetime | None = None,
+    digital_payment: dict[str, Any] | None = None,
+    where_to_pay_missing: bool = False,
 ) -> dict[str, Any]:
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
@@ -701,6 +725,10 @@ def _seller_order_out(
         # (C-08; D-107); the link comes from `.../orders/{id}/gate-photo`.
         "has_gate_photo": shows_contact and gate_photos.visible_to_shop(seller_order, order, shipment),
         "problem": problem,
+        "digital_payment": digital_payment,
+        "where_to_pay_missing": order.is_digital
+        and seller_order.status == "placed"
+        and where_to_pay_missing,
         # The seller's own rider: always shown to the seller.
         "shipment": _shipment_out(shipment, tracking, show_rider=True),
         # Enough to decide whether the order can be delivered, and no more.
@@ -720,6 +748,18 @@ def _seller_order_out(
         "items": [_item_out(item, language, thumbs) for item in items],
         "events": events,
     }  # fmt: skip
+
+
+def _digital_payments(
+    db: Session, seller_id: uuid.UUID, rows: Iterable[Any]
+) -> tuple[dict[uuid.UUID, dict[str, Any]], bool]:
+    """For the shop's own pages (D-132): what the buyers of its digital parts
+    said of paying, and whether the shop has yet to write where they pay."""
+    parts = [part for part, order in rows if order.is_digital]
+    if not parts:
+        return {}, False
+    views = paying.views(db, parts, now=datetime.now(UTC), reader=paying.Reader.SHOP)
+    return views, not buyer_payments.written(db, seller_id)
 
 
 def seller_orders(
@@ -753,6 +793,7 @@ def seller_orders(
     reversed_fees = _reversed_fees(db, ids)
     free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
     free_sales = _free_sales(db, ids)
+    payments, missing = _digital_payments(db, seller_id, rows)
     return [
         _seller_order_out(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
@@ -761,6 +802,7 @@ def seller_orders(
             problem=problems.get(seller_order.id), thumbs=thumbs,
             reversed_fee=seller_order.id in reversed_fees, free_now=free_now,
             free_sale_until=free_sales.get(seller_order.id),
+            digital_payment=payments.get(seller_order.id), where_to_pay_missing=missing,
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -784,6 +826,7 @@ def seller_order(
     found, order = row
     ids = [found.id]
     shipments, items = _shipments(db, ids), _items(db, ids)
+    payments, missing = _digital_payments(db, seller_id, [(found, order)])
     return _seller_order_out(
         order, found, items.get(found.id, []), _events(db, ids).get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
@@ -792,6 +835,7 @@ def seller_order(
         reversed_fee=found.id in _reversed_fees(db, ids),
         free_now=founding.free_rule_at(db, seller_id, datetime.now(UTC)),
         free_sale_until=_free_sales(db, ids).get(found.id),
+        digital_payment=payments.get(found.id), where_to_pay_missing=missing,
     )  # fmt: skip
 
 
@@ -885,7 +929,7 @@ def _local(digits: str) -> str:
 def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[str, Any]:
     if order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    out = _buyer_order_out(db, order, language)
+    out = _buyer_order_out(db, order, language, for_staff=True)
     out["tracking_path"] = None
     for seller_order in out["seller_orders"]:
         seller_order["handover_code"] = None
@@ -958,7 +1002,9 @@ def staff_order_by_id(db: Session, order_id: uuid.UUID, language: str) -> dict[s
 
 
 def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
-    """The cases waiting for a decision, the most urgent first (AD-09)."""
+    """The cases waiting for a decision, the most urgent first (AD-09). With
+    them, the digital parts whose buyer paid and does not get the item (D-132):
+    those wait for the shop, and staff follow them up."""
     rows = db.execute(
         select(DisputeCase, SellerOrder, Order, Store)
         .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
@@ -968,7 +1014,7 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
         .order_by(DisputeCase.decision_due_at, DisputeCase.id)
         .limit(limit)
     ).all()
-    return [
+    found: list[dict[str, Any]] = [
         {
             "seller_order_id": seller_order.id,
             "order_code": order.code,
@@ -980,3 +1026,29 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
         }
         for case, seller_order, order, store in rows
     ]
+    decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
+    unreleased = db.execute(
+        select(DigitalPayment.seller_order_id, DigitalPayment.problem_reported_at, Order, Store)
+        .join(SellerOrder, SellerOrder.id == DigitalPayment.seller_order_id)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .where(paying.waiting_for_staff())
+        .order_by(DigitalPayment.problem_reported_at, DigitalPayment.seller_order_id)
+        .limit(limit)
+    ).all()
+    found += [
+        {
+            "seller_order_id": part_id,
+            "order_code": order.code,
+            "store_slug": store.slug,
+            "problem_type": "paid_not_released",
+            "status": CaseStatus.OPEN.value,
+            "opened_at": reported_at,
+            "decision_due_at": reported_at + decide,
+        }
+        for part_id, reported_at, order, store in unreleased
+        if reported_at is not None
+    ]
+    # `limit` of each: orders that wait for a shop never push a problem that
+    # waits for a decision off the list.
+    return sorted(found, key=lambda row: row["decision_due_at"])

@@ -76,7 +76,6 @@ from markx.core.security import (
     verify_password,
 )
 from markx.delivery.models import DeliveryArea
-from markx.notifications import service as notifications
 from markx.notifications import sms
 from markx.notifications.models import SmsMessage, SmsPurpose, SmsStatus
 
@@ -583,7 +582,7 @@ def verify_login_code(
 
     if previous_session_token:
         end_previous_session(db, user, previous_session_token)
-    had_other_sessions = (
+    signed_in_elsewhere = (
         db.scalar(
             select(Session.id)
             .where(
@@ -597,11 +596,10 @@ def verify_login_code(
         db, user, kind=SessionKind.CUSTOMER, transport=transport, ip=ip, user_agent=user_agent,
         method=SignInMethod.SMS,
     )  # fmt: skip
-    if not is_new and had_other_sessions:
-        notifications.notify(db, user.id, "auth.new_sign_in")
     after_sign_in(
         db, user, browser_token=browser_token, now=now,
         actor=Actor(type="user", user_id=user.id, ip=ip),
+        is_new_account=is_new, signed_in_elsewhere=signed_in_elsewhere,
     )  # fmt: skip
     return user, token, is_new
 
@@ -1135,12 +1133,21 @@ def telegram_sign_in(
     # No browser to remember in the Mini App; a waiting staff recovery
     # request is still cancelled: the owner is here (D-119).
     after_sign_in(
-        db, user, browser_token=None, now=_now(), actor=Actor(type="user", user_id=user.id, ip=ip)
-    )
+        db, user, browser_token=None, now=_now(),
+        actor=Actor(type="user", user_id=user.id, ip=ip), tell_owner=False,
+    )  # fmt: skip
     return user, token
 
 
-def link_telegram(db: DbSession, user: User, *, init_data: str, actor: Actor) -> None:
+def link_telegram(
+    db: DbSession,
+    user: User,
+    session: Session,
+    *,
+    init_data: str,
+    password: str | None,
+    actor: Actor,
+) -> None:
     """The Mini App's link (D-093): one Telegram identity per account, and one
     account per Telegram identity. Off unless Telegram linking is switched on."""
     telegram_link.require_linking_available()
@@ -1148,7 +1155,7 @@ def link_telegram(db: DbSession, user: User, *, init_data: str, actor: Actor) ->
     # signed-in MarkX session already, and linking the same Telegram account
     # again changes nothing.
     telegram_id = verify_telegram_init_data(init_data, db=db).id
-    telegram_link.link_with_init_data(db, user, telegram_id, actor)
+    telegram_link.link_with_init_data(db, user, session, telegram_id, actor, password=password)
 
 
 # --------------------------------------------------------------------------- profile

@@ -171,6 +171,16 @@ _SPECS: tuple[SettingSpec, ...] = (
         720,
     ),
     SettingSpec(
+        "orders.digital_silence_hours",
+        24,
+        "int",
+        "PROVISIONAL (P-132-2): hours after the buyer of a digital product first said “I have "
+        "paid” during which the shop may answer. After them, or at once when the shop says it "
+        "received nothing, the buyer can ask MarkX for help (D-132).",
+        1,
+        336,
+    ),
+    SettingSpec(
         "orders.max_open_direct_orders",
         3,
         "int",
@@ -493,11 +503,12 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.invitation_link_hours",
         72,
         "int",
-        "PROVISIONAL (P-121-1), to be confirmed before going live: hours an invitation link "
-        "lives. A shop's team manager makes one for a team member added by phone number, and a "
-        "super administrator for a new member of staff, when nobody has ever signed in to that "
-        "account (F-36, D-121). Each link works once, in Telegram, for the Telegram account "
-        "that has the number it was made for.",
+        "PROVISIONAL (P-121-1, P-127-2), to be confirmed before going live: hours an invitation "
+        "link lives. A shop's owner or manager makes one for that shop's team, and a super "
+        "administrator for MarkX's staff; the person accepts it with their own account, and "
+        "whoever made it confirms, all within these hours (F-37, D-127). The same hours hold for "
+        "the older links of accounts made from a phone number before that (F-36, D-121), which "
+        "work once, in Telegram, for the Telegram account that has the number.",
         1,
         336,
     ),
@@ -771,6 +782,17 @@ _SPECS: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-122-2), to be confirmed before going live: of those emails, how many may "
         "confirm an email address. The rest stays free for people who forgot their password.",
+        0,
+        399,
+    ),
+    SettingSpec(
+        "email.daily_notices",
+        50,
+        "int",
+        "PROVISIONAL (P-130-4), to be confirmed before going live: of those emails, how many may "
+        "tell people that something changed on their account (Telegram connected, a new "
+        "password, an email address). The warning about a recovery code made by staff is not "
+        "held by this number, only by the total.",
         0,
         399,
     ),

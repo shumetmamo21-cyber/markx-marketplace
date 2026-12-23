@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
+from markx.teams.schemas import OwnName, TeamInvitationOut
 
 StoreSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", min_length=3, max_length=60)]  # fmt: skip
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
@@ -49,6 +50,11 @@ class EligibilityOut(ApiModel):
     invited: bool
     may_apply: bool
     individual_enabled: bool
+    owes: bool = Field(
+        default=False,
+        description="A shop this person opened earlier has a MarkX bill that is not paid: they "
+        "cannot apply before it is (D-131). `GET /seller/owed` says which, and how to pay.",
+    )
 
 
 class StoreBriefOut(ApiModel):
@@ -123,6 +129,26 @@ class PayoutAccountOut(ApiModel):
     effective_from: datetime
 
 
+class BuyerPaymentAccountIn(ApiModel):
+    """Where the buyers of this shop's digital products pay it (D-132)."""
+
+    kind: Literal["telebirr", "bank"]
+    # Only for a bank account.
+    bank_name: ShortText | None = None
+    account_name: ShortText
+    account_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=40)]  # fmt: skip
+
+
+class BuyerPaymentAccountOut(ApiModel):
+    """In full, to the shop's owner only: buyers are shown it as it stands."""
+
+    kind: Literal["telebirr", "bank"]
+    bank_name: str | None
+    account_name: str
+    account_number: str
+    changed_at: datetime
+
+
 class StoreUpdateIn(ApiModel):
     name: ShortText | None = None
     slug: StoreSlug | None = None
@@ -145,9 +171,39 @@ class StoreOut(ApiModel):
     logo_url: str | None
 
 
-class MemberIn(ApiModel):
-    phone: PhoneText
+class TeamInvitationIn(ApiModel):
+    """A new invitation link to this shop's team (F-37, D-127). No phone
+    number: the person who opens the link signs in to their own account."""
+
     role: Literal["manager", "catalogue", "orders", "finance"] = "manager"
+    name: OwnName | None = Field(
+        default=None,
+        description="The caller's own name, which the invited person sees. Needed when the "
+        "caller's account has none yet (`name_required`); one that has a name keeps it.",
+    )
+
+
+class TeamRoomOut(ApiModel):
+    """What this shop's team has room for today (D-127), so the page offers
+    only what would not be refused, and the open invitations."""
+
+    can_invite: bool
+    reason: (
+        Literal[
+            "seller_closed",
+            "individual_has_no_team",
+            "member_needs_approved_shop",
+            "seat_limit_reached",
+        ]
+        | None
+    ) = Field(description="Why no invitation can be made now: the code of the refusal.")
+    roles: list[str] = Field(description="The roles that can be given today.")
+    seats: int = Field(description="The places of the shop's plan, the owner's included.")
+    members: int
+    places_free: int = Field(
+        description="Places neither taken by a member nor held by an open invitation."
+    )
+    invitations: list[TeamInvitationOut]
 
 
 class MemberOut(ApiModel):
@@ -241,6 +297,33 @@ class SellerListItemOut(ApiModel):
     store_slug: str | None
 
 
+class EarlierBillOut(ApiModel):
+    id: uuid.UUID
+    month: date
+    status: Literal["draft", "sent"]
+    total_santim: int
+    due_at: datetime | None
+
+
+class EarlierShopOut(ApiModel):
+    """Another shop of the person who applies, or of the application's TIN, for
+    the staff who decide it (D-131). The applicant is never told of one that is
+    not their own."""
+
+    seller_id: uuid.UUID
+    trade_name: str
+    status: str
+    review_state: str
+    reason: str | None = Field(description="Why MarkX refused it, when it did.")
+    ended_at: datetime | None = Field(description="When it was closed or refused.")
+    same_person: bool
+    same_tin: bool
+    had_free_months: bool
+    bills: list[EarlierBillOut] = Field(description="Not paid yet; a draft was not sent yet.")
+    not_billed_santim: int = Field(description="MarkX's fees that are on no bill yet.")
+    credit_santim: int = Field(description="What MarkX owes the shop for fees taken back.")
+
+
 class SellerAdminOut(ApiModel):
     id: uuid.UUID
     kind: str
@@ -261,6 +344,7 @@ class SellerAdminOut(ApiModel):
     members: list[MemberOut]
     documents: list[DocumentOut]
     payout_accounts: list[PayoutAccountOut]
+    earlier_shops: list[EarlierShopOut]
 
 
 class DocumentReviewIn(ApiModel):

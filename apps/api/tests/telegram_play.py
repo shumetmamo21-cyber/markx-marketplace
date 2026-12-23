@@ -72,16 +72,56 @@ def share_phone(
     return webhook(_envelope(telegram_id, contact=contact, **extra))
 
 
+CODE = re.compile(r"^([0-9]{6})\n\n")
+
+
+def code_of(answer: dict[str, Any]) -> str:
+    """The six digits the person reads in the bot's message (D-130)."""
+    match = CODE.match(str(answer.get("text")))
+    assert match, answer
+    return match.group(1)
+
+
+def words_of(answer: dict[str, Any]) -> str:
+    """The bot's message without its code."""
+    return CODE.sub("", str(answer.get("text")))
+
+
+def type_code(browser: ApiClient, code: str | dict[str, Any]) -> Any:
+    """The person types the code from the bot on the page where they began."""
+    digits = code if isinstance(code, str) else code_of(code)
+    return browser.post("/auth/telegram/sign-in/code", json={"code": digits})
+
+
+def press(telegram_id: int, data: str) -> dict[str, Any]:
+    """The person presses a button under one of the bot's messages."""
+    return webhook(
+        {
+            "update_id": next(_update_ids),
+            "callback_query": {
+                "id": "1",
+                "from": {"id": telegram_id, "is_bot": False, "first_name": "Abebe"},
+                "message": {
+                    "message_id": 9,
+                    "date": 1_790_000_000,
+                    "chat": {"id": telegram_id, "type": "private"},
+                },
+                "data": data,
+            },
+        }
+    )
+
+
 def check(browser: ApiClient) -> Any:
     return browser.post("/auth/telegram/sign-in/check")
 
 
 def sign_in(browser: ApiClient, telegram_id: int, phone_number: str) -> dict[str, Any]:
-    """The whole sign-in, start to session. Returns the check's answer."""
+    """The whole sign-in, start to session. Returns the answer that
+    signs the browser in: the code, typed (D-130)."""
     payload = start(browser)
     open_link(payload, telegram_id)
-    share_phone(telegram_id, phone_number)
-    response = check(browser)
+    response = type_code(browser, share_phone(telegram_id, phone_number))
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "signed_in", response.json()
     return dict(response.json())

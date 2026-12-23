@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import email_links
 from markx.core.db import session_scope
 from markx.images import service as images
-from markx.notifications import delivery
+from markx.notifications import delivery, security
 from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
 from markx.notifications.service import TOPIC_PUSH
@@ -54,6 +54,8 @@ DEFAULT_BATCH = 100
 # that everything else goes out, the jobs run and the worker shows in time
 # that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
 EMAIL_SECONDS_PER_PASS = 60.0
+# What talks to the mail server: links (D-122) and notices (D-130).
+EMAIL_TOPICS = (email_links.TOPIC_LINK, security.TOPIC_NOTICE)
 
 Handler = Callable[[Session, Outbox], None]
 
@@ -90,6 +92,7 @@ HANDLERS: dict[str, Handler] = {
     ops.TOPIC_ALERT: ops.handle_alert,
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
     email_links.TOPIC_LINK: email_links.handle,
+    security.TOPIC_NOTICE: security.handle,
 }
 
 
@@ -188,11 +191,11 @@ def drain(
     while (limit is None or report.handled < limit) and not (stop is not None and stop.is_set()):
         enough = limit is not None and with_email >= EMAIL_SECONDS_PER_PASS
         began = time.monotonic()
-        handled = _handle_next(now, handlers, not_now=(email_links.TOPIC_LINK,) if enough else ())
+        handled = _handle_next(now, handlers, not_now=EMAIL_TOPICS if enough else ())
         if handled is None:
             break
         outcome, topic = handled
-        if topic == email_links.TOPIC_LINK:
+        if topic in EMAIL_TOPICS:
             with_email += time.monotonic() - began
         setattr(report, outcome, getattr(report, outcome) + 1)
     return report

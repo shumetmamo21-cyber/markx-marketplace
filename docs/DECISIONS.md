@@ -350,7 +350,9 @@ The owner or a manager types a phone number. If no account exists for it,
 one is created; the person proves the number is theirs at their first
 sign-in, as every user does. (**Changed by D-121:** a phone number never
 connects Telegram to an existing account; someone new gets in with an
-invitation link, and a shop adds people once MarkX has approved it.)
+invitation link, and a shop adds people once MarkX has approved it.
+**Replaced by D-127:** nobody is added by a typed number any more; the person
+accepts an invitation link, and whoever made it confirms.)
 Membership gives powers and takes nothing from
 the person, and they can leave at any time, so there is no accept screen.
 Release 1 gives only the manager role, and two seats in total
@@ -1428,7 +1430,10 @@ and P2. **Accepted.** Migration `0009`.
 
 **Follows** blueprint D.18, C.4 and P11 (AD-05, AD-06, AD-13, AD-14,
 AD-17). **Accepted.** No migration. The web screens are the web app's
-owner's to build on these routes (D-061 lists them as additions).
+owner's to build on these routes (D-061 lists them as additions). **Changed by
+D-127:** a staff account is no longer made with `POST /admin/staff`, but by an
+invitation link the person accepts (`/admin/staff/invitations`); the secret of
+the authenticator is shown to that person only.
 
 | Route | What | Who (C.4) |
 | --- | --- | --- |
@@ -4085,6 +4090,7 @@ is shown again). Nothing is typed. Code: `markx/accounts/telegram_sign_in.py`
   person is told in the app of every new sign-in (`auth.new_sign_in`, as
   with SMS codes); the link lives ten minutes. A matching code shown on both
   screens would reduce this further at the cost of one more step: **F-25**.
+  **Decided by the founder and built on 23 December 2026: D-130.**
 - **UNKNOWN, to re-read when the bot is connected:** the exact shape of
   Telegram's `contact` message and of `reply_markup` in a webhook reply
   were written from what is known of the Bot API; this session did not
@@ -9170,10 +9176,10 @@ the question on by
 | P-121-5 | A link conveys only what its maker gave: when it is accepted, every seat another shop gave to the same number is switched off (that shop can add the person again); a shop's link never reaches a staff account, and no link an account that owns a shop | Nobody is handed access that someone else gave to the same number, and no other shop can stop an invitation |
 | P-121-6 | The link is not enough by itself: the Telegram account that opens it must share the number the account was made with | A forwarded or stolen link opens nothing; a recycled number opens nothing without the link |
 | P-121-7 | A link is used up by its first use, accepted or refused; only the first Telegram account that opens it can finish it (and may open it again while it waits); a newer link from the same shop, or from staff, ends the older one, and never another shop's | No second try with another number or another Telegram account; no other shop's link keeps a person out |
-| P-121-8 | While a number is on an account that has no Telegram account, "Create a new account" with that number is refused | One number, one account; see F-37 for what that leaves open |
+| P-121-8 | While a number is on an account that has no Telegram account, "Create a new account" with that number is refused | One number, one account; what that left open (F-37) was decided and built in D-127 |
 | P-121-9 | The person is asked first; the question does not say that the number is on an account. They learn it only after they choose: "Create a new account" (`phone_on_other_account`), or signing in with the email address of a different account (`phone_in_use`) | "Everything else asks first", as F-35 decided |
 | P-121-10 | Invitation rows are deleted 30 days after they were made; the audit log keeps who invited whom | Nothing kept longer than needed; the same as a Telegram sign-in's row |
-| P-121-11 | Signing in with an SMS code is unchanged: with SMS switched on, a code sent to a number signs in to the account that has that number, and Telegram can then be connected on the account page | F-36 is about Telegram; SMS is off on the server (D-101). To decide before SMS is ever switched on (F-37) |
+| P-121-11 | Signing in with an SMS code is unchanged: with SMS switched on, a code sent to a number signs in to the account that has that number, and Telegram can then be connected on the account page | F-36 is about Telegram; SMS is off on the server (D-101). To decide before SMS is ever switched on (D-127, section 9) |
 | P-121-12 | A shop adds team members once MarkX has approved it, not before, and is told so with the same words whatever number it types | Anyone may apply to sell; a number typed for someone new is kept from its holder until the invitation link is used; and an applicant must not learn from the answer who uses MarkX |
 
 **What this does not change, and what remains:**
@@ -9196,7 +9202,8 @@ the question on by
   that account joins the team at once, whoever holds the number today. The
   decision is about Telegram sign-in, so adding by number is unchanged; the
   Team page shows the member's name and number, and the owner can remove
-  them. Raised again as **F-37**, with a recommendation.
+  them. Raised again as **F-37**, with a recommendation. **Decided on 22
+  December 2026, option (a), and built in D-127: nobody is added by a number.**
 - **A number typed for someone stays on that unused account** until its
   link is used. Removing the team member does not free it: the unused
   account keeps the number (every account must have a number or an email
@@ -9208,7 +9215,8 @@ the question on by
   register and sign in with an email address, and connect Telegram on the
   account page. Who can cause it is now limited to shops MarkX has approved
   (P-121-12; 20 additions an hour, each in the audit log) and to super
-  administrators; a typing mistake is enough. Also in F-37.
+  administrators; a typing mistake is enough. Also in F-37. **Since D-127 no
+  number is typed for anybody, so no new account of this kind is made.**
 - **What the unused account already received goes with it.** Notices MarkX
   sent to that account before anyone signed in to it are there for whoever
   accepts the link, as they were for whoever first signed in before D-121.
@@ -9219,7 +9227,7 @@ the question on by
   while signed in to it, is not built: a link always opens the account made
   for the number. Someone with an email account is warned (section 3), and
   the way to keep one account goes through connecting Telegram first. This
-  is F-37's option (a).
+  is F-37's option (a). **Built in D-127.**
 - The Mini App's own screens are still not built (a known gap since D-093);
   its sign-in never connected by number and still does not.
 - A native speaker's review of the new Amharic texts: UNKNOWN, as for every
@@ -9601,7 +9609,7 @@ Pillow is upgraded and the entry removed. A test fails if MarkX ever uses
   sent confirmations they did not ask for (at most 5 a day for one account
   and 15 for one inbox, and MarkX never acts on them); and a mistyped address
   cannot be corrected on the account page. Raised as **F-38**, with a
-  recommendation.
+  recommendation. **Since D-128 a mistyped address can be corrected.**
 - MarkX cannot know whose inbox an address is. If a stranger made an account
   with another spelling of a person's Gmail address first (`n.ame@` for
   `name@`), that account counts as the one that holds the inbox, and while
@@ -10461,29 +10469,37 @@ all of them, and that page brought the code for links a second time, about
 - With letters twice as large a single long word may be broken once, in the
   middle of a line of its own. On a device whose own letters are wide that can
   happen at the usual size too: "Categories" in the bar at the bottom.
+  **Since D-128 the words of the bar stay on one line.**
 - **A guest who loads the page again after ordering loses the link to the
   order,** as before (D-108): it is shown once, with the words "Save this link
-  now."
+  now." **Since D-128 the same tab finds it again for 30 minutes.**
 - **Four things are still offered to a shop and then refused in words:** the
   roles in a team that cannot be given yet (an older test holds that list), a
   place in the team when none is free, the team of an individual seller, and
-  "Send my application" while something is missing.
+  "Send my application" while something is missing. **Done on 23 December 2026:
+  the first three in D-127, the last in D-128.**
 - "Mark as packed" and the steps after it have no question before them. They
   cannot be taken back; the second's pause (section 5) is all that guards them.
 - A message about a problem, sent again after a lost connection, may arrive
   twice: only orders have a key against that (D-100), and a new listing is
   looked for (section 4). What happens to a suggested product was not tried.
+  **Since D-128 messages, photos of a problem and suggested products have a key
+  too.**
 - A shop's answer to a problem that MarkX has decided meanwhile is refused in
-  words, but the page is not read again by itself.
+  words, but the page is not read again by itself. **Since D-128 it is.**
 - Some fifteen older browser journeys measure the width of a page in a way that
   sees nothing on an emulated phone. No check may be changed; the journeys of
   the new design measure their pages rightly.
+  **Done on 23 December 2026 (D-126): fourteen journeys now measure rightly,
+  and no page was too wide.**
 - When a page is read again, as after every action, Next.js makes its title
   anew, and for a third of a second the browser may show none. That harms
   nobody and is left as it is: the way to switch it off would hold back the
   placeholders of D-123 while a page loads. The two new journeys wait for the
   title before they check a page; an older one whose accessibility check comes
   just then would fail by chance, and passes when it is run again.
+  **Since D-126 the accessibility check itself waits for the title, in every
+  journey.**
 - For its list of orders the API asks the database eight times for each order,
   as before this change; with twenty orders to a page that is quick enough, and
   it is the first thing to better when it is not.
@@ -10704,6 +10720,7 @@ because GitHub's machines differ: part 2 had a fast one.
   for the founder's approval. When one of the three fails, "Re-run failed
   jobs" on GitHub now runs only its part again, about 7 minutes, then the
   guard and "CI result".
+  **All three were made sure on 23 December 2026 (D-126).**
 - **One browser journey failed once on the trial pull request, and was not
   touched** (Browser journeys run 113): "Browsing" stopped with "the
   keyboard does not open the panel", at the filters panel on a tablet
@@ -10726,6 +10743,1217 @@ because GitHub's machines differ: part 2 had a fast one.
 and `api-test-timings.json`; `.github/security/npm-audit-allowlist.json`;
 `apps/api/tests/unit/test_d125_tests_in_parts.py`.
 
+## D-126 The checks tell the truth: three API tests no longer fail by bad luck, the journeys measure a page's width rightly and wait for its title
+
+**Engineering decision at the founder's request, 23 December 2026:** part 1
+of the founder's three-part request of 22 December 2026. Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2` (the merge of pull
+request #34, D-124) with the complete history; pull request #36.
+**Follows** D-121, D-122 and D-125, which each named a test that can fail by
+bad luck and left it alone, and D-124, which named the journeys' width
+measure and the title. **Only tests and the tools of the tests changed:
+nothing under `apps/api/markx`, no page, no rule of MarkX, no table. No
+migration. Nothing deployed; no account, no paid resource, no money.** The
+founder approved changing the existing tests named here; none is removed,
+and each checks at least as much as before. No PROVISIONAL value and no new
+question.
+
+### 1. The two simultaneous orders (`tests/db/test_buyer_limit_contention.py`)
+
+**What the test is for:** a buyer has two open orders and may have three;
+two more orders, sent at the same moment, must give exactly one.
+
+**Why it failed by bad luck.** The two orders are not alike: the first buys
+from the shop Beta only, the second from Beta and Alpha, and puts Alpha's
+item into the cart on its way. Both need the cart, and whichever gets it
+first decides everything; the limit never comes into it, because the cart is
+empty or changed for the one that comes second. The test listed the refusals
+it accepted for the loser, and one was missing: when the order for Beta alone
+gets the cart first, it buys Beta's item, and the second order then names a
+way of delivery for Beta, a shop that is no longer in its cart. The API
+refuses that with `delivery_choice_unknown`, rightly, and the test stopped.
+
+**What changed.**
+
+- `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together`
+  keeps its name and its five rounds. It accepts the missing refusal, and it
+  no longer stops at a list: it checks that the refusal fits what really
+  happened. When the order for Beta alone was made, the other must have been
+  refused for a shop that is not in the cart, and name Beta; Alpha's item
+  must still be in the cart, and none of Alpha's stock held. When the order
+  for both shops was made, the other must not have been refused for an
+  unknown shop, a refusal for a missing choice must name Alpha, the order
+  holds both items and the cart is empty. Either way: three open orders, the
+  limit still three, the stock right, and a fourth order is refused with
+  `too_many_open_orders` and holds nothing. So the limit itself is now
+  tested in the same test, which it was not before.
+- `test_whichever_order_reaches_the_cart_first_the_other_is_refused_for_what_happened`
+  is new. It plays the three possible orders of events on purpose, one after
+  the other instead of at the same moment, and checks each refusal:
+  `delivery_choice_unknown`, `delivery_choice_missing`, `cart_empty`.
+
+**Proof.** With the unlucky order of events played on purpose, the old list
+failed 20 of 20 times. The other two racing tests of that file (the limit for
+one offer and for one shop) were read line by line: both orders in them are
+alike, so nothing of the kind can happen there, and they were not touched.
+
+### 2. The forged dump (`tests/storage/test_backup_trust.py`)
+
+**What the test is for:** a backup that was tampered with must not be able
+to run a program on the machine that restores it. The test makes such a
+backup: it holds a command that tells the database to start a program.
+
+**Why it failed by bad luck.** The planted program was `true`, which ends at
+once without reading. The database writes one line to the program it
+started; when the program is gone before that, the database reports a
+broken pipe and the command fails. The test restores the backup twice: once
+the safe way, where the command must be refused, and once with full rights,
+to show that the backup really is dangerous. The second restore then failed
+for the broken pipe, not for the reason under test.
+
+**What changed.** The planted program is now `cat` that adds to a file with a
+name made by chance, on the database's own machine. `cat` reads what it is
+given, so the pipe cannot break. And the file shows what really happened, which the
+test could not see before: **it must not exist** after the backup is made,
+after the safe restore of MarkX and after the safe restore by hand, and **it
+must exist, with the one line in it,** after the restore with full rights:
+the program ran, once.
+The test removes the file at its end, also when it fails. Every older check
+of the test is still there.
+
+**Proof.** The single command, 3,000 times on a quiet machine: `true` failed
+once, `cat` never. With the machine kept busy by eight such loops at once:
+`true` failed 5,245 of 24,000 times, `cat` 0 of 24,000. The whole test, old
+and new side by side with the machine kept busy: the old one failed 9 of 80
+times, the repaired one passed 160 of 160, and 160 of 160 again in its last
+wording (after the review, `cat >>` for `cat >`).
+
+### 3. The weekly message (`tests/api/test_performance.py`)
+
+**What the test is for:** the weekly message to a shop must hold no phone
+number.
+
+**Why it failed by bad luck.** Its last line looked for the digits `0911`
+in everything the message carries, and that includes two identifiers made
+by chance (the shop's and the report's). About one identifier in 7,000 holds
+those digits, so the test failed about once in 3,500 runs with no phone
+number there.
+
+**What changed.** The two identifiers are compared with the ones the message
+must carry, exactly, and are then left out of the search: an identifier that
+is the right one cannot be a phone number. Everything else the message
+carries is searched as before for `0911`, and now also for every phone number
+that is in the database at that moment (the staff member's and both owners'),
+each written four ways: `+251…`, `251…`, `0…` and the bare nine digits. So
+the search is wider than it was. Two new tests:
+`test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911`
+makes every identifier hold `0911` and runs the whole test again, and
+`test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands`
+plants a number in ten ways and expects the check to find each.
+
+**A second way to fail by bad luck, found by the review of this change.** The
+test made its orders, about two seconds of work, and then read the clock that
+chooses the week. If Monday 00:00 in Addis Ababa came in between, the week it
+reported had none of them. The test now lets a Monday that is less than a
+minute away begin first (`_until_the_week_has_turned`), and
+`test_the_weekly_message_test_waits_for_a_monday_that_is_about_to_begin`
+checks that wait at seven moments around a Monday.
+
+**Proof.** With identifiers that hold `0911`, the old last line failed 20 of
+20 times. With the test's clock moved past the coming Monday, the test without
+the wait stopped with "(0, 0) == (3, 1)" (the reviewer's own run).
+
+### 4. The browser journeys (`apps/web/e2e`)
+
+- **`admin-queues.mjs` made a key that was too short.** The key of its
+  order was `adminqueues` and the run's number, which is the clock's last
+  six digits without leading zeros. The API takes a key of 16 to 64
+  characters, and a number under 10,000 gives fewer: one run in a hundred
+  (10,000 of the 1,000,000 numbers). The number is now always written with
+  six digits: 17 characters.
+- **The accessibility check waits for the title.** Next.js makes a page's
+  title anew each time the page is read again, as after every action, and
+  for a third of a second there may be none (D-124). The journeys of the new
+  design wait for it; the older ones did not, and a check that looked just
+  then failed with `document-title`. `checkAccessibility` in `a11y.mjs`,
+  which every journey uses, now waits itself: ten seconds at most, and then
+  it looks whatever it found. A page whose title is missing for good still
+  fails, in axe's own words, ten seconds later. The review found that a title
+  could still go in the tenth of a second between the wait and the look, so
+  when the look finds no title the check waits for it once more, in what is
+  left of the ten seconds, and looks again; only the title is judged by that
+  second look, and all else the first one found stays.
+- **Fourteen journeys measured a page's width against `window.innerWidth`.**
+  On a phone as Playwright emulates it, that number grows with a page that
+  is too wide, so the difference is always 0 and nothing is ever found. Of
+  the fourteen, three open such a phone (`side-menu`, `email-account`,
+  `email-links`); the other eleven open a plain window 360 px wide, where
+  the old measure did see a wide page. All fourteen now compare with
+  `document.documentElement.clientWidth`, the width the page has to stand
+  in, exactly as `fits()` in `e2e/phone.mjs` does.
+- **No page was too wide.** With the right measure every journey passed:
+  here with GitHub's wider font (DejaVu Sans), and on GitHub (Browser
+  journeys run 121). So no page had to be repaired.
+- **`apps/web/src/lib/journeys.test.ts` is new** and keeps this so: no
+  journey may measure against `window.innerWidth` again; at least seventeen
+  measure the right way; the key of admin-queues fits the API's rule (read
+  from `apps/api/markx/orders/schemas.py`) for every length of the run's
+  number; the accessibility check waits for a title that comes late, looks
+  once more when it went in between, waits ten seconds at most in all, throws
+  away nothing else it found, and still fails a page that never has a title.
+  On the journeys as they were on `main`, seven of its eight tests fail; the
+  eighth, the page without a title, is there so that the check stays strict.
+
+**Proof in a real browser.** A page of the site made 156 px too wide on
+purpose: on an emulated phone the old measure says 0 px and the new one 156
+px; in a plain window both say 156 px. Four pages of the site with the title
+taken away for a third of a second, judged at that moment: the old check
+failed 100 of 100 times, the new one passed 100 of 100; with the title gone
+for good, the new check failed 4 of 4. With the title taken away after the
+wait had seen it, at four moments and with axe already in the page or not,
+the last check passed 24 of 24 and the one without the second look failed
+each time (the reviewer's own runs). Next.js itself did not leave the title
+out here in 80 pages read again on this session's computer, so the moment was
+made by hand.
+
+### 5. How often each repaired check ran
+
+On this session's computer, PostgreSQL 17.12 and MinIO from CI's own images.
+Of the API's tests every run passed.
+
+| Check | Ran | Passed |
+| --- | --- | --- |
+| The two simultaneous orders (each run is one race) | 548 | 548 |
+| The three orders of events, played on purpose | 300 (100 each) | 300 |
+| The weekly message, as it was (100 of them with the wait for a Monday) | 200 | 200 |
+| The weekly message with identifiers that hold `0911` | 200 | 200 |
+| The weekly message check finds a planted phone number | 100 | 100 |
+| The forged dump, with the machine kept busy (160 of them in its last wording) | 320 | 320 |
+| The title wait, in a real browser | 100 | 100 |
+| admin-queues' key | every one of the 1,000,000 run numbers, by calculation | all |
+| The 14 journeys with the new measure, admin-queues among them (`telegram-connection` twice each time: Telegram off and on) | 94 in all, each at least 6 times | 91; three runs of `shop-screens` stopped at something else |
+
+In all 548 races the order for both shops was made and the other was
+refused; the unlucky order of events did not come by chance here, which is
+why it is also played on purpose. No run of a journey failed for a width, a
+title or a key. The three that stopped: twice the journey through the shop's
+screens did not wait for a photo ("What remains"), and once MarkX itself
+refused an eleventh report within an hour from one address, which these
+repeats had used up.
+
+### 6. The existing tests that were changed
+
+All were named in the founder's request. None is removed.
+
+| Test or check | What changed | Why |
+| --- | --- | --- |
+| `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together` | One more refusal accepted; the refusal must now fit what happened; the cart, the stock and a fourth order are checked too | It failed by bad luck (section 1) |
+| `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` and its helper `_forged_set` | The planted program is `cat` that adds to a file, not `true`; four new checks of that file | It failed by bad luck (section 2) |
+| `test_the_weekly_message_goes_once_to_every_trading_store` | Its last line: the two identifiers are compared exactly and left out of the search, and the search is wider. Its first line: a Monday that is about to begin begins first | It failed by bad luck (section 3) |
+| `e2e/admin-queues.mjs` | The order's key has six digits | The key was too short one run in a hundred |
+| `e2e/a11y.mjs` | Waits for the title before it looks, and looks once more when it was gone | It could look while there was none |
+| Fourteen journeys: `admin-queues`, `digital-download`, `email-account`, `email-links`, `guest-checkout`, `invitation-link`, `own-listing`, `seller-dashboard`, `setup-and-account`, `shop-screens`, `side-menu`, `telegram-choice`, `telegram-connection`, `telegram-sign-in` | One line each: the width is measured against `document.documentElement.clientWidth` | The old measure saw nothing on an emulated phone |
+
+**New tests that also pass on the old code,** by the letter of "new tests
+must fail on the old code": two of the three orders of events of section 1
+(`delivery_choice_missing` and `cart_empty` were on the old list too), and
+the page whose title is missing for good. They keep the checks from getting
+weaker. Every other new test fails on the old code.
+
+### 7. The independent review
+
+One, of the whole change, and then one check of its fixes. It found no test
+that checks less than before and nothing wrong for buyers, shops, money,
+stock, privacy, sign-in or accessibility. Its two findings that mattered are
+fixed (the title going between the wait and the look; the Monday), and the
+check of the fixes closed both. Its smaller wishes, not done: name the one
+true refusal for each branch of the race of two orders instead of a list
+(two on it cannot happen there); a shorter wait for the title than the ten
+seconds; `journeys.test.ts` reading only the journeys that are in the
+repository, not a scratch file left beside them; a test that the weekly test
+really calls its wait.
+
+### What remains
+
+- **One browser journey failed once on 22 December for a reason not known**
+  (D-125, "Browsing": "the keyboard does not open the panel"). It was not
+  among the checks named in the request and was not touched. That failure
+  did not come back; another did, once: in one of five runs here the same
+  journey did not see the total within 30 seconds of choosing an
+  area, though the API had answered everything at once. That step, 60 more
+  times by itself, passed every time. Why is UNKNOWN.
+- (Repaired on 23 December 2026: D-132, section 4.) **The journey through the
+  shop's screens can fail by bad luck, and that check was not changed** (it was not among those named). After loading a
+  page again it looks at once whether the shop's own photo of a problem is
+  there, and the page loads pictures lazily, so the photo may still be on
+  its way ("the shop cannot see its own photo"). It happened in two of the
+  nine runs counted here, and in one more that was stopped for the review's
+  fixes; never on GitHub in this session. When it does, running the job again
+  is enough; waiting for the photo would mend it.
+- The journeys still run only in Chromium. Whether Safari and Firefox show
+  a page wider than the screen is UNKNOWN, as before.
+- Next.js leaving the title out could not be made to happen on this
+  session's computer (80 pages read again, none without a title). That it
+  happens on GitHub's slower machines is D-124's finding; the wait is the
+  same one the journeys of the new design have used since then.
+
+**Where:** `apps/api/tests/db/test_buyer_limit_contention.py`,
+`apps/api/tests/storage/test_backup_trust.py`,
+`apps/api/tests/api/test_performance.py`; `apps/web/e2e/a11y.mjs`,
+`apps/web/e2e/admin-queues.mjs` and the thirteen other journeys named
+above; `apps/web/src/lib/journeys.test.ts`.
+
+## D-127 Nobody joins a team by a typed phone number: a link for one role, the person's own acceptance, the maker's confirmation (F-37, option a)
+
+**Decided by the founder: F-37, option (a), in the request of 22 December
+2026; built on 23 December 2026** as part 2 of that request. Branch
+`claude/gifted-keller-ydh0rc-part2`, from `main` at `c8b13e7` (the merge of
+pull request #36, D-126) with the complete history; pull request #37.
+**Changes** D-024 (a shop adds a team member by phone number), D-065 (a super
+administrator makes a staff account from one) and what D-121 left open.
+**Follows** D-119 (one account for everyone), D-101 (staff sign in with
+Telegram first), D-122 (what stands after the "#" of a link never reaches a
+server) and D-124 (the way back after a tap on the wrong person). One
+migration (`0036`, one new table and two new columns; no row is changed or
+deleted). **Nothing deployed; no account, no paid resource, no money.** Ten
+PROVISIONAL values, P-127-1 to P-127-10, and no new question.
+
+### 1. What happens now
+
+1. A shop's owner or manager presses "Make an invitation link" on the Team
+   page; a super administrator does so on the Staff accounts page, after
+   choosing a role. **No phone number is typed, and no account is made.** The
+   link is shown once, to be given to the person.
+2. The person opens it. Whoever is not signed in is asked to sign in or to
+   make an account, and comes back to the invitation. They see who invites
+   them by name, to which team and for which role, and what the inviter will
+   see of them. **They accept or decline.**
+3. **Accepting adds nothing.** The one who made the link gets a message, sees
+   who accepted, and confirms with one tap, or ends the invitation. **Only
+   then** can the person see or do anything. The maker sees the name and the
+   number. **An account made with an email address has no number, and while
+   nobody has confirmed the address nothing but a name stands for the person,
+   which anyone can type:** the page then says that MarkX cannot say who this
+   is, and to ask the person before confirming. That is the ordinary case as
+   long as the server sends no email (D-122).
+
+A link is for one person: once somebody has accepted or declined it, it works
+for nobody else. It ends 72 hours after it was made, confirmation included. Its
+maker can cancel it at any time before the confirmation. A link that was used,
+declined, cancelled, is too old or never was gets one answer, which does not
+say why.
+
+### 2. The rules, and the PROVISIONAL values
+
+(The ten values were accepted by the founder as they are on 23 December 2026: D-130.)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-127-1 | The link alone is not enough: until its maker confirms, the person who accepted can see and do nothing | The founder's own safe default: a link can be sent on, or end in the wrong hands |
+| P-127-2 | A link, its acceptance and its confirmation all end 72 hours after it was made (`auth.invitation_link_hours`, the setting of D-121; 1 to 336) | One time to explain, for both kinds of link |
+| P-127-3 | Only its maker confirms a link; anyone who may invite to that team may cancel it | Only the maker knows whom they gave it to; stopping something is always safe |
+| P-127-4 | One person may look at, accept or decline links 60 times an hour | A link cannot be guessed (256 random bits); this only stops one account from trying by the thousand |
+| P-127-5 | Whoever took somebody off a shop's team can put them back with one tap for 10 minutes, with the role they had. Not somebody who left by themselves, and nobody else can | D-124's way back typed the number again; the seat is now switched on again instead |
+| P-127-6 | An open link holds a place in a shop's team | Otherwise a shop could hand out more links than it has places, and the last person to accept would be refused |
+| P-127-7 | An invitation is deleted 30 days after it ended, as the links of D-121; who invited whom stays in the audit log | The privacy rule for one-time links (H.2) |
+| P-127-8 | The maker, and nobody else, sees of the person: the name; for a shop the whole number, for staff its last four digits (as the two lists show them); an email address only if it is confirmed. The person is told before accepting. The others who manage the team see that somebody accepted. Both sides have a name: whoever makes a link or accepts one gives theirs when their account has none | The maker has to recognise the person, and the person has to see who invites them; an address nobody confirmed proves nothing |
+| P-127-9 | An invitation to MarkX's staff is accepted only by someone who signed in with Telegram (or an SMS code while SMS is on), at most 30 minutes before they set up their authenticator and at most 60 before they accept | The staff step is taken only from such a session (D-101, D-119). A sign-in lasts for months: a phone left lying about must not be enough to choose a staff password, as it is not for an ordinary one (P-119-11) |
+| P-127-10 | The open links of somebody who leaves a team, is taken off it, or stops being a super administrator end at once | Nobody could confirm them any more, and in a shop each would hold a place |
+
+**Unchanged:** who may invite (a shop's owner and manager; a super
+administrator), the one role a shop can give today (manager), the number of
+places, the rule that only an approved shop has a team (P-121-12), 20 links an
+hour for a shop and for a person, the authenticator for staff, the audit log,
+and F-36: a number never connects Telegram to an account.
+
+### 3. MarkX's staff
+
+A member of staff signs in with a password and an authenticator app (blueprint
+C.5). Until now the super administrator chose the password and read out the
+authenticator secret. **Now the person chooses both while accepting, and nobody
+else at MarkX ever sees them:** the page shows them their own secret once, and
+accepting needs a code from it. Until the confirmation the password (hashed)
+and the secret (encrypted) wait on the invitation; the confirmation moves them
+to the staff account, and they are removed when the invitation is declined,
+taken back or cancelled (a database rule too). When its time runs out nobody
+can use them any more, and the worker's daily job removes them and tells the
+person that they were not confirmed. The code that proved the authenticator is
+not taken a second time.
+
+**The first staff account is still made by hand on the server**
+(`docs/DEPLOYMENT.md`, "After the launch").
+
+### 4. What the pages no longer offer
+
+The API now says what it would refuse (`GET /seller/{id}/invitations`), and the
+Team page offers nothing else: the roles that can be given today (one: it is
+said, not asked), a link only while a place is free, and for a shop that is not
+approved, an individual seller or a full team the reason instead of a button.
+When something is refused all the same, because somebody was faster or the
+answer to an earlier tap was lost with the connection, the page is read again
+and shows how it stands.
+
+### 5. What is stored, and who can read it
+
+- **`team_invitations`**: the kind of team, the shop, the role, who made it, a
+  keyed hash of the link's token (never the token), when it ends, who accepted
+  and when, how it ended. The database itself refuses an owner's role, a
+  person who accepts their own link, an accepted link without a person, and a
+  staff password on anything but an accepted staff link. Its read-only role
+  may not read the table, as it may not read the staff accounts.
+- **`seller_members.removed_at` and `removed_by_user_id`**: for the way back.
+- The shop's row is locked first, then the invitation's, as everywhere; what
+  the inviter may do is checked again once the row is held. Among MarkX's
+  staff the staff table's lock stands in the shop's place, in the same way.
+
+**Everyone who was a member of a team or of staff stays.** Nothing was deleted.
+The two routes that made accounts from a typed number are gone
+(`POST /seller/{id}/members`, `POST /admin/staff`). The Telegram links of D-121
+stay, only for the accounts that were made from a number before this.
+
+### 6. How a number held by an unused account can be freed
+
+Accounts made from a typed number that nobody ever signed in to still exist
+where a shop or an administrator made them before this change. No new ones are
+made. **How many there are on the live server is UNKNOWN:** nothing was run
+there; `docs/DEPLOYMENT.md` ("After the launch") has a question for the
+database that counts them. Two ways:
+
+1. **The person takes the account.** While they are in the team, whoever added
+   them makes the older link on the Team page (or the Staff accounts page), and
+   the person opens it in Telegram and shares that number. Nothing is deleted.
+2. **By hand on the server, with the founder's written approval for that one
+   number.** An account must have a number or an email address, so the number
+   cannot simply be taken off: the unused account itself has to go, with what
+   hangs on it (its team seat, the notices it was sent, its old links). There is
+   no tool for it, on purpose (F-24).
+
+Until then the number's real holder can still register with an email address;
+only "Create a new account" with Telegram is refused (P-121-8).
+
+### 7. The existing tests that were changed
+
+The request allows it for tests and helpers that add a person by number. None
+is removed without a test of the new rule in its place.
+
+| Where | What changed |
+| --- | --- |
+| `tests/factories.py` | New helpers for the only way into a team (`join_team`, `join_staff`; both sides give a name), and one that makes what D-121's links are for: a member as before this change (`add_to_team_by_number`) |
+| `test_seller_team.py` | `_add_manager` and five tests join by a link. "The owner adds a manager by phone number" is now "… lets a manager in by an invitation link", with the same checks and more |
+| `test_d121_number_never_connects_telegram.py` | The members and staff its links are for are made directly in the database, since no route makes them any more. "A shop not approved adds nobody", "a shop closed while an addition waits adds nobody" and "someone with an email account keeps one account" test the same three things of a link |
+| `test_seller_isolation.py` | Another shop now also attacks the four new routes and an invitation somebody has accepted; the shop's state it compares includes its invitations |
+| `test_admin_tools.py`, `test_staff_conflict.py`, `test_checkout.py`, `test_offers.py`, `test_seller_documents.py`, `test_d119_email_sign_in.py`, `test_d119_review_fixes.py`, `test_telegram_linking.py`, `test_telegram_recycled_number.py` | The person they need in a team joins by a link (the last one: is there as before this change). Their own checks are as they were |
+| `test_phone_digits.py`, `test_phone_digit_limits.py` | "Add a team member / make a staff account with other digits": no number is typed there any more. They now check the staff account made by hand, and that somebody who signs in with any digits is the same member |
+| `apps/web`: `account-and-seller-pages.test.ts`, `invitation-link.test.ts`, `notifications.test.ts` | "Say before a member is added which role can be given" is now "offer only what would not be refused"; the words about typing a number are the new words; four new messages |
+| Journeys `invitation-link`, `admin-queues`, `account-and-seller-centre`, `lost-and-changed`, `seller-dashboard` | They let people in by a link. The last one chose the role "orders" on the Team page and read that it is refused; now it checks that the page does not offer it, and that the page still says the refusal when it is asked for all the same. `page-weight` and `every-page-a11y` look at one page more |
+
+**The scan for secrets has one written exception more, and is as strict as
+before.** On the pull request's first run it stopped at a made-up token in one
+of the new unit tests (`0123456789abcdef`, four times over). That was no
+secret. The line has another value now, but the scan reads the whole history,
+the commit was on GitHub already, and history is not rewritten without the
+founder's written approval. So `.gitleaks.toml` names that one line: this
+value, in this file, in this commit (`97b4420`), all three together. A commit
+never changes, so nothing else can ever pass there. Tried with the scan's own
+program (8.28.0): with the exception the old commit passes; the same value in
+another file, the same value in the same file in another commit, and another
+value in the same file are all still found.
+
+### 8. New tests
+
+- `tests/api/test_d127_team_invitations.py` (46 tests, 57 runs): the old routes
+  make nobody any more; the whole way into a shop's team and into MarkX's
+  staff; one person for one link and one answer for every dead one; 72 hours;
+  cancelling, declining, taking back; who may confirm, cancel or see; the
+  places; the roles; the shop that is closed, not approved or an individual
+  seller; the way back and its limits; the links of a manager or an
+  administrator who stops being one, and what a manager's request still does
+  when they are taken off the team while it waits (nothing; that order of
+  events is made on purpose), and the same for an administrator who is
+  switched off; what a future member of staff chose never outlives the
+  invitation; the names of both sides; who sees whom; how long ago a future
+  member of staff may have signed in; the limits, each by itself; a blocked
+  account; what is told and kept when the time runs out; D-121's links for
+  the accounts made before.
+- `tests/db/test_team_invitation_contention.py` (9 tests, 50 runs): two links
+  for the last place, two people with one link, a confirmation and a
+  cancellation, a confirmation and an acceptance taken back, a confirmation
+  pressed twice, an acceptance and a cancellation, two confirmations for one
+  place, two administrators who confirm one person, and a manager taken off
+  the team while their own request waits, each at the same moment, five times.
+  With the lock on the shop's row taken out of a scratch copy 15 of the 50
+  fail; with the locks on the invitation taken out, 15 others.
+- `tests/db/test_team_invitation_rules.py` (6 tests, 25 runs): the database
+  refuses every invitation that cannot be, and its read-only role cannot read
+  them.
+- `apps/web`: `invited.test.ts`, `team-words.test.ts`, and more in
+  `account-and-seller-pages.test.ts` and `notifications.test.ts` (722 tests in
+  all, 711 before).
+- The journey `e2e/team-invitation.mjs`, a step of its own on GitHub: both
+  teams from the first tap to the last, on a phone and on a computer, in
+  English and Amharic, answers that are lost on the way, an acceptance that is
+  taken back while the other page still offers to confirm it, somebody who is
+  only a name, a sign-in that was too long ago, what is read out and how often,
+  and the keyboard's place; with the accessibility and the width checked 22
+  times on the way.
+
+All of them fail on the code before D-127, which has no such routes, table or
+pages.
+
+**Page weight.** The Staff accounts page was over the limit before this change
+already (216 KB before images, the limit is 210); it is 196 KB now. A shop's
+Team page went from 201 to 185 KB, and an invitation weighs 191. The three send
+only their own words, held to the API's code by `team-words.test.ts`. Checkout
+was not touched.
+
+### 9. What the independent review found, and what was done
+
+No way into a team or onto MarkX's staff without both the acceptance and the
+confirmation. Repaired: the maker was asked "Is this the person you invited?"
+about somebody who was nothing but a typed name, and was not told so; after an
+acceptance whose answer was lost, the page called the link dead; by keyboard
+"Set up my authenticator app" ended on "Decline"; the Team page was not read
+again after a refusal and contradicted itself; everybody who manages a shop saw
+who had accepted, though the person was told that only the inviter does; a
+sign-in of months ago was enough to choose a staff password; the person who
+invites often had no name; the name was asked for only by the page; the way
+back opened to an account that had been blocked; a request to invite staff was
+not asked again after its maker was switched off; nobody told the person who
+waited when the time ran out. Twelve rules had no test that noticed when they
+were taken out; now each has (tried by taking out one after another in a
+scratch copy: two are guarded twice, and noticed once both guards are gone).
+Two tests of the limits could fail when the hour turned while they ran, and
+wait for the next one now.
+
+**The one check of these repairs** found them right, and no new way in, no
+deadlock and no loop (56 races of its own). Four small things were left, and
+are mended: a name of nothing but spaces read "Something went wrong" instead of
+"Enter your name."; "No connection" stayed beside the good news after a lost
+acceptance; when the page changed after a refusal nothing was read out to
+somebody who listens, and the keyboard was nowhere; and "This invitation has
+ended" was read out twice. The journey checks each of them, and fails without
+the repair.
+
+**Smaller wishes, not done:** a question before "Cancel this invitation" and
+"No, end the invitation"; "Put back" again after the Team page is loaded again
+(the API would allow it for the rest of the ten minutes); a message to the
+maker when somebody declines or takes an acceptance back; plainer words for
+somebody who is signed in to the staff area in another tab, or whose staff
+account was switched off; the name of an authenticator app for people who have
+none.
+
+### 10. What remains
+
+- **The Amharic words were written by the engineer.** A native speaker's
+  review: UNKNOWN, as for every Amharic text.
+- **Before SMS is ever switched on:** a code sent to a number signs in to the
+  account that has it (P-121-11), an unused one made from a typed number too.
+  SMS is off (D-101).
+- An invitation to staff cannot be accepted by somebody who has only an email
+  address and a password, until they connect Telegram and sign in with it. The
+  page says how.
+- Whether a shop will ever give the roles "catalogue", "orders" and "finance"
+  is as open as before (Release 2); the links are ready for them.
+
+**Where:** `apps/api/markx/teams/` (new), `markx/sellers/service.py` and
+`router.py`, `markx/admin/service.py` and `router.py`, `markx/ops/retention.py`,
+`migrations/versions/20261223_0900_nobody_joins_a_team_by_a_typed_number.py`;
+`apps/web/src/app/[lang]/(shop)/invitation/page.tsx`,
+`components/Invited.tsx`, `components/TeamInvitations.tsx`,
+`components/seller/TeamList.tsx`, `lib/invited.ts`, `lib/team-words.ts`;
+`apps/web/e2e/team-invitation.mjs`; pictures:
+`docs/design/screenshots/teams.md`.
+
+## D-128 Seven small repairs: an address that is corrected, things that arrive once, a decision that shows, an application that says what is missing, a guest's link, a word on one line, a light health check (the founder's request of 22 December 2026, part 3)
+
+**Asked for by the founder in the request of 22 December 2026; built on
+23 December 2026** as part 3 of that request. Branch
+`claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e` (the merge
+of pull request #37, D-127) with the complete history; pull request #38.
+**Decided by the founder: F-38, option (b)** (an address that is not confirmed
+yet can be corrected; the rest of F-38 waits for the domain). **Follows** D-122
+(links by email, their limits and their equal answers), D-100 and D.10 (an order
+is placed once), D-108 (a guest's link), D-124 ("What remains") and D-091 (the
+worker's sign of life). One migration (`0037`: five new columns, all of which may
+stay empty; no row is changed or deleted). **Nothing deployed; no account, no
+paid resource, no money.** Three PROVISIONAL values, P-128-1 to P-128-3, and no
+new question. No existing test was changed.
+
+### 1. An email address that is not confirmed yet can be corrected
+
+On the account page, under "How you sign in": "Is this address wrong? Correct
+it". It needs the password; wrong ones pause this sign-in only, and all tries
+count together with those of changing the password and of adding an address (10
+an hour). **The new address waits beside the old one until the link
+that goes to it is opened,** signed in to the account; then it is the account's
+address, confirmed at once. Until then the person signs in with the old one; the
+email says so, without naming it, and so does the page of the link where nobody
+is signed in.
+
+That is so for two reasons. A second mistake locks nobody out. And **the
+answer is the same whether or not another account has the new address** (the
+founder's rule of D-122): if the address changed at once, one that is taken would
+have to be refused, and the page would tell who is on MarkX. Now only the worker
+looks: for an address somebody has it sends nothing, and says so to nobody. The
+request does the same work for both, to the last question it asks the database
+(a test compares them), and the words on the page are true for both: "If no
+other MarkX account has this address, a link is on its way to it." Whoever
+opens the link has the inbox, and is told when another account got the address
+first.
+
+- **The old links end at once,** and a request for one that still waits for the
+  worker sends nothing to the old address, which may be a stranger's.
+- **The limits of D-122 hold:** the emails count with the account's other
+  confirmations (3 an hour, 5 a day), with those of the new address's inbox (5
+  and 10), with the network's, and with the total. An address that only waits
+  keeps no share of its own when others have used up its inbox's: that would
+  show that somebody has it.
+- Typing the account's own address again takes a correction back.
+- An address that is confirmed is not changed here, and nothing is offered while
+  the server sends no email: nobody could confirm it. **On the live server that
+  is so until the mailbox's four settings are there** (D-122).
+- The person gets a message inside MarkX afterwards, and the audit log has both
+  steps, with the addresses masked.
+
+### 2. A message about a problem, a photo of it, and a suggested product arrive once
+
+As an order has one (D.10, D-100), each carries a key now
+(`apps/web/src/lib/send-once.ts`). When the answer is lost with the connection
+and the person presses "Try again", the same thing goes out with the same key,
+and MarkX answers with the one that is there: written once, told once, and a
+photo takes one of its places and not two. What somebody changed before trying
+again is a new message with a key of its own, so nothing they wrote is lost. The
+founder asked for messages and suggestions; the photos go with them, because
+they are sent from the same place on the same slow connection. One that had
+arrived says so also when MarkX has decided the problem in between. A page that
+was open before this change sends no key, and everything is as it was. The
+report of a problem itself was always there once: an order has one.
+
+### 3. A problem that MarkX has decided shows its decision
+
+When a shop answers a problem, or a buyer adds to it, and MarkX has decided in
+the meantime, what they sent is not added, as before. Now the page is read again
+and shows the decision, and says above that what was sent was not added.
+
+### 4. "Send my application" says what is missing before it is pressed
+
+While something is missing the button is off, and says under it what: the list
+with the way to each thing stands above, as before. The API checks it all the
+same.
+
+### 5. A guest who loads the page again after ordering finds the order
+
+The link is all a guest has (D-108), and the page showed it once. Now the tab
+keeps the key the order was placed with, and MarkX gives the link again for it
+(`POST /checkout/guest/again`). **In a way that is safe on a phone others use
+too:** the key alone opens nothing. It takes this browser's own cookie with it,
+which no script can read, for 30 minutes after the order (P-128-3), and not
+while somebody is signed in. A tab somebody else opens does not have the key. It
+is in no address and no history, and holds no name, number, address or link. It
+goes with the button "Remove it from this page", when somebody signs out in that
+tab, and an order that was cancelled as a whole is not found again. **What it
+cannot do:** the order's own page, once opened, stands in the browser's history,
+as every page does and as before (the link is its address, D-108); the page says
+so when the link is removed. And a computer's browser may open a closed tab
+again, within the 30 minutes. That also helps a guest whose order arrived while its answer was lost, and who loads the
+page again: before, they read "Your cart is empty" and nothing of an order.
+
+### 6. The words of the bar at the bottom stay on one line
+
+The five columns of the bar were equally wide, and "Categories" in wide letters
+needs 73 pixels where a phone of 320 or 360 gives it 64 or 72. Now each column
+gets what its word needs and an even share of the rest: they look alike, and a
+long word gets a little more. With letters twice as large the words together are
+wider than the screen; then, as before, a long one goes on in a second line and
+none lies over the next. The seller centre's bar is made the same way.
+
+### 7. The worker's health check is light
+
+Every 30 seconds the container asked how old one file is, and started the whole
+application for that question. Here it took 1.3 to 2.5 seconds of a processor
+each time, out of the half processor the worker has on the small server; there
+it went over its 10 seconds three times during a launch, and a worker that
+worked was called unhealthy. **It needs nothing but Python itself now: 0.02 to
+0.03 seconds.** In a container here with half a processor that was busy, as
+during a launch, the old one answered after 6.1 to 6.3 seconds and the new one
+after 0.02 to 0.10. (How fast the live server's processor is: UNKNOWN.) A
+worker whose pass does not end is found as before, five minutes after its last
+one; and also when the server's clock was set back, which hid it before.
+
+### 8. Found on the way: suggestions for other words
+
+On this change's first run on GitHub the older journey "Browsing" stopped:
+"suggestions were asked for "" instead of "te"". It types "tecno spark" into the
+search box, then "t", then "te". The box kept the last suggestions it had, and
+showed them at once under the next words, until theirs came: on a slow day those
+for "tecno spark" had arrived in between. People saw the same for a moment. Made
+on purpose it happened 10 of 10 times. **With fewer than two letters in the box
+the suggestions of the words before are over now** (20 of 20 times right). The
+older check was not touched; the new journey has a step for it.
+
+### 9. PROVISIONAL values, three (accepted by the founder as they are on 23 December 2026: D-130)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-128-1 | A corrected address becomes the account's only when its link is opened; until then the old one signs in | A second mistake locks nobody out, and nobody learns whether another account has the address |
+| P-128-2 | A corrected address nobody confirms is taken off the account again after 7 days | It may be a mistake, or somebody else's |
+| P-128-3 | For 30 minutes a guest's own tab gets the link to the order again, with a button that takes it away | Long enough for a page that is loaded again, or a phone that threw it away meanwhile; short, for a phone others use too |
+
+### 10. Page weight
+
+Checkout as a guest in Amharic had the least left (D-124). First something was
+taken away: both checkouts carried every word MarkX has about digital items, for
+shops and for downloads, and now get the four or five they show (2 KB less).
+With the guest's link on it the page weighs 207.4 KB, 0.7 less than before; its
+scripts 168.7 of 170, 0.6 more. No other page comes nearer to its limit.
+
+### 11. New tests
+
+Each fails on the code before D-128 (tried on it), and passes on the new. The
+API's were repeated 1,500 times side by side: one of them failed at first when a
+second turned while it ran, and does not now.
+
+- `tests/api/test_d128_email_correction.py` (20 tests, 25 runs): the whole way;
+  a correction that is corrected or taken back; a request that still waited; the
+  password, and how often it is looked at; who may; email off; what the email
+  says; whose link works, and when; the same answer, and the same questions to
+  the database, for an address somebody has; an address somebody else gets
+  first; each limit; a pause; the 7 days; the database's own rules.
+- `tests/api/test_d128_arrives_once.py` (8 tests): the buyer's message, the
+  shop's answer, a photo and a suggestion, each there once and told once; what
+  had arrived says so after the decision too, and whatever happened to the shop.
+- `tests/api/test_d128_guest_link_again.py` (5 tests): for half an hour; also
+  after a lost answer; neither the browser nor the key alone; not once it is
+  cancelled; never an account's.
+- `tests/db/test_d128_contention.py` (6 tests, 30 runs): two accounts that wait
+  for one address, one link pressed twice, an account made with the address at
+  the same moment, an old link
+  against the correction, and two of the same message, photo or suggestion at
+  once.
+- `tests/deployment/test_preflight_and_worker_heartbeat.py`: two more, what the
+  check loads, and a worker stuck in a pass.
+- 43 rules were taken out of a scratch copy of the API, one after another. 41
+  are noticed. The other two guard the same thing, that one address belongs to
+  one account: whether another account has it is looked at, the address is
+  locked, and the database allows it once.
+- `apps/web`: `send-once.test.ts`, `guest-order.test.ts`,
+  `small-repairs.test.ts` (18 tests; 740 in all, 722 before). Twenty mistakes
+  were made on purpose in a scratch copy, one at a time: each is noticed.
+- The journey `e2e/small-repairs.mjs`: repairs 2 to 6 and section 8 in a real
+  browser on phones of 320 and 360 pixels, with answers that are really lost on
+  the way; each of its six steps fails on the code before. And `e2e/correct-email.mjs`: repair 1
+  with a mail server the journey plays itself (`e2e/mail.mjs`). Both are steps
+  of their own on GitHub.
+
+### 12. What the independent review found, and what was done
+
+Three things had to be repaired, and are. **The password was looked at without a
+count:** looking takes a processor a moment's full work, so one account that sent
+its own right password again and again could have made MarkX slow for everybody
+(others waited over 20 seconds instead of about 12 thousandths of one, tried
+with one processor); now it is counted first, together with changing the
+password, and others wait 0.05 seconds at most (120 requests in 6 seconds). **The
+email about a corrected address, and the page of its link, sent people to a
+sign-in that cannot work yet;** some would have made a second account. **"The
+link is removed from this phone" was not true** once the order's page had been
+opened there. Also repaired: a second tap on the link at the same moment read a
+refusal; a guest's order was shown again after somebody had signed in and out in
+that tab, or after it was cancelled; the words when a link is asked for again
+said that older ones no longer work, and they do; two rules had no test that
+noticed when they were taken out; and one test could fail when a quarter of an
+hour turned while it ran. The one check of these repairs found them right, and
+nothing that got worse.
+
+**Smaller wishes, not done:** what somebody typed to a problem that was decided
+meanwhile is gone with its form, and cannot be copied; a button that is off is
+faint (allowed, but faint).
+
+### 13. What remains
+
+- **An address is not corrected while email is off** (section 1).
+- (Repaired on 23 December 2026: D-132, section 4.) The older journey
+  "Browsing" can still stop by bad luck where it begins to
+  listen for suggestions: the pause before the ones for "tecno spark" may end in
+  that very moment. It was not seen. Its check was not changed here.
+- **The limit of an inbox tells a little:** five confirmations an hour go to one
+  inbox. If the person who has the address asked for one in that hour, the fifth
+  correction to it is refused, and for a free address it is not. "Create an
+  account" tells more, at once (P-119-9), until F-38's option (a).
+- A guest who puts something new in the cart sees the new checkout, not the last
+  order; its link is then only where they saved it.
+- What is typed again by hand after the page was loaded again has a new key: a
+  message or a suggestion sent twice in that way is there twice.
+- Whether Safari and Firefox keep a tab's memory when they throw a page away for
+  want of room is UNKNOWN: only Chromium was at hand. Nor was a real phone. A
+  native speaker's review of the Amharic is UNKNOWN.
+
+**Where:** `apps/api/markx/accounts/email_links.py` (`ask_correction`,
+`_confirm_corrected`), `markx/orders/service.py` (`_add_dispute_message`,
+`guest_order_again`), `markx/images/service.py`, `markx/catalog/service.py`
+(`proposal_sent_before`), `markx/worker/heartbeat.py` (new),
+`markx/ops/retention.py`,
+`migrations/versions/20261223_1100_a_corrected_address_and_things_that_arrive_once.py`;
+`apps/web/src/components/EmailSettings.tsx`, `ProblemMessageForm.tsx`,
+`PhotoUpload.tsx`, `ProductForm.tsx`, `GuestCheckout.tsx`,
+`seller/SellerForms.tsx`, `SearchBox.tsx`, `lib/send-once.ts`, `lib/guest-order.ts`,
+`app/globals.css` (`.bottom-bar`); `apps/web/e2e/small-repairs.mjs`,
+`correct-email.mjs`, `mail.mjs`; pictures:
+`docs/design/screenshots/repairs.md`.
+
+## D-130 A Telegram link alone opens nothing: a code from the bot, typed where the step began; a new password needs the old one; the owner is told (F-25, decided by the founder)
+
+**Decided by the founder: F-25, "with a code", in the request of 23 December
+2026 after the audit of that day; built the same day** as part 1 of that
+request. Branch `claude/loving-franklin-mjelvq`, from `main` at `8ab42c2` with
+the complete history. **Changes** D-101 (signing in ended in Telegram), D-093
+(Start alone connected), D-120 (the bot's two buttons acted at once) and D-119,
+P-119-11 (a new password without the old one after a Telegram sign-in).
+**Follows** D-122 (email and its limits). One migration (`0038`; it adds
+columns and widens checks; no row is changed or deleted). **Nothing deployed;
+no account, no paid resource, no money.** Eight PROVISIONAL values, P-130-1 to
+P-130-8, and no new question.
+
+**The founder accepted on 23 December 2026, as they are, the 13 values that
+were PROVISIONAL until now: P-127-1 to P-127-10 and P-128-1 to P-128-3.** They
+are decided and need no more confirming.
+
+### 1. What happens now
+
+1. **Signing in.** After the number is shared the bot shows six digits, and the
+   page where the sign-in began asks for them. Until the right ones are typed
+   in that same browser nobody is signed in, no account is looked up for the
+   page, made or connected. If the question of F-35 will come, its two choices
+   stand under the code. Pressed there, they are noted and do nothing until the
+   code is typed; the page then goes on with what was chosen. The staff page
+   works the same way, before the password and the authenticator.
+2. **Connecting Telegram on the account page.** Start alone connects nothing.
+   The bot shows a code; the account page asks for it, only in the sign-in that
+   asked for the link.
+3. **The code.** Every message with a code says to type it only on the MarkX
+   page where one started, to give it to nobody, and that MarkX never asks for
+   it. A button under it copies it (Telegram's `copy_text`, read in Telegram's
+   documentation on 23 December 2026). The page shows the number keys, takes a
+   pasted code, and waits while the person is in Telegram, also when the phone
+   threw the page away. The code works once, ends with its link (10 minutes),
+   and allows five wrong tries. What is no six digits is not counted. It is
+   derived from the server's secret, so it is stored nowhere, and the bot can
+   show it again when its answer was lost.
+4. **A new password needs the old one,** also right after signing in with
+   Telegram. The way without it stays where "Forgot password?" by email cannot
+   help. "Forgot password?" and the account page say so.
+5. **A new way into an account needs proof.** Connecting Telegram, or adding an
+   email address, needs the account's password unless the sign-in is at most
+   ten minutes old. An account without a password signs in again, and comes
+   straight back.
+6. **The owner is told at once,** in MarkX and in Telegram, in words of its own
+   for each: a new sign-in, Telegram connected, an email address added or
+   corrected, a new password, a recovery code made by staff. All but the first
+   also go by email to a confirmed address; the warning about a recovery code
+   also to one that is not confirmed, without a name or anything about orders.
+   Each says what to do if it was not them.
+
+### 2. PROVISIONAL values, eight
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-130-1 | Five wrong codes, then the person starts again | Named by the founder. Five tries in a million |
+| P-130-2 | "Recent" is a sign-in of the last 10 minutes | Named by the founder |
+| P-130-3 | A new sign-in is told when the browser has not signed in to the account before, or when somebody is signed in to it elsewhere too; never for the sign-in that made the account, nor each time the Mini App opens | Every ordinary sign-in would teach people not to read it |
+| P-130-4 | At most 50 of the 399 emails a day are such notices (`email.daily_notices`); the warning about a recovery code is held only by the total | They must not use up the links of people who are locked out |
+| P-130-5 | One account gets at most 5 notices a day by email, counted apart from its links; what more happens is told in MarkX and in Telegram | Whoever is in somebody's account cannot use up the emails its owner needs |
+| P-130-6 | A member of staff keeps the way without the old password (for the ordinary password of their own account) for 30 minutes after a Telegram sign-in | No link by email ever opens a staff account (P-119-10), so email cannot help there |
+| P-130-7 | A notice that cannot go out by email is tried for 24 hours | Late is better than never |
+| P-130-8 | The page learns why a sign-in is refused only after the code | Until then nobody has shown whose sign-in it is |
+
+### 3. Every other link that opens the bot
+
+- **The older invitation links (D-121) need no code.** No browser waits for
+  their answer: they connect the Telegram account that opens them to an account
+  nobody has ever signed in to, made for exactly the number it must share.
+  Whoever passes one on gets nothing.
+- **The new invitations to a team (D-127)** do not open the bot at all.
+- **The Mini App needs none today.** Telegram gives its signed start-up data
+  only to the page open inside that very Telegram account. Its connecting asks
+  for the password or a recent sign-in as the website does. **When its screens
+  are built** they must never carry a MarkX sign-in from a link into Telegram;
+  if one ever does, it needs this code.
+
+### 4. How a wrongly connected Telegram account could be taken off for good (F-24; not built)
+
+"Disconnect Telegram" stops messages, but the account stays bound to that
+Telegram account, which can sign in again (D-101, rule 2a; the database refuses
+to clear it). A safe way for the owner: signed in, with the password, on an
+account whose email address is confirmed, they choose "Take this Telegram
+account off for good". Signing in with it stops at once, every other sign-in
+ends, both sides are told, and after a wait of some days, in which it can be
+called back by email, the binding is cleared and written in the audit log. An
+account without a confirmed address would need two members of staff and the
+checks of the recovery tool. It needs one migration, because the database's own
+rule must allow exactly this move.
+
+### 5. The existing tests that were changed
+
+Each described the old rule, or reached a signed-in or connected person through
+it. Each checks at least as much as before.
+
+| Where | What changed |
+| --- | --- |
+| `tests/telegram_play.py` | `sign_in` types the code; new helpers read it and press the bot's buttons |
+| `test_telegram_sign_in.py` (9), `test_telegram_recycled_number.py` (8), `test_d120_ask_before_new_account.py` (4 and its helper), `test_d121_number_never_connects_telegram.py` (8 and its helper) | The code is typed where the number alone was enough; each now also checks that nothing had happened before. A refusal is read on the page after the code, no more in the bot before it (P-130-8). The bot's two choices are buttons under the code |
+| `test_telegram_linking.py` (19 and two helpers) | Start shows a code; typing it connects. The two races (one Telegram account, many accounts; a new link at the same moment) are run on the code too. Counts of messages include the new "Telegram connected". Telegram's second delivery of an update is answered with the same code instead of nothing, and the two tests about it now also check that nothing was opened or connected twice |
+| `test_d119_email_sign_in.py`, `test_d119_review_fixes.py`, `test_d122_email_contention.py`, `conftest.py` | One helper types the code, two tests read the refusal after it, one row has the new column, the mail server of the tests also serves the notices |
+| `test_d122_email_links.py` (1), `test_d128_email_correction.py` (1) | They count the emails: one more, the notice of the new password or address, which they now name; no reset link goes out, as before |
+| Journey `email-links` | The two new passwords are each followed by the notice, which is checked: to whom, both languages, no name, no one-time link |
+| Journeys `telegram-sign-in`, `telegram-choice`, `telegram-connection`, `invitation-link` | They type the code, and check that nobody is signed in or connected before it |
+| `notifications.test.ts` | One message more |
+
+### 6. New tests
+
+- `tests/api/test_d130_code_from_the_bot.py`: a link passed on, both choices in
+  the bot and on the page, five wrong codes also all at once, once, with its
+  link, another browser or sign-in, what was under way when this is deployed,
+  how a code may be typed, what the bot says, where the code is not stored, the
+  password and the ten minutes.
+- `tests/api/test_d130_the_owner_is_told.py`: the old password, every message in
+  both languages, who gets an email and who does not, the shares, a mail server
+  that takes nothing.
+- `apps/web`: `telegram-code.test.ts`. The journey `telegram-connection` has a
+  part for a phone that has been signed in for a while.
+
+All fail on the code before D-130.
+
+### 7. What the independent review found, and what was done
+
+One independent review read the change and ran about 1,900 tests; it took 46
+rules out one at a time to see whether a test noticed. **It found no way around
+the code or the password.** Repaired, each with a test:
+
+- **Accessibility and clarity:** while the code was waited for, the account
+  page could ask for the password again, or to sign in again. It asks for one
+  thing at a time now, and says aloud that a code is waited for or was wrong
+  too often.
+- **A code lost on its way** came back only if the person knew what to do. When
+  Telegram delivers the same message again, the bot now shows the same code
+  again, and changes nothing.
+- **Words** that promised a new password through Telegram, on the account page
+  and for staff.
+- **Privacy:** whoever shared a number and never typed the code left it, and
+  their Telegram account, in the table for up to 30 days. The daily job now
+  takes both off once the time has run out.
+- Telegram connected again by signing in is told; signing in again in the only
+  browser is not called a new sign-in; the operations watch says when the share
+  of the notices is used up; nine rules that no test had noticed have one.
+
+The check of the repairs found two things, both repaired: the daily job took
+its locks in another order than the rest of MarkX (accounts come first now;
+a test runs both at the same moment), and two older tests had to follow the
+code that is shown again.
+
+### 8. What remains
+
+- **For the founder to know:** somebody with a connected Telegram account and a
+  confirmed email address who loses both the mailbox and the password can still
+  sign in with Telegram, but has no way to a new password: email does not reach
+  them, Telegram needs the old password, and staff may make no code for an
+  account with Telegram. It follows from rule 4.
+- The notice "an email address was added" goes by email only where the address
+  is confirmed already, which a new one is not: in practice it is told in MarkX
+  and in Telegram, and the new address gets the link that confirms it.
+- **UNKNOWN:** whether the copy button and the new messages look right on a
+  real phone with the real bot; nothing here was sent to Telegram. A native
+  speaker's review of the Amharic.
+- An email about a change tells only what was already possible: it does not
+  undo it. Taking a Telegram account off for good is F-24 (section 4).
+
+**Where:** `apps/api/markx/accounts/telegram_codes.py` (new),
+`telegram_sign_in.py`, `telegram_link.py`, `passwords.py`, `signed_in.py`,
+`router.py`; `markx/notifications/security.py` (new), `texts.py`,
+`email_texts.py`, `email.py`;
+`migrations/versions/20261223_1500_a_telegram_link_alone_opens_nothing.py`;
+`apps/web/src/components/TelegramCode.tsx` (new), `TelegramSignIn.tsx`,
+`TelegramConnection.tsx`, `lib/telegram-code.ts`; pictures and the bot's words:
+`docs/design/screenshots/telegram-code.md`.
+
+## D-131 Fair bills, and email addresses that cannot be taken (the founder's request of 23 December 2026, part 2)
+
+**Asked for by the founder on 23 December 2026, built the same day** as part 2
+of that request. Branch `claude/loving-franklin-mjelvq-part2`, from `main` at
+`389ff5e` (the merge of pull request #39, D-130). **Follows** D-098 (staff
+decide nothing about their own shop), D-116 and D-117 (the fee, the bills, the
+founding shops' free months) and D-122 (what "Forgot password?" may tell). No
+migration. **Nothing deployed; no account, no paid resource, no money.** Six
+PROVISIONAL values, P-131-1 to P-131-6, and no new question.
+
+### 1. What happens now
+
+1. **Nobody decides the bill of their own shop.** Staff who belong to a shop
+   cannot send its bill, mark it paid or take back one of its fees; nor the fee
+   on an order they placed themselves. It is the one check of D-098, so each try
+   is refused, written in the audit log, and shown to nobody but staff.
+2. **A bill comes before a new shop.** Whoever opened a shop that still owes
+   MarkX a bill cannot begin or send another application. "Become a seller" says
+   so, names the shop, the month and the amount, and how to pay. Once staff have
+   recorded the payment the application is open. When the bill comes while an
+   application is being written, it stands on the application's own page, in place
+   of the button that sends it.
+3. **The free founding months are given once:** not again to a person who opened
+   a founding shop before, and not again to the same TIN, whoever applies with
+   it. An application MarkX refused never had them, so it uses nothing up.
+4. **Staff see what went before.** Every application shows the earlier shops of
+   the person and of the TIN: how each ended and when, why MarkX refused it, its
+   bills not paid yet, and MarkX's fees that are on no bill yet. The applicant is
+   told nothing of a shop that was not theirs: they read the same words whether
+   or not the TIN was here before.
+5. **A shop may still close.** Its bills stay; staff see and record them as
+   before; the closed shop's page shows its owner what is still to pay.
+6. **An address comes back to whoever reads its mailbox.** "Forgot password?"
+   also sends its link to an address nobody ever confirmed, while the account
+   holds nothing yet. Using the link confirms the address, drops a corrected
+   address that still waited, ends every other sign-in and forgets the browsers
+   that were known there. The page says the same in every case (D-122); its words
+   now name this case for everybody.
+
+### 2. "Holds nothing yet"
+
+The founder's list: no order, no shop or application, no place in a team, no
+open invitation, no saved address, no Telegram, no staff role. It is asked when
+the link is sent and again when it is used, so an account that has something by
+then keeps it, and the link does nothing. An account with a phone number counts
+as holding something (P-131-1): somebody proved that number. So does one that has
+asked MarkX about its data (P-131-5): the request and its words are nobody else's.
+
+Because such links go to addresses nobody confirmed, they are counted by inbox
+now, however the address is written, as the links that confirm an address are
+(P-122-4); and a browser that made an account with somebody's address has no
+share of its own.
+
+### 3. PROVISIONAL values, six
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-131-1 | An account with a confirmed phone number holds something, so an unconfirmed address of it gets no link | Its owner proved the number; the mailbox alone must not outweigh that |
+| P-131-2 | Only a bill that was sent and has something to pay stands in the way of a new shop; a draft does not, and staff see it | The person has not been told of a draft yet |
+| P-131-3 | The bill stands in the way of the person who opened the shop (its owner), not of the members of its team | They owe nothing |
+| P-131-4 | The free months count as given once a shop was approved in the founding period, also when it closed early | They were promised once, not "until used" |
+| P-131-5 | An account that has asked MarkX about its data holds something | The founder's list does not name it; without it the next owner of the address would read the request, and staff would carry it out on the wrong person |
+| P-131-6 | What MarkX owes a person's shops for fees taken back covers their bills, the oldest first and whole bills only; any other bill is paid in full, and the rest stays theirs. The page and staff see it | A closed shop gets no later bill it could come off, so its owner would have to pay what is owed to them |
+
+### 4. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d118_open_applications.py` (2), `test_seller_onboarding.py` (1) | The answer to "may I apply?" has one field more, `owes`; the whole answer is still compared |
+| `test_d122_email_links.py`, `test_the_answer_never_says…` | An unconfirmed address may get a link now, so the case "gets none" is an account that holds something; the equal answers are compared for one case more |
+
+### 5. New tests
+
+`tests/api/test_d131_fair_bills.py` (21), `tests/api/test_d131_the_address_comes_back.py`
+(18), `fair-bills.test.ts`, and the journey `fair-bills`. All fail on the code
+before D-131.
+
+### 6. What the independent review found, and what was done
+
+One independent review ran the new tests and took 30 rules out one at a time.
+**No applicant can learn anything of somebody else's shop, and the six rules hold
+on their main ways.** Repaired, each with a test:
+
+- **Somebody's inbox:** one stranger with many accounts could have had more links
+  sent to one person than the limits mean. They are counted by inbox now.
+- **A bill that was no debt:** a fee taken back after its bill was sent did not
+  help the owner of a closed shop, who had to pay what MarkX owed them (P-131-6).
+- **A request about one's data** passed on to the next owner of the address
+  (P-131-5).
+- **A bill that comes while an application is written** was named only by a
+  refusal. The application's page says which bill, and how to pay.
+- Clearer words on "Forgot password?" and in its email; a failed answer about the
+  bills is said; four rules that no test had noticed have one: who counts as the
+  person for the free months and for the list, when an application was refused,
+  and that a paid bill is not shown as unpaid.
+
+The check of the repairs found one flaw in them: what MarkX owes could count
+twice, once as "pay only the difference" and once against a later bill. It
+covers whole bills only now, and every bill that is paid is paid and recorded in
+full; two tests hold it.
+
+### 7. What remains
+
+- **For the founder to decide:** how MarkX gives a closed shop back what it owes
+  it. Today it is written down and set against what the person owes; no page pays
+  it out.
+- An account that comes back to the owner of its address keeps the name and the
+  cart that were there. Clearing them would also hit people who only forgot to
+  confirm their own address.
+- `billing.markx_payment_details` is empty until the founder fills it in Settings;
+  until then the page says that staff tell how to pay.
+- Fees of a closed shop that are on no bill yet are billed as always, at the end
+  of the month. Until then they stand in nobody's way: staff see them on the new
+  application and can wait with it.
+- **UNKNOWN:** a native speaker's review of the Amharic.
+
+**Where:** `apps/api/markx/billing/service.py`, `billing/founding.py`,
+`sellers/history.py` (new), `sellers/service.py`, `accounts/email_links.py`;
+`apps/web/src/components/OwedBills.tsx`, `components/admin/EarlierShops.tsx`
+(new); pictures: `docs/design/screenshots/fair-bills.md`.
+
+## D-132 A buyer of a digital product is not left alone (the founder's request of 23 December 2026, part 3)
+
+**Asked for by the founder on 23 December 2026, built the same day** as part 3
+of that request. Branch `claude/loving-franklin-mjelvq-part3`, from `main` at
+`49b7327` (the merge of pull request #40, D-131). **Builds on** D-115
+(digital items: the shop records the payment, and only that releases the item)
+and D-043 (an accepted order that nobody completes is cancelled). One migration
+(`0039`: three new, empty tables; no row is changed or deleted). **Nothing
+deployed; no account, no paid resource, no money.** Nine PROVISIONAL values,
+P-132-1 to P-132-9, and no new question.
+
+### 1. What happens now
+
+1. **The shop writes where buyers pay:** a telebirr number or a bank account,
+   and the name on it, on a page of its own in the Seller centre, "Where buyers
+   pay you". Only the shop's owner reads or changes it, as with the payout
+   account. The owner is told of every change, the first one too: in MarkX, in
+   Telegram and by email. It is kept encrypted. It is not the payout account,
+   which stays secret.
+2. **Without it no digital order can be accepted** (P-132-1), neither on the site
+   nor in the bot, and the shop reads why. It can still decline.
+3. **The buyer sees it on their own order only, once the shop has accepted:** the
+   number, large, with a button that copies it, and the name to look for before
+   paying. Never before, not in the list of orders, not on the link that opens
+   without signing in, and in no message. The shop and staff see the last four
+   digits. The order keeps what its buyer was told, whatever the shop changes
+   afterwards; then the page says to call the shop before paying, for the first
+   place may have been wrong. Of a shop that MarkX has suspended no number is
+   shown, and the page says not to pay (P-132-9).
+4. **"I have paid":** the way of paying and the payment's reference number. The
+   shop is told at once. It releases nothing: it is the buyer's word. It may be
+   corrected; all that was said stays.
+5. **The shop records the payment as before, or answers "I have not received
+   it".** The page tells the shop to look in its own account, never at a picture.
+   The answer is to the reference the shop has read: one that was corrected in
+   the meantime is never answered unread. The buyer reads the answer, and
+   corrects the reference, cancels, or asks MarkX. If the buyer does not come back
+   for seven days, the shop can end the order itself (P-132-8).
+6. **From the first "I have paid" the order is not cancelled by itself.** Before
+   the buyer cancels it themselves, the page says that MarkX does not hold their
+   money.
+7. **If the shop is silent for 24 hours, or says it received nothing, the buyer
+   can report a problem.** Staff find the order in their list "Problems", with
+   everything that was said, and it counts on the dashboard. What the buyer writes
+   to MarkX is not sent to the shop. One such order does not use up one of the
+   buyer's open orders. The operations watch names an order
+   whose report has waited longer than the 48 hours staff have, and one that was
+   said to be paid and is still open after the 14 days for fulfilment.
+
+### 2. PROVISIONAL values, nine
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-132-1 | A shop cannot accept a digital order before it has written where buyers pay | Named by the founder |
+| P-132-2 | 24 hours of silence before the buyer can report a problem (`orders.digital_silence_hours`), counted from the first "I have paid"; at once after "not received" | Named by the founder. A correction does not start the day again |
+| P-132-3 | "I have paid" at most 5 times for one order, and 10 times an hour for one person; at most 5 reports a day | Enough to correct a number; the shop is not flooded |
+| P-132-4 | One order reported this way does not count against the buyer's open orders; any further one does | The shop's silence must not stop the buyer; but reporting again and again must not open more and more orders |
+| P-132-5 | One place to pay for each shop; a change holds for the orders accepted from then on | One is easier to check than several |
+| P-132-6 | A reference is 4 to 40 letters and digits | What telebirr and banks give; no sentences or links |
+| P-132-7 | An order accepted before this keeps working: its page has "I have paid" too, and the shop tells the buyer where to pay as until now | Nobody loses an open order |
+| P-132-8 | Seven days after "I have not received it", with nothing new from the buyer, the shop can end the order; where the buyer asked MarkX for help, not before 30 days after that. The buyer reads from when | It is a person's decision, never a job's. Without it one false "I have paid" would keep the order open, and the shop from closing, for ever |
+| P-132-9 | The buyer is held back from paying when the shop is suspended, and warned when the shop has written another place since | A number that was wrong, or that somebody else wrote, must not go on collecting money |
+
+### 3. What staff can do in such a case today, and what is missing
+
+**Today** staff see the order in their list, what the buyer was told, every "I
+have paid" with its reference, every answer and the buyer's report. They can call
+the shop and the buyer. The shop can still record the payment, which releases the
+item and ends the matter; the buyer can still cancel. Staff can suspend a shop
+that does this again and again.
+
+**Missing, for the founder to decide:**
+
+- Staff cannot **end** such an order, nor mark a report as looked at. It stays in
+  the list until the shop records the payment, the buyer cancels, or the shop ends
+  it, which it can 30 days after the report at the earliest.
+- Staff cannot **write to the two sides** inside the order, as they can with a
+  problem on a delivered one; nor can the shop answer the report in words.
+- MarkX cannot **give money back**: it never holds any. A shop that took the
+  money and stays silent can only be suspended.
+- MarkX cannot **check a reference** with telebirr or a bank.
+
+### 4. Two journeys that stopped by bad luck
+
+The founder approved changing both; each checks at least as much as before.
+
+- **"Browsing"** began to listen for suggestions while those of the words before
+  might still be asked for. It now waits until they have been asked for, which it
+  did not check until now.
+- **"The shop's screens"** looked once whether a photo was there, though pages
+  load photos only near the screen. It now brings each one there and gives it 15
+  seconds; one that is broken or does not come still fails. And it forgets the
+  reports of the runs before it, because MarkX takes 10 an hour from one address.
+
+**How often each passed,** on this session's computer, busy with other work: 25 of
+25 times each, every round on a fresh demo database, as on GitHub. Before that,
+one after another on the same database: "The shop's screens" 6 of 6 times within
+eight minutes, which the limit of 10 reports would have stopped; "Browsing" 4 of
+5 times. The fifth stopped because the runs before it had bought the last phones
+of the second shop, so a product had one offer left; on fresh data that cannot
+happen.
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d115_digital.py`, `test_d119_email_sign_in.py` (1) | Their shop first writes where buyers pay, or it could accept nothing |
+| `test_d130_the_owner_is_told.py` (1) | The list of what goes by email has one message more |
+| `menu.test.ts`, `notifications.test.ts` | One page and four messages more |
+| `order-reason.test.ts` | One reason more |
+| Journey `every-page-a11y` | One page more, `buyers-pay` |
+| Journey `digital-download` | The shop writes where buyers pay; the buyer reads the number and the name and says "I have paid"; the tracking link does not show the number |
+
+### 6. New tests
+
+`tests/api/test_d132_paying_for_a_digital_item.py` (38), `digital-pay.test.ts`, and the
+journey `digital-paying`. All fail on the code before D-132.
+
+### 7. What the independent review found, and what was done
+
+One independent review ran the new tests, seven calls at the same moment for
+several rounds, and took rules out one at a time. **"I have paid" releases
+nothing, and the whole number reaches nobody but the order's own buyer and the
+shop's owner.** Repaired, each with a test:
+
+- **An order nobody could end:** after a false "I have paid" only that buyer
+  could. The shop can now, after seven days (P-132-8).
+- **An answer to the wrong reference:** "I have not received it" could meet one
+  the buyer had corrected a moment before.
+- **"Try again"** did nothing after a lost connection, on the buyer's two forms.
+- **What the buyer writes to MarkX** was in what the shop's page is sent, though
+  it did not show it.
+- **More and more open orders** by reporting each one (P-132-4).
+- **A number that was wrong or not the shop's** stayed under "Pay here" on orders
+  already accepted (P-132-9).
+- Names take Latin and Ethiopic letters only: nothing invisible, no letters that
+  look like others, no long number. A message for the telephone was too long. The
+  list of problems keeps room for those that wait for a decision. Nine rules that
+  no test had noticed have one.
+
+The check of the repairs found that a false claim followed by a report still kept
+an order open for ever, that the buyer did not read from when the shop may end it,
+and that a telephone number still fitted into the name with commas or brackets.
+All three are repaired and tested.
+
+### 8. What remains
+
+- **UNKNOWN:** whether every bank's reference fits 4 to 40 letters and digits; a
+  native speaker's review of the Amharic.
+- Changing where buyers pay does not ask for the password again; the owner is
+  told at once. A wait before a change counts, as for the payout account, would
+  be a decision for the founder.
+
+**Where:** `apps/api/markx/orders/paying.py` (new), `orders/service.py`,
+`sellers/buyer_payments.py` (new);
+`migrations/versions/20261223_1900_a_digital_buyer_is_not_left_alone.py`;
+`apps/web/src/components/DigitalPay.tsx`, `DigitalPayPart.tsx`,
+`seller/BuyersPayForm.tsx` (new); pictures: `docs/design/screenshots/digital-paying.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -10743,9 +11971,9 @@ P-099-7, listed in D-099, and raises F-22, which has a PROVISIONAL answer
 own shop proposed the product) is OPEN with no provisional answer. SI-1
 (sign-in with Telegram for everyone, SMS off as a backup) was decided on
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
-P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
-given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only.** Treat this list as part of the launch
+P-101-1 to P-101-8, and raises F-24 (OPEN; a recommendation given) and F-25,
+which the founder decided on 23 December 2026: with a code (D-130). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3).** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -11186,19 +12414,9 @@ deciding, but product pages are shared by every seller."
   someone is. Such a tool must check the account's own history (as the
   recovery tool does), wait, warn the account and have a second member of
   staff approve, never take the number as proof.
+- **A way for the owner alone** to take a wrongly connected Telegram account
+  off for good is described in D-130, section 4. It is not built.
 - **Founder's approval required: yes** (account ownership, support process).
-
-### F-25 Whether a Telegram sign-in also shows a matching code (D-101)
-
-- **Today:** no. The bot warns, in both languages, to continue only if the
-  person started signing in themselves; the link lives ten minutes and
-  works once; every new sign-in is told in the app.
-- **Option:** the page shows two digits and the bot asks the person to
-  press the matching one of three buttons. It makes a forwarded-link trick
-  (D-101, section 1) much harder, for one more tap for everyone.
-- **Engineer's recommendation:** not before launch; decide once real
-  sign-in numbers and any abuse are seen.
-- **Founder's approval required: yes** (one more step for every person).
 
 ### F-26 May the seller bot show what was ordered? (D-102)
 
@@ -11402,62 +12620,29 @@ deciding, but product pages are shared by every seller."
   decided. Built in D-121, which sets twelve PROVISIONAL values, P-121-1 to
   P-121-12. The decision is about Telegram sign-in: the case in "Today"
   above, where the typed number already has an account and that account
-  joins the team at once, is unchanged and is raised again as F-37.
+  joins the team at once, was raised again as F-37, which the founder decided
+  on 22 December 2026: nobody is added by a number any more (D-127).
 
-### F-37 Adding a person by typing their phone number, after D-121
+### F-38 Should an account with an email address wait for the confirmation link, once MarkX has its own domain and mail? (D-122)
 
-- **Today:** a shop's owner or manager adds a team member, and a super
-  administrator a member of staff, by typing a phone number. (1) If an
-  account has that number, **that account joins at once**, whoever holds
-  the number today (F-36's original case; the Team page shows the member's
-  name and number, and the owner can remove them). (2) If no account has
-  it, MarkX makes an unused account with the number, and since D-121 the
-  person gets in only with the invitation link. Until the link is used the
-  number stays on that unused account, **even after the member is removed**:
-  the number's holder cannot then make an account with Telegram ("Create a
-  new account" is refused, P-121-8), though they can register with an email
-  address. A typing mistake can so keep one number out of Telegram sign-up,
-  and no staff tool frees it (F-24). Only a shop MarkX has approved and a
-  super administrator can do this (P-121-12). Someone who already has an
-  account with an email address and accepts the link has two accounts
-  afterwards, and their Telegram account stays with the second (they are
-  warned first; D-121, section 3). (3) With SMS switched on, a
-  code sent to a number signs in to the account that has it, which is what
-  an SMS code proves and has the same weakness for recycled numbers; whoever
-  signed in that way can then press "Connect Telegram" on the account page
-  (P-121-11). SMS is off on the server (D-101).
-- **Options:** (a) nobody is added by number: the owner or administrator
-  makes an invitation link, the person opens it while signed in to their
-  own account (or makes one), and accepts; no account is ever made from a
-  typed number, nothing is added without the person's acceptance, and nobody
-  ends up with two accounts. (b)
-  Keep adding by number, and delete an unused account made by number when
-  its member is removed or its link expires, which frees the number. (c)
-  As today.
-- **Engineer's recommendation:** (a), before a shop has a team in
-  production; and before SMS is ever switched on, decide whether an SMS
-  code may sign in to an account that has never been signed in to.
-- **Founder's approval required: yes** (shop teams, staff accounts, account
-  ownership).
-
-### F-38 Should an account with an email address wait for the confirmation link, once email works? (D-122)
-
+- **Decided for now (the founder, 22 December 2026): option (b).** An address
+  that is not confirmed yet can be corrected on the account page. Built as
+  D-128. What is left of this question waits for the domain.
 - **Today:** "Create an account" with an email address signs the person in
   at once, before they have opened any email (D-119). So (1) the page must
   say when an address already has an account (P-119-9), which tells anyone
-  who asks that this person uses MarkX; (2) someone can make an account with
-  another person's address: the owner of the address then cannot use it for
-  their own, and may be sent confirmations they did not ask for (at most 15 a
-  day for one inbox); (3) a mistyped address stays on the account, with no way
-  to correct it. Nobody gets into anybody's account by any of these.
-- **Options:** (a) once this server sends email, making an account first
-  sends a link, says the same whether or not the address has an account,
-  and the account is made when the link is opened. (b) As today, and only a
-  page to correct an address that is not confirmed yet. (c) As today.
-- **Engineer's recommendation:** (a), but after MarkX has its own domain
-  and mail, not before: while emails come from a personal mailbox some may
-  land in the spam folder and at most 399 go out in 24 hours, and with (a)
-  those people could not make an account. Until then (b).
+  who asks that this person uses MarkX; and (2) someone can make an account
+  with another person's address: the owner of the address then cannot use it
+  for their own, and may be sent confirmations they did not ask for (at most 15
+  a day for one inbox). A mistyped address can be corrected since D-128. Nobody
+  gets into anybody's account by any of these.
+- **The option that is left:** (a) making an account first sends a link, says
+  the same whether or not the address has an account, and the account is made
+  when the link is opened.
+- **Engineer's recommendation:** (a), after MarkX has its own domain and mail,
+  not before: while emails come from a personal mailbox some may land in the
+  spam folder and at most 399 go out in 24 hours, and with (a) those people
+  could not make an account.
 - **What it blocks:** nothing now.
 - **Founder's approval required: yes** (how people make an account).
 

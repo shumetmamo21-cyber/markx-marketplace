@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole, User
+from markx.core.errors import ValidationFailed
 from markx.sellers.models import Seller
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code, latest_code, let_resend_cooldown_pass
@@ -26,6 +27,7 @@ from tests.factories import (
     address_body,
     application_body,
     invite_seller,
+    join_team,
     make_staff,
     staff_client,
 )
@@ -122,12 +124,21 @@ def test_staff_sign_in_with_other_digits(db: DbSession, script: Any) -> None:
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
-def test_creating_a_staff_account_with_other_digits(db: DbSession, script: Any) -> None:
+def test_making_a_staff_account_by_hand_with_other_digits(db: DbSession, script: Any) -> None:
+    """A staff account is made from a number only by hand on the server, the
+    first one (docs/SETUP.md); everyone else joins by a link (D-127), where
+    no number is typed."""
+    make_staff(db, script("0911777004"), StaffRole.SUPPORT)
     admin = staff_client(db, "0911777003", StaffRole.SUPER_ADMIN)
-    body = {"name": "Hana", "role": "support", "password": "a long staff passphrase"}
-    created = _ok(admin.post("/admin/staff", json={"phone": script("0911777004"), **body}), 201)
-    assert created["staff"]["phone_last4"] == "7004"
-    _phone_invalid(admin.post("/admin/staff", json={"phone": ETHIOPIC, **body}))
+    assert sorted(row["phone_last4"] for row in admin.get("/admin/staff").json()) == [
+        "7003", "7004",
+    ]  # fmt: skip
+    db.rollback()
+    assert db.scalar(select(User.phone).where(User.phone.like("%7004"))) == "+251911777004"
+    with pytest.raises(ValidationFailed) as refused:
+        make_staff(db, ETHIOPIC, StaffRole.SUPPORT)
+    assert refused.value.code == "phone_invalid"
+    db.rollback()
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -181,11 +192,13 @@ def test_a_seller_application_and_its_contact_phone_with_other_digits(
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
-def test_adding_a_team_member_with_other_digits(bazaar: Bazaar, script: Any) -> None:
-    members = f"/seller/{bazaar.a_id}/members"
-    added = _ok(bazaar.a.post(members, json={"phone": script("0911777012")}), 201)
+def test_a_team_member_who_signed_in_with_other_digits(bazaar: Bazaar, script: Any) -> None:
+    """The shop types no number (D-127). The person signs in with theirs, in
+    their own digits, and the team list shows it in its one form."""
+    person = ApiClient()
+    person.sign_in(script("0911777012"))
+    added = join_team(bazaar.a, bazaar.a_id, person)
     assert added["phone"] == "+251911777012"
-    _phone_invalid(bazaar.a.post(members, json={"phone": ETHIOPIC}))
     # The new member signs in with the plain number and is on the team.
     member = ApiClient()
     member.sign_in("0911777012")

@@ -49,8 +49,10 @@ from tests.factories import (
     add_to_cart,
     address_body,
     checkout,
+    join_team,
     make_seller,
     make_staff,
+    say_where_buyers_pay,
     staff_client,
 )
 
@@ -337,12 +339,16 @@ def test_attempts_from_one_address_and_from_one_network_are_limited(db: DbSessio
 
 
 def _connect_telegram(client: ApiClient, telegram_id: int = TG) -> None:
-    """Connect Telegram from the account page (D-093): the bot's one-time link."""
+    """Connect Telegram from the account page (D-093): the bot's one-time link,
+    and the code it then shows, typed on the page (D-130)."""
     response = client.post("/me/telegram/link")
     assert response.status_code == 201, response.text
     match = LINK.fullmatch(response.json()["link"])
     assert match, response.json()["link"]
-    telegram_play.open_link(match.group(1), telegram_id)
+    answer = telegram_play.open_link(match.group(1), telegram_id)
+    assert client.get("/me/telegram").json()["state"] == "waiting_for_code"
+    typed = client.post("/me/telegram/code", json={"code": telegram_play.code_of(answer)})
+    assert typed.status_code == 200, typed.text
     assert client.get("/me/telegram").json()["state"] == "connected"
 
 
@@ -611,8 +617,10 @@ def test_the_recovery_tool_follows_the_not_your_own_shop_rule(
     assert placed.status_code == 201, placed.text
     # A member of support staff who is also on that shop's team.
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
-    joined = owner.post(f"/seller/{seller_id}/members", json={"phone": SUPPORT, "role": "manager"})
-    assert joined.status_code == 201, joined.text
+    # In the shop's team as themselves: with their own account, by a link (D-127).
+    themselves = ApiClient()
+    themselves.sign_in(SUPPORT)
+    join_team(owner, seller_id, themselves)
     user_id = _lookup(support, "shop@example.com").json()["user_id"]
     refused = _code_for(support, user_id, _check(placed.json()))
     assert refused.status_code == 403
@@ -872,6 +880,7 @@ def test_an_account_without_a_phone_buys_a_digital_item_and_its_shop_sees_no_num
     fails: the item reaches the buyer once the shop records the payment. The
     shop's list of customers, kept by phone number (S-11), leaves this buyer
     out."""
+    say_where_buyers_pay(bazaar.a, bazaar.a_id)  # or it could accept none (D-132)
     listing = digital_items._digital(bazaar, "file")
     added = digital_items._upload(bazaar, listing["product_id"], digital_items.PHOTO)
     assert added.status_code == 200, added.text

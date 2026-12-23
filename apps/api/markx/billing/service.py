@@ -26,6 +26,11 @@
   month's bill as a free line, so a month of free sales alone still gets
   a bill, of ETB 0, that shows them (PROVISIONAL P-117-5). Such a bill is
   never paid, reminded or paused.
+* **Nobody decides their own bill (D-131).** Staff cannot send a bill, mark it
+  paid or take back a fee for a shop they belong to, nor take back the fee on
+  an order they placed: the rule of D-098. A shop that closed keeps its bills;
+  whoever owns it sees what is still to pay (`owed_by`) and opens no new shop
+  before it is paid.
 """
 
 from __future__ import annotations
@@ -33,10 +38,10 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select, text
+from sqlalchemy import ColumnElement, Select, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
@@ -63,7 +68,8 @@ from markx.payments.models import (
     FeeReversalReason,
     RuleScope,
 )
-from markx.sellers.models import Seller, SellerMember
+from markx.sellers.models import Seller, SellerMember, SellerRole
+from markx.trust.conflict import refuse_conflict
 
 logger = logging.getLogger("markx.billing")
 
@@ -242,6 +248,13 @@ def reverse_fee(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
+    refuse_conflict(
+        db, actor, action="fee.reverse", target_type="seller_order", target_id=seller_order.id,
+        seller_ids=[seller_order.seller_id],
+        buyer_user_id=db.scalar(
+            select(Order.buyer_user_id).where(Order.id == seller_order.order_id)
+        ),
+    )  # fmt: skip
     charge = db.scalar(
         select(FeeCharge)
         .where(FeeCharge.seller_order_id == seller_order.id)
@@ -503,6 +516,14 @@ def _bill_for_update(db: Session, bill_id: uuid.UUID) -> SellerBill:
     return bill
 
 
+def _refuse_own_bill(db: Session, actor: Actor, bill: SellerBill, action: str) -> None:
+    """The one staff conflict check (D-098), for a bill (D-131)."""
+    refuse_conflict(
+        db, actor, action=action, target_type="seller_bill", target_id=bill.id,
+        seller_ids=[bill.seller_id],
+    )  # fmt: skip
+
+
 def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
     """The shop's members who see its statements (C.3: owner and finance)."""
     roles = [role.value for role in SELLER_PERMISSIONS[SellerCapability.SEE_STATEMENTS]]
@@ -533,6 +554,7 @@ def _tell_shop(db: Session, bill: SellerBill, template: str) -> None:
 def send_bill(db: Session, actor: Actor, bill_id: uuid.UUID, now: datetime) -> SellerBill:
     """A draft, reviewed by staff, goes to the shop with its due day."""
     bill = _bill_for_update(db, bill_id)
+    _refuse_own_bill(db, actor, bill, "bill.send")
     if bill.status != BillStatus.DRAFT:
         raise Conflict("bill_not_draft", "This bill was already sent.")
     bill.status = BillStatus.SENT.value
@@ -588,6 +610,7 @@ def mark_paid(
             f"The payment's reference is at most {REFERENCE_MAX_CHARS} characters.",
         )
     bill = _bill_for_update(db, bill_id)
+    _refuse_own_bill(db, actor, bill, "bill.mark_paid")
     if bill.status == BillStatus.PAID:
         raise Conflict("bill_already_paid", "This bill is already marked paid.")
     if bill.status != BillStatus.SENT:
@@ -818,6 +841,95 @@ def payment_details(db: Session) -> str | None:
     value = settings_store.get_setting(db, "billing.markx_payment_details")
     text_value = str(value).strip()
     return text_value or None
+
+
+def owned_shops(user_id: uuid.UUID) -> Select[uuid.UUID]:
+    """Every shop this person opened, closed ones too."""
+    return select(SellerMember.seller_id).where(
+        SellerMember.user_id == user_id, SellerMember.role == SellerRole.OWNER
+    )
+
+
+def _unpaid() -> list[ColumnElement[bool]]:
+    """A bill the shop was sent and has not paid. A draft is not one: the
+    shop does not know of it yet."""
+    return [SellerBill.status == BillStatus.SENT, SellerBill.total_santim > 0]
+
+
+@dataclass(frozen=True, slots=True)
+class Owed:
+    """What a person's shops owe MarkX on balance (D-131)."""
+
+    # To be paid, each in full.
+    bills: list[SellerBill]
+    # What MarkX owes them besides: fees taken back that are on no later bill.
+    credit_santim: int
+
+
+def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
+    """The bills that a person's shops still have to pay, the oldest first,
+    those of a closed shop too. A bill that MarkX's own debt to them covers is
+    none of these: a fee that was taken back after its bill was sent is set
+    against it, for a closed shop gets no later bill it could come off
+    (PROVISIONAL P-131-6). It covers whole bills only, the oldest first: every
+    other is paid, and recorded, in full, so that nothing counts twice."""
+    bills = list(
+        db.scalars(
+            select(SellerBill)
+            .where(SellerBill.seller_id.in_(owned_shops(user_id)), *_unpaid())
+            .order_by(SellerBill.month, SellerBill.id)
+        )
+    )
+    if not bills:
+        return Owed([], 0)
+    credit = sum(credit_of(db, shop, now) for shop in db.scalars(owned_shops(user_id)))
+    to_pay = []
+    for bill in bills:
+        if bill.total_santim <= credit:
+            credit -= bill.total_santim
+        else:
+            to_pay.append(bill)
+    return Owed(to_pay, credit)
+
+
+def owes(db: Session, user_id: uuid.UUID) -> bool:
+    return bool(owed_by(db, user_id, datetime.now(UTC)).bills)
+
+
+def credit_of(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
+    """What MarkX owes a shop: bills that came to less than nothing and are on
+    no later bill, and fees taken back since the last one."""
+    carried = select(SellerBillLine.from_bill_id).where(SellerBillLine.kind == BillLineKind.CREDIT)
+    below = db.scalar(
+        select(func.coalesce(func.sum(SellerBill.total_santim), 0)).where(
+            SellerBill.seller_id == seller_id,
+            SellerBill.total_santim < 0,
+            SellerBill.id.not_in(carried),
+        )
+    )
+    return -int(below or 0) + max(0, -not_billed_yet(db, seller_id, now))
+
+
+def open_bills(db: Session, seller_id: uuid.UUID) -> list[SellerBill]:
+    """For staff: the shop's bills not paid yet, drafts included."""
+    return list(
+        db.scalars(
+            select(SellerBill)
+            .where(
+                SellerBill.seller_id == seller_id,
+                SellerBill.status != BillStatus.PAID,
+                SellerBill.total_santim > 0,
+            )
+            .order_by(SellerBill.month)
+        )
+    )
+
+
+def not_billed_yet(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
+    """MarkX's fees on completed sales that are on no bill yet, less those taken
+    back since: what a shop's next bill would come to."""
+    lines = _unbilled_fees(db, seller_id, now) + _unbilled_reversals(db, seller_id, now)
+    return sum(line.amount for line in lines)
 
 
 def payment_terms(db: Session) -> dict[str, Any]:

@@ -152,7 +152,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
-    '/banned-items', '/help', '/register', '/forgot-password', '/confirm-email', '/reset-password',
+    '/banned-items', '/help', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation',
     // D-123: every category, with its picture.
     '/categories',
   ]);
@@ -187,7 +187,7 @@ async function checkColours(page, label) {
   await sweep(shop, 'shop', [
     '/seller', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
     `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`,
-    `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/payout`,
+    `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/buyers-pay`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),
     `${base}/listings`, `${base}/listings/new`, ...(listings.length ? [`${base}/listings/${listings[0].product_id}`] : []),
     // D-116: MarkX's monthly fee bills, and one when the shop has any.

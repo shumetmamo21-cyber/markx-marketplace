@@ -75,16 +75,24 @@ def _user(db: DbSession, **where: Any) -> User | None:
     return db.scalar(query)
 
 
-def _to_the_question(browser: ApiClient, telegram_id: int, phone: str = PHONE) -> dict[str, Any]:
+def _to_the_code(browser: ApiClient, telegram_id: int, phone: str = PHONE) -> dict[str, Any]:
     """Continue with Telegram up to the moment Telegram confirmed the number.
-    Returns the bot's answer to the shared number."""
+    Returns the bot's answer to the shared number, with the code (D-130)."""
     tg.open_link(tg.start(browser), telegram_id)
     return tg.share_phone(telegram_id, phone)
 
 
+def _to_the_question(browser: ApiClient, telegram_id: int, phone: str = PHONE) -> dict[str, Any]:
+    """The same, and the code typed on the page: the page asks its question."""
+    answer = _to_the_code(browser, telegram_id, phone)
+    assert tg.type_code(browser, answer).status_code == 200
+    return answer
+
+
 def _press(telegram_id: int, button: str) -> dict[str, Any]:
-    """The person presses one of the bot's buttons: Telegram sends its text."""
-    return tg.webhook(tg._envelope(telegram_id, text=button))
+    """The person presses one of the bot's buttons (under the code, D-130)."""
+    data = {telegram_sign_in.CREATE_BUTTON: "si:create", telegram_sign_in.EMAIL_BUTTON: "si:email"}
+    return tg.press(telegram_id, data[button])
 
 
 def _create(browser: ApiClient) -> Any:
@@ -122,15 +130,17 @@ def test_no_account_is_made_before_the_choice_on_the_website_or_in_the_bot(
 ) -> None:
     before = _users(db)
     browser = ApiClient(ip="192.0.2.10")
-    answer = _to_the_question(browser, A_TG)
+    answer = _to_the_code(browser, A_TG)
     # The bot asks, in both languages, with the two choices as buttons.
-    assert answer["text"] == telegram_sign_in.REPLIES["choose"]
+    assert tg.words_of(answer) == telegram_sign_in.REPLIES["choose"]
     assert "Create a new account" in answer["text"]
     assert "አዲስ መለያ" in answer["text"]
-    buttons = [row[0]["text"] for row in answer["reply_markup"]["keyboard"]]
-    assert buttons == [telegram_sign_in.CREATE_BUTTON, telegram_sign_in.EMAIL_BUTTON]
-    # The page asks too, and nobody is signed in.
-    state = tg.check(browser)
+    buttons = [row[0]["text"] for row in answer["reply_markup"]["inline_keyboard"]]
+    assert buttons[1:] == [telegram_sign_in.CREATE_BUTTON, telegram_sign_in.EMAIL_BUTTON]
+    # The page asks too, once the code is typed there, and nobody is signed in.
+    assert tg.check(browser).json()["state"] == "waiting_for_code"
+    assert _users(db) == before
+    state = tg.type_code(browser, answer)
     assert state.status_code == 200, state.text
     assert state.json()["state"] == "choosing"
     assert state.json()["me"] is None
@@ -352,9 +362,9 @@ def test_a_known_telegram_account_is_never_asked(db: DbSession) -> None:
     first = _create(browser).json()["me"]["id"]
     before = _users(db)
     other = ApiClient(ip="192.0.2.33")
-    answer = _to_the_question(other, A_TG)
-    assert answer["text"] == telegram_sign_in.REPLIES["signed_in"]
-    state = tg.check(other).json()
+    answer = _to_the_code(other, A_TG)
+    assert tg.words_of(answer) == telegram_sign_in.REPLIES["code"]
+    state = tg.type_code(other, answer).json()
     assert (state["state"], state["me"]["id"], state["is_new_account"]) == (
         "signed_in",
         first,
@@ -380,7 +390,8 @@ def test_a_recycled_number_never_reaches_its_old_account_through_the_question(
     before = _users(db)
     stranger = ApiClient(ip="203.0.113.40")
     answer = _to_the_question(stranger, STRANGER_TG)
-    assert answer["text"] == telegram_sign_in.REPLIES["refused"]
+    # The bot says nothing of it; the page does, once the code is typed there.
+    assert tg.words_of(answer) == telegram_sign_in.REPLIES["code"]
     state = tg.check(stranger).json()
     assert (state["state"], state["reason"]) == ("refused", "phone_on_other_telegram")
     assert error_code(_create(stranger)) == "telegram_choice_not_waiting"

@@ -247,12 +247,12 @@ def test_a_staff_link_dies_with_the_staff_members_permission(
 
 
 def test_a_managers_link_request_is_refused(staff: ApiClient) -> None:
-    from tests.factories import make_seller
+    from tests.factories import join_team, make_seller
 
     owner, seller_id = make_seller(staff, ABEBE)
-    owner.post(f"/seller/{seller_id}/members", json={"phone": "0911000050"})
     manager = ApiClient()
     manager.sign_in("0911000050")
+    join_team(owner, seller_id, manager)
     document_id = owner.get(f"/seller/{seller_id}/documents").json()[0]["id"]
     assert manager.get(f"/seller/{seller_id}/documents").status_code == 403
     assert manager.post(f"/seller/{seller_id}/documents/{document_id}/link").status_code == 403

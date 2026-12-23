@@ -65,12 +65,16 @@ from tests.api.test_d119_email_sign_in import (
 from tests.bazaar import Bazaar
 from tests.conftest import TEST_BOT_USERNAME, ApiClient, error_code
 from tests.factories import (
+    INVITED,
     STAFF_PASSWORD,
     add_to_cart,
+    add_to_team_by_number,
     approve_seller,
     checkout,
+    join_team,
     make_seller,
     make_staff,
+    make_team_link,
     staff_client,
     start_application,
     submit_application,
@@ -128,20 +132,43 @@ def _shop_with_a_member_added_by_number(
     db: DbSession, owner_phone: str = OWNER, tin: str = "0012345678", trade_name: str = "Abebe"
 ) -> tuple[ApiClient, str, dict[str, Any]]:
     """A trading shop whose owner added a manager by typing a phone number
-    nobody has an account for. Returns the owner's browser, the shop's id and
-    the new member as the API lists it."""
+    nobody has an account for, before D-127 ended that. Returns the owner's
+    browser, the shop's id and the member as the API lists it."""
     staff = staff_client(db, ADMIN)
     owner, seller_id = make_seller(staff, owner_phone, tin=tin, trade_name=trade_name)
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert added.status_code == 201, added.text
-    return owner, seller_id, dict(added.json())
+    return owner, seller_id, _added_by_number(db, owner, seller_id)
+
+
+def _added_by_number(
+    db: DbSession, owner: ApiClient, seller_id: str, phone: str = LOCAL
+) -> dict[str, Any]:
+    """The number's account in this shop's team, as before D-127 (see
+    `add_to_team_by_number`), as the API lists it."""
+    member_id = add_to_team_by_number(db, seller_id, phone)["id"]
+    return next(m for m in owner.get(f"/seller/{seller_id}/members").json() if m["id"] == member_id)
 
 
 def _to_the_question(browser: ApiClient, telegram_id: int, phone: str = PHONE) -> dict[str, Any]:
-    """Continue with Telegram up to the moment Telegram confirmed the number.
-    Returns the bot's answer to the shared number."""
+    """Continue with Telegram until Telegram confirmed the number and the code
+    the bot then shows is typed on the page (D-130). Returns the bot's answer
+    to the shared number, without the code."""
     tg.open_link(tg.start(browser), telegram_id)
-    return tg.share_phone(telegram_id, phone)
+    answer = tg.share_phone(telegram_id, phone)
+    _nobody_is_signed_in(browser)
+    assert tg.type_code(browser, answer).status_code == 200
+    return {**answer, "text": tg.words_of(answer)}
+
+
+def _connect_on_the_account_page(client: ApiClient, telegram_id: int) -> Any:
+    """ "Connect Telegram": the link, and the code the bot shows, typed on the
+    account page (D-093, D-130)."""
+    link = client.post("/me/telegram/link")
+    assert link.status_code == 201, link.text
+    answer = tg.open_link(link.json()["link"].rsplit("start=", 1)[1], telegram_id)
+    if not tg.CODE.match(answer["text"]):
+        return None  # refused when it was opened
+    assert client.get("/me/telegram").json()["state"] == "waiting_for_code"
+    return client.post("/me/telegram/code", json={"code": tg.code_of(answer)}).json()["state"]
 
 
 def _nobody_is_signed_in(browser: ApiClient) -> None:
@@ -302,7 +329,8 @@ def test_with_the_question_switched_off_the_number_is_refused_at_once(db: DbSess
     people = _users(db)
     browser = ApiClient(ip="192.0.2.55")
     answer = _to_the_question(browser, STRANGER_TG)
-    assert answer["text"] == telegram_sign_in.REPLIES["refused"]
+    # The bot does not say so; the page does, once the code is typed there.
+    assert answer["text"] == telegram_sign_in.REPLIES["code"]
     state = tg.check(browser).json()
     assert (state["state"], state["reason"], state["me"]) == (
         "refused",
@@ -377,11 +405,7 @@ def test_after_a_staff_recovery_code_the_number_alone_still_connects_nothing(
     # The owner, signed in, connects their own Telegram account on the
     # account page (D-093), which the seven days no longer hold back.
     assert owner.get("/me").json()["telegram_connect_blocked_until"] is None
-    link = owner.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    assert tg.open_link(link.json()["link"].rsplit("start=", 1)[1], SARA_TG)["text"].startswith(
-        "✅"
-    )
+    assert _connect_on_the_account_page(owner, SARA_TG) == "connected"
     account = _user(db, phone=E164)
     assert account is not None
     assert (account.telegram_id, account.bound_telegram_id) == (SARA_TG, SARA_TG)
@@ -489,10 +513,7 @@ def test_signing_in_first_and_connecting_on_the_account_page_still_works(db: DbS
     person = ApiClient(ip="203.0.113.71")
     signed_in = person.post("/auth/email/sign-in", json={"email": EMAIL, "password": PASSWORD})
     assert signed_in.status_code == 200, signed_in.text
-    link = person.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    token = link.json()["link"].rsplit("start=", 1)[1]
-    assert tg.open_link(token, SARA_TG)["text"].startswith("✅")
+    assert _connect_on_the_account_page(person, SARA_TG) == "connected"
     assert person.get("/me/telegram").json()["state"] == "connected"
     account = _user(db, phone=E164)
     assert account is not None
@@ -502,7 +523,7 @@ def test_signing_in_first_and_connecting_on_the_account_page_still_works(db: DbS
     again = tg.sign_in(ApiClient(ip="192.0.2.63"), SARA_TG, PHONE)
     assert again["me"]["id"] == account_id
     stranger = ApiClient(ip="192.0.2.64")
-    assert _to_the_question(stranger, STRANGER_TG)["text"] == telegram_sign_in.REPLIES["refused"]
+    assert _to_the_question(stranger, STRANGER_TG)["text"] == telegram_sign_in.REPLIES["code"]
     assert tg.check(stranger).json()["reason"] == "phone_on_other_telegram"
 
 
@@ -649,11 +670,10 @@ def test_another_shops_newer_link_never_ends_this_shops_link(db: DbSession) -> N
     owner, seller_id, member = _shop_with_a_member_added_by_number(db)
     staff = staff_client(db, "0911000301")
     other_owner, other_id = make_seller(staff, OTHER_OWNER, tin="0099999999", trade_name="Beta")
-    also = other_owner.post(f"/seller/{other_id}/members", json={"phone": LOCAL})
-    assert also.status_code == 201, also.text
+    also = _added_by_number(db, other_owner, other_id)
     first = _member_invitation(owner, seller_id, member["id"])
     assert tg.open_link(first, SARA_TG)["text"] == _replies()["share_phone"]
-    others = [_member_invitation(other_owner, other_id, also.json()["id"]) for _ in range(2)]
+    others = [_member_invitation(other_owner, other_id, also["id"]) for _ in range(2)]
     assert [r["status"] for r in _invitation_rows(db)] == ["opened", "revoked", "pending"]
     assert tg.share_phone(SARA_TG, PHONE)["text"] == _replies()["accepted"]
     assert _seats(db, member["user_id"]) == {seller_id: True, other_id: False}
@@ -699,13 +719,12 @@ def test_no_invitation_link_for_an_account_that_already_signs_in(db: DbSession) 
     with a history is never handed over by a link: its owner signs in."""
     staff = staff_client(db, ADMIN)
     owner, seller_id = make_seller(staff, OWNER)
-    # This person made their own account (an SMS code) before being added.
+    # This person made their own account (an SMS code) and joined with it.
     person = ApiClient(ip="203.0.113.80")
     person.sign_in(LOCAL)
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert added.status_code == 201, added.text
-    assert added.json()["can_invite"] is False
-    refused = owner.post(f"/seller/{seller_id}/members/{added.json()['id']}/invitation")
+    added = join_team(owner, seller_id, person)
+    assert added["can_invite"] is False
+    refused = owner.post(f"/seller/{seller_id}/members/{added['id']}/invitation")
     assert (refused.status_code, error_code(refused)) == (409, "invitation_not_available")
     # Nor for the owner's own membership.
     mine = next(m for m in owner.get(f"/seller/{seller_id}/members").json() if m["role"] == "owner")
@@ -762,14 +781,13 @@ def test_an_invitation_link_conveys_only_what_its_maker_gave(db: DbSession) -> N
     """A second shop added the same number. It cannot stop the first shop's
     link (a stranger's shop could otherwise keep the person out), and the
     link hands over the first shop's seat only: the second shop's is switched
-    off, and that shop can add the person again."""
+    off, and that shop can invite the person like anybody else (D-127)."""
     owner, seller_id, member = _shop_with_a_member_added_by_number(db)
     payload = _member_invitation(owner, seller_id, member["id"])
     staff = staff_client(db, "0911000301")
     other_owner, other_id = make_seller(staff, OTHER_OWNER, tin="0099999999", trade_name="Beta")
-    also = other_owner.post(f"/seller/{other_id}/members", json={"phone": LOCAL})
-    assert also.status_code == 201, also.text
-    assert also.json()["user_id"] == member["user_id"]
+    also = _added_by_number(db, other_owner, other_id)
+    assert also["user_id"] == member["user_id"]
     # Both shops still see that a link can be made.
     for who, shop in ((owner, seller_id), (other_owner, other_id)):
         listed = {m["user_id"]: m for m in who.get(f"/seller/{shop}/members").json()}
@@ -782,7 +800,7 @@ def test_an_invitation_link_conveys_only_what_its_maker_gave(db: DbSession) -> N
     me = tg.sign_in(browser, SARA_TG, PHONE)["me"]
     assert [s["seller_id"] for s in me["sellers"]] == [seller_id]
     assert browser.get(f"/seller/{other_id}/orders").status_code == 404
-    assert also.json()["id"] not in {
+    assert also["id"] not in {
         m["id"] for m in other_owner.get(f"/seller/{other_id}/members").json()
     }
     switched_off = [
@@ -791,12 +809,12 @@ def test_an_invitation_link_conveys_only_what_its_maker_gave(db: DbSession) -> N
         if (entry.after or {}).get("reason") == "another_invitation_accepted"
     ]
     assert [(e.actor_type, e.actor_user_id, e.target_id) for e in switched_off] == [
-        ("system", None, also.json()["id"])
+        ("system", None, also["id"])
     ]
-    # The second shop adds the person again: they have their own account now.
-    again = other_owner.post(f"/seller/{other_id}/members", json={"phone": LOCAL})
-    assert again.status_code == 201, again.text
-    assert again.json()["can_invite"] is False
+    # The second shop invites the person again: they have their own account now.
+    again = join_team(other_owner, other_id, browser)
+    assert (again["id"], again["user_id"]) == (also["id"], member["user_id"])
+    assert again["can_invite"] is False
     assert _seats(db, member["user_id"]) == {seller_id: True, other_id: True}
 
 
@@ -809,10 +827,9 @@ def test_a_seat_in_a_closed_shop_never_blocks_a_link(db: DbSession) -> None:
     assert _seats(db, member["user_id"]) == {seller_id: True}
     staff = staff_client(db, "0911000301")
     other_owner, other_id = make_seller(staff, OTHER_OWNER, tin="0099999999", trade_name="Beta")
-    also = other_owner.post(f"/seller/{other_id}/members", json={"phone": LOCAL})
-    assert also.status_code == 201, also.text
-    assert also.json()["can_invite"] is True
-    payload = _member_invitation(other_owner, other_id, also.json()["id"])
+    also = _added_by_number(db, other_owner, other_id)
+    assert also["can_invite"] is True
+    payload = _member_invitation(other_owner, other_id, also["id"])
     assert _accept(payload, SARA_TG)["text"] == _replies()["accepted"]
     assert _seats(db, member["user_id"]) == {seller_id: False, other_id: True}
 
@@ -832,45 +849,36 @@ def test_no_link_reaches_an_account_that_owns_a_shop(db: DbSession) -> None:
     db.commit()
     freed = owner.delete(f"/seller/{seller_id}/members/{member['id']}")
     assert freed.status_code == 200, freed.text
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": OTHER_OWNER})
-    assert added.status_code == 201, added.text
-    assert added.json()["can_invite"] is False
-    refused = owner.post(f"/seller/{seller_id}/members/{added.json()['id']}/invitation")
+    added = _added_by_number(db, owner, seller_id, OTHER_OWNER)
+    assert added["can_invite"] is False
+    refused = owner.post(f"/seller/{seller_id}/members/{added['id']}/invitation")
     assert (refused.status_code, error_code(refused)) == (409, "invitation_not_available")
-    assert _seats(db, added.json()["user_id"]) == {seller_id: True, other_id: True}
+    assert _seats(db, added["user_id"]) == {seller_id: True, other_id: True}
 
 
-def test_a_shop_not_yet_approved_adds_nobody(db: DbSession) -> None:
-    """Anyone signed in may apply to sell (D-118). A number typed for
-    someone new is put on an account made for them, and its real holder then
-    cannot make their own with Telegram. So a shop MarkX has not approved
-    adds nobody, and its answer is the same for every number: an applicant
-    cannot use it to learn who uses MarkX."""
+def test_a_shop_not_yet_approved_invites_nobody(db: DbSession) -> None:
+    """Anyone signed in may apply to sell (D-118). A shop MarkX has not
+    approved invites nobody (P-121-12). Before D-127 it could otherwise have
+    put anyone's number on an account; a link names no number at all, so the
+    holder of a number always makes their own account."""
     staff = staff_client(db, ADMIN)
-    owner, seller_id = make_seller(staff, OWNER)
-    made_by_a_shop = owner.post(f"/seller/{seller_id}/members", json={"phone": "0911778899"})
-    assert made_by_a_shop.status_code == 201, made_by_a_shop.text
-    uses_markx = ApiClient(ip="203.0.113.82")
-    uses_markx.sign_in("0911334455")
     applicant, draft_id = start_application(staff, OTHER_OWNER, tin="0099999999")
     people = _users(db)
-    path = f"/seller/{draft_id}/members"
+    path = f"/seller/{draft_id}/invitations"
 
-    def refused_alike() -> None:
-        told = []
-        # On no account; on one a shop made, never used; of someone who signs in.
-        for number in (LOCAL, "0911778899", "0911334455"):
-            answer = applicant.post(path, json={"phone": number})
-            assert (answer.status_code, error_code(answer)) == (409, "member_needs_approved_shop")
-            told.append({k: v for k, v in answer.json()["error"].items() if k != "request_id"})
-        assert told[0] == told[1] == told[2], "the answer says whether a number uses MarkX"
+    def refused() -> None:
+        answer = applicant.post(path, json={"role": "manager"})
+        assert (answer.status_code, error_code(answer)) == (409, "member_needs_approved_shop")
+        # The page asks first, and is told the same.
+        room = applicant.get(path).json()
+        assert (room["can_invite"], room["reason"]) == (False, "member_needs_approved_shop")
+        assert room["invitations"] == []
 
-    refused_alike()  # still a draft
+    refused()  # still a draft
     submit_application(applicant, draft_id)
-    refused_alike()  # waiting for MarkX
+    refused()  # waiting for MarkX
     assert _users(db) == people, "an account was made"
-    assert uses_markx.get("/me").json()["unread_notifications"] == 0
-    assert len(_audit(db, "seller_member.add")) == 1  # the approved shop's
+    assert _audit(db, "team_invitation.created") == []
     # So the number's holder is asked, and makes their own account.
     browser = ApiClient(ip="192.0.2.99")
     assert _to_the_question(browser, SARA_TG)["text"] == telegram_sign_in.REPLIES["choose"]
@@ -878,76 +886,78 @@ def test_a_shop_not_yet_approved_adds_nobody(db: DbSession) -> None:
     assert created.status_code == 200, created.text
     assert created.json()["state"] == "signed_in", created.text
     assert created.json()["me"]["phone"] == E164
-    # Once MarkX approves the shop, it adds people as every shop does.
+    # Once MarkX approves the shop, it invites people as every shop does.
     approve_seller(staff, draft_id)
-    joined = applicant.post(path, json={"phone": LOCAL})
-    assert joined.status_code == 201, joined.text
-    assert joined.json()["can_invite"] is False
-    assert joined.json()["user_id"] == created.json()["me"]["id"]
+    assert applicant.get(path).json()["can_invite"] is True
+    joined = join_team(applicant, draft_id, browser)
+    assert joined["can_invite"] is False
+    assert joined["user_id"] == created.json()["me"]["id"]
+    assert len(_audit(db, "seller_member.add")) == 1
 
 
-@pytest.mark.parametrize("approved", [False, True])
-def test_a_shop_closed_while_an_addition_waits_adds_nobody(db: DbSession, approved: bool) -> None:
-    """An addition sent at the same moment as the shop's closing saw a shop
-    that was open, then waited for its row. It is refused as for any closed
-    shop: closing an application does not get around the rule above, and no
-    account is left in a shop where nobody could free the number again."""
+@pytest.mark.parametrize("waiting", ["a link, not approved", "a link", "a confirmation"])
+def test_a_shop_closed_while_an_invitation_waits_adds_nobody(db: DbSession, waiting: str) -> None:
+    """A link, or a confirmation, sent at the same moment as the shop's
+    closing saw a shop that was open, then waited for its row. It is refused
+    as for any closed shop: closing an application does not get around the
+    rule above, and nobody joins the team of a shop that is closed."""
     staff = staff_client(db, ADMIN)
-    if approved:
-        owner, seller_id = make_seller(staff, OWNER)
-    else:
+    if waiting == "a link, not approved":
         owner, seller_id = start_application(staff, OWNER)
+    else:
+        owner, seller_id = make_seller(staff, OWNER)
+    person = ApiClient(ip="203.0.113.85")
+    person.sign_in(LOCAL)
+    path = f"/seller/{seller_id}/invitations"
+    if waiting == "a confirmation":
+        invitation_id, token = make_team_link(owner, seller_id)
+        accepted = person.post("/me/team-invitation/accept", json={"token": token, "name": INVITED})
+        assert accepted.status_code == 200, accepted.text
+        path = f"{path}/{invitation_id}/confirm"
     people = _users(db)
 
-    def add() -> Any:
-        return owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
+    def ask() -> Any:
+        return owner.post(path, json={"role": "manager"})
 
     with ThreadPoolExecutor(max_workers=1) as pool, get_session_factory()() as closing:
         shop = closing.get(Seller, uuid.UUID(seller_id))
         assert shop is not None
         sellers.close_seller(closing, Actor.system(), shop)
-        adding = pool.submit(add)  # finds the shop still open, then waits
+        asking = pool.submit(ask)  # finds the shop still open, then waits
         _wait_until_someone_waits_for_a_lock(db)
         closing.commit()
-        answer = adding.result(timeout=30)
+        answer = asking.result(timeout=30)
     assert (answer.status_code, error_code(answer)) == (403, "seller_closed")
     assert _users(db) == people, "an account was made"
-    assert _user(db, phone=E164) is None
+    assert person.get("/me").json()["sellers"] == []
 
 
 def test_someone_with_an_email_account_keeps_one_account(db: DbSession) -> None:
-    """What the Team page advises before a number is typed: the person first
-    connects Telegram on their account page and signs in with Telegram once.
-    Their account then has their number, and the shop adds that account."""
+    """Before D-127 the Team page asked such a person to connect Telegram
+    first, and the shop had to type their number afterwards; one mistake made
+    a second account. The link (D-127) is opened in the account they have,
+    with an email address and no number, and that account joins."""
     person = _registered(EMAIL, ip="203.0.113.84")
     mine = person.get("/me").json()
     assert mine["phone"] is None
-    link = person.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    connected = tg.open_link(link.json()["link"].rsplit("start=", 1)[1], SARA_TG)
-    assert connected["text"].startswith("✅")
-    again = tg.sign_in(ApiClient(ip="192.0.2.100"), SARA_TG, PHONE)
-    assert (again["me"]["id"], again["me"]["phone"]) == (mine["id"], E164)
     people = _users(db)
     owner, seller_id = make_seller(staff_client(db, ADMIN), OWNER)
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert added.status_code == 201, added.text
-    # At once, with no link: it is the account they already had.
-    assert (added.json()["user_id"], added.json()["can_invite"]) == (mine["id"], False)
+    added = join_team(owner, seller_id, person)
+    # At once, with no Telegram and no number: the account they already had.
+    assert (added["user_id"], added["can_invite"], added["phone"]) == (mine["id"], False, None)
     assert [s["seller_id"] for s in person.get("/me").json()["sellers"]] == [seller_id]
     assert _users(db) == people + 2, "only the owner and the administrator are new"
 
 
 def test_a_shops_link_never_reaches_a_staff_account(db: DbSession) -> None:
     """The number is a staff account's (made by a super administrator). A
-    shop that adds the same number cannot make a link for it."""
+    shop that added the same number cannot make a link for it."""
     make_staff(db, LOCAL, StaffRole.SUPPORT)
     staff = staff_client(db, ADMIN)
     owner, seller_id = make_seller(staff, OWNER)
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert added.status_code == 201, added.text
-    assert added.json()["can_invite"] is False
-    refused = owner.post(f"/seller/{seller_id}/members/{added.json()['id']}/invitation")
+    added = _added_by_number(db, owner, seller_id)
+    assert added["can_invite"] is False
+    refused = owner.post(f"/seller/{seller_id}/members/{added['id']}/invitation")
     assert (refused.status_code, error_code(refused)) == (409, "invitation_not_available")
     assert _invitation_rows(db) == []
 
@@ -985,20 +995,18 @@ def test_only_this_shops_team_manager_makes_its_invitation_links(db: DbSession) 
     assert owner.post(f"/seller/{seller_id}{path}").status_code == 201
 
 
+def _staff_made_by_number(db: DbSession, admin: ApiClient) -> tuple[str, str]:
+    """A member of support staff whose account was made from a typed number,
+    as super administrators did before D-127 and as the first account still
+    is, by hand. Returns the staff account's id and authenticator secret."""
+    secret = make_staff(db, LOCAL, StaffRole.SUPPORT)
+    [row] = [r for r in admin.get("/admin/staff").json() if r["phone_last4"] == LOCAL[-4:]]
+    return str(row["id"]), secret
+
+
 def test_a_super_administrator_makes_a_staff_members_invitation_link(db: DbSession) -> None:
     admin = staff_client(db, ADMIN)
-    created = admin.post(
-        "/admin/staff",
-        json={
-            "phone": LOCAL,
-            "name": "Sara Support",
-            "role": "support",
-            "password": STAFF_PASSWORD,
-        },
-    )
-    assert created.status_code == 201, created.text
-    staff_id = created.json()["staff"]["id"]
-    secret = created.json()["totp_secret"]
+    staff_id, secret = _staff_made_by_number(db, admin)
     listed = {row["id"]: row for row in admin.get("/admin/staff").json()}
     assert listed[staff_id]["can_invite"] is True
     # The administrator's own account signs in already: no link for it.
@@ -1016,7 +1024,7 @@ def test_a_super_administrator_makes_a_staff_members_invitation_link(db: DbSessi
     # still their password and authenticator code, exactly as before.
     browser = ApiClient(ip="192.0.2.90")
     signed_in = tg.sign_in(browser, SARA_TG, PHONE)
-    assert signed_in["me"]["id"] == created.json()["staff"]["user_id"]
+    assert signed_in["me"]["id"] == listed[staff_id]["user_id"]
     assert browser.get("/me").json()["staff"] is None, "Telegram alone carries no staff powers"
     step = browser.post(
         "/auth/staff/step-up",
@@ -1030,16 +1038,7 @@ def test_a_super_administrator_makes_a_staff_members_invitation_link(db: DbSessi
 
 def test_a_staff_link_stops_with_the_staff_account(db: DbSession) -> None:
     admin = staff_client(db, ADMIN)
-    created = admin.post(
-        "/admin/staff",
-        json={
-            "phone": LOCAL,
-            "name": "Sara Support",
-            "role": "support",
-            "password": STAFF_PASSWORD,
-        },
-    )
-    staff_id = created.json()["staff"]["id"]
+    staff_id, _ = _staff_made_by_number(db, admin)
     payload = _make_invitation(admin, f"/admin/staff/{staff_id}/invitation")
     off = admin.post(
         f"/admin/staff/{staff_id}/active", json={"active": False, "reason": "left MarkX"}
@@ -1060,34 +1059,20 @@ def test_a_shop_cannot_keep_a_new_member_of_staff_out(db: DbSession) -> None:
     administrator's link still works, and hands over the staff account
     only: the shop's seat is switched off."""
     admin = staff_client(db, ADMIN)
-    created = admin.post(
-        "/admin/staff",
-        json={
-            "phone": LOCAL,
-            "name": "Sara Support",
-            "role": "support",
-            "password": STAFF_PASSWORD,
-        },
-    )
-    assert created.status_code == 201, created.text
-    staff_id = created.json()["staff"]["id"]
+    staff_id, secret = _staff_made_by_number(db, admin)
     owner, seller_id = make_seller(admin, OWNER)
-    added = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert added.status_code == 201, added.text
+    added = _added_by_number(db, owner, seller_id)
     listed = {row["id"]: row for row in admin.get("/admin/staff").json()}
     assert listed[staff_id]["can_invite"] is True
     payload = _make_invitation(admin, f"/admin/staff/{staff_id}/invitation")
     assert _accept(payload, SARA_TG)["text"] == _replies()["accepted"]
-    assert _seats(db, added.json()["user_id"]) == {seller_id: False}
+    assert _seats(db, added["user_id"]) == {seller_id: False}
     browser = ApiClient(ip="192.0.2.94")
     me = tg.sign_in(browser, SARA_TG, PHONE)["me"]
     assert me["sellers"] == []
     step = browser.post(
         "/auth/staff/step-up",
-        json={
-            "password": STAFF_PASSWORD,
-            "totp_code": pyotp.TOTP(created.json()["totp_secret"]).now(),
-        },
+        json={"password": STAFF_PASSWORD, "totp_code": pyotp.TOTP(secret).now()},
     )
     assert step.status_code == 200, step.text
     assert step.json()["me"]["staff"]["role"] == "support"
@@ -1114,9 +1099,7 @@ def test_the_bot_warns_that_an_invitation_opens_a_second_account(db: DbSession) 
     payload = _member_invitation(owner, seller_id, member["id"])
     assert _accept(payload, SARA_TG)["text"] == _replies()["accepted"]
     assert member["user_id"] != first_account
-    link = person.post("/me/telegram/link")
-    assert link.status_code == 201, link.text
-    tg.open_link(link.json()["link"].rsplit("start=", 1)[1], SARA_TG)
+    assert _connect_on_the_account_page(person, SARA_TG) != "connected"
     assert person.get("/me/telegram").json()["state"] != "connected"
     own = _user(db, email=EMAIL)
     assert own is not None
@@ -1321,7 +1304,8 @@ def test_an_invitation_and_a_sign_in_do_not_get_in_each_others_way(db: DbSession
     browser = ApiClient(ip="192.0.2.95")
     tg.open_link(tg.start(browser), SARA_TG)
     # The sign-in was opened last: the number goes to it, and it asks first.
-    assert tg.share_phone(SARA_TG, PHONE)["text"] == telegram_sign_in.REPLIES["choose"]
+    shared = tg.share_phone(SARA_TG, PHONE)
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["choose"]
     account = _user(db, phone=E164)
     assert account is not None
     assert account.bound_telegram_id is None
@@ -1350,7 +1334,8 @@ def test_the_telegram_account_that_opened_a_link_may_open_it_again(db: DbSession
     # question takes the place of the button.
     browser = ApiClient(ip="192.0.2.97")
     tg.open_link(tg.start(browser), SARA_TG)
-    assert tg.share_phone(SARA_TG, PHONE)["text"] == telegram_sign_in.REPLIES["choose"]
+    shared = tg.share_phone(SARA_TG, PHONE)
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["choose"]
     # The link opened again: the button is back, and the number is for it.
     assert tg.open_link(payload, SARA_TG)["text"] == _replies()["share_phone"]
     assert tg.share_phone(SARA_TG, PHONE)["text"] == _replies()["accepted"]

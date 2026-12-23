@@ -13,7 +13,7 @@ export function sellerMenu(
   lang: string,
   sellerId: string,
   membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
-  t: Pick<Messages, "seller">,
+  t: Pick<Messages, "seller" | "digitalPay">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
@@ -33,6 +33,8 @@ export function sellerMenu(
     ["manage_staff", "/team", s.navTeam, PERSON, false],
     ["change_legal_details", "/documents", s.navDocuments, PAPER, false],
     ["change_legal_details", "/legal", s.navLegal, SHIELD, false],
+    // Where the buyers of digital items pay the shop (D-132): its owner.
+    ["change_payout_account", "/buyers-pay", t.digitalPay.navLabel, MONEY, false],
     ["change_payout_account", "/payout", s.navPayout, WALLET, false],
   ];
   return [

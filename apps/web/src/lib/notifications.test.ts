@@ -8,7 +8,7 @@ import { describeNotification } from "./notifications";
 // including the ones a condition chooses, like order.ready_for_collection).
 // A new template in the API needs words here too.
 const TEMPLATES = [
-  "auth.new_sign_in", "auth.phone_changed", "auth.email_added", "auth.password_changed", "auth.recovery_code_issued", "auth.recovery_cancelled", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
+  "auth.new_sign_in", "auth.telegram_connected", "auth.phone_changed", "auth.email_added", "auth.password_changed", "auth.recovery_code_issued", "auth.recovery_cancelled", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
   "order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller", "order.completed",
   "order.completed_for_seller", "order.delivered", "order.delivery_failed", "order.digital_confirmed", "order.digital_released", "order.expired_unanswered",
   "order.approaching_response_deadline", "order.handover_code_reissued", "order.next_best_offer", "order.out_for_delivery", "order.payment_recorded",
@@ -19,7 +19,9 @@ const TEMPLATES = [
   "report.resolved", "review.received_for_seller", "review.seller_replied", "seller.application_approved",
   "seller.application_rejected", "seller.documents_requested", "seller.member_added", "seller.payout_account_changed",
   "seller.reinstated", "seller.suspended", "seller.verification_level_changed", "seller.weekly_report",
+  "order.digital_paid_for_seller", "order.digital_not_received", "order.digital_problem_for_seller", "order.digital_ended_unpaid", "seller.payment_details_changed",
   "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
+  "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
 ];
 
 describe("notifications", () => {
@@ -59,6 +61,15 @@ describe("notifications", () => {
     // A sign-in the person does not know: straight to "Sign out on every device".
     expect(leads("auth.new_sign_in", "am")).toBe("/am/account?show=security#security");
     expect(leads("auth.password_changed")).toBe("/en/account?show=security");
+  });
+  it("lead whoever made an invitation to where they confirm it (D-127)", () => {
+    const leads = (template: string, params = {}) => describeNotification(en, "en", { template, params }).href;
+    expect(leads("seller.invitation_accepted", { seller_id: "x" })).toBe("/en/seller/x/team");
+    expect(leads("staff.invitation_accepted")).toBe("/en/admin/staff");
+    expect(leads("staff.invitation_confirmed")).toBe("/en/admin");
+    // The person who accepted: into the shop once they are in, nowhere before.
+    expect(leads("seller.member_added", { seller_id: "x" })).toBe("/en/seller/x");
+    expect(leads("invitation.not_confirmed")).toBeNull();
   });
   it("blame nobody for an order that ran out of time: the shop, the rider or the buyer may have been late (D-124)", () => {
     for (const template of ["order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller"]) {

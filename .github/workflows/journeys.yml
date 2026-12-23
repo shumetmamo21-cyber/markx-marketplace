@@ -271,15 +271,16 @@ jobs:
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-choice.mjs "$RUNNER_TEMP/shots"
       # D-121 (F-36, decided by the founder): a phone number never connects
-      # Telegram to an existing account. A demo shop's owner (signed in with
-      # an SMS code, so SMS is the fake sender here) adds a manager by a
-      # number nobody has an account for; a stranger who holds that number is
+      # Telegram to an existing account. A demo shop (its owner signed in with
+      # an SMS code, so SMS is the fake sender here) has a manager who was
+      # added by a number nobody had an account for, before D-127 ended that
+      # (the journey makes it in the database); a stranger who holds that number is
       # asked first and then refused in words, in English and Amharic, and
       # nobody is signed in; the owner makes the invitation link (a newer
       # link ends the older one, another number is refused and uses the link
       # up); the invited person then signs in with Telegram and has the shop,
       # and the owner removes them again. A shop MarkX has not approved yet is
-      # told when it can add people. Telegram is played by the journey;
+      # told when it can invite people. Telegram is played by the journey;
       # nothing reaches Telegram. The step after this one puts the API back.
       - name: A number alone never opens an account; the invitation link does (F-36; Telegram played by the journey)
         env:
@@ -331,7 +332,8 @@ jobs:
       # photo, the words, a price and the photo it sells, kept by MarkX); it
       # is live at once. A guest finds it but is told a digital item needs an
       # account; a new buyer orders it with no address and no cash. The shop
-      # accepts, records the buyer's telebirr payment, and that releases the
+      # says where buyers pay (D-132), accepts, reads "I have paid", records
+      # the buyer's telebirr payment, and that releases the
       # photo: the buyer downloads exactly the bytes the shop sold, and the
       # same link refuses a visitor, the shop and a forged signature. Before
       # the page sweep, which then checks the shop's digital order and
@@ -339,6 +341,17 @@ jobs:
       - name: A digital photo, listed, ordered, paid to the shop and downloaded
         working-directory: apps/web
         run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
+
+      # D-132: the buyer of a digital item is not left alone. The shop says
+      # where buyers pay; the buyer says "I have paid" with the payment's
+      # reference; the shop answers that it received nothing; the buyer
+      # corrects the reference and asks MarkX for help; staff see the order in
+      # their list and all that was said; the shop records the payment after
+      # all, which alone releases the key. English and Amharic. It leaves a
+      # delivered digital order in the demo data.
+      - name: Paying for a digital item when the shop does not find the money
+        working-directory: apps/web
+        run: node e2e/digital-paying.mjs "$RUNNER_TEMP/shots"
 
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
@@ -376,6 +389,42 @@ jobs:
         working-directory: apps/web
         run: node e2e/lost-and-changed.mjs "$RUNNER_TEMP/shots"
 
+      # D-127 (F-37, decided by the founder): nobody joins a team by a typed
+      # phone number. A demo shop's owner makes a link for a manager; somebody
+      # without an account opens it, makes one, sees who invites them and for
+      # which role, and accepts; the shop stays closed to them until the owner
+      # has seen who it was and confirmed. The same link then works for nobody
+      # else; one is declined and one is cancelled; a person taken off the team
+      # is put back with one tap. Then the same for MarkX's staff: the person
+      # chooses their own password and authenticator. axe in English and in
+      # Amharic. The team is left as it was, the staff account switched off.
+      - name: Nobody joins a team by a typed number; the invitation link and the confirmation do (F-37)
+        working-directory: apps/web
+        run: node e2e/team-invitation.mjs "$RUNNER_TEMP/shots"
+
+      # D-128: six small repairs. The words of the bar at the bottom on one line
+      # on small phones with wide letters; an application that says what is
+      # missing before it is sent; a guest who loads the page again after
+      # ordering and finds the order, in the same tab only; messages, photos
+      # and a suggested product whose answers were lost, sent again and there
+      # once; a problem MarkX decides while the pages are open; no suggestion
+      # for other words under what is typed now. axe in English and in Amharic.
+      # It leaves a decided problem, an application and a suggested product in
+      # the demo data.
+      - name: Six small repairs (one line, what is missing, the guest's link, nothing twice, the decision)
+        working-directory: apps/web
+        run: node e2e/small-repairs.mjs "$RUNNER_TEMP/shots"
+
+      # D-131: whoever still owes MarkX a bill of a shop that is closed reads
+      # which one and how to pay it, in place of an application, and the closed
+      # shop shows it too; once MarkX has recorded the payment, the application
+      # is open. Somebody else with the same TIN is told nothing; staff see the
+      # earlier shop, how it ended and its unpaid bill. English and Amharic.
+      # It leaves a closed shop and two applications in the demo data.
+      - name: A bill of an earlier shop comes first, and what staff see of it
+        working-directory: apps/web
+        run: node e2e/fair-bills.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A
@@ -394,6 +443,20 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/email-links.mjs "$RUNNER_TEMP/shots"
+      # D-128 (F-38, decided by the founder): an address that is not confirmed
+      # yet is corrected on the account page, with the password. The link goes
+      # to the new address alone and the old one ends; until it is opened the
+      # old address signs in; for an address that somebody has the page says
+      # the very same, and no email goes out. English and Amharic. The API and
+      # the played mail server are those of the step before.
+      - name: Correct an address that is not confirmed yet (F-38)
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+        working-directory: apps/web
+        run: node e2e/correct-email.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always()
         run: $COMPOSE up -d --wait api

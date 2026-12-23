@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import { AddToCart } from "@/components/AddToCart";
 import { DigitalItem } from "@/components/DigitalItem";
+import { DigitalPayPart } from "@/components/DigitalPayPart";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -131,7 +132,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             orderId={order.id}
             done={fill(o.actionDone, { status: statusLabel(t, part.status, part.delivery_method) })}
             signIn={{ href: `/${lang}/sign-in?next=/${lang}/orders/${order.id}`, words: t.checkout.signIn, why: t.apiErrors.not_authenticated }}
-            cancel={{ ask: fill(t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
+            cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
             t={o}
             types={t.problemType}
@@ -141,10 +142,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           <>
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
             {stage === "pay_shop" ? (
-              <Note tone="good" strong className="space-y-2" data-digital-pay="">
-                <p className="font-bold">{t.digital.payTitle}</p>
-                <p>{fill(t.digital.payLead, { store: part.store_name, amount: formatPrice(part.total_santim, lang), method })}</p>
-              </Note>
+              // Where to pay, "I have paid", and what became of it (D-132).
+              <DigitalPayPart orderId={order.id} part={part} method={method} lang={lang} t={t} />
             ) : null}
             {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
             <OrderContact part={part} lang={lang} t={o} />
@@ -178,44 +177,47 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                 })
               : null}
 
-            {problem ? (
-              <Note tone="problem" className="space-y-3 text-sm">
-                <p className="font-semibold">{fill(o.problemOpen, { type: t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type })}</p>
-                <p className="whitespace-pre-line break-words">{problem.description}</p>
-                {problem.messages.length ? (
-                  <div className="space-y-1">
-                    <h3 className="font-semibold">{o.problemMessages}</h3>
-                    <ul className="space-y-1">
-                      {problem.messages.map((message, index) => (
-                        <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {!evidence ? <NotLoaded t={t} /> : evidence.length ? (
-                  <div className="space-y-1">
-                    <h3 className="font-semibold">{o.problemPhotos}</h3>
-                    <ProblemPhotos photos={evidence} lang={lang} t={t} />
-                  </div>
-                ) : null}
-                {problem.decision ? (
-                  <p className="font-semibold">{fill(o.problemDecision, { decision: t.decision[problem.decision as keyof typeof t.decision] ?? problem.decision })}</p>
-                ) : null}
-                {problem.status !== "resolved" ? (
-                  <div className="space-y-3 border-t border-line pt-3">
-                    <ProblemMessageForm from={{ orderId: order.id, sellerOrderId: part.id }} words={{ label: t.orders.problemMessage, send: t.orders.problemMessageSend, sent: t.orders.messageSent }} t={{ apiErrors: t.apiErrors }} />
-                    <p className="text-slate">{o.problemPhotoHint}</p>
-                    <PhotoUpload
-                      path={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`}
-                      label={o.problemPhotoAdd}
-                      send={o.problemPhotoSend}
-                      sent={o.problemPhotoSent}
-                      t={{ apiErrors: t.apiErrors }}
-                    />
-                  </div>
-                ) : null}
-              </Note>
-            ) : null}
+            <Notices>
+              {problem ? (
+                <Note tone="problem" className="space-y-3 text-sm">
+                  <p className="font-semibold">{fill(o.problemOpen, { type: t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type })}</p>
+                  <p className="whitespace-pre-line break-words">{problem.description}</p>
+                  {problem.messages.length ? (
+                    <div className="space-y-1">
+                      <h3 className="font-semibold">{o.problemMessages}</h3>
+                      <ul className="space-y-1">
+                        {problem.messages.map((message, index) => (
+                          <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {!evidence ? <NotLoaded t={t} /> : evidence.length ? (
+                    <div className="space-y-1">
+                      <h3 className="font-semibold">{o.problemPhotos}</h3>
+                      <ProblemPhotos photos={evidence} lang={lang} t={t} />
+                    </div>
+                  ) : null}
+                  {problem.decision ? (
+                    <p className="font-semibold">{fill(o.problemDecision, { decision: t.decision[problem.decision as keyof typeof t.decision] ?? problem.decision })}</p>
+                  ) : null}
+                  {problem.status !== "resolved" ? (
+                    <div className="space-y-3 border-t border-line pt-3">
+                      <ProblemMessageForm from={{ orderId: order.id, sellerOrderId: part.id }} words={{ label: t.orders.problemMessage, send: t.orders.problemMessageSend, sent: t.orders.messageSent, decided: o.problemDecided }} t={{ apiErrors: t.apiErrors }} />
+                      <p className="text-slate">{o.problemPhotoHint}</p>
+                      <PhotoUpload
+                        path={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`}
+                        label={o.problemPhotoAdd}
+                        send={o.problemPhotoSend}
+                        sent={o.problemPhotoSent}
+                        decided={o.problemDecided}
+                        t={{ apiErrors: t.apiErrors }}
+                      />
+                    </div>
+                  ) : null}
+                </Note>
+              ) : null}
+            </Notices>
 
             {others.length ? (
               <Note tone="good" className="space-y-3">

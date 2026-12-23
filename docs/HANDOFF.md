@@ -62,7 +62,19 @@ the same session, part 3, the new design of the browsing pages (D-123), and Part
 A.0000000000000000000000000000000000000000 the same day by the same session, part 4, the
 account, the shop and buying in the new design (D-124), and Part
 A.00000000000000000000000000000000000000000 the same day by a second session, the API tests in
-four parts (D-125).
+four parts (D-125), and Part
+A.000000000000000000000000000000000000000000 on 23 December 2026 by the session that carried out the founder's
+three-part request of 22 December 2026, part 1, the checks tell the truth (D-126), and Part
+A.0000000000000000000000000000000000000000000 the same day by the same session, part 2, nobody joins a team by a
+typed phone number (D-127), and Part
+A.00000000000000000000000000000000000000000000 the same day by the same session, part 3, seven
+small repairs (D-128), and Part
+A.000000000000000000000000000000000000000000000 the same day by the session that carried out the
+founder's four-part request of 23 December 2026, part 1, a Telegram link alone opens nothing (D-130), and Part
+A.0000000000000000000000000000000000000000000000 the same day by the same session, part 2, fair bills and
+email addresses that cannot be taken (D-131), and Part
+A.00000000000000000000000000000000000000000000000 the same day by the same session, part 3, a buyer of a
+digital product is not left alone (D-132).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -73,6 +85,241 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000000000 — A buyer of a digital product is not left alone (23 December 2026, D-132)
+
+Part 3 of the founder's four-part request of 23 December 2026. Branch
+`claude/loving-franklin-mjelvq-part3`, from `main` at `49b7327`. **Nothing
+deployed: no server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-132.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/digital-paying.md`.
+2. **Every shop that sells digital items has one thing to do:** its owner writes
+   where buyers pay, in the Seller centre under "Where buyers pay you". Until then
+   it cannot accept an order for a digital item. **Tell your shops before you
+   deploy this.**
+3. **The buyer reads the number and the name** on their order once the shop has
+   accepted, pays, and presses "I have paid" with the payment's reference.
+4. **The shop records the payment, or answers "I have not received it".** Nothing
+   is released before the shop records it.
+5. **If the shop does not answer for a day, or says no, the buyer can call you.**
+   You find the order under "Problems". You can speak with both sides; you cannot
+   end the order or give money back (D-132, section 3, says what is missing).
+6. **What needs you:** the PROVISIONAL values of D-132, and whether staff should
+   get the tools of section 3.
+
+**For the next engineer:** what is said about a payment lives in
+`orders/paying.py`; every function there is called with the seller order's row
+held. The full number leaves the server in two answers only, the owner's page and
+the buyer's own order (`full_number`). A row of `seller_buyer_payment_accounts` is
+never rewritten, because orders point at it.
+
+# Part A.0000000000000000000000000000000000000000000000 — Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
+
+Part 2 of the founder's four-part request of 23 December 2026. Branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e`. **Nothing
+deployed: no server, account or paid resource. Nothing was deleted.** Details:
+`docs/DECISIONS.md`, D-131.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/fair-bills.md`.
+2. **Nobody on your staff can decide a bill of their own shop.** Another member
+   of staff does it.
+3. **Whoever still owes you a bill cannot open another shop** before it is paid.
+   They read which bill, how much, and how to pay you.
+4. **The free months are given once,** to a person and to a tax number.
+5. **On every application you see what went before.** If the earlier shop was
+   somebody else's, tell the applicant nothing about it.
+6. **If somebody typed another person's email address,** its real owner gets it
+   back with "Forgot password?", as long as nothing was done with the account.
+7. **What needs you:** the six values P-131-1 to P-131-6; how you pay a closed
+   shop back what you owe it (D-131, section 7); and MarkX's own payment details
+   in Settings, which people who owe a bill are shown.
+
+**For the next engineer:** a new kind of thing that an account can hold belongs
+into `email_links._holds_nothing`. A decision about a bill or a fee calls
+`trust.conflict.refuse_conflict`. `billing.owes` is about people, not shops, and
+counts what MarkX owes them.
+
+# Part A.000000000000000000000000000000000000000000000 — A Telegram link alone opens nothing (23 December 2026, D-130)
+
+Part 1 of the founder's four-part request of 23 December 2026: your decision
+F-25, "with a code". Branch `claude/loving-franklin-mjelvq`, from `main` at
+`8ab42c2`. **Nothing deployed: no server, account or paid resource. Nothing was
+deleted.** Details: `docs/DECISIONS.md`, D-130.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/telegram-code.md`. It
+   also has every new message of the bot as text.
+2. **Signing in with Telegram has one step more.** The bot shows six digits; the
+   person types them on the MarkX page where they started. A link that somebody
+   passes on gives its sender nothing.
+3. **Connecting Telegram** on the account page works the same way, and so does
+   the staff page, before the password and the authenticator.
+4. **A new password always needs the old one**, except where a link by email
+   cannot help.
+5. **You are told when something about your sign-in changes:** in MarkX, in
+   Telegram, and mostly by email too.
+6. **After you deploy this,** try it once with your own phone: sign in with
+   Telegram, press "Copy the code", paste it. No real phone has tried it yet
+   (UNKNOWN). Whoever is in the middle of signing in at that moment starts again.
+7. **What needs you:** the eight values P-130-1 to P-130-8.
+
+**For the next engineer:** whatever opens the bot from a link must show a code
+(`accounts/telegram_codes.py`) before it changes anything, or say in its
+docstring why not (the links of D-121 do). Tests and journeys type it with
+`telegram_play.type_code` and `e2e/telegram-code.mjs`. Anything that changes how
+an account is entered calls `notifications/security.tell`; a new way in calls
+`passwords.prove_it_is_you` first. Locks: accounts, then their links, also in
+the daily job.
+
+# Part A.00000000000000000000000000000000000000000000 — Seven small repairs (23 December 2026, D-128)
+
+Part 3, the last, of the founder's three-part request of 22 December 2026.
+Branch `claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e`; pull
+request #38. **Nothing deployed: no server, account or paid resource. Nothing
+was deleted.** Details: `docs/DECISIONS.md`, D-128.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/repairs.md`.
+2. **Someone who mistyped their email address** can correct it on the account
+   page, with their password. A link goes to the right address; when they open
+   it, it becomes theirs. MarkX never says whether another account has an
+   address. This appears once your server sends email.
+3. **A message about a problem, a photo of it, or a suggested product** that is
+   sent again after a lost connection is there only once.
+4. **When you have decided a problem** while the shop still had its page open, the
+   shop reads the decision instead of a refusal; so does the buyer.
+5. **A new shop reads what is missing** before it presses "Send my application".
+6. **A guest who loads the page again after ordering** finds the link to the order
+   for 30 minutes, only in the same tab, with a button that removes it. The next
+   person on a shared phone does not see it in a tab of their own, nor after
+   signing in and out. If the order's own page was opened there, the browser's
+   history has it, as before; the page says so.
+7. **"Categories" stays on one line** on a small phone too.
+8. **The background worker** is no longer called unhealthy because the question
+   whether it is well takes too long.
+9. **What needs you, before going live:** the three values marked PROVISIONAL in
+   D-128: that a corrected address waits for its link, the 7 days it waits, and
+   the 30 minutes of point 6.
+
+**For the next engineer:** anything new that a person may send again after a lost
+connection takes its key from `apps/web/src/lib/send-once.ts` and an
+`IdempotencyKey` in the API (`core/schemas.py`); look for the key before every
+other rule, so that what has arrived says so whatever changed since. Words of an
+action that takes its own form off the page go to `useSay()`; its second argument
+says that they are not a success. `markx/worker/heartbeat.py` must import nothing
+of MarkX: a test looks at what the check loads. `useSay`, `users.new_email` and
+the outbox have one trap each: a page without `<Notices>` says nothing; an
+address that waits is not the account's, so ask for `email` wherever the person
+is meant; and a confirmation that was asked for before a correction must not go
+out (`_may_have`). Whatever looks at a password counts first (`ratelimit.hit`), or
+one account can keep the server busy. A new way to sign out calls `forgetKey()`. A
+journey that needs emails plays the mail server with `e2e/mail.mjs`.
+
+# Part A.0000000000000000000000000000000000000000000 — Nobody joins a team by a typed phone number (23 December 2026, D-127)
+
+Part 2 of the founder's three-part request of 22 December 2026: your decision
+F-37, option (a). Branch `claude/gifted-keller-ydh0rc-part2`, from `main` at
+`c8b13e7`; pull request #37. **Nothing deployed: no server, account or paid
+resource. Nothing was deleted, and everyone who was in a team or on MarkX's
+staff stays.** Details: `docs/DECISIONS.md`, D-127.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/teams.md`, on a
+   phone and on a computer, in English and Amharic.
+2. **No phone number is typed any more** to add someone to a shop's team or to
+   MarkX's staff, and no account is made from one. The owner or a manager (for
+   staff: a super administrator) presses "Make an invitation link" and gives
+   the link to the person.
+3. **The person decides.** They sign in to their own account or make one, see
+   who invites them and for which role, and accept or decline. Someone who
+   already has an account with an email address keeps that one account.
+4. **You decide too.** Accepting adds nothing. Whoever made the link, and
+   nobody else, sees the name and number of whoever accepted, and confirms with
+   one tap. Only then can that person see or do anything. Someone who has only
+   an email address that is not confirmed is nothing but a typed name: the page
+   says so, and to ask the person first.
+5. **A link works for one person, for 72 hours,** and can be cancelled.
+6. **New staff choose their own password and authenticator app.** Nobody else
+   at MarkX sees them any more. Your own first staff account is still made by
+   hand on the server.
+7. **Someone taken off a team by mistake** can be put back with one tap, for ten
+   minutes, by whoever removed them, as long as they stay on the page.
+8. **A number that is stuck on an account nobody ever used** (from the time when
+   numbers were typed) can be freed in two ways: the person takes the account
+   with the older link, or it is removed by hand on the server with your
+   written approval for that number. How many there are on the live server is
+   UNKNOWN; `docs/DEPLOYMENT.md` has the question that counts them.
+9. **What needs you, before going live:** the ten values marked PROVISIONAL in
+   D-127, for example the ten minutes of point 7.
+
+**For the next engineer:** an invitation is `markx.teams.service`; the shop's and
+the staff's own rules around it are in `sellers.service` ("members") and
+`admin.service` ("staff accounts"). The order of locks is the team's own lock
+(the shop's row, or the staff table's advisory lock), then the invitation's row,
+then the person's; whatever the caller was allowed is asked again once the
+team's lock is held (`_still_manages`). A test that needs somebody in a team uses
+`join_team` or `join_staff` of `tests/factories.py`, a journey `joinTeam` of
+`e2e/phone.mjs`; `add_to_team_by_number` is only for what D-121's links are for.
+A refusal that one of the three team pages can show belongs in
+`apps/web/src/lib/team-words.ts`; a test reads the API's code and names what is
+missing. A button that is tapped before the page's scripts have come sends its
+form the plain way: a journey opens such a page with `waitUntil: 'networkidle'`.
+
+# Part A.000000000000000000000000000000000000000000 — The checks tell the truth (23 December 2026, D-126)
+
+Part 1 of the founder's three-part request of 22 December 2026. Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2`; pull request #36.
+**Only tests and the tools of the tests changed. No page, no rule of MarkX
+and no table changed; nothing deployed: no server, account or paid
+resource.** Details: `docs/DECISIONS.md`, D-126.
+
+**For the founder, in plain words:**
+
+1. **Three tests of the API no longer fail by bad luck.** Each failed now
+   and then although nothing was wrong, and passed when run again: the two
+   orders sent at the same moment, the forged backup, and the weekly
+   message to a shop. You approved changing them. Each now checks more than
+   before, and none can fail for the old reason.
+2. **The journey through the staff pages no longer makes a key that is too
+   short.** One run in a hundred did, and failed for that alone.
+3. **The accessibility check waits until a page has its title,** and looks
+   once more when the title went just before it looked. For a third of a
+   second after an action a page may have none; a check that looked just then
+   failed by chance. A page that never has a title still fails.
+4. **Fourteen older journeys now measure a page's width rightly.** Three of
+   them looked at pages on a phone in a way that could never find a page
+   too wide. With the right measure, **no page is too wide**, here and on
+   GitHub, so no page had to be repaired.
+5. **Each repaired check was run many times,** and none failed for an old
+   reason. The counts are in the status document and in D-126. One journey,
+   through the shop's screens, failed now and then for a reason of its own
+   (it looks for a photo without waiting for it). You had not named it, so it
+   was left alone; running the job again is enough.
+6. **Nothing needs you.** No value is provisional, and no question is new.
+
+**For the next engineer:** a test that races two requests must not list the
+refusals it accepts without asking which one is possible when: say what
+each order of events must give, and play each order on purpose as well
+(`test_whichever_order_reaches_the_cart_first_…`). A program that a test
+makes PostgreSQL start (`copy … to program`) must read what it is given, or
+the pipe breaks about once in 3,000 times, and one time in five on a busy
+machine. A test that looks for a phone number must not look inside
+identifiers made by chance; compare those exactly and leave them out.
+`apps/web/src/lib/journeys.test.ts` now refuses a journey that measures
+against `window.innerWidth`, keeps the key of admin-queues within the API's
+rule, and plays a page whose title comes late. A new journey measures with
+`fits()` and checks with `accessible()` from `e2e/phone.mjs`, or the same
+way by hand. One thing was tried and did not work: Next.js would not leave
+the title out on a fast computer (80 pages read again, none without a
+title), so the moment was made by hand for the proof.
 
 # Part A.00000000000000000000000000000000000000000 — The API tests in four parts at the same time (22 December 2026, D-125)
 
@@ -103,7 +350,8 @@ account or paid resource.** Details: `docs/DECISIONS.md`, D-125.
 6. **When a test fails by bad luck,** "Re-run failed jobs" now runs only
    that part again, about 7 minutes, not everything. Three older tests can
    fail that way; they wait for your approval to be made sure (D-125,
-   "What remains", and the status document). One browser journey also
+   "What remains", and the status document; **made sure on 23 December
+   2026, D-126**). One browser journey also
    failed once in seven runs that day, for a reason not known; it is named
    in the same place and was not touched.
 7. **The warning about picomatch is gone** and its exception is removed.
@@ -205,12 +453,13 @@ stay newest first, and no other link that names an order may stand above it with
 the words "Order MX-…", because older checks open the first such link; removing
 someone from the team must work with one tap, for the same reason; and a page
 that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
-which some fifteen older journeys measure: on an emulated phone that is always
-0. Compare with `document.documentElement.clientWidth`, as the journeys of the
-new design do. The seventh: Next.js makes the title anew each time a page is
+which some fifteen older journeys measured until D-126: on an emulated phone
+that is always 0. Compare with `document.documentElement.clientWidth`, as every
+journey does now. The seventh: Next.js makes the title anew each time a page is
 read again, as after every action, and for a third of a second there may be
 none; an accessibility check that looks just then fails by chance
-("document-title"). `accessible()` in `e2e/phone.mjs` waits for it. Before you
+("document-title"). `accessible()` in `e2e/phone.mjs` waits for it, and since
+D-126 `checkAccessibility` itself does. Before you
 call it chance, look whether the title is missing for good: one that is read
 from the API must go through `ifAnswered()` (`lib/title.ts`), or the page has
 none when MarkX does not answer. The eighth: a pull request's description takes
@@ -435,7 +684,8 @@ or paid resource; MarkX moves no customer's money.** Details:
    typed for someone new is kept from its holder until the invitation link
    is used, so an application nobody has reviewed must not be able to do
    that; nor may its answer tell an applicant who uses MarkX.
-6. **What needs you (F-37, new).** Adding a person by typing a number still
+6. **What needs you (F-37, new; decided on 22 December 2026 and built in
+   D-127).** Adding a person by typing a number still
    adds, at once, whatever account has that number (the case F-36 first
    described); and a number typed for someone new stays on an unused
    account until its link is used, so a typing mistake can keep that number
@@ -2721,9 +2971,13 @@ connects Telegram to an existing account) is merged as `6a8b792` (pull
 request #29), part 2 (D-122: email before the domain exists) as
 `6df94a6` (pull request #30) and part 3 (D-123: the new design of the
 browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
-account, the shop and buying in the same design) is on branch
-`claude/dreamy-volta-uplbjm-part4`; its pull request, checks and merge are in
-that session's report. The open work is
+account, the shop and buying in the same design) as `ef363b2` (pull
+request #34). Of the founder's three-part request of 22 December 2026,
+part 1 (D-126: the checks tell the truth) is merged as `c8b13e7` (pull request
+#36) and part 2 (D-127: nobody joins a team by a typed phone number) as
+`d469f7e` (pull request #37); part 3 (D-128: seven small repairs) is on
+branch `claude/gifted-keller-ydh0rc-part3` (pull request #38); its checks and
+merge are in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

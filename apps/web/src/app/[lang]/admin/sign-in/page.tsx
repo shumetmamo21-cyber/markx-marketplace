@@ -47,7 +47,7 @@ export default async function StaffSignInPage({ params }: PageProps<"/[lang]/adm
           {methods?.telegram ? (
             <>
               <p className="text-slate">{t.admin.signInLeadTelegram}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors }} next={`/${lang}/admin/sign-in`} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={`/${lang}/admin/sign-in`} />
             </>
           ) : null}
           {methods?.staff_phone_password ? (

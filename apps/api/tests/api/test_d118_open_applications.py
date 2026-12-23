@@ -73,6 +73,7 @@ def test_anyone_signed_in_may_apply_without_an_invitation(db: DbSession) -> None
     person = _signed_in(ABEBE)
     assert person.get("/seller/eligibility").json() == {
         "invite_only": False, "invited": False, "may_apply": True, "individual_enabled": False,
+        "owes": False,
     }  # fmt: skip
     created = person.post("/seller/applications", json=application_body())
     assert created.status_code == 201, created.text
@@ -161,6 +162,7 @@ def test_a_super_administrator_can_switch_invitations_on_again(db: DbSession) ->
 
     assert person.get("/seller/eligibility").json() == {
         "invite_only": True, "invited": False, "may_apply": False, "individual_enabled": False,
+        "owes": False,
     }  # fmt: skip
     refused = person.post("/seller/applications", json=application_body())
     assert error_code(refused) == "invitation_required"

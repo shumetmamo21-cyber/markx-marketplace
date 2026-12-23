@@ -92,7 +92,7 @@ function watch(page, who) {
 }
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 
@@ -173,6 +173,18 @@ function theEmail(person, lang, subjects) {
   expect(new Set(links.map((link) => link.split('#')[1])).size === 1, 'the two languages have different links');
   expect(new Set(mail.html.match(LINK)).size === 2 && links.every((link) => mail.html.includes(link)), 'the HTML has other links than the text');
   return { ...mail, link: links[0] };
+}
+
+/** The one email this worker pass sent says that the password was changed
+ * (D-130): to its owner, in both languages, naming nobody, with no link that
+ * opens anything by itself. */
+function thePasswordNotice(person) {
+  const sent = deliver();
+  expect(sent.length === 1, `${sent.length} emails were sent: ${sent.map((m) => `${m.to} ${m.subject}`).join('; ')}`);
+  const [mail] = sent;
+  expect(mail.to === person.email && mail.subject.includes('Your password was changed') && mail.subject.includes('የይለፍ ቃልዎ ተቀይሯል'), `the notice: ${mail.to} ${mail.subject}`);
+  expect(!mail.text.includes(person.name) && !mail.html.includes(person.name) && !LINK.test(mail.text), 'the notice names somebody or holds a one-time link');
+  expect(mail.text.includes('If it was not you') && mail.text.includes('እርስዎ ካልሆኑ'), 'the notice does not say what to do');
 }
 
 // -- what a person does
@@ -428,6 +440,7 @@ try {
   const back = await me(lost);
   expect(back.id === first.id && back.sign_in_method === 'email_link', `signed in as ${back.id} with ${back.sign_in_method}`);
   await look(lost, 'account, after a new password (en)', 'account-after-reset');
+  thePasswordNotice(FIRST);
   expect((await elsewhere.request.get(`${BASE}/api/v1/me`)).status() === 401, 'the other phone is still signed in');
   await elsewhere.goto(`${BASE}/en/sign-in`);
   refusalExpected = true;
@@ -524,7 +537,7 @@ try {
   await lost.getByRole('button', { name: 'አዲሱን የይለፍ ቃል አስቀምጥ እና ግባ', exact: true }).tap();
   await lost.waitForURL(/\/am\/account/, { timeout: 20_000 });
   expect((await me(lost)).email === SECOND.email, 'signed in to another account than the link\'s');
-  expect(deliver().length === 0, 'another email was sent');
+  thePasswordNotice(SECOND);
   console.log('6 another account\'s link in the same tab never stands under the first one\'s address; too short a password and a lost connection are said in words, and the link stays good');
 
   // 7. Sent by the browser itself, before any script ran: nothing typed is in

@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import invitations
 from markx.accounts import service as accounts
-from markx.accounts.models import AccountInvitationKind, User
+from markx.accounts.models import AccountInvitationKind, TeamInvitationStatus, User, UserStatus
 from markx.accounts.permissions import (
     RELEASE_1_SELLER_ROLES,
     SellerCapability,
@@ -41,6 +41,7 @@ from markx.accounts.permissions import (
 )
 from markx.audit.service import Actor, record_by
 from markx.billing import founding
+from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
@@ -70,6 +71,7 @@ from markx.sellers.models import (
     SellerStatus,
     Store,
 )
+from markx.teams import service as team_invitations
 from markx.trust import conflict
 
 DOCUMENT_LINK_SECONDS = 300  # blueprint D.3: links expire within five minutes
@@ -308,10 +310,12 @@ def application_eligibility(db: Session, user: User) -> dict[str, bool]:
     # Invitations go to phone numbers; an account made with an email address
     # (D-119) has none until Telegram confirms one, so it holds no invitation.
     invited = user.phone is not None and _open_invitation(db, user.phone) is not None
+    owes = billing.owes(db, user.id)
     return {
         "invite_only": invite_only,
         "invited": invited,
-        "may_apply": invited or not invite_only,
+        "may_apply": (invited or not invite_only) and not owes,
+        "owes": owes,
         "individual_enabled": settings_store.get_bool(db, "sellers.individual_enabled"),
     }
 
@@ -357,6 +361,17 @@ class ApplicationInput:
     store_slug: str | None = None
 
 
+def _refuse_while_owing(db: Session, user_id: uuid.UUID) -> None:
+    """Whoever still owes MarkX a bill of a shop they opened, closed or not,
+    pays it before they open another (D-131)."""
+    if billing.owes(db, user_id):
+        raise Conflict(
+            "earlier_bill_unpaid",
+            "A shop you opened earlier has a MarkX bill that is not paid yet. Pay it first; you "
+            "can apply as soon as MarkX has recorded the payment.",
+        )
+
+
 def start_application(db: Session, actor: Actor, user: User, data: ApplicationInput) -> Seller:
     """Create the seller, its owner and its store as a draft application.
 
@@ -396,6 +411,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     )
     if in_progress is not None:
         raise Conflict("application_in_progress", "You already have an application in progress.")
+    _refuse_while_owing(db, user.id)
 
     seller = Seller(
         id=uuid7(),
@@ -521,6 +537,8 @@ def submit_application(db: Session, actor: Actor, seller: Seller) -> Seller:
             "The application is missing some items.",
             details={"missing": missing},
         )
+    # A bill may have come since the application was begun.
+    _refuse_while_owing(db, owner_user_id(db, seller.id))
     before = _seller_snapshot(seller)
     seller.review_state = ReviewState.PENDING
     seller.submitted_at = _now()
@@ -1194,39 +1212,189 @@ def remove_store_logo(db: Session, actor: Actor, seller: Seller) -> Store:
 
 # -- members ---------------------------------------------------------------------
 
+# PROVISIONAL (P-127-5, D-127): how long whoever took a person out of a team
+# can put them back with one tap, without a new invitation. The way back of
+# D-124 used to type the person's number again; nobody joins a team by a
+# number any more, so the way back is its own rule: the same person who
+# removed, the same seat and role, and only for these minutes.
+#   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
+#   GOES LIVE.
+MEMBER_BACK = timedelta(minutes=10)
 
-def add_member(
-    db: Session, actor: Actor, seller: Seller, *, raw_phone: str, role: str
-) -> SellerMember:
-    """Add a person, by phone number, to the seller's team.
 
-    Release 1 has the owner and manager roles (blueprint D.4), so the only
-    role that can be given is manager; ownership is not handed out here.
+@dataclass(frozen=True, slots=True)
+class TeamRoom:
+    """What a shop's team has room for today, so that the page offers only
+    what would not be refused (D-127)."""
 
-    A shop adds people once MarkX has approved it, not before (PROVISIONAL
-    P-121-12). A number nobody has an account for is put on a new account
-    made for that person, and keeps its holder from making their own with
-    Telegram (F-36, D-121); anyone signed in may apply to sell (D-118), so
-    without this rule anyone could do that to any number, many times over.
-    The answer is the same for every number: it never says whether a number
-    uses MarkX.
+    can_invite: bool
+    # Why not, in the code the refusal itself carries.
+    reason: str | None
+    # The roles that can be given today.
+    roles: tuple[str, ...]
+    seats: int
+    members: int
+    open_invitations: int
+    places_free: int
+
+
+def _closed_to_new_people(seller: Seller) -> Conflict | PermissionDenied | None:
+    """Why this shop's team takes nobody new, whatever the role.
+
+    A shop takes people once MarkX has approved it, not before (PROVISIONAL
+    P-121-12): anyone signed in may apply to sell (D-118). An individual
+    seller has no team (blueprint D.4).
     """
-    if role == SellerRole.OWNER or role not in RELEASE_1_SELLER_ROLES:
+    if seller.status == SellerStatus.CLOSED:
+        # Closed while a request waited for the row: the check before it
+        # (`accounts.deps.seller_membership`) saw the shop as it was.
+        return PermissionDenied("seller_closed", "This store is closed.")
+    if seller.kind == SellerKind.INDIVIDUAL:
+        return Conflict("individual_has_no_team", "An individual seller has no team members.")
+    if seller.review_state != ReviewState.APPROVED:
+        return Conflict(
+            "member_needs_approved_shop",
+            "MarkX has not approved this shop yet. You can invite team members once it is "
+            "approved.",
+        )
+    return None
+
+
+def _still_manages(db: Session, seller: Seller, actor: Actor) -> None:
+    """The caller's own seat was checked before the shop's row was waited
+    for (`accounts.deps.seller_membership`): someone taken off the team
+    meanwhile lets nobody in any more. The answer is the one their next
+    request gets."""
+    role = db.scalar(
+        select(SellerMember.role).where(
+            SellerMember.seller_id == seller.id,
+            SellerMember.user_id == actor.user_id,
+            SellerMember.is_active,
+        )
+    )
+    if role is None or not seller_can(role, SellerCapability.MANAGE_STAFF):
+        raise NotFound("seller_not_found", "That store was not found.")
+
+
+def _active_members(db: Session, seller_id: uuid.UUID) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(SellerMember)
+            .where(SellerMember.seller_id == seller_id, SellerMember.is_active)
+        )
+        or 0
+    )
+
+
+def _roles_to_give() -> tuple[str, ...]:
+    # Release 1 has the owner and manager roles (blueprint D.4), so the only
+    # role that can be given is manager; ownership is never handed out here.
+    return tuple(
+        role.value
+        for role in SellerRole
+        if role != SellerRole.OWNER and role in RELEASE_1_SELLER_ROLES
+    )
+
+
+def team_room(db: Session, seller: Seller) -> TeamRoom:
+    """What the team page may offer: the same rules `invite_member` refuses
+    by, read without changing anything. An open invitation holds a place
+    (PROVISIONAL P-127-6), so a shop cannot hand out more links than it has
+    places."""
+    seats = settings_store.get_int(db, "sellers.starter_seats")
+    members = _active_members(db, seller.id)
+    waiting = team_invitations.open_count(db, seller.id, _now())
+    free = max(seats - members - waiting, 0)
+    refusal = _closed_to_new_people(seller)
+    reason = refusal.code if refusal is not None else None
+    if reason is None and free == 0:
+        reason = "seat_limit_reached"
+    return TeamRoom(
+        can_invite=reason is None,
+        reason=reason,
+        roles=_roles_to_give(),
+        seats=seats,
+        members=members,
+        open_invitations=waiting,
+        places_free=free,
+    )
+
+
+def invite_member(
+    db: Session,
+    actor: Actor,
+    seller: Seller,
+    *,
+    role: str,
+    language: str,
+    maker_name: str | None = None,
+) -> team_invitations.Made:
+    """An invitation link to this shop's team, for one role (F-37, D-127).
+
+    Nobody joins a team by a typed phone number, and no account is made from
+    one. The person opens the link from their own signed-in account and
+    accepts; then whoever made the link confirms (`confirm_invitation`).
+    The rules of the link are in `markx.teams.service`.
+    """
+    if role not in _roles_to_give():
         raise ValidationFailed("role_not_available", "Only the manager role can be given for now.")
     seller = _lock(db, seller)
-    if seller.status == SellerStatus.CLOSED:
-        # Closed while this request waited for the row: the check before it
-        # (`accounts.deps.seller_membership`) saw the shop as it was.
-        raise PermissionDenied("seller_closed", "This store is closed.")
-    if seller.kind == SellerKind.INDIVIDUAL:
-        raise Conflict("individual_has_no_team", "An individual seller has no team members.")
-    if seller.review_state != ReviewState.APPROVED:
-        raise Conflict(
-            "member_needs_approved_shop",
-            "MarkX has not approved this shop yet. You can add team members once it is approved.",
+    _still_manages(db, seller, actor)
+    refusal = _closed_to_new_people(seller)
+    if refusal is not None:
+        raise refusal
+    seats = settings_store.get_int(db, "sellers.starter_seats")
+    taken = _active_members(db, seller.id) + team_invitations.open_count(db, seller.id, _now())
+    if taken >= seats:
+        raise Conflict("seat_limit_reached", f"This plan has {seats} team seats.")
+    return team_invitations.make(
+        db,
+        actor,
+        kind=AccountInvitationKind.SELLER_MEMBER,
+        seller_id=seller.id,
+        role=role,
+        language=language,
+        maker_name=maker_name,
+    )
+
+
+def confirm_invitation(
+    db: Session, actor: Actor, seller: Seller, invitation_id: uuid.UUID
+) -> SellerMember:
+    """Whoever made the link confirms the person who accepted it. Only this
+    puts them in the team; until now they could see and do nothing.
+
+    Every rule is checked again here, with the shop's row locked: the shop
+    may have been closed, the place taken or the role withdrawn since the
+    link was made. A second confirmation (the first answer was lost) changes
+    nothing.
+    """
+    seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
+    row = team_invitations.locked(
+        db, invitation_id, kind=AccountInvitationKind.SELLER_MEMBER, seller_id=seller.id
+    )
+    now = _now()
+    if not team_invitations.to_confirm(row, actor, now):
+        member = db.scalar(
+            select(SellerMember).where(
+                SellerMember.seller_id == seller.id,
+                SellerMember.user_id == row.accepted_by_user_id,
+            )
         )
-    phone = accounts.parse_phone(raw_phone)
-    user = accounts.get_or_create_user_by_phone(db, phone)
+        if member is None or not member.is_active:
+            # Confirmed, and taken off the team again since: nothing is undone.
+            raise Conflict(
+                "invitation_over", "This invitation has ended. Make a new link for the person."
+            )
+        return member
+    refusal = _closed_to_new_people(seller)
+    if refusal is not None:
+        raise refusal
+    if row.role not in _roles_to_give():
+        raise ValidationFailed("role_not_available", "Only the manager role can be given for now.")
+    user = team_invitations.accepted_person(db, row)
     member = db.scalar(
         select(SellerMember).where(
             SellerMember.seller_id == seller.id, SellerMember.user_id == user.id
@@ -1235,27 +1403,45 @@ def add_member(
     if member is not None and member.is_active:
         raise Conflict("already_member", "That person is already in the team.")
     seats = settings_store.get_int(db, "sellers.starter_seats")
-    active = db.scalar(
-        select(func.count())
-        .select_from(SellerMember)
-        .where(SellerMember.seller_id == seller.id, SellerMember.is_active)
-    )
-    if (active or 0) >= seats:
+    if _active_members(db, seller.id) >= seats:
         raise Conflict("seat_limit_reached", f"This plan has {seats} team seats.")
     if member is None:
-        member = SellerMember(seller_id=seller.id, user_id=user.id, role=role)
+        member = SellerMember(seller_id=seller.id, user_id=user.id, role=row.role)
         db.add(member)
     else:
-        member.role = role
+        member.role = row.role
         member.is_active = True
+        member.removed_at = None
+        member.removed_by_user_id = None
     member.invited_by_user_id = actor.user_id
+    team_invitations.finish(db, row, TeamInvitationStatus.CONFIRMED, actor.user_id, now)
     db.flush()
     record_by(
         db, actor, "seller_member.add", "seller_member", member.id,
-        after={"seller_id": str(seller.id), "user_id": str(user.id), "role": role},
+        after={
+            "seller_id": str(seller.id),
+            "user_id": str(user.id),
+            "role": member.role,
+            "invitation_id": str(row.id),
+        },
+    )  # fmt: skip
+    record_by(
+        db, actor, "team_invitation.confirmed", "team_invitation", row.id,
+        after={"seller_id": str(seller.id), "user_id": str(user.id), "role": member.role},
     )  # fmt: skip
     notifications.notify(db, user.id, "seller.member_added", {"seller_id": str(seller.id)})
     return member
+
+
+def cancel_invitation(db: Session, actor: Actor, seller: Seller, invitation_id: uuid.UUID) -> None:
+    """Cancel an open invitation to this shop's team: its maker, or anyone
+    else who may invite to it (PROVISIONAL P-127-3)."""
+    seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
+    row = team_invitations.locked(
+        db, invitation_id, kind=AccountInvitationKind.SELLER_MEMBER, seller_id=seller.id
+    )
+    team_invitations.cancel(db, actor, row)
 
 
 def member_invitation(
@@ -1308,8 +1494,77 @@ def remove_member(
     if member.role == SellerRole.OWNER:
         raise Conflict("owner_cannot_be_removed", "A store always has its owner.")
     member.is_active = False
+    if not leaving:
+        # Whoever removed someone can put them back for a short while
+        # (`restore_member`). Someone who left by themselves is not put back.
+        member.removed_at = _now()
+        member.removed_by_user_id = actor.user_id
     db.flush()
     record_by(
         db, actor, "seller_member.remove", "seller_member", member.id,
         before={"seller_id": str(seller.id), "user_id": str(member.user_id), "role": member.role},
     )  # fmt: skip
+    team_invitations.end_open_links_of(
+        db,
+        actor,
+        member.user_id,
+        kind=AccountInvitationKind.SELLER_MEMBER,
+        seller_id=seller.id,
+    )
+
+
+def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UUID) -> SellerMember:
+    """The way back after a tap on the wrong person (D-124, D-127): whoever
+    removed a team member puts them back, with the role they had, within
+    `MEMBER_BACK`. No number is typed and no account is made: the seat is the
+    one that was switched off.
+
+    Not for someone who left by themselves, nor after the time, nor by
+    anybody else: then a new invitation is the way. Put back twice is put
+    back.
+    """
+    seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
+    member = db.scalar(
+        select(SellerMember)
+        .where(SellerMember.id == member_id, SellerMember.seller_id == seller.id)
+        .with_for_update()
+    )
+    if member is None:
+        raise NotFound("member_not_found", "That team member was not found.")
+    if member.is_active:
+        return member
+    now = _now()
+    person = db.get(User, member.user_id)
+    if (
+        member.removed_at is None
+        or member.removed_by_user_id != actor.user_id
+        or member.removed_at + MEMBER_BACK <= now
+        # Blocked or deleted meanwhile: such an account joins no team, as at
+        # a confirmation (`teams.service.accepted_person`).
+        or person is None
+        or person.status != UserStatus.ACTIVE
+    ):
+        raise Conflict(
+            "member_back_over",
+            "This person can no longer be put back with one tap. Make a new invitation link "
+            "for them.",
+        )
+    refusal = _closed_to_new_people(seller)
+    if refusal is not None:
+        raise refusal
+    if member.role not in _roles_to_give():
+        raise ValidationFailed("role_not_available", "Only the manager role can be given for now.")
+    seats = settings_store.get_int(db, "sellers.starter_seats")
+    taken = _active_members(db, seller.id) + team_invitations.open_count(db, seller.id, now)
+    if taken >= seats:
+        raise Conflict("seat_limit_reached", f"This plan has {seats} team seats.")
+    member.is_active = True
+    member.removed_at = None
+    member.removed_by_user_id = None
+    db.flush()
+    record_by(
+        db, actor, "seller_member.restore", "seller_member", member.id,
+        after={"seller_id": str(seller.id), "user_id": str(member.user_id), "role": member.role},
+    )  # fmt: skip
+    return member

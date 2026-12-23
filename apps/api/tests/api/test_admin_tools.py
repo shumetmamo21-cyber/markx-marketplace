@@ -25,7 +25,11 @@ from markx.worker.runner import run_once
 from tests.api.test_fulfilment import _both_parts_delivered, _confirm, _two_seller_order
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import staff_client
+from tests.factories import (
+    join_staff,
+    staff_client,
+    staff_code,
+)
 
 ROLES = (
     StaffRole.OPERATIONS, StaffRole.SUPPORT, StaffRole.CATALOGUE, StaffRole.FINANCE,
@@ -142,28 +146,27 @@ def test_staff_accounts_are_created_changed_and_switched_off_safely(
     staff: dict[StaffRole, ApiClient], db: DbSession
 ) -> None:
     super_admin = staff[StaffRole.SUPER_ADMIN]
-    created = super_admin.post(
-        "/admin/staff",
-        json={"phone": "0911000777", "name": "Hana", "role": "support",
-              "password": "a long staff passphrase"},
-    )  # fmt: skip
-    assert created.status_code == 201, created.text
-    body = created.json()
-    assert body["staff"]["role"] == "support"
-    assert body["staff"]["phone_last4"] == "0777"
-    assert body["provisioning_uri"].startswith("otpauth://totp/")
+    # Hana becomes staff with her own account, by a link, and chooses her own
+    # password and authenticator; the administrator confirms her (D-127).
+    herself = ApiClient()
+    herself.sign_in("0911000777")
+    account, secret = join_staff(
+        super_admin, herself, StaffRole.SUPPORT, password="a long staff passphrase"
+    )
+    assert account["role"] == "support"
+    assert account["phone_last4"] == "0777"
     # The new member signs in with the password and the authenticator code.
     hana = ApiClient()
     signed_in = hana.post(
         "/auth/staff/sign-in",
         json={"phone": "0911000777", "password": "a long staff passphrase",
-              "totp_code": pyotp.TOTP(body["totp_secret"]).now()},
+              "totp_code": staff_code(secret)},
     )  # fmt: skip
     assert signed_in.status_code == 200, signed_in.text
     assert hana.get("/admin/dashboard").status_code == 200
 
     # A new role ends the member's staff sessions: they sign in again.
-    staff_id = body["staff"]["id"]
+    staff_id = account["id"]
     promoted = super_admin.post(f"/admin/staff/{staff_id}/role", json={"role": "operations"})
     assert promoted.json()["role"] == "operations"
     assert hana.get("/admin/dashboard").status_code == 401
@@ -174,7 +177,7 @@ def test_staff_accounts_are_created_changed_and_switched_off_safely(
     again = ApiClient().post(
         "/auth/staff/sign-in",
         json={"phone": "0911000777", "password": "a long staff passphrase",
-              "totp_code": pyotp.TOTP(body["totp_secret"]).now()},
+              "totp_code": pyotp.TOTP(secret).now()},
     )  # fmt: skip
     assert again.status_code in (401, 403)
 

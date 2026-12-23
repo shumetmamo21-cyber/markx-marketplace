@@ -68,6 +68,7 @@ const CONFIRM = [
 // The settings of the account page (D-119, D-122).
 const SETTINGS = [
   "email", "password", "passwordHint", "add", "added", "sendConfirm", "confirmSent", "change", "changed", "changeTitle", "currentPassword", "changeWithTelegram",
+  "newEmail", "correctLead", "correct", "correctSent",
   "newPassword", "changeForgot", "changeForgotNoTelegram", "changeForgotEmail", "forgot",
   "tooShort", "pausedFor", "botCheck",
 ] as const;

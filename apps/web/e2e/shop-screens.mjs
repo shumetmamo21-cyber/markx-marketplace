@@ -54,10 +54,31 @@ function totp(secret) {
 
 const render = () => execFileSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: API_DIR, stdio: 'ignore' });
 
-/** True when every picture in the locator has really loaded. */
+/** True when every picture in the locator has really loaded. Pages load
+ * pictures only once they come near the screen, so each is brought there and
+ * given its time (D-132): one that is broken, or has not come after 15 seconds,
+ * is not loaded. */
 async function allLoaded(locator) {
-  const sizes = await locator.evaluateAll((images) => images.map((image) => image.complete && image.naturalWidth > 0));
+  await locator.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => undefined);
+  const sizes = await locator.evaluateAll((images) => Promise.all(images.map(async (image) => {
+    image.scrollIntoView({ block: 'center' });
+    for (const until = Date.now() + 15_000; !image.complete && Date.now() < until;) await new Promise((next) => setTimeout(next, 50));
+    return image.complete && image.naturalWidth > 0;
+  })));
   return sizes.length > 0 && sizes.every(Boolean);
+}
+
+/** MarkX takes 10 reports an hour from one person or address. Every visitor of
+ * the journeys has the same address, so those of the runs before this one are
+ * forgotten first; the limit itself has its own tests (D-132). */
+function forgetEarlierReports() {
+  execFileSync('uv', ['run', 'python', '-c', [
+    'from sqlalchemy import delete',
+    'from markx.core.db import session_scope',
+    'from markx.core.models import RateLimitCounter',
+    'with session_scope() as db:',
+    '    db.execute(delete(RateLimitCounter).where(RateLimitCounter.bucket.like("report:%")))',
+  ].join('\n')], { cwd: API_DIR, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 // True while staff sign in: a code already used in this 30-second step is
@@ -93,7 +114,7 @@ async function noOverflow(browser, cookies, path) {
   const page = await context.newPage();
   const response = await page.goto(`${BASE}${path}`);
   expect(response.status() === 200, `${path} answered ${response.status()}`);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await context.close();
   expect(wide <= 0, `${path} is ${wide}px wider than a 360px screen`);
 }
@@ -272,6 +293,7 @@ async function decideLeftovers(asStaff) {
   console.log('8 the buyer sees the reply; no change offered any more');
 
   // 9. Reports: a signed-out visitor reports the shop; the buyer reports the review, twice.
+  forgetEarlierReports();
   const visitorContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const visitor = await visitorContext.newPage();
   watch(visitor, 'visitor');

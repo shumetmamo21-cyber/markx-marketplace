@@ -29,7 +29,8 @@ export default async function ConfirmEmailPage({ params }: PageProps<"/[lang]/co
         <ConfirmEmail
           lang={lang}
           t={{ email: confirmWords(t.email), apiErrors: t.apiErrors }}
-          account={me ? { address: me.email ?? null, confirmed: me.email_confirmed ?? false, recovers: me.email_recovery ?? false } : null}
+          // A corrected address that waits is the only one a link still works for (D-128).
+          account={me ? { address: me.new_email ?? me.email ?? null, confirmed: me.email_confirmed ?? false, recovers: me.email_recovery ?? false } : null}
           signOut={t.auth.signOut}
         />
       </section>

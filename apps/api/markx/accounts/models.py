@@ -84,7 +84,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     "not yet confirmed" (`email_confirmed_at` empty) until the person opens
     the link MarkX emails to it, once this server sends email (D-122). An
     email always comes with a password (Argon2id, as for staff), and the
-    other way round.
+    other way round. An address that is not confirmed yet can be corrected
+    (F-38, D-128): the new one waits in `new_email`, where it reserves and
+    opens nothing, until the link that went to it is opened.
     """
 
     __tablename__ = "users"
@@ -106,6 +108,20 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         ),
         CheckConstraint(
             "email_confirmed_at is null or email is not null", name="confirmed_email_exists"
+        ),
+        CheckConstraint(
+            f"new_email is null or (new_email = lower(new_email) "
+            f"and length(new_email) <= {EMAIL_MAX_LENGTH} and new_email ~ '{EMAIL_PATTERN}')",
+            name="new_email_lower_case_format",
+        ),
+        CheckConstraint(
+            "(new_email is null) = (new_email_asked_at is null)", name="new_email_with_its_time"
+        ),
+        # Only an address that is not confirmed yet is corrected (F-38, b).
+        CheckConstraint(
+            "new_email is null or (email is not null and email_confirmed_at is null "
+            "and new_email <> email)",
+            name="new_email_corrects_an_unconfirmed_one",
         ),
         in_check("language", LANGUAGES),
         in_check("status", UserStatus),
@@ -132,6 +148,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     email: Mapped[str | None] = mapped_column(Text, unique=True)
     # When the person opened the link MarkX emailed to the address (D-122).
     email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # D-128: the corrected address, until its link is opened. Not unique: two
+    # accounts may wait for one address, and whoever opens its link gets it.
+    new_email: Mapped[str | None] = mapped_column(Text)
+    new_email_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Argon2id, as staff passwords (`markx.core.security.hash_password`).
     password_hash: Mapped[str | None] = mapped_column(Text)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -353,6 +373,8 @@ class TelegramLinkFailure(StrEnum):
     # Recovered with a staff code (D-119, P-119-20) or a link by email (D-122,
     # P-122-9) a few days ago.
     RECENTLY_RECOVERED = "recently_recovered"
+    # The code the bot showed was typed wrongly too often (F-25, D-130).
+    WRONG_CODES = "wrong_codes"
 
 
 class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
@@ -362,6 +384,12 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
     in the link the person opens. It belongs to the account and the sign-in
     session that asked for it, lives `telegram_link_ttl_minutes`, and is
     used at most once. At most one link per account is pending.
+
+    Opening it in Telegram connects nothing (F-25, D-130): it says which
+    Telegram account opened it, and the bot shows that account a code. The
+    link stays `pending` until the code is typed on the account page, in the
+    session that asked. The Telegram account is kept only until then, or
+    until the daily job after the link's time ran out (`ops.retention`).
     """
 
     __tablename__ = "telegram_link_tokens"
@@ -370,9 +398,14 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint(
             "failure_reason is null or failure_reason in "
             "('telegram_in_use', 'already_connected', 'account_inactive', 'session_ended', "
-            "'recently_recovered')",
+            "'recently_recovered', 'wrong_codes')",
             name="failure_reason_allowed",
         ),
+        CheckConstraint(
+            "telegram_id is null or (status = 'pending' and opened_at is not null)",
+            name="telegram_account_only_while_it_waits",
+        ),
+        CheckConstraint("code_attempts between 0 and 5", name="code_attempts_range"),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
         CheckConstraint(
             "(status = 'pending') = (finished_at is null)", name="finished_unless_pending"
@@ -401,6 +434,11 @@ class TelegramLinkToken(UUIDPrimaryKey, CreatedAt, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
+    # D-130: the Telegram account that opened the link, and when, while its
+    # code is waited for; and how often a wrong code was typed.
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
 class TelegramUpdate(Base):
@@ -419,6 +457,10 @@ class TelegramUpdate(Base):
 class TelegramSignInStatus(StrEnum):
     PENDING = "pending"  # the link was made; not opened in Telegram yet
     OPENED = "opened"  # opened by one Telegram account; waiting for its phone number
+    # Telegram confirmed the number, and the bot showed a code: nothing is
+    # looked up, made or connected before it is typed in the browser that
+    # began (F-25, D-130).
+    CODE_SHOWN = "code_shown"
     # Telegram confirmed the number, and no MarkX account has this Telegram
     # account (the number may be on one that never had a Telegram account:
     # F-36, D-121): the person chooses between a new account and signing in
@@ -458,6 +500,16 @@ class TelegramSignInFailure(StrEnum):
     # it either. The account's owner signs in with its email address and
     # password and connects Telegram there, or uses their invitation link.
     PHONE_ON_OTHER_ACCOUNT = "phone_on_other_account"
+    # The code the bot showed was typed wrongly too often (F-25, D-130).
+    WRONG_CODES = "wrong_codes"
+
+
+class TelegramSignInChoice(StrEnum):
+    """What the person pressed in the bot before the code was typed on the
+    page (F-35, D-120; D-130). It does nothing until then."""
+
+    CREATE = "create"
+    EMAIL = "email"
 
 
 class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
@@ -467,9 +519,11 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     private secret in a cookie only it holds. Opening the link in Telegram
     sends the bot `/start si-<token>` from the person's Telegram account; the
     bot then asks them to share their phone number with Telegram's own
-    button, and Telegram states the number. Only the browser holding the
-    secret can then collect the session, once. Only keyed hashes of the
-    token and the secret are stored.
+    button, and Telegram states the number. The bot then shows a code of six
+    digits; only the browser holding the secret can use it, and only then is
+    an account chosen, made or connected and the session collected, once
+    (F-25, D-130). Only keyed hashes of the token and the secret are stored,
+    and the code not at all.
     """
 
     __tablename__ = "telegram_sign_ins"
@@ -486,7 +540,7 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
         CheckConstraint("octet_length(browser_hash) = 32", name="browser_hash_length"),
         CheckConstraint(
-            "status not in ('opened', 'choosing', 'confirmed', 'consumed') "
+            "status not in ('opened', 'code_shown', 'choosing', 'confirmed', 'consumed') "
             "or telegram_id is not null",
             name="opened_by_a_telegram_account",
         ),
@@ -495,12 +549,23 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
             name="account_once_confirmed",
         ),
         CheckConstraint(
-            "(finished_at is null) = (status in ('pending', 'opened', 'choosing', 'confirmed'))",
+            "(finished_at is null) = "
+            "(status in ('pending', 'opened', 'code_shown', 'choosing', 'confirmed'))",
             name="finished_once_settled",
         ),
-        # The number Telegram confirmed is kept only while the person
-        # chooses (F-35, D-120), and only in MarkX's format.
-        CheckConstraint("(phone is not null) = (status = 'choosing')", name="phone_while_choosing"),
+        # The number Telegram confirmed is kept only while the code is waited
+        # for (D-130) and while the person chooses (F-35, D-120), and only in
+        # MarkX's format.
+        CheckConstraint(
+            "(phone is not null) = (status in ('code_shown', 'choosing'))",
+            name="phone_while_choosing",
+        ),
+        CheckConstraint("code_attempts between 0 and 5", name="code_attempts_range"),
+        CheckConstraint(
+            "code_typed_at is null or status not in ('pending', 'opened', 'code_shown')",
+            name="no_code_typed_before_it_is_shown",
+        ),
+        CheckConstraint("choice is null or choice in ('create', 'email')", name="choice_allowed"),
         CheckConstraint(f"phone is null or phone ~ '{PHONE_PATTERN}'", name="phone_format"),
         CheckConstraint(
             "(status = 'refused') = (failure_reason is not null)", name="refusal_has_a_reason"
@@ -523,9 +588,14 @@ class TelegramSignIn(UUIDPrimaryKey, CreatedAt, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
     ip: Mapped[str | None] = mapped_column(INET)
-    # Only while `choosing` (F-35, D-120): the number Telegram confirmed,
-    # for the account the person may choose to make.
+    # Only while `code_shown` or `choosing` (D-120, D-130): the number Telegram
+    # confirmed, for the account it leads to or the person may choose to make.
     phone: Mapped[str | None] = mapped_column(Text)
+    # D-130: how often a wrong code was typed, and when the right one was.
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    code_typed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the person pressed in the bot before that (`TelegramSignInChoice`).
+    choice: Mapped[str | None] = mapped_column(Text)
 
 
 class AccountInvitationKind(StrEnum):
@@ -644,6 +714,134 @@ class AccountInvitation(UUIDPrimaryKey, CreatedAt, Base):
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
+
+
+# The roles a shop's invitation can be for: every role of a shop but the
+# owner's, which is never handed out (`markx.sellers.models.SellerRole`; a
+# test keeps the two lists in step). Which of them can be given today is the
+# service's rule (`RELEASE_1_SELLER_ROLES`), not the table's.
+SHOP_TEAM_ROLES = ("manager", "catalogue", "orders", "finance")
+
+
+class TeamInvitationStatus(StrEnum):
+    PENDING = "pending"  # made; nobody has accepted it yet
+    ACCEPTED = "accepted"  # one person accepted; its maker has not confirmed yet
+    CONFIRMED = "confirmed"  # its maker confirmed: the person is in the team
+    DECLINED = "declined"  # the person declined, or took the acceptance back
+    CANCELLED = "cancelled"  # cancelled by its maker, or by another who manages the team
+    # Its time ran out. The time itself decides (`expires_at`); the daily
+    # clean-up only writes it down, and removes what the person had chosen.
+    EXPIRED = "expired"
+
+
+class TeamInvitation(UUIDPrimaryKey, CreatedAt, Base):
+    """An invitation to a team, for one role (F-37, option a; D-127).
+
+    Nobody joins a team by a typed phone number. A shop's owner or manager
+    makes a link for a role in that shop's team, a super administrator for a
+    role among MarkX's staff. The person opens it, signs in to their own
+    account, sees who invites them and for which role, and accepts or
+    declines. Then the one who made the link sees who accepted and confirms.
+    Only the confirmation makes the team seat or the staff account: until
+    then the person can see and do nothing.
+
+    Only a keyed hash of the link's token is stored. A link is for one
+    person: once somebody has accepted or declined it, nobody else can use
+    it. It expires after `auth.invitation_link_hours`, acceptance and
+    confirmation included.
+
+    A member of staff signs in with a password and an authenticator app
+    (blueprint C.5). The invited person chooses both while accepting, so the
+    super administrator never knows them: the authenticator secret
+    (encrypted) and the password (hashed) wait here, and move to the staff
+    account at the confirmation. They are removed from this row whenever it
+    ends any other way.
+    """
+
+    __tablename__ = "team_invitations"
+    __table_args__ = (
+        in_check("kind", AccountInvitationKind),
+        in_check("status", TeamInvitationStatus),
+        CheckConstraint(
+            "(kind = 'seller_member') = (seller_id is not null)", name="shop_for_a_team_member"
+        ),
+        CheckConstraint(
+            "(kind = 'seller_member' and role in ("
+            + ", ".join(f"'{role}'" for role in SHOP_TEAM_ROLES)
+            + ")) or (kind = 'staff' and role in ("
+            + ", ".join(f"'{role.value}'" for role in StaffRole)
+            + "))",
+            name="role_of_its_kind",
+        ),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
+        CheckConstraint(
+            "(accepted_by_user_id is null) = (accepted_at is null)", name="accepted_by_and_when"
+        ),
+        CheckConstraint(
+            "status not in ('accepted', 'confirmed') or accepted_by_user_id is not null",
+            name="accepted_by_a_person",
+        ),
+        CheckConstraint(
+            "accepted_by_user_id is null or accepted_by_user_id <> created_by_user_id",
+            name="never_accepted_by_its_maker",
+        ),
+        CheckConstraint(
+            "(finished_at is null) = (status in ('pending', 'accepted'))",
+            name="finished_once_settled",
+        ),
+        # What a future member of staff chose waits only while the invitation
+        # is open, and an accepted staff invitation has all of it.
+        CheckConstraint(
+            "staff_totp_secret_encrypted is null "
+            "or (kind = 'staff' and status in ('pending', 'accepted'))",
+            name="staff_secret_only_while_open",
+        ),
+        CheckConstraint(
+            "(staff_password_hash is null and staff_totp_step is null) "
+            "or (kind = 'staff' and status = 'accepted')",
+            name="staff_password_only_while_accepted",
+        ),
+        CheckConstraint(
+            "kind <> 'staff' or status <> 'accepted' or (staff_password_hash is not null "
+            "and staff_totp_secret_encrypted is not null and staff_totp_step is not null)",
+            name="accepted_staff_has_its_sign_in",
+        ),
+        Index("ix_team_invitations_seller_status", "seller_id", "status"),
+        Index("ix_team_invitations_maker_created", "created_by_user_id", "created_at"),
+        Index("ix_team_invitations_accepted_by", "accepted_by_user_id"),
+    )
+
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # The shop whose team the invitation is for (kind `seller_member`).
+    seller_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT")
+    )
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    # Who made the link, and the only one who can confirm it.
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The one person who accepted, from their own signed-in account.
+    accepted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who ended it: the maker who confirmed, the person who declined, or
+    # whoever cancelled. Empty when its time ran out.
+    finished_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # A future member of staff's own sign-in, until the confirmation.
+    staff_password_hash: Mapped[str | None] = mapped_column(Text)
+    staff_totp_secret_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # The time step of the code that proved the authenticator, so that code
+    # cannot be used again for the first staff sign-in.
+    staff_totp_step: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class TelegramInitDataUse(Base):

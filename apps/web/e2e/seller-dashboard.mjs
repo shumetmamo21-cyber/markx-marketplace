@@ -9,17 +9,21 @@
 // documents a business needs, adds a payout account, corrects the legal
 // details and sends the application; staff accept the documents and approve
 // the shop through the API (the admin screens have their own journey). The
-// owner then edits the store settings and sees them on the public page, adds
-// a manager and removes them again (and is told in words that other roles are
-// not offered yet), publishes an offer from the catalogue, and reads the
+// owner then edits the store settings and sees them on the public page, takes
+// a manager into the team by an invitation link and removes them again (other
+// roles are not offered yet, and refused in words when they are asked for all
+// the same), publishes an offer from the catalogue, and reads the
 // performance page. Every seller page is checked at 360 pixels in both
 // languages.
 //
 // Each run creates one approved demo shop ("Demo Journey Phones") with a
-// random phone and tax number and signs that phone in once; its offer is
-// removed again at the end, so the demo shops' best offers stay as they were.
+// random phone and tax number and signs that phone in once, and once the
+// manager's; its offer is removed again at the end, so the demo shops' best
+// offers stay as they were.
 import { createHmac, randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
+
+import { nameTheInviter, teamToken } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -103,7 +107,7 @@ async function noOverflow(browser, cookies, path) {
   const page = await context.newPage();
   const response = await page.goto(`${BASE}${path}`);
   expect(response.status() === 200, `${path} answered ${response.status()}`);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await context.close();
   expect(wide <= 0, `${path} is ${wide}px wider than a 360px screen`);
 }
@@ -237,29 +241,50 @@ let browser;
   expect(await logo.evaluate((img) => img.complete && img.naturalWidth > 0), 'the logo does not load on the public page');
   console.log('  the shop uploaded its logo; it shows on the public page');
 
-  // 8. The team: a manager added and removed; another role refused in words.
-  await owner.goto(`${BASE}${base}/team`);
-  await owner.getByLabel('Phone number').fill(HELPER);
-  await owner.locator('select[name=role]').selectOption('orders');
+  // 8. The team: nobody joins by a typed number (F-37, D-127). A role that
+  // cannot be given yet is not offered, and refused in words; a manager joins
+  // by a link with their own account, is confirmed, and is removed.
+  const helperNumber = `+251${HELPER.slice(1)}`;
+  const team = async () => (await asOwner('GET', `/api/v1/seller/${sellerId}/members`)).body.length;
+  const makeLink = owner.getByRole('button', { name: 'Make an invitation link' });
+  await owner.goto(`${BASE}${base}/team`, { waitUntil: 'networkidle' });
+  await makeLink.waitFor();
+  expect(await owner.locator('main input:visible:not([name=name]), main select').count() === 0, 'the team page asks for a number, or offers roles to choose from');
+  await nameTheInviter(owner.locator('main'), 'Demo Owner');
+  expect(await owner.locator('main input[name=role]').inputValue() === 'manager', 'the only role offered is not the manager');
+  // As from a page that offered more roles.
+  await owner.route(`**/api/v1/seller/${sellerId}/invitations*`, (route) => route.continue({ postData: JSON.stringify({ role: 'orders' }) }), { times: 1 });
   refusalExpected = true;
-  await owner.getByRole('button', { name: 'Add to the team' }).click();
+  await makeLink.click();
   const refused = await answer(owner);
   refusalExpected = false;
   expect(!refused.ok, 'an orders role was accepted');
+  expect(refused.text.includes('Only the manager role can be given for now.'), `an orders role was refused without its reason: ${refused.text}`);
   console.log('8 another role is refused:', refused.text);
-  await owner.locator('select[name=role]').selectOption('manager');
-  await owner.getByRole('button', { name: 'Add to the team' }).click();
-  expect((await answer(owner)).ok, 'the manager was refused');
+  const helper = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
+  watch(helper, 'helper');
+  const asHelper = await signInByCode(helper, HELPER);
+  await makeLink.click();
+  const link = owner.locator('[data-team-link]');
+  await link.waitFor();
+  const accepted = await asHelper('POST', '/api/v1/me/team-invitation/accept', { token: teamToken((await link.innerText()).trim()), name: helperNumber });
+  expect(accepted.status === 200, `the manager cannot accept: ${accepted.status} ${JSON.stringify(accepted.body)}`);
+  await owner.reload({ waitUntil: 'networkidle' });
+  await owner.getByText(`${helperNumber} accepted. Is this the person you invited?`).waitFor();
+  expect(await team() === 1, 'whoever has only accepted is already in the team');
+  await owner.getByRole('button', { name: 'Yes, confirm' }).click();
+  await owner.getByText(`${helperNumber} is in the team now.`).waitFor();
+  expect(await team() === 2, 'the manager was not added');
   await owner.reload();
-  const helperRow = owner.locator('main li', { hasText: `+251${HELPER.slice(1)}` });
+  const helperRow = owner.locator('main li', { hasText: helperNumber });
   await helperRow.waitFor();
   expect((await helperRow.innerText()).includes('Manager'), 'the new member is not a manager');
   expect(await owner.locator('main li', { hasText: 'You' }).getByRole('button').count() === 0, 'the owner is offered a remove button');
   await helperRow.getByRole('button', { name: 'Remove from the team' }).click();
   await helperRow.waitFor({ state: 'detached' });
   await owner.reload();
-  expect(await owner.locator('main li', { hasText: `+251${HELPER.slice(1)}` }).count() === 0, 'the manager was not removed');
-  console.log('  a manager added and removed; the owner cannot be removed');
+  expect(await owner.locator('main li', { hasText: helperNumber }).count() === 0, 'the manager was not removed');
+  console.log('  a manager joined by a link, was confirmed and removed; the owner cannot be removed');
 
   // 9. An offer from the catalogue.
   await owner.goto(`${BASE}${base}/offers`);

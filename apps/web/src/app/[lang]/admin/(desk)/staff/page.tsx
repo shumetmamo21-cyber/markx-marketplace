@@ -1,37 +1,57 @@
 import { notFound } from "next/navigation";
 
-import { CreateStaffForm, StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffActions";
+import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffAccounts";
 import { InvitationLink } from "@/components/InvitationLink";
+import { NotLoaded } from "@/components/NotLoaded";
+import { TeamInvitations } from "@/components/TeamInvitations";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { getMe } from "@/lib/session";
+import { STAFF_ROLES } from "@/lib/staff-roles";
+import { staffAccountWords, teamErrors } from "@/lib/team-words";
 
 // Staff accounts (blueprint D.18 AD-06, C.4; D-065): the super administrator
-// creates accounts, changes roles and switches people off. The API refuses
-// changing your own role or switching yourself off, and never lets MarkX lose
-// its last super administrator; this page shows those refusals in words.
-// A phone number never connects Telegram to an existing account (F-36, D-121):
-// a new member of staff who has never signed in gets an invitation link.
+// invites people, changes roles and switches people off. Nobody becomes staff
+// by a typed phone number (F-37, D-127): the person accepts a link with their
+// own account, and chooses their own password and authenticator; then the
+// super administrator who made the link confirms. The API refuses changing
+// your own role or switching yourself off, and never lets MarkX lose its last
+// super administrator; this page shows those refusals in words. For a staff
+// account made from a number before that and never signed in to, a link of the
+// old kind may still be made (`can_invite`; F-36, D-121).
 export default async function StaffPage({ params }: PageProps<"/[lang]/admin/staff">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/admin/staff", {});
+  const [{ data, response }, open, me] = await Promise.all([api.GET("/api/v1/admin/staff", {}), api.GET("/api/v1/admin/staff/invitations", {}), getMe()]);
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
-  const text = { admin: a, apiErrors: t.apiErrors };
+  const apiErrors = teamErrors(t);
+  const text = { admin: staffAccountWords(a), apiErrors };
   const roles = t.labels.staffRole;
   const rows = data ?? [];
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.staffTitle}</h1>
-      <section className="space-y-2">
-        <h2 className="text-lg font-bold">{a.addStaff}</h2>
-        <CreateStaffForm t={text} roleLabels={roles} />
-      </section>
+      {/* A list that could not be read is never shown as "none". */}
+      {open.data ? (
+        <TeamInvitations
+          team={{ kind: "staff" }}
+          roles={[...STAFF_ROLES]}
+          places={null}
+          cannot={null}
+          needsName={!me?.name}
+          invitations={open.data}
+          roleWords={roles}
+          roleLabel={a.staffRole}
+          lang={lang}
+          t={{ invite: t.invite, apiErrors, link: t.invitation }}
+        />
+      ) : <NotLoaded t={t} />}
       <p className="text-sm text-slate">{a.sessionsEnd}</p>
       <ul className="space-y-3">
         {rows.map((member) => (
@@ -43,7 +63,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
                 {member.locked_until && !isPast(member.locked_until) ? ` · ${fill(a.lockedUntil, { time: formatDateTime(member.locked_until, lang) })}` : ""}
               </p>
             </div>
-            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors: t.apiErrors }} /> : null}
+            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors }} /> : null}
             <div className="grid gap-4 md:grid-cols-2">
               <StaffRoleForm staffId={member.id} role={member.role} t={text} roleLabels={roles} />
               <StaffActiveForm staffId={member.id} active={member.is_active} t={text} />

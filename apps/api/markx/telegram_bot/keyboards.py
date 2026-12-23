@@ -116,6 +116,12 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         return markup(rows)
     if template == "seller.weekly_report":
         return markup([[checkin_button(language)]])
+    if template == "seller.payment_details_changed" and seller_id is not None:
+        return markup([[_link("btn_open", language, f"seller/{seller_id}/buyers-pay")]])
+    if template.startswith("auth."):
+        # The person's own sign-in settings, where they can act (D-130). The
+        # page asks them to sign in.
+        return markup([[_link("btn_open", language, "account?show=security")]])
     order_id = _uuid(params.get("order_id"))
     tracking = _TRACKING_PATH.fullmatch(str(params.get("tracking_path") or ""))
     if order_id is not None and tracking is not None and tracking.group(1) == str(order_id):

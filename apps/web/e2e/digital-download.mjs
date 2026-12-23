@@ -11,9 +11,12 @@
 // photo. A visitor finds it, but as a guest is told a digital item needs an
 // account. A new buyer signs in, adds it (one copy), checks out with no
 // address and no cash, reads the digital notice and orders it. The buyer's
-// order page says not to pay before the shop confirms. The shop accepts;
-// the buyer is told to pay the shop; the shop records the payment, which
-// releases the photo at once. The buyer downloads it and gets exactly the
+// order page says not to pay before the shop confirms. The shop's owner
+// writes where buyers pay, without which the order cannot be accepted, and
+// accepts; the buyer is told where to pay and the name to look for, says "I
+// have paid" with the payment's reference, and the shop reads it (D-132; what
+// happens when the shop does not answer: digital-paying.mjs). The shop records
+// the payment, which releases the photo at once. The buyer downloads it and gets exactly the
 // bytes the shop sold. The same download link refuses anyone else, signed
 // in or not. The new pages are checked by axe in English and Amharic, and
 // none is wider than the phone.
@@ -38,6 +41,8 @@ const RUN = String(randomInt(100000, 1000000));
 const BUYER_PHONE = `0916${String(randomInt(0, 1_000_000)).padStart(6, '0')}`;
 const TITLE = `Entoto sunrise photo ${RUN}`;
 const PRICE = 150;
+// A made-up number for the demo shop: nobody pays anything to it.
+const NUMBER = '0911 000 999';
 // The founder's green for every positive action (D-113, src/lib/theme.ts).
 const GREEN = 'rgb(17, 105, 78)';
 // A 120 x 90 PNG: the cover photo buyers see on the listing.
@@ -112,7 +117,7 @@ async function green(button, label) {
 }
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 
@@ -231,18 +236,49 @@ try {
   expect(part, `the shop's order ${order.code}`);
   await shop.goto(`${BASE}/en/seller/${sellerId}/orders/${part.id}`);
   await shop.getByText('Digital item: no address and nothing to deliver.').waitFor();
+  const orderPage = shop.url();
+  if (await shop.getByText('To accept this order, the shop’s owner must first write where buyers pay.').count()) {
+    expect(await shop.getByRole('button', { name: 'Accept the order' }).count() === 0, 'the order can be accepted before the shop says where buyers pay');
+    await checkAccessibility(shop, 'a digital order that cannot be accepted yet (en)');
+    await shop.getByRole('link', { name: 'Write where buyers pay' }).click();
+  } else {
+    await shop.goto(`${BASE}/en/seller/${sellerId}/buyers-pay`); // written by a run before this one
+  }
+  await shop.getByRole('heading', { name: 'Where buyers pay you', level: 1 }).waitFor();
+  await shop.getByLabel('telebirr number', { exact: true }).last().fill(NUMBER);
+  await shop.getByLabel('The name on it', { exact: false }).fill('Merkato Mobile (DEMO)');
+  await shop.getByRole('button', { name: 'Save', exact: true }).click();
+  await shop.locator('[data-buyers-pay]').getByText(NUMBER).waitFor();
+  await checkAccessibility(shop, 'where buyers pay (en)');
+  await fits(shop, 'where buyers pay');
+  await shop.goto(orderPage);
   await shop.getByRole('button', { name: 'Accept the order' }).click();
   await shop.getByText('Waiting for the buyer\'s payment. Record it here once the money is in your account.').waitFor();
   await buyer.reload();
   const pay = buyer.locator('[data-digital-pay]');
   await pay.getByText(`Pay Merkato Mobile`, { exact: false }).waitFor();
-  await pay.getByText('by telebirr', { exact: false }).waitFor();
+  await pay.getByText('telebirr number', { exact: true }).waitFor();
+  await pay.locator('[data-pay-number]').getByText(NUMBER, { exact: true }).waitFor();
+  await pay.getByText('Name: Merkato Mobile (DEMO)', { exact: true }).waitFor();
+  // Not on the link that opens without signing in.
+  const tracked = await guest.context().request.get(`${BASE}${(await asBuyer('GET', `/api/v1/me/orders/${orderId}?lang=en`)).body.tracking_path}`);
+  expect(tracked.ok() && !(await tracked.text()).includes(NUMBER.replaceAll(' ', '').slice(1)), 'the tracking link shows where to pay');
   await buyer.getByText('Your item appears here as soon as the shop records your payment.').waitFor();
   expect(await buyer.locator('[data-digital-download]').count() === 0, 'the photo is offered before the payment is recorded');
   await checkAccessibility(buyer, 'a digital order waiting for payment (en)');
   await fits(buyer, 'a digital order waiting for payment');
   await buyer.screenshot({ path: join(SHOTS, 'digital-pay-shop-en.png'), fullPage: true });
-  console.log('5 the shop accepted; the buyer is told to pay the shop directly');
+  // "I have paid": the shop reads it at once, and nothing is released by it.
+  await pay.getByRole('button', { name: 'I have paid', exact: true }).click();
+  await pay.getByLabel('The payment’s reference number', { exact: false }).fill(`demo ${RUN}`);
+  await pay.getByRole('button', { name: 'Tell the shop', exact: true }).click();
+  await pay.getByText(`reference DEMO${RUN}`, { exact: false }).waitFor();
+  expect(await buyer.locator('[data-digital-download]').count() === 0, '"I have paid" released the photo');
+  await shop.reload();
+  await shop.locator('[data-buyer-said-paid]').getByText(`reference DEMO${RUN}`, { exact: false }).waitFor();
+  await checkAccessibility(shop, 'the buyer says they have paid (en)');
+  await fits(shop, 'the buyer says they have paid');
+  console.log('5 the shop said where buyers pay and accepted; the buyer is told where, says "I have paid", and the shop reads it');
 
   // 6. The shop records the payment, which releases the photo at once.
   await shop.getByRole('button', { name: 'Record the payment and release the item' }).click();

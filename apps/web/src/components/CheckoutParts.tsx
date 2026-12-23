@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { useStill } from "@/lib/acting";
 import type { components } from "@/lib/api/schema";
-import { itemNeeds } from "@/lib/cart-words";
+import { type CartWords, itemNeeds } from "@/lib/cart-words";
 import { checkoutSteps, totalsSoFar, wayOut } from "@/lib/checkout-steps";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
@@ -29,7 +29,7 @@ type Schemas = components["schemas"];
 type Cart = Schemas["CartOut"];
 type Group = Cart["groups"][number];
 type Quote = Schemas["QuoteOut"];
-export type CheckoutText = Pick<Messages, "checkout" | "cart" | "steps" | "digital">;
+export type CheckoutText = Pick<Messages, "checkout" | "steps"> & CartWords;
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */

@@ -1,3 +1,6 @@
+import type { Locale, Messages } from "./i18n";
+import { codeLabel } from "./labels";
+
 /** The shop a person works in: the first of theirs that is not closed. An
  * application MarkX refused is a closed shop too (D-083); its owner may open
  * another (D-118), so it never stands in the way of that. */
@@ -19,4 +22,14 @@ export function whyNot(shops: readonly { seller_id: string; status: string; capa
  * (application_not_editable, application_locked). */
 export function mayChangeApplication(reviewState: string): boolean {
   return reviewState === "draft" || reviewState === "needs_documents";
+}
+
+/** What an application still lacks (the API's codes, `document:owner_id` and
+ * the like), as one line of words; "" when it lacks nothing. A code without
+ * words stands as it is: better odd than left out. */
+export function stillMissing(t: Pick<Messages, "seller"> & { labels: Pick<Messages["labels"], "docType"> }, lang: Locale, missing: readonly string[]): string {
+  const DOCUMENT = "document:";
+  const name = (item: string) =>
+    item.startsWith(DOCUMENT) ? codeLabel(t, "docType", item.slice(DOCUMENT.length)) : item === "payout_account" ? t.seller.payoutTitle : item;
+  return missing.map(name).join(lang === "am" ? "፣ " : ", ");
 }

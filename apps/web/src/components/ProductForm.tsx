@@ -7,6 +7,7 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { sendOnce, whichFile } from "@/lib/send-once";
 import { withShrunkPhotos } from "@/lib/shrink-photo";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD, FILE } from "@/lib/ui";
 
@@ -58,6 +59,7 @@ export function ProductForm({ lang, mode, category, brands, t }: Props) {
   const c = t.catalogue;
   const [lines, setLines] = useState(1);
   const { busy, act } = useActing({ reads: false });
+  const [once] = useState(() => sendOnce());
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   const details = category.attributes.filter((a) => !a.is_variant_defining);
   const defining = category.attributes.filter((a) => a.is_variant_defining);
@@ -107,13 +109,18 @@ export function ProductForm({ lang, mode, category, brands, t }: Props) {
           }
           // The fields as JSON beside the photos, one multipart form (D-113).
           const upload = new FormData();
+          const photos = form.getAll("photos");
           upload.set("product", JSON.stringify(body));
-          for (const photo of form.getAll("photos")) upload.append("photos", photo);
-          const sent = await sendForm(`/api/v1/seller/${encodeURIComponent(mode.sellerId)}/product-proposals`, await withShrunkPhotos(upload));
+          for (const photo of photos) upload.append("photos", photo);
+          const small = await withShrunkPhotos(upload);
+          // Sent again after a lost connection it is the same suggestion (D-128).
+          small.set("idempotency_key", once.keyFor([JSON.stringify(body), ...photos.map(whichFile)].join("\n")));
+          const sent = await sendForm(`/api/v1/seller/${encodeURIComponent(mode.sellerId)}/product-proposals`, small);
           const code = sent.ok ? "" : errorCode(sent.body ?? { error: { code: "unknown" } });
           setMessage({ ok: sent.ok, text: sent.ok ? c.proposed : apiErrorText(t, code), code });
           if (sent.ok) {
             // The same product is not suggested twice.
+            once.arrived();
             element.reset();
             setLines(1);
           }

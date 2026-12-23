@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE } from "@/lib/ui";
 
@@ -118,7 +118,18 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds }: { lang: s
   );
 }
 
-export function SubmitApplicationForm({ sellerId, t }: { sellerId: string; t: T }) {
+/** `missing`: what is still missing, in words, empty when nothing is; the page
+ * has a list with the way to each of them above. The button cannot be pressed
+ * until then, and says why beforehand (D-128). The API checks it all the same. */
+export function SubmitApplicationForm({ sellerId, missing, t }: { sellerId: string; missing: string; t: T }) {
+  if (missing) {
+    return (
+      <div className="space-y-2" data-still-missing="">
+        <button type="button" disabled aria-describedby="still-missing" className={BUTTON}>{t.seller.submit}</button>
+        <p id="still-missing" className="text-sm font-semibold">{fill(t.seller.submitWaits, { items: missing })}</p>
+      </div>
+    );
+  }
   return (
     <SellerForm t={t} label={t.seller.submit} done={t.seller.submitted} onSubmit={() => browserApi.POST("/api/v1/seller/{seller_id}/submit", { params: { path: { seller_id: sellerId } } })}>
       {null}
@@ -366,32 +377,6 @@ export function PayoutForm({ sellerId, t, kinds }: { sellerId: string; t: T; kin
       <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={FIELD} /></Field>
-    </SellerForm>
-  );
-}
-
-// -- the team ------------------------------------------------------------------------
-
-export function AddMemberForm({ sellerId, t, roles }: { sellerId: string; t: T; roles: Messages["labels"]["sellerRole"] }) {
-  const s = t.seller;
-  return (
-    <SellerForm
-      t={t}
-      label={s.memberAdd}
-      reset
-      onSubmit={(form) =>
-        browserApi.POST("/api/v1/seller/{seller_id}/members", {
-          params: { path: { seller_id: sellerId } },
-          body: { phone: text(form, "phone"), role: text(form, "role") as Schemas["MemberIn"]["role"] },
-        })
-      }
-    >
-      <Field label={s.memberPhone}><input name="phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
-      <Field label={s.memberRole} hint={t.apiErrors.role_not_available}>
-        <select name="role" className={FIELD}>
-          {(["manager", "catalogue", "orders", "finance"] as const).map((role) => <option key={role} value={role}>{roles[role]}</option>)}
-        </select>
-      </Field>
     </SellerForm>
   );
 }

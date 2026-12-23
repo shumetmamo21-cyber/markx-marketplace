@@ -1,7 +1,8 @@
 // F-36, decided by the founder (D-121): signing in with Telegram never
 // connects to an existing account just because the phone number matches.
-// Someone a shop added by phone number gets in with an invitation link made
-// for them. In a real browser against a running API (8000) and web app
+// Someone a shop added by phone number, before D-127 ended that, gets in with
+// an invitation link made for them (nobody new is added by a number:
+// `team-invitation.mjs`). In a real browser against a running API (8000) and web app
 // (3000) filled by scripts/seed_demo.py (DEMO data), as MarkX ships (the
 // question of F-35 on):
 //
@@ -13,9 +14,11 @@
 // this script: it calls the API's webhook with the test-only secret, as
 // Telegram would. Nothing is sent to or received from Telegram.
 //
-// 1. The owner of a demo shop adds a manager by a phone number nobody has an
-//    account for. The Team page says a number alone never opens an account
-//    and offers "Make an invitation link" (English and Amharic).
+// 1. A demo shop has a manager who was added by a phone number nobody had an
+//    account for, as before D-127 (made in the database here). The Team page
+//    has nowhere to type a number any more, says that a number alone never
+//    opens an account, and offers "Make an invitation link" for that member
+//    (English and Amharic).
 // 2. A stranger who holds that number continues with Telegram: asked first,
 //    as anyone new; "Create a new account" is refused in words (English and
 //    Amharic); nobody is signed in.
@@ -27,12 +30,15 @@
 //    with the shop in their account. The Team page offers no link any more.
 // 5. The owner removes the member again (the demo shop stays as it was).
 // 6. An applicant whose shop MarkX has not approved yet is told, instead of
-//    being shown the form, that people are added after the approval (English
+//    being offered a link, that people are invited after the approval (English
 //    and Amharic); the application is closed again.
+import { execFileSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 import { checkAccessibility } from './a11y.mjs';
+import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -41,6 +47,19 @@ const SECRET = process.env.MARKX_TELEGRAM_WEBHOOK_SECRET;
 const BOT = process.env.MARKX_TELEGRAM_BOT_USERNAME;
 const shots = process.argv[2];
 if (!(SECRET && BOT)) throw new Error("set MARKX_TELEGRAM_WEBHOOK_SECRET and MARKX_TELEGRAM_BOT_USERNAME to the API's test-only values");
+// The API's own code, to make what no page makes any more: a team member as
+// MarkX made them before D-127, on an account made from a typed number.
+const API_DIR = process.env.MARKX_API_DIR || fileURLToPath(new URL('../../api', import.meta.url));
+const addedByNumberBefore = (sellerId, phone) => execFileSync('uv', ['run', 'python', '-c', `
+import sys, uuid
+from markx import registry
+from markx.accounts import service as accounts
+from markx.core.db import session_scope
+from markx.sellers.models import SellerMember
+with session_scope() as db:
+    user = accounts.get_or_create_user_by_phone(db, accounts.parse_phone(sys.argv[2]))
+    db.add(SellerMember(seller_id=uuid.UUID(sys.argv[1]), user_id=user.id, role="manager"))
+`, sellerId, phone], { cwd: API_DIR, stdio: ['ignore', 'ignore', 'inherit'] });
 const digits = (n) => Array.from({ length: n }, () => randomInt(10)).join('');
 // The owner of the demo shop Bole Phone House (seed_demo).
 const OWNER = '0911000902';
@@ -61,7 +80,7 @@ async function telegramSends(from, message) {
 const shares = (from, phone) => telegramSends(from, { contact: { phone_number: phone, first_name: 'Journey', user_id: from } });
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 
@@ -89,7 +108,8 @@ async function signInByCode(page, phone) {
   return call;
 }
 
-/** Continue with Telegram: tap, open the sign-in link, share the number. */
+/** Continue with Telegram: tap, open the sign-in link, share the number, and
+ * type the code the bot shows (F-25, D-130). */
 async function continueWithTelegram(page, label, telegramId, phone) {
   await page.getByRole('button', { name: label }).click();
   const open = page.locator('section[data-telegram-sign-in=waiting] a');
@@ -98,7 +118,9 @@ async function continueWithTelegram(page, label, telegramId, phone) {
   const match = new RegExp(`^https://t\\.me/${BOT}\\?start=(si-[A-Za-z0-9_-]{43})$`).exec(href);
   expect(match, `link: ${href}`);
   await telegramSends(telegramId, { text: `/start ${match[1]}` });
-  return shares(telegramId, phone);
+  const answer = await shares(telegramId, phone);
+  await typeCode(signInBox(page), codeOf(answer));
+  return answer;
 }
 
 /** The owner presses the button in the member's row: returns the link's payload. */
@@ -129,17 +151,16 @@ try {
   const personTelegram = 810_000_000 + randomInt(80_000_000);
   const strangerTelegram = 900_000_000 + randomInt(80_000_000);
 
-  // 1. The owner adds a manager by number; the page offers the link.
+  // 1. A manager added by number before D-127; the page offers the link.
   const ownerContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const owner = await ownerContext.newPage();
   watch(owner);
   const asOwner = await signInByCode(owner, OWNER);
   const sellerId = (await asOwner('GET', '/api/v1/me')).body.sellers[0].seller_id;
+  addedByNumberBefore(sellerId, local);
   await owner.goto(`${BASE}/en/seller/${sellerId}/team`);
-  await owner.getByText('a phone number alone never opens an account', { exact: false }).first().waitFor();
-  await owner.getByLabel('Phone number').fill(local);
-  await owner.locator('select[name=role]').selectOption('manager');
-  await owner.getByRole('button', { name: 'Add to the team' }).click();
+  await owner.getByText('A phone number alone never opens an account', { exact: false }).first().waitFor();
+  expect(await owner.locator('main input[type=tel], main input[name=phone]').count() === 0, 'the Team page has somewhere to type a number');
   const row = owner.locator('main li', { hasText: shownPhone });
   await row.waitFor({ timeout: 15_000 });
   removeLeftover = async () => {
@@ -151,7 +172,7 @@ try {
   expect(await owner.locator('main li', { hasText: 'You' }).getByRole('button', { name: 'Make an invitation link' }).count() === 0, 'the owner is offered a link for their own account');
   await checkAccessibility(owner, 'team page, a member to invite (en)');
   await fits(owner, '/en/seller/…/team');
-  console.log('1 a manager added by number; the Team page offers "Make an invitation link"');
+  console.log('1 a manager added by number before D-127; the Team page offers "Make an invitation link", and nowhere to type a number');
 
   // 2. A stranger who holds the number: asked first, then refused in words.
   const stranger = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
@@ -271,16 +292,16 @@ try {
     licence_number: `AA/14/2/${tin.slice(-6)}/2019`, contact_phone: applicantPhone, shop_address: 'Piassa, demo lane (demo)',
   });
   expect(applied.status === 201, `apply: ${applied.status} ${JSON.stringify(applied.body)}`);
-  for (const [lang, words] of [['en', 'You can add team members once it is approved.'], ['am', 'የቡድን አባላትን መጨመር የሚችሉት ሱቅዎ ከጸደቀ በኋላ ነው።']]) {
+  for (const [lang, words, make] of [['en', 'You can invite team members once it is approved.', 'Make an invitation link'], ['am', 'የቡድን አባላትን መጋበዝ የሚችሉት ሱቅዎ ከጸደቀ በኋላ ነው።', 'የግብዣ ማስፈንጠሪያ ፍጠር']]) {
     await applicant.goto(`${BASE}/${lang}/seller/${applied.body.id}/team`);
-    await applicant.locator('[data-team-after-approval]').getByText(words, { exact: false }).waitFor();
-    expect(await applicant.locator('main input[name=phone]').count() === 0, `the form is shown before the approval (${lang})`);
+    await applicant.locator('[data-cannot-invite]').getByText(words, { exact: false }).waitFor();
+    expect(await applicant.getByRole('button', { name: make }).count() === 0, `a link is offered before the approval (${lang})`);
     await checkAccessibility(applicant, `team page of a shop not approved yet (${lang})`);
     await fits(applicant, `/${lang}/seller/…/team, not approved yet`);
   }
   const closed = await asApplicant('POST', `/api/v1/seller/${applied.body.id}/close`);
   expect(closed.status === 200, `close the application: ${closed.status}`);
-  console.log('6 a shop not approved yet: the Team page says when people can be added, and shows no form');
+  console.log('6 a shop not approved yet: the Team page says when people can be invited, and offers no link');
 
   console.log('console errors:', errors.length ? errors : 'none');
   if (errors.length) process.exitCode = 1;

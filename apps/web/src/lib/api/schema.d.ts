@@ -1416,8 +1416,83 @@ export interface paths {
         /** List Staff */
         get: operations["list_staff_api_v1_admin_staff_get"];
         put?: never;
-        /** Create Staff */
-        post: operations["create_staff_api_v1_admin_staff_post"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Invitations
+         * @description The open invitation links to MarkX's staff (F-37, D-127), oldest
+         *     first: who accepted each, to be confirmed by whoever made it.
+         */
+        get: operations["list_staff_invitations_api_v1_admin_staff_invitations_get"];
+        put?: never;
+        /**
+         * Make Staff Invitation
+         * @description A new invitation link to MarkX's staff, for one role (F-37, D-127).
+         *     No member of staff is made from a typed phone number. The person opens
+         *     the link, signs in to their own account, chooses their own password and
+         *     authenticator, and accepts; nobody becomes staff until whoever made the
+         *     link confirms. The link works for one person, ends when `expires_at` is
+         *     reached and can be cancelled; it is shown only here. `lang` is the
+         *     language the page behind the link opens in; `name` is needed when the
+         *     caller's own account has none.
+         */
+        post: operations["make_staff_invitation_api_v1_admin_staff_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Staff Invitation
+         * @description Cancel an open invitation link: its maker, or any other super
+         *     administrator. It stops working at once, also for a person who had
+         *     accepted and was waiting.
+         */
+        delete: operations["cancel_staff_invitation_api_v1_admin_staff_invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations/{invitation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Staff Invitation
+         * @description Whoever made the link confirms the person who accepted it. Only this
+         *     makes the staff account, with the password and authenticator the person
+         *     chose. Only the maker of the link can do this (`invitation_not_yours`).
+         */
+        post: operations["confirm_staff_invitation_api_v1_admin_staff_invitations__invitation_id__confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1835,11 +1910,34 @@ export interface paths {
         put?: never;
         /**
          * Check Telegram Sign In
-         * @description Where this browser's Telegram sign-in stands. Once Telegram confirmed
-         *     the person and their phone number, this answer signs the browser in,
-         *     exactly once (D-101).
+         * @description Where this browser's Telegram sign-in stands. Once the code from the
+         *     bot was typed here (D-130) and the account is settled, this answer signs
+         *     the browser in, exactly once (D-101).
          */
         post: operations["check_telegram_sign_in_api_v1_auth_telegram_sign_in_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Telegram Sign In Code
+         * @description The code MarkX's bot shows, typed in the browser that began (F-25,
+         *     D-130). Only a right one leads to an account; this answer then signs the
+         *     browser in, or asks the question of F-35. A wrong one is counted; the
+         *     fifth ends this sign-in.
+         */
+        post: operations["enter_telegram_sign_in_code_api_v1_auth_telegram_sign_in_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2218,6 +2316,29 @@ export interface paths {
          *     account is made, found or signed in, whatever the phone number.
          */
         post: operations["place_guest_order_api_v1_checkout_guest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checkout/guest/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Order Again
+         * @description The link of the order this browser placed as a guest a moment ago, for
+         *     a page that was loaded again (D-128): with the key it was placed with, and
+         *     for half an hour. Not while somebody is signed in, who may be somebody
+         *     else. A POST, so that the key stands in no address and no log.
+         */
+        post: operations["guest_order_again_api_v1_checkout_guest_again_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2632,7 +2753,8 @@ export interface paths {
         /**
          * Confirm Email
          * @description Confirm the address with the link MarkX emailed to it (D-122), signed in
-         *     to the account that has the address. It works once, for a limited time.
+         *     to the account that has the address, or waits for it after a correction
+         *     (D-128). It works once, for a limited time.
          */
         post: operations["confirm_email_api_v1_me_email_confirm_post"];
         delete?: never;
@@ -2655,6 +2777,29 @@ export interface paths {
          * @description Email me a link that confirms my address (D-122).
          */
         post: operations["ask_for_confirmation_api_v1_me_email_confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Email
+         * @description Correct an address that is not confirmed yet (F-38, D-128). It needs
+         *     the password. The new address waits in `GET /me` (`new_email`) until the
+         *     link that goes to it is opened; the old links end. The answer is the same
+         *     whether or not another account has the new address.
+         */
+        post: operations["correct_email_api_v1_me_email_correct_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2874,6 +3019,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say I Have Paid
+         * @description "I have paid" for a digital product the shop has accepted (D-132), or
+         *     its correction. The shop is told; nothing is released by it.
+         */
+        post: operations["say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/payment-problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report A Payment Problem
+         * @description The buyer paid for a digital product and does not get it: MarkX staff
+         *     are asked to look (D-132).
+         */
+        post: operations["report_a_payment_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__payment_problem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem": {
         parameters: {
             query?: never;
@@ -2904,7 +3091,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add To My Problem */
+        /**
+         * Add To My Problem
+         * @description The buyer adds to their open problem. The same `idempotency_key` sent
+         *     again is the same message: it is there once, and told once (D-128).
+         */
         post: operations["add_to_my_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_messages_post"];
         delete?: never;
         options?: never;
@@ -2924,7 +3115,8 @@ export interface paths {
         put?: never;
         /**
          * Add My Problem Photo
-         * @description The buyer's photo evidence on their own open problem (C-16).
+         * @description The buyer's photo evidence on their own open problem (C-16). The same
+         *     `idempotency_key` sent again is the same photo (D-128).
          */
         post: operations["add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post"];
         delete?: never;
@@ -3033,6 +3225,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/team-invitation/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Team Invitation
+         * @description Accept the invitation. Nothing is added to the account yet: whoever
+         *     made the link sees the person's name (and number, for a shop's team)
+         *     and confirms. For MarkX's staff also `password` and `totp_code`.
+         */
+        post: operations["accept_team_invitation_api_v1_me_team_invitation_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Team Invitation
+         * @description Decline the invitation, or take an acceptance back while it waits.
+         *     The link is used up either way, and nothing is added.
+         */
+        post: operations["decline_team_invitation_api_v1_me_team_invitation_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/staff-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Up Staff Sign In
+         * @description A new authenticator secret for an invitation to MarkX's staff, before
+         *     accepting it: shown to the invited person only, once. Asking again ends
+         *     the one before. Accepting then needs a code from it.
+         */
+        post: operations["set_up_staff_sign_in_api_v1_me_team_invitation_staff_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See Team Invitation
+         * @description Who invites the signed-in person, to which team and for which role
+         *     (F-37, D-127). Every link that no longer works, for whatever reason,
+         *     gives one answer: `invitation_ended`.
+         */
+        post: operations["see_team_invitation_api_v1_me_team_invitation_view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/telegram": {
         parameters: {
             query?: never;
@@ -3059,6 +3338,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/telegram/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Telegram Link Code
+         * @description The code MarkX's bot shows, typed on the account page in the session
+         *     that asked for the link (F-25, D-130). A right one connects the Telegram
+         *     account that opened the link; a wrong one is counted, and the fifth ends
+         *     the link.
+         */
+        post: operations["enter_telegram_link_code_api_v1_me_telegram_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/telegram/link": {
         parameters: {
             query?: never;
@@ -3070,8 +3372,10 @@ export interface paths {
         put?: never;
         /**
          * Start Telegram Link
-         * @description A one-time link that connects the person's Telegram when opened in
-         *     Telegram (D-093). Replaces any earlier link not used yet.
+         * @description A one-time link to MarkX's bot that begins connecting the person's
+         *     Telegram (D-093). Opening it connects nothing: the bot shows a code, for
+         *     `POST /me/telegram/code` (D-130). Needs the account's password unless the
+         *     sign-in is recent. Replaces any earlier link not used yet.
          */
         post: operations["start_telegram_link_api_v1_me_telegram_link_post"];
         delete?: never;
@@ -3261,9 +3565,30 @@ export interface paths {
         /**
          * Read Eligibility
          * @description Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
-         *     invitations on again (D-118).
+         *     invitations on again (D-118), or a shop of theirs still owes MarkX a bill (D-131).
          */
         get: operations["read_eligibility_api_v1_seller_eligibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Owed Bills
+         * @description The bills that the shops this person opened still have to pay MarkX, those of a closed shop
+         *     too, and how to pay (D-131).
+         */
+        get: operations["read_owed_bills_api_v1_seller_owed_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3320,6 +3645,27 @@ export interface paths {
         /** My Bill */
         get: operations["my_bill_api_v1_seller__seller_id__bills__bill_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/buyer-payment-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Buyer Payment Account
+         * @description Where this shop's buyers pay for a digital product. The owner only.
+         */
+        get: operations["read_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_get"];
+        /** Change Buyer Payment Account */
+        put: operations["change_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3411,6 +3757,87 @@ export interface paths {
         put?: never;
         /** Link Own Document */
         post: operations["link_own_document_api_v1_seller__seller_id__documents__document_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Team Invitations
+         * @description What this shop's team has room for today, and its open invitation
+         *     links (F-37, D-127): nobody joins a team by a typed phone number. The
+         *     page offers only what `can_invite`, `roles` and `places_free` allow.
+         */
+        get: operations["list_team_invitations_api_v1_seller__seller_id__invitations_get"];
+        put?: never;
+        /**
+         * Make Team Invitation
+         * @description A new invitation link to this shop's team, for one role (F-37,
+         *     D-127). No phone number is typed and no account is made: the person
+         *     opens the link, signs in to their own account, sees who invites them and
+         *     for which role, and accepts or declines. Nobody is added until whoever
+         *     made the link confirms the person who accepted. The link works for one
+         *     person, ends when `expires_at` is reached and can be cancelled; it is
+         *     shown only here. `lang` is the language the page behind the link opens
+         *     in; `name` is needed when the caller's own account has none. Refused as
+         *     adding a member was: `role_not_available`, `member_needs_approved_shop`,
+         *     `individual_has_no_team`, `seat_limit_reached` (an open link holds a
+         *     place).
+         */
+        post: operations["make_team_invitation_api_v1_seller__seller_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Team Invitation
+         * @description Cancel an open invitation link: its maker, or anyone else who may
+         *     invite to this team. The link stops working at once, also for a person
+         *     who had accepted and was waiting.
+         */
+        delete: operations["cancel_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Team Invitation
+         * @description Whoever made the link confirms the person who accepted it
+         *     (`accepted_by` in the list). Only this puts the person in the team:
+         *     until now they could see and do nothing. Every rule is checked again.
+         *     Only the maker of the link can do this (`invitation_not_yours`).
+         */
+        post: operations["confirm_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3598,8 +4025,7 @@ export interface paths {
         /** List Members */
         get: operations["list_members_api_v1_seller__seller_id__members_get"];
         put?: never;
-        /** Add Member */
-        post: operations["add_member_api_v1_seller__seller_id__members_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3647,6 +4073,29 @@ export interface paths {
          *     for anyone who signs in already.
          */
         post: operations["invite_member_api_v1_seller__seller_id__members__member_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/members/{member_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Member Back
+         * @description The way back after removing the wrong person: whoever removed a team
+         *     member puts them back, with the role they had, for a short while after
+         *     the removal. Refused (`member_back_over`) for anyone else, later, or for
+         *     someone who left by themselves: then a new invitation link is the way.
+         */
+        post: operations["put_member_back_api_v1_seller__seller_id__members__member_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3874,6 +4323,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/end-unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Unpaid
+         * @description The buyer said they had paid, the shop found nothing, and nothing came
+         *     after that for a week: the shop ends the order (D-132).
+         */
+        post: operations["end_unpaid_api_v1_seller__seller_id__orders__seller_order_id__end_unpaid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo": {
         parameters: {
             query?: never;
@@ -3939,6 +4409,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment-not-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Not Received
+         * @description The shop's answer to "I have paid" when the money is not there (D-132).
+         */
+        post: operations["say_not_received_api_v1_seller__seller_id__orders__seller_order_id__payment_not_received_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos": {
         parameters: {
             query?: never;
@@ -3951,7 +4441,8 @@ export interface paths {
         put?: never;
         /**
          * Add Seller Problem Photo
-         * @description The seller's evidence on a reported problem, while it is open.
+         * @description The seller's evidence on a reported problem, while it is open. The
+         *     same `idempotency_key` sent again is the same photo (D-128).
          */
         post: operations["add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post"];
         delete?: never;
@@ -3971,7 +4462,8 @@ export interface paths {
         put?: never;
         /**
          * Reply To Seller Order Problem
-         * @description The seller's answer to a problem the buyer reported (S-16).
+         * @description The seller's answer to a problem the buyer reported (S-16). The same
+         *     `idempotency_key` sent again is the same answer (D-128).
          */
         post: operations["reply_to_seller_order_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_reply_post"];
         delete?: never;
@@ -4106,7 +4598,9 @@ export interface paths {
          *     one photo of it (D-113): `product` holds the same fields as a staff
          *     member's new product, as JSON; `photos` one file each. It is shown to
          *     nobody until catalogue staff approve it or merge it into an existing one,
-         *     and the photos become its catalogue pictures.
+         *     and the photos become its catalogue pictures. 201 the first time; 200
+         *     with the same suggestion when the same `idempotency_key` is sent again
+         *     (D-128).
          */
         post: operations["propose_product_api_v1_seller__seller_id__product_proposals_post"];
         delete?: never;
@@ -4292,9 +4786,10 @@ export interface paths {
         /**
          * Telegram Webhook
          * @description Updates from MarkX's Telegram bot (D-093). In a private chat:
-         *     `/start <token>` links, signs in or opens an invitation link (D-093,
-         *     D-101, D-121); a shared phone number and the two buttons of the first
-         *     sign-in answer it (D-120); the seller bot's commands and buttons answer
+         *     `/start <token>` begins connecting or signing in, or opens an invitation
+         *     link (D-093, D-101, D-121); a shared phone number and the two buttons of
+         *     the first sign-in answer it (D-120). Connecting and signing in end with a
+         *     code that is typed on MarkX's page (D-130). The seller bot's commands and buttons answer
          *     orders and change listings, with the same checks as the website (D-102).
          *     Everything else is ignored. Authenticated by the secret Telegram sends in
          *     X-Telegram-Bot-Api-Secret-Token; switched off unless Telegram linking is
@@ -4937,6 +5432,8 @@ export interface components {
         Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** Body_add_seller_photo_api_v1_seller__seller_id__products__product_id__photos_post */
         Body_add_seller_photo_api_v1_seller__seller_id__products__product_id__photos_post: {
@@ -4947,6 +5444,8 @@ export interface components {
         Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** Body_create_listing_api_v1_seller__seller_id__listings_post */
         Body_create_listing_api_v1_seller__seller_id__listings_post: {
@@ -4957,6 +5456,8 @@ export interface components {
         };
         /** Body_propose_product_api_v1_seller__seller_id__product_proposals_post */
         Body_propose_product_api_v1_seller__seller_id__product_proposals_post: {
+            /** Idempotency Key */
+            idempotency_key?: string | null;
             /** Photos */
             photos?: string[] | null;
             /** Product */
@@ -5071,6 +5572,45 @@ export interface components {
             /** Recipient Name */
             recipient_name: string | null;
         };
+        /**
+         * BuyerPaymentAccountIn
+         * @description Where the buyers of this shop's digital products pay it (D-132).
+         */
+        BuyerPaymentAccountIn: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Bank Name */
+            bank_name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
+        /**
+         * BuyerPaymentAccountOut
+         * @description In full, to the shop's owner only: buyers are shown it as it stands.
+         */
+        BuyerPaymentAccountOut: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Bank Name */
+            bank_name: string | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
         /** BuyerSellerOrderOut */
         BuyerSellerOrderOut: {
             /** Can Cancel */
@@ -5091,6 +5631,7 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            digital_payment?: components["schemas"]["DigitalPaymentOut"] | null;
             /** Events */
             events: components["schemas"]["StatusEventOut"][];
             /** Handover Code */
@@ -5397,8 +5938,8 @@ export interface components {
         };
         /**
          * ChangePasswordIn
-         * @description A new password. `current_password` is needed unless this session was
-         *     signed in with Telegram (D-119: "Forgot password" through Telegram).
+         * @description A new password. `current_password` is needed unless `GET /me` says
+         *     otherwise (`password_change_needs_current`; D-119, D-130).
          */
         ChangePasswordIn: {
             /** Current Password */
@@ -5592,6 +6133,36 @@ export interface components {
             /** Link */
             link: string;
         };
+        /**
+         * DigitalPaymentOut
+         * @description How an accepted digital part is being paid (D-132).
+         */
+        DigitalPaymentOut: {
+            /** Can Answer */
+            can_answer: boolean;
+            /** Can Claim */
+            can_claim: boolean;
+            /**
+             * Can End
+             * @default false
+             */
+            can_end: boolean;
+            /** Can Report Problem */
+            can_report_problem: boolean;
+            /** Claims */
+            claims: components["schemas"]["PaymentClaimOut"][];
+            /** End Opens At */
+            end_opens_at?: string | null;
+            /** Hold Back */
+            hold_back?: ("shop_suspended" | "changed_since") | null;
+            pay_to: components["schemas"]["PayToOut"] | null;
+            /** Problem Opens At */
+            problem_opens_at: string | null;
+            /** Problem Reported At */
+            problem_reported_at: string | null;
+            /** Problem Text */
+            problem_text: string | null;
+        };
         /** DispatchIn */
         DispatchIn: {
             /** Rider Name */
@@ -5690,6 +6261,78 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** EarlierBillOut */
+        EarlierBillOut: {
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent";
+            /** Total Santim */
+            total_santim: number;
+        };
+        /**
+         * EarlierShopOut
+         * @description Another shop of the person who applies, or of the application's TIN, for
+         *     the staff who decide it (D-131). The applicant is never told of one that is
+         *     not their own.
+         */
+        EarlierShopOut: {
+            /**
+             * Bills
+             * @description Not paid yet; a draft was not sent yet.
+             */
+            bills: components["schemas"]["EarlierBillOut"][];
+            /**
+             * Credit Santim
+             * @description What MarkX owes the shop for fees taken back.
+             */
+            credit_santim: number;
+            /**
+             * Ended At
+             * @description When it was closed or refused.
+             */
+            ended_at: string | null;
+            /** Had Free Months */
+            had_free_months: boolean;
+            /**
+             * Not Billed Santim
+             * @description MarkX's fees that are on no bill yet.
+             */
+            not_billed_santim: number;
+            /**
+             * Reason
+             * @description Why MarkX refused it, when it did.
+             */
+            reason: string | null;
+            /** Review State */
+            review_state: string;
+            /** Same Person */
+            same_person: boolean;
+            /** Same Tin */
+            same_tin: boolean;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Status */
+            status: string;
+            /** Trade Name */
+            trade_name: string;
+        };
         /** EligibilityOut */
         EligibilityOut: {
             /** Individual Enabled */
@@ -5700,6 +6343,12 @@ export interface components {
             invited: boolean;
             /** May Apply */
             may_apply: boolean;
+            /**
+             * Owes
+             * @description A shop this person opened earlier has a MarkX bill that is not paid: they cannot apply before it is (D-131). `GET /seller/owed` says which, and how to pay.
+             * @default false
+             */
+            owes: boolean;
         };
         /** EmailConfirmIn */
         EmailConfirmIn: {
@@ -5716,6 +6365,24 @@ export interface components {
              * @default am
              */
             language: string;
+        };
+        /**
+         * EmailCorrectionIn
+         * @description Correct an address that is not confirmed yet (F-38, D-128).
+         */
+        EmailCorrectionIn: {
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /**
+             * Password
+             * @description The account's password.
+             */
+            password: string;
         };
         /**
          * EmailForgotIn
@@ -5986,6 +6653,14 @@ export interface components {
             recipient_name: string;
         };
         /**
+         * GuestOrderAgainIn
+         * @description The key the order was placed with, which the tab has kept (D-128).
+         */
+        GuestOrderAgainIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
+        /**
          * GuestOrderOut
          * @description All a guest gets (C-07, D-108): the order's code and its secure
          *     tracking link. Nothing is sent to the guest afterwards, so the link is
@@ -6183,6 +6858,33 @@ export interface components {
             /** Used By Seller Id */
             used_by_seller_id: string | null;
         };
+        /**
+         * InvitedPersonOut
+         * @description The person who accepted an invitation to a team, as its maker sees
+         *     them before confirming (D-127). They were told so before accepting.
+         */
+        InvitedPersonOut: {
+            /**
+             * Email
+             * @description The address, only once its owner has confirmed it (D-122).
+             */
+            email: string | null;
+            /**
+             * Name
+             * @description As the person wrote it on their own account.
+             */
+            name: string | null;
+            /**
+             * Phone
+             * @description The whole number, for a shop's team (as its team list shows it). Never for MarkX's staff.
+             */
+            phone: string | null;
+            /**
+             * Phone Last4
+             * @description The last four digits of the number, if any.
+             */
+            phone_last4: string | null;
+        };
         /** JobOut */
         JobOut: {
             /** Consecutive Failures */
@@ -6315,13 +7017,25 @@ export interface components {
             /** Name */
             name: string | null;
             /**
+             * New Email
+             * @description The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.
+             */
+            new_email?: string | null;
+            /**
              * Password Change Needs Current
-             * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram (D-119, P-119-11).
+             * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).
              * @default true
              */
             password_change_needs_current: boolean;
             /** Phone */
             phone: string | null;
+            /**
+             * Proof Needed
+             * @description What connecting Telegram, or adding an email address, needs in this session (D-130): nothing within 10 minutes of the sign-in, else the account's password, or a new sign-in where the account has no password.
+             * @default none
+             * @enum {string}
+             */
+            proof_needed: "none" | "password" | "sign_in";
             /** @description MarkX staff were asked to recover this account (D-119): show a clear warning. Signing in, or `POST /me/recovery/cancel`, cancels it. */
             recovery_pending?: components["schemas"]["RecoveryPendingOut"] | null;
             /** Sellers */
@@ -6341,17 +7055,6 @@ export interface components {
             telegram_connect_blocked_until?: string | null;
             /** Unread Notifications */
             unread_notifications: number;
-        };
-        /** MemberIn */
-        MemberIn: {
-            /** Phone */
-            phone: string;
-            /**
-             * Role
-             * @default manager
-             * @enum {string}
-             */
-            role: "manager" | "catalogue" | "orders" | "finance";
         };
         /** MemberOut */
         MemberOut: {
@@ -6499,16 +7202,15 @@ export interface components {
             slug: string;
         };
         /**
-         * NewStaffOut
-         * @description The authenticator secret is shown here once and never again: the new
-         *     member scans `provisioning_uri` into their authenticator app.
+         * NotReceivedIn
+         * @description The shop answers one "I have paid": the one it has read (D-132).
          */
-        NewStaffOut: {
-            /** Provisioning Uri */
-            provisioning_uri: string;
-            staff: components["schemas"]["StaffAccountOut"];
-            /** Totp Secret */
-            totp_secret: string;
+        NotReceivedIn: {
+            /**
+             * Claim Id
+             * Format: uuid
+             */
+            claim_id: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -6825,6 +7527,83 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * OwedBillsOut
+         * @description What the shops of one person still have to pay MarkX (D-131).
+         */
+        OwedBillsOut: {
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Credit Santim */
+            credit_santim: number;
+            /** Due Days */
+            due_days: number;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
+        };
+        /**
+         * PayToOut
+         * @description Where the buyer of a digital product pays the shop (D-132).
+         */
+        PayToOut: {
+            /** Account Last4 */
+            account_last4: string;
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string | null;
+            /** Bank Name */
+            bank_name: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "telebirr" | "bank";
+        };
+        /**
+         * PaymentClaimIn
+         * @description "I have paid": how, and the payment's reference (D-132).
+         */
+        PaymentClaimIn: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "telebirr" | "bank_transfer" | "ethqr";
+            /** Reference */
+            reference: string;
+        };
+        /**
+         * PaymentClaimOut
+         * @description The buyer said "I have paid" (D-132). Their word, never a record.
+         */
+        PaymentClaimOut: {
+            /** Answer */
+            answer: "not_received" | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Claimed At
+             * Format: date-time
+             */
+            claimed_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Method */
+            method: string;
+            /** Reference */
+            reference: string;
+        };
+        /** PaymentProblemIn */
+        PaymentProblemIn: {
+            /** Description */
+            description: string;
+        };
         /** PaymentRecordIn */
         PaymentRecordIn: {
             /** Digital Keys */
@@ -7084,6 +7863,8 @@ export interface components {
         ProblemMessageIn: {
             /** Body */
             body: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** ProblemMessageOut */
         ProblemMessageOut: {
@@ -7999,6 +8780,8 @@ export interface components {
             created_at: string;
             /** Documents */
             documents: components["schemas"]["DocumentOut"][];
+            /** Earlier Shops */
+            earlier_shops: components["schemas"]["EarlierShopOut"][];
             /**
              * Id
              * Format: uuid
@@ -8437,6 +9220,7 @@ export interface components {
             delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
+            digital_payment?: components["schemas"]["DigitalPaymentOut"] | null;
             /** Estimated Fee Santim */
             estimated_fee_santim: number;
             /** Events */
@@ -8515,6 +9299,11 @@ export interface components {
             status: string;
             /** Total Santim */
             total_santim: number;
+            /**
+             * Where To Pay Missing
+             * @default false
+             */
+            where_to_pay_missing: boolean;
         };
         /**
          * SellerOut
@@ -8729,14 +9518,18 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** StaffCreateIn */
-        StaffCreateIn: {
-            /** Name */
-            name: string;
-            /** Password */
-            password: string;
-            /** Phone */
-            phone: string;
+        /**
+         * StaffInvitationIn
+         * @description A new invitation link to MarkX's staff (F-37, D-127). No phone number
+         *     and no password of the person: whoever opens the link signs in to their
+         *     own account and chooses their own password and authenticator.
+         */
+        StaffInvitationIn: {
+            /**
+             * Name
+             * @description The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.
+             */
+            name?: string | null;
             role: components["schemas"]["StaffRole"];
         };
         /**
@@ -8925,6 +9718,17 @@ export interface components {
         /** StaffRoleIn */
         StaffRoleIn: {
             role: components["schemas"]["StaffRole"];
+        };
+        /**
+         * StaffSetupOut
+         * @description The authenticator secret of a future member of staff, shown to them
+         *     once, before they accept (D-127). Whoever invited them never sees it.
+         */
+        StaffSetupOut: {
+            /** Provisioning Uri */
+            provisioning_uri: string;
+            /** Totp Secret */
+            totp_secret: string;
         };
         /** StaffSignInIn */
         StaffSignInIn: {
@@ -9131,6 +9935,208 @@ export interface components {
             term_normalized: string;
         };
         /**
+         * TeamInvitationAcceptIn
+         * @description Accept an invitation. For MarkX's staff also the person's own new
+         *     staff password, and a code from the authenticator app they set up with
+         *     `/me/team-invitation/staff-setup`.
+         */
+        TeamInvitationAcceptIn: {
+            /**
+             * Name
+             * @description The person's own name, for whoever invited them. Needed when the account has none yet (`name_required`); an account that has a name keeps it.
+             */
+            name?: string | null;
+            /** Password */
+            password?: string | null;
+            /**
+             * Token
+             * @description What stands after the # in the invitation link.
+             */
+            token: string;
+            /** Totp Code */
+            totp_code?: string | null;
+        };
+        /**
+         * TeamInvitationIn
+         * @description A new invitation link to this shop's team (F-37, D-127). No phone
+         *     number: the person who opens the link signs in to their own account.
+         */
+        TeamInvitationIn: {
+            /**
+             * Name
+             * @description The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.
+             */
+            name?: string | null;
+            /**
+             * Role
+             * @default manager
+             * @enum {string}
+             */
+            role: "manager" | "catalogue" | "orders" | "finance";
+        };
+        /**
+         * TeamInvitationMadeOut
+         * @description A new invitation link to a team (F-37, D-127). The link exists only
+         *     in this answer: MarkX keeps a keyed hash of it. The person opens it,
+         *     signs in to their own account, and accepts or declines; nobody is added
+         *     until whoever made the link confirms the person who accepted.
+         */
+        TeamInvitationMadeOut: {
+            invitation: components["schemas"]["TeamInvitationOut"];
+            /**
+             * Link
+             * @description The one-time link to give to the person.
+             */
+            link: string;
+        };
+        /**
+         * TeamInvitationOut
+         * @description An open invitation to a team, for one role (F-37, D-127). Never the
+         *     link: MarkX keeps only a keyed hash of it.
+         */
+        TeamInvitationOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** @description Who accepted, for whoever made the link and nobody else (`mine`). */
+            accepted_by: components["schemas"]["InvitedPersonOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description The link, an acceptance and the confirmation all end here.
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invited By
+             * @description The name of whoever made the link.
+             */
+            invited_by: string | null;
+            /**
+             * Mine
+             * @description The caller made this link: only they can confirm it.
+             */
+            mine: boolean;
+            /** Role */
+            role: string;
+            /**
+             * Status
+             * @description `pending`: nobody has accepted yet. `accepted`: one person accepted and waits for the confirmation of whoever made the link.
+             * @enum {string}
+             */
+            status: "pending" | "accepted";
+        };
+        /** TeamInvitationTokenIn */
+        TeamInvitationTokenIn: {
+            /**
+             * Token
+             * @description What stands after the # in the invitation link.
+             */
+            token: string;
+        };
+        /**
+         * TeamInvitationViewOut
+         * @description An invitation as the invited person sees it (D-127).
+         */
+        TeamInvitationViewOut: {
+            /**
+             * Cannot Accept
+             * @description Why accepting would be refused, so the page says it instead.
+             */
+            cannot_accept: ("already_member" | "already_staff" | "staff_telegram_required" | "staff_sign_in_again") | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Invited By
+             * @description The name of whoever made the link.
+             */
+            invited_by: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seller_member" | "staff";
+            /** Role */
+            role: string;
+            /** Seller Id */
+            seller_id: string | null;
+            /**
+             * Shop Name
+             * @description The shop, for an invitation to a shop's team.
+             */
+            shop_name: string | null;
+            /**
+             * State
+             * @description `open`: accept or decline. `waiting`: you accepted; whoever invited you has not confirmed yet, and nothing was added to your account. `joined`: confirmed. `made_by_you`: you made this link yourself.
+             * @enum {string}
+             */
+            state: "open" | "waiting" | "joined" | "made_by_you";
+        };
+        /**
+         * TeamRoomOut
+         * @description What this shop's team has room for today (D-127), so the page offers
+         *     only what would not be refused, and the open invitations.
+         */
+        TeamRoomOut: {
+            /** Can Invite */
+            can_invite: boolean;
+            /** Invitations */
+            invitations: components["schemas"]["TeamInvitationOut"][];
+            /** Members */
+            members: number;
+            /**
+             * Places Free
+             * @description Places neither taken by a member nor held by an open invitation.
+             */
+            places_free: number;
+            /**
+             * Reason
+             * @description Why no invitation can be made now: the code of the refusal.
+             */
+            reason: ("seller_closed" | "individual_has_no_team" | "member_needs_approved_shop" | "seat_limit_reached") | null;
+            /**
+             * Roles
+             * @description The roles that can be given today.
+             */
+            roles: string[];
+            /**
+             * Seats
+             * @description The places of the shop's plan, the owner's included.
+             */
+            seats: number;
+        };
+        /**
+         * TelegramCodeIn
+         * @description The six digits MarkX's bot shows, typed or pasted on the page where the
+         *     step began (F-25, D-130).
+         */
+        TelegramCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * TelegramConnectIn
+         * @description Connect the Telegram account the Mini App runs in (D-093). `password`:
+         *     the account's, when `GET /me` says `proof_needed` (D-130).
+         */
+        TelegramConnectIn: {
+            /** Init Data */
+            init_data: string;
+            /** Password */
+            password?: string | null;
+        };
+        /**
          * TelegramConnectionOut
          * @description The signed-in person's own Telegram connection (D-093). Never the
          *     Telegram id or username; `link` only in the answer that created it.
@@ -9155,14 +10161,32 @@ export interface components {
             link?: string | null;
             /**
              * State
+             * @description `waiting_for_code` (F-25, D-130): the link was opened in Telegram, where the bot shows a code; it is typed here, in the session that asked for the link. Nothing is connected before.
              * @enum {string}
              */
-            state: "not_connected" | "pending" | "connected" | "expired" | "failed" | "disconnected";
+            state: "not_connected" | "pending" | "waiting_for_code" | "connected" | "expired" | "failed" | "disconnected";
             /**
              * Telegram Messages On
              * @description A provider carries MarkX messages to Telegram. False: none are sent there.
              */
             telegram_messages_on: boolean;
+            /**
+             * Tries Left
+             * @description While a code is waited for: the wrong tries it still allows.
+             */
+            tries_left?: number | null;
+            /**
+             * Wrong Code
+             * @description The code just sent was not the one the bot shows (D-130).
+             * @default false
+             */
+            wrong_code: boolean;
+            /**
+             * Wrong Codes
+             * @description With `failed`: the link ended because of too many wrong codes. No other reason is said.
+             * @default false
+             */
+            wrong_codes: boolean;
         };
         /**
          * TelegramEmailConnectOut
@@ -9176,9 +10200,18 @@ export interface components {
              * Reason
              * @description Why the Telegram account was not connected.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
             /** Telegram Connected */
             telegram_connected: boolean;
+        };
+        /**
+         * TelegramLinkIn
+         * @description Ask for a link that connects Telegram. `password`: the account's, when
+         *     `GET /me` says `proof_needed` (D-130).
+         */
+        TelegramLinkIn: {
+            /** Password */
+            password?: string | null;
         };
         /** TelegramSignInIn */
         TelegramSignInIn: {
@@ -9215,6 +10248,11 @@ export interface components {
          * @description Where this browser's Telegram sign-in stands (D-101).
          */
         TelegramWebSignInStateOut: {
+            /**
+             * Choice
+             * @description While `choosing`: what the person already pressed in the bot (F-35).
+             */
+            choice?: ("create" | "email") | null;
             /** Expires At */
             expires_at?: string | null;
             /**
@@ -9228,13 +10266,24 @@ export interface components {
              * Reason
              * @description Why it was refused, in the person's own terms.
              */
-            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account") | null;
+            reason?: ("phone_not_ethiopian" | "phone_on_other_telegram" | "phone_in_use" | "account_inactive" | "recently_recovered" | "account_has_other_telegram" | "telegram_in_use" | "phone_on_other_account" | "wrong_codes") | null;
             /**
              * State
-             * @description `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
+             * @description `waiting_for_code` (F-25, D-130): the bot shows a code, which is typed on this page; nobody is signed in, and nothing is made or connected, before. `choosing` (F-35, D-120): no MarkX account has this Telegram account; nothing is made until the person chooses a new account or their email account.
              * @enum {string}
              */
-            state: "none" | "waiting" | "waiting_for_phone" | "choosing" | "signed_in" | "expired" | "refused";
+            state: "none" | "waiting" | "waiting_for_phone" | "waiting_for_code" | "choosing" | "signed_in" | "expired" | "refused";
+            /**
+             * Tries Left
+             * @description While a code is waited for: the wrong tries it still allows.
+             */
+            tries_left?: number | null;
+            /**
+             * Wrong Code
+             * @description The code just sent was not the one the bot shows (D-130).
+             * @default false
+             */
+            wrong_code: boolean;
         };
         /** TrackingEventOut */
         TrackingEventOut: {
@@ -12118,16 +13167,38 @@ export interface operations {
             };
         };
     };
-    create_staff_api_v1_admin_staff_post: {
+    list_staff_invitations_api_v1_admin_staff_invitations_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationOut"][];
+                };
+            };
+        };
+    };
+    make_staff_invitation_api_v1_admin_staff_invitations_post: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffCreateIn"];
+                "application/json": components["schemas"]["StaffInvitationIn"];
             };
         };
         responses: {
@@ -12137,7 +13208,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NewStaffOut"];
+                    "application/json": components["schemas"]["TeamInvitationMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_staff_invitation_api_v1_admin_staff_invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_staff_invitation_api_v1_admin_staff_invitations__invitation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -12744,6 +13877,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+        };
+    };
+    enter_telegram_sign_in_code_api_v1_auth_telegram_sign_in_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -13382,6 +14548,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GuestCheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_order_again_api_v1_checkout_guest_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestOrderAgainIn"];
             };
         };
         responses: {
@@ -14102,6 +15301,39 @@ export interface operations {
             };
         };
     };
+    correct_email_api_v1_me_email_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCorrectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notifications_api_v1_me_notifications_get: {
         parameters: {
             query?: never;
@@ -14436,6 +15668,82 @@ export interface operations {
             };
         };
     };
+    say_i_have_paid_api_v1_me_orders__order_id__seller_orders__seller_order_id__paid_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_a_payment_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__payment_problem_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentProblemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_a_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_post: {
         parameters: {
             query?: {
@@ -14732,6 +16040,138 @@ export interface operations {
             };
         };
     };
+    accept_team_invitation_api_v1_me_team_invitation_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_team_invitation_api_v1_me_team_invitation_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_up_staff_sign_in_api_v1_me_team_invitation_staff_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSetupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    see_team_invitation_api_v1_me_team_invitation_view_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_telegram_connection_api_v1_me_telegram_get: {
         parameters: {
             query?: never;
@@ -14761,7 +16201,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TelegramSignInIn"];
+                "application/json": components["schemas"]["TelegramConnectIn"];
             };
         };
         responses: {
@@ -14805,6 +16245,39 @@ export interface operations {
             };
         };
     };
+    enter_telegram_link_code_api_v1_me_telegram_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_telegram_link_api_v1_me_telegram_link_post: {
         parameters: {
             query?: never;
@@ -14812,7 +16285,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TelegramLinkIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -14821,6 +16298,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -15117,6 +16603,26 @@ export interface operations {
             };
         };
     };
+    read_owed_bills_api_v1_seller_owed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwedBillsOut"];
+                };
+            };
+        };
+    };
     read_seller_api_v1_seller__seller_id__get: {
         parameters: {
             query?: never;
@@ -15198,6 +16704,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerPaymentAccountOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_buyer_payment_account_api_v1_seller__seller_id__buyer_payment_account_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerPaymentAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerPaymentAccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -15393,6 +16965,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_team_invitations_api_v1_seller__seller_id__invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRoomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_team_invitation_api_v1_seller__seller_id__invitations_post: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
             /** @description Validation Error */
@@ -15828,41 +17532,6 @@ export interface operations {
             };
         };
     };
-    add_member_api_v1_seller__seller_id__members_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                seller_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MemberIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     remove_member_api_v1_seller__seller_id__members__member_id__delete: {
         parameters: {
             query?: never;
@@ -15914,6 +17583,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_member_back_api_v1_seller__seller_id__members__member_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
             /** @description Validation Error */
@@ -16471,6 +18172,40 @@ export interface operations {
             };
         };
     };
+    end_unpaid_api_v1_seller__seller_id__orders__seller_order_id__end_unpaid_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     seller_order_gate_photo_api_v1_seller__seller_id__orders__seller_order_id__gate_photo_get: {
         parameters: {
             query?: never;
@@ -16556,6 +18291,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PaymentRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_not_received_api_v1_seller__seller_id__orders__seller_order_id__payment_not_received_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotReceivedIn"];
             };
         };
         responses: {

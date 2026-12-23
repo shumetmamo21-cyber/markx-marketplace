@@ -1,6 +1,31 @@
 # Development status
 
-**Last updated:** 22 December 2026, by the session carrying out **part 4,
+**Last updated:** 23 December 2026, by the session carrying out **part 3 of the
+founder's four-part request of 23 December 2026** (D-132: a buyer of a digital
+product is not left alone), on branch `claude/loving-franklin-mjelvq-part3`,
+from `main` at `49b7327` (the merge of pull request #40, D-131). The pull
+request's runs and its merge are in the session's report. Before it, the same
+day and session: **part 2 of that request** (D-131: fair bills, and email
+addresses that cannot be taken), on branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e` (the merge of
+pull request #39, D-130); pull request #40, merged as `49b7327`. Before it,
+**part 1 of that request**
+(D-130: a Telegram link alone opens nothing), on branch
+`claude/loving-franklin-mjelvq`, from `main` at `8ab42c2` (the merge of pull
+request #38, D-128) with the complete history; pull request #39, merged as
+`389ff5e`. Before it, the same day: **part 3, the
+last, of the founder's three-part request of 22 December 2026** (D-128: seven
+small repairs), on branch `claude/gifted-keller-ydh0rc-part3`, from `main` at
+`d469f7e` (the merge of pull request #37, D-127) with the complete history;
+pull request #38. The pull request's runs and its merge are in the session's
+report. Before it, the same day and session: **part 2 of that request** (D-127:
+nobody joins a team by a typed phone number), on branch
+`claude/gifted-keller-ydh0rc-part2`, from `main` at `c8b13e7` (the merge of
+pull request #36, D-126); pull request #37, merged as `d469f7e`. Before
+it, the same day and session: **part 1 of that request** (D-126: the checks
+tell the truth), on branch `claude/gifted-keller-ydh0rc`, from `main` at
+`ef363b2` (the merge of pull request #34, D-124); pull request #36, merged as
+`c8b13e7`. Before it: 22 December 2026, by the session carrying out **part 4,
 the last, of the founder's four-part request of 11 December 2026** (D-124:
 the account, the shop and buying in the new design), on branch
 `claude/dreamy-volta-uplbjm-part4`, from `main` at `3b15b0c` (the merge
@@ -36,7 +61,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -54,6 +79,237 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A buyer of a digital product is not left alone (23 December 2026, D-132)
+
+**Part 3 of the founder's four-part request of 23 December 2026.** Branch
+`claude/loving-franklin-mjelvq-part3`, from `main` at `49b7327`. One migration
+(`0039`: three new, empty tables; no row is changed or deleted); nothing
+deployed; no account or paid resource. Nine PROVISIONAL values, P-132-1 to P-132-9. Details: `docs/DECISIONS.md`, D-132.
+Pictures and the new messages: `docs/design/screenshots/digital-paying.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The shop writes where buyers pay; only its owner; every change is told; needed before accepting; shown on the buyer's own order after it | "Where buyers pay you" in the Seller centre; encrypted; the order keeps what its buyer was told | `test_only_the_owner_reads_and_writes_where_buyers_pay_and_is_told_of_every_change`, `test_a_buyer_sees_where_to_pay_only_on_their_own_order_and_only_once_it_is_accepted` |
+| 2. "I have paid", with the way and the reference | The shop is told at once | `test_i_have_paid_tells_the_shop_at_once_and_releases_nothing`; the journeys `digital-download` and `digital-paying` |
+| 3. "I have not received it"; the buyer corrects or cancels | As asked; all that was said stays | `test_the_shop_answers_that_it_received_nothing_and_the_buyer_corrects_or_cancels` |
+| 4. Not cancelled by itself; a problem after 24 hours or "not received"; staff see it | In the list "Problems", on the order's page and on the dashboard; the operations watch names what waits too long | `test_an_order_said_to_be_paid_is_never_cancelled_by_itself`, `test_a_silent_shop_can_be_reported_after_a_day_and_staff_see_the_order` |
+| 5. "I have paid" releases nothing; the usual limits | Only the shop's recorded payment releases; five times for one order, ten an hour for one person | `test_i_have_paid_tells_the_shop_at_once_and_releases_nothing`, `test_it_is_said_five_times_for_one_order_and_ten_times_an_hour` |
+| 6. What staff can do today, and what is missing | D-132, section 3 | |
+| 7. Two journeys that stopped by bad luck | Both wait for what they look at now | D-132, section 4: how often each passed |
+
+**One independent review,** and one check of its repairs: D-132, section 7.
+
+## Fair bills, and email addresses that cannot be taken (23 December 2026, D-131)
+
+**Part 2 of the founder's four-part request of 23 December 2026.** Branch
+`claude/loving-franklin-mjelvq-part2`, from `main` at `389ff5e`. No migration;
+nothing deployed; no account or paid resource. Six PROVISIONAL values, P-131-1
+to P-131-6. Details: `docs/DECISIONS.md`, D-131. Pictures:
+`docs/design/screenshots/fair-bills.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. Staff cannot send a bill, mark it paid or cancel a fee for their own shop | The one conflict check of D-098, also for the fee on their own order | `test_staff_decide_no_bill_and_no_fee_of_their_own_shop`, `test_staff_take_back_no_fee_on_their_own_order` |
+| 2. An unpaid bill of an earlier shop comes before a new application | The page says which bill and how to pay; the application is refused until staff recorded the payment | `test_whoever_owes_a_bill_opens_no_new_shop_until_it_is_paid`; the journey `fair-bills` |
+| 3. The free months once per person and once per TIN | So they are | `test_a_person_gets_the_free_months_once`, `test_a_tin_gets_the_free_months_once_whoever_applies` |
+| 4. Staff see the earlier shops of the person and the TIN; the applicant hears nothing of somebody else's | On every application: how each ended, bills not paid, fees on no bill yet | `test_staff_see_the_earlier_shops_of_the_person_and_of_the_tin`, `fair-bills` |
+| 5. A shop may still close; its bills stay | They do; its owner and staff see them | `test_a_closed_shop_is_still_billed_and_staff_and_its_owner_see_it` |
+| 6. "Forgot password?" also for an address nobody confirmed, while the account holds nothing | The link confirms the address and ends everything else that was asked for with the account; the page says the same in every case | `test_d131_the_address_comes_back.py` |
+
+**One independent review,** and one check of its repairs: D-131, section 6.
+
+## A Telegram link alone opens nothing (23 December 2026, D-130)
+
+**Part 1 of the founder's four-part request of 23 December 2026: F-25, "with a
+code", decided by the founder.** Branch `claude/loving-franklin-mjelvq`, from
+`main` at `8ab42c2`. One migration (`0038`; no row is changed or deleted);
+nothing deployed; no account or paid resource. Eight PROVISIONAL values, P-130-1
+to P-130-8. The founder accepted the 13 values of D-127 and D-128. Details:
+`docs/DECISIONS.md`, D-130. Pictures and the bot's words:
+`docs/design/screenshots/telegram-code.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1, 2, 5. Signing in, connecting Telegram and the staff page need a six-digit code from the bot, typed where the step began | Until then nobody is signed in, and no account is made or connected. The bot's two choices of F-35 wait for the code too | `test_d130_code_from_the_bot.py` (40 tests); the journeys `telegram-sign-in`, `telegram-choice`, `telegram-connection` |
+| 3. What the bot says with every code | Only on the MarkX page where you started yourself, never give it to anyone, MarkX never asks for it; a button copies it | `test_the_bot_says_what_the_code_is_for_and_makes_copying_easy` |
+| 4. Once, ends with its link, five wrong tries, easy on a phone | So it is (P-130-1). Number keys, a pasted code is taken, the page waits while the person is in Telegram | `test_five_wrong_codes_end_the_sign_in`, `test_wrong_codes_sent_all_at_once_are_all_counted`, `test_a_code_works_once_and_ends_with_its_link` |
+| 6. A new password needs the old one, also after a Telegram sign-in | Except where "Forgot password?" by email cannot help; the pages say so | `test_with_a_confirmed_address_a_telegram_sign_in_is_not_enough_for_a_new_password` and the two after it |
+| 7. Connecting Telegram or adding an address needs the password or a sign-in of the last ten minutes | So it does (P-130-2). An account without a password signs in again | `test_after_ten_minutes_connecting_telegram_needs_the_password`, `test_adding_an_email_address_needs_a_recent_sign_in` |
+| 8. The owner is told at once | In MarkX and in Telegram; all but a new sign-in also by email to a confirmed address, the warning about a recovery code to any | `test_d130_the_owner_is_told.py` (26 tests) |
+| 9. How a wrong Telegram account could be taken off for good (F-24) | Described in D-130, section 4; not built | |
+
+**One independent review,** and one check of its repairs: no way around the code
+or the password; what was found and done is in D-130, section 7.
+
+## Seven small repairs (23 December 2026, D-128)
+
+**Part 3 of the founder's three-part request of 22 December 2026.** Branch
+`claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e`; pull request
+#38. One migration (`0037`: five new columns that may stay empty; no row is
+changed or deleted); nothing deployed; no account or paid resource. Three
+PROVISIONAL values, P-128-1 to P-128-3. No existing test was changed. Details:
+`docs/DECISIONS.md`, D-128. Pictures: `docs/design/screenshots/repairs.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. An email address that is not confirmed yet can be corrected on the account page (F-38, option b): with the password, a link to the new address, the old links ended, the limits and the equal answers of D-122 | "Is this address wrong? Correct it". The new address waits until its link is opened, so the page says the same whether or not another account has it, and a second mistake locks nobody out (P-128-1). Offered where the server sends email | `test_d128_email_correction.py` (20 tests), of them `test_the_answer_is_the_same_whether_or_not_another_account_has_the_address`; the journey `correct-email` |
+| 2. A message about a problem, or a suggested product, sent again after a lost connection arrives only once | Each carries a key, as an order does; so does a photo of a problem | `test_d128_arrives_once.py`, `test_d128_contention.py`, `send-once.test.ts`; the journey `small-repairs`, steps 4 and 5 |
+| 3. When MarkX has already decided a problem, the shop's page is read again and shows the decision | So it does, for the shop and for the buyer | `small-repairs`, step 4; `small-repairs.test.ts` |
+| 4. "Send my application" says what is missing before it is pressed | The button is off until nothing is missing, and says under it what is | `small-repairs`, step 2; `small-repairs.test.ts` |
+| 5. A guest who loads the page again after ordering still finds the link, safely on a shared phone (PROVISIONAL) | The same tab gets the link again for 30 minutes (P-128-3); the key it keeps opens nothing without this browser's own cookie; a button takes it away, and so does signing out in that tab | `test_d128_guest_link_again.py`, `guest-order.test.ts`; `small-repairs`, step 3 |
+| 6. "Categories" stays on one line, also on a small phone with wide letters | The columns of the bar share the room by what their words need | `small-repairs`, step 1 |
+| 7. The worker's health check is light and still finds a stuck worker | It needs nothing but Python itself: 0.02 seconds of a processor in place of 1.3 to 2.5 | `test_the_check_loads_nothing_of_the_application`, `test_a_worker_that_is_stuck_in_a_pass_is_still_found` |
+
+**One independent review,** and one check of its repairs: what was found and what
+was done is in D-128, section 12.
+
+**Found on the way and repaired:** the search box showed the suggestions for the
+words before under the next ones until theirs arrived. On a slow day that also
+stopped the older journey "Browsing" on GitHub (D-128, section 8).
+
+**Needs the founder:** the three PROVISIONAL values of D-128 before going live.
+Correcting an address appears once the server sends email (the four settings of
+`docs/DEPLOYMENT.md`, "Email, before the domain exists").
+
+**Tests executed (this session).** The API's 3,249 tests: 3,238 passed here in one
+run, and since then those that came or changed after it; those of D-128 were
+repeated 1,500 times, side by side. The website's lint, types and 740 tests.
+These journeys passed here on a new demo database, in GitHub's order: page
+weight, buying, checkout as a guest, a shop's own listing, digital items,
+browsing, the account and the seller centre, what is lost or changes on the way,
+teams, links by email, the two new ones (`small-repairs`, `correct-email`), and
+every page's accessibility (160 pages).
+The runs on GitHub, on the pull request's last commit and on `main` after the
+merge, are in the session's report.
+
+## Nobody joins a team by a typed phone number (23 December 2026, D-127)
+
+**Part 2 of the founder's three-part request of 22 December 2026: F-37, option
+(a), decided by the founder.** Branch `claude/gifted-keller-ydh0rc-part2`, from
+`main` at `c8b13e7`; pull request #37. One migration (`0036`; no row is changed
+or deleted); nothing deployed; no account or paid resource. Ten PROVISIONAL
+values, P-127-1 to P-127-10. Details: `docs/DECISIONS.md`, D-127. Pictures:
+`docs/design/screenshots/teams.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. A link for one role, no phone number typed, no account made from one | "Make an invitation link" on a shop's Team page and on the Staff accounts page. The two routes that made accounts from a typed number are gone | `test_nobody_is_added_to_a_shops_team_by_a_typed_phone_number`, `test_no_member_of_staff_is_made_from_a_typed_phone_number` |
+| 2. The person signs in or makes an account, sees who invites them and for which role, accepts or declines | The page `/invitation`. It also says what the inviter will see of them. The link stays in the tab through signing in and is out of the address at once | `test_the_whole_way_into_a_shops_team`, `test_a_person_with_an_email_account_keeps_the_one_they_have`, `test_a_person_declines_or_takes_an_acceptance_back`; the journey `team-invitation` |
+| 3. The link alone is not enough: its maker sees who accepted and confirms with one tap (PROVISIONAL P-127-1) | A message, the name and number, "Yes, confirm" or "No, end the invitation". Of somebody who is only a typed name the page says that MarkX cannot say who it is. Until then the shop answers "not found" to the person | `test_only_its_maker_confirms_an_invitation`, `test_the_whole_way_to_markxs_staff`; "show whoever made a link who accepted it, and let nobody else confirm" |
+| 4. It works once, ends after 72 hours, its maker can cancel it | One person for one link; every dead link gets one answer | `test_a_link_works_for_one_person_and_every_dead_link_answers_alike`, `test_an_invitation_ends_after_72_hours_and_the_place_is_free_again`, `test_the_maker_cancels_a_link_and_an_acceptance_ends_with_it` |
+| 5. Everyone who is there stays; the first staff account by hand; the links of D-121 only for accounts made from a number; nothing deleted | So it is. How a number held by an unused account can be freed: D-127, section 6 | `test_an_account_made_from_a_number_before_still_gets_its_d121_link`; the tests of D-121 |
+| 6. Every other rule stays | Who may invite, the roles, the places, the limits, the authenticator, the audit log, F-36. A member of staff now chooses their own password and authenticator, and nobody else sees them | The tests named in D-127, section 8 |
+| 7. The Team page no longer offers what would be refused | The API says what it would refuse; the page says the reason instead of a button | `test_a_shop_not_approved_and_an_individual_seller_invite_nobody`, `test_only_the_roles_that_can_be_given_are_offered_and_taken`, `test_an_open_link_holds_a_place`; "offer on the team page only what would not be refused" |
+| 8. Tests that add a person by number are changed to the new rule | Listed in D-127, section 7; none is removed without a test of the new rule in its place | The whole suite |
+
+**One independent review,** and one check of its repairs: no way in without both
+steps; what the two found and what was done is in D-127, section 9.
+
+**Found on the way and repaired:** the Staff accounts page weighed 216 KB, over
+the 210 KB limit, before this change; it is 196 KB now. Two refusals of that
+page had no words ("MarkX must keep one active super administrator", and
+changing one's own staff account).
+
+**Found and left alone:** a shop's list of its own listings, with letters twice
+as large on a phone 360 pixels wide, squeezes a very long listing name to a few
+letters in a line (seen when the journeys ran here in another order than on
+GitHub). It is older than this change.
+
+**Needs the founder:** the ten PROVISIONAL values of D-127 before going live;
+nothing now.
+
+**Tests executed (this session).** The API's 3,154 tests passed whole before
+the independent review; after its repairs every test file they touch passed
+again here, and the whole suite on GitHub. The website's lint, types and 722
+tests. The journeys that let somebody into a team, and those that look at every
+page, passed here on a new demo database in GitHub's order: page weight, seller
+dashboard, admin screens, the invitation link of D-121, the account and the
+seller centre, what is lost or changes on the way, the new one
+(`team-invitation`), and every page's accessibility (156 pages).
+The runs on GitHub, on the pull request's last commit and on `main` after the
+merge, are in the session's report.
+
+## The checks tell the truth (23 December 2026, D-126)
+
+**Part 1 of the founder's three-part request of 22 December 2026.** Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2`; pull request #36.
+**Only tests and the tools of the tests changed: no page, no rule of MarkX
+and no table. No migration; nothing deployed; no account or paid resource.**
+The founder approved changing the existing tests named here. None is
+removed, and each checks at least as much as before. No PROVISIONAL value.
+Details: `docs/DECISIONS.md`, D-126.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| The test of the two simultaneous orders must not fail by bad luck | It accepts the refusal that was missing (`delivery_choice_unknown`), and now checks that the refusal fits what really happened: which order was made, which shop the refusal names, what is left in the cart, what stock is held, and that a fourth order is refused for the limit. A new test plays each of the three possible orders of events on purpose | `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together` (changed), `test_whichever_order_reaches_the_cart_first_the_other_is_refused_for_what_happened` (new). The old list, with the unlucky order of events played on purpose: failed 20 of 20 times |
+| The test of the forged dump must not fail by bad luck | The program the forged backup plants now reads what the database gives it (`cat`, adding to a file) and no longer ends at once (`true`), so the pipe cannot break. The file also shows whether the program ran: never under the safe restore, and once under the dangerous one, which the test now proves too | `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` (changed). With the machine kept busy: the old test failed 9 of 80 times, the repaired one passed 320 of 320 |
+| The test of the weekly message must not fail by bad luck | The two identifiers made by chance are compared with the ones the message must carry and then left out of the search for a phone number. The search itself is wider: every phone number in the database, written four ways, besides the digits `0911`. And a Monday that is about to begin begins first: the test could also fail when a week turned while it made its orders (found by the review) | `test_the_weekly_message_goes_once_to_every_trading_store` (changed), `test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911`, `test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands` and `test_the_weekly_message_test_waits_for_a_monday_that_is_about_to_begin` (new). The old last line, with identifiers that hold `0911`: failed 20 of 20 times |
+| The journey admin-queues sometimes makes a key that is too short | The key always has all six digits of the run's number (17 characters; the API takes 16 to 64) | `journeys.test.ts`: the old key is refused by the API's own rule for 10,000 of the 1,000,000 run numbers, the new one for none |
+| The older accessibility checks can look while a page has no title for a moment | `checkAccessibility` (`e2e/a11y.mjs`), which every journey uses, waits for the title, ten seconds at most in all, and then looks whatever it found. When the title went just between the two, it looks once more; only the title is judged by that second look | `journeys.test.ts` (five tests). In a real browser, on four pages of the site, with the title taken away for a third of a second: the old check failed 100 of 100 times, the new one passed 100 of 100; with the title gone for good the new check failed 4 of 4 |
+| The 14 older journeys that measure a page's width with `window.innerWidth` must measure rightly; a page that is then too wide is repaired | All 14 compare with `document.documentElement.clientWidth`, as the journeys of the new design do | `journeys.test.ts` (two tests). In a real browser, a page made 156 px too wide on purpose: on an emulated phone the old measure says 0 px, the new one 156 px. **No page is too wide:** every journey passed here with GitHub's wider font and on GitHub (Browser journeys run 121) |
+| Run each repaired test many times and write how often | Below | Below |
+
+**How often each repaired check ran, and how often it passed.**
+
+| Check | Ran | Passed |
+| --- | --- | --- |
+| The two simultaneous orders (each run is one race) | 548 | 548 |
+| The three orders of events, played on purpose | 300 (100 each) | 300 |
+| The weekly message, as it was (100 of them with the wait for a Monday) | 200 | 200 |
+| The weekly message with identifiers that hold `0911` | 200 | 200 |
+| The weekly message check finds a planted phone number | 100 | 100 |
+| The forged dump, with the machine kept busy | 320 | 320 |
+| The title wait, in a real browser | 100 | 100 |
+| admin-queues' key | every one of the 1,000,000 run numbers, by calculation | all |
+| The 14 journeys with the new measure, admin-queues among them (`telegram-connection` twice each time: Telegram off and on) | 94 in all, each at least 6 times | 91; three runs of `shop-screens` stopped at something else |
+
+Every race ended the same way here: the order for both shops was made and
+the other was refused. The unlucky order of events, which the session of
+D-121 met twice, did not happen by chance in 548 races, which is why it is
+now also played on purpose.
+
+**The existing tests that were changed** (all approved in the request; none
+removed):
+
+- `apps/api/tests/db/test_buyer_limit_contention.py`,
+  `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together`:
+  one more refusal accepted, and many more things checked.
+- `apps/api/tests/storage/test_backup_trust.py`,
+  `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` and its
+  helper `_forged_set`: another planted program, and four new checks.
+- `apps/api/tests/api/test_performance.py`,
+  `test_the_weekly_message_goes_once_to_every_trading_store`: its last line,
+  and a wait at its beginning when a Monday is less than a minute away.
+- `apps/web/e2e/admin-queues.mjs`: the order's key.
+- `apps/web/e2e/a11y.mjs`: the wait for the title, and the second look.
+- The width measure, one line each, in `admin-queues`, `digital-download`,
+  `email-account`, `email-links`, `guest-checkout`, `invitation-link`,
+  `own-listing`, `seller-dashboard`, `setup-and-account`, `shop-screens`,
+  `side-menu`, `telegram-choice`, `telegram-connection` and
+  `telegram-sign-in` (`apps/web/e2e/*.mjs`).
+
+**The independent review** found nothing that checks less than before and
+nothing wrong for buyers or shops. Its two findings that mattered are fixed
+and were checked once more; its smaller wishes are in D-126, section 7.
+**Found and left alone,** because the request did not name it: the journey
+through the shop's screens looks for a photo without waiting for it, and
+failed for that in two of nine runs here (D-126, "What remains").
+
+**Needs the founder:** nothing.
+
+**Tests executed (this session).** First, untouched `main` (`ef363b2`): all
+3,036 runs of the API's tests in four parts passed, and the website's 703.
+With this change: the three changed test files whole (50 runs) and the many runs
+of the table above; `ruff check`, `ruff format --check`; the website's lint,
+types and 711 tests (703 and the 8 new ones of `journeys.test.ts`, of which
+7 fail on the journeys as they were on `main`). Every browser journey ran
+here at least twice, each time against a new demo database with GitHub's font (DejaVu
+Sans): 26 steps, the page weight and the sweep of every page among them, and
+the fourteen changed ones more often (the table above). On GitHub: CI run 246
+and Browser journeys run 121 on `546749a`, CI run 248 and Browser journeys
+run 122 on `96cc187`, all passed whole. The runs on the pull request's last
+commit and on `main` after the merge are in the session's report.
 
 ## The API tests in four parts at the same time (22 December 2026, D-125)
 
@@ -107,7 +363,8 @@ chance. About one identifier in 7,000 holds those digits (86 of 600,000
 tried here), so the test fails about once in 3,500 runs although no phone
 number is there. Run again it passes. Making the test sure would change an
 existing test, so it waits for the founder's approval; until then a failed
-run of it on GitHub is run again, which now runs only its part.
+run of it on GitHub is run again, which now runs only its part. **Made sure
+on 23 December 2026, with the founder's approval (D-126).**
 
 **One browser journey failed once on the trial pull request, and was not
 touched** (Browser journeys run 113, "Browsing": "the keyboard does not
@@ -117,7 +374,8 @@ seen.
 
 **Needs the founder:** nothing must be decided. The four values P-125-1 to
 P-125-4 may be confirmed or changed, and three older tests wait for
-approval to be made sure (this one, and the two under D-122 and D-121).
+approval to be made sure (this one, and the two under D-122 and D-121). The
+three tests were made sure on 23 December 2026 (D-126).
 
 ## Professional redesign, part two: the account, the shop and buying (22 December 2026, D-124)
 
@@ -255,7 +513,8 @@ database has written to it; the database then reports a broken pipe, and the
 test, which expects the restore to come through, stops. That single step
 failed in 110 of 3,000 tries here. Run again it passes. Making the test sure
 would change an existing test, so it waits for the founder's approval; until
-then a failed run of it on GitHub is run again.
+then a failed run of it on GitHub is run again. **Made sure on 23 December
+2026, with the founder's approval (D-126).**
 
 **After the merge, on the server** (the founder's or the architect's step,
 not done here): migration `0035` runs with the others. Email stays off until
@@ -286,7 +545,7 @@ the new question F-37: `docs/DECISIONS.md`, D-121.
 | Nothing brings the old rule back | It is not a setting. The old path stays in the code only for nine tests written before D-121, switched on by a test fixture alone | `test_no_setting_and_no_code_path_brings_the_old_rule_back` |
 | Tests fail before the change and pass after; nothing weakened; every new message in English and Amharic | 51 API tests (53 runs), 8 web tests and 1 browser journey, new; on `main` at `b7fd976` with only the new test file and the fixture, all 53 fail. 13 new texts on the website (the refusal, 3 error messages, 8 for the invitation link, 1 note on the Team page) and 1 changed (the Team page's first paragraph, which said people sign in with their phone number), 4 bot answers and 1 setting description, each in both languages. No existing test or check changed; `journeys.yml` gained one step | "Tests executed" below and the session's report |
 
-**Needs the founder:** F-37 (new): adding a person by typing a number still
+**Needs the founder** (decided on 22 December 2026 and built: D-127)**:** F-37 (new): adding a person by typing a number still
 adds the account that has that number at once, and a number typed for
 someone new stays on an unused account until its link is used. **UNKNOWN:**
 how many accounts made by number have no Telegram account on the server;
@@ -317,7 +576,8 @@ refused with `delivery_choice_unknown`, which is not on the list; the same
 happened once on `main` without this change. The limit it tests held each
 time: only one order was made. Run again it passes. Adding that refusal to
 the test's list would change an existing test, so it waits for the founder's
-approval; until then a failed run of it on GitHub is run again.
+approval; until then a failed run of it on GitHub is run again. **Made sure
+on 23 December 2026, with the founder's approval (D-126).**
 
 **After the merge, on the server** (the founder's or the architect's step,
 not done here): migration `0034` runs with the others. Then read
@@ -5032,8 +5292,12 @@ Counted by `uv run pytest --collect-only -q` on the final head.
 | `0033` | `20261210_1500_ask_before_a_new_account_from_telegram.py` | Asked before Telegram makes a new account (D-120, F-35): `telegram_sign_ins` gains the state `choosing` and the column `phone` (the number Telegram confirmed, kept only while the person chooses, by a CHECK) and two refusal reasons for the email way, `account_has_other_telegram` and `telegram_in_use`. No row changed or deleted (added to this table on 21 December 2026) |
 | `0034` | `20261212_0900_a_number_never_connects_telegram.py` | A phone number never connects Telegram to an existing account (D-121, F-36): `telegram_sign_ins` gains the refusal reason `phone_on_other_account`; the table `account_invitations` holds the invitation links (a keyed hash of the token, for whom, by whom, for which shop, the Telegram account that opened it, status, expiry and refusal reason; CHECKs tie each status to its fields; one open link per account and maker). Forward-only; no row changed or deleted |
 | `0035` | `20261221_2300_email_messages_and_links.py` | Email (D-122): `email_messages`, one delivery record per email, written before it is sent, and `email_links`, the one-time links (keyed hashes of the token and of the address, never the text, the link or the address itself; 12 CHECKs); `sessions.sign_in_method` gains `email_link`. Forward-only; no row changed or deleted |
+| `0036` | `20261223_0900_nobody_joins_a_team_by_a_typed_number.py` | Nobody joins a team by a typed phone number (D-127): `team_invitations`, one link for one role with only a keyed hash of its token; `seller_members.removed_at` and `removed_by_user_id`, for the way back after a tap on the wrong person. No row changed or deleted |
+| `0037` | `20261223_1100_a_corrected_address_and_things_that_arrive_once.py` | A corrected address and things that arrive once (D-128): `users.new_email` and `new_email_asked_at`, the address that waits until its link is opened; `dispute_messages.idempotency_key`, `problem_photos.idempotency_key` and `products.proposal_key`, each unique for its sender. No row changed or deleted |
+| `0038` | `20261223_1500_a_telegram_link_alone_opens_nothing.py` | A code from the bot (D-130): `telegram_sign_ins` gains the state `code_shown`, `code_attempts`, `code_typed_at` and `choice`; `telegram_link_tokens` gains `telegram_id` and `opened_at` (only while the code is waited for) and `code_attempts`; both one more refusal reason, `wrong_codes`; `email_messages.purpose` gains `notice` and `warning`. The code itself is stored nowhere. No row changed or deleted |
+| `0039` | `20261223_1900_a_digital_buyer_is_not_left_alone.py` | A buyer of a digital product is not left alone (D-132): `seller_buyer_payment_accounts` (where a shop's buyers pay; the number encrypted; a change adds a row), `digital_payments` (what the buyer of an accepted digital part was told, and their report to MarkX) and `payment_claims` (every "I have paid" and the shop's answer). Hidden from the read-only role. No existing row is touched |
 
-The schema has 86 tables (87 with `alembic_version`, counted on a fresh database at `0035` on 22 December 2026; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
+The schema has 87 tables (88 with `alembic_version`, counted on a fresh database at `0036` on 23 December 2026, and unchanged at `0037` and `0038`; three more in `0039`, D-132, so 90; `team_invitations` added in `0036`, D-127; `email_messages` and `email_links` added in `0035`, D-122; before them 84; `account_invitations` added in `0034`, D-121, and none in `0033`, D-120; before it 83; `account_recovery_codes` added in `0031` and `known_browsers` in `0032`, D-119; before them 81; `seller_bills` and `seller_bill_lines` added in `0028`, D-116, and none in `0029`, D-117, or `0030`, D-118; before them 79; `digital_assets` added in `0027`, D-115; before it 78; `gate_photos` added in `0023`, D-107; before it 77 (65 before `0008`; then `problem_photos`, `ops_alerts`, `rating_summaries`, `seller_weekly_reports`, `sms_messages`, `notification_deliveries`, `seller_order_reminders`, `telegram_link_tokens`, `telegram_updates`, `backup_runs`, and in `0020` `telegram_sign_ins` and `telegram_init_data_uses`; corrected on 19 November 2026 from 74, which left out `backup_runs`)). P9 and P10 needed no new table and no migration at
 all in sessions four and five: the first session's
 schema already held carts, orders, seller orders, items, events, reservations,
 shipments and payment intents.

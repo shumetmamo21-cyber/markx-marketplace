@@ -18,16 +18,25 @@ from itertools import cycle
 from typing import Any
 
 import pyotp
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole, User
 from markx.core import settings_store
+from markx.core.errors import Conflict
 from markx.notifications.sms import read_dev_sms_inbox
 from tests.api.test_phone_digits import arabic, full_width, mixed, persian
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code, latest_code, let_resend_cooldown_pass
-from tests.factories import STAFF_PASSWORD, make_staff, staff_client
+from tests.factories import (
+    STAFF_PASSWORD,
+    join_team,
+    make_staff,
+    make_staff_link,
+    make_team_link,
+    staff_client,
+)
 
 PLAIN = "0911778001"
 E164 = "+251911778001"
@@ -147,14 +156,22 @@ def test_signing_in_in_every_digit_style_reaches_one_account(db: DbSession) -> N
 
 
 def test_one_number_is_one_staff_member_whatever_its_digits(db: DbSession) -> None:
+    """By hand on the server (docs/SETUP.md), and by a link (D-127): someone
+    who signs in with their number in any digits is the same member of staff."""
     admin = staff_client(db, "0911778003", StaffRole.SUPER_ADMIN)
-    body = {"name": "Hana", "role": "support", "password": "a long staff passphrase"}
-    created = admin.post("/admin/staff", json={"phone": "0911778004", **body})
-    assert created.status_code == 201, created.text
+    make_staff(db, "0911778004", StaffRole.SUPPORT)
+    _, token = make_staff_link(admin, StaffRole.SUPPORT)
     for style in STYLES:
-        again = admin.post("/admin/staff", json={"phone": style("0911778004"), **body})
-        assert again.status_code == 409, style("0911778004")
-        assert error_code(again) == "staff_exists"
+        with pytest.raises(Conflict) as again:
+            make_staff(db, style("0911778004"), StaffRole.SUPPORT)
+        assert again.value.code == "staff_exists", style("0911778004")
+        db.rollback()
+        person = ApiClient()
+        let_resend_cooldown_pass("0911778004")
+        assert _request(person, style("0911778004")).status_code == 200
+        assert _verify(person, style("0911778004"), latest_code("0911778004")).status_code == 200
+        seen = person.post("/me/team-invitation/view", json={"token": token})
+        assert seen.json()["cannot_accept"] == "already_staff", style("0911778004")
 
 
 def test_one_number_has_one_open_invitation_whatever_its_digits(db: DbSession) -> None:
@@ -168,11 +185,26 @@ def test_one_number_has_one_open_invitation_whatever_its_digits(db: DbSession) -
 
 
 def test_one_number_is_one_team_member_whatever_its_digits(db: DbSession) -> None:
+    """The shop types no number (D-127): someone who signs in with theirs, in
+    any digits, is the member the shop already has."""
     bazaar = Bazaar(db)
-    members = f"/seller/{bazaar.a_id}/members"
-    added = bazaar.a.post(members, json={"phone": "0911778007"})
-    assert added.status_code == 201, added.text
-    for style in STYLES:
-        again = bazaar.a.post(members, json={"phone": style("0911778007")})
+    settings_store.set_setting(db, "sellers.starter_seats", 3)
+    db.commit()
+
+    def signed_in(style: Any) -> ApiClient:
+        person = ApiClient()
+        let_resend_cooldown_pass("0911778007")
+        assert _request(person, style("0911778007")).status_code == 200
+        assert _verify(person, style("0911778007"), latest_code("0911778007")).status_code == 200
+        return person
+
+    # The one who joins signed in with the first style of digits; the others
+    # are the same person again (a number gets five codes an hour).
+    first, *others = STYLES
+    join_team(bazaar.a, bazaar.a_id, signed_in(first))
+    _, token = make_team_link(bazaar.a, bazaar.a_id)
+    assert len(others) >= 3
+    for style in others:
+        again = signed_in(style).post("/me/team-invitation/accept", json={"token": token})
         assert again.status_code == 409, style("0911778007")
         assert error_code(again) == "already_member"

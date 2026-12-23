@@ -58,7 +58,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {methods?.telegram ? (
             <>
               {methods.email ? <p className="text-center font-semibold text-slate">{e.or}</p> : <p className="text-slate">{t.auth.leadTelegram}</p>}
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors }} next={next} label={e.continueTelegram} quiet={methods.email} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet={methods.email} />
               {/* MarkX cannot tell that a Telegram account it has never seen
                   belongs to someone with an email account: a Telegram sign-in
                   then makes a new account. Said before it happens (D-119). */}

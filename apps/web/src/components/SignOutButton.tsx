@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { forgetKey } from "@/lib/guest-order";
 import { LEAVE } from "@/lib/icons";
 import { BUTTON_QUIET } from "@/lib/ui";
 
@@ -26,6 +27,7 @@ export function SignOutButton({ label, home }: { label: string; home: string }) 
     const { error } = await browserApi.POST("/api/v1/auth/sign-out", {});
     setBusy(false);
     if (error && isConnectionProblem(errorCode(error))) return setFailed(errorCode(error));
+    forgetKey();
     start(() => {
       router.replace(home);
       router.refresh();

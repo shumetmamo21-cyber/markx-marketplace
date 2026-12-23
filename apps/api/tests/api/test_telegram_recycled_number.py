@@ -26,7 +26,14 @@ from markx.accounts.models import TelegramLinkToken, User
 from markx.audit.models import AuditLog
 from tests import telegram_play as tg
 from tests.conftest import TEST_WEBHOOK_SECRET, ApiClient, error_code
-from tests.factories import address_body, make_seller, make_zone, staff_client, telegram_init_data
+from tests.factories import (
+    add_to_team_by_number,
+    address_body,
+    make_seller,
+    make_zone,
+    staff_client,
+    telegram_init_data,
+)
 
 A_TG = 710_300_100  # person A's Telegram account
 STRANGER_TG = 710_300_999  # the stranger later given A's old number
@@ -53,8 +60,11 @@ def _stranger_is_refused(db: Session, account_id: Any) -> None:
     stranger = ApiClient()
     tg.open_link(tg.start(stranger), STRANGER_TG)
     answer = tg.share_phone(STRANGER_TG, PHONE)
-    assert answer["text"] == telegram_sign_in.REPLIES["refused"]
-    body = tg.check(stranger).json()
+    # The bot tells nobody anything about the account; nor does the page
+    # before the code is typed there (D-130).
+    assert tg.words_of(answer) == telegram_sign_in.REPLIES["code"]
+    assert tg.check(stranger).json()["state"] == "waiting_for_code"
+    body = tg.type_code(stranger, answer).json()
     assert (body["state"], body["reason"], body["me"]) == (
         "refused",
         "phone_on_other_telegram",
@@ -94,7 +104,13 @@ def _connect_with_bot_link(client: ApiClient, telegram_id: int) -> dict[str, Any
         headers={"X-Telegram-Bot-Api-Secret-Token": TEST_WEBHOOK_SECRET},
     )
     assert answer.status_code == 200, answer.text
-    return dict(answer.json())
+    said = dict(answer.json())
+    if tg.CODE.match(said["text"]):
+        # Opened; the code the bot shows connects it (D-130).
+        typed = client.post("/me/telegram/code", json={"code": tg.code_of(said)})
+        assert typed.status_code == 200, typed.text
+        assert typed.json()["state"] == "connected"
+    return {**said, "text": tg.words_of(said)}
 
 
 # -- the defect, step by step ---------------------------------------------------------------
@@ -146,15 +162,15 @@ def test_after_disconnecting_only_the_same_telegram_account_signs_in_again(db: S
 
 
 def test_an_account_that_never_had_telegram_is_claimed_by_the_first_sign_in(db: Session) -> None:
-    """As before: an account made by an invitation, by staff or by SMS, that
-    never had a Telegram account, is connected to the first Telegram sign-in
-    with its number, and belongs to that Telegram account from then on."""
+    """As before: an account made from a number, by a shop before D-127, by
+    staff or by SMS, that never had a Telegram account, is connected to the
+    first Telegram sign-in with its number, and belongs to that Telegram
+    account from then on."""
     staff = staff_client(db, "0911000301")
-    owner, seller_id = make_seller(staff, "0911000010")
-    # The shop invites a team member by phone number (D-024): an account
-    # made by invitation, with no Telegram account.
-    response = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert response.status_code == 201, response.text
+    _, seller_id = make_seller(staff, "0911000010")
+    # The shop had added a team member by phone number (D-024, before D-127):
+    # an account made from that number, with no Telegram account.
+    add_to_team_by_number(db, seller_id, LOCAL)
     invited = _user(db)
     assert invited.bound_telegram_id is None
 
@@ -165,8 +181,8 @@ def test_an_account_that_never_had_telegram_is_claimed_by_the_first_sign_in(db: 
     # From then on it is that Telegram account's for good.
     browser = ApiClient()
     tg.open_link(tg.start(browser), A_TG)
-    tg.share_phone(A_TG, PHONE)
-    assert tg.check(browser).json()["reason"] == "phone_on_other_telegram"
+    code = tg.share_phone(A_TG, PHONE)
+    assert tg.type_code(browser, code).json()["reason"] == "phone_on_other_telegram"
 
 
 # -- every other way a different Telegram account could reach an existing account ----------
@@ -178,7 +194,7 @@ def test_connected_with_the_bot_link_then_disconnected_is_still_protected(db: Se
     a = ApiClient()
     a.sign_in(LOCAL)
     assert (
-        telegram_link.REPLIES[telegram_link.Outcome.LINKED]
+        telegram_link.REPLIES[telegram_link.Outcome.CODE_SHOWN]
         == (_connect_with_bot_link(a, A_TG)["text"])
     )
     assert a.delete("/me/telegram").status_code == 200
@@ -232,7 +248,7 @@ def test_a_disconnected_account_cannot_be_connected_to_another_telegram_account(
     assert (response.status_code, error_code(response)) == (409, "telegram_not_linked")
     # Its own Telegram account may still be connected again.
     assert (
-        telegram_link.REPLIES[telegram_link.Outcome.LINKED]
+        telegram_link.REPLIES[telegram_link.Outcome.CODE_SHOWN]
         == (_connect_with_bot_link(a, A_TG)["text"])
     )
 
@@ -252,8 +268,8 @@ def test_a_remembered_telegram_account_never_reaches_a_second_account(db: Sessio
     assert (response.status_code, error_code(response)) == (409, "telegram_already_linked")
     browser = ApiClient()
     tg.open_link(tg.start(browser), A_TG)
-    tg.share_phone(A_TG, "251922556677")
-    assert tg.check(browser).json()["reason"] == "phone_in_use"
+    code = tg.share_phone(A_TG, "251922556677")
+    assert tg.type_code(browser, code).json()["reason"] == "phone_in_use"
     other = _user(db, "+251922556677")
     assert (other.telegram_id, other.bound_telegram_id) == (None, None)
 
@@ -286,8 +302,8 @@ def test_a_refused_number_on_a_disconnected_account_does_not_reconnect_it(db: Se
     ApiClient().sign_in("0922556677")
     browser = ApiClient()
     tg.open_link(tg.start(browser), A_TG)
-    tg.share_phone(A_TG, "251922556677")
-    assert tg.check(browser).json()["reason"] == "phone_in_use"
+    code = tg.share_phone(A_TG, "251922556677")
+    assert tg.type_code(browser, code).json()["reason"] == "phone_in_use"
     user = _user(db)
     assert (user.telegram_id, user.bound_telegram_id) == (None, A_TG)
 

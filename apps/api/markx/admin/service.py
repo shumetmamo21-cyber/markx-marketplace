@@ -13,7 +13,7 @@ from __future__ import annotations
 import statistics
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, func, select
@@ -21,7 +21,14 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import invitations
 from markx.accounts import service as accounts
-from markx.accounts.models import AccountInvitationKind, SessionKind, StaffMember, StaffRole, User
+from markx.accounts.models import (
+    AccountInvitationKind,
+    SessionKind,
+    StaffMember,
+    StaffRole,
+    TeamInvitationStatus,
+    User,
+)
 from markx.accounts.models import Session as UserSession
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.audit.models import AuditLog
@@ -31,10 +38,13 @@ from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
+from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
+from markx.orders import paying
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
 from markx.search.models import SearchQuery
 from markx.sellers.models import Seller, SellerStatus, Store
+from markx.teams import service as team_invitations
 from markx.trust.models import CaseStatus, DisputeCase
 
 # -- the audit-log viewer (AD-17) ----------------------------------------------------------
@@ -158,7 +168,7 @@ def staff_rows(db: Session) -> list[dict[str, Any]]:
             "id": staff.id,
             "user_id": user.id,
             "name": user.name,
-            # Staff accounts are made with a phone number (`create_staff`).
+            # Empty for an account that has an email address and no number.
             "phone_last4": (user.phone or "")[-4:],
             "role": staff.role,
             "is_active": staff.is_active,
@@ -213,16 +223,126 @@ def _lock_staff_table(db: Session) -> None:
     db.execute(select(func.pg_advisory_xact_lock(0x4D585354)))  # "MXST"
 
 
-def create_staff(
-    db: Session, actor: Actor, *, phone: str, name: str, role: StaffRole, password: str
-) -> accounts.NewStaff:
-    """A new staff account. The authenticator secret is shown once, to the
-    super administrator creating it, and stored only encrypted."""
-    assert actor.user_id is not None
-    return accounts.create_staff(
-        db, raw_phone=phone, name=name, role=role, password=password,
-        actor_user_id=actor.user_id, ip=actor.ip,
+def _still_administers(db: Session, actor: Actor) -> None:
+    """The caller's own staff account was checked before the staff table's
+    lock was waited for: a super administrator who was switched off or given
+    another role meanwhile lets nobody in any more. The answer is the one a
+    member of staff without that right gets."""
+    caller = db.scalar(
+        select(StaffMember.id).where(
+            StaffMember.user_id == actor.user_id,
+            StaffMember.role == StaffRole.SUPER_ADMIN.value,
+            StaffMember.is_active,
+        )
+    )
+    if caller is None:
+        raise PermissionDenied("permission_denied", "Your role does not allow this.")
+
+
+def invite_staff(
+    db: Session, actor: Actor, *, role: StaffRole, language: str, maker_name: str | None = None
+) -> team_invitations.Made:
+    """An invitation link to MarkX's staff, for one role (F-37, D-127).
+
+    No member of staff is made from a typed phone number any more. The
+    person opens the link from their own signed-in account, chooses their own
+    password and authenticator, and accepts; then the super administrator
+    who made the link confirms (`confirm_staff_invitation`). The very first
+    staff account is still made by hand on the server, with
+    `accounts.service.create_staff` (docs/DEPLOYMENT.md, "The first staff
+    account"). The rules of the link are in `markx.teams.service`.
+    """
+    _lock_staff_table(db)
+    _still_administers(db, actor)
+    return team_invitations.make(
+        db,
+        actor,
+        kind=AccountInvitationKind.STAFF,
+        seller_id=None,
+        role=role.value,
+        language=language,
+        maker_name=maker_name,
+    )
+
+
+def staff_invitations(db: Session, viewer_id: uuid.UUID) -> list[dict[str, Any]]:
+    """The open invitations to MarkX's staff, oldest first. Of the person
+    who accepted, whoever made the link sees what the staff list shows of
+    everyone: the name and the last four digits of the number."""
+    rows = team_invitations.open_rows(
+        db, kind=AccountInvitationKind.STAFF, seller_id=None, now=datetime.now(UTC)
+    )
+    return [
+        {
+            "id": row.id,
+            "role": row.role,
+            "status": row.status,
+            "created_at": row.created_at,
+            "expires_at": row.expires_at,
+            "invited_by": maker.name,
+            "accepted_at": row.accepted_at,
+            "accepted_by": team_invitations.who_accepted(
+                row, person, viewer_id=viewer_id, whole_number=False
+            ),
+            "mine": row.created_by_user_id == viewer_id,
+        }
+        for row, maker, person in rows
+    ]
+
+
+def confirm_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID) -> StaffMember:
+    """The super administrator who made the link confirms the person who
+    accepted it. Only this makes the staff account, with the password and
+    the authenticator the person chose themselves; until now they could see
+    and do nothing. A second confirmation (the first answer was lost)
+    changes nothing."""
+    _lock_staff_table(db)
+    _still_administers(db, actor)
+    row = team_invitations.locked(
+        db, invitation_id, kind=AccountInvitationKind.STAFF, seller_id=None
+    )
+    now = datetime.now(UTC)
+    if not team_invitations.to_confirm(row, actor, now):
+        staff = db.scalar(select(StaffMember).where(StaffMember.user_id == row.accepted_by_user_id))
+        assert staff is not None
+        return staff
+    user = team_invitations.accepted_person(db, row)
+    if db.scalar(select(StaffMember.id).where(StaffMember.user_id == user.id)) is not None:
+        raise Conflict("already_staff", "This person already has a staff account.")
+    assert row.staff_password_hash is not None
+    assert row.staff_totp_secret_encrypted is not None
+    staff = StaffMember(
+        user_id=user.id,
+        role=row.role,
+        password_hash=row.staff_password_hash,
+        totp_secret_encrypted=row.staff_totp_secret_encrypted,
+        # The code that proved the authenticator is not taken a second time.
+        totp_last_step=row.staff_totp_step,
+    )
+    db.add(staff)
+    team_invitations.finish(db, row, TeamInvitationStatus.CONFIRMED, actor.user_id, now)
+    db.flush()
+    record_by(
+        db, actor, "staff.create", "staff_member", staff.id,
+        after={"role": staff.role, "user_id": str(user.id), "invitation_id": str(row.id)},
     )  # fmt: skip
+    record_by(
+        db, actor, "team_invitation.confirmed", "team_invitation", row.id,
+        after={"user_id": str(user.id), "role": staff.role},
+    )  # fmt: skip
+    notifications.notify(db, user.id, "staff.invitation_confirmed", {})
+    return staff
+
+
+def cancel_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID) -> None:
+    """Cancel an open invitation to MarkX's staff: its maker, or any other
+    super administrator (PROVISIONAL P-127-3)."""
+    _lock_staff_table(db)
+    _still_administers(db, actor)
+    row = team_invitations.locked(
+        db, invitation_id, kind=AccountInvitationKind.STAFF, seller_id=None
+    )
+    team_invitations.cancel(db, actor, row)
 
 
 def change_staff_role(
@@ -244,6 +364,8 @@ def change_staff_role(
     staff.role = role.value
     db.flush()
     _end_staff_sessions(db, staff.user_id)
+    if before == StaffRole.SUPER_ADMIN:
+        _end_open_staff_links(db, actor, staff.user_id)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
     return staff
@@ -268,10 +390,19 @@ def set_staff_active(
     db.flush()
     if not active:
         _end_staff_sessions(db, staff.user_id)
+        _end_open_staff_links(db, actor, staff.user_id)
     record_by(db, actor, "staff.activate" if active else "staff.deactivate", "staff_member",
               staff.id, before={"is_active": not active},
               after={"is_active": active, "reason": reason})  # fmt: skip
     return staff
+
+
+def _end_open_staff_links(db: Session, actor: Actor, user_id: uuid.UUID) -> None:
+    """Invitation links of someone who no longer invites staff end with that
+    (D-127). The caller holds the staff table's lock."""
+    team_invitations.end_open_links_of(
+        db, actor, user_id, kind=AccountInvitationKind.STAFF, seller_id=None
+    )
 
 
 def _end_staff_sessions(db: Session, user_id: uuid.UUID) -> None:
@@ -412,6 +543,10 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         select(func.count())
         .select_from(DisputeCase)
         .where(DisputeCase.status != CaseStatus.RESOLVED),
+    ) + _count(
+        # A digital product paid for and not released (D-132).
+        db,
+        select(func.count()).select_from(SellerOrder).where(paying.waiting_for_staff()),
     )
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     live = (

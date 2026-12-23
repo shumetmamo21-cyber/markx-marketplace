@@ -559,6 +559,7 @@ class Counted:
 
     total: int
     confirmations: int
+    notices: int
 
 
 def counted(db: DbSession, now: datetime) -> Counted:
@@ -566,25 +567,29 @@ def counted(db: DbSession, now: datetime) -> Counted:
         select(
             func.count(),
             func.count().filter(EmailRecord.purpose == EmailPurpose.CONFIRM.value),
+            func.count().filter(EmailRecord.purpose == EmailPurpose.NOTICE.value),
         ).where(
             EmailRecord.created_at > now - TOTAL_WINDOW,
             EmailRecord.status != EmailStatus.FAILED.value,
         )
     ).one()
-    return Counted(total=int(row[0]), confirmations=int(row[1]))
+    return Counted(total=int(row[0]), confirmations=int(row[1]), notices=int(row[2]))
 
 
 def has_room(db: DbSession, purpose: EmailPurpose, now: datetime) -> bool:
     """Whether one more email for `purpose` fits the total for 24 hours
     (`email.daily_total`, always under 400, P-122-1). Confirmations stop
     earlier (`email.daily_confirmations`, P-122-2), so that someone who forgot
-    their password is not kept waiting by new accounts."""
+    their password is not kept waiting by new accounts, and so do the notices
+    of what changed on an account (`email.daily_notices`, P-130-4)."""
     used = counted(db, now)
     if used.total >= settings_store.get_int(db, "email.daily_total"):
         return False
-    return purpose is not EmailPurpose.CONFIRM or used.confirmations < settings_store.get_int(
-        db, "email.daily_confirmations"
-    )
+    if purpose is EmailPurpose.CONFIRM:
+        return used.confirmations < settings_store.get_int(db, "email.daily_confirmations")
+    if purpose is EmailPurpose.NOTICE:
+        return used.notices < settings_store.get_int(db, "email.daily_notices")
+    return True
 
 
 class NoRoom(StrEnum):
@@ -598,6 +603,11 @@ class NoRoom(StrEnum):
 # what is asked for in a browser that has signed in to the account before:
 # strangers can use up the share, never these.
 KEPT_FOR_KNOWN_BROWSERS = 5
+# PROVISIONAL (P-130-5): notices of what changed (D-130) one account gets by
+# email in 24 hours. They have this count of their own, so that whoever is in
+# somebody's account cannot use up the links its owner needs to get it back.
+NOTICES_PER_ACCOUNT_PER_DAY = 5
+_NOTICES = (EmailPurpose.NOTICE.value, EmailPurpose.WARNING.value)
 
 
 def account_has_room(
@@ -610,12 +620,27 @@ def account_has_room(
         .select_from(EmailRecord)
         .where(
             EmailRecord.user_id == user_id,
+            EmailRecord.purpose.not_in(_NOTICES),
             EmailRecord.created_at > now - TOTAL_WINDOW,
             EmailRecord.status != EmailStatus.FAILED.value,
         )
     )
     share = settings_store.get_int(db, "auth.email_per_account_per_day")
     return int(used or 0) < share + (KEPT_FOR_KNOWN_BROWSERS if known_browser else 0)
+
+
+def _notices_have_room(db: DbSession, user_id: uuid.UUID, now: datetime) -> bool:
+    used = db.scalar(
+        select(func.count())
+        .select_from(EmailRecord)
+        .where(
+            EmailRecord.user_id == user_id,
+            EmailRecord.purpose == EmailPurpose.NOTICE.value,
+            EmailRecord.created_at > now - TOTAL_WINDOW,
+            EmailRecord.status != EmailStatus.FAILED.value,
+        )
+    )
+    return int(used or 0) < NOTICES_PER_ACCOUNT_PER_DAY
 
 
 def reserve(
@@ -633,7 +658,12 @@ def reserve(
     db.execute(select(func.pg_advisory_xact_lock(_TOTAL_LOCK, 0)))
     if not has_room(db, purpose, now):
         return NoRoom.TOTAL
-    if user_id is not None and not account_has_room(db, user_id, now, known_browser=known_browser):
+    if user_id is not None and not (
+        _notices_have_room(db, user_id, now)
+        if purpose is EmailPurpose.NOTICE
+        else purpose is EmailPurpose.WARNING
+        or account_has_room(db, user_id, now, known_browser=known_browser)
+    ):
         return NoRoom.ACCOUNT
     record = EmailRecord(
         id=uuid7(),
@@ -751,3 +781,31 @@ def pause(db: DbSession, now: datetime) -> Pause | None:
     )
     until = newest_end + wait
     return Pause(until, wait) if until > now else None
+
+
+# How long one email waits that the mail server did not take for a reason of
+# its own ("not now" for this address, no answer to it): after the last wait
+# it is given up. Everyone else's email goes on meanwhile.
+DEFERRED_WAITS = tuple(timedelta(minutes=minutes) for minutes in (5, 15, 45, 120))
+
+
+@dataclass(frozen=True, slots=True)
+class Again:
+    when: datetime
+    # How often the mail server did not take this email for its own reasons.
+    deferred: int
+
+
+def when_again(db: DbSession, code: EmailErrorCode, deferred: int) -> Again | None:
+    """When to try an email again that certainly did not go out; None: never."""
+    now = datetime.now(UTC)
+    if code in TROUBLE:
+        # The mail server takes nothing from MarkX: this email and every other
+        # one waits until that is over.
+        wait = pause(db, now)
+        return Again(wait.until if wait is not None else now + timedelta(minutes=1), deferred)
+    if code is not EmailErrorCode.EMAIL_DEFERRED:
+        return None  # refused for good, or not to be written: the same next time
+    if deferred >= len(DEFERRED_WAITS):
+        return None
+    return Again(now + DEFERRED_WAITS[deferred], deferred + 1)

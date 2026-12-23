@@ -45,8 +45,16 @@ from markx.notifications.models import (
     SmsStatus,
 )
 from markx.offers.models import Inventory, InventoryReservation, ReservationStatus
-from markx.orders import stalled
-from markx.orders.models import Order, OrderItem, OrderStatusEvent, SellerOrder, SellerOrderStatus
+from markx.orders import paying, stalled
+from markx.orders.models import (
+    DigitalPayment,
+    Order,
+    OrderItem,
+    OrderStatusEvent,
+    PaymentClaim,
+    SellerOrder,
+    SellerOrderStatus,
+)
 from markx.payments.models import FeeCharge, LedgerEntry
 from markx.trust.models import (
     CaseStatus,
@@ -308,6 +316,57 @@ def paid_orders_waiting(db: Session, now: datetime) -> list[Finding]:
     return findings
 
 
+def digital_payments_waiting(db: Session, now: datetime) -> list[Finding]:
+    """Digital parts whose buyer says they have paid, still not released
+    (D-132). Such a part is never cancelled by itself, so staff hear of it:
+    when the buyer's report has waited longer than staff promise to answer,
+    and when nobody reported anything but the usual fulfilment days are over."""
+    decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
+    hold = timedelta(days=settings_store.get_int(db, "orders.fulfilment_hold_days"))
+    reported = paying.waiting_for_staff()
+    rules: Sequence[tuple[str, Any, str]] = (
+        (
+            "orders.digital_problem_overdue",
+            and_(
+                reported,
+                SellerOrder.id.in_(
+                    select(DigitalPayment.seller_order_id).where(
+                        DigitalPayment.problem_reported_at < now - decide
+                    )
+                ),
+            ),
+            "digital part(s) whose buyer paid and asked for help are past the time staff "
+            "promised to look: settle them with the shop",
+        ),
+        (
+            "orders.digital_paid_waiting",
+            and_(
+                SellerOrder.status == SellerOrderStatus.CONFIRMED,
+                SellerOrder.paid_at.is_(None),
+                ~reported,
+                SellerOrder.id.in_(
+                    select(PaymentClaim.seller_order_id).where(PaymentClaim.claimed_at < now - hold)
+                ),
+            ),
+            "digital part(s) whose buyer said they paid have waited past the fulfilment days, "
+            "neither released nor cancelled: ask the shop",
+        ),
+    )
+    findings = []
+    for key, condition, words in rules:
+        count, codes = _codes(db, condition)
+        if count:
+            findings.append(
+                Finding(
+                    key=key,
+                    severity="warning",
+                    summary=f"{count} {words} ({', '.join(codes)}).",
+                    details={"count": count, "order_codes": codes},
+                )
+            )
+    return findings
+
+
 def stalled_deliveries(db: Session, now: datetime) -> list[Finding]:
     """Parts on the road, or after a failed handover, past their time limit
     with nobody moving them on (M6, D-099; `orders.stalled`).
@@ -551,6 +610,7 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
     (P-122-1), or of those that confirm an address (P-122-2)."""
     total = settings_store.get_int(db, "email.daily_total")
     confirmations = min(total, settings_store.get_int(db, "email.daily_confirmations"))
+    notices = min(total, settings_store.get_int(db, "email.daily_notices"))
     used = email.counted(db, now)
     findings: list[Finding] = []
     for key, sent, limit, what, used_up in (
@@ -562,6 +622,12 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
             "email.confirmations", used.confirmations, confirmations,
             "emails that confirm an address which MarkX may send in 24 hours",
             "new accounts get none until some hours have passed. “Forgot password?” still works",
+        ),
+        (
+            "email.notices", used.notices, notices,
+            "emails about changes on an account which MarkX may send in 24 hours",
+            "people are told of such changes in MarkX and in Telegram only until some hours "
+            "have passed",
         ),
     ):  # fmt: skip
         if limit <= 0 or sent < limit * SMS_WARNING_SHARE:
@@ -1128,6 +1194,7 @@ WATCH: tuple[Check, ...] = (
     stuck_orders,
     paid_orders_waiting,
     stalled_deliveries,
+    digital_payments_waiting,
     overdue_problems,
     sms_budget,
     sms_failures,

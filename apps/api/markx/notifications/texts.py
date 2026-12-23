@@ -53,6 +53,21 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: the buyer cancelled order {code}.",
         "am": "MarkX፦ ገዢው ትዕዛዝ {code}ን ሰርዘዋል።",
     },
+    # A digital order's buyer pays the shop directly (D-132).
+    "order.digital_paid_for_seller": {
+        "en": "MarkX: the buyer of order {code} says they have paid. Look in your telebirr or "
+        "bank account first; then record the payment in your Seller centre, or answer that you "
+        "have not received it.",
+        "am": "MarkX፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ "
+        "በሻጭ ማዕከልዎ ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት ይመልሱ።",
+    },
+    "order.digital_problem_for_seller": {
+        "en": "MarkX: the buyer of order {code} says they have paid and asked MarkX for help. "
+        "MarkX staff see this order now. Please check your account and answer in your Seller "
+        "centre.",
+        "am": "MarkX፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለው የMarkXን እርዳታ ጠይቀዋል። የMarkX ሰራተኞች ይህን ትዕዛዝ አሁን "
+        "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።",
+    },
     "order.problem_reported_for_seller": {
         "en": "MarkX: the buyer reported a problem with order {code}. Please answer in your "
         "Seller centre.",
@@ -99,6 +114,16 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "the item is yours as soon as the shop records the payment.",
         "am": "MarkX፦ ሱቁ ትዕዛዝ {code}ን አረጋግጧል። በትዕዛዝ ገጽዎ እንደሚታየው ለሱቁ ይክፈሉ፤ "
         "ክፍያው እንደተመዘገበ ዕቃው ይሰጥዎታል።",
+    },
+    # The buyer said "I have paid" and the shop answered (D-132).
+    "order.digital_not_received": {
+        "en": "MarkX: the shop says it has not received your payment for order {code}. Open your "
+        "order page to check it.",
+        "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የትዕዛዝ ገጽዎን ይክፈቱ።",
+    },
+    "order.digital_ended_unpaid": {
+        "en": "MarkX: the shop ended order {code}, because it did not receive your payment.",
+        "am": "MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል።",
     },
     "order.digital_released": {
         "en": "MarkX: your digital item for order {code} is ready. Open your order page on "
@@ -226,6 +251,86 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: the shop answered your problem report on order {code}.",
         "am": "MarkX፦ ሱቁ በትዕዛዝ {code} ላይ ላቀረቡት የችግር ሪፖርት መልስ ሰጥቷል።",
     },
+}
+
+# About the person's own account (D-130): what happened, and what to do if it
+# was not them. No name, number, address or place: whoever reads the messages
+# of this Telegram account may not be the account's owner.
+ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
+    "auth.new_sign_in": {
+        "en": "MarkX: someone just signed in to your account. If it was you, there is nothing to "
+        "do. If not: open MarkX, go to Account, “Sign-in and security”, press “Sign out on every "
+        "device”, then sign in again and change your password.",
+        "am": "MarkX፦ አሁን ወደ መለያዎ የገባ ሰው አለ። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ MarkXን "
+        "ይክፈቱ፣ በመለያዎ «መግቢያና ደህንነት» ውስጥ «በሁሉም መሣሪያዎች ውጣ»ን ይጫኑ፣ ከዚያ እንደገና ገብተው "
+        "የይለፍ ቃልዎን ይቀይሩ።",
+    },
+    "auth.telegram_connected": {
+        "en": "MarkX: this Telegram account is now connected to your MarkX account. You can sign "
+        "in with it, and your MarkX messages also come here. If you did not connect it yourself "
+        "on MarkX, contact MarkX support at once; “Disconnect Telegram” alone is not enough.",
+        "am": "MarkX፦ ይህ የቴሌግራም መለያ አሁን ከMarkX መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የMarkX "
+        "መልዕክቶችዎም ወደዚህ ይመጣሉ። በMarkX ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የMarkX ድጋፍን ያግኙ፤ "
+        "«ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም።",
+    },
+    "auth.email_added": {
+        "en": "MarkX: an email address and a password were just added to your account, and can "
+        "sign in to it. If it was not you: sign out on every device on your account page, and "
+        "contact MarkX support at once.",
+        "am": "MarkX፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ "
+        "ካልሆኑ፦ በመለያ ገጽዎ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.email_corrected": {
+        "en": "MarkX: the email address of your account was just corrected. You sign in with the "
+        "new one now. If it was not you: change your password, sign out on every device, and "
+        "contact MarkX support at once.",
+        "am": "MarkX፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ "
+        "የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.password_changed": {
+        "en": "MarkX: the password of your account was just changed, and every other device was "
+        "signed out. If it was not you: choose a new one with “Forgot password?” on the sign-in "
+        "page, and contact MarkX support.",
+        "am": "MarkX፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ፦ "
+        "በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የMarkX ድጋፍንም ያግኙ።",
+    },
+    "auth.phone_changed": {
+        "en": "MarkX: the phone number of your account was changed to the number Telegram "
+        "confirmed. If it was not you, contact MarkX support.",
+        "am": "MarkX፦ የመለያዎ ስልክ ቁጥር ቴሌግራም ወዳረጋገጠው ቁጥር ተቀይሯል። እርስዎ ካልሆኑ የMarkX ድጋፍን ያግኙ።",
+    },
+    "auth.recovery_code_issued": {
+        "en": "MarkX: MarkX support made a recovery code for your account. If you did not ask for "
+        "it, sign in to MarkX now and cancel it on your account page: then it never works.",
+        "am": "MarkX፦ የMarkX ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ MarkX ይግቡና "
+        "በመለያ ገጽዎ ይሰርዙት፤ ያኔ በፍጹም አይሠራም።",
+    },
+    "auth.recovery_cancelled": {
+        "en": "MarkX: a recovery code for your account was cancelled. It will never work.",
+        "am": "MarkX፦ ለመለያዎ የተዘጋጀ የማስመለሻ ኮድ ተሰርዟል። በፍጹም አይሠራም።",
+    },
+}
+TELEGRAM_TEXTS |= ACCOUNT_TEXTS
+TELEGRAM_TEXTS["order.digital_not_received"] = {
+    "en": "MarkX: the shop says it has not received your payment for order {code}. Open your order "
+    "page to check where you paid and the payment’s reference, to correct it, to cancel, or to "
+    "ask MarkX for help.",
+    "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን መለያ ቁጥር ለማረጋገጥ፣ "
+    "ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የMarkXን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።",
+}
+TELEGRAM_TEXTS["order.digital_ended_unpaid"] = {
+    "en": "MarkX: the shop ended order {code}, because it did not receive your payment. If you did "
+    "pay, contact MarkX support and have the payment’s reference at hand.",
+    "am": "MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የMarkX ድጋፍን ያግኙ።",
+}
+TELEGRAM_TEXTS["seller.payment_details_changed"] = {
+    "en": "MarkX: where the buyers of your digital products pay you was just written or changed. "
+    "If it was you, there is nothing to do. If not: correct it in your Seller centre under "
+    "“Where buyers pay you”, change your password, sign out on every device, and contact MarkX "
+    "support at once.",
+    "am": "MarkX፦ የዲጂታል ዕቃዎችዎ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ "
+    "አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
+    "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።",
 }
 
 # The placeholders a Telegram text may use, each with the one parameter it

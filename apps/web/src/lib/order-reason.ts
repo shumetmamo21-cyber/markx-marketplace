@@ -11,6 +11,8 @@ export function reasonText(t: Pick<Messages, "orders" | "problemType" | "decisio
     cancelled_by_buyer: t.orders.reason_cancelled_by_buyer,
     no_answer_in_time: t.orders.reason_no_answer_in_time,
     fulfilment_hold_expired: t.orders.reason_fulfilment_hold_expired,
+    // The shop ended a digital order that was said to be paid (D-132).
+    payment_not_received: t.orders.reason_payment_not_received,
     ...t.problemType,
     ...t.decision,
   };

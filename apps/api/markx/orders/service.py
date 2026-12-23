@@ -34,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select, text, update
+from sqlalchemy import ColumnElement, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -86,7 +86,7 @@ from markx.offers.models import (
     OfferStatus,
     ReservationStatus,
 )
-from markx.orders import stalled
+from markx.orders import paying, stalled
 from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -1102,14 +1102,20 @@ def open_order_count(db: Session, user_id: uuid.UUID, *, now: datetime | None = 
 def _open_orders(db: Session, whose: Any, *, now: datetime) -> int:
     """`open_order_count` for any one buyer: an account, a guest's phone
     number or the network address guest orders came from (D-108)."""
-    return int(
-        db.scalar(
+
+    def count(*more: Any) -> int:
+        query = (
             select(func.count(func.distinct(SellerOrder.order_id)))
             .join(Order, Order.id == SellerOrder.order_id)
-            .where(whose, SellerOrder.status.in_(list(OPEN)), ~stalled.stalled(db, now))
+            .where(whose, SellerOrder.status.in_(list(OPEN)), ~stalled.stalled(db, now), *more)
         )
-        or 0
-    )
+        return int(db.scalar(query) or 0)
+
+    # One order that the buyer says is paid, and asked MarkX for help with, is
+    # left out (D-132, PROVISIONAL P-132-4). Only one: or saying so again and
+    # again would open more and more orders.
+    everything = count()
+    return max(count(~paying.waiting_for_staff()), everything - 1) if everything else 0
 
 
 # -- limits against holding a rival's stock (H2, D-099) ----------------------------------
@@ -1839,6 +1845,46 @@ def place_guest_order(
     return order, False
 
 
+# PROVISIONAL P-128-3: how long the browser a guest ordered with gets the
+# order's link again (D-128).
+GUEST_LINK_AGAIN = timedelta(minutes=30)
+
+
+def guest_order_again(
+    db: Session, *, cart_token: str, idempotency_key: str, now: datetime | None = None
+) -> Order:
+    """The order a guest placed a moment ago, for a page that was loaded
+    again, or whose answer was lost with the connection (D-128). The link is
+    the only way to it, and MarkX cannot send it.
+
+    It takes two things together: this browser's cart cookie, which no script
+    can read, and the key the order was placed with, which only the tab that
+    placed it has. So on a phone others use too, another tab finds nothing;
+    and after `GUEST_LINK_AGAIN` nobody does. Nor is an order that was
+    cancelled as a whole found again: "is placed" is no longer so, and the
+    page is there for the next one. One answer for everything else."""
+    now = now or _now()
+    cart = cart_for_token(db, cart_token)
+    order = (
+        db.scalar(
+            select(Order).where(
+                Order.guest_browser_hash == cart.anon_token_hash,
+                Order.idempotency_key == idempotency_key,
+                Order.created_at > now - GUEST_LINK_AGAIN,
+                exists().where(
+                    SellerOrder.order_id == Order.id,
+                    SellerOrder.status != SellerOrderStatus.CANCELLED.value,
+                ),
+            )
+        )
+        if cart is not None and cart.anon_token_hash is not None
+        else None
+    )
+    if order is None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return order
+
+
 # -- moving a seller order (G.6) -------------------------------------------------------
 
 
@@ -1981,6 +2027,9 @@ def seller_respond(
     if accept:
         if seller.status != SellerStatus.ACTIVE:
             raise Conflict("seller_not_active", "Your store must be active to confirm orders.")
+        if order.is_digital:
+            # Where the buyer pays, kept with the order (D-132).
+            paying.keep_where_to_pay(db, seller, seller_order)
         made_to_order = db.scalar(
             select(func.count())
             .select_from(OrderItem)
@@ -2805,12 +2854,18 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
                 # it keeps its stock and the operations watch asks staff to
                 # settle it (D-086, `paid_orders_waiting`).
                 SellerOrder.paid_at.is_(None),
+                # Nor one whose buyer says it is paid (D-132).
+                ~paying.claimed(),
             )
             .order_by(SellerOrder.id)
             .limit(EXPIRY_BATCH)
             .with_for_update(key_share=True, skip_locked=True)
         )
     )
+    # Asked again now that the rows are held: "I have paid" may have come in
+    # between, and it is written under the same lock.
+    said_paid = paying.claims_of(db, [so.id for so in due])
+    due = [so for so in due if so.id not in said_paid]
     for seller_order in due:
         _move(
             db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.SYSTEM,
@@ -3035,6 +3090,114 @@ def _record_digital_payment(
     return seller_order
 
 
+def _own_digital_part(
+    db: Session, user: User, order_id: uuid.UUID, seller_order_id: uuid.UUID
+) -> tuple[Order, SellerOrder]:
+    """The signed-in buyer's own digital part, locked."""
+    order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
+    if order is None:
+        # The same answer for another buyer's order and one that does not exist.
+        raise NotFound("order_not_found", "That order was not found.")
+    seller_order = db.scalar(
+        select(SellerOrder)
+        .where(SellerOrder.id == seller_order_id, SellerOrder.order_id == order.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if seller_order is None:
+        raise NotFound("order_not_found", "That order was not found.")
+    if not order.is_digital:
+        raise Conflict("order_not_digital", "This order is paid when the goods are handed over.")
+    return order, seller_order
+
+
+def buyer_says_paid(
+    db: Session,
+    user: User,
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    *,
+    method: str,
+    reference: str,
+    now: datetime | None = None,
+) -> SellerOrder:
+    """ "I have paid" on an accepted digital part (D-132): kept, and told to
+    the shop at once. It releases nothing: only the shop's own record of the
+    payment does (`_record_digital_payment`)."""
+    order, seller_order = _own_digital_part(db, user, order_id, seller_order_id)
+    now = now or _now()
+    if paying.claim(db, seller_order, method=method, reference=reference, now=now):
+        _notify_seller(db, seller_order, order, "order.digital_paid_for_seller")
+    return seller_order
+
+
+def seller_says_not_received(
+    db: Session,
+    seller: Seller,
+    member: SellerMember,
+    actor: Actor,
+    seller_order_id: uuid.UUID,
+    *,
+    claim_id: uuid.UUID,
+    now: datetime | None = None,
+) -> SellerOrder:
+    """The shop answers "I have paid" with "I have not received it" (D-132)."""
+    seller_order = _own_seller_order(db, seller, member, seller_order_id)
+    now = now or _now()
+    if paying.not_received(db, seller_order, claim_id=claim_id, user_id=member.user_id, now=now):
+        audit.record_by(
+            db, actor, "seller_order.payment_not_received", "seller_order", seller_order.id,
+            after={"claim_id": str(claim_id)},
+        )  # fmt: skip
+        _notify_buyer(db, seller_order, _parent(db, seller_order), "order.digital_not_received")
+    return seller_order
+
+
+def seller_ends_unpaid(
+    db: Session,
+    seller: Seller,
+    member: SellerMember,
+    seller_order_id: uuid.UUID,
+    *,
+    now: datetime | None = None,
+) -> SellerOrder:
+    """The buyer said they had paid, the shop found nothing, and the buyer did
+    not come back: the shop ends the order (D-132, PROVISIONAL P-132-8). A
+    person's own decision, never a job's."""
+    seller_order = _own_seller_order(db, seller, member, seller_order_id)
+    now = now or _now()
+    paying.check_may_end(db, seller_order, now=now)
+    _move(
+        db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.SELLER,
+        actor_user_id=member.user_id, reason="payment_not_received", now=now,
+    )  # fmt: skip
+    _release_everything(
+        db, [seller_order.id], actor_type=ActorType.SELLER, actor_user_id=member.user_id, now=now
+    )
+    _notify_buyer(db, seller_order, _parent(db, seller_order), "order.digital_ended_unpaid")
+    return seller_order
+
+
+def report_unreleased(
+    db: Session,
+    user: User,
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    *,
+    description: str,
+    now: datetime | None = None,
+) -> SellerOrder:
+    """The buyer paid, the shop is silent or says it received nothing: MarkX
+    staff are asked to look (D-132). The part stays as it is, so the shop can
+    still record the payment and the buyer can still cancel."""
+    order, seller_order = _own_digital_part(db, user, order_id, seller_order_id)
+    now = now or _now()
+    if paying.report(db, seller_order, words=description, now=now):
+        _notify_buyer(db, seller_order, order, "order.problem_reported")
+        _notify_seller(db, seller_order, order, "order.digital_problem_for_seller")
+    return seller_order
+
+
 def staff_reissue_handover_code(
     db: Session, actor: Actor, seller_order_id: uuid.UUID, *, reason: str
 ) -> SellerOrder:
@@ -3117,32 +3280,61 @@ def open_dispute(
 
 
 def _add_dispute_message(
-    db: Session, seller_order: SellerOrder, *, author_type: ActorType, user_id: uuid.UUID, body: str
-) -> DisputeCase:
+    db: Session,
+    seller_order: SellerOrder,
+    *,
+    author_type: ActorType,
+    user_id: uuid.UUID,
+    body: str,
+    idempotency_key: str | None,
+) -> DisputeCase | None:
     """One side adds its account or evidence to an open case. The caller holds
-    the seller order's lock, which is what guards the case."""
+    the seller order's lock, which is what guards the case. None: the same
+    message was there already. Its answer was lost with the connection, and
+    the same person sends it again with the same key (D-128), as an order
+    (D.10); that is so also when the problem was decided in between."""
     case = dispute_case(db, seller_order.id)
     if case is None:
         raise NotFound("problem_not_found", "No problem was reported on this order.")
+    if idempotency_key is not None:
+        arrived = db.scalar(
+            select(DisputeMessage.id).where(
+                DisputeMessage.case_id == case.id,
+                DisputeMessage.author_user_id == user_id,
+                DisputeMessage.idempotency_key == idempotency_key,
+            )
+        )
+        if arrived is not None:
+            return None
     if case.status == CaseStatus.RESOLVED:
         raise Conflict("problem_already_resolved", "This problem has already been decided.")
     db.add(
         DisputeMessage(
-            case_id=case.id, author_type=author_type.value, author_user_id=user_id, body=body
+            case_id=case.id, author_type=author_type.value, author_user_id=user_id, body=body,
+            idempotency_key=idempotency_key,
         )
-    )
+    )  # fmt: skip
     db.flush()
     return case
 
 
 def seller_reply_to_dispute(
-    db: Session, seller: Seller, member: SellerMember, seller_order_id: uuid.UUID, *, body: str
+    db: Session,
+    seller: Seller,
+    member: SellerMember,
+    seller_order_id: uuid.UUID,
+    *,
+    body: str,
+    idempotency_key: str | None = None,
 ) -> SellerOrder:
     """The seller answers a reported problem (S-16)."""
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
     case = _add_dispute_message(
-        db, seller_order, author_type=ActorType.SELLER, user_id=member.user_id, body=body
-    )
+        db, seller_order, author_type=ActorType.SELLER, user_id=member.user_id, body=body,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if case is None:
+        return seller_order
     if case.status == CaseStatus.OPEN:
         case.status = CaseStatus.SELLER_RESPONDED.value
         db.flush()
@@ -3151,7 +3343,13 @@ def seller_reply_to_dispute(
 
 
 def buyer_add_to_dispute(
-    db: Session, user: User, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, body: str
+    db: Session,
+    user: User,
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    *,
+    body: str,
+    idempotency_key: str | None = None,
 ) -> SellerOrder:
     """The buyer adds to their own open case."""
     order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
@@ -3167,8 +3365,12 @@ def buyer_add_to_dispute(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    _add_dispute_message(db, seller_order, author_type=ActorType.BUYER, user_id=user.id, body=body)
-    _notify_seller(db, seller_order, order, "order.problem_buyer_added")
+    case = _add_dispute_message(
+        db, seller_order, author_type=ActorType.BUYER, user_id=user.id, body=body,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if case is not None:
+        _notify_seller(db, seller_order, order, "order.problem_buyer_added")
     return seller_order
 
 

@@ -130,6 +130,13 @@ class BillsOut(PaymentTermsOut):
     bills: list[BillOut]
 
 
+class OwedBillsOut(BillsOut):
+    """What the shops of one person still have to pay MarkX (D-131)."""
+
+    # What MarkX owes them for fees taken back: set against the bills.
+    credit_santim: int
+
+
 class ShopBillsOut(BillsOut):
     # Set while an unpaid bill pauses the shop's new orders.
     orders_paused_since: datetime | None

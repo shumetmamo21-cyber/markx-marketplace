@@ -67,20 +67,25 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
     }
   });
 
-  it("tells the shop that a new person needs the link, because the number alone opens nothing", () => {
-    expect(en.seller.teamLead).toContain("a phone number alone never opens an account");
-    expect(en.seller.teamLead).toContain("invitation link");
-    expect(am.seller.teamLead).toContain("የግብዣ ማስፈንጠሪያ");
-    expect(en.seller.teamLead).not.toContain("sign in with their own phone number");
+  it("tells the shop and the super administrator that a person joins with their own account, never by a number (D-127)", () => {
+    for (const lead of [en.invite.shopLead, en.invite.staffLead]) {
+      expect(lead).toContain("accept with their own MarkX account");
+      expect(lead).toMatch(/you confirm\. Until you confirm, they can see and do nothing\.$/);
+      expect(lead).not.toMatch(/number/i);
+    }
+    for (const lead of [am.invite.shopLead, am.invite.staffLead]) {
+      expect(lead).toContain("በራሱ የማርክኤክስ መለያ ይቀበላል");
+      expect(lead).toContain("እስኪያረጋግጡ ድረስ ምንም ማየትም ሆነ ማድረግ አይችልም");
+      expect(lead).not.toContain("ቁጥር");
+    }
   });
 
   it("warns that a link opens a second account for someone who already has one with an email address", () => {
-    // Before the number is typed: how that person keeps one account.
-    expect(en.seller.memberEmailNote).toContain("connect Telegram on their account page and sign in with Telegram once");
-    expect(en.seller.memberEmailNote).toContain("a second, separate account");
-    expect(am.seller.memberEmailNote).toContain("ቴሌግራምን ያገናኝ");
-    expect(am.seller.memberEmailNote).toContain("ሁለተኛ፣ የተለየ መለያ");
-    // And with the link itself.
+    // Before D-127 the Team page said how that person kept one account while
+    // a number was typed. The new link is opened in the account they have.
+    expect(en.invited.signInFirst).toContain("sign in to your own account, or create one");
+    expect(am.invited.signInFirst).toContain("በራስዎ መለያ ይግቡ፣ ወይም መለያ ይፍጠሩ");
+    // With the link of an account made from a number before, it is still so.
     expect(en.invitation.lead).toContain("this link opens a second, separate one");
     expect(am.invitation.lead).toContain("ሁለተኛ፣ የተለየ መለያ ይከፍታል");
   });

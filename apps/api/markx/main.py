@@ -56,6 +56,7 @@ from markx.search.router import router as search_router
 from markx.sellers.router import admin_router as sellers_admin_router
 from markx.sellers.router import public_router as sellers_public_router
 from markx.sellers.router import router as sellers_router
+from markx.teams.router import router as teams_router
 
 API_PREFIX = "/api/v1"
 
@@ -126,6 +127,7 @@ def create_app() -> FastAPI:
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(_health_router())
     api.include_router(accounts_router)
+    api.include_router(teams_router)
     api.include_router(delivery_router)
     api.include_router(delivery_admin_router)
     api.include_router(catalog_router)

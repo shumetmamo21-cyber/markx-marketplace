@@ -155,6 +155,10 @@ class SellerMember(UUIDPrimaryKey, CreatedAt, Base):
             postgresql_where=text("role = 'owner' and is_active"),
         ),
         Index("ix_seller_members_user_id", "user_id"),
+        CheckConstraint(
+            "(removed_at is null) = (removed_by_user_id is null)", name="removed_by_and_when"
+        ),
+        CheckConstraint("removed_at is null or not is_active", name="removed_only_when_out"),
     )
 
     seller_id: Mapped[uuid.UUID] = mapped_column(
@@ -166,6 +170,13 @@ class SellerMember(UUIDPrimaryKey, CreatedAt, Base):
     role: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     invited_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # Who took this person out of the team, and when (D-127): a tap on the
+    # wrong person is taken back by whoever made it, for a short while. Empty
+    # for a seat that is in use, and for one switched off any other way.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
 
@@ -270,6 +281,43 @@ class SellerPayoutAccount(UUIDPrimaryKey, CreatedAt, Base):
     account_last4: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
     effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class BuyerPaymentAccount(UUIDPrimaryKey, CreatedAt, Base):
+    """Where the buyers of this shop's digital products pay it (D-132): a
+    telebirr number or a bank account, and the name on it. Not the payout
+    account above, which stays secret: this one is shown to the buyer of a
+    digital order the shop has accepted.
+
+    A row is never rewritten. A change writes a new row and marks the old one
+    `replaced`, so an order keeps the very details its buyer was told
+    (`orders.DigitalPayment`)."""
+
+    __tablename__ = "seller_buyer_payment_accounts"
+    __table_args__ = (
+        in_check("kind", ("telebirr", "bank")),
+        in_check("status", ("active", "replaced")),
+        CheckConstraint("(kind = 'bank') = (bank_name is not null)", name="bank_has_its_name"),
+        Index(
+            "uq_seller_buyer_payment_accounts_one_active",
+            "seller_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    seller_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    bank_name: Mapped[str | None] = mapped_column(Text)
+    account_name: Mapped[str] = mapped_column(Text, nullable=False)
+    account_number_encrypted: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    account_last4: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

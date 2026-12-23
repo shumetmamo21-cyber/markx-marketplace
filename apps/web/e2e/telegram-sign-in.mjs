@@ -24,6 +24,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -48,7 +49,7 @@ async function telegramSends(from, message) {
 }
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 
@@ -110,13 +111,45 @@ try {
   await shot(page, 'waiting-en');
   console.log('2 Telegram opened; the page says to share the number');
 
-  // 3. They share their own number; the page signs them in by itself.
+  // 3. They share their own number: the bot shows a code, and nobody is signed
+  // in before it is typed on this page (F-25, D-130). The page asks for it by
+  // itself, also when the phone threw it away meanwhile.
   const shared = await telegramSends(telegramId, { contact: { phone_number: phone, first_name: 'Journey', user_id: telegramId } });
-  expect(/signed in/.test(shared.text) && shared.reply_markup?.remove_keyboard === true, `bot: ${JSON.stringify(shared)}`);
+  const code = codeOf(shared);
+  await signInBox(page).getByText("MarkX's bot shows you a code in Telegram.").first().waitFor({ timeout: 15_000 });
+  const status = async () => (await page.request.get(`${BASE}/api/v1/me`)).status();
+  expect(await status() === 401, 'signed in without the code');
+  const field = signInBox(page).locator('input[name=code]');
+  expect(await field.getAttribute('inputmode') === 'numeric' && await field.getAttribute('autocomplete') === 'one-time-code', 'the field does not ask for the number keys');
+  await checkAccessibility(page, 'sign-in, the code (en)');
+  await fits(page, '/en/sign-in, the code');
+  await shot(page, 'code-en');
+  await page.goto(`${BASE}/am/sign-in?next=/en/cart`);
+  await signInBox(page).getByText('የማርክኤክስ ቦት በቴሌግራም ኮድ ያሳይዎታል።', { exact: false }).first().waitFor({ timeout: 15_000 });
+  await checkAccessibility(page, 'sign-in, the code (am)');
+  await fits(page, '/am/sign-in, the code');
+  await shot(page, 'code-am');
+  await page.goto(`${BASE}/en/sign-in?next=/en/cart`);
+  await signInBox(page).waitFor({ timeout: 15_000 });
+  // A wrong one is said, and counted; the field is ready for the next.
+  await typeCode(signInBox(page), code === '111111' ? '222222' : '111111');
+  await signInBox(page).getByRole('alert').getByText('You can try 4 more times.', { exact: false }).waitFor({ timeout: 15_000 });
+  expect(await field.inputValue() === '' && await field.evaluate((el) => el === document.activeElement), 'the field is not ready for the next try');
+  expect(await status() === 401, 'signed in with a wrong code');
+  await checkAccessibility(page, 'sign-in, a wrong code (en)');
+  await shot(page, 'code-wrong-en');
+  // Pasted as the bot's whole message, only the code remains.
+  await field.evaluate((el, text) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, text);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, `${code.slice(0, 3)} ${code.slice(3)}`);
+  expect(await field.inputValue() === code, `pasted: ${await field.inputValue()}`);
+  await typeCode(signInBox(page), code);
   await page.waitForURL((url) => url.pathname === '/en/cart', { timeout: 20_000 });
   const me = await page.evaluate(async () => (await fetch('/api/v1/me')).json());
   expect(me.phone === `+${phone}` && me.session_kind === 'customer', `me: ${JSON.stringify(me)}`);
-  console.log('3 signed in by Telegram, phone confirmed:', me.phone.slice(0, 5) + '••••' + me.phone.slice(-4));
+  console.log('3 the code, typed on the page, signs in; phone confirmed by Telegram:', me.phone.slice(0, 5) + '••••' + me.phone.slice(-4));
 
   // 4. Add the Tecno, add an address, place the order.
   await page.goto(`${BASE}/en/p/tecno-spark-20?zone=bole`);
@@ -137,9 +170,9 @@ try {
   await checkAccessibility(page, 'checkout review (en)');
   await page.getByRole('button', { name: 'Place order' }).click();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-  const status = await page.locator('section span.rounded-full').first().innerText();
+  const orderStatus = await page.locator('section span.rounded-full').first().innerText();
   await shot(page, 'order-en');
-  console.log('4 order placed after a Telegram sign-in; status:', status);
+  console.log('4 order placed after a Telegram sign-in; status:', orderStatus);
 
   // 5. Someone whose Telegram has a foreign number is refused, in words.
   for (const [lang, button, words] of [

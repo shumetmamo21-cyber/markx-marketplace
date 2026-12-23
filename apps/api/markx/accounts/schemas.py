@@ -38,6 +38,21 @@ class TelegramSignInIn(ApiModel):
     init_data: str = Field(min_length=1, max_length=8192)
 
 
+class TelegramConnectIn(ApiModel):
+    """Connect the Telegram account the Mini App runs in (D-093). `password`:
+    the account's, when `GET /me` says `proof_needed` (D-130)."""
+
+    init_data: str = Field(min_length=1, max_length=8192)
+    password: str | None = Field(default=None, min_length=1, max_length=256)
+
+
+class TelegramLinkIn(ApiModel):
+    """Ask for a link that connects Telegram. `password`: the account's, when
+    `GET /me` says `proof_needed` (D-130)."""
+
+    password: str | None = Field(default=None, min_length=1, max_length=256)
+
+
 class StaffStepUpIn(ApiModel):
     """The staff step on top of a Telegram sign-in (D-101): no phone number,
     which comes from the signed-in account."""
@@ -88,6 +103,7 @@ TelegramSignInRefusal = Literal[
     "account_has_other_telegram",
     "telegram_in_use",
     "phone_on_other_account",
+    "wrong_codes",
 ]
 
 
@@ -95,9 +111,17 @@ class TelegramWebSignInStateOut(ApiModel):
     """Where this browser's Telegram sign-in stands (D-101)."""
 
     state: Literal[
-        "none", "waiting", "waiting_for_phone", "choosing", "signed_in", "expired", "refused"
+        "none",
+        "waiting",
+        "waiting_for_phone",
+        "waiting_for_code",
+        "choosing",
+        "signed_in",
+        "expired",
+        "refused",
     ] = Field(
-        description="`choosing` (F-35, D-120): no MarkX account has this Telegram account; "
+        description="`waiting_for_code` (F-25, D-130): the bot shows a code, which is typed on "
+        "this page; nobody is signed in, and nothing is made or connected, before. `choosing` (F-35, D-120): no MarkX account has this Telegram account; "
         "nothing is made until the person chooses a new account or their email account."
     )
     expires_at: datetime | None = None
@@ -106,6 +130,23 @@ class TelegramWebSignInStateOut(ApiModel):
     )
     me: MeOut | None = Field(default=None, description="The signed-in account, once signed in.")
     is_new_account: bool = False
+    wrong_code: bool = Field(
+        default=False, description="The code just sent was not the one the bot shows (D-130)."
+    )
+    tries_left: int | None = Field(
+        default=None, description="While a code is waited for: the wrong tries it still allows."
+    )
+    choice: Literal["create", "email"] | None = Field(
+        default=None,
+        description="While `choosing`: what the person already pressed in the bot (F-35).",
+    )
+
+
+class TelegramCodeIn(ApiModel):
+    """The six digits MarkX's bot shows, typed or pasted on the page where the
+    step began (F-25, D-130)."""
+
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
 
 class TelegramEmailConnectOut(ApiModel):
@@ -139,7 +180,19 @@ class TelegramConnectionOut(ApiModel):
     telegram_messages_on: bool = Field(
         description="A provider carries MarkX messages to Telegram. False: none are sent there."
     )
-    state: Literal["not_connected", "pending", "connected", "expired", "failed", "disconnected"]
+    state: Literal[
+        "not_connected",
+        "pending",
+        "waiting_for_code",
+        "connected",
+        "expired",
+        "failed",
+        "disconnected",
+    ] = Field(
+        description="`waiting_for_code` (F-25, D-130): the link was opened in Telegram, where the "
+        "bot shows a code; it is typed here, in the session that asked for the link. Nothing is "
+        "connected before."
+    )
     connected_at: datetime | None = None
     expires_at: datetime | None = Field(
         default=None, description="When the pending link stops working."
@@ -147,6 +200,17 @@ class TelegramConnectionOut(ApiModel):
     link: str | None = Field(
         default=None,
         description="The one-time t.me link to open in Telegram. Returned once, never stored.",
+    )
+    wrong_code: bool = Field(
+        default=False, description="The code just sent was not the one the bot shows (D-130)."
+    )
+    tries_left: int | None = Field(
+        default=None, description="While a code is waited for: the wrong tries it still allows."
+    )
+    wrong_codes: bool = Field(
+        default=False,
+        description="With `failed`: the link ended because of too many wrong codes. No other "
+        "reason is said.",
     )
 
 
@@ -187,6 +251,12 @@ class MeOut(ApiModel):
     # MarkX emails to it (D-122).
     email: str | None = None
     email_confirmed: bool = False
+    new_email: str | None = Field(
+        default=None,
+        description="The corrected address, until the link that goes to it is opened (D-128). "
+        "Until then the person signs in with `email`. It stands here whether or not another "
+        "account has it.",
+    )
     email_recovery: bool = Field(
         default=False,
         description="Whether “Forgot password?” by email works for this account now: this server "
@@ -202,7 +272,14 @@ class MeOut(ApiModel):
     password_change_needs_current: bool = Field(
         default=True,
         description="A new password needs the current one: false only within 30 minutes of "
-        "a sign-in with Telegram (D-119, P-119-11).",
+        "a sign-in with Telegram, and only where “Forgot password?” by email cannot help this "
+        "account (D-119, P-119-11; D-130).",
+    )
+    proof_needed: Literal["none", "password", "sign_in"] = Field(
+        default="none",
+        description="What connecting Telegram, or adding an email address, needs in this session "
+        "(D-130): nothing within 10 minutes of the sign-in, else the account's password, or a "
+        "new sign-in where the account has no password.",
     )
     name: str | None
     language: str
@@ -318,6 +395,14 @@ class EmailConfirmIn(ApiModel):
     token: LinkToken
 
 
+class EmailCorrectionIn(ApiModel):
+    """Correct an address that is not confirmed yet (F-38, D-128)."""
+
+    email: EmailText
+    password: Password = Field(description="The account's password.")
+    language: Language = "am"
+
+
 class AddEmailIn(ApiModel):
     """Add an email address and a password to the signed-in account (D-119)."""
 
@@ -331,8 +416,8 @@ class AddEmailIn(ApiModel):
 
 
 class ChangePasswordIn(ApiModel):
-    """A new password. `current_password` is needed unless this session was
-    signed in with Telegram (D-119: "Forgot password" through Telegram)."""
+    """A new password. `current_password` is needed unless `GET /me` says
+    otherwise (`password_change_needs_current`; D-119, D-130)."""
 
     current_password: Password | None = None
     new_password: Password

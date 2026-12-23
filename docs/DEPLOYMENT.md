@@ -126,7 +126,8 @@ key** in `/root/markx-recovery/` (below).
   you while it is there.
 - **The first staff account** is made by hand, once: there is no command for
   it on a real server yet. **First sign in with Telegram on the website**
-  ("Continue with Telegram", then "Create a new account"), with the Telegram
+  ("Continue with Telegram", type the code the bot shows (D-130), then "Create
+  a new account"), with the Telegram
   account of the founder's own phone number: a phone number never connects
   Telegram to an existing account (F-36, D-121), so the staff role must go
   to the account the founder already signed in to. Then run the Python
@@ -141,10 +142,15 @@ key** in `/root/markx-recovery/` (below).
   longer reaches it. Make its invitation link by hand, once, with the second
   snippet in the same section of `docs/SETUP.md`, open it in Telegram and
   share the number with the bot's button; then sign in as above.
-- **Accounts made by number that have no Telegram account** (D-121). Since
-  D-121 each is reached only by its owner signing in with its email address
-  and password, or by an invitation link (Team page for a shop's member,
-  Staff accounts page for staff). To see how many there are, on the server:
+- **Everyone else joins by an invitation link** (F-37, D-127): a super
+  administrator makes one on the Staff accounts page and confirms whoever
+  accepted it; a shop's owner or manager does the same on the Team page. No
+  account is made from a typed phone number any more.
+- **Accounts made by number before that, without a Telegram account** (D-121).
+  Since D-121 each is reached only by its owner signing in with its email
+  address and password, or by the older invitation link (Team page for a
+  shop's member, Staff accounts page for staff). To see how many there are, on
+  the server:
 
   ```bash
   docker compose ... exec -T postgres psql -U postgres -d markx -c "
@@ -163,7 +169,8 @@ key** in `/root/markx-recovery/` (below).
   of staff and team members get an invitation link; an account with an
   email address signs in with it and connects Telegram on its account page;
   any other account has no way in while SMS is off, and needs the founder's
-  decision (F-24, F-37).
+  decision (F-24). How the number of an unused account can be freed:
+  `docs/DECISIONS.md`, D-127, section 6.
 - **Alerts** stand on the staff area's Operations page, but until the staff
   Telegram group exists they reach nobody's phone, only the log: set
   `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
@@ -287,10 +294,12 @@ out keep working until they expire.
   Empty "Sent" from time to time: customers' addresses would stay there.
 - **Under 400 emails in any 24 hours, all together** (`email.daily_total`,
   399, PROVISIONAL P-122-1; tests and both kinds of link), of which at most
-  300 confirm an address (`email.daily_confirmations`, P-122-2). Google allows
+  300 confirm an address (`email.daily_confirmations`, P-122-2), and at most 50
+  tell people that something changed on their account (`email.daily_notices`,
+  P-130-4: a new password, Telegram connected, a corrected address). Google allows
   a personal mailbox 500 and stops it for up to a day beyond that. An alert
   says when most are used, and when they are used up (`email.budget` for all
-  of them, `email.confirmations` for those 300). These alerts and the next one
+  of them, `email.confirmations` for those 300, `email.notices` for those 50). These alerts and the next one
   go where every alert goes: they always stand on the staff area's Operations
   page, and are also sent to the staff's Telegram group, until that exists only
   to the log.
@@ -403,7 +412,7 @@ step (blueprint F.0, F.13):
 | `proxy` | `nginxinc/nginx-unprivileged:1.28.2-alpine`, by digest | TLS, HTTP to HTTPS, routing, limits, HSTS | internal `/health` on 127.0.0.1:8081 | 15 s |
 | `web` | `<prefix>/web:<release>` (`apps/web/Dockerfile`) | Pages, server-side calls to the API | `GET /healthz` (liveness) | 30 s |
 | `api` | `<prefix>/api:<release>` (`apps/api/Dockerfile`) | Every business rule | `GET /api/v1/healthz/ready` (readiness) | 30 s (uvicorn drains for 20 s) |
-| `worker` | the API image, `python -m markx.worker` | Scheduled jobs, the outbox, pictures; also the scheduler | `--check-heartbeat` (a pass in the last 5 min) | 60 s (finishes the row in hand) |
+| `worker` | the API image, `python -m markx.worker` | Scheduled jobs, the outbox, pictures; also the scheduler | `--check-heartbeat` (a pass in the last 5 min; it needs nothing but Python itself, D-128) | 60 s (finishes the row in hand) |
 | `postgres` | `postgres:17.12`, by digest | The database, on a named volume, data checksums on | `pg_isready` | 60 s |
 | `backup` | `<prefix>/backup:<release>` (the `backup` stage of `apps/api/Dockerfile`), `python -m markx.backup serve` | A backup set (database and files) at start-up and daily: encrypted, uploaded, read back, signed; retries (D-094). It never deletes a backup and never runs retention (D-096); on staging and production it does not start without the bucket's object lock | a verified set under 26 h old, off-server on staging and production | 30 s |
 | `migrate` | the API image, `alembic upgrade head` | The one-time migration step; never started by `up` | — | — |

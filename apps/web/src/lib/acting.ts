@@ -37,7 +37,8 @@ function wayBack(): (() => void) | null {
     if (document.activeElement && document.activeElement !== document.body) return;
     if (at.isConnected) at.focus({ preventScroll: true });
     if (document.activeElement === at) return;
-    const heading = parts.find((part) => part?.isConnected)?.querySelector<HTMLElement>("h1, h2, h3");
+    // The nearest part that has one: a card may have none of its own (D-127).
+    const heading = parts.map((part) => (part?.isConnected ? part.querySelector<HTMLElement>("h1, h2, h3") : null)).find(Boolean);
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });

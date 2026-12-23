@@ -1,13 +1,13 @@
 """Invitation links (F-36, decided by the founder; D-121).
 
 A phone number never connects Telegram to an existing account: Ethiopian
-numbers are recycled, and a number is not a person. But MarkX makes accounts
-from a typed number in two places: a shop's team manager adds a team member
-by number (`/seller/{id}/members`), and a super administrator adds a member
-of staff by number (`/admin/staff`). When nobody has an account with that
-number, the account is new and nobody has ever signed in to it. The person
-it was made for gets in with an **invitation link made for them** by
-whoever added them:
+numbers are recycled, and a number is not a person. But until D-127 MarkX
+made accounts from a typed number in two places: a shop's team manager added
+a team member by number, and a super administrator a member of staff. No
+account is made that way any more (`markx.teams.service`); the ones that were
+made are still there, and where nobody has ever signed in to one, the person
+it was made for gets in with an **invitation link made for them** by whoever
+manages that team:
 
 1. **The inviter asks** (`create`): the shop's team manager for a member of
    that shop, a super administrator for a member of staff. MarkX makes a

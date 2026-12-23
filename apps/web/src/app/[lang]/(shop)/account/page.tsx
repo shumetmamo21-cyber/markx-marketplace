@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, MessageLanguageForm, NameForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
-import { AddEmailForm, ChangePasswordForm, SendConfirmation } from "@/components/EmailSettings";
+import { AddEmailForm, ChangePasswordForm, CorrectEmailForm, SendConfirmation } from "@/components/EmailSettings";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -95,6 +95,9 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const e = t.email;
   const apiErrors = accountErrors(t);
   const text = { account: t.account, apiErrors };
+  // What connecting Telegram, or adding an email address, needs now (D-130).
+  const proof = me.proof_needed ?? "none";
+  const signInAgain = accountSignIn(lang, view);
   const emailText = { email: settingsWords(e), apiErrors };
   // The API says it for this person only: not before the address is confirmed,
   // never for MarkX staff, and not while this server sends no email (D-122).
@@ -238,8 +241,16 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                     <span className="break-all">{fill(e.yourEmail, { email: me.email })}</span>
                     <span className={BADGE}>{me.email_confirmed ? e.confirmed : e.notConfirmed}</span>
                   </p>
-                  {me.email_confirmed ? null : <p className="text-sm text-slate">{offer.on ? e.confirmWhy : e.notConfirmedWhy}</p>}
-                  {offer.on && !me.email_confirmed ? <SendConfirmation lang={lang} t={emailText} hours={offer.confirm_hours} /> : null}
+                  {/* A corrected address waits until its link is opened (D-128). */}
+                  {me.new_email ? <Note tone="ask" className="text-sm wrap-anywhere" data-new-email="">{fill(e.waitingFor, { email: me.new_email })}</Note> : null}
+                  {me.email_confirmed || me.new_email ? null : <p className="text-sm text-slate">{offer.on ? e.confirmWhy : e.notConfirmedWhy}</p>}
+                  {offer.on && !me.email_confirmed ? <SendConfirmation lang={lang} t={emailText} hours={offer.confirm_hours} corrected={Boolean(me.new_email)} /> : null}
+                  {offer.on && !me.email_confirmed && me.has_password ? (
+                    <details data-correct-email="">
+                      <FoldTitle className="text-sm">{e.correctTitle}</FoldTitle>
+                      <CorrectEmailForm lang={lang} t={emailText} hours={offer.confirm_hours} old={me.email} />
+                    </details>
+                  ) : null}
                   {/* "Forgot it?" names Telegram only where it opens this same account:
                       its Telegram connected, on a server that has Telegram. Otherwise
                       a Telegram sign-in would make a second account (D-119). */}
@@ -249,7 +260,12 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 <>
                   <p className="text-slate">{e.withTelegramOnly}</p>
                   <h3 className="font-bold">{e.addTitle}</h3>
-                  <AddEmailForm lang={lang} t={emailText} minLength={methods.password_min_length} />
+                  {proof === "none" ? <AddEmailForm lang={lang} t={emailText} minLength={methods.password_min_length} /> : (
+                    <div className="space-y-2" data-sign-in-again="">
+                      <p className="text-sm">{a.telegram.signInLead}</p>
+                      <SignOutButton label={a.telegram.signInAgain} home={signInAgain} />
+                    </div>
+                  )}
                 </>
               )}
             </Notices>
@@ -267,7 +283,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           {me.telegram_connect_blocked_until ? (
             <Note className="text-sm" data-telegram-wait="">{fill(a.telegramWaitUntil, { time: formatDateTime(me.telegram_connect_blocked_until, lang) })}</Note>
           ) : null}
-          {telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={text} /> : (
+          {telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={{ ...text, telegramCode: t.telegramCode }} proof={proof} signIn={signInAgain} /> : (
             <section aria-labelledby="telegram" className={box}>
               <h2 id="telegram" className={HEADING}>{a.telegram.title}</h2>
               <NotLoaded t={t} />

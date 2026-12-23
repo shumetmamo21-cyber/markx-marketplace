@@ -9,15 +9,17 @@
 // it, reads it all in the audit trail in English and Amharic, sees a packed
 // rider order on the dispatch board, reads the dashboard and operations,
 // publishes a held review, dismisses a report, changes a setting and puts it
-// back, creates, re-roles and switches off a staff account, downloads an
+// back, confirms, re-roles and switches off a member of staff, downloads an
 // export, and uploads, sees rendered and takes down a picture.
-// Then a catalogue curator is created and must see only its own queues.
+// Then a catalogue curator joins and must see only its own queues.
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+
+import { teamToken } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -94,6 +96,36 @@ async function staffSignIn(page, phone, password, secret, landing) {
   signingIn = false;
 }
 
+/** Somebody becomes a member of MarkX's staff, the only way there is (F-37,
+ * D-127): a link the administrator makes on the staff page, the person's own
+ * account, password and authenticator, and the administrator's confirmation.
+ * Returns the authenticator secret, which only the person is shown;
+ * `team-invitation.mjs` goes through the person's own page. */
+async function becomesStaff(browser, watch, staff, phoneNumber, name, role, password) {
+  await staff.goto(`${BASE}/en/admin/staff`, { waitUntil: 'networkidle' }); // its scripts too
+  const inviting = staff.locator('[data-invitations]');
+  await inviting.getByLabel('Role').selectOption(role);
+  await inviting.getByRole('button', { name: 'Make an invitation link' }).click();
+  const token = teamToken((await inviting.locator('[data-team-link]').innerText()).trim());
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const person = await context.newPage();
+  watch(person, `${name}, before`);
+  await person.goto(`${BASE}/en/sign-in`);
+  const call = caller(person);
+  expect((await call('POST', '/api/v1/auth/otp/request', { phone: phoneNumber, language: 'en' })).status === 200, `no code for ${phoneNumber}`);
+  const inbox = (await call('GET', `/api/v1/dev/sms-inbox?phone=${phoneNumber}`)).body;
+  const code = inbox.at(-1).text.match(/\b\d{6}\b/)[0];
+  expect((await call('POST', '/api/v1/auth/otp/verify', { phone: phoneNumber, code })).status === 200, `${phoneNumber} is not signed in`);
+  const secret = (await call('POST', '/api/v1/me/team-invitation/staff-setup', { token })).body.totp_secret;
+  const accepted = await call('POST', '/api/v1/me/team-invitation/accept', { token, name, password, totp_code: totp(secret) });
+  expect(accepted.status === 200, `accept ${accepted.status} ${JSON.stringify(accepted.body)}`);
+  await context.close();
+  await staff.reload();
+  await inviting.locator('[data-invitation-state=accepted]', { hasText: name }).getByRole('button', { name: 'Yes, confirm' }).click();
+  await staff.getByRole('status').filter({ hasText: `${name} is a member of staff now.` }).waitFor();
+  return secret;
+}
+
 async function menu(page) {
   return page.locator('aside nav a').allInnerTexts();
 }
@@ -103,7 +135,7 @@ async function noOverflow(browser, cookies, path) {
   await context.addCookies(cookies);
   const page = await context.newPage();
   await page.goto(`${BASE}${path}`);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await context.close();
   if (wide > 0) throw new Error(`${path} is ${wide}px wider than a 360px screen`);
 }
@@ -129,6 +161,9 @@ function expect(condition, message) {
   });
   const run = Date.now() % 1_000_000;
   const phone = (offset) => `0911${String((run + offset) % 1_000_000).padStart(6, '0')}`;
+  // The API takes an order's key from 16 characters, and `run` has fewer than
+  // five digits once in a hundred runs: all six are written (D-126).
+  const orderKey = `adminqueues${String(run).padStart(6, '0')}`;
   // Each demo phone signs in once per run and the session is reused: the API
   // allows five sign-in codes per phone per hour (auth.otp_per_phone_per_hour).
   const sessions = new Map();
@@ -267,7 +302,7 @@ function expect(condition, message) {
   expect(quote.status === 200, `quote ${quote.status} ${JSON.stringify(quote.body)}`);
   const placed = await asBuyer('POST', '/api/v1/checkout', {
     address_id: address.id, deliveries, payment_method: 'cash',
-    expected_total_santim: quote.body.grand_total_santim, idempotency_key: `adminqueues${run}`,
+    expected_total_santim: quote.body.grand_total_santim, idempotency_key: orderKey,
   });
   expect(placed.status === 201, `checkout ${placed.status} ${JSON.stringify(placed.body)}`);
   const part = placed.body.seller_orders[0];
@@ -363,18 +398,11 @@ function expect(condition, message) {
   expect(restored.value === before.value, `setting not restored: ${restored.value}`);
   console.log(`10 setting ${key}: ${before.value} -> ${changed.value} -> ${restored.value}; the change is in the audit trail`);
 
-  // 11. Staff accounts: create one through the form, sign in with the secret it
-  // showed, change the role (the session ends), switch the account off.
+  // 11. Staff accounts: somebody joins by a link and is confirmed (D-127),
+  // signs in with the password and authenticator they chose; then their role
+  // is changed (the session ends) and the account switched off.
   const newPhone = phone(3);
-  await staff.goto(`${BASE}/en/admin/staff`);
-  await staff.fill('input[name=name]', `Demo Support ${run}`);
-  await staff.fill('input[name=phone]', newPhone);
-  await staff.selectOption('select[name=role]', 'support');
-  await staff.fill('input[name=password]', 'demo-only-support-password-1');
-  await staff.getByRole('button', { name: 'Create the account' }).click();
-  const shown = staff.getByRole('status').filter({ hasText: 'shown once' });
-  await shown.waitFor();
-  const newSecret = (await shown.locator('code').first().innerText()).trim();
+  const newSecret = await becomesStaff(browser, watch, staff, newPhone, `Demo Support ${run}`, 'support', 'demo-only-support-password-1');
   expect(/^[A-Z2-7]{16,}$/.test(newSecret), 'the shown secret is not a base-32 secret');
   const helper = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(helper, 'support');
@@ -391,7 +419,7 @@ function expect(condition, message) {
   await member.locator('input[name=reason]').fill('Left the support team.');
   await member.getByRole('button', { name: 'Switch off' }).click();
   await member.getByText('Switched off').waitFor();
-  console.log('11 staff account created through the form; its shown secret signed it in (support menu: 6 screens);',
+  console.log('11 somebody joined the staff by a link and was confirmed; the password and authenticator they chose signed them in (support menu: 6 screens);',
     'a new role ended its session; switched off');
 
   // 12. Exports: a file for this month downloads; an impossible period is
@@ -447,13 +475,11 @@ function expect(condition, message) {
 
   // 15. A catalogue curator sees only its own queues, and is told so elsewhere.
   const curatorPhone = phone(2);
-  const created = await asStaff('POST', '/api/v1/admin/staff', {
-    phone: curatorPhone, name: 'Demo Curator', role: 'catalogue', password: 'demo-only-curator-password-1',
-  });
-  expect(created.status === 201, `create curator ${created.status} ${JSON.stringify(created.body)}`);
+  const password = 'demo-only-curator-password-1';
+  const curatorSecret = await becomesStaff(browser, watch, staff, curatorPhone, 'Demo Curator', 'catalogue', password);
   const curator = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(curator, 'curator');
-  await staffSignIn(curator, curatorPhone, 'demo-only-curator-password-1', created.body.totp_secret, /\/en\/admin\/catalog$/);
+  await staffSignIn(curator, curatorPhone, password, curatorSecret, /\/en\/admin\/catalog$/);
   const own = await menu(curator);
   expect(own.join('|') === 'Product proposals|Products|Catalogue setup|Listing takedowns|Pictures|Reviews|Reports|Search', `curator menu: ${own}`);
   await curator.getByText('Role: Catalogue curator').waitFor();

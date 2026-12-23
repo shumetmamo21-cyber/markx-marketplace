@@ -68,8 +68,9 @@ export function BillLines({ bill, lang, t }: { bill: Bill; lang: Locale; t: T })
 }
 
 /** How to pay MarkX: the founder's details, or a plain word that they are
- * not published yet; and the overdue rule as the settings hold it. */
-export function PaymentTerms({ terms, t, owed = true }: { terms: Terms; t: T; owed?: boolean }) {
+ * not published yet; and the overdue rule as the settings hold it (`rule`: not
+ * for a shop that is closed, whose orders nothing can pause). */
+export function PaymentTerms({ terms, t, owed = true, rule = true }: { terms: Terms; t: T; owed?: boolean; rule?: boolean }) {
   const s = t.seller;
   return (
     <section className={`${CARD} space-y-2 p-4 text-sm`}>
@@ -80,7 +81,7 @@ export function PaymentTerms({ terms, t, owed = true }: { terms: Terms; t: T; ow
       ) : (
         <p className="font-semibold">{s.paymentDetailsMissing}</p>
       )}
-      <p className="text-slate">{fill(s.overdueRule, { days: terms.pause_after_days })}</p>
+      {rule ? <p className="text-slate">{fill(s.overdueRule, { days: terms.pause_after_days })}</p> : null}
     </section>
   );
 }
