@@ -89,6 +89,13 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
     return () => clearTimeout(id);
   }, [check]);
 
+  // A tab the phone threw away meanwhile starts at its top; the code is asked
+  // for further down.
+  const reloaded = step.status === "code" && link === null;
+  useEffect(() => {
+    if (reloaded) box.current?.scrollIntoView({ block: "center" });
+  }, [reloaded]);
+
   // While Telegram has not confirmed, ask every few seconds and at once
   // when the person comes back to this tab from Telegram.
   useEffect(() => {

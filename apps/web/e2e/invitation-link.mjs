@@ -38,6 +38,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { checkAccessibility } from './a11y.mjs';
+import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -107,7 +108,8 @@ async function signInByCode(page, phone) {
   return call;
 }
 
-/** Continue with Telegram: tap, open the sign-in link, share the number. */
+/** Continue with Telegram: tap, open the sign-in link, share the number, and
+ * type the code the bot shows (F-25, D-130). */
 async function continueWithTelegram(page, label, telegramId, phone) {
   await page.getByRole('button', { name: label }).click();
   const open = page.locator('section[data-telegram-sign-in=waiting] a');
@@ -116,7 +118,9 @@ async function continueWithTelegram(page, label, telegramId, phone) {
   const match = new RegExp(`^https://t\\.me/${BOT}\\?start=(si-[A-Za-z0-9_-]{43})$`).exec(href);
   expect(match, `link: ${href}`);
   await telegramSends(telegramId, { text: `/start ${match[1]}` });
-  return shares(telegramId, phone);
+  const answer = await shares(telegramId, phone);
+  await typeCode(signInBox(page), codeOf(answer));
+  return answer;
 }
 
 /** The owner presses the button in the member's row: returns the link's payload. */
