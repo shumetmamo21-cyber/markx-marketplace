@@ -12228,6 +12228,7 @@ watch warns when a request waits for more than 14 days.
 | --- | --- |
 | `tests/api/test_reviews.py` | A buyer no longer reads why a review is held; the test now checks that they do not, and still that staff do |
 | `tests/db/test_protection.py` | The three new tables stand in its lists |
+| Journey `every-page-a11y` | Three pages more |
 | `menu.test.ts`, `labels.test.ts`, `notifications.test.ts` | Two new places in the staff's menu, two reasons, eight messages. The message about an order that ran out of time also asks; it is still checked, word for word, that it blames nobody |
 
 ### 7. New tests
