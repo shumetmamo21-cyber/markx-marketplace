@@ -121,6 +121,10 @@ def test_filters(shelf: Shelf) -> None:
     assert set(shelf.slugs("", category="phones")) == both
     assert shelf.slugs("", brand="samsung") == [shelf.samsung["slug"]]
     assert shelf.slugs("", max_price=1_500_000) == [shelf.tecno["slug"]]
+    # A number longer than any price is no price, and no error (D-136).
+    everything = shelf.slugs("")
+    assert shelf.slugs("", max_price=10**30) == everything
+    assert shelf.slugs("", min_price=10**30) == []
     assert shelf.slugs("", min_price=1_500_000) == [shelf.samsung["slug"]]
     assert shelf.slugs("", condition="used") == []
     assert set(shelf.slugs("", condition="new")) == both

@@ -104,7 +104,10 @@ export function TelegramConnection({ initial, lang, t, proof, signIn }: { initia
     setRequesting(true);
     setProblem(null);
     setAnnouncement(null);
+    // An earlier question's answer that comes later says nothing new (D-136).
+    turn.current += 1;
     const { data, error } = await browserApi.POST("/api/v1/me/telegram/link", { body: needs === "password" ? { password } : {} });
+    turn.current += 1;
     setRequesting(false);
     if (error || !data) {
       if (errorCode(error) === "account_password_required") setNeeds("password");

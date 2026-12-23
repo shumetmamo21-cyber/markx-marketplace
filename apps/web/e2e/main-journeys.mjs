@@ -269,8 +269,23 @@ try {
 
   // 5. Telegram.
   const person = await open('the person with Telegram');
+  // The page asks whether a sign-in is waiting in this browser. On a slow network
+  // that answer ("none") can come after the next one, and must not undo it.
+  let begun;
+  const begins = new Promise((resolve) => { begun = resolve; });
+  let held = 0;
+  await person.route('**/auth/telegram/sign-in/check', async (route) => {
+    const answer = await route.fetch();
+    if (held++ === 0) await begins;
+    await route.fulfill({ response: answer }).catch(() => {});
+  });
   await go(person, '/en/sign-in?next=/en/cart', person.getByRole('button', { name: 'Continue with Telegram' }), 'signing in, with Telegram', { first: true });
+  const answered = person.waitForResponse((response) => response.url().endsWith('/auth/telegram/sign-in'));
   await press(person.getByRole('button', { name: 'Continue with Telegram' }));
+  await (await answered).finished();
+  await person.locator('section[data-telegram-sign-in=waiting] a').waitFor();
+  begun();
+  await person.waitForTimeout(1_500);
   const link = person.locator('section[data-telegram-sign-in=waiting] a');
   await link.waitFor();
   await handy(person, 'telegram-waiting');
@@ -279,6 +294,7 @@ try {
   const telegramId = 800_000_000 + randomInt(100_000_000);
   await telegramSends(telegramId, { text: `/start ${start[1]}` });
   const shown = await telegramSends(telegramId, { contact: { phone_number: `2519${digits(8)}`, first_name: 'Journey', user_id: telegramId } });
+  await person.unroute('**/auth/telegram/sign-in/check');
   await signInBox(person).waitFor();
   await handy(person, 'telegram-code');
   await typeCode(signInBox(person), codeOf(shown));
