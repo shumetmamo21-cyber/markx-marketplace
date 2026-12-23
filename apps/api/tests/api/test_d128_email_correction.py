@@ -117,7 +117,9 @@ def test_a_mistyped_address_is_corrected_once_its_own_link_is_opened(
     # A confirmed address: "Forgot password?" reaches it from now on.
     assert _ask(ApiClient(ip="198.51.100.35"), RIGHT).status_code == 202
     _worker()
-    assert _mail(email_on) == [TYPO, RIGHT, RIGHT]
+    # The notice that the address was corrected (D-130), then the link.
+    assert _mail(email_on) == [TYPO, RIGHT, RIGHT, RIGHT]
+    assert "new email address" in str(email_on.taken[2].message["Subject"])
     _token(email_on, "reset-password")
 
     # Written down for MarkX's staff without the addresses, and told to the

@@ -11,19 +11,27 @@ believed. Two proofs are accepted:
   the bot `/start <token>`; Telegram delivers that message to
   `POST /telegram/webhook` with the webhook secret in the
   `X-Telegram-Bot-Api-Secret-Token` header. The sender's id in that update
-  comes from Telegram, not from the person, so the token links exactly the
-  Telegram account that opened it.
+  comes from Telegram, not from the person. **Opening it connects nothing**
+  (F-25, decided by the founder; D-130): the bot shows that Telegram account
+  a code of six digits (`telegram_codes`), and it is connected once the code
+  is typed on the account page, in the session that asked for the link
+  (`enter_code`). So a link that somebody passes on ties nobody's Telegram to
+  their account.
 * **The Mini App's signed start-up data** (`link_with_init_data`), which
   Telegram signs with the bot token (`service.verify_telegram_init_data`).
 
 Rules, each enforced here and backed by the database:
 
-* A token is single-use (`status` leaves `pending` the first time it is
-  used, whatever the outcome), expires after `telegram_link_ttl_minutes`,
-  and is replaced by a newer one (one pending link per account: a partial
-  unique index). It is never logged, audited or stored in plain text.
-* Completing re-checks the account (still active) and the sign-in session
-  that asked (not signed out, not expired).
+* A token is for one Telegram account: the first to open it. It is
+  single-use (`status` leaves `pending` when the code is typed, when the link
+  is refused, or after five wrong codes), expires, together with its code,
+  after `telegram_link_ttl_minutes`, and is replaced by a newer one (one
+  pending link per account: a partial unique index). It is never logged,
+  audited or stored in plain text.
+* Asking for one needs the account's password, or a sign-in of the last ten
+  minutes (`passwords.prove_it_is_you`, D-130).
+* Opening it and typing the code each check the account (still active) and
+  the sign-in session that asked (not signed out, not expired).
 * One Telegram account per MarkX account and one MarkX account per Telegram
   account (`users.telegram_id` is unique). The first Telegram account
   attached is remembered for ever (`users.bound_telegram_id`, unique, never
@@ -64,7 +72,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import recovery_codes
+from markx.accounts import recovery_codes, telegram_codes
 from markx.accounts.models import (
     Session,
     SessionKind,
@@ -88,7 +96,7 @@ from markx.core.errors import (
     RateLimited,
 )
 from markx.core.security import constant_time_equal, keyed_hash, new_token
-from markx.notifications import push
+from markx.notifications import push, security
 
 logger = logging.getLogger("markx.accounts.telegram")
 
@@ -113,6 +121,8 @@ _TELEGRAM_LOCK_SPACE = 0x4D585447
 class ConnectionState(StrEnum):
     NOT_CONNECTED = "not_connected"
     PENDING = "pending"  # a link is waiting to be opened in Telegram
+    # Opened: the bot shows a code, and this session may type it (D-130).
+    WAITING_FOR_CODE = "waiting_for_code"
     CONNECTED = "connected"
     EXPIRED = "expired"  # the latest link was not used in time
     FAILED = "failed"  # the latest link was used but refused
@@ -129,12 +139,16 @@ class Connection:
     connected_at: datetime | None = None
     expires_at: datetime | None = None
     link: str | None = None
+    # While a code is waited for: the wrong tries it still allows (D-130).
+    tries_left: int | None = None
+    # The latest link ended because of wrong codes. No other reason is said.
+    wrong_codes: bool = False
 
 
 class Outcome(StrEnum):
     """What a `/start <token>` came to. Logged and answered; never the token."""
 
-    LINKED = "linked"
+    CODE_SHOWN = "code_shown"
     INVALID = "invalid"  # unknown, already used, replaced or cancelled
     EXPIRED = "expired"
     REFUSED = "refused"  # see TelegramLinkFailure
@@ -143,9 +157,14 @@ class Outcome(StrEnum):
 # The bot's answers, in both languages because the sender may not have a
 # MarkX account at all. They name no account, phone number or reason.
 REPLIES: dict[Outcome | str, str] = {
-    Outcome.LINKED: (
-        "✅ ቴሌግራምዎ ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። አሁን ወደ ማርክኤክስ መመለስ ይችላሉ።\n"
-        "Your Telegram is now connected to your MarkX account. You can return to MarkX."
+    # With the code on a line of its own above it (`telegram_codes.message`).
+    Outcome.CODE_SHOWN: (
+        "ይህ ኮድ ይህን የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ያገናኛል። " + telegram_codes.NEVER_GIVE["am"] + " "
+        "በማርክኤክስ መለያዎ «ቴሌግራም አገናኝ»ን እርስዎ ራስዎ ካልጫኑ ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ምንም አይገናኝም።\n"
+        "This code connects this Telegram account to your MarkX account. "
+        + telegram_codes.NEVER_GIVE["en"]
+        + " If you did not press “Connect Telegram” in your own MarkX account, do nothing: "
+        "nothing is connected without the code."
     ),
     Outcome.INVALID: (
         "ይህ የማገናኛ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።\n"
@@ -232,7 +251,7 @@ def _revoke_pending(db: DbSession, user_id: uuid.UUID, now: datetime) -> None:
             TelegramLinkToken.user_id == user_id,
             TelegramLinkToken.status == TelegramLinkStatus.PENDING,
         )
-        .values(status=TelegramLinkStatus.REVOKED, finished_at=now)
+        .values(status=TelegramLinkStatus.REVOKED, finished_at=now, telegram_id=None)
         .execution_options(synchronize_session=False)
     )
 
@@ -240,8 +259,12 @@ def _revoke_pending(db: DbSession, user_id: uuid.UUID, now: datetime) -> None:
 # -- the person's own view -----------------------------------------------------------------
 
 
-def connection_status(db: DbSession, user: User, *, now: datetime | None = None) -> Connection:
-    """Where the person's own Telegram connection stands. Never the Telegram id."""
+def connection_status(
+    db: DbSession, user: User, session: Session | None = None, *, now: datetime | None = None
+) -> Connection:
+    """Where the person's own Telegram connection stands. Never the Telegram
+    id. `session`: who asks; the code is waited for only where the link was
+    asked for (D-130)."""
     now = now or _now()
     available = linking_available()
     on = _messages_on()
@@ -260,13 +283,26 @@ def connection_status(db: DbSession, user: User, *, now: datetime | None = None)
     if latest is not None and (unlinked_at is None or latest.created_at > unlinked_at):
         if latest.status == TelegramLinkStatus.PENDING:
             if latest.expires_at > now:
+                if (
+                    latest.opened_at is not None
+                    and session is not None
+                    and session.id == latest.session_id
+                ):
+                    return Connection(
+                        available=available, messages_on=on,
+                        state=ConnectionState.WAITING_FOR_CODE, expires_at=latest.expires_at,
+                        tries_left=telegram_codes.CODE_TRIES - latest.code_attempts,
+                    )  # fmt: skip
                 return Connection(
                     available=available, messages_on=on, state=ConnectionState.PENDING,
                     expires_at=latest.expires_at,
                 )  # fmt: skip
             return Connection(available=available, messages_on=on, state=ConnectionState.EXPIRED)
         if latest.status == TelegramLinkStatus.FAILED:
-            return Connection(available=available, messages_on=on, state=ConnectionState.FAILED)
+            return Connection(
+                available=available, messages_on=on, state=ConnectionState.FAILED,
+                wrong_codes=latest.failure_reason == TelegramLinkFailure.WRONG_CODES,
+            )  # fmt: skip
     if unlinked_at is not None:
         return Connection(available=available, messages_on=on, state=ConnectionState.DISCONNECTED)
     return Connection(available=available, messages_on=on, state=ConnectionState.NOT_CONNECTED)
@@ -290,9 +326,22 @@ def _refuse_while_recently_recovered(db: DbSession, user: User, now: datetime) -
         )
 
 
-def start_link(db: DbSession, user: User, session: Session, actor: Actor) -> Connection:
+def _prove(
+    db: DbSession, user: User, session: Session, password: str | None, now: datetime
+) -> None:
+    # Imported here: the password code builds on the sign-in code, which
+    # imports this module.
+    from markx.accounts import passwords
+
+    passwords.prove_it_is_you(db, user, session, password=password, now=now)
+
+
+def start_link(
+    db: DbSession, user: User, session: Session, actor: Actor, *, password: str | None = None
+) -> Connection:
     """A new one-time link for the signed-in person. Any earlier link that
-    was not used yet stops working."""
+    was not used yet stops working. It needs the account's password, or a
+    sign-in of the last ten minutes (D-130)."""
     require_linking_available()
     if session.kind != SessionKind.CUSTOMER:
         # Staff powers and personal settings never mix in one session (C.1).
@@ -309,6 +358,7 @@ def start_link(db: DbSession, user: User, session: Session, actor: Actor) -> Con
             "Your account is already connected to Telegram. Disconnect it first.",
         )
     _refuse_while_recently_recovered(db, user, now)
+    _prove(db, user, session, password, now)
     _revoke_pending(db, user.id, now)
     token = new_token()
     expires_at = now + timedelta(minutes=config.telegram_link_ttl_minutes)
@@ -354,11 +404,11 @@ def disconnect(db: DbSession, user: User, actor: Actor) -> Connection:
 # -- attaching a proven Telegram account ----------------------------------------------------
 
 
-def _attach(
-    db: DbSession, user: User, telegram_id: int, now: datetime, actor: Actor, method: str
+def _why_not(
+    db: DbSession, user: User, telegram_id: int, now: datetime
 ) -> TelegramLinkFailure | None:
-    """Link `telegram_id` to the locked `user`, or say why not. The caller
-    holds the user's row lock; this takes the Telegram account's lock."""
+    """Why `telegram_id` cannot be connected to the locked `user`, or None.
+    Takes the Telegram account's lock."""
     _lock_telegram_account(db, telegram_id)
     if user.telegram_id is not None:
         # The same Telegram account again changes nothing.
@@ -380,9 +430,18 @@ def _attach(
             User.id != user.id,
         )
     )
-    if owner is not None:
-        # Connected to, or remembered by, another MarkX account.
-        return TelegramLinkFailure.TELEGRAM_IN_USE
+    # Connected to, or remembered by, another MarkX account.
+    return TelegramLinkFailure.TELEGRAM_IN_USE if owner is not None else None
+
+
+def _attach(
+    db: DbSession, user: User, telegram_id: int, now: datetime, actor: Actor, method: str
+) -> TelegramLinkFailure | None:
+    """Link `telegram_id` to the locked `user`, or say why not. The caller
+    holds the user's row lock; this takes the Telegram account's lock."""
+    refused = _why_not(db, user, telegram_id, now)
+    if refused is not None or user.telegram_id is not None:
+        return refused
     try:
         with db.begin_nested():
             user.telegram_id = telegram_id
@@ -397,15 +456,30 @@ def _attach(
         return TelegramLinkFailure.TELEGRAM_IN_USE
     _revoke_pending(db, user.id, now)
     audit.record_by(db, actor, "telegram.linked", "user", user.id, after={"method": method})
+    security.tell(db, user, security.TELEGRAM_CONNECTED)
     return None
 
 
-def link_with_init_data(db: DbSession, user: User, telegram_id: int, actor: Actor) -> None:
+def link_with_init_data(
+    db: DbSession,
+    user: User,
+    session: Session,
+    telegram_id: int,
+    actor: Actor,
+    *,
+    password: str | None = None,
+) -> None:
     """The Mini App's way (`POST /me/telegram`): the identity is already
-    verified from Telegram's signature."""
+    verified from Telegram's signature. No code: Telegram gives the signed
+    data only to the page that is open inside that very Telegram account, so
+    there is no link that somebody could pass on. The password or a sign-in
+    of the last ten minutes is needed as on the website (D-130)."""
     require_linking_available()
     user = _lock_user(db, user.id)
-    failure = _attach(db, user, telegram_id, _now(), actor, "mini_app")
+    now = _now()
+    if user.telegram_id is None:
+        _prove(db, user, session, password, now)
+    failure = _attach(db, user, telegram_id, now, actor, "mini_app")
     if failure is not None:
         # One answer for every reason: whether a Telegram account belongs to
         # someone else is not this caller's business.
@@ -415,13 +489,40 @@ def link_with_init_data(db: DbSession, user: User, telegram_id: int, actor: Acto
         )
 
 
-def _complete(db: DbSession, token: str, telegram_id: int, now: datetime) -> Outcome:
+def _session_ended(db: DbSession, row: TelegramLinkToken, now: datetime) -> bool:
+    session = db.get(Session, row.session_id)
+    return (
+        session is None
+        or session.revoked_at is not None
+        or session.expires_at <= now
+        or session.idle_expires_at <= now
+    )
+
+
+def _refuse_link(
+    db: DbSession, row: TelegramLinkToken, failure: TelegramLinkFailure, now: datetime
+) -> None:
+    row.status = TelegramLinkStatus.FAILED
+    row.failure_reason = failure.value
+    row.finished_at = now
+    row.telegram_id = None
+    db.flush()
+    audit.record_by(
+        db, Actor(type="user", user_id=row.user_id), "telegram.link_refused", "user", row.user_id,
+        after={"link_id": str(row.id), "reason": failure.value},
+    )  # fmt: skip
+
+
+def _open(db: DbSession, token: str, telegram_id: int, now: datetime) -> tuple[Outcome, str | None]:
+    """`/start <token>` from `telegram_id`: the link is that Telegram account's
+    from now on, and the bot shows it the code. Nothing is connected (F-25,
+    D-130). Returns what came of it, and the code to show."""
     digest = token_hash(token)
     owner_id = db.scalar(
         select(TelegramLinkToken.user_id).where(TelegramLinkToken.token_hash == digest)
     )
     if owner_id is None:
-        return Outcome.INVALID
+        return Outcome.INVALID, None
     # Locks in one order everywhere: the user, then their links. Asking for a
     # new link (or disconnecting) at the moment Telegram confirms the old one
     # then waits instead of deadlocking.
@@ -433,35 +534,88 @@ def _complete(db: DbSession, token: str, telegram_id: int, now: datetime) -> Out
         .execution_options(populate_existing=True)
     )
     if row is None or row.status != TelegramLinkStatus.PENDING:
-        return Outcome.INVALID
+        return Outcome.INVALID, None
+    if row.telegram_id is not None and row.telegram_id != telegram_id:
+        # Somebody else's already: the first Telegram account to open it.
+        return Outcome.INVALID, None
     if row.expires_at <= now:
-        return Outcome.EXPIRED
-    actor = Actor(type="user", user_id=user.id)
-    session = db.get(Session, row.session_id)
+        return Outcome.EXPIRED, None
     failure: TelegramLinkFailure | None
     if user.status != UserStatus.ACTIVE:
         failure = TelegramLinkFailure.ACCOUNT_INACTIVE
-    elif (
-        session is None
-        or session.revoked_at is not None
-        or session.expires_at <= now
-        or session.idle_expires_at <= now
-    ):
+    elif _session_ended(db, row, now):
         failure = TelegramLinkFailure.SESSION_ENDED
     else:
-        failure = _attach(db, user, telegram_id, now, actor, "bot_link")
-    # Used once, whatever the outcome. `_attach` revoked other pending links
-    # of this account; this one is ended explicitly.
-    row.status = TelegramLinkStatus.CONSUMED if failure is None else TelegramLinkStatus.FAILED
-    row.failure_reason = None if failure is None else failure.value
-    row.finished_at = now
+        failure = _why_not(db, user, telegram_id, now)
     if failure is not None:
-        audit.record_by(
-            db, actor, "telegram.link_refused", "user", user.id,
-            after={"link_id": str(row.id), "reason": failure.value},
-        )  # fmt: skip
-    db.flush()
-    return Outcome.LINKED if failure is None else Outcome.REFUSED
+        # Used up, as a link that connected.
+        _refuse_link(db, row, failure, now)
+        return Outcome.REFUSED, None
+    # Opened again while it waits, it shows the same code again: the bot's
+    # answer can be lost on the way.
+    if row.opened_at is None:
+        row.telegram_id = telegram_id
+        row.opened_at = now
+        db.flush()
+    return Outcome.CODE_SHOWN, telegram_codes.code_for("connect", row.id, telegram_id)
+
+
+@dataclass(frozen=True, slots=True)
+class CodeTyped:
+    connection: Connection
+    right: bool
+
+
+def enter_code(db: DbSession, user: User, session: Session, raw: str, actor: Actor) -> CodeTyped:
+    """The code from the bot, typed on the account page in the session that
+    asked for the link (F-25, D-130). A right one connects the Telegram
+    account that opened the link, under every rule checked again now; a wrong
+    one is counted, and the fifth ends the link."""
+    require_linking_available()
+    typed = telegram_codes.read_typed(raw)
+    user = _lock_user(db, user.id)
+    row = db.scalar(
+        select(TelegramLinkToken)
+        .where(
+            TelegramLinkToken.user_id == user.id,
+            TelegramLinkToken.session_id == session.id,
+            TelegramLinkToken.status == TelegramLinkStatus.PENDING,
+            TelegramLinkToken.opened_at.is_not(None),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    now = _now()
+    if row is None or row.expires_at <= now:
+        raise Conflict(
+            "telegram_code_not_waiting",
+            "No code is waited for here any more. Start again with “Connect Telegram”.",
+        )
+    telegram_id = row.telegram_id
+    assert telegram_id is not None
+    right = telegram_codes.is_right(typed, "connect", row.id, telegram_id)
+    if not right:
+        row.code_attempts += 1
+        db.flush()
+        if row.code_attempts >= telegram_codes.CODE_TRIES:
+            _refuse_link(db, row, TelegramLinkFailure.WRONG_CODES, now)
+    else:
+        failure = (
+            TelegramLinkFailure.SESSION_ENDED
+            if _session_ended(db, row, now)
+            else _attach(db, user, telegram_id, now, actor, "bot_link")
+        )
+        if failure is not None:
+            _refuse_link(db, row, failure, now)
+        else:
+            # `_attach` ended the account's other links; this one was used.
+            row.status = TelegramLinkStatus.CONSUMED
+            row.failure_reason = None
+            row.finished_at = now
+            row.telegram_id = None
+            db.flush()
+    logger.info("telegram link code typed", extra={"outcome": "right" if right else "wrong"})
+    return CodeTyped(connection=connection_status(db, user, session, now=now), right=right)
 
 
 # -- the webhook ---------------------------------------------------------------------------
@@ -538,7 +692,8 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     An update is handled once: its id is stored in the same transaction as
     whatever it changed. A repeated bot update changes nothing and is
     answered with the current state, so an answer lost on the way back to
-    Telegram is not lost for good (D-102).
+    Telegram is not lost for good (D-102). That is so for a code as well
+    (D-130): the bot is the only place that shows it.
     """
     # Imported here: the bot builds on the accounts package.
     from markx.telegram_bot import service as bot
@@ -553,10 +708,20 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     ).first()
     if first_time is None:
         logger.info("telegram update ignored", extra={"outcome": "duplicate"})
-        again = bot.handle(db, data, replay=True)
+        again = _code_again(db, data) or bot.handle(db, data, replay=True)
         return again if again is not None else WebhookReply.nothing()
 
-    if isinstance(data.get("callback_query"), dict):
+    callback = data.get("callback_query")
+    if isinstance(callback, dict):
+        # F-35's two choices, under the message with the code (D-130).
+        from markx.accounts import telegram_sign_in
+
+        if callback.get("data") in ("si:create", "si:email"):
+            who = bot._sender_and_chat(callback.get("message"), callback.get("from"))
+            if who is None:
+                return _ignored("not_a_private_chat_with_a_person")
+            answer = telegram_sign_in.choice_from_telegram(db, callback["data"], who[0])
+            return answer if answer is not None else _ignored("rate_limited")
         answer = bot.handle(db, data, replay=False)
         return answer if answer is not None else _ignored("not_a_bot_button")
 
@@ -591,7 +756,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
             answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     assert isinstance(text, str)
-    if text in telegram_sign_in.CHOICE_BUTTONS:
+    if text in telegram_sign_in.CHOICES:
         # F-35 (D-120): the person's choice when no MarkX account has their
         # Telegram account yet.
         answer = telegram_sign_in.choice_from_telegram(db, text, sender_id)
@@ -626,11 +791,61 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         )
     except RateLimited:
         return _ignored("rate_limited")
-    outcome = (
-        _complete(db, payload, sender_id, _now()) if _TOKEN.fullmatch(payload) else Outcome.INVALID
+    outcome, code = (
+        _open(db, payload, sender_id, _now())
+        if _TOKEN.fullmatch(payload)
+        else (Outcome.INVALID, None)
     )
     logger.info("telegram link attempt", extra={"outcome": outcome.value})
+    if code is not None:
+        return telegram_codes.message(chat_id, code, REPLIES[outcome])
     return WebhookReply.message(chat_id, REPLIES[outcome])
+
+
+def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:
+    """Telegram delivers an update again when it did not get the answer. Where
+    that answer was a code which is still waited for, the bot shows the same
+    code once more. Only reads: nothing is opened, counted or changed."""
+    from markx.accounts import telegram_sign_in
+    from markx.telegram_bot import service as bot
+
+    callback = data.get("callback_query")
+    if isinstance(callback, dict):
+        if callback.get("data") not in telegram_sign_in.CHOICES:
+            return None
+        who = bot._sender_and_chat(callback.get("message"), callback.get("from"))
+        return telegram_sign_in.code_again(db, who[0]) if who is not None else None
+    message = data.get("message")
+    if not isinstance(message, dict):
+        return None
+    who = bot._sender_and_chat(message, message.get("from"))
+    if who is None:
+        return None
+    sender_id, text = who[0], message.get("text")
+    if text is None and isinstance(message.get("contact"), dict):
+        return telegram_sign_in.code_again(db, sender_id)
+    if not isinstance(text, str) or len(text) > 4096:
+        return None
+    if text in telegram_sign_in.CHOICES:
+        return telegram_sign_in.code_again(db, sender_id)
+    match = _START.fullmatch(text)
+    payload = match.group(1) if match is not None else None
+    if payload is None:
+        return None
+    if telegram_sign_in.PAYLOAD.fullmatch(payload):
+        return telegram_sign_in.code_again(db, sender_id)
+    row = db.scalar(
+        select(TelegramLinkToken).where(
+            TelegramLinkToken.token_hash == token_hash(payload),
+            TelegramLinkToken.status == TelegramLinkStatus.PENDING,
+            TelegramLinkToken.telegram_id == sender_id,
+            TelegramLinkToken.expires_at > _now(),
+        )
+    )
+    if row is None:
+        return None
+    code = telegram_codes.code_for("connect", row.id, sender_id)
+    return telegram_codes.message(sender_id, code, REPLIES[Outcome.CODE_SHOWN])
 
 
 def _ignored(why: str) -> dict[str, Any]:

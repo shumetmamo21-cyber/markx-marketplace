@@ -953,7 +953,10 @@ def test_a_request_from_before_a_new_password_sends_no_link(
     assert changed.status_code == 200
     sent = len(email_on.taken)
     _worker()
-    assert len(email_on.taken) == sent
+    # No link; only the notice that the password was changed (D-130).
+    [notice] = email_on.taken[sent:]
+    assert "Your password was changed" in str(notice.message["Subject"])
+    assert "reset-password" not in notice.part("plain")
 
 
 def test_the_reset_ends_a_code_staff_made_that_still_waits(

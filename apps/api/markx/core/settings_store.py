@@ -776,6 +776,17 @@ _SPECS: tuple[SettingSpec, ...] = (
         399,
     ),
     SettingSpec(
+        "email.daily_notices",
+        50,
+        "int",
+        "PROVISIONAL (P-130-4), to be confirmed before going live: of those emails, how many may "
+        "tell people that something changed on their account (Telegram connected, a new "
+        "password, an email address). The warning about a recovery code made by staff is not "
+        "held by this number, only by the total.",
+        0,
+        399,
+    ),
+    SettingSpec(
         "auth.email_requests_per_ip_per_hour",
         20,
         "int",

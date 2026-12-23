@@ -36,6 +36,7 @@ from markx.notifications import service as notifications
 from markx.notifications.models import NotificationDelivery, Outbox
 from markx.notifications.push import read_dev_push_outbox
 from markx.worker.runner import run_once
+from tests import telegram_play as tg
 from tests.conftest import (
     TEST_BOT_USERNAME,
     TEST_WEBHOOK_SECRET,
@@ -119,9 +120,27 @@ def _open_link(token: str, telegram_id: int = TG) -> dict[str, Any]:
 
 
 def _replied(answer: dict[str, Any], outcome: telegram_link.Outcome | str) -> bool:
+    # A code stands above the words (D-130).
     return (
-        answer.get("method") == "sendMessage" and answer["text"] == telegram_link.REPLIES[outcome]
+        answer.get("method") == "sendMessage"
+        and tg.words_of(answer) == telegram_link.REPLIES[outcome]
     )
+
+
+def _type_code(client: ApiClient, answer: dict[str, Any]) -> Any:
+    """The person types the code the bot shows on their account page (D-130)."""
+    return client.post("/me/telegram/code", json={"code": tg.code_of(answer)})
+
+
+def _connect(client: ApiClient, token: str, telegram_id: int = TG) -> bool:
+    """The whole way since D-130: the link is opened in Telegram, which
+    connects nothing, and the code the bot shows is typed on the page."""
+    answer = _open_link(token, telegram_id)
+    assert _replied(answer, telegram_link.Outcome.CODE_SHOWN), answer
+    assert _state(client)["state"] == "waiting_for_code"
+    response = _type_code(client, answer)
+    assert response.status_code == 200, response.text
+    return bool(response.json()["state"] == "connected")
 
 
 def _state(client: ApiClient) -> dict[str, Any]:
@@ -170,6 +189,7 @@ def test_while_off_the_settings_say_so_and_no_link_can_be_made(db: Session) -> N
     assert _state(client) == {
         "available": False, "telegram_messages_on": True,  # the laptop's fake provider
         "state": "not_connected", "connected_at": None, "expires_at": None, "link": None,
+        "wrong_code": False, "tries_left": None, "wrong_codes": False,
     }  # fmt: skip
     response = client.post("/me/telegram/link")
     assert response.status_code == 503
@@ -249,7 +269,7 @@ def test_a_store_team_member_can_neither_see_nor_change_a_colleagues_telegram(
     manager = _person("0911000050")
     join_team(owner, seller_id, manager)
     _, token = _start(manager)
-    _open_link(token)
+    assert _connect(manager, token)
     assert _state(manager)["state"] == "connected"
 
     # The owner sees only their own connection and disconnects only their own.
@@ -279,11 +299,16 @@ def test_a_person_connects_telegram_with_a_one_time_link(db: Session) -> None:
     assert _state(client) == {
         "available": True, "telegram_messages_on": True, "state": "pending",
         "connected_at": None, "expires_at": body["expires_at"], "link": None,
+        "wrong_code": False, "tries_left": None, "wrong_codes": False,
     }  # fmt: skip
 
     answer = _open_link(token)
-    assert _replied(answer, telegram_link.Outcome.LINKED)
+    assert _replied(answer, telegram_link.Outcome.CODE_SHOWN)
     assert answer["chat_id"] == TG
+    # Start alone connects nothing: the page asks for the code (D-130).
+    assert _state(client)["state"] == "waiting_for_code"
+    assert _user(db).telegram_id is None
+    assert _type_code(client, answer).json()["state"] == "connected"
 
     state = _state(client)
     assert state["state"] == "connected"
@@ -302,7 +327,8 @@ def test_the_bot_command_may_name_the_bot() -> None:
     client = _person()
     _, token = _start(client)
     answer = _webhook(_message(f"/start@{TEST_BOT_USERNAME} {token}")).json()
-    assert _replied(answer, telegram_link.Outcome.LINKED)
+    assert _replied(answer, telegram_link.Outcome.CODE_SHOWN)
+    assert _type_code(client, answer).status_code == 200
     assert _state(client)["state"] == "connected"
 
 
@@ -310,7 +336,7 @@ def test_the_bot_command_may_name_the_bot() -> None:
 def test_an_account_already_connected_cannot_start_another_link() -> None:
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     response = client.post("/me/telegram/link")
     assert response.status_code == 409
     assert error_code(response) == "telegram_already_connected"
@@ -357,7 +383,7 @@ def test_a_new_link_replaces_the_one_not_used_yet(db: Session) -> None:
     assert statuses == ["pending", "revoked"]
     assert _replied(_open_link(old), telegram_link.Outcome.INVALID)
     assert _user(db).telegram_id is None
-    assert _replied(_open_link(new), telegram_link.Outcome.LINKED)
+    assert _connect(client, new)
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -376,14 +402,14 @@ def test_an_expired_link_is_refused_and_the_settings_say_expired(db: Session) ->
     assert _state(client)["state"] == "expired"
     # A new link works.
     _, fresh = _start(client)
-    assert _replied(_open_link(fresh), telegram_link.Outcome.LINKED)
+    assert _connect(client, fresh)
 
 
 @pytest.mark.usefixtures("telegram_linking")
 def test_a_link_works_once_and_a_replay_changes_nothing(db: Session) -> None:
     client = _person()
     _, token = _start(client)
-    assert _replied(_open_link(token), telegram_link.Outcome.LINKED)
+    assert _connect(client, token)
     # The same link again, as a new message: refused, nothing changes.
     assert _replied(_open_link(token), telegram_link.Outcome.INVALID)
     # Even after disconnecting, the old link cannot connect anyone again.
@@ -463,7 +489,7 @@ def test_a_link_for_an_account_blocked_meanwhile_is_refused(db: Session) -> None
 def test_a_telegram_account_cannot_be_linked_to_a_second_markx_account(db: Session) -> None:
     first, second = _person(PHONE), _person(OTHER)
     _, token = _start(first)
-    _open_link(token)
+    assert _connect(first, token)
     _, token = _start(second)
     answer = _open_link(token)  # the same Telegram account
     assert _replied(answer, telegram_link.Outcome.REFUSED)
@@ -475,17 +501,21 @@ def test_a_telegram_account_cannot_be_linked_to_a_second_markx_account(db: Sessi
     assert state["state"] == "failed"
     assert set(state) == {
         "available", "telegram_messages_on", "state", "connected_at", "expires_at", "link",
+        "wrong_code", "tries_left", "wrong_codes",
     }  # fmt: skip
+    assert (state["wrong_code"], state["tries_left"], state["wrong_codes"]) == (False, None, False)
 
 
 @pytest.mark.usefixtures("telegram_linking")
 def test_two_accounts_linking_one_telegram_account_at_once_link_only_one(db: Session) -> None:
     phones = [f"09110002{n:02d}" for n in range(6)]
-    tokens = [_start(_person(phone))[1] for phone in phones]
+    people = [_person(phone) for phone in phones]
+    tokens = [_start(person)[1] for person in people]
     answers = _race(len(tokens), lambda i: _webhook(_message(f"/start {tokens[i]}")).json())
-    linked = [a for a in answers if _replied(a, telegram_link.Outcome.LINKED)]
-    refused = [a for a in answers if _replied(a, telegram_link.Outcome.REFUSED)]
-    assert (len(linked), len(refused)) == (1, len(tokens) - 1)
+    # Opening them connects nothing; every code is typed at the same moment.
+    assert all(_replied(a, telegram_link.Outcome.CODE_SHOWN) for a in answers)
+    typed = _race(len(tokens), lambda i: _type_code(people[i], answers[i]).json()["state"])
+    assert (typed.count("connected"), typed.count("failed")) == (1, len(tokens) - 1)
     db.rollback()
     assert db.scalar(select(func.count()).select_from(User).where(User.telegram_id == TG)) == 1
     assert sorted(db.scalars(select(TelegramLinkToken.status))) == (
@@ -493,13 +523,24 @@ def test_two_accounts_linking_one_telegram_account_at_once_link_only_one(db: Ses
     )
 
 
+def _same_browser(client: ApiClient) -> ApiClient:
+    copy = ApiClient()
+    copy.http.cookies = client.http.cookies
+    return copy
+
+
 @pytest.mark.usefixtures("telegram_linking")
 def test_one_link_opened_twice_at_once_is_used_once(db: Session) -> None:
     client = _person()
     _, token = _start(client)
     answers = _race(4, lambda i: _webhook(_message(f"/start {token}", TG + i)).json())
-    assert sum(_replied(a, telegram_link.Outcome.LINKED) for a in answers) == 1
+    shown = [a for a in answers if _replied(a, telegram_link.Outcome.CODE_SHOWN)]
+    assert len(shown) == 1
     assert sum(_replied(a, telegram_link.Outcome.INVALID) for a in answers) == 3
+    # The one code, typed several times at once, connects once.
+    copies = [_same_browser(client) for _ in range(4)]
+    statuses = _race(4, lambda i: _type_code(copies[i], shown[0]).status_code)
+    assert sorted(statuses) == [200, 409, 409, 409]
     db.rollback()
     assert (
         db.scalar(
@@ -548,10 +589,32 @@ def test_a_new_link_asked_for_while_telegram_confirms_the_old_one_never_deadlock
 
         confirm, ask = _race(2, act)
         assert confirm == 200, round_
-        # Either the new link came first (the old one is then revoked) or the
-        # confirmation did (the account is then connected): never a 500.
-        assert ask in (201, 409), round_
+        # Opening connects nothing (D-130), so a new link can always be asked
+        # for; either way round, never a 500.
+        assert ask == 201, round_
         assert client.delete("/me/telegram").status_code == 200
+    # The same for the code, which does connect.
+    for round_ in range(4):
+        other = _person(f"09110003{round_:02d}")
+        twin = _same_browser(other)
+        _, token = _start(other)
+        answer = _open_link(token, TG + 100 + round_)
+
+        def finish(
+            i: int,
+            answer: dict[str, Any] = answer,
+            other: ApiClient = other,
+            twin: ApiClient = twin,
+        ) -> int:
+            if i == 0:
+                return int(_type_code(other, answer).status_code)
+            return int(twin.post("/me/telegram/link").status_code)
+
+        typed, ask = _race(2, finish)
+        # Either the new link came first (the old one, and its code, are then
+        # over) or the code did (the account is then connected).
+        assert (typed, ask) in ((200, 409), (409, 201)), round_
+        assert other.delete("/me/telegram").status_code == 200
     db.rollback()
     assert (
         db.scalar(
@@ -570,7 +633,7 @@ def test_a_new_link_asked_for_while_telegram_confirms_the_old_one_never_deadlock
 def test_disconnecting_unlinks_telegram_and_never_touches_sign_in(db: Session) -> None:
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     response = client.delete("/me/telegram")
     assert response.status_code == 200
     assert response.json()["state"] == "disconnected"
@@ -582,7 +645,7 @@ def test_disconnecting_unlinks_telegram_and_never_touches_sign_in(db: Session) -
     assert _state(_person())["state"] == "disconnected"
     # The same Telegram account may be connected again, by a new link.
     _, token = _start(client)
-    assert _replied(_open_link(token), telegram_link.Outcome.LINKED)
+    assert _connect(client, token)
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -599,7 +662,7 @@ def test_disconnecting_works_even_when_linking_is_switched_off(
 ) -> None:
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     monkeypatch.setattr(telegram_link, "get_config", get_config)
     state = _state(client)
     assert (state["available"], state["state"]) == (False, "connected")
@@ -611,18 +674,20 @@ def test_disconnecting_works_even_when_linking_is_switched_off(
 def test_after_disconnecting_no_new_notification_goes_to_telegram(db: Session) -> None:
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     user_id = _user(db).id
     notifications.notify(db, user_id, "seller.member_added", {})
     db.commit()
     _drain()
-    assert len(read_dev_push_outbox()) == 1  # linked: pushed (fake provider)
+    # Linked: pushed (fake provider), after the message that it is (D-130).
+    pushed = [m["template"] for m in read_dev_push_outbox()]
+    assert sorted(pushed) == ["auth.telegram_connected", "seller.member_added"]
 
     assert client.delete("/me/telegram").status_code == 200
     notifications.notify(db, user_id, "seller.member_removed", {})
     db.commit()
     _drain()
-    assert len(read_dev_push_outbox()) == 1  # nothing more
+    assert len(read_dev_push_outbox()) == 2  # nothing more
     db.rollback()
     latest = db.scalar(
         select(NotificationDelivery).where(NotificationDelivery.template == "seller.member_removed")
@@ -649,15 +714,18 @@ def test_connecting_does_not_resend_what_was_already_recorded(db: Session) -> No
     outbox_rows = db.scalar(select(func.count()).select_from(Outbox))
 
     _, token = _start(client)
-    _open_link(token)
-    assert _drain().done == 0
+    assert _connect(client, token)
+    # Only the message that says so, which is new (D-130).
+    assert _drain().done == 1
     db.rollback()
+    told = NotificationDelivery.template == "auth.telegram_connected"
     after = [
-        (d.id, d.status, d.reason, d.attempts) for d in db.scalars(select(NotificationDelivery))
+        (d.id, d.status, d.reason, d.attempts)
+        for d in db.scalars(select(NotificationDelivery).where(~told))
     ]
     assert after == before
-    assert db.scalar(select(func.count()).select_from(Outbox)) == outbox_rows
-    assert read_dev_push_outbox() == []
+    assert db.scalar(select(func.count()).select_from(Outbox)) == (outbox_rows or 0) + 1
+    assert [m["template"] for m in read_dev_push_outbox()] == ["auth.telegram_connected"]
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -670,13 +738,16 @@ def test_a_linked_person_gets_nothing_by_telegram_until_a_provider_is_configured
     monkeypatch.setattr(push, "get_config", lambda: unconfigured)
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     notifications.notify(db, _user(db).id, "seller.member_added", {})
     db.commit()
     _drain()
     db.rollback()
-    delivery = db.scalars(select(NotificationDelivery)).one()
-    assert (delivery.status, delivery.reason) == ("unavailable", "telegram_provider_not_configured")
+    deliveries = db.scalars(select(NotificationDelivery)).all()
+    assert {d.template for d in deliveries} == {"auth.telegram_connected", "seller.member_added"}
+    assert {(d.status, d.reason) for d in deliveries} == {
+        ("unavailable", "telegram_provider_not_configured")
+    }
     assert read_dev_push_outbox() == []
     # And the person's settings say so, rather than implying messages arrive.
     state = _state(client)
@@ -776,10 +847,17 @@ def test_a_repeated_update_is_handled_once(db: Session) -> None:
     update_ = _message(f"/start {token}")
     first = _webhook(update_).json()
     again = _webhook(update_).json()
-    assert _replied(first, telegram_link.Outcome.LINKED)
-    assert again == {"ok": True}
+    assert _replied(first, telegram_link.Outcome.CODE_SHOWN)
+    # The very same answer: the first may have been lost, and the bot is the
+    # only place that shows the code (D-130). Nothing was done twice.
+    assert again == first
     db.rollback()
     assert db.scalar(select(func.count()).select_from(TelegramUpdate)) == 1
+    opened = db.scalars(select(TelegramLinkToken)).one()
+    assert (opened.status, opened.telegram_id, opened.code_attempts) == ("pending", TG, 0)
+    assert _user(db).telegram_id is None
+    assert _type_code(client, first).json()["state"] == "connected"
+    assert _webhook(update_).json() == {"ok": True}  # used: nothing is shown
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -788,8 +866,13 @@ def test_the_same_update_delivered_twice_at_once_is_handled_once(db: Session) ->
     _, token = _start(client)
     update_ = _message(f"/start {token}")
     answers = _race(3, lambda _: _webhook(update_).json())
-    assert sum(_replied(a, telegram_link.Outcome.LINKED) for a in answers) == 1
-    assert answers.count({"ok": True}) == 2
+    shown = [a for a in answers if _replied(a, telegram_link.Outcome.CODE_SHOWN)]
+    # Each delivery is answered with the same code, and handled once (D-130).
+    assert shown == [answers[0]] * 3
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(TelegramUpdate)) == 1
+    assert _user(db).telegram_id is None
+    assert _type_code(client, shown[0]).json()["state"] == "connected"
     assert _user(db).telegram_id == TG
 
 
@@ -858,7 +941,7 @@ def test_nothing_but_start_in_a_private_chat_from_a_person_changes_anything(
     assert _user(db).telegram_id is None
     assert _state(client)["state"] == "pending"
     # The link still works afterwards: an ignored update did not use it.
-    assert _replied(_open_link(token), telegram_link.Outcome.LINKED)
+    assert _connect(client, token)
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -870,7 +953,7 @@ def test_one_telegram_account_trying_many_links_is_throttled(db: Session) -> Non
     assert _open_link(token) == {"ok": True}  # silently ignored
     assert _user(db).telegram_id is None
     # Another Telegram account is not affected.
-    assert _replied(_open_link(token, TG + 9), telegram_link.Outcome.LINKED)
+    assert _connect(client, token, TG + 9)
 
 
 @pytest.mark.usefixtures("telegram_linking")
@@ -892,7 +975,7 @@ def test_no_token_secret_or_telegram_id_reaches_the_logs_or_the_audit_trail(
     caplog.set_level(logging.DEBUG)
     first, second = _person(PHONE), _person(OTHER)
     _, token = _start(first)
-    _open_link(token)
+    assert _connect(first, token)
     _, refused = _start(second)
     _open_link(refused)  # in use elsewhere
     _open_link(refused)  # replayed
@@ -917,7 +1000,7 @@ def test_no_token_secret_or_telegram_id_reaches_the_logs_or_the_audit_trail(
 def test_no_answer_to_the_browser_names_the_telegram_account() -> None:
     client = _person()
     _, token = _start(client)
-    _open_link(token)
+    assert _connect(client, token)
     for response in (client.get("/me/telegram"), client.get("/me"), client.delete("/me/telegram")):
         assert str(TG) not in response.text
         assert "Abebe" not in response.text

@@ -60,7 +60,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
           {methods.telegram ? (
             <>
               <p className="text-center font-semibold text-slate">{e.or}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors }} next={next} label={e.continueTelegram} quiet />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet />
             </>
           ) : null}
           <p className="flex flex-wrap items-center gap-x-2">

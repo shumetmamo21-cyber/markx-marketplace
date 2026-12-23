@@ -68,7 +68,9 @@ three-part request of 22 December 2026, part 1, the checks tell the truth (D-126
 A.0000000000000000000000000000000000000000000 the same day by the same session, part 2, nobody joins a team by a
 typed phone number (D-127), and Part
 A.00000000000000000000000000000000000000000000 the same day by the same session, part 3, seven
-small repairs (D-128).
+small repairs (D-128), and Part
+A.000000000000000000000000000000000000000000000 the same day by the session that carried out the
+founder's four-part request of 23 December 2026, part 1, a Telegram link alone opens nothing (D-130).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -79,6 +81,39 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.000000000000000000000000000000000000000000000 — A Telegram link alone opens nothing (23 December 2026, D-130)
+
+Part 1 of the founder's four-part request of 23 December 2026: your decision
+F-25, "with a code". Branch `claude/loving-franklin-mjelvq`, from `main` at
+`8ab42c2`. **Nothing deployed: no server, account or paid resource. Nothing was
+deleted.** Details: `docs/DECISIONS.md`, D-130.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/telegram-code.md`. It
+   also has every new message of the bot as text.
+2. **Signing in with Telegram has one step more.** The bot shows six digits; the
+   person types them on the MarkX page where they started. A link that somebody
+   passes on gives its sender nothing.
+3. **Connecting Telegram** on the account page works the same way, and so does
+   the staff page, before the password and the authenticator.
+4. **A new password always needs the old one**, except where a link by email
+   cannot help.
+5. **You are told when something about your sign-in changes:** in MarkX, in
+   Telegram, and mostly by email too.
+6. **After you deploy this,** try it once with your own phone: sign in with
+   Telegram, press "Copy the code", paste it. No real phone has tried it yet
+   (UNKNOWN). Whoever is in the middle of signing in at that moment starts again.
+7. **What needs you:** the eight values P-130-1 to P-130-8.
+
+**For the next engineer:** whatever opens the bot from a link must show a code
+(`accounts/telegram_codes.py`) before it changes anything, or say in its
+docstring why not (the links of D-121 do). Tests and journeys type it with
+`telegram_play.type_code` and `e2e/telegram-code.mjs`. Anything that changes how
+an account is entered calls `notifications/security.tell`; a new way in calls
+`passwords.prove_it_is_you` first. Locks: accounts, then their links, also in
+the daily job.
 
 # Part A.00000000000000000000000000000000000000000000 — Seven small repairs (23 December 2026, D-128)
 

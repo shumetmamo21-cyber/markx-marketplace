@@ -126,7 +126,8 @@ key** in `/root/markx-recovery/` (below).
   you while it is there.
 - **The first staff account** is made by hand, once: there is no command for
   it on a real server yet. **First sign in with Telegram on the website**
-  ("Continue with Telegram", then "Create a new account"), with the Telegram
+  ("Continue with Telegram", type the code the bot shows (D-130), then "Create
+  a new account"), with the Telegram
   account of the founder's own phone number: a phone number never connects
   Telegram to an existing account (F-36, D-121), so the staff role must go
   to the account the founder already signed in to. Then run the Python
@@ -293,10 +294,12 @@ out keep working until they expire.
   Empty "Sent" from time to time: customers' addresses would stay there.
 - **Under 400 emails in any 24 hours, all together** (`email.daily_total`,
   399, PROVISIONAL P-122-1; tests and both kinds of link), of which at most
-  300 confirm an address (`email.daily_confirmations`, P-122-2). Google allows
+  300 confirm an address (`email.daily_confirmations`, P-122-2), and at most 50
+  tell people that something changed on their account (`email.daily_notices`,
+  P-130-4: a new password, Telegram connected, a corrected address). Google allows
   a personal mailbox 500 and stops it for up to a day beyond that. An alert
   says when most are used, and when they are used up (`email.budget` for all
-  of them, `email.confirmations` for those 300). These alerts and the next one
+  of them, `email.confirmations` for those 300, `email.notices` for those 50). These alerts and the next one
   go where every alert goes: they always stand on the staff area's Operations
   page, and are also sent to the staff's Telegram group, until that exists only
   to the log.

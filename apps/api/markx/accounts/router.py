@@ -56,8 +56,11 @@ from markx.accounts.schemas import (
     StaffOut,
     StaffSignInIn,
     StaffStepUpIn,
+    TelegramCodeIn,
+    TelegramConnectIn,
     TelegramConnectionOut,
     TelegramEmailConnectOut,
+    TelegramLinkIn,
     TelegramSignInIn,
     TelegramWebSignInIn,
     TelegramWebSignInOut,
@@ -165,7 +168,10 @@ def _me(
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
         sign_in_method=method,
-        password_change_needs_current=passwords.needs_current_password(method, signed_in_at),
+        password_change_needs_current=passwords.needs_current_password(
+            db, user, method, signed_in_at
+        ),
+        proof_needed=passwords.proof_needed(user, signed_in_at, now),
         name=user.name,
         language=user.language,
         session_kind=kind,
@@ -312,10 +318,24 @@ def start_telegram_sign_in(
 def check_telegram_sign_in(
     request: Request, response: Response, db: Db
 ) -> TelegramWebSignInStateOut:
-    """Where this browser's Telegram sign-in stands. Once Telegram confirmed
-    the person and their phone number, this answer signs the browser in,
-    exactly once (D-101)."""
+    """Where this browser's Telegram sign-in stands. Once the code from the
+    bot was typed here (D-130) and the account is settled, this answer signs
+    the browser in, exactly once (D-101)."""
     return _collect_telegram_sign_in(request, response, db)
+
+
+@router.post("/auth/telegram/sign-in/code", response_model=TelegramWebSignInStateOut, tags=["auth"])
+def enter_telegram_sign_in_code(
+    body: TelegramCodeIn, request: Request, response: Response, db: Db
+) -> TelegramWebSignInStateOut:
+    """The code MarkX's bot shows, typed in the browser that began (F-25,
+    D-130). Only a right one leads to an account; this answer then signs the
+    browser in, or asks the question of F-35. A wrong one is counted; the
+    fifth ends this sign-in."""
+    typed = web_sign_in.enter_code(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE), body.code)
+    answer = _collect_telegram_sign_in(request, response, db)
+    answer.wrong_code = typed is not None and not typed.right
+    return answer
 
 
 @router.post(
@@ -371,9 +391,12 @@ def _collect_telegram_sign_in(
     previous = _previous_token(request)
     browser = _browser_token_or_new(request)
 
-    def open_session(user: User) -> str:
+    def open_session(user: User, is_new_account: bool) -> str:
+        now = service._now()
         if previous:
             service.end_previous_session(db, user, previous)
+        # Not this browser's own session, which has just ended.
+        signed_in_elsewhere = passwords._had_other_sessions(db, user.id, now)
         token = service.start_session(
             db,
             user,
@@ -384,8 +407,9 @@ def _collect_telegram_sign_in(
             method=SignInMethod.TELEGRAM,
         )
         after_sign_in(
-            db, user, browser_token=browser, now=service._now(),
+            db, user, browser_token=browser, now=now,
             actor=Actor(type="user", user_id=user.id, ip=client_ip(request)),
+            is_new_account=is_new_account, signed_in_elsewhere=signed_in_elsewhere,
         )  # fmt: skip
         return token
 
@@ -399,6 +423,8 @@ def _collect_telegram_sign_in(
             state=checked.state.value,
             expires_at=checked.expires_at,
             reason=checked.reason,
+            tries_left=checked.tries_left,
+            choice=checked.choice,
         )
     assert checked.user is not None
     assert checked.session_token is not None
@@ -726,11 +752,12 @@ def cancel_recovery(request: Request, principal: CurrentPrincipal, db: Db) -> Me
 
 @router.post("/me/telegram", response_model=Ok, tags=["me"])
 def link_telegram(
-    body: TelegramSignInIn, request: Request, principal: CurrentPrincipal, db: Db
+    body: TelegramConnectIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:
     service.link_telegram(
-        db, principal.user, init_data=body.init_data, actor=principal.actor(request)
-    )
+        db, principal.user, principal.session, init_data=body.init_data, password=body.password,
+        actor=principal.actor(request),
+    )  # fmt: skip
     return Ok()
 
 
@@ -742,27 +769,51 @@ def _connection_out(connection: telegram_link.Connection) -> TelegramConnectionO
         connected_at=connection.connected_at,
         expires_at=connection.expires_at,
         link=connection.link,
+        tries_left=connection.tries_left,
+        wrong_codes=connection.wrong_codes,
     )
 
 
 @router.get("/me/telegram", response_model=TelegramConnectionOut, tags=["me"])
 def read_telegram_connection(principal: CurrentPrincipal, db: Db) -> TelegramConnectionOut:
     """The signed-in person's own Telegram connection (D-093)."""
-    return _connection_out(telegram_link.connection_status(db, principal.user))
+    return _connection_out(telegram_link.connection_status(db, principal.user, principal.session))
 
 
 @router.post(
     "/me/telegram/link", response_model=TelegramConnectionOut, status_code=201, tags=["me"]
 )
 def start_telegram_link(
-    request: Request, principal: CurrentPrincipal, db: Db
+    request: Request,
+    principal: CurrentPrincipal,
+    db: Db,
+    body: TelegramLinkIn | None = None,
 ) -> TelegramConnectionOut:
-    """A one-time link that connects the person's Telegram when opened in
-    Telegram (D-093). Replaces any earlier link not used yet."""
+    """A one-time link to MarkX's bot that begins connecting the person's
+    Telegram (D-093). Opening it connects nothing: the bot shows a code, for
+    `POST /me/telegram/code` (D-130). Needs the account's password unless the
+    sign-in is recent. Replaces any earlier link not used yet."""
     connection = telegram_link.start_link(
-        db, principal.user, principal.session, principal.actor(request)
-    )
+        db, principal.user, principal.session, principal.actor(request),
+        password=body.password if body is not None else None,
+    )  # fmt: skip
     return _connection_out(connection)
+
+
+@router.post("/me/telegram/code", response_model=TelegramConnectionOut, tags=["me"])
+def enter_telegram_link_code(
+    body: TelegramCodeIn, request: Request, principal: CurrentPrincipal, db: Db
+) -> TelegramConnectionOut:
+    """The code MarkX's bot shows, typed on the account page in the session
+    that asked for the link (F-25, D-130). A right one connects the Telegram
+    account that opened the link; a wrong one is counted, and the fifth ends
+    the link."""
+    typed = telegram_link.enter_code(
+        db, principal.user, principal.session, body.code, principal.actor(request)
+    )
+    out = _connection_out(typed.connection)
+    out.wrong_code = not typed.right
+    return out
 
 
 @router.delete("/me/telegram", response_model=TelegramConnectionOut, tags=["me"])
@@ -785,9 +836,10 @@ def disconnect_telegram(
 )
 def telegram_webhook(request: Request, body: bytes = Depends(_raw_body), *, db: Db) -> JSONResponse:
     """Updates from MarkX's Telegram bot (D-093). In a private chat:
-    `/start <token>` links, signs in or opens an invitation link (D-093,
-    D-101, D-121); a shared phone number and the two buttons of the first
-    sign-in answer it (D-120); the seller bot's commands and buttons answer
+    `/start <token>` begins connecting or signing in, or opens an invitation
+    link (D-093, D-101, D-121); a shared phone number and the two buttons of
+    the first sign-in answer it (D-120). Connecting and signing in end with a
+    code that is typed on MarkX's page (D-130). The seller bot's commands and buttons answer
     orders and change listings, with the same checks as the website (D-102).
     Everything else is ignored. Authenticated by the secret Telegram sends in
     X-Telegram-Bot-Api-Secret-Token; switched off unless Telegram linking is

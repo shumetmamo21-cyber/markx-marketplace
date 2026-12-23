@@ -18,8 +18,11 @@
 // confirmation, in English and Amharic, and nothing is wider than 360 px.
 //
 // Each run signs one or two new demo phones in by code.
+import { execFileSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
+
+import { codeOf, typeCode } from './telegram-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -64,6 +67,15 @@ async function telegramSends(text, { secret = SECRET, from = TELEGRAM_ID } = {})
   const update = { update_id: ++updateId, message: { message_id: 1, date: Math.floor(Date.now() / 1000), from: { id: from, is_bot: false, first_name: 'Journey' }, chat: { id: from, type: 'private' }, text } };
   const r = await fetch(`${API}/api/v1/telegram/webhook`, { method: 'POST', headers, body: JSON.stringify(update) });
   return { status: r.status, body: await r.json().catch(() => null) };
+}
+
+/** The person's sign-ins as they are after an hour, in the database. */
+function signedInAnHourAgo(userId) {
+  execFileSync('uv', ['run', 'python', '-c', `import sys
+from sqlalchemy import text
+from markx.core.db import session_scope
+with session_scope() as db:
+    db.execute(text("update sessions set created_at = created_at - interval '1 hour' where user_id = :u"), {"u": sys.argv[1]})`, userId], { cwd: new URL('../../api', import.meta.url), stdio: ['ignore', 'inherit', 'inherit'] });
 }
 
 const section = (page) => page.locator('section[aria-labelledby=telegram]');
@@ -166,9 +178,29 @@ try {
     await statusIs(page, 'waiting');
     console.log('4 webhook without or with a wrong secret: 401, nothing changes');
 
-    // 5. Telegram confirms: the page turns Connected by itself.
-    const confirmed = await telegramSends(`/start ${token}`);
-    expect(confirmed.status === 200 && confirmed.body.method === 'sendMessage' && /now connected/.test(confirmed.body.text), `confirm: ${JSON.stringify(confirmed.body)}`);
+    // 5. Start alone connects nothing (F-25, D-130): the bot shows a code, the
+    // page asks for it by itself, and only the right one connects.
+    const opened = await telegramSends(`/start ${token}`);
+    expect(opened.status === 200 && opened.body.method === 'sendMessage' && /connects this Telegram account to your MarkX account/.test(opened.body.text), `opened: ${JSON.stringify(opened.body)}`);
+    const code = codeOf(opened.body);
+    await statusIs(page, 'code');
+    await section(page).getByText('Nothing is connected until you type the code here.', { exact: false }).waitFor();
+    const waiting = await call('GET', '/api/v1/me/telegram');
+    expect(waiting.body.state === 'waiting_for_code' && waiting.body.connected_at === null, `Start alone: ${JSON.stringify(waiting.body)}`);
+    await accessible(page, 'code');
+    await fits(page, 'code');
+    await shot(page, 'code-en');
+    await page.goto(`${BASE}/am/account?show=security`);
+    await statusIs(page, 'code');
+    await fits(page, '/am/account (code)');
+    await shot(page, 'code-am');
+    await page.goto(`${BASE}/en/account`);
+    await statusIs(page, 'code');
+    await typeCode(section(page), code === '111111' ? '222222' : '111111');
+    await section(page).getByRole('alert').getByText('You can try 4 more times.', { exact: false }).waitFor({ timeout: 15_000 });
+    await statusIs(page, 'code');
+    await page.waitForTimeout(1_200); // the page takes no second tap for a moment
+    await typeCode(section(page), code);
     await statusIs(page, 'connected');
     await section(page).getByRole('status').getByText('Telegram is connected.').waitFor();
     expect(!(await page.content()).includes(String(TELEGRAM_ID)), 'the page must not show the Telegram id');
@@ -177,7 +209,7 @@ try {
     await shot(page, 'connected-en');
     const replay = await telegramSends(`/start ${token}`);
     expect(/not valid or has expired/.test(replay.body.text), 'a used link must not work twice');
-    console.log('5 Telegram confirms; the page shows Connected without a reload; replay refused');
+    console.log('5 Start alone connects nothing; a wrong code is said; the right one connects, without a reload; replay refused');
 
     // 6. Amharic.
     await page.goto(`${BASE}/am/account`);
@@ -234,6 +266,44 @@ try {
     await shot(deskPage, 'desktop-en');
     await desk.close();
     console.log('9 desktop layout');
+
+    // 10. A phone that has been signed in for a while (D-130): a new way into
+    // the account needs its password, or a new sign-in where it has none.
+    const aged = (await call('GET', '/api/v1/me')).body;
+    signedInAnHourAgo(aged.id);
+    await page.goto(`${BASE}/en/account?show=security`);
+    await statusIs(page, 'disconnected');
+    await section(page).getByRole('button', { name: 'Sign in again' }).waitFor();
+    expect(await section(page).getByRole('button', { name: 'Connect Telegram' }).count() === 0, 'connecting is offered though it would be refused');
+    await page.locator('[data-sign-in-again]').getByRole('button', { name: 'Sign in again' }).waitFor();
+    expect(await page.locator('#sign-in-ways input[name=email]').count() === 0, 'adding an address is offered though it would be refused');
+    await fits(page, 'sign in again');
+    await shot(page, 'sign-in-again-en');
+    await section(page).getByRole('button', { name: 'Sign in again' }).click();
+    await page.waitForURL((url) => url.pathname === '/en/sign-in' && url.searchParams.get('next') === '/en/account?show=security', { timeout: 20_000 });
+    const mail = await browser.newContext({ viewport: { width: 360, height: 800 } });
+    const mailPage = await mail.newPage();
+    const mailCall = await signInByCode(mailPage, `0915${digits(6)}`);
+    const password = 'journey-only-password-1';
+    const added = await mailCall('POST', '/api/v1/me/email', { email: `journey.connect.${digits(8)}@example.com`, password });
+    expect(added.status === 200, `an address: ${added.status} ${JSON.stringify(added.body)}`);
+    signedInAnHourAgo(added.body.id);
+    for (const [lang, words] of [['am', 'ቴሌግራምን ለማገናኘት የማርክኤክስ መለያዎን የይለፍ ቃል ያስገቡ።'], ['en', 'To connect Telegram, enter the password of your MarkX account.']]) {
+      await mailPage.goto(`${BASE}/${lang}/account?show=security`);
+      await section(mailPage).getByText(words).waitFor();
+      await fits(mailPage, `/${lang}/account, the password`);
+      await shot(mailPage, `password-${lang}`);
+    }
+    await accessible(mailPage, 'the password');
+    await section(mailPage).locator('input[name=password]').fill('not the right one');
+    await section(mailPage).getByRole('button', { name: 'Connect Telegram' }).click();
+    await section(mailPage).getByRole('alert').getByText('Your current password is not right.', { exact: false }).waitFor({ timeout: 15_000 });
+    await section(mailPage).locator('input[name=password]').fill(password);
+    await section(mailPage).getByRole('button', { name: 'Connect Telegram' }).click();
+    await statusIs(mailPage, 'waiting');
+    await section(mailPage).getByRole('link', { name: 'Open Telegram' }).waitFor();
+    await mail.close();
+    console.log('10 signed in for a while: connecting asks for the password, or for a new sign-in; adding an address asks for a new sign-in');
   }
   await context.close();
 } finally {

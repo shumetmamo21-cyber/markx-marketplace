@@ -338,12 +338,16 @@ def test_attempts_from_one_address_and_from_one_network_are_limited(db: DbSessio
 
 
 def _connect_telegram(client: ApiClient, telegram_id: int = TG) -> None:
-    """Connect Telegram from the account page (D-093): the bot's one-time link."""
+    """Connect Telegram from the account page (D-093): the bot's one-time link,
+    and the code it then shows, typed on the page (D-130)."""
     response = client.post("/me/telegram/link")
     assert response.status_code == 201, response.text
     match = LINK.fullmatch(response.json()["link"])
     assert match, response.json()["link"]
-    telegram_play.open_link(match.group(1), telegram_id)
+    answer = telegram_play.open_link(match.group(1), telegram_id)
+    assert client.get("/me/telegram").json()["state"] == "waiting_for_code"
+    typed = client.post("/me/telegram/code", json={"code": telegram_play.code_of(answer)})
+    assert typed.status_code == 200, typed.text
     assert client.get("/me/telegram").json()["state"] == "connected"
 
 

@@ -25,6 +25,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -66,8 +67,16 @@ async function me(page) {
   });
 }
 
-/** Continue with Telegram up to the question: tap, open the link, share the number. */
-async function toTheQuestion(page, label, telegramId, phone) {
+/** A button under the bot's message, pressed. */
+async function presses(from, data) {
+  const update = { update_id: ++updateId, callback_query: { id: '1', from: { id: from, is_bot: false, first_name: 'Journey' }, message: { message_id: 2, date: Math.floor(Date.now() / 1000), chat: { id: from, type: 'private' } }, data } };
+  const r = await fetch(`${API}/api/v1/telegram/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': SECRET }, body: JSON.stringify(update) });
+  expect(r.status === 200, `webhook answered ${r.status}`);
+  return r.json();
+}
+
+/** Continue with Telegram up to the code: tap, open the link, share the number. */
+async function toTheCode(page, label, telegramId, phone) {
   await page.getByRole('button', { name: label }).click();
   const open = page.locator('section[data-telegram-sign-in=waiting] a');
   await open.waitFor();
@@ -76,6 +85,14 @@ async function toTheQuestion(page, label, telegramId, phone) {
   expect(match, `link: ${href}`);
   await telegramSends(telegramId, { text: `/start ${match[1]}` });
   return telegramSends(telegramId, { contact: { phone_number: phone, first_name: 'Journey', user_id: telegramId } });
+}
+
+/** The same, and the code typed on the page (F-25, D-130): the question. */
+async function toTheQuestion(page, label, telegramId, phone) {
+  const answer = await toTheCode(page, label, telegramId, phone);
+  await signInBox(page).waitFor({ timeout: 15_000 });
+  await typeCode(signInBox(page), codeOf(answer));
+  return answer;
 }
 
 const browser = await chromium.launch();
@@ -88,11 +105,20 @@ try {
   const telegramId = 800_000_000 + randomInt(100_000_000);
   const phone = `2519${digits(8)}`;
   await page.goto(`${BASE}/en/sign-in?next=/en/cart`);
-  const asked = await toTheQuestion(page, 'Continue with Telegram', telegramId, phone);
+  const asked = await toTheCode(page, 'Continue with Telegram', telegramId, phone);
   expect(/No MarkX account uses this Telegram account yet/.test(asked.text), `bot: ${JSON.stringify(asked)}`);
-  const buttons = (asked.reply_markup?.keyboard || []).map((row) => row[0].text);
+  const buttons = (asked.reply_markup?.inline_keyboard || []).slice(1).map((row) => row[0].text);
   expect(buttons.length === 2 && /Create a new account/.test(buttons[0]) && /Sign in with email and connect Telegram/.test(buttons[1]), `bot buttons: ${JSON.stringify(buttons)}`);
+  // Pressed in the bot before the code is typed here, a choice makes nothing.
+  const early = await presses(telegramId, 'si:email');
+  expect(/First type the code/.test(early.text) && codeOf(early) === codeOf(asked), `pressed too early: ${JSON.stringify(early)}`);
+  await signInBox(page).waitFor({ timeout: 15_000 });
+  expect((await me(page)).status === 401, 'signed in before the code');
+  await typeCode(signInBox(page), codeOf(asked));
   const question = page.locator('section[data-telegram-sign-in=choosing]');
+  // The page opens on what was pressed; the other choice is one tap away.
+  await question.locator('input[name=email]').waitFor({ timeout: 15_000 });
+  await question.getByRole('button', { name: 'Back to the two choices' }).click();
   await question.getByText('No MarkX account uses this Telegram account yet').waitFor({ timeout: 15_000 });
   await question.getByText('Nothing is made until you choose.', { exact: false }).waitFor();
   expect((await me(page)).status === 401, 'signed in before choosing');
@@ -119,6 +145,23 @@ try {
   await shot(amPage, 'question-am');
   await amPage.context().close();
   console.log('1c the question in Amharic');
+
+  // 1d. "Create a new account" pressed in the bot: nothing before the code, and
+  // with the code typed the person is signed in at once.
+  const inBot = await (await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true })).newPage();
+  watch(inBot);
+  const botTelegram = 800_000_000 + randomInt(100_000_000);
+  await inBot.goto(`${BASE}/en/sign-in?next=/en/cart`);
+  const shown = await toTheCode(inBot, 'Continue with Telegram', botTelegram, `2519${digits(8)}`);
+  await presses(botTelegram, 'si:create');
+  await signInBox(inBot).waitFor({ timeout: 15_000 });
+  await inBot.waitForTimeout(3_000); // one round of asking the API
+  expect((await me(inBot)).status === 401, 'the button in the bot signed somebody in without the code');
+  await typeCode(signInBox(inBot), codeOf(shown));
+  await inBot.waitForURL((url) => url.pathname === '/en/cart', { timeout: 20_000 });
+  expect((await me(inBot)).status === 200, 'not signed in');
+  await inBot.context().close();
+  console.log('1d chosen in the bot: nothing happens before the code is typed on the page');
 
   // 2. An email account connects Telegram instead of getting a second account.
   const email = `journey.choice.${RUN}@example.com`;

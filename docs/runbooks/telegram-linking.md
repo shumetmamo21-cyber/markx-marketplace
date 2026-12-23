@@ -9,6 +9,11 @@ a real channel delivers a real order alert.
 This runbook is for the future, authorised task that connects the real bot.
 Do none of it without the founder's written approval.
 
+**Since D-130 a link that opens the bot does nothing by itself.** The bot
+answers with a code of six digits, and only the browser in which the person
+started can use it: `markx/accounts/telegram_codes.py`. What follows says so
+where it matters.
+
 ## What it does
 
 A signed-in person connects **their own** Telegram account to **their own**
@@ -63,10 +68,16 @@ Person opens the link ---------------------------------------------> /start <tok
                                     already linked elsewhere -> refused
                                     (same words whatever the reason);
                                     users.telegram_id is unique (backstop)
-                                 9. link; token consumed (or failed); audit
+                                 9. the token now waits for its code (which
+                                    Telegram account opened it is kept with
+                                    it, for that long only); NOTHING is linked
                               -> 200 {"method": "sendMessage", "chat_id": ...,
-                                      "text": <bilingual confirmation>}
-Browser polls GET /api/v1/me/telegram every 3 s while waiting -> connected
+                                      "text": <the code, and what to do>}
+Browser polls GET /api/v1/me/telegram every 3 s -> waiting_for_code
+POST /api/v1/me/telegram/code -> the same sign-in that asked; steps 6 to 8
+     {code}                      checked again; 5 wrong codes end the link
+                                 link; token consumed (or failed); audit
+                              <- connected
 ```
 
 The bot's reply travels **in the webhook's HTTP response** (Telegram's
@@ -83,7 +94,8 @@ Mini App revokes the pending one.
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /api/v1/me/telegram` | signed in | `{available, telegram_messages_on, state, connected_at, expires_at, link: null}`; state is `not_connected`, `pending`, `connected`, `expired`, `failed` or `disconnected`. Never the Telegram id or name |
-| `POST /api/v1/me/telegram/link` | signed in, customer session | a new one-time link (201); 503 `telegram_linking_unavailable` when off; 409 when already connected; 429 after 10 an hour |
+| `POST /api/v1/me/telegram/link` | signed in, customer session; the account's password in the body unless the sign-in is at most 10 minutes old (D-130) | a new one-time link (201); 503 `telegram_linking_unavailable` when off; 409 when already connected; 429 after 10 an hour |
+| `POST /api/v1/me/telegram/code` | the sign-in that asked for the link | the six digits from the bot (D-130); five wrong ones end the link |
 | `DELETE /api/v1/me/telegram` | signed in | disconnect and cancel any waiting link. **Always allowed, even when linking is off** |
 | `POST /api/v1/telegram/webhook` | Telegram, by secret header | 404 when off; see the protocol |
 | `POST /api/v1/me/telegram` | signed in | the existing Mini App link (Telegram-signed start-up data); now also OFF unless linking is on, and its refusal no longer says whether the Telegram account belongs to someone else |
@@ -133,7 +145,8 @@ secret, and names the missing setting without printing any value.
 6. Check `getWebhookInfo`: no `last_error_message`, `pending_update_count`
    falling to 0.
 7. Connect the founder's own Telegram from the account page; confirm the
-   page turns "Connected" and the bot answers. Then place a test order to a
+   bot answers with a code, that the "Copy the code" button copies it, and
+   that the page turns "Connected" once it is typed there (D-130). Then place a test order to a
    store the founder owns and confirm the alert arrives and its delivery
    record says `accepted`.
 8. **Signing in with Telegram (D-101) comes on with the same switch.**
@@ -144,7 +157,7 @@ secret, and names the missing setting without printing any value.
    `remove_keyboard`); both were written without reaching the
    documentation. Then sign the founder in on a phone: "Sign in with
    Telegram", Open Telegram, Start, "Share my phone number", back to the
-   page. A Telegram account no MarkX account has is asked first (F-35,
+   page, and type the code the bot shows (D-130). A Telegram account no MarkX account has is asked first (F-35,
    D-120): choose "Create a new account". A phone number never connects
    Telegram to an existing account (F-36, D-121), so the founder's staff
    role is added to the account made here, after this sign-in
@@ -195,8 +208,12 @@ cookie (`markx_tg_sign_in`, path `/api/v1/auth/telegram/sign-in`). The bot,
 on `/start si-<token>`, answers with a keyboard of one button that asks
 Telegram for the person's own number (`request_contact`). The contact that
 comes back is accepted only if its `user_id` is the sender's id and it was
-not forwarded, and only for an Ethiopian mobile number. The browser asks
-`POST /api/v1/auth/telegram/sign-in/check` until it is signed in (once).
+not forwarded, and only for an Ethiopian mobile number. The bot then shows a
+code of six digits (D-130), and `POST /api/v1/auth/telegram/sign-in/code`
+takes it from the same browser, five times at most. The browser asks
+`POST /api/v1/auth/telegram/sign-in/check` until the bot has shown the code.
+Before the code is typed nobody is signed in, and no account is made or
+connected; a refusal is told only after it.
 Which account a number and a Telegram account reach, and what happens when
 either changed, is the table in D-101 (PROVISIONAL P-101-6), as changed by
 D-120 (a Telegram account no MarkX account has is asked before a new
@@ -215,7 +232,8 @@ number the account was made with, that Telegram account is connected to
 the account, and the person signs in with Telegram as everyone does. A
 link works once, for `auth.invitation_link_hours` (72), and only the first
 Telegram account that opens it can finish it. Off whenever linking is off.
-The rules: `markx/accounts/invitations.py` and D-121.
+The rules: `markx/accounts/invitations.py` and D-121. These links need no
+code (D-130, section 3).
 
 ## How the webhook is verified
 
@@ -265,6 +283,9 @@ published address ranges.
   or a Telegram id. A seat another shop gave to the same number is switched
   off when the link is accepted: `seller_member.remove` with the reason
   `another_invitation_accepted`.
+- The code itself is stored nowhere: it is derived from the server's secret
+  and the link's row (`telegram_codes.py`). Only how often a wrong one was
+  typed is counted.
 - `audit_log`: `telegram.link_requested`, `telegram.linked` (with
   `method`: `bot_link` or `mini_app`), `telegram.link_refused` (with the
   reason), `telegram.unlinked`. Never a token, Telegram id or name.

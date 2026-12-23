@@ -98,10 +98,17 @@ def test_a_new_person_signs_in_with_telegram_and_their_number_is_confirmed(db: S
     assert tg.check(browser).json()["state"] == "waiting_for_phone"
 
     shared = tg.share_phone(TG, PHONE)
-    assert shared["text"] == telegram_sign_in.REPLIES["signed_in"]
-    assert _keyboard(shared) == {"remove_keyboard": True}
+    # The number alone signs nobody in: the bot shows a code, and the page
+    # asks for it (D-130).
+    assert tg.words_of(shared) == telegram_sign_in.REPLIES["code"]
+    assert "Never give it to anyone" in shared["text"]
+    waiting = tg.check(browser).json()
+    assert (waiting["state"], waiting["me"], waiting["tries_left"]) == ("waiting_for_code", None, 5)
+    assert browser.get("/me").status_code == 401
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(User)) == 0
 
-    done = tg.check(browser)
+    done = tg.type_code(browser, shared)
     assert done.status_code == 200
     body = done.json()
     assert body["state"] == "signed_in"
@@ -118,12 +125,15 @@ def test_a_sign_in_is_collected_once_and_only_by_the_browser_that_started_it() -
     browser, stranger = ApiClient(), ApiClient()
     payload = tg.start(browser)
     tg.open_link(payload, TG)
-    tg.share_phone(TG, PHONE)
-    # Another browser, with no secret or its own, gets nothing.
+    code = tg.share_phone(TG, PHONE)
+    # Another browser, with no secret or its own, gets nothing, not even with
+    # the code.
     assert tg.check(stranger).json()["state"] == "none"
+    assert tg.type_code(stranger, code).json()["state"] == "none"
     tg.start(stranger)
     assert tg.check(stranger).json()["state"] == "waiting"
-    assert tg.check(browser).json()["state"] == "signed_in"
+    assert tg.type_code(stranger, code).json()["state"] == "waiting"
+    assert tg.type_code(browser, code).json()["state"] == "signed_in"
     # Once only: the same secret again gives nothing.
     browser.http.cookies.set("markx_tg_sign_in", "x", path="/api/v1/auth/telegram/sign-in")
     assert tg.check(browser).json()["state"] == "none"
@@ -226,8 +236,8 @@ def test_only_the_senders_own_number_counts() -> None:
     forwarded = tg.share_phone(TG, PHONE, forward_origin={"type": "user"})
     assert forwarded["text"] == telegram_sign_in.REPLIES["own_number_only"]
     assert tg.check(browser).json()["state"] == "waiting_for_phone"
-    tg.share_phone(TG, PHONE)
-    assert tg.check(browser).json()["state"] == "signed_in"
+    code = tg.share_phone(TG, PHONE)
+    assert tg.type_code(browser, code).json()["state"] == "signed_in"
 
 
 @pytest.mark.parametrize("number", ["14155550100", "+447700900123", "251111234567", "not-a-number"])
@@ -277,8 +287,7 @@ def test_a_number_tied_to_another_telegram_account_is_never_moved(db: Session) -
     tg.sign_in(ApiClient(), TG, PHONE)
     browser = ApiClient()
     tg.open_link(tg.start(browser), OTHER_TG)
-    assert tg.share_phone(OTHER_TG, PHONE)["text"] == telegram_sign_in.REPLIES["refused"]
-    body = tg.check(browser).json()
+    body = tg.type_code(browser, tg.share_phone(OTHER_TG, PHONE)).json()
     assert (body["state"], body["reason"], body["me"]) == (
         "refused",
         "phone_on_other_telegram",
@@ -309,8 +318,7 @@ def test_a_new_number_that_belongs_to_another_account_is_refused(db: Session) ->
     ApiClient().sign_in("0922000111")  # someone else, by SMS
     browser = ApiClient()
     tg.open_link(tg.start(browser), TG)
-    tg.share_phone(TG, "251922000111")
-    body = tg.check(browser).json()
+    body = tg.type_code(browser, tg.share_phone(TG, "251922000111")).json()
     assert (body["state"], body["reason"]) == ("refused", "phone_in_use")
     assert _user(db).telegram_id == TG
     assert _user(db, "+251922000111").telegram_id is None
@@ -322,8 +330,7 @@ def test_a_blocked_account_cannot_sign_in_with_telegram(db: Session) -> None:
     db.commit()
     browser = ApiClient()
     tg.open_link(tg.start(browser), TG)
-    tg.share_phone(TG, PHONE)
-    body = tg.check(browser).json()
+    body = tg.type_code(browser, tg.share_phone(TG, PHONE)).json()
     assert (body["state"], body["reason"]) == ("refused", "account_inactive")
 
 
@@ -354,15 +361,16 @@ def _race(workers: int, task: Callable[[int], Any]) -> list[Any]:
 
 
 def test_two_checks_at_the_same_moment_sign_in_once(db: Session) -> None:
+    """Since D-130 the code, sent twice at the same moment."""
     browser = ApiClient()
     tg.open_link(tg.start(browser), TG)
-    tg.share_phone(TG, PHONE)
+    code = tg.share_phone(TG, PHONE)
     secret = browser.http.cookies.get("markx_tg_sign_in")
 
     def check(_: int) -> str:
         twin = ApiClient()
         twin.http.cookies.set("markx_tg_sign_in", secret, path="/api/v1/auth/telegram/sign-in")
-        return str(tg.check(twin).json()["state"])
+        return str(tg.type_code(twin, code).json()["state"])
 
     assert sorted(_race(4, check)) == ["none", "none", "none", "signed_in"]
     db.rollback()
@@ -376,8 +384,9 @@ def test_two_telegram_accounts_sharing_new_numbers_at_once_make_two_accounts(
     for browser, telegram_id in zip(browsers, (TG, OTHER_TG), strict=True):
         tg.open_link(tg.start(browser), telegram_id)
     numbers = ("251911000001", "251911000002")
-    _race(2, lambda i: tg.share_phone((TG, OTHER_TG)[i], numbers[i]))
-    assert [tg.check(b).json()["state"] for b in browsers] == ["signed_in", "signed_in"]
+    codes = _race(2, lambda i: tg.share_phone((TG, OTHER_TG)[i], numbers[i]))
+    states = _race(2, lambda i: tg.type_code(browsers[i], codes[i]).json()["state"])
+    assert states == ["signed_in", "signed_in"]
     db.rollback()
     assert db.scalar(select(func.count()).select_from(User)) == 2
 

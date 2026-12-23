@@ -24,7 +24,11 @@ LIVE. They are settings, so changing them needs no code.
 
 * `telegram_sign_ins`: website sign-ins with Telegram (D-101), kept
   `TELEGRAM_SIGN_INS_KEPT` (30 days), like connection links: each lives 30
-  minutes at most and holds no token, secret or phone number.
+  minutes at most and holds no token or secret.
+  **A code that nobody typed (D-130):** when this job next runs after the time
+  of such a sign-in or connection link ran out, the phone number and the
+  Telegram account that opened it are taken off. (A number is never kept with
+  a sign-in that ended in another way.)
 * `telegram_init_data_uses`: keyed hashes of Mini App start-up data already
   accepted (D-101, M4), kept `TELEGRAM_INIT_DATA_KEPT` (2 days): data older
   than an hour is refused for its age anyway (`TELEGRAM_AUTH_MAX_AGE`).
@@ -81,8 +85,10 @@ from markx.accounts.models import (
     EmailLink,
     TeamInvitation,
     TelegramInitDataUse,
+    TelegramLinkStatus,
     TelegramLinkToken,
     TelegramSignIn,
+    TelegramSignInStatus,
     TelegramUpdate,
     User,
 )
@@ -99,6 +105,8 @@ TELEGRAM_UPDATES_KEPT = timedelta(days=7)
 TELEGRAM_LINKS_KEPT = timedelta(days=30)
 TELEGRAM_SIGN_INS_KEPT = timedelta(days=30)
 TELEGRAM_INIT_DATA_KEPT = timedelta(days=2)
+# So long after its time ran out the page still says "expired".
+TELEGRAM_CODE_GRACE = timedelta(hours=1)
 ACCOUNT_INVITATIONS_KEPT = timedelta(days=30)
 # PROVISIONAL (P-127-7, D-127), as the links of D-121.
 #   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
@@ -120,6 +128,16 @@ def prune(db: Session, now: datetime) -> int:
     search_cutoff = now - timedelta(days=search_days)
     counter_cutoff = now - ratelimit.LONGEST_WINDOW - timedelta(days=counter_days)
 
+    # Accounts before their links, as everywhere (`telegram_link`): somebody
+    # may be asking for a new link at this very moment.
+    corrections = _deleted(
+        db.execute(
+            update(User)
+            .where(User.new_email_asked_at < now - NEW_EMAIL_KEPT)
+            .values(new_email=None, new_email_asked_at=None)
+            .execution_options(synchronize_session=False)
+        )
+    )
     searches = _deleted(
         db.execute(delete(SearchQuery).where(SearchQuery.created_at < search_cutoff))
     )
@@ -143,6 +161,34 @@ def prune(db: Session, now: datetime) -> int:
             delete(TelegramSignIn).where(TelegramSignIn.created_at < now - TELEGRAM_SIGN_INS_KEPT)
         )
     )
+    # A code nobody typed: whose it was is of no use any more (D-130).
+    codes_given_up = 0
+    for row, waiting in (
+        (TelegramLinkToken, (TelegramLinkStatus.PENDING,)),
+        (
+            TelegramSignIn,
+            (
+                TelegramSignInStatus.OPENED,
+                TelegramSignInStatus.CODE_SHOWN,
+                TelegramSignInStatus.CHOOSING,
+            ),
+        ),
+    ):
+        values: dict[str, Any] = {"status": "revoked", "finished_at": now, "telegram_id": None}
+        if row is TelegramSignIn:
+            values["phone"] = None
+        codes_given_up += _deleted(
+            db.execute(
+                update(row)
+                .where(
+                    row.status.in_(waiting),
+                    row.telegram_id.is_not(None),
+                    row.expires_at < now - TELEGRAM_CODE_GRACE,
+                )
+                .values(**values)
+                .execution_options(synchronize_session=False)
+            )
+        )
     init_data = _deleted(
         db.execute(
             delete(TelegramInitDataUse).where(
@@ -176,19 +222,11 @@ def prune(db: Session, now: datetime) -> int:
     email_links = _deleted(
         db.execute(delete(EmailLink).where(EmailLink.created_at < now - EMAIL_LINKS_KEPT))
     )
-    corrections = _deleted(
-        db.execute(
-            update(User)
-            .where(User.new_email_asked_at < now - NEW_EMAIL_KEPT)
-            .values(new_email=None, new_email_asked_at=None)
-            .execution_options(synchronize_session=False)
-        )
-    )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links
     )  # fmt: skip
-    if total or ended or corrections:
+    if total or ended or corrections or codes_given_up:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -201,6 +239,7 @@ def prune(db: Session, now: datetime) -> int:
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,
                 "email_corrections_dropped": corrections,
+                "telegram_codes_given_up": codes_given_up,
             },
         )  # fmt: skip
     return total
