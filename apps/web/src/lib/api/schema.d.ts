@@ -1416,8 +1416,82 @@ export interface paths {
         /** List Staff */
         get: operations["list_staff_api_v1_admin_staff_get"];
         put?: never;
-        /** Create Staff */
-        post: operations["create_staff_api_v1_admin_staff_post"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Invitations
+         * @description The open invitation links to MarkX's staff (F-37, D-127), oldest
+         *     first: who accepted each, to be confirmed by whoever made it.
+         */
+        get: operations["list_staff_invitations_api_v1_admin_staff_invitations_get"];
+        put?: never;
+        /**
+         * Make Staff Invitation
+         * @description A new invitation link to MarkX's staff, for one role (F-37, D-127).
+         *     No member of staff is made from a typed phone number. The person opens
+         *     the link, signs in to their own account, chooses their own password and
+         *     authenticator, and accepts; nobody becomes staff until whoever made the
+         *     link confirms. The link works for one person, ends when `expires_at` is
+         *     reached and can be cancelled; it is shown only here. `lang` is the
+         *     language the page behind the link opens in.
+         */
+        post: operations["make_staff_invitation_api_v1_admin_staff_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Staff Invitation
+         * @description Cancel an open invitation link: its maker, or any other super
+         *     administrator. It stops working at once, also for a person who had
+         *     accepted and was waiting.
+         */
+        delete: operations["cancel_staff_invitation_api_v1_admin_staff_invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/invitations/{invitation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Staff Invitation
+         * @description Whoever made the link confirms the person who accepted it. Only this
+         *     makes the staff account, with the password and authenticator the person
+         *     chose. Only the maker of the link can do this (`invitation_not_yours`).
+         */
+        post: operations["confirm_staff_invitation_api_v1_admin_staff_invitations__invitation_id__confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3033,6 +3107,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/team-invitation/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Team Invitation
+         * @description Accept the invitation. Nothing is added to the account yet: whoever
+         *     made the link sees the person's name (and number, for a shop's team)
+         *     and confirms. For MarkX's staff also `password` and `totp_code`.
+         */
+        post: operations["accept_team_invitation_api_v1_me_team_invitation_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Team Invitation
+         * @description Decline the invitation, or take an acceptance back while it waits.
+         *     The link is used up either way, and nothing is added.
+         */
+        post: operations["decline_team_invitation_api_v1_me_team_invitation_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/staff-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Up Staff Sign In
+         * @description A new authenticator secret for an invitation to MarkX's staff, before
+         *     accepting it: shown to the invited person only, once. Asking again ends
+         *     the one before. Accepting then needs a code from it.
+         */
+        post: operations["set_up_staff_sign_in_api_v1_me_team_invitation_staff_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/team-invitation/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See Team Invitation
+         * @description Who invites the signed-in person, to which team and for which role
+         *     (F-37, D-127). Every link that no longer works, for whatever reason,
+         *     gives one answer: `invitation_ended`.
+         */
+        post: operations["see_team_invitation_api_v1_me_team_invitation_view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/telegram": {
         parameters: {
             query?: never;
@@ -3417,6 +3578,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Team Invitations
+         * @description What this shop's team has room for today, and its open invitation
+         *     links (F-37, D-127): nobody joins a team by a typed phone number. The
+         *     page offers only what `can_invite`, `roles` and `places_free` allow.
+         */
+        get: operations["list_team_invitations_api_v1_seller__seller_id__invitations_get"];
+        put?: never;
+        /**
+         * Make Team Invitation
+         * @description A new invitation link to this shop's team, for one role (F-37,
+         *     D-127). No phone number is typed and no account is made: the person
+         *     opens the link, signs in to their own account, sees who invites them and
+         *     for which role, and accepts or declines. Nobody is added until whoever
+         *     made the link confirms the person who accepted. The link works for one
+         *     person, ends when `expires_at` is reached and can be cancelled; it is
+         *     shown only here. `lang` is the language the page behind the link opens
+         *     in. Refused as adding a member was: `role_not_available`,
+         *     `member_needs_approved_shop`, `individual_has_no_team`,
+         *     `seat_limit_reached` (an open link holds a place).
+         */
+        post: operations["make_team_invitation_api_v1_seller__seller_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Team Invitation
+         * @description Cancel an open invitation link: its maker, or anyone else who may
+         *     invite to this team. The link stops working at once, also for a person
+         *     who had accepted and was waiting.
+         */
+        delete: operations["cancel_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Team Invitation
+         * @description Whoever made the link confirms the person who accepted it
+         *     (`accepted_by` in the list). Only this puts the person in the team:
+         *     until now they could see and do nothing. Every rule is checked again.
+         *     Only the maker of the link can do this (`invitation_not_yours`).
+         */
+        post: operations["confirm_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/legal": {
         parameters: {
             query?: never;
@@ -3598,8 +3839,7 @@ export interface paths {
         /** List Members */
         get: operations["list_members_api_v1_seller__seller_id__members_get"];
         put?: never;
-        /** Add Member */
-        post: operations["add_member_api_v1_seller__seller_id__members_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3647,6 +3887,29 @@ export interface paths {
          *     for anyone who signs in already.
          */
         post: operations["invite_member_api_v1_seller__seller_id__members__member_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/members/{member_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Member Back
+         * @description The way back after removing the wrong person: whoever removed a team
+         *     member puts them back, with the role they had, for a short while after
+         *     the removal. Refused (`member_back_over`) for anyone else, later, or for
+         *     someone who left by themselves: then a new invitation link is the way.
+         */
+        post: operations["put_member_back_api_v1_seller__seller_id__members__member_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6183,6 +6446,33 @@ export interface components {
             /** Used By Seller Id */
             used_by_seller_id: string | null;
         };
+        /**
+         * InvitedPersonOut
+         * @description The person who accepted an invitation to a team, as its maker sees
+         *     them before confirming (D-127). They were told so before accepting.
+         */
+        InvitedPersonOut: {
+            /**
+             * Email
+             * @description The address, only once its owner has confirmed it (D-122).
+             */
+            email: string | null;
+            /**
+             * Name
+             * @description As the person wrote it on their own account.
+             */
+            name: string | null;
+            /**
+             * Phone
+             * @description The whole number, for a shop's team (as its team list shows it). Never for MarkX's staff.
+             */
+            phone: string | null;
+            /**
+             * Phone Last4
+             * @description The last four digits of the number, if any.
+             */
+            phone_last4: string | null;
+        };
         /** JobOut */
         JobOut: {
             /** Consecutive Failures */
@@ -6342,17 +6632,6 @@ export interface components {
             /** Unread Notifications */
             unread_notifications: number;
         };
-        /** MemberIn */
-        MemberIn: {
-            /** Phone */
-            phone: string;
-            /**
-             * Role
-             * @default manager
-             * @enum {string}
-             */
-            role: "manager" | "catalogue" | "orders" | "finance";
-        };
         /** MemberOut */
         MemberOut: {
             /**
@@ -6497,18 +6776,6 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
-        };
-        /**
-         * NewStaffOut
-         * @description The authenticator secret is shown here once and never again: the new
-         *     member scans `provisioning_uri` into their authenticator app.
-         */
-        NewStaffOut: {
-            /** Provisioning Uri */
-            provisioning_uri: string;
-            staff: components["schemas"]["StaffAccountOut"];
-            /** Totp Secret */
-            totp_secret: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -8729,14 +8996,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** StaffCreateIn */
-        StaffCreateIn: {
-            /** Name */
-            name: string;
-            /** Password */
-            password: string;
-            /** Phone */
-            phone: string;
+        /**
+         * StaffInvitationIn
+         * @description A new invitation link to MarkX's staff (F-37, D-127). No phone number,
+         *     no name and no password: the person who opens the link signs in to their
+         *     own account and chooses their own password and authenticator.
+         */
+        StaffInvitationIn: {
             role: components["schemas"]["StaffRole"];
         };
         /**
@@ -8925,6 +9191,17 @@ export interface components {
         /** StaffRoleIn */
         StaffRoleIn: {
             role: components["schemas"]["StaffRole"];
+        };
+        /**
+         * StaffSetupOut
+         * @description The authenticator secret of a future member of staff, shown to them
+         *     once, before they accept (D-127). Whoever invited them never sees it.
+         */
+        StaffSetupOut: {
+            /** Provisioning Uri */
+            provisioning_uri: string;
+            /** Totp Secret */
+            totp_secret: string;
         };
         /** StaffSignInIn */
         StaffSignInIn: {
@@ -9129,6 +9406,182 @@ export interface components {
             term: string;
             /** Term Normalized */
             term_normalized: string;
+        };
+        /**
+         * TeamInvitationAcceptIn
+         * @description Accept an invitation. For MarkX's staff also the person's own new
+         *     staff password, and a code from the authenticator app they set up with
+         *     `/me/team-invitation/staff-setup`.
+         */
+        TeamInvitationAcceptIn: {
+            /**
+             * Name
+             * @description The person's own name, for whoever invited them. Taken only when the account has none yet; an account that has a name keeps it.
+             */
+            name?: string | null;
+            /** Password */
+            password?: string | null;
+            /**
+             * Token
+             * @description What stands after the # in the invitation link.
+             */
+            token: string;
+            /** Totp Code */
+            totp_code?: string | null;
+        };
+        /**
+         * TeamInvitationIn
+         * @description A new invitation link to this shop's team (F-37, D-127). No phone
+         *     number: the person who opens the link signs in to their own account.
+         */
+        TeamInvitationIn: {
+            /**
+             * Role
+             * @default manager
+             * @enum {string}
+             */
+            role: "manager" | "catalogue" | "orders" | "finance";
+        };
+        /**
+         * TeamInvitationMadeOut
+         * @description A new invitation link to a team (F-37, D-127). The link exists only
+         *     in this answer: MarkX keeps a keyed hash of it. The person opens it,
+         *     signs in to their own account, and accepts or declines; nobody is added
+         *     until whoever made the link confirms the person who accepted.
+         */
+        TeamInvitationMadeOut: {
+            invitation: components["schemas"]["TeamInvitationOut"];
+            /**
+             * Link
+             * @description The one-time link to give to the person.
+             */
+            link: string;
+        };
+        /**
+         * TeamInvitationOut
+         * @description An open invitation to a team, for one role (F-37, D-127). Never the
+         *     link: MarkX keeps only a keyed hash of it.
+         */
+        TeamInvitationOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            accepted_by: components["schemas"]["InvitedPersonOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description The link, an acceptance and the confirmation all end here.
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invited By
+             * @description The name of whoever made the link.
+             */
+            invited_by: string | null;
+            /**
+             * Mine
+             * @description The caller made this link: only they can confirm it.
+             */
+            mine: boolean;
+            /** Role */
+            role: string;
+            /**
+             * Status
+             * @description `pending`: nobody has accepted yet. `accepted`: one person accepted and waits for the confirmation of whoever made the link.
+             * @enum {string}
+             */
+            status: "pending" | "accepted";
+        };
+        /** TeamInvitationTokenIn */
+        TeamInvitationTokenIn: {
+            /**
+             * Token
+             * @description What stands after the # in the invitation link.
+             */
+            token: string;
+        };
+        /**
+         * TeamInvitationViewOut
+         * @description An invitation as the invited person sees it (D-127).
+         */
+        TeamInvitationViewOut: {
+            /**
+             * Cannot Accept
+             * @description Why accepting would be refused, so the page says it instead.
+             */
+            cannot_accept: ("already_member" | "already_staff" | "staff_telegram_required") | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Invited By
+             * @description The name of whoever made the link.
+             */
+            invited_by: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seller_member" | "staff";
+            /** Role */
+            role: string;
+            /** Seller Id */
+            seller_id: string | null;
+            /**
+             * Shop Name
+             * @description The shop, for an invitation to a shop's team.
+             */
+            shop_name: string | null;
+            /**
+             * State
+             * @description `open`: accept or decline. `waiting`: you accepted; whoever invited you has not confirmed yet, and nothing was added to your account. `joined`: confirmed. `made_by_you`: you made this link yourself.
+             * @enum {string}
+             */
+            state: "open" | "waiting" | "joined" | "made_by_you";
+        };
+        /**
+         * TeamRoomOut
+         * @description What this shop's team has room for today (D-127), so the page offers
+         *     only what would not be refused, and the open invitations.
+         */
+        TeamRoomOut: {
+            /** Can Invite */
+            can_invite: boolean;
+            /** Invitations */
+            invitations: components["schemas"]["TeamInvitationOut"][];
+            /** Members */
+            members: number;
+            /**
+             * Places Free
+             * @description Places neither taken by a member nor held by an open invitation.
+             */
+            places_free: number;
+            /**
+             * Reason
+             * @description Why no invitation can be made now: the code of the refusal.
+             */
+            reason: ("seller_closed" | "individual_has_no_team" | "member_needs_approved_shop" | "seat_limit_reached") | null;
+            /**
+             * Roles
+             * @description The roles that can be given today.
+             */
+            roles: string[];
+            /**
+             * Seats
+             * @description The places of the shop's plan, the owner's included.
+             */
+            seats: number;
         };
         /**
          * TelegramConnectionOut
@@ -12118,16 +12571,38 @@ export interface operations {
             };
         };
     };
-    create_staff_api_v1_admin_staff_post: {
+    list_staff_invitations_api_v1_admin_staff_invitations_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationOut"][];
+                };
+            };
+        };
+    };
+    make_staff_invitation_api_v1_admin_staff_invitations_post: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffCreateIn"];
+                "application/json": components["schemas"]["StaffInvitationIn"];
             };
         };
         responses: {
@@ -12137,7 +12612,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NewStaffOut"];
+                    "application/json": components["schemas"]["TeamInvitationMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_staff_invitation_api_v1_admin_staff_invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_staff_invitation_api_v1_admin_staff_invitations__invitation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -14732,6 +15269,138 @@ export interface operations {
             };
         };
     };
+    accept_team_invitation_api_v1_me_team_invitation_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_team_invitation_api_v1_me_team_invitation_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_up_staff_sign_in_api_v1_me_team_invitation_staff_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSetupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    see_team_invitation_api_v1_me_team_invitation_view_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_telegram_connection_api_v1_me_telegram_get: {
         parameters: {
             query?: never;
@@ -15406,6 +16075,138 @@ export interface operations {
             };
         };
     };
+    list_team_invitations_api_v1_seller__seller_id__invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRoomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_team_invitation_api_v1_seller__seller_id__invitations_post: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_legal_api_v1_seller__seller_id__legal_get: {
         parameters: {
             query?: never;
@@ -15828,41 +16629,6 @@ export interface operations {
             };
         };
     };
-    add_member_api_v1_seller__seller_id__members_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                seller_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MemberIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     remove_member_api_v1_seller__seller_id__members__member_id__delete: {
         parameters: {
             query?: never;
@@ -15914,6 +16680,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_member_back_api_v1_seller__seller_id__members__member_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
             /** @description Validation Error */

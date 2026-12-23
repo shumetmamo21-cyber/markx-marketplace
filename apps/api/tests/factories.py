@@ -6,15 +6,19 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
+import uuid
 from typing import Any
 from urllib.parse import urlencode
 
 import pyotp
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
 from markx.accounts.models import StaffRole
+from markx.sellers.models import SellerMember, SellerRole
 from tests.conftest import ApiClient
 
 STAFF_PASSWORD = "correct horse battery staple"
@@ -40,6 +44,111 @@ def staff_client(db: Session, phone: str, role: StaffRole = StaffRole.SUPER_ADMI
     )
     assert response.status_code == 200, response.text
     return client
+
+
+# -- joining a team (F-37, option a; D-127) --------------------------------------------------
+# Nobody joins a team by a typed phone number. The person has their own
+# account and accepts; whoever made the link confirms.
+
+
+def invitation_token(link: str) -> str:
+    """The token of a team invitation link: what stands after the "#", which
+    a browser never sends to a server with the page."""
+    match = re.fullmatch(r"http://testserver/(am|en)/invitation#([0-9a-f]{64})", link)
+    assert match, link
+    return match.group(2)
+
+
+def make_team_link(owner: ApiClient, seller_id: str, role: str = "manager") -> tuple[str, str]:
+    """A shop's new invitation link. Returns the invitation's id and its token."""
+    made = owner.post(f"/seller/{seller_id}/invitations", json={"role": role})
+    assert made.status_code == 201, made.text
+    return made.json()["invitation"]["id"], invitation_token(made.json()["link"])
+
+
+def join_team(
+    owner: ApiClient, seller_id: str, person: ApiClient, role: str = "manager"
+) -> dict[str, Any]:
+    """`person`, signed in to their own account, joins the shop's team the
+    only way there is: a link, their own acceptance, the maker's confirmation.
+    Returns the member as the API lists it."""
+    invitation_id, token = make_team_link(owner, seller_id, role)
+    accepted = person.post("/me/team-invitation/accept", json={"token": token})
+    assert accepted.status_code == 200, accepted.text
+    confirmed = owner.post(f"/seller/{seller_id}/invitations/{invitation_id}/confirm")
+    assert confirmed.status_code == 200, confirmed.text
+    return dict(confirmed.json())
+
+
+def make_staff_link(admin: ApiClient, role: StaffRole) -> tuple[str, str]:
+    """A new invitation link to MarkX's staff: its id and its token."""
+    made = admin.post("/admin/staff/invitations", json={"role": role.value})
+    assert made.status_code == 201, made.text
+    return made.json()["invitation"]["id"], invitation_token(made.json()["link"])
+
+
+def staff_code(secret: str) -> str:
+    """A code from an authenticator that has just proved itself: the next one,
+    because the one shown at the acceptance is used up (it proved the app)."""
+    return str(pyotp.TOTP(secret).at(int(time.time()) + 30))
+
+
+def accept_staff_link(
+    person: ApiClient, token: str, password: str = STAFF_PASSWORD
+) -> tuple[Any, str]:
+    """`person` sets up their authenticator and accepts, with a password of
+    their own. Returns the answer and the authenticator secret."""
+    setup = person.post("/me/team-invitation/staff-setup", json={"token": token})
+    assert setup.status_code == 200, setup.text
+    secret = str(setup.json()["totp_secret"])
+    return (
+        person.post(
+            "/me/team-invitation/accept",
+            json={"token": token, "password": password, "totp_code": pyotp.TOTP(secret).now()},
+        ),
+        secret,
+    )
+
+
+def join_staff(
+    admin: ApiClient,
+    person: ApiClient,
+    role: StaffRole = StaffRole.SUPPORT,
+    password: str = STAFF_PASSWORD,
+) -> tuple[dict[str, Any], str]:
+    """`person`, signed in to their own account, becomes a member of MarkX's
+    staff the only way there is. Returns the staff account as the super
+    administrator sees it, and the authenticator secret only the person has."""
+    invitation_id, token = make_staff_link(admin, role)
+    accepted, secret = accept_staff_link(person, token, password)
+    assert accepted.status_code == 200, accepted.text
+    confirmed = admin.post(f"/admin/staff/invitations/{invitation_id}/confirm")
+    assert confirmed.status_code == 200, confirmed.text
+    return dict(confirmed.json()), secret
+
+
+def add_to_team_by_number(
+    db: Session, seller_id: str, phone: str, role: str = "manager"
+) -> dict[str, Any]:
+    """A team member as MarkX made them before D-127, when a shop typed a
+    phone number: an account made from that number, nobody signed in to it.
+    The rule that made such members is gone; the members are not, and the
+    invitation links of D-121 are still for them."""
+    user = accounts.get_or_create_user_by_phone(db, accounts.parse_phone(phone))
+    owner_id = db.scalar(
+        select(SellerMember.user_id).where(
+            SellerMember.seller_id == uuid.UUID(seller_id), SellerMember.role == SellerRole.OWNER
+        )
+    )
+    member = SellerMember(
+        seller_id=uuid.UUID(seller_id), user_id=user.id, role=role, invited_by_user_id=owner_id
+    )
+    db.add(member)
+    db.commit()
+    return {
+        "id": str(member.id), "user_id": str(user.id), "name": user.name,
+        "phone": user.phone, "role": role,
+    }  # fmt: skip
 
 
 def telegram_init_data(

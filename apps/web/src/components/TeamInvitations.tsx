@@ -1,0 +1,185 @@
+"use client";
+
+import { useState } from "react";
+
+import { useActing } from "@/lib/acting";
+import { browserApi, errorCode } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
+import { formatDateTime } from "@/lib/format";
+import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { safeTeamLink } from "@/lib/invited";
+import { BUTTON, BUTTON_DANGER, BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
+
+import { DoneLine } from "./DoneLine";
+import { Note } from "./Note";
+import { ProblemNotice } from "./Resilience";
+import { Mark } from "./StatusBadge";
+
+// Inviting someone to a team (F-37, D-127), for a shop's team page and for
+// MarkX's staff page. No phone number is typed. The page offers only what the
+// API says would not be refused: the roles that can be given today, a link
+// only while a place is free. A new link is shown here once, from the API's
+// answer. When somebody has accepted, whoever made the link sees who, and
+// confirms with one tap; nobody is added before that.
+
+type Invitation = components["schemas"]["TeamInvitationOut"];
+type Team = { kind: "shop"; sellerId: string } | { kind: "staff" };
+type T = Pick<Messages, "invite" | "apiErrors"> & { link: Pick<Messages["invitation"], "expires" | "copy" | "copied" | "copyFailed"> };
+
+function make(team: Team, role: string, lang: Locale) {
+  const query = { lang };
+  return team.kind === "shop"
+    ? browserApi.POST("/api/v1/seller/{seller_id}/invitations", { params: { path: { seller_id: team.sellerId }, query }, body: { role: role as components["schemas"]["TeamInvitationIn"]["role"] } })
+    : browserApi.POST("/api/v1/admin/staff/invitations", { params: { query }, body: { role: role as components["schemas"]["StaffRole"] } });
+}
+
+function confirm(team: Team, id: string) {
+  return team.kind === "shop"
+    ? browserApi.POST("/api/v1/seller/{seller_id}/invitations/{invitation_id}/confirm", { params: { path: { seller_id: team.sellerId, invitation_id: id } } })
+    : browserApi.POST("/api/v1/admin/staff/invitations/{invitation_id}/confirm", { params: { path: { invitation_id: id } } });
+}
+
+function cancel(team: Team, id: string) {
+  return team.kind === "shop"
+    ? browserApi.DELETE("/api/v1/seller/{seller_id}/invitations/{invitation_id}", { params: { path: { seller_id: team.sellerId, invitation_id: id } } })
+    : browserApi.DELETE("/api/v1/admin/staff/invitations/{invitation_id}", { params: { path: { invitation_id: id } } });
+}
+
+export function TeamInvitations({ team, roles, places, cannot, invitations, roleWords, roleLabel, lang, t }: {
+  team: Team;
+  /** The roles that can be given today, as the API says. */
+  roles: string[];
+  /** For a shop: how many places its plan has, and how many are free. */
+  places: { free: number; seats: number } | null;
+  /** Why no link can be made now, in words. */
+  cannot: string | null;
+  invitations: Invitation[];
+  roleWords: Record<string, string>;
+  roleLabel: string;
+  lang: Locale;
+  t: T;
+}) {
+  const i = t.invite;
+  const { busy, act } = useActing();
+  const [made, setMade] = useState<{ link: string; expiresAt: string } | null>(null);
+  const [copy, setCopy] = useState<"none" | "copied" | "failed">("none");
+  const [problem, setProblem] = useState<{ at: string; code: string; text: string } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const word = (role: string) => roleWords[role] ?? role;
+  const whoIs = (one: Invitation) => one.accepted_by?.name ?? one.accepted_by?.phone ?? one.accepted_by?.email ?? i.unnamed;
+
+  const go = (at: string, run: () => Promise<{ error?: unknown }>, words?: string) => act(async () => {
+    setProblem(null);
+    setDone(null);
+    const { error } = await run();
+    if (error) {
+      const code = errorCode(error);
+      setProblem({ at, code, text: apiErrorText(t, code) });
+      return false;
+    }
+    if (words) setDone(words);
+    return true;
+  });
+  const newLink = (role: string) => go("make", async () => {
+    setMade(null);
+    setCopy("none");
+    const { data, error } = await make(team, role, lang);
+    const link = safeTeamLink(data?.link, window.location.origin);
+    if (data && link) setMade({ link, expiresAt: data.invitation.expires_at });
+    return { error };
+  });
+  // Some browsers (inside another app, for example) have no clipboard or
+  // refuse it: the page then says so, and the link stays there to select.
+  const copyLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopy("copied");
+    } catch {
+      setCopy("failed");
+    }
+  };
+  const notice = (at: string, retry?: () => void) => problem?.at === at ? <ProblemNotice code={problem.code} text={problem.text} retry={retry} busy={busy} /> : null;
+
+  return (
+    <section aria-labelledby="invite-title" className={`${CARD} space-y-4 p-4`} data-invitations="">
+      <h2 id="invite-title" className="text-lg font-extrabold">{i.title}</h2>
+      <p className="text-slate">{team.kind === "shop" ? i.shopLead : i.staffLead}</p>
+      {cannot ? <p className="font-semibold" data-cannot-invite="">{cannot}</p> : (
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void newLink(String(new FormData(event.currentTarget).get("role") ?? ""));
+          }}
+        >
+          {roles.length === 1 ? (
+            <>
+              <input type="hidden" name="role" value={roles[0]} />
+              <p className="font-semibold">{fill(i.roleIs, { role: word(roles[0] ?? "") })}</p>
+            </>
+          ) : (
+            <label className="block space-y-1">
+              <span className="block font-semibold">{roleLabel}</span>
+              <select name="role" defaultValue={roles.includes("support") ? "support" : roles[0]} className={FIELD}>
+                {roles.map((role) => <option key={role} value={role}>{word(role)}</option>)}
+              </select>
+            </label>
+          )}
+          {places ? <p className="text-sm text-slate" data-places="">{fill(i.places, { free: places.free, seats: places.seats })}</p> : null}
+          <button type="submit" disabled={busy} className={BUTTON}>{i.make}</button>
+          {notice("make")}
+        </form>
+      )}
+      {made ? (
+        // Not atomic: "Copied." alone is read out, not the whole link again.
+        <Note tone="ask" strong as="section" role="status" aria-atomic="false" className="space-y-2">
+          <h3 className="font-bold">{i.madeTitle}</h3>
+          <Note className="break-all text-sm" data-team-link="">{made.link}</Note>
+          <p className="text-sm">{i.madeLead}</p>
+          <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(made.expiresAt, lang) })}</p>
+          <button type="button" className={BUTTON_QUIET} onClick={() => void copyLink(made.link)}>{t.link.copy}</button>
+          {copy === "copied" ? <p className="text-sm font-semibold text-highland">{t.link.copied}</p> : null}
+          {copy === "failed" ? <p className="text-sm font-semibold">{t.link.copyFailed}</p> : null}
+        </Note>
+      ) : null}
+      {done ? <DoneLine words={done} /> : null}
+      {invitations.length ? (
+        <div className="space-y-2">
+          <h3 className="font-bold">{i.open}</h3>
+          <ul className="space-y-3">
+            {invitations.map((one) => {
+              const who = whoIs(one);
+              const person = one.accepted_by;
+              // Under the name, what says that it is really them.
+              const details = [person?.name ? person.phone : null, person?.phone ? null : person?.phone_last4 ? `…${person.phone_last4}` : null, person?.name || person?.phone ? person?.email : null].filter(Boolean);
+              const end = () => void go(one.id, () => cancel(team, one.id), i.ended);
+              return (
+                <li key={one.id} className="space-y-2 rounded-card border border-line p-3" data-invitation-state={one.status}>
+                  <p className="flex flex-wrap items-center justify-between gap-2">
+                    <Mark>{word(one.role)}</Mark>
+                    <span className="text-sm text-slate">{one.mine ? i.madeByYou : one.invited_by ? fill(i.madeBy, { name: one.invited_by }) : i.madeByOther}</span>
+                  </p>
+                  {person ? (
+                    <>
+                      <p className="font-semibold wrap-anywhere">{one.mine ? fill(i.accepted, { who }) : fill(i.acceptedOther, { who, maker: one.invited_by ?? i.unnamedMaker })}</p>
+                      {details.map((detail) => <p key={detail} className="text-sm text-slate wrap-anywhere">{detail}</p>)}
+                      {one.mine ? <p className="text-sm">{i.doubt}</p> : null}
+                    </>
+                  ) : <p>{i.pending}</p>}
+                  <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(one.expires_at, lang) })}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {person && one.mine ? (
+                      <button type="button" disabled={busy} className={BUTTON} data-confirm="" onClick={() => void go(one.id, () => confirm(team, one.id), fill(team.kind === "shop" ? i.inTeam : i.inStaff, { who }))}>{i.confirm}</button>
+                    ) : null}
+                    <button type="button" disabled={busy} className={person && one.mine ? BUTTON_QUIET : BUTTON_DANGER} data-end="" onClick={end}>{person && one.mine ? i.notThem : i.cancel}</button>
+                  </div>
+                  {notice(one.id)}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}

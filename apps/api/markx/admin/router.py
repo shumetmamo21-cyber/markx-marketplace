@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 
@@ -33,17 +33,17 @@ from markx.admin.schemas import (
     AuditEntryOut,
     BusinessDashboardOut,
     DispatchRowOut,
-    NewStaffOut,
     SettingIn,
     SettingOut,
     StaffAccountOut,
     StaffActiveIn,
-    StaffCreateIn,
+    StaffInvitationIn,
     StaffRoleIn,
 )
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
+from markx.teams.schemas import TeamInvitationMadeOut, TeamInvitationOut
 
 router = APIRouter(prefix="/admin", tags=["admin: operations"])
 
@@ -123,18 +123,58 @@ def list_staff(staff: StaffManager, db: Db) -> list[StaffAccountOut]:
     return [StaffAccountOut.model_validate(row) for row in service.staff_rows(db)]
 
 
-@router.post("/staff", response_model=NewStaffOut, status_code=201)
-def create_staff(body: StaffCreateIn, staff: StaffManager, request: Request, db: Db) -> NewStaffOut:
-    created = service.create_staff(
-        db, staff.actor(request), phone=body.phone, name=body.name, role=body.role,
-        password=body.password,
-    )  # fmt: skip
-    (row,) = [r for r in service.staff_rows(db) if r["id"] == created.staff.id]
-    return NewStaffOut(
-        staff=StaffAccountOut.model_validate(row),
-        totp_secret=created.totp_secret,
-        provisioning_uri=created.provisioning_uri,
-    )
+@router.get("/staff/invitations", response_model=list[TeamInvitationOut])
+def list_staff_invitations(staff: StaffManager, db: Db) -> list[TeamInvitationOut]:
+    """The open invitation links to MarkX's staff (F-37, D-127), oldest
+    first: who accepted each, to be confirmed by whoever made it."""
+    rows = service.staff_invitations(db, staff.user.id)
+    return [TeamInvitationOut.model_validate(row) for row in rows]
+
+
+@router.post("/staff/invitations", response_model=TeamInvitationMadeOut, status_code=201)
+def make_staff_invitation(
+    body: StaffInvitationIn,
+    staff: StaffManager,
+    request: Request,
+    db: Db,
+    lang: Annotated[Literal["am", "en"], Query()] = "am",
+) -> TeamInvitationMadeOut:
+    """A new invitation link to MarkX's staff, for one role (F-37, D-127).
+    No member of staff is made from a typed phone number. The person opens
+    the link, signs in to their own account, chooses their own password and
+    authenticator, and accepts; nobody becomes staff until whoever made the
+    link confirms. The link works for one person, ends when `expires_at` is
+    reached and can be cancelled; it is shown only here. `lang` is the
+    language the page behind the link opens in."""
+    actor = staff.actor(request)
+    made = service.invite_staff(db, actor, role=body.role, language=lang)
+    (row,) = [
+        r for r in service.staff_invitations(db, staff.user.id) if r["id"] == made.invitation.id
+    ]
+    return TeamInvitationMadeOut(link=made.link, invitation=TeamInvitationOut.model_validate(row))
+
+
+@router.post("/staff/invitations/{invitation_id}/confirm", response_model=StaffAccountOut)
+def confirm_staff_invitation(
+    invitation_id: uuid.UUID, staff: StaffManager, request: Request, db: Db
+) -> StaffAccountOut:
+    """Whoever made the link confirms the person who accepted it. Only this
+    makes the staff account, with the password and authenticator the person
+    chose. Only the maker of the link can do this (`invitation_not_yours`)."""
+    created = service.confirm_staff_invitation(db, staff.actor(request), invitation_id)
+    (row,) = [r for r in service.staff_rows(db) if r["id"] == created.id]
+    return StaffAccountOut.model_validate(row)
+
+
+@router.delete("/staff/invitations/{invitation_id}", response_model=Ok)
+def cancel_staff_invitation(
+    invitation_id: uuid.UUID, staff: StaffManager, request: Request, db: Db
+) -> Ok:
+    """Cancel an open invitation link: its maker, or any other super
+    administrator. It stops working at once, also for a person who had
+    accepted and was waiting."""
+    service.cancel_staff_invitation(db, staff.actor(request), invitation_id)
+    return Ok()
 
 
 @router.post("/staff/{staff_id}/role", response_model=StaffAccountOut)

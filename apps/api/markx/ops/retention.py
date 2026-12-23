@@ -39,6 +39,14 @@ LIVE. They are settings, so changing them needs no code.
   token, never the token, and the Telegram account that opened it; who
   invited whom, and what came of it, stays in the audit log.
 
+* `team_invitations`: invitation links to a team (F-37, D-127), kept
+  `TEAM_INVITATIONS_KEPT` (30 days, PROVISIONAL P-127-7) after they ended.
+  The daily job first writes down the ones whose time ran out, which removes
+  what a future member of staff chose (the password's hash and the encrypted
+  authenticator secret) at once, not after 30 days. A row holds a keyed hash
+  of the link's token, never the token; who invited whom, and what came of
+  it, stays in the audit log.
+
 * `email_messages`: the delivery record of each email (D-122), kept
   `EMAIL_MESSAGES_KEPT` (30 days, PROVISIONAL P-122-12): long enough to see
   why an email did not arrive. Never the text, the link or the address.
@@ -66,6 +74,7 @@ from markx.accounts import browsers
 from markx.accounts.models import (
     AccountInvitation,
     EmailLink,
+    TeamInvitation,
     TelegramInitDataUse,
     TelegramLinkToken,
     TelegramSignIn,
@@ -78,12 +87,17 @@ from markx.core.models import RateLimitCounter
 from markx.notifications import email
 from markx.notifications.models import EmailRecord
 from markx.search.models import SearchQuery
+from markx.teams import service as team_invitations
 
 TELEGRAM_UPDATES_KEPT = timedelta(days=7)
 TELEGRAM_LINKS_KEPT = timedelta(days=30)
 TELEGRAM_SIGN_INS_KEPT = timedelta(days=30)
 TELEGRAM_INIT_DATA_KEPT = timedelta(days=2)
 ACCOUNT_INVITATIONS_KEPT = timedelta(days=30)
+# PROVISIONAL (P-127-7, D-127), as the links of D-121.
+#   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
+#   GOES LIVE.
+TEAM_INVITATIONS_KEPT = timedelta(days=30)
 EMAIL_MESSAGES_KEPT = timedelta(days=30)
 EMAIL_LINKS_KEPT = timedelta(days=35)
 
@@ -137,6 +151,15 @@ def prune(db: Session, now: datetime) -> int:
             )
         )
     )
+    ended = team_invitations.note_expired(db, now)
+    team_links = _deleted(
+        db.execute(
+            delete(TeamInvitation).where(
+                TeamInvitation.status.not_in(team_invitations.OPEN),
+                TeamInvitation.finished_at < now - TEAM_INVITATIONS_KEPT,
+            )
+        )
+    )
     needed = [not_(and_(*email.not_sent_since_the_last(db, now)))] if get_config().email_on else []
     emails = _deleted(
         db.execute(
@@ -148,9 +171,9 @@ def prune(db: Session, now: datetime) -> int:
     )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
-        + emails + email_links
+        + emails + email_links + team_links
     )  # fmt: skip
-    if total:
+    if total or ended:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -161,6 +184,7 @@ def prune(db: Session, now: datetime) -> int:
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
                 "known_browsers": known, "account_invitations": invitations,
                 "email_messages": emails, "email_links": email_links,
+                "team_invitations": team_links, "team_invitations_ended": ended,
             },
         )  # fmt: skip
     return total

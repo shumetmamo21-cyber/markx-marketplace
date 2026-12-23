@@ -79,7 +79,7 @@ function onNewLink(change: () => void) {
 
 /** The link this page was opened with: undefined until the page runs in the
  * browser (the server never sees it), null when there is none. */
-function useEmailLink(kind: EmailLinkKind): string | null | undefined {
+export function useEmailLink(kind: EmailLinkKind): string | null | undefined {
   const token = useSyncExternalStore<string | null | undefined>(onNewLink, () => emailLink(window, kind), () => undefined);
   // Every time the page is drawn, not only the first: signing out here makes
   // Next.js write the address the page was opened with back, link and all. And

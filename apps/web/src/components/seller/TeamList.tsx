@@ -20,11 +20,12 @@ import { ProblemNotice } from "../Resilience";
 import { Mark } from "../StatusBadge";
 
 type Member = components["schemas"]["MemberOut"];
-type Role = components["schemas"]["MemberIn"]["role"];
 
 /** The people of a shop's team. One tap removes someone, as it always did;
  * who that was is then said above the list, with the way back (D-124), so a
- * tap on the wrong person is undone by the next one. Whoever leaves the team
+ * tap on the wrong person is undone by the next one: the API puts the same
+ * person back, for a few minutes and only for whoever removed them (D-127);
+ * no number is typed again. Whoever leaves the team
  * themselves is out of this page, and of the way back with it: they are asked
  * first, and their account says that it is done. The owner never leaves. */
 export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: Pick<Messages, "seller" | "apiErrors" | "invitation" | "labels"> }) {
@@ -40,9 +41,10 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
 
   const change = (member: Member, back: boolean) => act(async () => {
     setFailed(null);
+    const one = { params: { path: { ...path, member_id: member.id } } };
     const { error } = back
-      ? await browserApi.POST("/api/v1/seller/{seller_id}/members", { params: { path }, body: { phone: member.phone ?? "", role: member.role as Role } })
-      : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", { params: { path: { ...path, member_id: member.id } } });
+      ? await browserApi.POST("/api/v1/seller/{seller_id}/members/{member_id}/restore", one)
+      : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", one);
     if (error) setFailed({ member, back, code: errorCode(error) });
     else if (member.user_id === myId) {
       tellNextPage("left-shop", shop);
@@ -57,7 +59,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
       {last ? (
         <Note tone="good" className="flex flex-wrap items-center justify-between gap-3" data-team-changed="">
           <DoneLine words={fill(last.back ? s.memberIsBack : s.memberRemoved, { name: called(last.member) })} />
-          {last.back || !last.member.phone ? null : (
+          {last.back ? null : (
             <button type="button" disabled={busy} onClick={() => void change(last.member, true)} className={BUTTON_QUIET}>{s.memberBack}</button>
           )}
           {failed?.back ? problem : null}

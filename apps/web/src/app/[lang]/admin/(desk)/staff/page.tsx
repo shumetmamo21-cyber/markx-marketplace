@@ -1,25 +1,30 @@
 import { notFound } from "next/navigation";
 
-import { CreateStaffForm, StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffActions";
+import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffActions";
 import { InvitationLink } from "@/components/InvitationLink";
+import { TeamInvitations } from "@/components/TeamInvitations";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { STAFF_ROLES } from "@/lib/staff-roles";
 
 // Staff accounts (blueprint D.18 AD-06, C.4; D-065): the super administrator
-// creates accounts, changes roles and switches people off. The API refuses
-// changing your own role or switching yourself off, and never lets MarkX lose
-// its last super administrator; this page shows those refusals in words.
-// A phone number never connects Telegram to an existing account (F-36, D-121):
-// a new member of staff who has never signed in gets an invitation link.
+// invites people, changes roles and switches people off. Nobody becomes staff
+// by a typed phone number (F-37, D-127): the person accepts a link with their
+// own account, and chooses their own password and authenticator; then the
+// super administrator who made the link confirms. The API refuses changing
+// your own role or switching yourself off, and never lets MarkX lose its last
+// super administrator; this page shows those refusals in words. For a staff
+// account made from a number before that and never signed in to, a link of the
+// old kind may still be made (`can_invite`; F-36, D-121).
 export default async function StaffPage({ params }: PageProps<"/[lang]/admin/staff">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/admin/staff", {});
+  const [{ data, response }, open] = await Promise.all([api.GET("/api/v1/admin/staff", {}), api.GET("/api/v1/admin/staff/invitations", {})]);
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
@@ -28,10 +33,17 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.staffTitle}</h1>
-      <section className="space-y-2">
-        <h2 className="text-lg font-bold">{a.addStaff}</h2>
-        <CreateStaffForm t={text} roleLabels={roles} />
-      </section>
+      <TeamInvitations
+        team={{ kind: "staff" }}
+        roles={[...STAFF_ROLES]}
+        places={null}
+        cannot={null}
+        invitations={open.data ?? []}
+        roleWords={roles}
+        roleLabel={a.staffRole}
+        lang={lang}
+        t={{ invite: t.invite, apiErrors: t.apiErrors, link: t.invitation }}
+      />
       <p className="text-sm text-slate">{a.sessionsEnd}</p>
       <ul className="space-y-3">
         {rows.map((member) => (

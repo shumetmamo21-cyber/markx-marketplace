@@ -57,20 +57,12 @@ class StaffAccountOut(BaseModel):
     )
 
 
-class StaffCreateIn(BaseModel):
-    phone: str = Field(min_length=9, max_length=24)
-    name: str = Field(min_length=2, max_length=100)
+class StaffInvitationIn(BaseModel):
+    """A new invitation link to MarkX's staff (F-37, D-127). No phone number,
+    no name and no password: the person who opens the link signs in to their
+    own account and chooses their own password and authenticator."""
+
     role: StaffRole
-    password: str = Field(min_length=12, max_length=200)
-
-
-class NewStaffOut(BaseModel):
-    """The authenticator secret is shown here once and never again: the new
-    member scans `provisioning_uri` into their authenticator app."""
-
-    staff: StaffAccountOut
-    totp_secret: str
-    provisioning_uri: str
 
 
 class StaffRoleIn(BaseModel):

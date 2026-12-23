@@ -23,7 +23,7 @@ from markx.accounts.deps import (
     require_seller,
     require_staff,
 )
-from markx.accounts.models import SessionKind
+from markx.accounts.models import AccountInvitationKind, SessionKind, TeamInvitation, User
 from markx.accounts.permissions import (
     SellerCapability,
     StaffCapability,
@@ -51,7 +51,6 @@ from markx.sellers.schemas import (
     InvitationOut,
     LegalOut,
     LegalUpdateIn,
-    MemberIn,
     MemberOut,
     PayoutAccountIn,
     PayoutAccountOut,
@@ -63,8 +62,12 @@ from markx.sellers.schemas import (
     StoreBriefOut,
     StoreOut,
     StoreUpdateIn,
+    TeamInvitationIn,
+    TeamRoomOut,
     VerificationLevelIn,
 )
+from markx.teams import service as team_invitations
+from markx.teams.schemas import InvitedPersonOut, TeamInvitationMadeOut, TeamInvitationOut
 
 router = APIRouter(prefix="/seller", tags=["seller"])
 admin_router = APIRouter(prefix="/admin/sellers", tags=["admin: sellers"])
@@ -322,15 +325,116 @@ def list_members(context: TeamManager, db: Db) -> list[MemberOut]:
     return [MemberOut(**m) for m in selectors.members_of(db, context.seller.id)]
 
 
-@router.post("/{seller_id}/members", response_model=MemberOut, status_code=201)
-def add_member(body: MemberIn, context: TeamManager, request: Request, db: Db) -> MemberOut:
+def _member_out(db: Db, seller_id: uuid.UUID, member_id: uuid.UUID) -> MemberOut:
+    return next(MemberOut(**m) for m in selectors.members_of(db, seller_id) if m["id"] == member_id)
+
+
+def _team_invitation_out(
+    row: TeamInvitation, maker: User, person: User | None, context: SellerContext
+) -> TeamInvitationOut:
+    return TeamInvitationOut(
+        id=row.id,
+        role=row.role,
+        status="accepted" if row.accepted_by_user_id is not None else "pending",
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        invited_by=maker.name,
+        mine=row.created_by_user_id == context.principal.user.id,
+        accepted_at=row.accepted_at,
+        accepted_by=(
+            InvitedPersonOut(**who)
+            if (who := team_invitations.who_accepted(person, whole_number=True))
+            else None
+        ),
+    )
+
+
+@router.get("/{seller_id}/invitations", response_model=TeamRoomOut)
+def list_team_invitations(context: TeamManager, db: Db) -> TeamRoomOut:
+    """What this shop's team has room for today, and its open invitation
+    links (F-37, D-127): nobody joins a team by a typed phone number. The
+    page offers only what `can_invite`, `roles` and `places_free` allow."""
+    room = service.team_room(db, context.seller)
+    rows = team_invitations.open_rows(
+        db,
+        kind=AccountInvitationKind.SELLER_MEMBER,
+        seller_id=context.seller.id,
+        now=datetime.now(UTC),
+    )
+    return TeamRoomOut(
+        can_invite=room.can_invite,
+        reason=room.reason,
+        roles=list(room.roles),
+        seats=room.seats,
+        members=room.members,
+        places_free=room.places_free,
+        invitations=[_team_invitation_out(*row, context) for row in rows],
+    )
+
+
+@router.post("/{seller_id}/invitations", response_model=TeamInvitationMadeOut, status_code=201)
+def make_team_invitation(
+    body: TeamInvitationIn,
+    context: TeamManager,
+    request: Request,
+    db: Db,
+    lang: Annotated[Literal["am", "en"], Query()] = "am",
+) -> TeamInvitationMadeOut:
+    """A new invitation link to this shop's team, for one role (F-37,
+    D-127). No phone number is typed and no account is made: the person
+    opens the link, signs in to their own account, sees who invites them and
+    for which role, and accepts or declines. Nobody is added until whoever
+    made the link confirms the person who accepted. The link works for one
+    person, ends when `expires_at` is reached and can be cancelled; it is
+    shown only here. `lang` is the language the page behind the link opens
+    in. Refused as adding a member was: `role_not_available`,
+    `member_needs_approved_shop`, `individual_has_no_team`,
+    `seat_limit_reached` (an open link holds a place)."""
     ratelimit.hit(f"seller-member:{context.seller.id}", 20, timedelta(hours=1))
-    member = service.add_member(
-        db, context.principal.actor(request), context.seller, raw_phone=body.phone, role=body.role
+    made = service.invite_member(
+        db, context.principal.actor(request), context.seller, role=body.role, language=lang
     )
-    return next(
-        MemberOut(**m) for m in selectors.members_of(db, context.seller.id) if m["id"] == member.id
+    return TeamInvitationMadeOut(
+        link=made.link,
+        invitation=_team_invitation_out(made.invitation, context.principal.user, None, context),
     )
+
+
+@router.post("/{seller_id}/invitations/{invitation_id}/confirm", response_model=MemberOut)
+def confirm_team_invitation(
+    invitation_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+) -> MemberOut:
+    """Whoever made the link confirms the person who accepted it
+    (`accepted_by` in the list). Only this puts the person in the team:
+    until now they could see and do nothing. Every rule is checked again.
+    Only the maker of the link can do this (`invitation_not_yours`)."""
+    member = service.confirm_invitation(
+        db, context.principal.actor(request), context.seller, invitation_id
+    )
+    return _member_out(db, context.seller.id, member.id)
+
+
+@router.delete("/{seller_id}/invitations/{invitation_id}", response_model=Ok)
+def cancel_team_invitation(
+    invitation_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+) -> Ok:
+    """Cancel an open invitation link: its maker, or anyone else who may
+    invite to this team. The link stops working at once, also for a person
+    who had accepted and was waiting."""
+    service.cancel_invitation(db, context.principal.actor(request), context.seller, invitation_id)
+    return Ok()
+
+
+@router.post("/{seller_id}/members/{member_id}/restore", response_model=MemberOut)
+def put_member_back(
+    member_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+) -> MemberOut:
+    """The way back after removing the wrong person: whoever removed a team
+    member puts them back, with the role they had, for a short while after
+    the removal. Refused (`member_back_over`) for anyone else, later, or for
+    someone who left by themselves: then a new invitation link is the way."""
+    member = service.restore_member(db, context.principal.actor(request), context.seller, member_id)
+    return _member_out(db, context.seller.id, member.id)
 
 
 @router.post(

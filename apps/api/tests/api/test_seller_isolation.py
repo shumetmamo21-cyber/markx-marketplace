@@ -14,13 +14,16 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import StaffRole
+from markx.accounts.models import StaffRole, TeamInvitation
 from markx.audit.models import AuditLog
+from markx.core import settings_store
 from markx.main import app
 from markx.sellers.models import Seller, SellerDocument, SellerMember, SellerPayoutAccount, Store
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
+    join_team,
     make_seller,
+    make_team_link,
     payout_body,
     staff_client,
     start_application,
@@ -65,6 +68,10 @@ def _state(db: DbSession, seller_id: str) -> dict[str, Any]:
         "members": sorted(
             (str(m.user_id), m.role, m.is_active)
             for m in db.scalars(select(SellerMember).where(SellerMember.seller_id == seller.id))
+        ),
+        "team_invitations": sorted(
+            (str(i.id), i.status, i.role, str(i.accepted_by_user_id))
+            for i in db.scalars(select(TeamInvitation).where(TeamInvitation.seller_id == seller.id))
         ),
         "documents": db.scalar(
             select(func.count()).select_from(SellerDocument).where(
@@ -115,14 +122,24 @@ def test_me_lists_only_my_own_sellers(two: TwoSellers) -> None:
 
 
 def test_seller_a_cannot_change_anything_of_seller_b(two: TwoSellers, db: DbSession) -> None:
-    before = _state(db, two.b_id)
     b = two.b_id
+    # B has an invitation someone accepted, waiting for B's own confirmation.
+    invitation_id, token = make_team_link(two.b, b)
+    person = ApiClient()
+    person.sign_in("0911000050")
+    accepted = person.post("/me/team-invitation/accept", json={"token": token})
+    assert accepted.status_code == 200, accepted.text
+    before = _state(db, two.b_id)
     attempts = [
         two.a.patch(f"/seller/{b}/store", json={"name": "Hacked", "description": "Owned by A"}),
         two.a.patch(f"/seller/{b}/legal", json={"contact_phone": A_PHONE}),
         two.a.put(f"/seller/{b}/payout-account", json=payout_body(account_number="9999999999")),
-        two.a.post(f"/seller/{b}/members", json={"phone": A_PHONE}),
+        two.a.get(f"/seller/{b}/invitations"),
+        two.a.post(f"/seller/{b}/invitations", json={"role": "manager"}),
+        two.a.post(f"/seller/{b}/invitations/{invitation_id}/confirm"),
+        two.a.delete(f"/seller/{b}/invitations/{invitation_id}"),
         two.a.delete(f"/seller/{b}/members/{two.b_members[0]['id']}"),
+        two.a.post(f"/seller/{b}/members/{two.b_members[0]['id']}/restore"),
         two.a.post(f"/seller/{b}/submit"),
         two.a.post(f"/seller/{b}/close"),
         upload_document(two.a, b, "other"),
@@ -152,12 +169,24 @@ def test_b_document_id_under_a_seller_id_is_not_found(two: TwoSellers, db: DbSes
 
 
 def test_b_member_id_under_a_seller_id_is_not_found(two: TwoSellers, db: DbSession) -> None:
-    two.b.post(f"/seller/{two.b_id}/members", json={"phone": "0911000050"})
-    manager = two.b.get(f"/seller/{two.b_id}/members").json()[1]
+    person = ApiClient()
+    person.sign_in("0911000050")
+    manager = join_team(two.b, two.b_id, person)
+    settings_store.set_setting(db, "sellers.starter_seats", 3)
+    db.commit()
+    invitation_id, _ = make_team_link(two.b, two.b_id)
     before = _state(db, two.b_id)
-    response = two.a.delete(f"/seller/{two.a_id}/members/{manager['id']}")
-    assert response.status_code == 404
-    assert error_code(response) == "member_not_found"
+    for response, code in (
+        (two.a.delete(f"/seller/{two.a_id}/members/{manager['id']}"), "member_not_found"),
+        (two.a.post(f"/seller/{two.a_id}/members/{manager['id']}/restore"), "member_not_found"),
+        (
+            two.a.post(f"/seller/{two.a_id}/invitations/{invitation_id}/confirm"),
+            "invitation_not_found",
+        ),
+        (two.a.delete(f"/seller/{two.a_id}/invitations/{invitation_id}"), "invitation_not_found"),
+    ):
+        assert response.status_code == 404
+        assert error_code(response) == code
     assert _state(db, two.b_id) == before
 
 
@@ -244,9 +273,9 @@ def test_every_seller_scoped_route_refuses_a_non_member(
 
 
 def test_a_removed_member_loses_access_at_once(two: TwoSellers) -> None:
-    two.b.post(f"/seller/{two.b_id}/members", json={"phone": "0911000050"})
     manager = ApiClient()
     manager.sign_in("0911000050")
+    join_team(two.b, two.b_id, manager)
     assert manager.get(f"/seller/{two.b_id}/store").status_code == 200
 
     member_id = two.b.get(f"/seller/{two.b_id}/members").json()[1]["id"]
@@ -260,7 +289,7 @@ def test_a_removed_member_loses_access_at_once(two: TwoSellers) -> None:
 
 def test_a_person_in_two_sellers_acts_only_for_the_one_in_the_path(two: TwoSellers) -> None:
     """A's owner is also B's manager: B's rules, not A's ownership, apply at B."""
-    two.b.post(f"/seller/{two.b_id}/members", json={"phone": A_PHONE})
+    join_team(two.b, two.b_id, two.a)
     assert {s["seller_id"]: s["role"] for s in two.a.get("/me").json()["sellers"]} == {
         two.a_id: "owner", two.b_id: "manager",
     }  # fmt: skip

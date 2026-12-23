@@ -1,5 +1,7 @@
-// The one-time link MarkX emails (D-122): `/{language}/confirm-email#…` and
-// `/{language}/reset-password#…`. What stands after the "#" is never sent to
+// A one-time link to a page of MarkX: the two that MarkX emails (D-122),
+// `/{language}/confirm-email#…` and `/{language}/reset-password#…`, and an
+// invitation to a team (D-127), `/{language}/invitation#…`, which whoever
+// invites gives to the person. What stands after the "#" is never sent to
 // a server with the page. As soon as the page has read it, it takes it out of
 // the address and keeps it in this tab's own storage: so it is not in a
 // picture of the screen or in an address someone passes on, and it is still
@@ -8,7 +10,7 @@
 // list of visited pages may keep the address the link was opened with, until
 // the link is used or runs out.
 
-export type EmailLinkKind = "confirm" | "reset";
+export type EmailLinkKind = "confirm" | "reset" | "invitation";
 
 /** The browser's own things this needs; the tests give stand-ins. */
 export type Tab = {
@@ -17,9 +19,10 @@ export type Tab = {
   sessionStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 };
 
-const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password" };
+const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation" };
 
-// 64 letters and digits (markx/accounts/email_links.py, `_new_token`). Whatever
+// 64 letters and digits (markx/accounts/email_links.py, `_new_token`, and
+// markx/accounts/team_invitations.py, `make`). Whatever
 // a mail program added behind them is left off; another "#…" (the link that
 // skips to the page's content) is not one.
 const TOKEN = /^#?([0-9a-f]{64})(?![0-9a-z])/i;

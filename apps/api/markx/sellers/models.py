@@ -155,6 +155,10 @@ class SellerMember(UUIDPrimaryKey, CreatedAt, Base):
             postgresql_where=text("role = 'owner' and is_active"),
         ),
         Index("ix_seller_members_user_id", "user_id"),
+        CheckConstraint(
+            "(removed_at is null) = (removed_by_user_id is null)", name="removed_by_and_when"
+        ),
+        CheckConstraint("removed_at is null or not is_active", name="removed_only_when_out"),
     )
 
     seller_id: Mapped[uuid.UUID] = mapped_column(
@@ -166,6 +170,13 @@ class SellerMember(UUIDPrimaryKey, CreatedAt, Base):
     role: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     invited_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # Who took this person out of the team, and when (D-127): a tap on the
+    # wrong person is taken back by whoever made it, for a short while. Empty
+    # for a seat that is in use, and for one switched off any other way.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
 

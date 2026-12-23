@@ -20,6 +20,7 @@ const TEMPLATES = [
   "seller.application_rejected", "seller.documents_requested", "seller.member_added", "seller.payout_account_changed",
   "seller.reinstated", "seller.suspended", "seller.verification_level_changed", "seller.weekly_report",
   "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
+  "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
 ];
 
 describe("notifications", () => {
@@ -59,6 +60,15 @@ describe("notifications", () => {
     // A sign-in the person does not know: straight to "Sign out on every device".
     expect(leads("auth.new_sign_in", "am")).toBe("/am/account?show=security#security");
     expect(leads("auth.password_changed")).toBe("/en/account?show=security");
+  });
+  it("lead whoever made an invitation to where they confirm it (D-127)", () => {
+    const leads = (template: string, params = {}) => describeNotification(en, "en", { template, params }).href;
+    expect(leads("seller.invitation_accepted", { seller_id: "x" })).toBe("/en/seller/x/team");
+    expect(leads("staff.invitation_accepted")).toBe("/en/admin/staff");
+    expect(leads("staff.invitation_confirmed")).toBe("/en/admin");
+    // The person who accepted: into the shop once they are in, nowhere before.
+    expect(leads("seller.member_added", { seller_id: "x" })).toBe("/en/seller/x");
+    expect(leads("invitation.not_confirmed")).toBeNull();
   });
   it("blame nobody for an order that ran out of time: the shop, the rider or the buyer may have been late (D-124)", () => {
     for (const template of ["order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller"]) {

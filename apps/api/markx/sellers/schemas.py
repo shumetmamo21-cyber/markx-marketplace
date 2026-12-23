@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
+from markx.teams.schemas import TeamInvitationOut
 
 StoreSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", min_length=3, max_length=60)]  # fmt: skip
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
@@ -145,9 +146,34 @@ class StoreOut(ApiModel):
     logo_url: str | None
 
 
-class MemberIn(ApiModel):
-    phone: PhoneText
+class TeamInvitationIn(ApiModel):
+    """A new invitation link to this shop's team (F-37, D-127). No phone
+    number: the person who opens the link signs in to their own account."""
+
     role: Literal["manager", "catalogue", "orders", "finance"] = "manager"
+
+
+class TeamRoomOut(ApiModel):
+    """What this shop's team has room for today (D-127), so the page offers
+    only what would not be refused, and the open invitations."""
+
+    can_invite: bool
+    reason: (
+        Literal[
+            "seller_closed",
+            "individual_has_no_team",
+            "member_needs_approved_shop",
+            "seat_limit_reached",
+        ]
+        | None
+    ) = Field(description="Why no invitation can be made now: the code of the refusal.")
+    roles: list[str] = Field(description="The roles that can be given today.")
+    seats: int = Field(description="The places of the shop's plan, the owner's included.")
+    members: int
+    places_free: int = Field(
+        description="Places neither taken by a member nor held by an open invitation."
+    )
+    invitations: list[TeamInvitationOut]
 
 
 class MemberOut(ApiModel):

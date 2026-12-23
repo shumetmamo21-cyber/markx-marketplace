@@ -26,7 +26,14 @@ from markx.accounts.models import TelegramLinkToken, User
 from markx.audit.models import AuditLog
 from tests import telegram_play as tg
 from tests.conftest import TEST_WEBHOOK_SECRET, ApiClient, error_code
-from tests.factories import address_body, make_seller, make_zone, staff_client, telegram_init_data
+from tests.factories import (
+    add_to_team_by_number,
+    address_body,
+    make_seller,
+    make_zone,
+    staff_client,
+    telegram_init_data,
+)
 
 A_TG = 710_300_100  # person A's Telegram account
 STRANGER_TG = 710_300_999  # the stranger later given A's old number
@@ -146,15 +153,15 @@ def test_after_disconnecting_only_the_same_telegram_account_signs_in_again(db: S
 
 
 def test_an_account_that_never_had_telegram_is_claimed_by_the_first_sign_in(db: Session) -> None:
-    """As before: an account made by an invitation, by staff or by SMS, that
-    never had a Telegram account, is connected to the first Telegram sign-in
-    with its number, and belongs to that Telegram account from then on."""
+    """As before: an account made from a number, by a shop before D-127, by
+    staff or by SMS, that never had a Telegram account, is connected to the
+    first Telegram sign-in with its number, and belongs to that Telegram
+    account from then on."""
     staff = staff_client(db, "0911000301")
-    owner, seller_id = make_seller(staff, "0911000010")
-    # The shop invites a team member by phone number (D-024): an account
-    # made by invitation, with no Telegram account.
-    response = owner.post(f"/seller/{seller_id}/members", json={"phone": LOCAL})
-    assert response.status_code == 201, response.text
+    _, seller_id = make_seller(staff, "0911000010")
+    # The shop had added a team member by phone number (D-024, before D-127):
+    # an account made from that number, with no Telegram account.
+    add_to_team_by_number(db, seller_id, LOCAL)
     invited = _user(db)
     assert invited.bound_telegram_id is None
 

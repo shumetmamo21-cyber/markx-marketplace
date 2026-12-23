@@ -30,7 +30,13 @@ from markx.sellers.models import Seller, SellerMember
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar, assert_stock_is_consistent, stock
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, checkout, make_offer, new_idempotency_key
+from tests.factories import (
+    add_to_cart,
+    checkout,
+    join_team,
+    make_offer,
+    new_idempotency_key,
+)
 
 NO_JOBS: tuple[Any, ...] = ()
 
@@ -601,9 +607,9 @@ def test_one_buyer_never_sees_anothers_order(bazaar: Bazaar) -> None:
 def test_who_may_answer_an_order(bazaar: Bazaar, db: DbSession) -> None:
     _, _, order = _two_seller_order(bazaar)
     alpha_id = _part(order, "alpha")["id"]
-    bazaar.a.post(f"/seller/{bazaar.a_id}/members", json={"phone": "0911000050"})
     manager = ApiClient()
     manager.sign_in("0911000050")
+    join_team(bazaar.a, bazaar.a_id, manager)
     assert manager.get(f"/seller/{bazaar.a_id}/orders").status_code == 200
     # A member whose role does not handle orders is refused (blueprint C.3).
     db.execute(

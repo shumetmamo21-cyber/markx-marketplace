@@ -646,6 +646,134 @@ class AccountInvitation(UUIDPrimaryKey, CreatedAt, Base):
     failure_reason: Mapped[str | None] = mapped_column(Text)
 
 
+# The roles a shop's invitation can be for: every role of a shop but the
+# owner's, which is never handed out (`markx.sellers.models.SellerRole`; a
+# test keeps the two lists in step). Which of them can be given today is the
+# service's rule (`RELEASE_1_SELLER_ROLES`), not the table's.
+SHOP_TEAM_ROLES = ("manager", "catalogue", "orders", "finance")
+
+
+class TeamInvitationStatus(StrEnum):
+    PENDING = "pending"  # made; nobody has accepted it yet
+    ACCEPTED = "accepted"  # one person accepted; its maker has not confirmed yet
+    CONFIRMED = "confirmed"  # its maker confirmed: the person is in the team
+    DECLINED = "declined"  # the person declined, or took the acceptance back
+    CANCELLED = "cancelled"  # cancelled by its maker, or by another who manages the team
+    # Its time ran out. The time itself decides (`expires_at`); the daily
+    # clean-up only writes it down, and removes what the person had chosen.
+    EXPIRED = "expired"
+
+
+class TeamInvitation(UUIDPrimaryKey, CreatedAt, Base):
+    """An invitation to a team, for one role (F-37, option a; D-127).
+
+    Nobody joins a team by a typed phone number. A shop's owner or manager
+    makes a link for a role in that shop's team, a super administrator for a
+    role among MarkX's staff. The person opens it, signs in to their own
+    account, sees who invites them and for which role, and accepts or
+    declines. Then the one who made the link sees who accepted and confirms.
+    Only the confirmation makes the team seat or the staff account: until
+    then the person can see and do nothing.
+
+    Only a keyed hash of the link's token is stored. A link is for one
+    person: once somebody has accepted or declined it, nobody else can use
+    it. It expires after `auth.invitation_link_hours`, acceptance and
+    confirmation included.
+
+    A member of staff signs in with a password and an authenticator app
+    (blueprint C.5). The invited person chooses both while accepting, so the
+    super administrator never knows them: the authenticator secret
+    (encrypted) and the password (hashed) wait here, and move to the staff
+    account at the confirmation. They are removed from this row whenever it
+    ends any other way.
+    """
+
+    __tablename__ = "team_invitations"
+    __table_args__ = (
+        in_check("kind", AccountInvitationKind),
+        in_check("status", TeamInvitationStatus),
+        CheckConstraint(
+            "(kind = 'seller_member') = (seller_id is not null)", name="shop_for_a_team_member"
+        ),
+        CheckConstraint(
+            "(kind = 'seller_member' and role in ("
+            + ", ".join(f"'{role}'" for role in SHOP_TEAM_ROLES)
+            + ")) or (kind = 'staff' and role in ("
+            + ", ".join(f"'{role.value}'" for role in StaffRole)
+            + "))",
+            name="role_of_its_kind",
+        ),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash_length"),
+        CheckConstraint(
+            "(accepted_by_user_id is null) = (accepted_at is null)", name="accepted_by_and_when"
+        ),
+        CheckConstraint(
+            "status not in ('accepted', 'confirmed') or accepted_by_user_id is not null",
+            name="accepted_by_a_person",
+        ),
+        CheckConstraint(
+            "accepted_by_user_id is null or accepted_by_user_id <> created_by_user_id",
+            name="never_accepted_by_its_maker",
+        ),
+        CheckConstraint(
+            "(finished_at is null) = (status in ('pending', 'accepted'))",
+            name="finished_once_settled",
+        ),
+        # What a future member of staff chose waits only while the invitation
+        # is open, and an accepted staff invitation has all of it.
+        CheckConstraint(
+            "staff_totp_secret_encrypted is null "
+            "or (kind = 'staff' and status in ('pending', 'accepted'))",
+            name="staff_secret_only_while_open",
+        ),
+        CheckConstraint(
+            "(staff_password_hash is null and staff_totp_step is null) "
+            "or (kind = 'staff' and status = 'accepted')",
+            name="staff_password_only_while_accepted",
+        ),
+        CheckConstraint(
+            "kind <> 'staff' or status <> 'accepted' or (staff_password_hash is not null "
+            "and staff_totp_secret_encrypted is not null and staff_totp_step is not null)",
+            name="accepted_staff_has_its_sign_in",
+        ),
+        Index("ix_team_invitations_seller_status", "seller_id", "status"),
+        Index("ix_team_invitations_maker_created", "created_by_user_id", "created_at"),
+        Index("ix_team_invitations_accepted_by", "accepted_by_user_id"),
+    )
+
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # The shop whose team the invitation is for (kind `seller_member`).
+    seller_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT")
+    )
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    # Who made the link, and the only one who can confirm it.
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The one person who accepted, from their own signed-in account.
+    accepted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who ended it: the maker who confirmed, the person who declined, or
+    # whoever cancelled. Empty when its time ran out.
+    finished_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # A future member of staff's own sign-in, until the confirmation.
+    staff_password_hash: Mapped[str | None] = mapped_column(Text)
+    staff_totp_secret_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # The time step of the code that proved the authenticator, so that code
+    # cannot be used again for the first staff sign-in.
+    staff_totp_step: Mapped[int | None] = mapped_column(BigInteger)
+
+
 class TelegramInitDataUse(Base):
     """Telegram Mini App start-up data already accepted (D-101, audit M4).
 

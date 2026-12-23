@@ -488,9 +488,11 @@ def test_a_suspended_or_unapproved_seller_cannot_change_listings(market: Market)
 
 
 def test_a_manager_manages_offers(market: Market) -> None:
-    market.a.post(f"/seller/{market.a_id}/members", json={"phone": "0911000050"})
+    from tests.factories import join_team
+
     manager = ApiClient()
     manager.sign_in("0911000050")
+    join_team(market.a, market.a_id, manager)
     offer = make_offer(manager, market.a_id, market.v128)
     assert manager.patch(
         f"/seller/{market.a_id}/offers/{offer['id']}", json={"price_santim": 1_800_000}
