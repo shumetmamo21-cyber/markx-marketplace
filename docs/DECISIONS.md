@@ -12289,7 +12289,7 @@ browser; now it sends the thirty that its buttons need (`lib/order-words.ts`).
 ## D-135 Two things the founder decided: taking a Telegram account off for good (F-24), and what staff do about a digital order that was said to be paid (the founder's request of 23 December 2026, second of that day, part 3)
 
 **Decided by the founder on 23 December 2026, built the same day** as part 3 of
-four. Branch `claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`.
+four. Branch `claude/modest-albattani-t6v1dd-part3`, from `main` at `32a49e1`.
 **Builds on** D-130, section 4, D-132, section 3, and D-134 (the conversation on an
 order). One migration (`0042`: one new, empty table; three empty columns; the
 database's own rule about a Telegram account allows one more move). **Nothing

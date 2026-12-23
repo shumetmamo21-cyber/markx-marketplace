@@ -97,7 +97,7 @@ the checks actually printed.
 # Part A.000000000000000000000000000000000000000000000000000 — A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
 
 Part 3 of the founder's second four-part request of 23 December 2026. Branch
-`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. **Nothing
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `32a49e1`. **Nothing
 deployed: no server, account or paid resource. Nothing was deleted.** Details:
 `docs/DECISIONS.md`, D-135.
 
