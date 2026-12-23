@@ -96,16 +96,25 @@ def ask(db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: da
                 return  # asked about it already
             # The same attempt: what was answered stands, and whoever has not
             # answered has the whole time again, because they are told again.
-            if before.answer is None:
+            # But "no" said while it was on its way may have meant "not yet".
+            if (before.cause, before.answer) == (ReceivedCause.ON_THE_ROAD, ReceivedAnswer.NO):
+                _add(db, seller_order, before.number + 1, cause, now)
+            elif before.answer is None:
                 before.cause = cause.value
                 before.asked_at = now
                 before.answer_until = now + ANSWER_WITHIN
                 db.flush()
             return
+    _add(db, seller_order, 1 if before is None else before.number + 1, cause, now)
+
+
+def _add(
+    db: Session, seller_order: SellerOrder, number: int, cause: ReceivedCause, now: datetime
+) -> None:
     db.add(
         ReceivedQuestion(
             seller_order_id=seller_order.id,
-            number=1 if before is None else before.number + 1,
+            number=number,
             cause=cause.value,
             asked_at=now,
             answer_until=now + ANSWER_WITHIN,

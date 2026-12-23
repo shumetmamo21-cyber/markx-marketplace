@@ -410,6 +410,8 @@ def test_an_order_whose_delivery_just_failed_is_completed_on_the_usual_way(
     # The buyer has the usual time to report a problem; then it completes, and is
     # charged like every sale.
     assert (part["can_report_problem"], sent.fee()) == (True, None)
+    shop = sent.shop_sees()
+    assert (shop["fee_status"], shop["fee_santim"]) == ("estimate", None)
     assert checks.fees_and_ledger(db, datetime.now(UTC)) == []
     assert service.complete_after_problem_window(db, now=datetime.now(UTC)) == 0
     assert service.complete_after_problem_window(db, now=datetime.now(UTC) + timedelta(days=8)) == 1
@@ -439,6 +441,7 @@ def test_after_the_decision_the_buyer_can_still_report_a_problem(
     )  # fmt: skip
     assert settled.status_code == 200, settled.text
     assert (sent.part()["status"], sent.fee()) == ("refunded", None)
+    assert (sent.shop_sees()["fee_status"], sent.shop_sees()["fee_santim"]) == ("none", None)
     assert checks.fees_and_ledger(db, datetime.now(UTC)) == []
     # It was delivered, and still there was no sale.
     figures = bazaar.staff.get("/admin/orders/without-sale").json()["all_shops"]
@@ -479,6 +482,21 @@ def test_a_parcel_nobody_speaks_of_is_asked_about_once_and_can_be_decided(
     other.do("fail", "dispatch")
     assert ask(500) == 1
     assert other.part()["received"]["answer"] is None
+
+
+def test_a_no_on_the_road_does_not_answer_for_what_the_shop_says_later(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    sent = Sent(bazaar, db)
+    assert service.ask_about_the_road(db, now=datetime.now(UTC) + timedelta(hours=49)) == 1
+    db.execute(text("update received_questions set asked_at = now()"))
+    db.commit()
+    assert sent.says(False).status_code == 200  # not yet
+    sent.do("fail")
+    asked = sent.part()["received"]
+    assert (asked["cause"], asked["answer"], asked["can_answer"]) == ("failed", None, True)
+    assert sent.says(True).status_code == 200
+    assert _problems(bazaar.staff) == [("received_after_all", sent.code)]
 
 
 def test_an_undecided_yes_is_not_asked_again_and_a_return_gives_the_whole_time(

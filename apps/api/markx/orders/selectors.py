@@ -680,7 +680,12 @@ def _seller_order_out(
     asked: dict[str, Any] | None = None,
     conversation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    sold_after_all = asked is not None and asked["decision"] == ReceivedDecision.DELIVERED
+    # One that was still open goes on as every delivered order (D-134).
+    sold_after_all = (
+        asked is not None
+        and asked["decision"] == ReceivedDecision.DELIVERED
+        and seller_order.status in (SellerOrderStatus.RETURNED, SellerOrderStatus.CANCELLED)
+    )
     address: dict[str, Any] = order.address_snapshot
     # The same calculation as at completion, each rule's cap included (D-099).
     fee = seller_order_fee(service.fee_lines(items)).amount

@@ -12228,12 +12228,13 @@ watch warns when a request waits for more than 14 days.
 | --- | --- |
 | `tests/api/test_reviews.py` | A buyer no longer reads why a review is held; the test now checks that they do not, and still that staff do |
 | `tests/db/test_protection.py` | The three new tables stand in its lists |
+| `tests/worker/test_worker.py` (2) | Their lists of all jobs have one more |
 | Journey `every-page-a11y` | Three pages more |
 | `menu.test.ts`, `labels.test.ts`, `notifications.test.ts` | Two new places in the staff's menu, two reasons, eight messages. The message about an order that ran out of time also asks; it is still checked, word for word, that it blames nobody |
 
 ### 7. New tests
 
-`tests/api/test_d134_did_you_get_it.py` (25), `test_d134_fair_reviews.py` (10) and
+`tests/api/test_d134_did_you_get_it.py` (26), `test_d134_fair_reviews.py` (10) and
 `test_d134_data_requests.py` (5), cases in `test_retention.py` and
 `notifications.test.ts`, and the journey `after-delivery` (English and Amharic, on a
 phone and a desktop screen, with the accessibility check). They fail on the code
@@ -12258,6 +12259,11 @@ theirs.** Repaired, each with a test:
   time it was corrected. The same answer to a data request, sent twice at the same
   moment, was an error.
 - Fifteen rules that no test had noticed have one now.
+
+The check of the repairs found that the shop read "charged" before such an order was
+charged, that a "no" said while a parcel was on its way answered for later too, and
+that a test of the worker's list of jobs did not know the new one. All three are
+repaired.
 
 ### 9. What remains
 
