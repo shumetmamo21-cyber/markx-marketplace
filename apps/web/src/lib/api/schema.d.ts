@@ -3523,9 +3523,30 @@ export interface paths {
         /**
          * Read Eligibility
          * @description Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
-         *     invitations on again (D-118).
+         *     invitations on again (D-118), or a shop of theirs still owes MarkX a bill (D-131).
          */
         get: operations["read_eligibility_api_v1_seller_eligibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Owed Bills
+         * @description The bills that the shops this person opened still have to pay MarkX, those of a closed shop
+         *     too, and how to pay (D-131).
+         */
+        get: operations["read_owed_bills_api_v1_seller_owed_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6066,6 +6087,73 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** EarlierBillOut */
+        EarlierBillOut: {
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent";
+            /** Total Santim */
+            total_santim: number;
+        };
+        /**
+         * EarlierShopOut
+         * @description Another shop of the person who applies, or of the application's TIN, for
+         *     the staff who decide it (D-131). The applicant is never told of one that is
+         *     not their own.
+         */
+        EarlierShopOut: {
+            /**
+             * Bills
+             * @description Not paid yet; a draft was not sent yet.
+             */
+            bills: components["schemas"]["EarlierBillOut"][];
+            /**
+             * Ended At
+             * @description When it was closed or refused.
+             */
+            ended_at: string | null;
+            /** Had Free Months */
+            had_free_months: boolean;
+            /**
+             * Not Billed Santim
+             * @description MarkX's fees that are on no bill yet.
+             */
+            not_billed_santim: number;
+            /**
+             * Reason
+             * @description Why MarkX refused it, when it did.
+             */
+            reason: string | null;
+            /** Review State */
+            review_state: string;
+            /** Same Person */
+            same_person: boolean;
+            /** Same Tin */
+            same_tin: boolean;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Status */
+            status: string;
+            /** Trade Name */
+            trade_name: string;
+        };
         /** EligibilityOut */
         EligibilityOut: {
             /** Individual Enabled */
@@ -6076,6 +6164,12 @@ export interface components {
             invited: boolean;
             /** May Apply */
             may_apply: boolean;
+            /**
+             * Owes
+             * @description A shop this person opened earlier has a MarkX bill that is not paid: they cannot apply before it is (D-131). `GET /seller/owed` says which, and how to pay.
+             * @default false
+             */
+            owes: boolean;
         };
         /** EmailConfirmIn */
         EmailConfirmIn: {
@@ -8419,6 +8513,8 @@ export interface components {
             created_at: string;
             /** Documents */
             documents: components["schemas"]["DocumentOut"][];
+            /** Earlier Shops */
+            earlier_shops: components["schemas"]["EarlierShopOut"][];
             /**
              * Id
              * Format: uuid
@@ -16154,6 +16250,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EligibilityOut"];
+                };
+            };
+        };
+    };
+    read_owed_bills_api_v1_seller_owed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillsOut"];
                 };
             };
         };

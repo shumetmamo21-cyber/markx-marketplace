@@ -3878,6 +3878,142 @@
         "title": "DownloadLinkOut",
         "type": "object"
       },
+      "EarlierBillOut": {
+        "additionalProperties": false,
+        "properties": {
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sent"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_santim": {
+            "title": "Total Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "status",
+          "total_santim",
+          "due_at"
+        ],
+        "title": "EarlierBillOut",
+        "type": "object"
+      },
+      "EarlierShopOut": {
+        "additionalProperties": false,
+        "description": "Another shop of the person who applies, or of the application's TIN, for\nthe staff who decide it (D-131). The applicant is never told of one that is\nnot their own.",
+        "properties": {
+          "bills": {
+            "description": "Not paid yet; a draft was not sent yet.",
+            "items": {
+              "$ref": "#/components/schemas/EarlierBillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was closed or refused.",
+            "title": "Ended At"
+          },
+          "had_free_months": {
+            "title": "Had Free Months",
+            "type": "boolean"
+          },
+          "not_billed_santim": {
+            "description": "MarkX's fees that are on no bill yet.",
+            "title": "Not Billed Santim",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why MarkX refused it, when it did.",
+            "title": "Reason"
+          },
+          "review_state": {
+            "title": "Review State",
+            "type": "string"
+          },
+          "same_person": {
+            "title": "Same Person",
+            "type": "boolean"
+          },
+          "same_tin": {
+            "title": "Same Tin",
+            "type": "boolean"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trade_name": {
+            "title": "Trade Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_id",
+          "trade_name",
+          "status",
+          "review_state",
+          "reason",
+          "ended_at",
+          "same_person",
+          "same_tin",
+          "had_free_months",
+          "bills",
+          "not_billed_santim"
+        ],
+        "title": "EarlierShopOut",
+        "type": "object"
+      },
       "EligibilityOut": {
         "additionalProperties": false,
         "properties": {
@@ -3895,6 +4031,12 @@
           },
           "may_apply": {
             "title": "May Apply",
+            "type": "boolean"
+          },
+          "owes": {
+            "default": false,
+            "description": "A shop this person opened earlier has a MarkX bill that is not paid: they cannot apply before it is (D-131). `GET /seller/owed` says which, and how to pay.",
+            "title": "Owes",
             "type": "boolean"
           }
         },
@@ -9817,6 +9959,13 @@
             "title": "Documents",
             "type": "array"
           },
+          "earlier_shops": {
+            "items": {
+              "$ref": "#/components/schemas/EarlierShopOut"
+            },
+            "title": "Earlier Shops",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9953,7 +10102,8 @@
           "store",
           "members",
           "documents",
-          "payout_accounts"
+          "payout_accounts",
+          "earlier_shops"
         ],
         "title": "SellerAdminOut",
         "type": "object"
@@ -23918,7 +24068,7 @@
     },
     "/api/v1/seller/eligibility": {
       "get": {
-        "description": "Whether the signed-in person may apply to sell: anyone signed in, unless staff switch\ninvitations on again (D-118).",
+        "description": "Whether the signed-in person may apply to sell: anyone signed in, unless staff switch\ninvitations on again (D-118), or a shop of theirs still owes MarkX a bill (D-131).",
         "operationId": "read_eligibility_api_v1_seller_eligibility_get",
         "responses": {
           "200": {
@@ -23933,6 +24083,28 @@
           }
         },
         "summary": "Read Eligibility",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/owed": {
+      "get": {
+        "description": "The bills that the shops this person opened still have to pay MarkX, those of a closed shop\ntoo, and how to pay (D-131).",
+        "operationId": "read_owed_bills_api_v1_seller_owed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Owed Bills",
         "tags": [
           "seller"
         ]

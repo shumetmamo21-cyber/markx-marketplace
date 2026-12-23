@@ -403,6 +403,16 @@ jobs:
         working-directory: apps/web
         run: node e2e/small-repairs.mjs "$RUNNER_TEMP/shots"
 
+      # D-131: whoever still owes MarkX a bill of a shop that is closed reads
+      # which one and how to pay it, in place of an application, and the closed
+      # shop shows it too; once MarkX has recorded the payment, the application
+      # is open. Somebody else with the same TIN is told nothing; staff see the
+      # earlier shop, how it ended and its unpaid bill. English and Amharic.
+      # It leaves a closed shop and two applications in the demo data.
+      - name: A bill of an earlier shop comes first, and what staff see of it
+        working-directory: apps/web
+        run: node e2e/fair-bills.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A

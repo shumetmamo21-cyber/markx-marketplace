@@ -31,13 +31,15 @@ from markx.accounts.permissions import (
     seller_capabilities,
 )
 from markx.accounts.schemas import InvitationLinkOut
+from markx.billing import service as billing
+from markx.billing.router import BillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.performance import service as performance
-from markx.sellers import selectors, service
+from markx.sellers import history, selectors, service
 from markx.sellers.logos import logo_file
 from markx.sellers.models import DocumentType, Seller, Store
 from markx.sellers.schemas import (
@@ -46,6 +48,7 @@ from markx.sellers.schemas import (
     DocumentLinkOut,
     DocumentOut,
     DocumentReviewIn,
+    EarlierShopOut,
     EligibilityOut,
     InvitationIn,
     InvitationOut,
@@ -119,8 +122,17 @@ def _seller_out(db: Db, context: SellerContext) -> SellerOut:
 @router.get("/eligibility", response_model=EligibilityOut)
 def read_eligibility(principal: CurrentPrincipal, db: Db) -> EligibilityOut:
     """Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
-    invitations on again (D-118)."""
+    invitations on again (D-118), or a shop of theirs still owes MarkX a bill (D-131)."""
     return EligibilityOut(**service.application_eligibility(db, principal.user))
+
+
+@router.get("/owed", response_model=BillsOut)
+def read_owed_bills(principal: CurrentPrincipal, db: Db) -> BillsOut:
+    """The bills that the shops this person opened still have to pay MarkX, those of a closed shop
+    too, and how to pay (D-131)."""
+    return BillsOut.model_validate(
+        {"bills": billing.owed_by(db, principal.user.id), **billing.payment_terms(db)}
+    )
 
 
 @router.post("/applications", response_model=SellerOut, status_code=201)
@@ -571,6 +583,10 @@ def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
         documents=[DocumentOut.model_validate(d) for d in selectors.documents_of(db, seller.id)],
         payout_accounts=[
             PayoutAccountOut.model_validate(a) for a in selectors.payout_accounts_of(db, seller.id)
+        ],
+        earlier_shops=[
+            EarlierShopOut.model_validate(shop)
+            for shop in history.earlier_shops(db, seller, datetime.now(UTC))
         ],
     )
 

@@ -19,3 +19,4 @@ The names say what a picture shows:
 - [Teams: invitations to a shop's team and to MarkX's staff](teams.md): 14 pages
 - [Small repairs of 23 December 2026](repairs.md): 8 pages
 - [The code from the bot](telegram-code.md): 7 pages, and what the bot and the emails say
+- [Fair bills, and an address that comes back](fair-bills.md): 4 pages, and the email
