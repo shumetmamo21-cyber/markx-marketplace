@@ -8,7 +8,7 @@ import { apiErrorText, fill } from "./i18n";
 import { listed, safeTeamLink, seenByTheInviter } from "./invited";
 import { STAFF_ROLES } from "./staff-roles";
 
-const TOKEN = "0123456789abcdef".repeat(4);
+const TOKEN = "a1".repeat(32); // 64 of the characters a link has, and nobody's
 const ORIGIN = "https://markx.example";
 
 describe("an invitation to a team (F-37, D-127)", () => {

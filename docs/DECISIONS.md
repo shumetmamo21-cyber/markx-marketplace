@@ -11122,7 +11122,19 @@ is removed without a test of the new rule in its place.
 | `test_admin_tools.py`, `test_staff_conflict.py`, `test_checkout.py`, `test_offers.py`, `test_seller_documents.py`, `test_d119_email_sign_in.py`, `test_d119_review_fixes.py`, `test_telegram_linking.py`, `test_telegram_recycled_number.py` | The person they need in a team joins by a link (the last one: is there as before this change). Their own checks are as they were |
 | `test_phone_digits.py`, `test_phone_digit_limits.py` | "Add a team member / make a staff account with other digits": no number is typed there any more. They now check the staff account made by hand, and that somebody who signs in with any digits is the same member |
 | `apps/web`: `account-and-seller-pages.test.ts`, `invitation-link.test.ts`, `notifications.test.ts` | "Say before a member is added which role can be given" is now "offer only what would not be refused"; the words about typing a number are the new words; four new messages |
-| Journeys `invitation-link`, `admin-queues`, `account-and-seller-centre`, `lost-and-changed` | They let people in by a link. `page-weight` and `every-page-a11y` look at one page more |
+| Journeys `invitation-link`, `admin-queues`, `account-and-seller-centre`, `lost-and-changed`, `seller-dashboard` | They let people in by a link. The last one chose the role "orders" on the Team page and read that it is refused; now it checks that the page does not offer it, and that the page still says the refusal when it is asked for all the same. `page-weight` and `every-page-a11y` look at one page more |
+
+**The scan for secrets has one written exception more, and is as strict as
+before.** On the pull request's first run it stopped at a made-up token in one
+of the new unit tests (`0123456789abcdef`, four times over). That was no
+secret. The line has another value now, but the scan reads the whole history,
+the commit was on GitHub already, and history is not rewritten without the
+founder's written approval. So `.gitleaks.toml` names that one line: this
+value, in this file, in this commit (`97b4420`), all three together. A commit
+never changes, so nothing else can ever pass there. Tried with the scan's own
+program (8.28.0): with the exception the old commit passes; the same value in
+another file, the same value in the same file in another commit, and another
+value in the same file are all still found.
 
 ### 8. New tests
 
