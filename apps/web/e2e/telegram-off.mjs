@@ -203,6 +203,8 @@ try {
   await type(second.page, PASSWORD);
   await off(second.page).getByText(w.forStaffTitle).waitFor();
   // Taken back while nobody has agreed, and asked once more.
+  // The page is read again after each action, and its buttons rest until then.
+  await button(off(second.page), w.withdraw).and(second.page.locator(':enabled')).waitFor();
   await off(second.page).locator('input[name=password]').fill(PASSWORD);
   await button(off(second.page), w.withdraw).tap();
   await off(second.page).locator('summary').waitFor();
