@@ -91,7 +91,11 @@ def _refusals(db: Session) -> list[tuple[str, str]]:
     db.rollback()
     return [
         (str((e.after or {})["attempted"]), str((e.after or {})["reason"]))
-        for e in db.scalars(select(AuditLog).where(AuditLog.action == "staff.conflict_refused"))
+        for e in db.scalars(
+            select(AuditLog)
+            .where(AuditLog.action == "staff.conflict_refused")
+            .order_by(AuditLog.occurred_at, AuditLog.id)
+        )
     ]
 
 

@@ -12079,6 +12079,7 @@ P-132-9.** They are decided and need no more confirming. **He also decided:**
 | `tests/worker/test_worker.py`, `test_a_worker_that_dies_in_the_middle_of_a_message_does_not_lose_it` | The attempt counts and the message waits its delay, instead of being as if nothing had happened. It still checks that nothing of the handler's work survives and that the message is delivered once |
 | `tests/api/test_notification_delivery.py`, the four tests of a worker that ends before or after a provider answers | The same rule: they look for the message when it is due again; two of them also check that it is not taken at once. What is sent, and how often, is checked as before |
 | `tests/api/test_d114_listings.py`, `test_staff_see_each_new_listing_with_its_reports_and_take_one_down` | After staff take a listing down it had no offers; now its page, its offers and its photos are gone, and all three are checked |
+| `tests/api/test_d131_fair_bills.py` (its helper `_refusals`) | It asks the database for the log in the order of time; without that the order was luck. No check changed |
 | `apps/web/src/lib/account-words.test.ts` | It reads the refusals of a gate's photo from the two functions that give them now. No check changed |
 | `tests/deployment/test_d105_scripts.py` | Its server has a disk of its own (a stand-in for `df`), so that no test depends on the computer it runs on. No check changed |
 
