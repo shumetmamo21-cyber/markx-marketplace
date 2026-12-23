@@ -409,7 +409,7 @@ step (blueprint F.0, F.13):
 | `proxy` | `nginxinc/nginx-unprivileged:1.28.2-alpine`, by digest | TLS, HTTP to HTTPS, routing, limits, HSTS | internal `/health` on 127.0.0.1:8081 | 15 s |
 | `web` | `<prefix>/web:<release>` (`apps/web/Dockerfile`) | Pages, server-side calls to the API | `GET /healthz` (liveness) | 30 s |
 | `api` | `<prefix>/api:<release>` (`apps/api/Dockerfile`) | Every business rule | `GET /api/v1/healthz/ready` (readiness) | 30 s (uvicorn drains for 20 s) |
-| `worker` | the API image, `python -m markx.worker` | Scheduled jobs, the outbox, pictures; also the scheduler | `--check-heartbeat` (a pass in the last 5 min) | 60 s (finishes the row in hand) |
+| `worker` | the API image, `python -m markx.worker` | Scheduled jobs, the outbox, pictures; also the scheduler | `--check-heartbeat` (a pass in the last 5 min; it needs nothing but Python itself, D-128) | 60 s (finishes the row in hand) |
 | `postgres` | `postgres:17.12`, by digest | The database, on a named volume, data checksums on | `pg_isready` | 60 s |
 | `backup` | `<prefix>/backup:<release>` (the `backup` stage of `apps/api/Dockerfile`), `python -m markx.backup serve` | A backup set (database and files) at start-up and daily: encrypted, uploaded, read back, signed; retries (D-094). It never deletes a backup and never runs retention (D-096); on staging and production it does not start without the bucket's object lock | a verified set under 26 h old, off-server on staging and production | 30 s |
 | `migrate` | the API image, `alembic upgrade head` | The one-time migration step; never started by `up` | — | — |

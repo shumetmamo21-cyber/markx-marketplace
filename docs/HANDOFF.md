@@ -66,7 +66,9 @@ four parts (D-125), and Part
 A.000000000000000000000000000000000000000000 on 23 December 2026 by the session that carried out the founder's
 three-part request of 22 December 2026, part 1, the checks tell the truth (D-126), and Part
 A.0000000000000000000000000000000000000000000 the same day by the same session, part 2, nobody joins a team by a
-typed phone number (D-127).
+typed phone number (D-127), and Part
+A.00000000000000000000000000000000000000000000 the same day by the same session, part 3, seven
+small repairs (D-128).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -77,6 +79,48 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.00000000000000000000000000000000000000000000 — Seven small repairs (23 December 2026, D-128)
+
+Part 3, the last, of the founder's three-part request of 22 December 2026.
+Branch `claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e`; pull
+request #38. **Nothing deployed: no server, account or paid resource. Nothing
+was deleted.** Details: `docs/DECISIONS.md`, D-128.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/repairs.md`.
+2. **Someone who mistyped their email address** can correct it on the account
+   page, with their password. A link goes to the right address; when they open
+   it, it becomes theirs. MarkX never says whether another account has an
+   address. This appears once your server sends email.
+3. **A message about a problem, a photo of it, or a suggested product** that is
+   sent again after a lost connection is there only once.
+4. **When you have decided a problem** while the shop still had its page open, the
+   shop reads the decision instead of a refusal; so does the buyer.
+5. **A new shop reads what is missing** before it presses "Send my application".
+6. **A guest who loads the page again after ordering** finds the link to the order
+   for 30 minutes, only in the same tab, with a button that removes it. The next
+   person on a shared phone does not see it in a tab of their own.
+7. **"Categories" stays on one line** on a small phone too.
+8. **The background worker** is no longer called unhealthy because the question
+   whether it is well takes too long.
+9. **What needs you, before going live:** the three values marked PROVISIONAL in
+   D-128: that a corrected address waits for its link, the 7 days it waits, and
+   the 30 minutes of point 6.
+
+**For the next engineer:** anything new that a person may send again after a lost
+connection takes its key from `apps/web/src/lib/send-once.ts` and an
+`IdempotencyKey` in the API (`core/schemas.py`); look for the key before every
+other rule, so that what has arrived says so whatever changed since. Words of an
+action that takes its own form off the page go to `useSay()`; its second argument
+says that they are not a success. `markx/worker/heartbeat.py` must import nothing
+of MarkX: a test looks at what the check loads. `useSay`, `users.new_email` and
+the outbox have one trap each: a page without `<Notices>` says nothing; an
+address that waits is not the account's, so ask for `email` wherever the person
+is meant; and a confirmation that was asked for before a correction must not go
+out (`_may_have`). A journey that needs emails plays the mail server with
+`e2e/mail.mjs`.
 
 # Part A.0000000000000000000000000000000000000000000 — Nobody joins a team by a typed phone number (23 December 2026, D-127)
 
@@ -2830,9 +2874,10 @@ browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
 account, the shop and buying in the same design) as `ef363b2` (pull
 request #34). Of the founder's three-part request of 22 December 2026,
 part 1 (D-126: the checks tell the truth) is merged as `c8b13e7` (pull request
-#36); part 2 (D-127: nobody joins a team by a typed phone number) is on branch
-`claude/gifted-keller-ydh0rc-part2` (pull request #37); its checks and merge are
-in that session's report. The open work is
+#36) and part 2 (D-127: nobody joins a team by a typed phone number) as
+`d469f7e` (pull request #37); part 3 (D-128: seven small repairs) is on
+branch `claude/gifted-keller-ydh0rc-part3` (pull request #38); its checks and
+merge are in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

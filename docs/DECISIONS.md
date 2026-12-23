@@ -9608,7 +9608,7 @@ Pillow is upgraded and the entry removed. A test fails if MarkX ever uses
   sent confirmations they did not ask for (at most 5 a day for one account
   and 15 for one inbox, and MarkX never acts on them); and a mistyped address
   cannot be corrected on the account page. Raised as **F-38**, with a
-  recommendation.
+  recommendation. **Since D-128 a mistyped address can be corrected.**
 - MarkX cannot know whose inbox an address is. If a stranger made an account
   with another spelling of a person's Gmail address first (`n.ame@` for
   `name@`), that account counts as the one that holds the inbox, and while
@@ -10468,20 +10468,24 @@ all of them, and that page brought the code for links a second time, about
 - With letters twice as large a single long word may be broken once, in the
   middle of a line of its own. On a device whose own letters are wide that can
   happen at the usual size too: "Categories" in the bar at the bottom.
+  **Since D-128 the words of the bar stay on one line.**
 - **A guest who loads the page again after ordering loses the link to the
   order,** as before (D-108): it is shown once, with the words "Save this link
-  now."
+  now." **Since D-128 the same tab finds it again for 30 minutes.**
 - **Four things are still offered to a shop and then refused in words:** the
   roles in a team that cannot be given yet (an older test holds that list), a
   place in the team when none is free, the team of an individual seller, and
-  "Send my application" while something is missing.
+  "Send my application" while something is missing. **Done on 23 December 2026:
+  the first three in D-127, the last in D-128.**
 - "Mark as packed" and the steps after it have no question before them. They
   cannot be taken back; the second's pause (section 5) is all that guards them.
 - A message about a problem, sent again after a lost connection, may arrive
   twice: only orders have a key against that (D-100), and a new listing is
   looked for (section 4). What happens to a suggested product was not tried.
+  **Since D-128 messages, photos of a problem and suggested products have a key
+  too.**
 - A shop's answer to a problem that MarkX has decided meanwhile is refused in
-  words, but the page is not read again by itself.
+  words, but the page is not read again by itself. **Since D-128 it is.**
 - Some fifteen older browser journeys measure the width of a page in a way that
   sees nothing on an emulated phone. No check may be changed; the journeys of
   the new design measure their pages rightly.
@@ -11257,6 +11261,190 @@ none.
 `apps/web/e2e/team-invitation.mjs`; pictures:
 `docs/design/screenshots/teams.md`.
 
+## D-128 Seven small repairs: an address that is corrected, things that arrive once, a decision that shows, an application that says what is missing, a guest's link, a word on one line, a light health check (the founder's request of 22 December 2026, part 3)
+
+**Asked for by the founder in the request of 22 December 2026; built on
+23 December 2026** as part 3 of that request. Branch
+`claude/gifted-keller-ydh0rc-part3`, from `main` at `d469f7e` (the merge
+of pull request #37, D-127) with the complete history; pull request #38.
+**Decided by the founder: F-38, option (b)** (an address that is not confirmed
+yet can be corrected; the rest of F-38 waits for the domain). **Follows** D-122
+(links by email, their limits and their equal answers), D-100 and D.10 (an order
+is placed once), D-108 (a guest's link), D-124 ("What remains") and D-091 (the
+worker's sign of life). One migration (`0037`: five new columns, all of which may
+stay empty; no row is changed or deleted). **Nothing deployed; no account, no
+paid resource, no money.** Three PROVISIONAL values, P-128-1 to P-128-3, and no
+new question. No existing test was changed.
+
+### 1. An email address that is not confirmed yet can be corrected
+
+On the account page, under "How you sign in": "Is this address wrong? Correct
+it". It needs the password; wrong ones pause this sign-in only, as when a
+password is changed. **The new address waits beside the old one until the link
+that goes to it is opened,** signed in to the account; then it is the account's
+address, confirmed at once. Until then the person signs in with the old one.
+
+That is so for two reasons. A second mistake locks nobody out. And **the
+answer is the same whether or not another account has the new address** (the
+founder's rule of D-122): if the address changed at once, one that is taken would
+have to be refused, and the page would tell who is on MarkX. Now only the worker
+looks: for an address somebody has it sends nothing, and says so to nobody. The
+request does the same work for both, to the last question it asks the database
+(a test compares them), and the words on the page are true for both: "If no
+other MarkX account has this address, a link is on its way to it." Whoever
+opens the link has the inbox, and is told when another account got the address
+first.
+
+- **The old links end at once,** and a request for one that still waits for the
+  worker sends nothing to the old address, which may be a stranger's.
+- **The limits of D-122 hold:** the emails count with the account's other
+  confirmations (3 an hour, 5 a day), with those of the new address's inbox (5
+  and 10), with the network's, and with the total. An address that only waits
+  keeps no share of its own when others have used up its inbox's: that would
+  show that somebody has it.
+- Typing the account's own address again takes a correction back.
+- An address that is confirmed is not changed here, and nothing is offered while
+  the server sends no email: nobody could confirm it. **On the live server that
+  is so until the mailbox's four settings are there** (D-122).
+- The person gets a message inside MarkX afterwards, and the audit log has both
+  steps, with the addresses masked.
+
+### 2. A message about a problem, a photo of it, and a suggested product arrive once
+
+As an order has one (D.10, D-100), each carries a key now
+(`apps/web/src/lib/send-once.ts`). When the answer is lost with the connection
+and the person presses "Try again", the same thing goes out with the same key,
+and MarkX answers with the one that is there: written once, told once, and a
+photo takes one of its places and not two. What somebody changed before trying
+again is a new message with a key of its own, so nothing they wrote is lost. The
+founder asked for messages and suggestions; the photos go with them, because
+they are sent from the same place on the same slow connection. One that had
+arrived says so also when MarkX has decided the problem in between. A page that
+was open before this change sends no key, and everything is as it was. The
+report of a problem itself was always there once: an order has one.
+
+### 3. A problem that MarkX has decided shows its decision
+
+When a shop answers a problem, or a buyer adds to it, and MarkX has decided in
+the meantime, what they sent is not added, as before. Now the page is read again
+and shows the decision, and says above that what was sent was not added.
+
+### 4. "Send my application" says what is missing before it is pressed
+
+While something is missing the button is off, and says under it what: the list
+with the way to each thing stands above, as before. The API checks it all the
+same.
+
+### 5. A guest who loads the page again after ordering finds the order
+
+The link is all a guest has (D-108), and the page showed it once. Now the tab
+keeps the key the order was placed with, and MarkX gives the link again for it
+(`POST /checkout/guest/again`). **In a way that is safe on a phone others use
+too:** the key alone opens nothing. It takes this browser's own cookie with it,
+which no script can read, for 30 minutes after the order (P-128-3), and not
+while somebody is signed in. Another tab does not have the key; it ends with the
+tab, is in no address and no history, and holds no name, number, address or
+link. The page says so, with a button "Remove it from this phone". That also
+helps a guest whose order arrived while its answer was lost, and who loads the
+page again: before, they read "Your cart is empty" and nothing of an order.
+
+### 6. The words of the bar at the bottom stay on one line
+
+The five columns of the bar were equally wide, and "Categories" in wide letters
+needs 73 pixels where a phone of 320 or 360 gives it 64 or 72. Now each column
+gets what its word needs and an even share of the rest: they look alike, and a
+long word gets a little more. With letters twice as large the words together are
+wider than the screen; then, as before, a long one goes on in a second line and
+none lies over the next. The seller centre's bar is made the same way.
+
+### 7. The worker's health check is light
+
+Every 30 seconds the container asked how old one file is, and started the whole
+application for that question. Here it took 1.3 to 2.5 seconds of a processor
+each time, out of the half processor the worker has on the small server; there
+it went over its 10 seconds three times during a launch, and a worker that
+worked was called unhealthy. **It needs nothing but Python itself now: 0.02 to
+0.03 seconds.** In a container here with half a processor that was busy, as
+during a launch, the old one answered after 6.1 to 6.3 seconds and the new one
+after 0.02 to 0.10. (How fast the live server's processor is: UNKNOWN.) A
+worker whose pass does not end is found as before, five minutes after its last
+one; and also when the server's clock was set back, which hid it before.
+
+### 8. PROVISIONAL values, three (THE FOUNDER MUST CONFIRM OR CHANGE THEM BEFORE MARKX GOES LIVE)
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-128-1 | A corrected address becomes the account's only when its link is opened; until then the old one signs in | A second mistake locks nobody out, and nobody learns whether another account has the address |
+| P-128-2 | A corrected address nobody confirms is taken off the account again after 7 days | It may be a mistake, or somebody else's |
+| P-128-3 | For 30 minutes a guest's own tab gets the link to the order again, with a button that takes it away | Long enough for a page that is loaded again, or a phone that threw it away meanwhile; short, for a phone others use too |
+
+### 9. Page weight
+
+Checkout as a guest in Amharic had the least left (D-124). First something was
+taken away: both checkouts carried every word MarkX has about digital items, for
+shops and for downloads, and now get the four or five they show (2 KB less).
+With the guest's link on it the page weighs 207.3 KB, 0.8 less than before; its
+scripts 168.7 of 170, 0.6 more. No other page comes nearer to its limit.
+
+### 10. New tests
+
+Each fails on the code before D-128 (tried on it), and passes on the new. The
+API's were repeated 1,100 times side by side: one of them failed at first when a
+second turned while it ran, and does not now.
+
+- `tests/api/test_d128_email_correction.py` (16 tests, 21 runs): the whole way;
+  a correction that is corrected or taken back; a request that still waited; the
+  password; who may; email off; whose link works; the same answer, and the same
+  questions to the database, for an address somebody has; an address somebody
+  else gets first; each limit; a pause; the 7 days; the database's own rules.
+- `tests/api/test_d128_arrives_once.py` (8 tests): the buyer's message, the
+  shop's answer, a photo and a suggestion, each there once and told once; what
+  had arrived says so after the decision too, and whatever happened to the shop.
+- `tests/api/test_d128_guest_link_again.py` (4 tests): for half an hour; also
+  after a lost answer; neither the browser nor the key alone; never an account's.
+- `tests/db/test_d128_contention.py` (5 tests, 25 runs): two accounts that wait
+  for one address, an account made with it at the same moment, an old link
+  against the correction, and two of the same message, photo or suggestion at
+  once.
+- `tests/deployment/test_preflight_and_worker_heartbeat.py`: two more, what the
+  check loads, and a worker stuck in a pass.
+- 34 rules were taken out of a scratch copy of the API, one after another. 32
+  are noticed. The other two guard the same thing, that one address belongs to
+  one account: whether another account has it is looked at, the address is
+  locked, and the database allows it once.
+- `apps/web`: `send-once.test.ts`, `guest-order.test.ts`,
+  `small-repairs.test.ts` (16 tests; 738 in all, 722 before). Twenty mistakes
+  were made on purpose in a scratch copy, one at a time: each is noticed.
+- The journey `e2e/small-repairs.mjs`: repairs 2 to 6 in a real browser on phones
+  of 320 and 360 pixels, with answers that are really lost on the way; each of
+  its five steps fails on the code before. And `e2e/correct-email.mjs`: repair 1
+  with a mail server the journey plays itself (`e2e/mail.mjs`). Both are steps
+  of their own on GitHub.
+
+### 11. What remains
+
+- **An address is not corrected while email is off** (section 1).
+- A guest who puts something new in the cart sees the new checkout, not the last
+  order; its link is then only where they saved it.
+- What is typed again by hand after the page was loaded again has a new key: a
+  message or a suggestion sent twice in that way is there twice.
+- Whether Safari and Firefox keep a tab's memory when they throw a page away for
+  want of room is UNKNOWN: only Chromium was at hand. Nor was a real phone. A
+  native speaker's review of the Amharic is UNKNOWN.
+
+**Where:** `apps/api/markx/accounts/email_links.py` (`ask_correction`,
+`_confirm_corrected`), `markx/orders/service.py` (`_add_dispute_message`,
+`guest_order_again`), `markx/images/service.py`, `markx/catalog/service.py`
+(`proposal_sent_before`), `markx/worker/heartbeat.py` (new),
+`markx/ops/retention.py`,
+`migrations/versions/20261223_1100_a_corrected_address_and_things_that_arrive_once.py`;
+`apps/web/src/components/EmailSettings.tsx`, `ProblemMessageForm.tsx`,
+`PhotoUpload.tsx`, `ProductForm.tsx`, `GuestCheckout.tsx`,
+`seller/SellerForms.tsx`, `lib/send-once.ts`, `lib/guest-order.ts`,
+`app/globals.css` (`.bottom-bar`); `apps/web/e2e/small-repairs.mjs`,
+`correct-email.mjs`, `mail.mjs`; pictures:
+`docs/design/screenshots/repairs.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -11276,7 +11464,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
@@ -11936,24 +12124,26 @@ deciding, but product pages are shared by every seller."
   joins the team at once, was raised again as F-37, which the founder decided
   on 22 December 2026: nobody is added by a number any more (D-127).
 
-### F-38 Should an account with an email address wait for the confirmation link, once email works? (D-122)
+### F-38 Should an account with an email address wait for the confirmation link, once MarkX has its own domain and mail? (D-122)
 
+- **Decided for now (the founder, 22 December 2026): option (b).** An address
+  that is not confirmed yet can be corrected on the account page. Built as
+  D-128. What is left of this question waits for the domain.
 - **Today:** "Create an account" with an email address signs the person in
   at once, before they have opened any email (D-119). So (1) the page must
   say when an address already has an account (P-119-9), which tells anyone
-  who asks that this person uses MarkX; (2) someone can make an account with
-  another person's address: the owner of the address then cannot use it for
-  their own, and may be sent confirmations they did not ask for (at most 15 a
-  day for one inbox); (3) a mistyped address stays on the account, with no way
-  to correct it. Nobody gets into anybody's account by any of these.
-- **Options:** (a) once this server sends email, making an account first
-  sends a link, says the same whether or not the address has an account,
-  and the account is made when the link is opened. (b) As today, and only a
-  page to correct an address that is not confirmed yet. (c) As today.
-- **Engineer's recommendation:** (a), but after MarkX has its own domain
-  and mail, not before: while emails come from a personal mailbox some may
-  land in the spam folder and at most 399 go out in 24 hours, and with (a)
-  those people could not make an account. Until then (b).
+  who asks that this person uses MarkX; and (2) someone can make an account
+  with another person's address: the owner of the address then cannot use it
+  for their own, and may be sent confirmations they did not ask for (at most 15
+  a day for one inbox). A mistyped address can be corrected since D-128. Nobody
+  gets into anybody's account by any of these.
+- **The option that is left:** (a) making an account first sends a link, says
+  the same whether or not the address has an account, and the account is made
+  when the link is opened.
+- **Engineer's recommendation:** (a), after MarkX has its own domain and mail,
+  not before: while emails come from a personal mailbox some may land in the
+  spam folder and at most 399 go out in 24 hours, and with (a) those people
+  could not make an account.
 - **What it blocks:** nothing now.
 - **Founder's approval required: yes** (how people make an account).
 
