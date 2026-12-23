@@ -93,7 +93,7 @@ async function noOverflow(browser, cookies, path) {
   const page = await context.newPage();
   const response = await page.goto(`${BASE}${path}`);
   expect(response.status() === 200, `${path} answered ${response.status()}`);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await context.close();
   expect(wide <= 0, `${path} is ${wide}px wider than a 360px screen`);
 }

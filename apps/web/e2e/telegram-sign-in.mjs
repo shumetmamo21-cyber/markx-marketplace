@@ -48,7 +48,7 @@ async function telegramSends(from, message) {
 }
 
 async function fits(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide <= 0, `${label} is ${wide}px wider than the screen`);
 }
 

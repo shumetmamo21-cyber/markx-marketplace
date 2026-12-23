@@ -10478,12 +10478,16 @@ all of them, and that page brought the code for links a second time, about
 - Some fifteen older browser journeys measure the width of a page in a way that
   sees nothing on an emulated phone. No check may be changed; the journeys of
   the new design measure their pages rightly.
+  **Done on 23 December 2026 (D-126): fourteen journeys now measure rightly,
+  and no page was too wide.**
 - When a page is read again, as after every action, Next.js makes its title
   anew, and for a third of a second the browser may show none. That harms
   nobody and is left as it is: the way to switch it off would hold back the
   placeholders of D-123 while a page loads. The two new journeys wait for the
   title before they check a page; an older one whose accessibility check comes
   just then would fail by chance, and passes when it is run again.
+  **Since D-126 the accessibility check itself waits for the title, in every
+  journey.**
 - For its list of orders the API asks the database eight times for each order,
   as before this change; with twenty orders to a page that is quick enough, and
   it is the first thing to better when it is not.
@@ -10704,6 +10708,7 @@ because GitHub's machines differ: part 2 had a fast one.
   for the founder's approval. When one of the three fails, "Re-run failed
   jobs" on GitHub now runs only its part again, about 7 minutes, then the
   guard and "CI result".
+  **All three were made sure on 23 December 2026 (D-126).**
 - **One browser journey failed once on the trial pull request, and was not
   touched** (Browser journeys run 113): "Browsing" stopped with "the
   keyboard does not open the panel", at the filters panel on a tablet
@@ -10726,6 +10731,266 @@ because GitHub's machines differ: part 2 had a fast one.
 and `api-test-timings.json`; `.github/security/npm-audit-allowlist.json`;
 `apps/api/tests/unit/test_d125_tests_in_parts.py`.
 
+## D-126 The checks tell the truth: three API tests no longer fail by bad luck, the journeys measure a page's width rightly and wait for its title
+
+**Engineering decision at the founder's request, 23 December 2026:** part 1
+of the founder's three-part request of 22 December 2026. Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2` (the merge of pull
+request #34, D-124) with the complete history; pull request #36.
+**Follows** D-121, D-122 and D-125, which each named a test that can fail by
+bad luck and left it alone, and D-124, which named the journeys' width
+measure and the title. **Only tests and the tools of the tests changed:
+nothing under `apps/api/markx`, no page, no rule of MarkX, no table. No
+migration. Nothing deployed; no account, no paid resource, no money.** The
+founder approved changing the existing tests named here; none is removed,
+and each checks at least as much as before. No PROVISIONAL value and no new
+question.
+
+### 1. The two simultaneous orders (`tests/db/test_buyer_limit_contention.py`)
+
+**What the test is for:** a buyer has two open orders and may have three;
+two more orders, sent at the same moment, must give exactly one.
+
+**Why it failed by bad luck.** The two orders are not alike: the first buys
+from the shop Beta only, the second from Beta and Alpha, and puts Alpha's
+item into the cart on its way. Both need the cart, and whichever gets it
+first decides everything; the limit never comes into it, because the cart is
+empty or changed for the one that comes second. The test listed the refusals
+it accepted for the loser, and one was missing: when the order for Beta alone
+gets the cart first, it buys Beta's item, and the second order then names a
+way of delivery for Beta, a shop that is no longer in its cart. The API
+refuses that with `delivery_choice_unknown`, rightly, and the test stopped.
+
+**What changed.**
+
+- `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together`
+  keeps its name and its five rounds. It accepts the missing refusal, and it
+  no longer stops at a list: it checks that the refusal fits what really
+  happened. When the order for Beta alone was made, the other must have been
+  refused for a shop that is not in the cart, and name Beta; Alpha's item
+  must still be in the cart, and none of Alpha's stock held. When the order
+  for both shops was made, the other must not have been refused for an
+  unknown shop, a refusal for a missing choice must name Alpha, the order
+  holds both items and the cart is empty. Either way: three open orders, the
+  limit still three, the stock right, and a fourth order is refused with
+  `too_many_open_orders` and holds nothing. So the limit itself is now
+  tested in the same test, which it was not before.
+- `test_whichever_order_reaches_the_cart_first_the_other_is_refused_for_what_happened`
+  is new. It plays the three possible orders of events on purpose, one after
+  the other instead of at the same moment, and checks each refusal:
+  `delivery_choice_unknown`, `delivery_choice_missing`, `cart_empty`.
+
+**Proof.** With the unlucky order of events played on purpose, the old list
+failed 20 of 20 times. The other two racing tests of that file (the limit for
+one offer and for one shop) were read line by line: both orders in them are
+alike, so nothing of the kind can happen there, and they were not touched.
+
+### 2. The forged dump (`tests/storage/test_backup_trust.py`)
+
+**What the test is for:** a backup that was tampered with must not be able
+to run a program on the machine that restores it. The test makes such a
+backup: it holds a command that tells the database to start a program.
+
+**Why it failed by bad luck.** The planted program was `true`, which ends at
+once without reading. The database writes one line to the program it
+started; when the program is gone before that, the database reports a
+broken pipe and the command fails. The test restores the backup twice: once
+the safe way, where the command must be refused, and once with full rights,
+to show that the backup really is dangerous. The second restore then failed
+for the broken pipe, not for the reason under test.
+
+**What changed.** The planted program is now `cat` that adds to a file with a
+name made by chance, on the database's own machine. `cat` reads what it is
+given, so the pipe cannot break. And the file shows what really happened, which the
+test could not see before: **it must not exist** after the backup is made,
+after the safe restore of MarkX and after the safe restore by hand, and **it
+must exist, with the one line in it,** after the restore with full rights:
+the program ran, once.
+The test removes the file at its end, also when it fails. Every older check
+of the test is still there.
+
+**Proof.** The single command, 3,000 times on a quiet machine: `true` failed
+once, `cat` never. With the machine kept busy by eight such loops at once:
+`true` failed 5,245 of 24,000 times, `cat` 0 of 24,000. The whole test, old
+and new side by side with the machine kept busy: the old one failed 9 of 80
+times, the repaired one passed 160 of 160, and 160 of 160 again in its last
+wording (after the review, `cat >>` for `cat >`).
+
+### 3. The weekly message (`tests/api/test_performance.py`)
+
+**What the test is for:** the weekly message to a shop must hold no phone
+number.
+
+**Why it failed by bad luck.** Its last line looked for the digits `0911`
+in everything the message carries, and that includes two identifiers made
+by chance (the shop's and the report's). About one identifier in 7,000 holds
+those digits, so the test failed about once in 3,500 runs with no phone
+number there.
+
+**What changed.** The two identifiers are compared with the ones the message
+must carry, exactly, and are then left out of the search: an identifier that
+is the right one cannot be a phone number. Everything else the message
+carries is searched as before for `0911`, and now also for every phone number
+that is in the database at that moment (the staff member's and both owners'),
+each written four ways: `+251…`, `251…`, `0…` and the bare nine digits. So
+the search is wider than it was. Two new tests:
+`test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911`
+makes every identifier hold `0911` and runs the whole test again, and
+`test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands`
+plants a number in ten ways and expects the check to find each.
+
+**A second way to fail by bad luck, found by the review of this change.** The
+test made its orders, about two seconds of work, and then read the clock that
+chooses the week. If Monday 00:00 in Addis Ababa came in between, the week it
+reported had none of them. The test now lets a Monday that is less than a
+minute away begin first (`_until_the_week_has_turned`), and
+`test_the_weekly_message_test_waits_for_a_monday_that_is_about_to_begin`
+checks that wait at seven moments around a Monday.
+
+**Proof.** With identifiers that hold `0911`, the old last line failed 20 of
+20 times. With the test's clock moved past the coming Monday, the test without
+the wait stopped with "(0, 0) == (3, 1)" (the reviewer's own run).
+
+### 4. The browser journeys (`apps/web/e2e`)
+
+- **`admin-queues.mjs` made a key that was too short.** The key of its
+  order was `adminqueues` and the run's number, which is the clock's last
+  six digits without leading zeros. The API takes a key of 16 to 64
+  characters, and a number under 10,000 gives fewer: one run in a hundred
+  (10,000 of the 1,000,000 numbers). The number is now always written with
+  six digits: 17 characters.
+- **The accessibility check waits for the title.** Next.js makes a page's
+  title anew each time the page is read again, as after every action, and
+  for a third of a second there may be none (D-124). The journeys of the new
+  design wait for it; the older ones did not, and a check that looked just
+  then failed with `document-title`. `checkAccessibility` in `a11y.mjs`,
+  which every journey uses, now waits itself: ten seconds at most, and then
+  it looks whatever it found. A page whose title is missing for good still
+  fails, in axe's own words, ten seconds later. The review found that a title
+  could still go in the tenth of a second between the wait and the look, so
+  when the look finds no title the check waits for it once more, in what is
+  left of the ten seconds, and looks again; only the title is judged by that
+  second look, and all else the first one found stays.
+- **Fourteen journeys measured a page's width against `window.innerWidth`.**
+  On a phone as Playwright emulates it, that number grows with a page that
+  is too wide, so the difference is always 0 and nothing is ever found. Of
+  the fourteen, three open such a phone (`side-menu`, `email-account`,
+  `email-links`); the other eleven open a plain window 360 px wide, where
+  the old measure did see a wide page. All fourteen now compare with
+  `document.documentElement.clientWidth`, the width the page has to stand
+  in, exactly as `fits()` in `e2e/phone.mjs` does.
+- **No page was too wide.** With the right measure every journey passed:
+  here with GitHub's wider font (DejaVu Sans), and on GitHub (Browser
+  journeys run 121). So no page had to be repaired.
+- **`apps/web/src/lib/journeys.test.ts` is new** and keeps this so: no
+  journey may measure against `window.innerWidth` again; at least seventeen
+  measure the right way; the key of admin-queues fits the API's rule (read
+  from `apps/api/markx/orders/schemas.py`) for every length of the run's
+  number; the accessibility check waits for a title that comes late, looks
+  once more when it went in between, waits ten seconds at most in all, throws
+  away nothing else it found, and still fails a page that never has a title.
+  On the journeys as they were on `main`, seven of its eight tests fail; the
+  eighth, the page without a title, is there so that the check stays strict.
+
+**Proof in a real browser.** A page of the site made 156 px too wide on
+purpose: on an emulated phone the old measure says 0 px and the new one 156
+px; in a plain window both say 156 px. Four pages of the site with the title
+taken away for a third of a second, judged at that moment: the old check
+failed 100 of 100 times, the new one passed 100 of 100; with the title gone
+for good, the new check failed 4 of 4. With the title taken away after the
+wait had seen it, at four moments and with axe already in the page or not,
+the last check passed 24 of 24 and the one without the second look failed
+each time (the reviewer's own runs). Next.js itself did not leave the title
+out here in 80 pages read again on this session's computer, so the moment was
+made by hand.
+
+### 5. How often each repaired check ran
+
+On this session's computer, PostgreSQL 17.12 and MinIO from CI's own images.
+Of the API's tests every run passed.
+
+| Check | Ran | Passed |
+| --- | --- | --- |
+| The two simultaneous orders (each run is one race) | 548 | 548 |
+| The three orders of events, played on purpose | 300 (100 each) | 300 |
+| The weekly message, as it was (100 of them with the wait for a Monday) | 200 | 200 |
+| The weekly message with identifiers that hold `0911` | 200 | 200 |
+| The weekly message check finds a planted phone number | 100 | 100 |
+| The forged dump, with the machine kept busy (160 of them in its last wording) | 320 | 320 |
+| The title wait, in a real browser | 100 | 100 |
+| admin-queues' key | every one of the 1,000,000 run numbers, by calculation | all |
+| The 14 journeys with the new measure, admin-queues among them (`telegram-connection` twice each time: Telegram off and on) | 94 in all, each at least 6 times | 91; three runs of `shop-screens` stopped at something else |
+
+In all 548 races the order for both shops was made and the other was
+refused; the unlucky order of events did not come by chance here, which is
+why it is also played on purpose. No run of a journey failed for a width, a
+title or a key. The three that stopped: twice the journey through the shop's
+screens did not wait for a photo ("What remains"), and once MarkX itself
+refused an eleventh report within an hour from one address, which these
+repeats had used up.
+
+### 6. The existing tests that were changed
+
+All were named in the founder's request. None is removed.
+
+| Test or check | What changed | Why |
+| --- | --- | --- |
+| `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together` | One more refusal accepted; the refusal must now fit what happened; the cart, the stock and a fourth order are checked too | It failed by bad luck (section 1) |
+| `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` and its helper `_forged_set` | The planted program is `cat` that adds to a file, not `true`; four new checks of that file | It failed by bad luck (section 2) |
+| `test_the_weekly_message_goes_once_to_every_trading_store` | Its last line: the two identifiers are compared exactly and left out of the search, and the search is wider. Its first line: a Monday that is about to begin begins first | It failed by bad luck (section 3) |
+| `e2e/admin-queues.mjs` | The order's key has six digits | The key was too short one run in a hundred |
+| `e2e/a11y.mjs` | Waits for the title before it looks, and looks once more when it was gone | It could look while there was none |
+| Fourteen journeys: `admin-queues`, `digital-download`, `email-account`, `email-links`, `guest-checkout`, `invitation-link`, `own-listing`, `seller-dashboard`, `setup-and-account`, `shop-screens`, `side-menu`, `telegram-choice`, `telegram-connection`, `telegram-sign-in` | One line each: the width is measured against `document.documentElement.clientWidth` | The old measure saw nothing on an emulated phone |
+
+**New tests that also pass on the old code,** by the letter of "new tests
+must fail on the old code": two of the three orders of events of section 1
+(`delivery_choice_missing` and `cart_empty` were on the old list too), and
+the page whose title is missing for good. They keep the checks from getting
+weaker. Every other new test fails on the old code.
+
+### 7. The independent review
+
+One, of the whole change, and then one check of its fixes. It found no test
+that checks less than before and nothing wrong for buyers, shops, money,
+stock, privacy, sign-in or accessibility. Its two findings that mattered are
+fixed (the title going between the wait and the look; the Monday), and the
+check of the fixes closed both. Its smaller wishes, not done: name the one
+true refusal for each branch of the race of two orders instead of a list
+(two on it cannot happen there); a shorter wait for the title than the ten
+seconds; `journeys.test.ts` reading only the journeys that are in the
+repository, not a scratch file left beside them; a test that the weekly test
+really calls its wait.
+
+### What remains
+
+- **One browser journey failed once on 22 December for a reason not known**
+  (D-125, "Browsing": "the keyboard does not open the panel"). It was not
+  among the checks named in the request and was not touched. That failure
+  did not come back; another did, once: in one of five runs here the same
+  journey did not see the total within 30 seconds of choosing an
+  area, though the API had answered everything at once. That step, 60 more
+  times by itself, passed every time. Why is UNKNOWN.
+- **The journey through the shop's screens can fail by bad luck, and that
+  check was not changed** (it was not among those named). After loading a
+  page again it looks at once whether the shop's own photo of a problem is
+  there, and the page loads pictures lazily, so the photo may still be on
+  its way ("the shop cannot see its own photo"). It happened in two of the
+  nine runs counted here, and in one more that was stopped for the review's
+  fixes; never on GitHub in this session. When it does, running the job again
+  is enough; waiting for the photo would mend it.
+- The journeys still run only in Chromium. Whether Safari and Firefox show
+  a page wider than the screen is UNKNOWN, as before.
+- Next.js leaving the title out could not be made to happen on this
+  session's computer (80 pages read again, none without a title). That it
+  happens on GitHub's slower machines is D-124's finding; the wait is the
+  same one the journeys of the new design have used since then.
+
+**Where:** `apps/api/tests/db/test_buyer_limit_contention.py`,
+`apps/api/tests/storage/test_backup_trust.py`,
+`apps/api/tests/api/test_performance.py`; `apps/web/e2e/a11y.mjs`,
+`apps/web/e2e/admin-queues.mjs` and the thirteen other journeys named
+above; `apps/web/src/lib/journeys.test.ts`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -10745,7 +11010,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 21 November 2026: see D-101, which sets eight PROVISIONAL values and rules,
 P-101-1 to P-101-8, and raises F-24 and F-25 (OPEN; recommendations
 given). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (OPEN; a recommendation given); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (OPEN; a recommendation given); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a
