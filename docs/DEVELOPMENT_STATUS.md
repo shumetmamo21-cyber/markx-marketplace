@@ -45,7 +45,7 @@ of the founder's second four-part request of 23 December 2026** (D-136: other br
 and small phones), on branch `claude/modest-albattani-t6v1dd-part4`, from `main` at
 `@@MAIN4@@`. Before it, the same day and session: **part 3 of that request** (D-135: a
 Telegram account taken off for good; staff and a digital order), on branch
-`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. Before it, the
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `32a49e1`. Before it, the
 same day and session: **part 2 of that request** (D-134: the three old
 findings of the first audit), on branch `claude/modest-albattani-t6v1dd-part2`,
 from `main` at `bad5d4f`. Before it, the same day and session: **part 1 of that
@@ -116,7 +116,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `bad5d4f`, pull request #43 (D-133); `16f7cfe`, pull request #35 (the blueprint, D-129); `fba12d7`, pull request #41 (D-132); `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `32a49e1`, pull request #44 (D-134); `bad5d4f`, pull request #43 (D-133); `16f7cfe`, pull request #35 (the blueprint, D-129); `fba12d7`, pull request #41 (D-132); `49b7327`, pull request #40 (D-131); `389ff5e`, pull request #39 (D-130); `8ab42c2`, pull request #38 (D-128); `d469f7e`, pull request #37 (D-127); `c8b13e7`, pull request #36 (D-126); `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -153,7 +153,7 @@ P-136-2. Details: `docs/DECISIONS.md`, D-136.
 ## A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
 
 **Part 3 of the founder's second four-part request of 23 December 2026.** Branch
-`claude/modest-albattani-t6v1dd-part3`, from `main` at `@@MAIN3@@`. One migration
+`claude/modest-albattani-t6v1dd-part3`, from `main` at `32a49e1`. One migration
 (`0042`: one new, empty table, three empty columns, one more move allowed by the
 database's own rule); nothing deployed; no account or paid resource. Seven PROVISIONAL
 values, P-135-1 to P-135-7. Details: `docs/DECISIONS.md`, D-135. Pictures and what is
