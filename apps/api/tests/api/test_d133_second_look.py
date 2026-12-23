@@ -206,6 +206,7 @@ def test_a_listing_that_staff_took_down_is_shown_to_nobody(bazaar: Bazaar) -> No
     assert (mine.status_code, mine.json()["removed_by_staff"]) == (200, True)
 
     assert bazaar.staff.post(f"{offer}/restore", json={"reason": "It is real"}).status_code == 200
+    _worker()  # its photos' public copies are made again first (D-137)
     assert _seen(visitor, listing)["page"]
     added = bazaar.a.post(photos, files={"file": ("p.png", image_bytes(), "image/png")})
     assert added.status_code in (201, 202), added.text

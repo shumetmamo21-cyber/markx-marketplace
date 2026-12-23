@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -37,8 +38,9 @@ from markx.catalog.models import (
     RestrictedTerm,
 )
 from markx.core.errors import Conflict, NotFound, ValidationFailed
-from markx.core.ethiopic import detect_script, normalize_text
+from markx.core.ethiopic import detect_script, mark_unseen, normalize_text, unseen_pattern
 from markx.core.slugs import slugify
+from markx.images import copies
 from markx.offers.models import Offer
 from markx.search import service as search
 from markx.trust import conflict
@@ -353,15 +355,16 @@ def find_restricted_term(db: Session, *texts: str) -> RestrictedTerm | None:
     """The first restricted term that appears, as whole words, in any of the texts.
 
     Texts are normalised the same way search is, so ሠ/ሰ spellings and letter
-    case cannot be used to slip past the list.
+    case cannot be used to slip past the list. Letters that nobody can see count
+    as nothing inside a word, and as a space between two (D-137).
     """
     terms = list(db.scalars(select(RestrictedTerm)))
     if not terms:
         return None
-    haystacks = [f" {normalize_text(text)} " for text in texts if text]
+    haystacks = [f" {mark_unseen(text)} " for text in texts if text]
     for term in terms:
-        needle = f" {term.normalized} "
-        if any(needle in haystack for haystack in haystacks):
+        needle = unseen_pattern(term.normalized)
+        if any(needle.search(haystack) for haystack in haystacks):
             return term
     return None
 
@@ -674,12 +677,35 @@ def update_product_text(
             "This item is on the restricted-goods list and cannot be listed.",
             details={"term": restricted.term},
         )
+    before = _product_text(db, product.id)
     _set_product_text(db, product.id, "am", name_am, description_am)
     _set_product_text(db, product.id, "en", name_en, description_en)
     product.updated_at = func.now()
     db.flush()
-    record_by(db, actor, "product.update_text", "product", product.id, after={"name_en": name_en})
+    after = _product_text(db, product.id)
+    # The old words and the new ones, whoever changed them (D-137): only what
+    # is different, and the English name, by which the record is found.
+    changed = {key for key in after if after[key] != before.get(key)} | {"name_en"}
+    record_by(
+        db, actor, "product.update_text", "product", product.id,
+        before={key: before.get(key) for key in sorted(changed)},
+        after={key: after[key] for key in sorted(changed)},
+    )  # fmt: skip
     return product
+
+
+def _product_text(db: Session, product_id: uuid.UUID) -> dict[str, str]:
+    """A product's words in both languages, as they are now."""
+    rows = db.execute(
+        select(
+            ProductTranslation.language, ProductTranslation.name, ProductTranslation.description
+        ).where(ProductTranslation.product_id == product_id)
+    )
+    return {
+        f"{field}_{language}": value
+        for language, name, description in rows
+        for field, value in (("name", name), ("description", description))
+    }
 
 
 def _change_status(
@@ -749,7 +775,17 @@ def archive_product(
     _refuse_own_proposal(db, actor, product, "product.archive")
     if product.status == ProductStatus.MERGED:
         raise Conflict("product_not_editable", "This product was merged into another.")
-    if product.status == ProductStatus.ARCHIVED:
+    takes_down = (
+        product.owner_seller_id is not None
+        and actor.type == "staff"
+        and product.archived_by_staff_at is None
+    )
+    if takes_down:
+        # A shop's own listing is taken down for good: its photos go too (D-137),
+        # also when its shop had ended it already.
+        product.archived_by_staff_at = datetime.now(UTC)
+        copies.queue_for_listing(db, product.id)
+    if product.status == ProductStatus.ARCHIVED and not takes_down:
         return product
     return _change_status(db, actor, product, ProductStatus.ARCHIVED, "product.archive", note=note)
 

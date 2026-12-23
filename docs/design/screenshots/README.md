@@ -24,3 +24,4 @@ The names say what a picture shows:
 - [The second look](second-look.md): 5 pages
 - [Did you get this order? And answers about people's data](after-delivery.md): 15 pages, and what the bot says
 - [Taking a Telegram account off for good, and staff in a digital order](telegram-off.md): 12 pages, and what the bot and the email say
+- [What was taken down](taken-down.md): 4 pages

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import "../globals.css";
 import { EarlyPress } from "@/components/EarlyPress";
 import { ResilienceProvider } from "@/components/Resilience";
-import { EARLY_PRESS } from "@/lib/early-press";
+import { EARLY_PRESS, EARLY_SAID } from "@/lib/early-press";
 import { resilienceText } from "@/lib/fallback-text";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -42,6 +42,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       <body className="min-h-dvh bg-white text-ink antialiased">
         {/* What is pressed before the page can answer is not lost (D-136). */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS }} />
+        <p id={EARLY_SAID} aria-live="polite" className="sr-only" data-words={t.nav.waits} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
         {/* The words for a failed call and the error pages (D-100). */}
         <ResilienceProvider text={resilienceText(lang, t)}>{children}</ResilienceProvider>
         <EarlyPress />

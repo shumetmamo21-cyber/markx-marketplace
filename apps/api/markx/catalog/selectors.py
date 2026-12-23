@@ -345,7 +345,10 @@ def staff_products(
         query = query.where(Product.status == status)
     if missing_photo:
         query = query.where(
-            Product.status == ProductStatus.APPROVED.value, ~visibility.has_ready_photo(Product.id)
+            Product.status == ProductStatus.APPROVED.value,
+            ~visibility.has_ready_photo(Product.id),
+            # Not one that staff took down: its photos are out for that reason (D-137).
+            visibility.listing_may_show(),
         )
     products = list(db.scalars(query))
     names: dict[uuid.UUID, dict[str, str]] = {}

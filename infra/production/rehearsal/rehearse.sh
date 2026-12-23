@@ -956,8 +956,11 @@ else
 fi
 
 # The way out the runbook prefers: roll forward. The run ends with the
-# setting off everywhere and the schema current.
+# setting off everywhere and the schema current. With it the program files of
+# older releases go (D-137): the last three that ran stay, and so does every image
+# that is not one of the three.
 if broken_release fixed yes healthy; then
+  docker tag "$prefix/api:rehearsal-1" "$prefix/other:rehearsal-4"
   if MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" "$prod/deploy.sh" deploy rehearsal-7 \
     > "$work/deploy-7.txt" 2>&1 \
     && [[ "$(https "$url/api/v1/healthz/ready")" == *'"schema":"current"'* ]] \
@@ -967,6 +970,15 @@ if broken_release fixed yes healthy; then
   else
     fail "the roll forward"; tail -30 "$work/deploy-7.txt"
   fi
+  left="$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^$prefix/" | grep ':rehearsal-' | sort | tr '\n' ' ')"
+  wanted="$(for r in 1 2 7; do for i in api web backup; do echo "$prefix/$i:rehearsal-$r"; done; done; echo "$prefix/other:rehearsal-4")"
+  wanted="$(sort <<< "$wanted" | tr '\n' ' ')"
+  [[ "$left" == "$wanted" ]] \
+    && pass "after a deployment that was verified, the images of all but the last three releases are gone, and nothing else" \
+    || { fail "the images that are left: $left"; grep -A12 "program files" "$work/deploy-7.txt"; }
+  docker volume inspect "$(docker inspect "$(compose ps -q postgres)" --format '{{range .Mounts}}{{if .Name}}{{.Name}}{{end}}{{end}}')" >/dev/null 2>&1 \
+    && pass "... the database's volume among it" || fail "the database's volume"
+  docker image rm "$prefix/other:rehearsal-4" >/dev/null 2>&1 || true
 else
   fail "making the fixed release"
 fi

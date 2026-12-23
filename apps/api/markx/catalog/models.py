@@ -246,6 +246,8 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     # Values of the category's non-variant attributes: {"screen_inches": 6.7}.
     specs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     review_note: Mapped[str | None] = mapped_column(Text)
+    # When staff archived a shop's own listing (D-137); one that its shop ended has none.
+    archived_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
@@ -342,6 +344,9 @@ class ProductImage(UUIDPrimaryKey, CreatedAt, Base):
     removed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
+    # When the worker took its two public copies out of the public store (D-137);
+    # empty while they are there. The private original stays.
+    public_copies_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ProductAlias(UUIDPrimaryKey, CreatedAt, Base):

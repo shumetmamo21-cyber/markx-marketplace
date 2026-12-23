@@ -17,3 +17,9 @@ LOGO_MAX_BYTES = 40_000
 def logo_file(logo_key: str) -> str:
     """The public file of a logo whose key is `logo_key`."""
     return f"{logo_key}-{LOGO_SIDE}.webp"
+
+
+def kept_logo_file(logo_key: str) -> str:
+    """Where the file goes in the private store once no shop shows that logo any
+    more (D-137). No row names it; the record of actions keeps its key."""
+    return f"logos-taken-down/{logo_file(logo_key)}"

@@ -173,7 +173,7 @@ def test_rendered_pictures_are_cacheable_and_private_files_are_not(
             == "no-store"
         )
         public_head = client.head_object(Bucket=minio.public_bucket, Key="contract/thumb.webp")
-        assert public_head["CacheControl"] == "public, max-age=31536000, immutable"
+        assert public_head["CacheControl"] == "public, max-age=86400"
         assert public_head["ContentType"] == "image/webp"
         # Two buckets: nothing written to one appears in the other.
         assert not public.exists("contract/source")

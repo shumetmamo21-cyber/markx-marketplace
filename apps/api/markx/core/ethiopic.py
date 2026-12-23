@@ -75,6 +75,63 @@ def normalize_text(text: str) -> str:
     return _SPACES.sub(" ", text).strip()
 
 
+# -- letters that nobody can see (D-137) ------------------------------------------------
+
+# Characters that take part in a text and show nothing: the format characters
+# (Unicode category Cf: zero-width space and joiners, soft hyphen, direction
+# marks, tags), the control characters except the tab and the ends of a line,
+# and the few that Unicode files elsewhere although nothing is drawn for them:
+# joiners, fillers of the Hangul and Khmer scripts, variation selectors, an empty
+# Braille cell, and the places that Unicode keeps free for more of them.
+_UNSEEN_ELSEWHERE = frozenset(
+    {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x2800, 0x3164, 0xFFA0}
+    | set(range(0x180B, 0x1810))
+    | set(range(0xFE00, 0xFE10))
+    | set(range(0xFFF0, 0xFFF9))
+    | set(range(0xE0000, 0xE1000))
+)
+_UNSEEN_MARK = "\x00"
+
+
+def _is_unseen(char: str) -> bool:
+    return ord(char) in _UNSEEN_ELSEWHERE or (
+        unicodedata.category(char) in ("Cf", "Cc") and char not in "\t\n\r"
+    )
+
+
+def mark_unseen(text: str) -> str:
+    """`normalize_text`, with one mark wherever letters stood that nobody sees. The
+    text between them is normalised piece by piece, and a space beside a mark
+    stays a space."""
+    pieces: list[list[str]] = [[]]
+    for char in text:
+        if _is_unseen(char):
+            pieces.append([])
+        else:
+            pieces[-1].append(char)
+    out = []
+    for letters in pieces:
+        piece = "".join(letters)
+        if not piece:
+            continue
+        words = normalize_text(piece)
+        start, end = (" " if _breaks(at) else "" for at in (piece[0], piece[-1]))
+        out.append(f"{start}{words}{end}")
+    return _UNSEEN_MARK.join(out)
+
+
+def _breaks(char: str) -> bool:
+    return char == "_" or _NOT_WORD.fullmatch(char) is not None
+
+
+def unseen_pattern(normalized: str) -> re.Pattern[str]:
+    """Finds a normalised term as whole words in what `mark_unseen` returns. A mark
+    may stand between any two of its letters, and ends a word like a space."""
+    between = f"{_UNSEEN_MARK}?"
+    letters = [f"[ {_UNSEEN_MARK}]+" if char == " " else re.escape(char) for char in normalized]
+    return re.compile(f"(?<=[ {_UNSEEN_MARK}]){between.join(letters)}(?=[ {_UNSEEN_MARK}])")
+
+
 def tokenize(text: str) -> list[str]:
     normalized = normalize_text(text)
     return normalized.split(" ") if normalized else []

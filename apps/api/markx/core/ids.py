@@ -2,23 +2,37 @@
 
 PostgreSQL gains a built-in uuidv7() only in version 18, so keys are generated
 here. Time-ordered keys keep B-tree inserts local, which random UUIDs do not.
+
+Within one process each key is greater than the one before it (RFC 9562, 6.2,
+method 3; D-137): the 12 bits after the milliseconds hold the part of a
+millisecond that has passed, and move on by one when two keys fall into the same
+part. Until then two rows made in the same millisecond had no order, and what is
+sorted by its key, such as messages that leave together, came in any.
 """
 
 from __future__ import annotations
 
 import os
+import threading
 import time
 import uuid
 
+_lock = threading.Lock()
+_last = 0  # the time part of the newest key: milliseconds, then 1/4096ths of one
+
+
+def _next_moment() -> int:
+    global _last
+    with _lock:
+        _last = max(_last + 1, (time.time_ns() << 12) // 1_000_000)
+        return _last
+
 
 def uuid7() -> uuid.UUID:
-    unix_ms = time.time_ns() // 1_000_000
-    rand = int.from_bytes(os.urandom(10), "big")
-    rand_a = (rand >> 62) & 0x0FFF  # 12 bits
-    rand_b = rand & 0x3FFF_FFFF_FFFF_FFFF  # 62 bits
-    value = (unix_ms & 0xFFFF_FFFF_FFFF) << 80
+    moment = _next_moment()
+    value = ((moment >> 12) & 0xFFFF_FFFF_FFFF) << 80
     value |= 0x7 << 76  # version 7
-    value |= rand_a << 64
+    value |= (moment & 0x0FFF) << 64
     value |= 0b10 << 62  # RFC 4122 variant
-    value |= rand_b
+    value |= int.from_bytes(os.urandom(8), "big") & 0x3FFF_FFFF_FFFF_FFFF  # 62 random bits
     return uuid.UUID(int=value)

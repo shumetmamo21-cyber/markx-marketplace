@@ -16,6 +16,10 @@ migrates the database down; there is no down-migration on a server.
    backward-compatible** with the release you go back to: a code rollback
    is allowed, acknowledged with one setting and one word on the command
    line (below).
+   **From D-137 on (migration `0043`)**, going back to a release before it works for
+   the site and not for the backups: that release looks for public pictures that have
+   been taken out since, so each of its backups is "incomplete". Go back only for as
+   long as it takes to roll forward.
 3. **Migrations ran and are not backward-compatible, or nobody knows**: do
    not run old code against the new schema. Roll **forward** with a fix
    instead. If data is damaged and a fix cannot wait, restore the database

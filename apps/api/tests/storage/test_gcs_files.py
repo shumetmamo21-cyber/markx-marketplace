@@ -295,7 +295,7 @@ def test_the_api_keeps_its_files_in_google_with_no_key(on_gcs: GCSStandIn) -> No
         private.get("sellers/1/doc.png")
     stored = on_gcs.buckets[GCS_PUBLIC]
     public.put("products/p/1.png", picture, "image/png")
-    assert stored.live("products/p/1.png").cache_control == "public, max-age=31536000, immutable"
+    assert stored.live("products/p/1.png").cache_control == "public, max-age=86400"
     private.put("sellers/1/doc2.png", picture, "image/png")
     assert on_gcs.buckets[GCS_PRIVATE].live("sellers/1/doc2.png").cache_control == "no-store"
 

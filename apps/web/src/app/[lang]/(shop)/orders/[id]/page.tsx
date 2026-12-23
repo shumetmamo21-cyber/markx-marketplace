@@ -143,7 +143,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         );
         const first = (
           <>
-            <EndedByStaff ended={part.digital_payment?.ended_by_staff} t={t} />
+            <EndedByStaff payment={part.digital_payment} t={t} />
             {/* The shop says it did not arrive: the buyer is asked (D-134). Or staff write about it. */}
             <ReceivedPart part={part} whose={{ orderId: order.id, partId: part.id }} lang={lang} t={t} />
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}

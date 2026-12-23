@@ -38,6 +38,7 @@ from markx.catalog.models import Product, ProductStatus, ProductVariant
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
+from markx.images import copies
 from markx.notifications import service as notifications
 from markx.offers import digital
 from markx.offers.models import (
@@ -695,6 +696,7 @@ def staff_remove_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reason
     # must not be a way to dodge a takedown and list it again tomorrow.
     offer.removed_by_staff_at = _now()
     _change_status(db, actor, offer, OfferStatus.REMOVED, "offer.staff_remove", reason=reason)
+    copies.queue_for_offer(db, offer)  # its photos' public copies go (D-137)
     _notify_owner(db, offer, "offer.removed_by_staff")
     return offer
 
@@ -717,6 +719,7 @@ def staff_restore_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reaso
         db, actor, "offer.staff_restore", "offer", offer.id,
         before={"held": True}, after={"held": False, "reason": reason},
     )  # fmt: skip
+    copies.queue_for_offer(db, offer)  # ... and are made again
     _notify_owner(db, offer, "offer.restored_by_staff")
     return offer
 

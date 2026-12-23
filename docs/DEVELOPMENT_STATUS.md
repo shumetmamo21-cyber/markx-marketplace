@@ -2,8 +2,7 @@
 
 ## The state in short (23 December 2026)
 
-**Built and tested** (the code is on `main`, at `57bac73` when this was written,
-and on the branch of D-136):
+**Built and tested** (the code is on `main`; what is on a branch says so below):
 
 - Everything the blueprint planned for Release 1: catalogue, search, offers,
   cart, checkout (also as a guest), orders to the handover, problems, reviews,
@@ -19,11 +18,11 @@ and on the branch of D-136):
   this order?", old records that go, and answers about people's data (D-134); a
   Telegram account taken off for good, and staff who can end a digital order (D-135);
   the main journeys also in the engines of Safari and Firefox, and on a small, slow
-  phone (D-136).
+  phone (D-136); a picture that was taken down is gone for everybody (D-137).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-136 was deployed by the
+version the founder last put there; **none of D-126 to D-137 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -134,6 +133,24 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## What the second look left (23 December 2026, D-137)
+
+**Part 1 of the founder's request for the night of 23 December 2026, "ready for real
+shops".** Branch `claude/focused-heisenberg-kkv4kz-part1`, from `main` at `570df14`. One
+migration (`0043`: two empty columns); nothing deployed; no account or paid resource.
+Five PROVISIONAL values, P-137-1 to P-137-5. The founder accepted the 24 values of
+D-133 to D-136. Details: `docs/DECISIONS.md`, D-137. Pictures:
+`docs/design/screenshots/taken-down.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 2. A picture that was taken down is gone for everybody | Its public copies leave the public store and come back with the listing | `test_d137_what_the_second_look_left.py`, the journey `taken-down` |
+| 3. Only the last three versions stay on the disk | `deploy.sh`, after a deployment that was verified | `test_d137_old_images.py`, the rehearsal |
+| 4. Hidden letters; 5. old and new words; 9. a stuck removal | Three repairs | `test_d137_what_the_second_look_left.py` |
+| 6. The zero character | "Not found" or "not valid" everywhere | The same, and the journey `zero-character` |
+| 7. A press that waits is said aloud | A polite line for screen readers | `early-press.test.ts`, `main-journeys` |
+| 8. "7 days" goes when they are over | The order says it only while it is true | `digital-pay.test.ts`, `staff-ends-digital` |
 
 ## Other browsers and small phones (23 December 2026, D-136)
 

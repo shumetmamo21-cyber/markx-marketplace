@@ -51,6 +51,9 @@ def has_ready_photo(product_id: Any = Product.id) -> ColumnElement[bool]:
         ProductImage.product_id == product_id,
         ProductImage.kind == ImageKind.CATALOGUE.value,
         ProductImage.status == ImageStatus.READY.value,
+        # Its public copies are out while staff have the listing down, and for a
+        # moment after they give it back (D-137).
+        ProductImage.public_copies_removed_at.is_(None),
     )
 
 

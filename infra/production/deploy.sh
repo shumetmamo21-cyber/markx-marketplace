@@ -39,7 +39,8 @@
 # RELEASE names the images (PREFIX/api, PREFIX/web, PREFIX/backup:RELEASE, where
 # PREFIX is MARKX_IMAGE_PREFIX, default "markx"): use the Git commit being
 # deployed (git rev-parse --short HEAD). Every release deployed is appended
-# to $MARKX_CONFIG_DIR/releases.log.
+# to $MARKX_CONFIG_DIR/releases.log. After a deployment that was verified the
+# images of releases older than the last three are removed (D-137).
 #
 # If anything fails AFTER the database was migrated (D-103), deploy goes
 # back to the last working release when that release accepts the migrated
@@ -492,6 +493,38 @@ cmd_deploy() {
   rm -f "$halt_file"
   verified
   say "deployed $release"
+  remove_old_images "$release" || say "   (old program files could not all be removed; nothing else is affected)"
+}
+
+# D-137: the program files (the three images) of releases that are no longer
+# needed leave the disk, once a new release runs and was verified. Kept: the
+# last three releases that ran here, newest first, from releases.log. A release
+# whose deployment failed never ran and is not kept.
+# PROVISIONAL (P-137-5): three.
+# Only images of exactly these three names, each by its own name and tag, and
+# never by force: Docker keeps one that a container still uses. No volume, no
+# backup, no setting, no code and no build cache is touched. When it is not sure
+# which releases to keep, it removes nothing.
+kept_releases=3
+remove_old_images() { # the release that has just been verified
+  local -a keep
+  local repository tag name failed=0
+  mapfile -t keep < <(awk '
+    ($2 == "deploy" || $2 == "rollback" || $2 == "auto-rollback") && $3 != "" { ran[++n] = $3 }
+    END { for (i = n; i > 0; i--) if (!(ran[i] in seen)) { seen[ran[i]]; print ran[i] } }
+  ' "$releases_log" 2>/dev/null | head -n "$kept_releases")
+  [[ "${keep[0]:-}" == "$1" ]] || return 0
+  (( ${#keep[@]} == kept_releases )) || return 0
+  say "== program files of old releases (kept: ${keep[*]})"
+  while read -r repository tag; do
+    case "$repository" in "$image_prefix/api"|"$image_prefix/web"|"$image_prefix/backup") ;; *) continue ;; esac
+    [[ -n "$tag" && "$tag" != "<none>" ]] || continue
+    [[ " ${keep[*]} " != *" $tag "* ]] || continue
+    name="$repository:$tag"
+    if docker image rm "$name" >/dev/null 2>&1; then say "   removed $name"
+    else say "   $name stays (still in use, or Docker refused)"; failed=1; fi
+  done < <(docker image ls --format '{{.Repository}} {{.Tag}}' 2>/dev/null)
+  return "$failed"
 }
 
 cmd_rollback() {
@@ -923,5 +956,5 @@ case "$command" in
            *) fail "watch: (nothing) | install-timer" ;;
          esac ;;
   escrow-secrets) cmd_escrow_secrets ;;
-  *) sed -n '2,53p' "$0"; exit 2 ;;
+  *) sed -n '2,54p' "$0"; exit 2 ;;
 esac

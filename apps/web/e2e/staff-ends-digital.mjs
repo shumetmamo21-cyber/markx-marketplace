@@ -129,6 +129,22 @@ try {
   expect(d.staffEnded.includes('7 days'), 'the page does not say how long an answer is read');
   console.log('3 staff ended the order with a reason; both read it and can answer; nothing was released or recorded');
 
+  // 4. Eight days later nobody is told any more that it can be answered (D-137).
+  const later = spawnSync('uv', ['run', 'python', '-c', `import sys, uuid
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import update
+from markx import registry
+from markx.core.db import session_scope
+from markx.orders.models import DigitalPayment
+with session_scope() as db:
+    db.execute(update(DigitalPayment).where(DigitalPayment.seller_order_id == uuid.UUID(sys.argv[1])).values(ended_by_staff_at=datetime.now(UTC) - timedelta(days=8)))`, ended.id], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+  expect(later.status === 0, later.stderr.slice(-600));
+  for (const [page, path, name] of [[buyer, mine, 'digital-ended-later-buyer'], [shop, theirs, 'digital-ended-later-shop']]) {
+    await inBothLanguages(page, path, (one, lang) => main(one).locator('[data-ended-by-staff]').getByText(words[lang].digitalPay.staffEndedOver, { exact: true }), `eight days later (${name})`, { shots, name });
+    expect(await main(page).locator('textarea[name=body]').count() === 0, `${name}: it can still be answered`);
+  }
+  console.log('4 eight days later the page no longer says that the reason can be answered');
+
   nothingElseWentWrong(Array.from({ length: refusals }, () => ['staff', 401]));
   console.log('STAFF AND A DIGITAL ORDER: ALL PASSED');
 } finally {

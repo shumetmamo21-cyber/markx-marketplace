@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import telegram_removal
 from markx.billing import service as billing
 from markx.core.db import session_scope
+from markx.images import copies
 from markx.offers import service as offers
 from markx.ops import retention
 from markx.ops import service as ops
@@ -104,6 +105,8 @@ JOBS: tuple[Job, ...] = (
     Job("sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports),
     # The safety net behind the queued rating recounts (D-066).
     Job("reviews.recount_all", timedelta(days=1), lambda db, now: reviews.recount_all(db)),
+    # The safety net behind the public copies of pictures (D-137).
+    Job("images.sweep_copies", timedelta(days=1), copies.sweep),
     # MarkX's monthly bill to each shop (D-116): hourly, so the drafts are
     # ready within the hour after a month ends (Addis Ababa time); each shop's
     # bill for a month is made once. Then the reminder on a bill's due day and

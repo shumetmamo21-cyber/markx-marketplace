@@ -22,7 +22,8 @@
     "you": "You and your cart",
     "cartItem": "1 item",
     "cartItems": "{count} items",
-    "opening": "Opening the page…"
+    "opening": "Opening the page…",
+    "waits": "One moment: this is done as soon as the page is ready."
   },
   "menu": {
     "button": "Menu",
@@ -2730,6 +2731,7 @@
     "reportedEnds": "If nothing comes of it, the shop can end this order from {date}.",
     "lookedAt": "MarkX staff looked at it on {date}.",
     "staffEnded": "MarkX staff ended this order. Their reason is in the messages below, and you can answer there for 7 days.",
+    "staffEndedOver": "MarkX staff ended this order. Their reason is in the messages below.",
     "staffEndedBuyer": "MarkX never held your money. If you paid the shop, ask it to give the money back.",
     "staffEndedShop": "If you did receive the money, give it back to the buyer."
   },

@@ -12552,6 +12552,146 @@ test.
 `TelegramConnection.tsx`, `src/lib/order-words.ts`, `account-words.ts`,
 `apps/api/markx/search/router.py`.
 
+## D-137 What the second look left: pictures that are really gone, old program files, and six small repairs (the founder's request of 23 December 2026, third of that day, part 1)
+
+**Asked for by the founder on 23 December 2026, built the same night** as part 1 of
+seven. Branch `claude/focused-heisenberg-kkv4kz-part1`, from `main` at `570df14`.
+**Changes** D-062, D-090, D-106 and D-114 where they said that no feature removes a
+file. One migration (`0043`: two empty columns; no row changes). **Nothing deployed;
+no account, no paid resource, no money.** Five PROVISIONAL values, P-137-1 to
+P-137-5, and no new question.
+
+**The founder accepted on 23 December 2026, as they are, the 24 values that were
+PROVISIONAL until now: P-133-1 to P-133-7, P-134-1 to P-134-8, P-135-1 to P-135-7,
+P-136-1 and P-136-2.** They are decided and need no more confirming.
+
+### 1. A picture that was taken down is gone for everybody
+
+- **The public copies leave the public store** when staff or a shop take a picture
+  down, and those of all photos of a listing while staff have the listing down (or
+  have archived it). The private original, the row, who did it and why stay.
+- **They come back with the listing,** drawn again from the original, at the same
+  address and with the same bytes. A photo that is still being prepared when staff
+  take its listing down never becomes public.
+- **What a shop offers of a shared product is a listing too:** while staff have that
+  offer down, the shop's own photos of the product are not on its page and not in
+  the public store. MarkX's own pictures of the product stay.
+- **The shop and the staff still see such a photo** on their own pages, through a link
+  of five minutes that opens only for the person it was made for.
+- **A logo** that its shop replaced or took down goes to the private store.
+- **Nothing is lost:** a copy is removed only once its original is found; none is
+  removed while a backup is being made, however long that takes; a pass that ended
+  halfway is put right by the next one, or by the daily job when it was given up.
+- **What was taken down before this version goes too:** a daily job finds those
+  pictures, the listings that staff archived and the logos that no shop shows.
+- **What a buyer bought stays on the order,** without the photo while the listing is
+  down. A listing that its shop ended keeps its photos for that reason.
+
+**How long a copy may still come from a memory on the way.** A browser, a carrier's
+proxy and Google's own network may keep a public picture as long as MarkX allowed it
+when the picture was stored, and nobody can make them forget it earlier. It was a year;
+it is one day now (P-137-3), for every picture stored from this version on. **A picture
+stored before keeps the year it was given.** What somebody has saved, nobody can take
+back.
+
+### 2. Program files of old versions
+
+After a deployment that was verified, `deploy.sh` removes the three images of all but
+the last three releases that ran on the server. It names each image it removes, never
+by force, and touches no volume, backup, setting, code or build cache. When it is not
+sure which releases to keep, it removes nothing.
+
+### 3. Six small repairs
+
+1. **Letters that nobody sees** (zero-width spaces, joiners, soft hyphens, fillers and
+   their like) count for nothing in the check for things never sold.
+2. **The record of actions** keeps the old and the new words of a listing or product,
+   for each text that changed, whoever changed it.
+3. **The zero character** in an address is "not found", after the question mark "not
+   valid", and "not valid" in what is sent. A journey tries it in every word of every
+   address of the site.
+4. **A screen reader says that a press waits** when a button is pressed before the page
+   is ready (D-136), and falls silent when it is done or taken back.
+5. **"You can answer there for 7 days"** on an order that staff ended goes when the
+   seven days are over. The reason stays to be read.
+6. **The operations watch** warns when taking a Telegram account off (D-135) has waited
+   for more than three hours for its email.
+
+### 4. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-137-1 | A listing that staff archived has no public photos either; one that its shop ended keeps them | Archived by staff is taken down for good; orders keep the photo of what was bought |
+| P-137-2 | A shop's own photos of a shared product go with its offer that staff took down, also while another version of it is on sale | The careful way; the shop can ask staff |
+| P-137-3 | A public picture may be remembered for one day | Long enough to spare a phone's data, short enough for a takedown |
+| P-137-4 | Staff are told after three hours without the email | A mail server that is busy needs less |
+| P-137-5 | The last three releases stay on the server | Named by the founder |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `tests/api/test_pictures.py`, `tests/storage/test_object_store.py`, `test_gcs_files.py` | A public picture is remembered for a day, not a year; the first of them now checks the whole line |
+| `tests/api/test_d133_second_look.py`, `test_a_listing_that_staff_took_down_is_shown_to_nobody` | After the takedown is lifted the worker makes the copies first; then the page is there, as before |
+| `tests/worker/test_worker.py` (2) | One job more in their lists |
+| `tests/api/test_d135_staff_and_a_paid_digital_order.py`, the journeys `staff-ends-digital` and `main-journeys` | They check more: the end of the seven days, and what is said aloud |
+| `early-press.test.ts`, `digital-pay.test.ts` | Their made-up page and order have what the new code reads; new cases |
+
+### 6. New tests
+
+`tests/api/test_d137_what_the_second_look_left.py` (39), `tests/unit/test_ids.py` (3), `tests/deployment/test_d137_old_images.py`
+(7), one in `tests/storage/test_backup_recovery.py`, two checks in the rehearsal of a
+deployment, and the journeys `taken-down` and `zero-character`. They fail on the code
+before D-137.
+
+### 7. What the independent review found, and what was done
+
+One reviewer stopped the worker, the store and the backup at the wrong moments, took 18
+rules out one by one and read every place that gives a picture's address. It found no
+deadlock, no place that gives the address of a picture that is out, and no weakened test.
+Repaired, each with a test:
+
+- a takedown that ended halfway and was then lifted, or the other way round, was never
+  put right. The row is written first now, and the store is compared each time;
+- a takedown was given up when a backup took more than an hour. It waits now;
+- listings that staff had archived before, and those their shop had ended first, kept
+  their photos;
+- three more kinds of letters that nobody sees;
+- the staff's list of products without a photo named those that staff had taken down;
+- eleven rules that no test had noticed have one now.
+
+The check of the repairs found that a deletion which the store refused for hours was then
+never found again (the daily job looks for it now), and five rules still without a test
+(they have one).
+
+**An old test that failed by chance** (`test_one_bad_message_does_not_block_the_rest`, on
+`main` too): keys made in the same millisecond had no order, so messages written together
+could leave in any. Keys rise within a process now (`core/ids.py`), and the test is as it
+was.
+
+**On GitHub** two checks failed on the way, both from this change: journeys that look for
+the first "status" on a page found the new line for screen readers (it is announced
+without that role now), and the help of `deploy.sh` ended one line too early.
+
+### 8. What remains
+
+- The five values, for the founder to confirm.
+- **Going back to an older release is not backward-compatible for the backups.** The
+  release before this one expects every public copy: once one has been taken out, each
+  backup it makes is "incomplete", with its alert, until this version runs again
+  (`docs/runbooks/rollback.md`).
+- The messages about an order that staff ended still say "for 7 days" in the list of
+  messages, where each has its date.
+- **UNKNOWN:** how many pictures were taken down on the live server before; a native
+  speaker's review of the Amharic.
+
+**Where:** `apps/api/markx/images/copies.py` (new), `images/service.py`,
+`images/selectors.py`, `catalog/visibility.py`, `core/ethiopic.py`, `core/http.py`,
+`ops/checks.py`, `backup/runner.py` (the lock), `backup/references.py`;
+`migrations/versions/20261224_1500_public_copies_that_are_taken_out.py`;
+`core/ids.py`; `infra/production/deploy.sh` (`remove_old_images`); `apps/web/src/lib/early-press.ts`;
+pictures: `docs/design/screenshots/taken-down.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's
@@ -12572,7 +12712,7 @@ own shop proposed the product) is OPEN with no provisional answer. SI-1
 P-101-1 to P-101-8, and raises F-24 and F-25, which the founder decided on
 23 December 2026: with a code (F-25, D-130), and taken off for good by its
 owner (F-24, D-135). D-103 (server readiness) sets three PROVISIONAL values, P-103-1 to
-P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3). The founder accepted the values of D-130, D-131 and D-132, twenty-three in all, on 23 December 2026, and decided how a closed shop is paid what MarkX owes it: by hand (D-133). D-133 (the second look before real customers; the founder's request) sets seven, P-133-1 to P-133-7, and raises no question. D-134 (fair reviews, sales that are not lost from the bills, old records and people's data; the founder's request) sets eight, P-134-1 to P-134-8, and raises no question; what the law asks of MarkX about people's data is UNKNOWN until a lawyer says it. D-135 (a Telegram account taken off for good, F-24; staff and a digital order that was said to be paid; decided by the founder) sets seven, P-135-1 to P-135-7, and raises no question; F-24 is no longer in this list. D-136 (the main journeys in other browsers and on a small, slow phone) sets two, P-136-1 and P-136-2, and raises no question.** Treat this list as part of the launch
+P-103-3, and leaves certificate renewal off until F-17 is decided. D-105 (backups) sets six PROVISIONAL values, P-105-1 to P-105-6, D-106 (five Release 1 features) five, P-106-1 to P-106-5, and D-107 (five more Release 1 features) seven, P-107-1 to P-107-7. D-108 (guest checkout C-07 and limits for new accounts AD-13, decided by the founder) sets eight, P-108-1 to P-108-8, and raises F-27 to F-29. F-27 and F-28 were decided by the founder on 25 November 2026 (D-109, which makes P-108-1 the founder's 30 days and sets one PROVISIONAL value, P-109-1); F-29 is OPEN (a recommendation given). D-111 (ready to launch on the Google Cloud server) sets five PROVISIONAL values, P-111-1 to P-111-5, and raises F-31 to F-33 (OPEN; recommendations given). D-112 (three fixes from the first launch on markx-server) sets one, P-112-1, and raises no question. D-113 (white and green, a photo for every product, no empty sub-city; the founder's request) sets six, P-113-1 to P-113-6, and raises no question. D-114 (a shop's own listings of anything legal, made to order, the category tree and the list of things never sold; the founder's request) sets seven, P-114-1 to P-114-7, and raises no question. D-115 (digital items: a file MarkX keeps, a licence key or the shop's own link, released when the shop records the payment; the founder's request) sets eleven, P-115-1 to P-115-11, and raises no new question; two points in it are UNKNOWN until a lawyer reads them. D-116 (MarkX's fee: 3% of every completed sale, capped per order and billed monthly; the founder's decision, which replaces D-088's zero fees) sets eight, P-116-1 to P-116-8, and raises F-34; one point in it, whether a bill must be a tax invoice, is UNKNOWN until an accountant or lawyer reads it. F-34 was decided by the founder on 8 December 2026 (3 months free, then 3%): D-117 builds it, sets five PROVISIONAL values, P-117-1 to P-117-5, and raises no new question; two points in it are UNKNOWN (Samson Mobile's approval day, and whether D-116's fee already runs on the server). D-118 (the dark green header and its side menu; anyone signed in may apply to sell; the founder's request) sets two, P-118-1 and P-118-2, and raises no question. D-119 (email and password for everyone, Telegram second, staff sign-in unchanged; the founder's decision, which replaces SI-1's Telegram only) sets twelve, P-119-1 to P-119-12, and raises F-35 (OPEN; a recommendation given); a native speaker's review of its Amharic is UNKNOWN. Its fixes after the outside review (section 11, 10 December 2026; the founder's rules) change P-119-4 and P-119-8, add ten, P-119-13 to P-119-22, and raise F-36 (OPEN; a recommendation given). F-35 was decided by the founder on 10 December 2026 (ask before a Telegram sign-in makes a new account): D-120 builds it, sets four PROVISIONAL values, P-120-1 to P-120-4, and raises no new question; how the Mini App's own screen shows the question is not built (the Mini App's screens are a known gap), and a native speaker's review of its Amharic is UNKNOWN. F-36 was decided by the founder on 11 December 2026 (a phone number never connects Telegram to an existing account; an invitation link made for the person does): D-121 builds it, sets twelve PROVISIONAL values, P-121-1 to P-121-12, and raises F-37 (decided by the founder on 22 December 2026: D-127); how many accounts made by number have no Telegram account on the server is UNKNOWN, and a native speaker's review of its Amharic is UNKNOWN. D-122 (email before the domain exists: confirming an address, and "Forgot password?" by email; the founder's request) sets thirteen, P-122-1 to P-122-13, and raises F-38 (its option b decided by the founder on 22 December 2026: D-128; option a OPEN, for when the domain exists); whether the emails reach people's inboxes is UNKNOWN until the founder's mailbox is set on the server. D-123 (the new design of the browsing pages; the founder's request) sets seven, P-123-1 to P-123-7, and raises no question, but "Best prices" can mean real deals only once the founder has a rule for what a deal is; a native speaker's review of its Amharic is UNKNOWN. D-124 (the new design of the account, the seller centre, the cart, checkout and the orders; the founder's request) sets eight, P-124-1 to P-124-8, and raises no question; a native speaker's review of its Amharic is UNKNOWN. D-125 (the API tests on GitHub in four parts; the founder's request) sets four, P-125-1 to P-125-4, about GitHub's checks only. D-126 (the checks tell the truth: three tests that failed by bad luck and the journeys' measures; the founder's request) sets none and raises no question. D-127 (nobody joins a team by a typed phone number; F-37, decided by the founder) sets ten, P-127-1 to P-127-10, and raises no question; F-37 is no longer in this list. D-128 (seven small repairs; F-38, option b, decided by the founder) sets three, P-128-1 to P-128-3, and raises no question; F-38 stays in this list for its option (a) only. The founder accepted the values of D-127 and D-128, thirteen in all, on 23 December 2026 (D-130). D-130 (a Telegram link alone opens nothing; F-25, decided by the founder) sets eight, P-130-1 to P-130-8, and raises no question; F-25 is no longer in this list; whether the bot's copy button and new messages look right on a real phone is UNKNOWN. D-131 (fair bills, and an address that comes back; the founder's request) sets six, P-131-1 to P-131-6; how MarkX gives a closed shop back what it owes it waits for the founder (D-131, section 7). D-132 (a buyer of a digital product is not left alone; the founder's request) sets nine, P-132-1 to P-132-9, and names what staff cannot do yet in such a case (D-132, section 3). The founder accepted the values of D-130, D-131 and D-132, twenty-three in all, on 23 December 2026, and decided how a closed shop is paid what MarkX owes it: by hand (D-133). D-133 (the second look before real customers; the founder's request) sets seven, P-133-1 to P-133-7, and raises no question. D-134 (fair reviews, sales that are not lost from the bills, old records and people's data; the founder's request) sets eight, P-134-1 to P-134-8, and raises no question; what the law asks of MarkX about people's data is UNKNOWN until a lawyer says it. D-135 (a Telegram account taken off for good, F-24; staff and a digital order that was said to be paid; decided by the founder) sets seven, P-135-1 to P-135-7, and raises no question; F-24 is no longer in this list. D-136 (the main journeys in other browsers and on a small, slow phone) sets two, P-136-1 and P-136-2, and raises no question. The founder accepted the values of D-133 to D-136, twenty-four in all, on 23 December 2026 (D-137). D-137 (what the second look left; the founder's request) sets five, P-137-1 to P-137-5, and raises no question.** Treat this list as part of the launch
 checklist. Each item says what the code does, what the engineer recommends
 (now the provisional answer) and why, what it blocks, and whether the
 founder's approval is required. When the founder decides one, it becomes a

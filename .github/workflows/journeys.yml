@@ -452,6 +452,17 @@ jobs:
         working-directory: apps/web
         run: node e2e/staff-ends-digital.mjs "$RUNNER_TEMP/shots"
 
+      # D-137: a photo that its shop or staff took down has no public address any
+      # more; its shop and the staff still see those of a listing that is down,
+      # through links that open for nobody else; and they come back with it.
+      - name: What was taken down is gone for everybody
+        working-directory: apps/web
+        run: node e2e/taken-down.mjs "$RUNNER_TEMP/shots"
+      # D-137: the zero character, put into each word of every address.
+      - name: The zero character in an address is never a server error
+        working-directory: apps/web
+        run: node e2e/zero-character.mjs
+
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed
       # shop shows it too; once MarkX has recorded the payment, the application

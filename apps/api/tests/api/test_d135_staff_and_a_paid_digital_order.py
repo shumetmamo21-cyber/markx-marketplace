@@ -191,6 +191,8 @@ def test_ended_with_a_reason_both_are_told_and_can_answer_and_nothing_moves(
         assert client.post(f"{path}/conversation", json={"body": "I see."}).status_code == 200
     said = [(m["author_type"], m["body"]) for m in _shop_sees(reported)["conversation"]["messages"]]
     assert said == [("staff", REASON), ("buyer", "I see."), ("seller", "I see.")]
+    both = (reported.part, lambda: _shop_sees(reported))
+    assert [see()["digital_payment"]["can_answer_staff"] for see in both] == [True, True]
     db.execute(
         update(DigitalPayment).values(ended_by_staff_at=datetime.now(UTC) - timedelta(days=8))
     )
@@ -198,6 +200,8 @@ def test_ended_with_a_reason_both_are_told_and_can_answer_and_nothing_moves(
     late = reported.buyer.post(f"{reported.mine}/conversation", json={"body": "One more."})
     assert (late.status_code, error_code(late)) == (409, "order_talk_closed")
     assert len(reported.part()["conversation"]["messages"]) == 3  # still to be read
+    # Then no page says any more that it can be answered (D-137).
+    assert [see()["digital_payment"]["can_answer_staff"] for see in both] == [False, False]
     # It is over: not in the list, not to be paid, nothing to end twice.
     assert _listed(support) == []
     assert error_code(_act(support, reported, "end-reported", reason=REASON)) == (

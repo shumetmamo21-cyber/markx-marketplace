@@ -64,6 +64,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from psycopg import Connection
+from psycopg.errors import LockNotAvailable
+
 from markx.backup import heartbeat
 from markx.backup import manifest as manifest_mod
 from markx.backup.config import BackupConfig
@@ -101,6 +104,7 @@ from markx.backup.sources import (
     SourceObject,
 )
 from markx.core.storage import sniff_digital_file_type
+from markx.images.copies import COPIES_LOCK
 
 logger = logging.getLogger("markx.backup")
 
@@ -213,9 +217,24 @@ def backup_lock(server: PgServer, database: str, work_dir: Path) -> Iterator[boo
                 yield False
                 return
             try:
+                _hold_the_copies(conn)
                 yield True
             finally:
-                conn.execute("select pg_advisory_unlock(%s)", (ADVISORY_LOCK,))
+                conn.execute("select pg_advisory_unlock_all()")
+
+
+def _hold_the_copies(conn: Connection[Any]) -> None:
+    """No picture's public copies are taken out while a set is being made (D-137):
+    the set would name a file that is gone when it is copied. Whoever is taking
+    one out right now needs a second or two. A backup never waits longer than a
+    minute for it, and goes on without it then."""
+    try:
+        conn.execute("set lock_timeout = '60s'")
+        conn.execute("select pg_advisory_lock(%s)", (COPIES_LOCK,))
+    except LockNotAvailable:
+        logger.warning("the backup goes on without holding back the pictures' public copies")
+    finally:
+        conn.execute("set lock_timeout = 0")
 
 
 # -- the file catalog (unchanged files are not read again) --------------------------------

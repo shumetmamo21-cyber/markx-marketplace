@@ -448,6 +448,57 @@ def test_what_shops_sell_comes_back_from_a_backup_like_every_picture(
         assert targets.stores["private"].get(key) == data  # type: ignore[index]
 
 
+def test_a_picture_that_was_taken_down_never_makes_a_set_incomplete(
+    setup: Setup, db: DbSession, restored_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-137: its public copies are gone, and the set says nothing else. While a
+    set is being made none is removed, so what its database names is in it."""
+    from markx.backup import runner
+    from markx.catalog.models import ProductImage
+    from markx.images import copies
+    from markx.images import service as images
+    from markx.worker.runner import run_once
+    from tests.factories import make_listing
+
+    bazaar = _marketplace(db)
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=2)
+    photo = listing["photos"][0]["id"]
+    down = f"/seller/{bazaar.a_id}/listings/{listing['product_id']}/photos/{photo}/remove"
+    assert bazaar.a.post(down).status_code == 200
+    now = datetime.now(UTC)
+    held: list[bool] = []
+    real = runner.backup_files
+
+    def in_the_middle(*args: Any) -> Any:
+        """The worker's pass between the snapshot and the copying of the files."""
+        run_once(now, jobs=())
+        db.rollback()
+        held.append(db.get_one(ProductImage, uuid.UUID(photo)).public_copies_removed_at is None)
+        return real(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner, "backup_files", in_the_middle)
+        outcome = run_backup(setup.ctx)
+    assert (outcome.status, held) == ("succeeded", [True])
+    report = _restore(setup, str(outcome.backup_id), restored_db, _targets(setup.minio))
+    assert report.passed, report.text()
+
+    # Afterwards it goes, and the next set is complete without it.
+    run_once(now + timedelta(minutes=5), jobs=())
+    db.rollback()
+    row = db.scalar(select(ProductImage).where(ProductImage.id == uuid.UUID(photo)))
+    assert row is not None
+    assert row.public_copies_removed_at is not None
+    gone = ("public", images.main_key(row))
+    assert gone not in _listing(setup.minio)
+    outcome = run_backup(setup.ctx)
+    assert outcome.status == "succeeded", outcome.error_code
+    drop_database(SUPERUSER, restored_db)
+    report = _restore(setup, str(outcome.backup_id), restored_db, _targets(setup.minio))
+    assert report.passed, report.text()
+    assert copies.sweep(db, now) == 0
+
+
 def test_a_second_backup_moves_only_new_files(setup: Setup, db: DbSession) -> None:
     bazaar = _marketplace(db)
     first = run_backup(setup.ctx)

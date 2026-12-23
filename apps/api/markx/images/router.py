@@ -36,7 +36,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound
 from markx.core.http import Db
 from markx.core.schemas import IdempotencyKey
-from markx.core.storage import StoredFileMissing, get_public_storage
+from markx.core.storage import PUBLIC_FILE_CACHE, StoredFileMissing, get_public_storage
 from markx.images import gate_photos, selectors, service
 from markx.images.schemas import (
     GatePhotoLinkOut,
@@ -86,7 +86,10 @@ def product_images(slug: Slug, response: Response, db: Db) -> ProductImagesOut:
 @admin_router.get("/catalog/products/{product_id}/images", response_model=list[ImageOut])
 def staff_product_images(product_id: uuid.UUID, staff: ListingModerator, db: Db) -> list[ImageOut]:
     """Every picture of a product in every state, for moderation (AD-03)."""
-    return [ImageOut.model_validate(row) for row in selectors.staff_images(db, product_id)]
+    return [
+        ImageOut.model_validate(row)
+        for row in selectors.staff_images(db, product_id, staff.user.id)
+    ]
 
 
 @admin_router.post(
@@ -151,7 +154,9 @@ def seller_photos(product_id: uuid.UUID, context: OfferManager, db: Db) -> list[
     """This store's own photos of one product, in every state."""
     return [
         ImageOut.model_validate(row)
-        for row in selectors.seller_images(db, context.seller.id, product_id)
+        for row in selectors.seller_images(
+            db, context.seller.id, product_id, context.member.user_id
+        )
     ]
 
 
@@ -291,6 +296,24 @@ def read_problem_photo(
     )
 
 
+@buyer_router.get("/taken-down-pictures/{image_id}")
+def read_taken_down_picture(
+    image_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: Db,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+) -> Response:
+    """A photo of a listing that MarkX staff took down (D-137), which has no public
+    copy meanwhile: for staff and for its own shop, behind a link of five minutes
+    that works only for the person it was made for."""
+    data, content_type = service.open_taken_down_picture(
+        db, principal.user.id, image_id, expires=expires, signature=signature,
+        staff_role=principal.staff.role if principal.is_staff_session and principal.staff else None,
+    )  # fmt: skip
+    return Response(content=data, media_type=content_type, headers=_PRIVATE_IMAGE_HEADERS)
+
+
 # -- gate photos (C-08; D-107) -----------------------------------------------------------
 
 # PROVISIONAL (P-107-4, D-107): a buyer may send this many gate photos an hour.
@@ -384,7 +407,7 @@ def media(key: str) -> Response:
         content=data,
         media_type="image/webp",
         headers={
-            "Cache-Control": "public, max-age=31536000, immutable",
+            "Cache-Control": PUBLIC_FILE_CACHE,
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )

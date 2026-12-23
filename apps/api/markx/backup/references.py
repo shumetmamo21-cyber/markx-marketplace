@@ -8,7 +8,9 @@ Both run on a plain psycopg connection, so they work on the live database
 - `seller_documents.file_key` and `problem_photos.file_key`, private;
 - `product_images.source_key`, private, when set;
 - the two renditions `<file_key>-320.webp` and `<file_key>-1200.webp`,
-  public, once `processed_at` is set (a picture removed later keeps them);
+  public, once `processed_at` is set, and only while they are there: those of a
+  picture that was taken down are taken out (`public_copies_removed_at`, D-137;
+  a set made before that column has them all);
 - a shop's logo, `<stores.logo_key>-256.webp`, public (S-03, D-106);
 - `gate_photos.file_key`, private (C-08, D-107), once that table exists;
 - `digital_assets.storage_key`, private, for a digital item's file (D-115;
@@ -23,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, LiteralString
 
 from psycopg import Connection, sql
 
@@ -54,8 +56,18 @@ def file_references(conn: Connection[Any]) -> list[FileReference]:
     refs += [FileReference("private", row[0], "seller_document") for row in rows]
     rows = conn.execute("select file_key from problem_photos order by id").fetchall()
     refs += [FileReference("private", row[0], "problem_photo") for row in rows]
+    # A restore of an older set may predate migration 0043.
+    taken_out = conn.execute(
+        "select exists (select 1 from information_schema.columns where table_schema = 'public' "
+        "and table_name = 'product_images' and column_name = 'public_copies_removed_at')"
+    ).fetchone()
+    there: LiteralString = "processed_at is not null"
+    if taken_out and taken_out[0]:
+        there += " and public_copies_removed_at is null"
     rows = conn.execute(
-        "select file_key, source_key, processed_at is not null from product_images order by id"
+        sql.SQL("select file_key, source_key, {} from product_images order by id").format(
+            sql.SQL(there)
+        )
     ).fetchall()
     for file_key, source_key, processed in rows:
         if source_key is not None:

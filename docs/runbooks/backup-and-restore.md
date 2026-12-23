@@ -104,8 +104,9 @@ The backup id is the start time and a random part, e.g.
 6. **Manifest last**, signed. Only now does the set exist.
 
 **Why the files match the database.** Every MarkX upload writes the file
-before the row that names it commits, and no feature deletes or rewrites a
-stored file (D-062, D-090). So every file the snapshot refers to already
+before the row that names it commits, and none is rewritten. The only files a
+feature removes are public copies of pictures that were taken down (D-137), and
+never while a set is being made. So every file the snapshot refers to already
 exists when the listing starts, after the snapshot. If one is nevertheless
 missing, the set is marked **incomplete**: it is signed and kept as
 evidence, a restore refuses it by default, and the watch alerts. *Any
