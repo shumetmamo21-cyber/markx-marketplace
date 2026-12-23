@@ -5,32 +5,40 @@ import { useId, useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { apiErrorText, type ErrorTexts } from "@/lib/i18n";
+import { DECIDED } from "@/lib/problems";
+import { sendOnce } from "@/lib/send-once";
 import { AREA, BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
+import { useSay } from "./Notices";
 import { ProblemNotice } from "./Resilience";
 
 /** Whose words they are: the buyer's, on their own order, or its shop's. */
 type From = { orderId: string; sellerOrderId: string } | { sellerId: string; sellerOrderId: string };
 
-function send(from: From, body: string) {
+function send(from: From, body: string, idempotency_key: string) {
   return "sellerId" in from
     ? browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/reply", {
         params: { path: { seller_id: from.sellerId, seller_order_id: from.sellerOrderId } },
-        body: { body },
+        body: { body, idempotency_key },
       })
     : browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/messages", {
         params: { path: { order_id: from.orderId, seller_order_id: from.sellerOrderId } },
-        body: { body },
+        body: { body, idempotency_key },
       });
 }
 
 // The buyer adds to their own open problem (C-16), and the shop answers it
 // under the buyer's words; each reads the other, and MarkX both. `asked`: an
-// answer is what this page waits for.
-export function ProblemMessageForm({ from, asked = false, words, t }: { from: From; asked?: boolean; words: { label: string; send: string; sent: string }; t: ErrorTexts }) {
+// answer is what this page waits for. Sent again after a lost connection, the
+// same words arrive once (D-128). When MarkX has decided in the meantime, the
+// page is read again and shows it: this form is gone then, so `words.decided`
+// stands above (`Notices`).
+export function ProblemMessageForm({ from, asked = false, words, t }: { from: From; asked?: boolean; words: { label: string; send: string; sent: string; decided: string }; t: ErrorTexts }) {
   const { busy, act } = useActing();
   const id = useId();
+  const say = useSay();
+  const [once] = useState(() => sendOnce());
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
@@ -41,9 +49,18 @@ export function ProblemMessageForm({ from, asked = false, words, t }: { from: Fr
         const body = String(new FormData(form).get("body") ?? "").trim();
         void act(async () => {
           setMessage(null);
-          const { error } = await send(from, body);
-          setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: words.sent, code: "" });
-          if (!error) form.reset();
+          say?.("");
+          const { error } = await send(from, body, once.keyFor(body));
+          const code = error ? errorCode(error) : "";
+          if (code === DECIDED && say) {
+            say(words.decided, true);
+            return true;
+          }
+          setMessage(error ? { ok: false, text: apiErrorText(t, code), code } : { ok: true, text: words.sent, code });
+          if (!error) {
+            once.arrived();
+            form.reset();
+          }
           return !error;
         });
       }}

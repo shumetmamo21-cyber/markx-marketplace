@@ -94,3 +94,16 @@ export function totalsSoFar(groups: readonly Group[], chosen: Readonly<Record<st
   }
   return { items, delivery, total: items + delivery };
 }
+
+// What the two checkouts say about digital items (D-115). Most of those words
+// are for the shop and for the download: sent along they were 2 KB of a page
+// that has the least to spare (D-084, D-128).
+const DIGITAL = {
+  guest: ["cartMixed", "guestTitle", "guestLead", "signIn"],
+  buyer: ["cartMixed", "checkoutNoAddress", "checkoutStep1", "next", "payNote"],
+} as const satisfies Record<string, readonly (keyof Messages["digital"])[]>;
+export type DigitalWords<Who extends keyof typeof DIGITAL> = Pick<Messages["digital"], (typeof DIGITAL)[Who][number]>;
+
+export function digitalWords<Who extends keyof typeof DIGITAL>(who: Who, d: Messages["digital"]): DigitalWords<Who> {
+  return Object.fromEntries(DIGITAL[who].map((word) => [word, d[word]])) as DigitalWords<Who>;
+}

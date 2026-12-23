@@ -8,15 +8,18 @@ import { DoneLine } from "./DoneLine";
 // (D-104, D-124): an item just rated is not offered for rating any more, an
 // address just removed is gone, and words kept inside went away with it. The
 // holder around the list says them above it, so they stay and are read.
-const Say = createContext<((words: string) => void) | null>(null);
+// `plain`: not a success, only how things stand now (D-128).
+type Say = (words: string, plain?: boolean) => void;
+const Say = createContext<Say | null>(null);
 
 /** `head`: what stands above the words, such as the heading. */
 export function Notices({ head, children }: { head?: ReactNode; children?: ReactNode }) {
-  const [words, setWords] = useState("");
+  const [said, setSaid] = useState({ words: "", plain: false });
+  const [say] = useState<Say>(() => (words: string, plain?: boolean) => setSaid({ words, plain: plain === true }));
   return (
-    <Say.Provider value={setWords}>
+    <Say.Provider value={say}>
       {head}
-      {words ? <DoneLine words={words} /> : null}
+      {said.words ? <DoneLine words={said.words} className={said.plain ? "font-semibold" : undefined} /> : null}
       {children}
     </Say.Provider>
   );
@@ -24,6 +27,6 @@ export function Notices({ head, children }: { head?: ReactNode; children?: React
 
 /** Says `words` above the list this stands in; "" takes the last ones away.
  * Null where there is no holder. */
-export function useSay(): ((words: string) => void) | null {
+export function useSay(): Say | null {
   return useContext(Say);
 }

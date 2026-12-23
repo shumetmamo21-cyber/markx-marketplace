@@ -1,14 +1,15 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { browserApi } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
-import { cartChanged, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
+import { cartChanged, type DigitalWords, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
 import { checkoutReady } from "@/lib/digital";
 import { formatPrice } from "@/lib/format";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
+import { forgetKey, keepKey, KEPT_MINUTES, keptKey } from "@/lib/guest-order";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";
 import { paymentLabels } from "@/lib/labels";
@@ -17,6 +18,7 @@ import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
+import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
@@ -31,18 +33,128 @@ type Payment = Schemas["GuestCheckoutIn"]["payment_method"];
 const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 const EMPTY: GuestForm = { recipient: "", phone: "", area: "", landmark: "", notes: "" };
 
+/** `sent`: what it was placed with, where that is not what was typed last. */
+type Placed = { code: string; href: string; sent: string | null };
+const placedOrder = (order: Schemas["GuestOrderOut"], lang: Locale, sent: string | null): Placed => ({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "", sent });
+
+/** The order is placed: its code, and the link that is all a guest gets, to
+ * keep. It is here again when the page is loaded again, for a while, unless
+ * the guest takes it away (D-128). */
+function PlacedOrder({ placed, empty, t }: { placed: Placed; empty: ReactNode; t: Pick<Messages, "guest" | "checkout"> }) {
+  const g = t.guest;
+  const [copied, setCopied] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  if (removed) {
+    return (
+      <>
+        <DoneLine words={g.removed} />
+        {empty}
+      </>
+    );
+  }
+  const link = placed.href && typeof window !== "undefined" ? new URL(placed.href, window.location.origin).toString() : placed.href;
+  return (
+    <Note tone="ask" as="section" className="mx-auto max-w-2xl space-y-4" aria-labelledby="guest-placed">
+      <div className="flex flex-wrap items-center gap-3">
+        <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-highland text-white">
+          <Icon d={CHECK} className="h-7 w-7" />
+        </span>
+        {/* The link below is all there is: the reader is taken here. */}
+        <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
+          <NextHeading id="guest-placed" as="h1">{fill(g.placed, { code: placed.code })}</NextHeading>
+        </div>
+      </div>
+      {placed.sent ? (
+        // Its answer was lost, and something was changed before it came back.
+        <Note tone="problem" role="alert" className="space-y-1" data-as-first-sent="">
+          <p className="font-semibold text-clay">{g.asFirstSent}</p>
+          <p className="text-sm wrap-anywhere">{placed.sent}</p>
+        </Note>
+      ) : null}
+      <p role="status" className="font-semibold text-highland">{g.saveLink}</p>
+      <Note className="break-all text-sm" data-guest-link="">{link}</Note>
+      <div className="flex flex-wrap gap-3">
+        <a href={placed.href} className={BUTTON}>{g.openOrder}</a>
+        <button
+          type="button"
+          className={BUTTON_QUIET}
+          onClick={() => {
+            void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
+          }}
+        >
+          {g.copyLink}
+        </button>
+      </div>
+      {copied ? <p role="status" className="text-sm font-semibold text-highland">{g.copied}</p> : null}
+      <p className="text-sm text-slate">{t.checkout.next}</p>
+      <div className="space-y-2 border-t border-line pt-3">
+        <p className="text-sm">{fill(g.keptHere, { minutes: KEPT_MINUTES })}</p>
+        <button
+          type="button"
+          className={BUTTON_QUIET}
+          onClick={() => {
+            forgetKey();
+            setRemoved(true);
+          }}
+        >
+          {g.removeLink}
+        </button>
+      </div>
+    </Note>
+  );
+}
+
+/** Nothing is in the cart. That is also so after an order was placed in this
+ * tab: the page was loaded again, or the answer was lost with the connection.
+ * MarkX is asked for its link (D-128); without one it is `children`. */
+function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: ReactNode; t: Pick<Messages, "guest" | "checkout" | "cart">; children: ReactNode }) {
+  const [key] = useState(keptKey);
+  const [answer, setAnswer] = useState<{ order: Placed } | { code: string } | null>(null);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (!key) return;
+    let here = true;
+    void browserApi.POST("/api/v1/checkout/guest/again", { body: { idempotency_key: key } }).then(({ data, error }) => {
+      const code = data ? "" : errorCode(error);
+      // Never placed, or too long ago.
+      if (!data && !isConnectionProblem(code)) forgetKey();
+      if (here) setAnswer(data ? { order: placedOrder(data, lang, null) } : { code });
+    });
+    return () => {
+      here = false;
+    };
+  }, [key, asked, lang]);
+  if (!key) return children;
+  if (!answer) return <CheckoutLoading words={t.cart.loading} />;
+  if ("order" in answer) return <PlacedOrder placed={answer.order} empty={empty} t={t} />;
+  return (
+    <>
+      {isConnectionProblem(answer.code) ? (
+        <ProblemNotice
+          code={answer.code}
+          retry={() => {
+            setAnswer(null);
+            setAsked((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {children}
+    </>
+  );
+}
+
 // Guest checkout (C-07, D-108): the same four short steps as the signed-in
 // checkout, with what the order comes to beside them (D-124), and the same
 // `useOrdering` behind them. The guest types a name, a delivery address and a
 // phone number; the API prices everything, checks every limit and the bot
 // check, and answers with the order's code and its secure tracking link, which
 // is all a guest gets. Nothing is saved in the browser but the cart MarkX
-// already keeps; the link is shown once, to keep. `intro`: the page's heading,
-// until the order is placed. `empty`: what the page says while nothing is in
-// the cart.
+// already keeps and, in this tab, the key of the last order (`guest-order.ts`).
+// `intro`: the page's heading, until the order is placed. `empty`: what the
+// page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors" | "digital" | "steps">;
+  t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors" | "steps"> & { digital: DigitalWords<"guest"> };
   zones: Zone[];
   terms: Terms;
   intro: ReactNode;
@@ -59,9 +171,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const token = useRef<string | null>(null);
   const phone = useRef<HTMLInputElement>(null);
   const [botReset, setBotReset] = useState(0);
-  // `sent`: what it was placed with, where that is not what was typed last.
-  const [placed, setPlaced] = useState<{ code: string; href: string; sent: string | null } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [placed, setPlaced] = useState<Placed | null>(null);
 
   const place = zones.flatMap((z) => z.areas.map((a) => ({ zone: z.code, id: a.id, name: lang === "am" ? a.name_am : a.name_en }))).find((a) => a.id === form.area);
   const ways = (group: { delivery_options: Schemas["CartOut"]["groups"][number]["delivery_options"] }) => guestDeliveryOptions(group.delivery_options, terms.shop_collection);
@@ -78,6 +188,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
       const paid = paymentLabels(t, payment, made.deliveries.map(({ method }) => method));
       const sent = [guest.recipient_name, guest.phone, place?.name, guest.landmark, guest.driver_notes, paid].filter(Boolean).join(" · ");
       return async () => {
+        keepKey(made.idempotency_key);
         const { data, error } = await browserApi.POST("/api/v1/checkout/guest", { params: { query: { lang } }, body: { ...body, ...(token.current ? { bot_token: token.current } : {}) } });
         // A token is good once: ask for a fresh one whatever the answer.
         if (siteKey) {
@@ -95,7 +206,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
     },
     done: (order, older) => {
       void recountCart();
-      setPlaced({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "", sent: older ? order.sent : null });
+      setPlaced(placedOrder(order, lang, older ? order.sent : null));
     },
   });
 
@@ -106,52 +217,14 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   };
   const order = () => (siteKey && !token.current ? setProblem({ code: "bot_check", text: g.botCheck }) : send());
 
-  if (placed) {
-    const link = placed.href && typeof window !== "undefined" ? new URL(placed.href, window.location.origin).toString() : placed.href;
-    return (
-      <Note tone="ask" as="section" className="mx-auto max-w-2xl space-y-4" aria-labelledby="guest-placed">
-        <div className="flex flex-wrap items-center gap-3">
-          <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-highland text-white">
-            <Icon d={CHECK} className="h-7 w-7" />
-          </span>
-          {/* The link below is shown this once: the reader is taken here. */}
-          <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
-            <NextHeading id="guest-placed" as="h1">{fill(g.placed, { code: placed.code })}</NextHeading>
-          </div>
-        </div>
-        {placed.sent ? (
-          // Its answer was lost, and something was changed before it came back.
-          <Note tone="problem" role="alert" className="space-y-1" data-as-first-sent="">
-            <p className="font-semibold text-clay">{g.asFirstSent}</p>
-            <p className="text-sm wrap-anywhere">{placed.sent}</p>
-          </Note>
-        ) : null}
-        <p role="status" className="font-semibold text-highland">{g.saveLink}</p>
-        <Note className="break-all text-sm" data-guest-link="">{link}</Note>
-        <div className="flex flex-wrap gap-3">
-          <a href={placed.href} className={BUTTON}>{g.openOrder}</a>
-          <button
-            type="button"
-            className={BUTTON_QUIET}
-            onClick={() => {
-              void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
-            }}
-          >
-            {g.copyLink}
-          </button>
-        </div>
-        {copied ? <p role="status" className="text-sm font-semibold text-highland">{g.copied}</p> : null}
-        <p className="text-sm text-slate">{c.next}</p>
-      </Note>
-    );
-  }
+  if (placed) return <PlacedOrder placed={placed} empty={empty} t={t} />;
 
   if (cart?.line_count === 0) {
     return (
-      <>
+      <PlacedBefore lang={lang} empty={empty} t={t}>
         {intro}
         <Emptied tried={tried}>{empty}</Emptied>
-      </>
+      </PlacedBefore>
     );
   }
 

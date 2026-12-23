@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, MessageLanguageForm, NameForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
-import { AddEmailForm, ChangePasswordForm, SendConfirmation } from "@/components/EmailSettings";
+import { AddEmailForm, ChangePasswordForm, CorrectEmailForm, SendConfirmation } from "@/components/EmailSettings";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -238,8 +238,16 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                     <span className="break-all">{fill(e.yourEmail, { email: me.email })}</span>
                     <span className={BADGE}>{me.email_confirmed ? e.confirmed : e.notConfirmed}</span>
                   </p>
-                  {me.email_confirmed ? null : <p className="text-sm text-slate">{offer.on ? e.confirmWhy : e.notConfirmedWhy}</p>}
-                  {offer.on && !me.email_confirmed ? <SendConfirmation lang={lang} t={emailText} hours={offer.confirm_hours} /> : null}
+                  {/* A corrected address waits until its link is opened (D-128). */}
+                  {me.new_email ? <Note tone="ask" className="text-sm wrap-anywhere" data-new-email="">{fill(e.waitingFor, { email: me.new_email })}</Note> : null}
+                  {me.email_confirmed || me.new_email ? null : <p className="text-sm text-slate">{offer.on ? e.confirmWhy : e.notConfirmedWhy}</p>}
+                  {offer.on && !me.email_confirmed ? <SendConfirmation lang={lang} t={emailText} hours={offer.confirm_hours} corrected={Boolean(me.new_email)} /> : null}
+                  {offer.on && !me.email_confirmed && me.has_password ? (
+                    <details data-correct-email="">
+                      <FoldTitle className="text-sm">{e.correctTitle}</FoldTitle>
+                      <CorrectEmailForm lang={lang} t={emailText} hours={offer.confirm_hours} old={me.email} />
+                    </details>
+                  ) : null}
                   {/* "Forgot it?" names Telegram only where it opens this same account:
                       its Telegram connected, on a server that has Telegram. Otherwise
                       a Telegram sign-in would make a second account (D-119). */}

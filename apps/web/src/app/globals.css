@@ -343,6 +343,23 @@ dialog.side-menu::backdrop {
   }
 }
 
+/* The bar at the bottom of a phone (D-128). Every column gets the width of its
+   word, but at least 3rem, and an even share of what is left: they look alike,
+   and a long word ("Categories" in wide letters) stays on one line. Where the
+   words together are wider than the screen (letters twice as large) all share
+   it evenly, and a long word goes on in a second line, never over the next. */
+.bottom-bar > ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, auto);
+}
+.bottom-bar > ul > li::before {
+  content: "";
+  display: block;
+  width: 3rem;
+  max-width: 100%;
+}
+
 /* "Add to cart" stays at the bottom of a phone's screen on a product page,
    in place of the bottom bar. A browser without :has() keeps both, one above
    the other. On a screen too low for them (a phone on its side, or letters

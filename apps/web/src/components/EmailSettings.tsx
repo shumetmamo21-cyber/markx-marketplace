@@ -97,16 +97,41 @@ export function AddEmailForm({ lang, t, minLength }: { lang: Locale; t: T; minLe
 }
 
 /** Email me the link that confirms my address (D-122): shown only where this
- * server sends email, until the address is confirmed. */
-export function SendConfirmation({ lang, t, hours }: { lang: Locale; t: T; hours: number }) {
+ * server sends email, until the address is confirmed. `corrected`: it goes to
+ * the corrected address that waits (D-128), and says no more than MarkX does. */
+export function SendConfirmation({ lang, t, hours, corrected }: { lang: Locale; t: T; hours: number; corrected: boolean }) {
   return (
     <SettingsForm
       t={t}
       label={t.email.sendConfirm}
-      done={fill(t.email.confirmSent, { hours })}
+      done={fill(corrected ? t.email.correctSent : t.email.confirmSent, { hours })}
       quiet
       onSubmit={() => browserApi.POST("/api/v1/me/email/confirmation", { body: { language: lang } })}
     />
+  );
+}
+
+/** Correct an address that is not confirmed yet (F-38, D-128), with the
+ * password. The new one waits until its link is opened; `old` is what the
+ * person signs in with until then. MarkX never says whether another account has
+ * the new one, so the words do not either. */
+export function CorrectEmailForm({ lang, t, hours, old }: { lang: Locale; t: T; hours: number; old: string }) {
+  const e = t.email;
+  return (
+    <SettingsForm
+      t={t}
+      label={e.correct}
+      done={fill(e.correctSent, { hours })}
+      onSubmit={(form) => browserApi.POST("/api/v1/me/email/correct", { body: { email: value(form, "email"), password: value(form, "password"), language: lang } })}
+    >
+      <p className="text-sm text-slate wrap-anywhere">{fill(e.correctLead, { email: old })}</p>
+      <Field label={e.newEmail}>
+        <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={320} className={FIELD} />
+      </Field>
+      <Field label={e.password}>
+        <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
+      </Field>
+    </SettingsForm>
   );
 }
 
