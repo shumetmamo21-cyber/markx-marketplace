@@ -1000,6 +1000,11 @@ class TelegramRemoval(UUIDPrimaryKey, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # A keyed hash of the token in the email, never the token.
     token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    # Once it is done: keyed hashes of what was taken off, only to notice that
+    # whoever reviews a shop has the Telegram account or the number that somebody
+    # in its team had (D-134).
+    telegram_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    phone_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
     link_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cuts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

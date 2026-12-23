@@ -13772,6 +13772,17 @@
             ],
             "title": "Name"
           },
+          "phone_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone End"
+          },
           "route": {
             "enum": [
               "email",
@@ -13803,6 +13814,7 @@
           "user_id",
           "name",
           "email",
+          "phone_end",
           "status",
           "route",
           "asked_at",
@@ -15089,6 +15101,18 @@
             "title": "Has Telegram",
             "type": "boolean"
           },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
           "open": {
             "anyOf": [
               {
@@ -15118,6 +15142,7 @@
         "required": [
           "has_telegram",
           "refusal",
+          "not_before",
           "by_email",
           "open"
         ],
@@ -25786,6 +25811,26 @@
       }
     },
     "/api/v1/me/telegram/removal": {
+      "delete": {
+        "description": "Take the request back while it waits for MarkX's staff (D-135).",
+        "operationId": "withdraw_telegram_removal_api_v1_me_telegram_removal_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramRemovalStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw Telegram Removal",
+        "tags": [
+          "me"
+        ]
+      },
       "get": {
         "description": "Taking the account's Telegram account off for good: whether the person can\nask, and how far it is (F-24, D-135).",
         "operationId": "read_telegram_removal_api_v1_me_telegram_removal_get",

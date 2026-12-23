@@ -10,28 +10,37 @@ from __future__ import annotations
 
 import re
 import threading
+import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import telegram_removal
+from markx.accounts import passwords, telegram_removal
 from markx.accounts.models import (
     KnownBrowser,
     StaffRole,
     TelegramRemoval,
     TelegramSignIn,
     TelegramSignInStatus,
+    User,
 )
 from markx.audit.models import AuditLog
 from markx.core.db import session_scope
-from markx.notifications import texts
+from markx.notifications import delivery, sms, texts
+from markx.notifications import service as notifications
 from markx.notifications.models import Notification
-from markx.notifications.push import read_dev_push_outbox
+from markx.notifications.push import (
+    PushErrorCode,
+    PushSendError,
+    PushStatus,
+    read_dev_push_outbox,
+)
+from markx.reviews import service as reviews
 from markx.worker.jobs import JOBS
 from markx.worker.outbox import drain
 from tests import telegram_play as tg
@@ -44,10 +53,19 @@ from tests.api.test_d119_email_sign_in import (
     _sign_in,
     _user,
 )
-from tests.api.test_d122_email_links import _confirmed, _reset, _reset_token
-from tests.bazaar import Bazaar
+from tests.api.test_d122_email_links import (
+    _confirm,
+    _confirmed,
+    _later,
+    _registered,
+    _reset,
+    _reset_token,
+    _set,
+)
+from tests.api.test_d122_email_links import _token as _email_token
+from tests.bazaar import B_PHONE, Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import make_staff, staff_client, telegram_init_data
+from tests.factories import join_team, make_staff, staff_client, telegram_init_data
 from tests.standins.smtp import HANG_UP, SmtpStandIn
 
 pytestmark = pytest.mark.usefixtures("telegram_linking")
@@ -105,6 +123,19 @@ def _cut() -> int:
         return telegram_removal.cut_due(db, datetime.now(UTC))
 
 
+def _long_since(db: DbSession, days: int = 8) -> None:
+    """The address and the password have stood for some days."""
+    db.rollback()
+    db.execute(
+        text(
+            "update users set password_changed_at = password_changed_at - make_interval(days => :d), "
+            "email_confirmed_at = email_confirmed_at - make_interval(days => :d)"
+        ),
+        {"d": days},
+    )
+    db.commit()
+
+
 def _with_telegram(standin: SmtpStandIn) -> tuple[ApiClient, ApiClient]:
     """An owner whose address is confirmed, and somebody else's Telegram account,
     with its number, that is connected to their account and signed in to it."""
@@ -113,6 +144,8 @@ def _with_telegram(standin: SmtpStandIn) -> tuple[ApiClient, ApiClient]:
     other = ApiClient(ip="198.51.100.80")
     tg.sign_in(other, TG, TG_PHONE)
     _worker()
+    with session_scope() as db:
+        _long_since(db)
     return owner, other
 
 
@@ -145,7 +178,7 @@ def test_signing_in_with_it_stops_at_once_and_both_sides_are_told(
 ) -> None:
     owner, other = _with_telegram(email_on)
     assert owner.get("/me/telegram/removal").json() == {
-        "has_telegram": True, "refusal": None, "by_email": True, "open": None,
+        "has_telegram": True, "refusal": None, "not_before": None, "by_email": True, "open": None,
     }  # fmt: skip
     mails, pushes = len(email_on.taken), len(read_dev_push_outbox())
     asked = _ask(owner)
@@ -297,7 +330,8 @@ def test_nothing_is_cut_before_the_email_went_out_and_the_time_runs_from_then(
     assert _refused(ApiClient(ip="198.51.100.64")) == "telegram_being_removed"
     assert owner.get("/me/telegram/removal").json()["open"]["waits_for_email"] is True
     email_on.answers.clear()
-    drain(datetime.now(UTC) + timedelta(hours=7), limit=None)
+    _later(db, timedelta(hours=7))
+    _worker()
     db.rollback()
     row = _row(db)
     assert row.link_sent_at is not None
@@ -354,6 +388,16 @@ def bazaar(db: DbSession) -> Bazaar:
     return Bazaar(db)
 
 
+def _logged(db: DbSession, kind: str, target: str | None = None, action: str | None = None) -> int:
+    db.rollback()
+    rows = select(func.count()).select_from(AuditLog).where(AuditLog.target_type == kind)
+    if target is not None:
+        rows = rows.where(AuditLog.target_id == target)
+    if action is not None:
+        rows = rows.where(AuditLog.action == action)
+    return db.scalar(rows) or 0
+
+
 def _check(removal: str, staff: ApiClient, order: dict[str, Any], **other: Any) -> Any:
     said = {"order_code": order["code"], "item": "Galaxy A16", "ordered_on": str(date.today())}
     return staff.post(f"/admin/telegram-removals/{removal}/check", json=said | other)
@@ -364,6 +408,7 @@ def test_without_a_confirmed_address_two_members_of_staff_agree_first(
 ) -> None:
     owner, order = _buyer_with_an_order(bazaar)
     _connect_telegram(owner)
+    _long_since(db)
     other = ApiClient(ip="198.51.100.70")
     tg.sign_in(other, TG, TG_PHONE)
     drain(limit=None)
@@ -371,18 +416,23 @@ def test_without_a_confirmed_address_two_members_of_staff_agree_first(
         "status": "waiting_for_staff", "asked_at": _row(db).asked_at.isoformat().replace("+00:00", "Z"),
         "cuts_at": None, "by_email": False, "waits_for_email": False,
     }  # fmt: skip
-    # Nothing has changed yet.
+    # Nothing has changed yet, and the owner is told, also in Telegram.
     assert other.get("/me").status_code == 200
+    drain(limit=None)
+    assert _told(db) == ["auth.telegram_removal_asked"]
+    assert read_dev_push_outbox()[-1]["template"] == "auth.telegram_removal_asked"
     first = staff_client(db, "0911000301", StaffRole.SUPPORT)
     second = staff_client(db, "0911000302", StaffRole.OPERATIONS)
     (seen,) = first.get("/admin/telegram-removals").json()
-    assert (seen["status"], seen["email"], seen["checked_by"]) == (
-        "waiting_for_staff", "abebe@example.com", None,
+    assert (seen["status"], seen["email"], seen["phone_end"], seen["checked_by"]) == (
+        "waiting_for_staff", "abebe@example.com", TG_PHONE[-4:], None,
     )  # fmt: skip
+    assert _logged(db, "telegram_removal", seen["id"]) == 1  # who looked at it
     path = f"/admin/telegram-removals/{seen['id']}"
     assert error_code(second.post(f"{path}/approve")) == "telegram_removal_unchecked"
     wrong = _check(seen["id"], first, order, item="Washing machine")
     assert (wrong.status_code, error_code(wrong)) == (409, "recovery_details_wrong")
+    assert _logged(db, "user", action="account.recovery_check_failed") == 1
     assert _check(seen["id"], first, order).status_code == 200
     alone = first.post(f"{path}/approve")
     assert (alone.status_code, error_code(alone)) == (403, "telegram_removal_by_someone_else")
@@ -405,13 +455,17 @@ def test_staff_can_refuse_it_or_call_it_back_and_never_their_own(
 ) -> None:
     owner, order = _buyer_with_an_order(bazaar)
     _connect_telegram(owner)
+    _long_since(db)
     _ask(owner)
     first = staff_client(db, "0911000303", StaffRole.SUPPORT)
     second = staff_client(db, "0911000304", StaffRole.SUPPORT)
     removal = first.get("/admin/telegram-removals").json()[0]["id"]
     path = f"/admin/telegram-removals/{removal}"
     assert first.post(f"{path}/stop", json={"reason": "Not the owner"}).status_code == 200
-    assert (_row(db).status, _told(db)) == ("refused", ["auth.telegram_removal_refused"])
+    assert (_row(db).status, _told(db)) == (
+        "refused",
+        ["auth.telegram_removal_asked", "auth.telegram_removal_refused"],
+    )
     assert _user(db).telegram_id == TG
     # Asked again, agreed to, and then called back for somebody on the phone.
     _ask(owner)
@@ -427,6 +481,336 @@ def test_staff_can_refuse_it_or_call_it_back_and_never_their_own(
     assert error_code(first.post(f"{path}/stop", json={"reason": "Once more"})) == (
         "telegram_removal_not_waiting"
     )
+
+
+# == what the independent review found ==============================================================
+
+
+def test_somebody_with_the_phone_for_ten_minutes_cannot_keep_the_owner_out(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    """An account made with Telegram alone; somebody adds an address of their own."""
+    tg.sign_in(ApiClient(ip="198.51.100.40"), TG, TG_PHONE)
+    guest = ApiClient(ip="198.51.100.41")
+    tg.sign_in(guest, TG, TG_PHONE)
+    added = guest.post("/me/email", json={"email": "somebody@example.com", "password": PASSWORD})
+    assert added.status_code in (200, 201), added.text
+    _worker()
+    # By staff or, once the address is confirmed, by email: it has to wait.
+    for confirm in (False, True):
+        if confirm:
+            assert _confirm(guest, _email_token(email_on, "confirm-email")).status_code == 200
+        state = guest.get("/me/telegram/removal").json()
+        assert state["by_email"] is confirm
+        assert state["not_before"] is not None
+        refused = _ask(guest)
+        assert (refused.status_code, error_code(refused)) == (
+            409,
+            "telegram_removal_after_recovery",
+        )
+        assert "until" in refused.json()["error"]["details"]
+    # A password chosen again without the old one, after a sign-in with Telegram,
+    # begins the days anew; so does an address confirmed only now.
+    for column in ("password_changed_at", "email_confirmed_at"):
+        _long_since(db)
+        db.execute(text(f"update users set {column} = now() - interval '6 days'"))
+        db.commit()
+        assert error_code(_ask(guest)) == "telegram_removal_after_recovery"
+    assert db.scalar(select(func.count()).select_from(TelegramRemoval)) == 0
+    tg.sign_in(ApiClient(ip="198.51.100.42"), TG, TG_PHONE)
+    _long_since(db)
+    assert _ask(guest).status_code == 201
+
+
+def test_a_mini_app_that_signs_in_at_that_moment_does_not_stay(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    _with_telegram(email_on)
+    user_id = _user(db).id
+    db.rollback()
+    answers: list[Any] = []
+    mini = ApiClient(ip="198.51.100.43")
+    with session_scope() as holding:
+        passwords._lock_user(holding, user_id)
+        signing_in = threading.Thread(
+            target=lambda: answers.append(
+                mini.post("/auth/telegram", json={"init_data": telegram_init_data(TG)})
+            )
+        )
+        signing_in.start()
+        signing_in.join(1.5)
+        assert not answers, "it did not wait for the account's row"
+        holding.execute(
+            text("update users set telegram_id = null, telegram_linked_at = null where id = :u"),
+            {"u": user_id},
+        )
+    signing_in.join(30)
+    assert (answers[0].status_code, error_code(answers[0])) == (409, "telegram_not_linked")
+
+
+def test_a_request_for_staff_ends_with_a_new_password_when_taken_back_and_after_thirty_days(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    owner, order = _buyer_with_an_order(bazaar)
+    _connect_telegram(owner)
+    staff = staff_client(db, "0911000305", StaffRole.SUPPORT)
+
+    def asked() -> str:
+        _long_since(db, 9)
+        assert _ask(owner).status_code == 201
+        return str(staff.get("/admin/telegram-removals").json()[0]["id"])
+
+    # The owner shuts out whoever knew the password: staff cannot go on.
+    removal = asked()
+    changed = owner.post(
+        "/me/password", json={"current_password": PASSWORD, "new_password": PASSWORD + " 3"}
+    )
+    assert changed.status_code == 200, changed.text
+    assert staff.get("/admin/telegram-removals").json() == []
+    assert error_code(_check(removal, staff, order)) == "telegram_removal_not_waiting"
+    assert (_row(db).status, _row(db).end_reason) == ("refused", "new_password")
+    # Taken back; there is nothing to take back twice.
+    _long_since(db, 9)
+    assert _ask(owner, PASSWORD + " 3").status_code == 201
+    back = owner.delete("/me/telegram/removal")
+    assert (back.status_code, back.json()["open"]) == (200, None)
+    assert _row(db).end_reason == "withdrawn"
+    assert error_code(owner.delete("/me/telegram/removal")) == "telegram_removal_not_waiting"
+    # Nobody answered.
+    assert _ask(owner, PASSWORD + " 3").status_code == 201
+    for days, status in ((29, "waiting_for_staff"), (2, "refused")):
+        db.rollback()
+        db.execute(update(TelegramRemoval).where(TelegramRemoval.status == "waiting_for_staff")
+                   .values(asked_at=TelegramRemoval.asked_at - timedelta(days=days)))  # fmt: skip
+        db.commit()
+        assert _cut() == 0
+        assert _row(db).asked_at is not None
+        assert db.scalar(select(func.count()).select_from(TelegramRemoval).where(
+            TelegramRemoval.status == "waiting_for_staff")) == (status != "refused")  # fmt: skip
+    assert _user(db).telegram_id == TG
+    # Once it has begun it is not taken back here, but with the link or by staff.
+    assert _logged(db, "user", action="telegram.removal_ended") == 3
+
+
+def test_what_has_begun_is_called_back_only_with_the_link(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    assert _ask(owner).status_code == 201
+    assert error_code(owner.delete("/me/telegram/removal")) == "telegram_removal_not_waiting"
+    changed = owner.post(
+        "/me/password", json={"current_password": PASSWORD, "new_password": PASSWORD + " 3"}
+    )
+    assert changed.status_code == 200, changed.text
+    assert _row(db).status == "waiting"
+
+
+def test_no_sms_goes_to_a_number_that_is_being_taken_off(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    note = Notification(
+        user_id=_user(db).id, channel="in_app", template="order.accepted", params={}
+    )
+    db.add(note)
+    db.commit()
+
+    def gate() -> str | None:
+        with session_scope() as one, session_scope() as side:
+            user = one.get(User, _user(db).id)
+            assert user is not None
+            mine = one.get(Notification, note.id)
+            assert mine is not None
+            return delivery._sms_gate(
+                one, side, mine, user, delivery.Senders(lambda: None, sms.get_sms_sender)
+            )
+
+    assert gate() is None
+    assert _ask(owner).status_code == 201
+    assert gate() == "number_being_removed"
+
+
+def test_a_blocked_account_is_neither_cut_nor_forgotten(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    assert _ask(owner).status_code == 201
+
+    def status(value: str) -> None:
+        db.rollback()
+        db.execute(update(User).values(status=value))
+        db.commit()
+
+    status("blocked")
+    sent = len(email_on.taken)
+    drain(limit=None)
+    assert len(email_on.taken) == sent
+    status("active")
+    drain(datetime.now(UTC) + timedelta(hours=7), limit=None)
+    assert len(email_on.taken) == sent + 1  # it comes once the account is not blocked any more
+    status("blocked")
+    assert _a_week_later(db) == 0
+    assert _user(db).bound_telegram_id == TG
+    status("active")
+    assert _cut() == 1
+
+
+def test_where_no_email_may_go_out_staff_agree_first(email_on: SmtpStandIn, db: DbSession) -> None:
+    owner, _ = _with_telegram(email_on)
+    _set(db, "email.daily_total", 0)
+    assert owner.get("/me/telegram/removal").json()["by_email"] is False
+    assert _ask(owner).json()["open"]["status"] == "waiting_for_staff"
+    assert _user(db).telegram_id == TG
+
+
+def test_whoever_gets_the_telegram_account_is_no_stranger_to_the_shop(
+    email_on: SmtpStandIn, bazaar: Bazaar, db: DbSession
+) -> None:
+    """The review tie of D-134 outlives the cut, by a keyed hash."""
+    owner, _ = _with_telegram(email_on)
+    join_team(bazaar.a, bazaar.a_id, owner)
+    assert _ask(owner).status_code == 201
+    drain(limit=None)
+    assert _a_week_later(db) == 1
+    their, stranger = ApiClient(ip="198.51.100.44"), ApiClient(ip="198.51.100.45")
+    tg.sign_in(their, TG, TG_PHONE)
+    tg.sign_in(stranger, OTHER_TG, "+251911223366")
+    db.rollback()
+    for client, tied in ((their, reviews.TEAM_PHONE), (stranger, None)):
+        user = db.get(User, uuid.UUID(client.get("/me").json()["id"]))
+        assert user is not None
+        shop = uuid.UUID(bazaar.a_id)
+        assert reviews._tie_to_the_team(db, user, shop, uuid.uuid4()) == tied
+
+
+# == rules that no test held =======================================================================
+
+
+def test_only_the_owner_signed_in_as_themselves_and_only_so_many_tries(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    staff = staff_client(db, "0911000306", StaffRole.SUPER_ADMIN)
+    assert error_code(_ask(staff)) == "customer_session_required"
+    assert error_code(staff.delete("/me/telegram/removal")) == "customer_session_required"
+    for _ in range(passwords.CHANGES_PER_ACCOUNT_PER_HOUR):
+        answer = _ask(owner, "wrong one")
+    assert answer.status_code in (400, 429)
+    assert _ask(owner).status_code == 429
+    assert _user(db).telegram_id == TG
+
+
+def test_wrong_links_are_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(telegram_removal, "WRONG_LINKS_PER_HOUR", 2)
+    assert [_call_back("0" * 64).status_code for _ in range(3)] == [400, 400, 429]
+
+
+def test_when_it_begins_open_links_end_and_only_what_was_connected_comes_back(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    reset = _reset_token(email_on)
+    assert owner.delete("/me/telegram").status_code in (200, 204)
+    assert owner.post("/me/telegram/link", json={"password": PASSWORD}).status_code in (200, 201)
+    assert _ask(owner).status_code == 201
+    db.rollback()
+    assert db.scalar(text("select count(*) from telegram_link_tokens "
+                          "where status = 'pending'")) == 0  # fmt: skip
+    late = _reset(ApiClient(ip="198.51.100.46"), reset, PASSWORD + " 4")
+    assert late.status_code == 400, late.text
+    _worker()
+    token = _token(email_on)
+    assert _call_back(token).status_code == 200
+    user = _user(db)
+    assert (user.telegram_id, user.bound_telegram_id) == (None, TG)  # its messages stay off
+
+
+def test_a_link_answers_nothing_that_staff_have_ended_and_goes_out_once(
+    email_on: SmtpStandIn, db: DbSession
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    assert _ask(owner).status_code == 201
+    _worker()
+    token, sent = _token(email_on), len(email_on.taken)
+    with session_scope() as again:
+        telegram_removal._leave_email(again, _row(db).id)
+    _worker()
+    assert len(email_on.taken) == sent
+    staff = staff_client(db, "0911000307", StaffRole.SUPPORT)
+    path = f"/admin/telegram-removals/{_row(db).id}"
+    assert staff.post(f"{path}/stop", json={"reason": "They called us"}).status_code == 200
+    assert _call_back(token).status_code == 400
+
+
+def test_the_telegram_account_is_told_again_after_a_failure_and_never_after_a_call_back(
+    email_on: SmtpStandIn, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, _ = _with_telegram(email_on)
+    real, broken = telegram_removal.get_push_sender, [True]
+
+    class Down:
+        def send(self, **_: Any) -> None:
+            raise PushSendError(PushErrorCode.TIMEOUT, PushStatus.FAILED)
+
+    monkeypatch.setattr(
+        telegram_removal, "get_push_sender", lambda: Down() if broken[0] else real()
+    )
+
+    def told() -> int:
+        return sum(m["template"] == "telegram.removal_there" for m in read_dev_push_outbox())
+
+    assert _ask(owner).status_code == 201
+    assert drain(limit=None).retried == 1
+    broken[0] = False
+    drain(datetime.now(UTC) + timedelta(hours=1), limit=None)
+    assert told() == 1
+    assert _call_back(_token(email_on)).status_code == 200
+    with session_scope() as again:
+        row = again.scalars(select(TelegramRemoval)).one()
+        notifications.enqueue(again, telegram_removal.TOPIC_THERE, {"removal_id": str(row.id)})
+    _worker()
+    assert told() == 1
+
+
+def test_staff_never_act_on_an_account_of_their_own_shop_nor_without_orders(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    owner, order = _buyer_with_an_order(bazaar)
+    _connect_telegram(owner)
+    tg.sign_in(ApiClient(ip="198.51.100.47"), TG, TG_PHONE)  # the number comes too
+    _long_since(db)
+    join_team(bazaar.b, bazaar.b_id, owner)
+    insider = staff_client(db, B_PHONE, StaffRole.SUPER_ADMIN)  # the shop's owner
+    assert _ask(owner).status_code == 201
+    removal = insider.get("/admin/telegram-removals").json()[0]["id"]
+    path = f"/admin/telegram-removals/{removal}"
+    for refused in (
+        _check(removal, insider, order),
+        insider.post(f"{path}/approve"),
+        insider.post(f"{path}/stop", json={"reason": "No" * 3}),
+    ):
+        assert (refused.status_code, error_code(refused)) == (403, "conflict_of_interest")
+    # Two others agree, but it has become a staff account meanwhile.
+    first = staff_client(db, "0911000309", StaffRole.SUPPORT)
+    second = staff_client(db, "0911000310", StaffRole.SUPPORT)
+    assert _check(removal, first, order).status_code == 200
+    make_staff(db, TG_PHONE, StaffRole.SUPPORT)
+    late = second.post(f"{path}/approve")
+    assert late.status_code == 409, late.text
+    assert error_code(late) == "telegram_removal_not_waiting"
+    assert _user(db).telegram_id == TG
+
+
+def test_without_orders_staff_have_nothing_to_check(db: DbSession) -> None:
+    owner = _registered()
+    _connect_telegram(owner)
+    _long_since(db)
+    assert _ask(owner).status_code == 201
+    staff = staff_client(db, "0911000311", StaffRole.SUPPORT)
+    (seen,) = staff.get("/admin/telegram-removals").json()
+    assert seen["has_orders"] is False
+    refused = _check(seen["id"], staff, {"code": "MX-A3C4D6"})
+    assert (refused.status_code, error_code(refused)) == (409, "recovery_no_history")
 
 
 # == the database's own rule =======================================================================
@@ -491,7 +875,7 @@ def test_the_link_and_the_job_at_the_same_moment_end_in_one_of_the_two(
 def test_the_job_runs_and_every_message_says_what_to_do_in_both_languages() -> None:
     assert any(job.name == "accounts.cut_telegram" for job in JOBS)
     for template in (
-        "telegram.removal_there", "auth.telegram_removal_called_back",
+        "telegram.removal_there", "auth.telegram_removal_asked", "auth.telegram_removal_called_back",
         "auth.telegram_removal_refused",
     ):  # fmt: skip
         for language in ("en", "am"):

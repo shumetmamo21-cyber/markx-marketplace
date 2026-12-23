@@ -1,7 +1,7 @@
 "use client";
 
 import { browserApi } from "@/lib/api/browser";
-import type { Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
 
 import { field, StaffForm } from "./StaffForm";
 
@@ -65,9 +65,9 @@ export function ApproveRemoval({ removalId, t }: { removalId: string; t: T }) {
   );
 }
 
-export function StopRemoval({ removalId, t }: { removalId: string; t: T }) {
+export function StopRemoval({ removalId, name, t }: { removalId: string; name: string; t: T }) {
   return (
-    <StaffForm t={t} danger label={t.admin.removalStop} onSubmit={(form) => browserApi.POST("/api/v1/admin/telegram-removals/{removal_id}/stop", { params: { path: { removal_id: removalId } }, body: { reason: text(form, "reason") } })}>
+    <StaffForm t={t} danger label={fill(t.admin.removalStopFor, { name })} onSubmit={(form) => browserApi.POST("/api/v1/admin/telegram-removals/{removal_id}/stop", { params: { path: { removal_id: removalId } }, body: { reason: text(form, "reason") } })}>
       <label className="block space-y-1"><span className="block text-sm font-semibold">{t.admin.removalStopReason}</span><input name="reason" required minLength={3} maxLength={500} className={field} /></label>
     </StaffForm>
   );

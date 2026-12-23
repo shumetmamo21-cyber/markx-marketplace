@@ -47,8 +47,10 @@ PASSWORD_CHANGED = "auth.password_changed"  # noqa: S105 (a template's name)
 RECOVERY_CODE_ISSUED = "auth.recovery_code_issued"
 # Where a shop's buyers pay it (D-132): told to the shop's owner like these.
 PAYMENT_DETAILS_CHANGED = "seller.payment_details_changed"
-# A Telegram account taken off for good (D-135). The first one's email has the
+# A Telegram account taken off for good (D-135). Asked of staff: told in MarkX
+# and in Telegram, because no email reaches the owner then. Started: its email has the
 # link that calls it back and is sent by `accounts.telegram_removal`.
+TELEGRAM_REMOVAL_ASKED = "auth.telegram_removal_asked"
 TELEGRAM_REMOVAL_STARTED = "auth.telegram_removal_started"
 TELEGRAM_REMOVAL_CALLED_BACK = "auth.telegram_removal_called_back"
 TELEGRAM_REMOVAL_REFUSED = "auth.telegram_removal_refused"

@@ -1126,6 +1126,18 @@ def telegram_sign_in(
             "in with your email address and connect Telegram.",
             details={"choices": ["create_account", "sign_in_with_email"]},
         )
+    # Looked at again with the account's row held: it may be taken off at this very
+    # moment (D-135), and every sign-in with it ends then.
+    user = db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if user is None or user.telegram_id != identity.id:
+        raise Conflict(
+            "telegram_not_linked", "No MarkX account uses this Telegram account any more."
+        )
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     # Used up only by a sign-in that succeeds (M4), so the same start-up can

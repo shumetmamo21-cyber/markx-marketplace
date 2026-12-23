@@ -400,12 +400,19 @@ TELEGRAM_TEXTS["telegram.removal_there"] = {
     "en": "MarkX: somebody signed in to a MarkX account, with its password, asked to take this "
     "Telegram account off it for good. From now on you cannot sign in to it with this Telegram "
     "account, and its messages no longer come here. It is done in 7 days. If it was you, there is "
-    "nothing to do. If the account is yours and it was not you: the email sent to the account’s "
-    "address has a link that keeps everything as it was, or contact MarkX support at once.",
+    "nothing to do. If the account is yours and it was not you: contact MarkX support at once. If "
+    "MarkX sent an email to your own address, the link in it keeps everything as it was.",
     "am": "MarkX፦ የይለፍ ቃሉን አስገብቶ ወደ አንድ የMarkX መለያ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ ጠይቋል። "
     "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። በ7 ቀናት ውስጥ ይፈጸማል። እርስዎ ከሆኑ "
-    "ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወደ መለያው አድራሻ በተላከው ኢሜይል ውስጥ ሁሉንም እንደነበረ "
-    "የሚያደርግ ሊንክ አለ፤ ወይም ወዲያውኑ የMarkX ድጋፍን ያግኙ።",
+    "ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወዲያውኑ የMarkX ድጋፍን ያግኙ። MarkX ወደ ራስዎ አድራሻ "
+    "ኢሜይል ልኮ ከሆነ፣ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።",
+}
+TELEGRAM_TEXTS["auth.telegram_removal_asked"] = {
+    "en": "MarkX: somebody signed in to your MarkX account asked MarkX staff to take this Telegram "
+    "account off it for good. Nothing has changed yet. If it was not you: sign in, choose a new "
+    "password, and it ends; or contact MarkX support at once.",
+    "am": "MarkX፦ ወደ MarkX መለያዎ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ የMarkX ሰራተኞችን ጠይቋል። እስካሁን ምንም "
+    "አልተቀየረም። እርስዎ ካልጠየቁ፦ ገብተው አዲስ የይለፍ ቃል ይምረጡ፤ ጥያቄው ያበቃል፤ ወይም ወዲያውኑ የMarkX ድጋፍን ያግኙ።",
 }
 TELEGRAM_TEXTS["auth.telegram_removal_called_back"] = {
     "en": "MarkX: this Telegram account stays with your MarkX account and can sign in again. Every "

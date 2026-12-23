@@ -837,6 +837,7 @@ def _removal_out(db: Db, user: User) -> TelegramRemovalStateOut:
         {
             "has_telegram": now.has_telegram,
             "refusal": now.refusal,
+            "not_before": now.not_before,
             "by_email": now.by_email,
             "open": None
             if row is None
@@ -874,6 +875,15 @@ def ask_for_telegram_removal(
         db, principal.user, principal.session, password=body.password,
         actor=principal.actor(request),
     )  # fmt: skip
+    return _removal_out(db, principal.user)
+
+
+@router.delete("/me/telegram/removal", response_model=TelegramRemovalStateOut, tags=["me"])
+def withdraw_telegram_removal(
+    request: Request, principal: CurrentPrincipal, db: Db
+) -> TelegramRemovalStateOut:
+    """Take the request back while it waits for MarkX's staff (D-135)."""
+    telegram_removal.withdraw(db, principal.user, principal.session, actor=principal.actor(request))
     return _removal_out(db, principal.user)
 
 

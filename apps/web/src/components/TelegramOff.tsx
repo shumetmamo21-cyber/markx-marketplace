@@ -7,7 +7,7 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
-import { BUTTON_FINAL, FIELD, HEADING } from "@/lib/ui";
+import { BUTTON_FINAL, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
 import { FoldTitle } from "./Fold";
 import { Note } from "./Note";
@@ -35,7 +35,30 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
             <p role="status">{fill(w.waiting, { date: formatDateTime(open.cuts_at ?? open.asked_at, lang) })}</p>
             <p className="text-sm">{!open.by_email ? w.waitingStaff : open.waits_for_email ? w.waitingForEmail : w.waitingEmail}</p>
           </>
-        ) : <p role="status">{fill(w.forStaff, { date: formatDateTime(open.asked_at, lang) })}</p>}
+        ) : (
+          <>
+            <p role="status">{fill(w.forStaff, { date: formatDateTime(open.asked_at, lang) })}</p>
+            <button
+              type="button"
+              disabled={busy}
+              className={BUTTON_QUIET}
+              onClick={() => void act(async () => {
+                setProblem(null);
+                const { data, error } = await browserApi.DELETE("/api/v1/me/telegram/removal", {});
+                if (error || !data) {
+                  const code = errorCode(error);
+                  setProblem({ code, text: apiErrorText(t, code) });
+                  return false;
+                }
+                setStanding(data);
+                return true;
+              })}
+            >
+              {w.withdraw}
+            </button>
+            {problem ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null}
+          </>
+        )}
       </Note>
     );
   }
@@ -45,7 +68,9 @@ export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Loc
       <FoldTitle>{w.title}</FoldTitle>
       <div className="space-y-3 pb-3 text-sm">
         <p>{w.lead}</p>
-        {standing.refusal ? <p className="font-semibold">{standing.refusal === "staff_account" ? w.staffAccount : w.needsEmail}</p> : (
+        {standing.refusal ? <p className="font-semibold">{standing.refusal === "staff_account" ? w.staffAccount : w.needsEmail}</p> : standing.not_before ? (
+          <p className="font-semibold">{fill(w.notBefore, { date: formatDateTime(standing.not_before, lang) })}</p>
+        ) : (
           <form
             method="post"
             className="space-y-3"

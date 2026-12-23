@@ -22,7 +22,7 @@ from markx.audit.models import AuditLog
 from markx.notifications import texts
 from markx.offers.models import InventoryReservation
 from markx.ops import checks
-from markx.orders.models import DigitalPayment, OrderItem, SellerOrder
+from markx.orders.models import DigitalPayment, OrderItem, OrderStatusEvent, SellerOrder
 from markx.payments.models import FeeCharge, LedgerEntry
 from tests.api.test_d115_digital import KEY, Bought, _digital
 from tests.api.test_d132_paying_for_a_digital_item import (
@@ -102,6 +102,35 @@ def test_a_report_that_was_looked_at_says_so_and_comes_back_after_a_week(
     ) == 1  # fmt: skip
 
 
+def test_a_report_nobody_looked_at_comes_first_and_can_be_looked_at_again(
+    reported: Bought, db: DbSession
+) -> None:
+    support = staff_client(db, "0911000300", StaffRole.SUPPORT)
+    assert _act(support, reported, "look-at-report").status_code == 200
+    second = Bought(reported.bazaar, _digital(reported.bazaar, "key")["offer_id"])
+    assert _say_paid(second).status_code == 200
+    _long_ago(db, 25)
+    assert _ask_for_help(second).status_code == 200
+    order = [row["seller_order_id"] for row in _listed(support)]
+    assert order == [_part_id(second), _part_id(reported)]
+    # A week later it waits again, and is looked at again.
+    db.rollback()
+    week = timedelta(days=7, minutes=1)
+    db.execute(
+        update(DigitalPayment)
+        .where(DigitalPayment.looked_at.is_not(None))
+        .values(looked_at=DigitalPayment.looked_at - week)
+    )
+    db.commit()
+    before = db.scalar(select(func.max(DigitalPayment.looked_at)))
+    db.rollback()
+    assert _act(support, reported, "look-at-report").status_code == 200
+    after = db.scalar(select(func.max(DigitalPayment.looked_at)))
+    assert before is not None
+    assert after is not None
+    assert after - before > timedelta(days=6)
+
+
 def test_staff_write_to_both_sides_and_both_answer_in_the_order(
     reported: Bought, db: DbSession
 ) -> None:
@@ -148,6 +177,15 @@ def test_ended_with_a_reason_both_are_told_and_can_answer_and_nothing_moves(
     assert db.scalar(select(func.count()).select_from(OrderItem).where(
         OrderItem.digital_key_encrypted.is_not(None))) == 0  # fmt: skip
     assert set(db.scalars(select(InventoryReservation.status))) <= {"released"}
+    # Written down: who ended it, and why.
+    logged = db.scalars(select(AuditLog).where(AuditLog.action == "order.end_reported")).one()
+    assert (logged.after or {})["reason"] == REASON
+    event = db.scalars(
+        select(OrderStatusEvent).order_by(OrderStatusEvent.occurred_at.desc()).limit(1)
+    ).one()
+    assert (event.to_status, event.actor_type, event.actor_user_id) == (
+        "cancelled", "staff", logged.actor_user_id,
+    )  # fmt: skip
     # Both can answer the reason, for seven days.
     for client, path in ((reported.buyer, reported.mine), (reported.bazaar.a, reported.shop)):
         assert client.post(f"{path}/conversation", json={"body": "I see."}).status_code == 200

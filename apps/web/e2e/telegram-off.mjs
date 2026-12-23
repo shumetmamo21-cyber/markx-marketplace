@@ -10,12 +10,14 @@
 //
 // 1. An owner with a confirmed address and a Telegram account that is not theirs:
 //    a wrong password changes nothing; the right one stops that Telegram account
-//    at once, and the page says until when it can be called back.
+//    at once, and the page says until when it can be called back. While the address
+//    is new it cannot be asked.
 // 2. The link in the email keeps everything as it was, once somebody presses the
 //    button, and says to choose a new password.
 // 3. Asked again, and seven days later (the journey lets them pass in the
 //    database) it is final: the account has no Telegram and no number.
-// 4. Without a confirmed address: the page says to call MarkX; staff check an
+// 4. Without a confirmed address: the page says to call MarkX, and the request can
+//    be taken back; staff check an
 //    order with the person, another member of staff has to approve, and staff can
 //    keep the Telegram account.
 //
@@ -51,16 +53,22 @@ async function telegramSends(from, message) {
   expect(answer.status === 200, `the webhook answered ${answer.status}`);
   return answer.json();
 }
-/** What no page can do: seven days pass. */
-function aWeekPasses(userId) {
+/** What no page can do: days pass, in the database. */
+function later(userId, ...statements) {
   const done = spawnSync('uv', ['run', 'python', '-c', `import sys
 from sqlalchemy import text
 from markx.core.db import session_scope
 with session_scope() as db:
-    db.execute(text("update telegram_removals set started_at = started_at - interval '8 days', cuts_at = cuts_at - interval '8 days' where user_id = :u and status = 'waiting'"), {"u": sys.argv[1]})
-    db.execute(text("update scheduled_jobs set next_run_at = now() where name = 'accounts.cut_telegram'"))`, userId], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+    for one in sys.argv[2:]:
+        db.execute(text(one), {"u": sys.argv[1]} if ":u" in one else {})`, userId, ...statements], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
   expect(done.status === 0, done.stderr.slice(-600));
 }
+const aWeekPasses = (userId) => later(userId,
+  "update telegram_removals set started_at = started_at - interval '8 days', cuts_at = cuts_at - interval '8 days' where user_id = :u and status = 'waiting'",
+  "update scheduled_jobs set next_run_at = now() where name = 'accounts.cut_telegram'");
+/** The address and the password are not new any more. */
+const settlesIn = (userId) => later(userId,
+  "update users set password_changed_at = password_changed_at - interval '8 days', email_confirmed_at = email_confirmed_at - interval '8 days' where id = :u");
 
 const mail = await playMailServer();
 const browser = await chromium.launch();
@@ -101,6 +109,12 @@ try {
   await done(first.call('POST', '/api/v1/me/email/confirm', { token: link.split('#')[1] }), 'confirming the address');
   const opened = (page) => off(page).locator('summary');
   await inBothLanguages(first.page, SECURITY, opened, 'taking Telegram off, closed');
+  // The address is new: the page says from when it can be done, and has no form.
+  await first.page.goto(`${BASE}/en${SECURITY}`, { waitUntil: 'networkidle' });
+  await opened(first.page).tap();
+  await off(first.page).getByText(w.notBefore.split('{date}')[0], { exact: false }).waitFor();
+  expect(await off(first.page).locator('form').count() === 0, 'it can be asked with a new address');
+  settlesIn(first.id);
   if (shots) {
     for (const lang of ['am', 'en']) {
       for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
@@ -184,7 +198,14 @@ try {
   const deliveries = [{ store_slug: found.store, method: 'seller_rider' }];
   const quote = await done(second.call('POST', '/api/v1/checkout/quote?lang=en', { address_id: address.id, deliveries }), 'the quote');
   const order = await done(second.call('POST', '/api/v1/checkout?lang=en', { address_id: address.id, deliveries, payment_method: 'cash', expected_total_santim: quote.grand_total_santim, idempotency_key: `journey-telegram-off-${RUN}` }), 'the order');
+  settlesIn(second.id);
   await second.page.goto(`${BASE}/en${SECURITY}`, { waitUntil: 'networkidle' });
+  await type(second.page, PASSWORD);
+  await off(second.page).getByText(w.forStaffTitle).waitFor();
+  // Taken back while nobody has agreed, and asked once more.
+  await button(off(second.page), w.withdraw).tap();
+  await off(second.page).locator('summary').waitFor();
+  await second.page.reload({ waitUntil: 'networkidle' });
   await type(second.page, PASSWORD);
   await off(second.page).getByText(w.forStaffTitle).waitFor();
   expect((await second.call('GET', '/api/v1/me/telegram')).body.state === 'connected', 'taken off before staff agreed');
@@ -205,7 +226,7 @@ try {
   await staff.goto(`${BASE}/en/admin/accounts`, { waitUntil: 'networkidle' });
   expect(await button(item(staff), words.en.admin.removalApprove).count() === 0, 'whoever checked it can approve it');
   await item(staff).locator('input[name=reason]').fill('Demo: the person called and wants to keep it.');
-  await button(item(staff), words.en.admin.removalStop).click();
+  await button(item(staff), words.en.admin.removalStopFor.replace('{name}', 'Sara (DEMO)')).click();
   await item(staff).waitFor({ state: 'detached' });
   await second.page.goto(`${BASE}/en${SECURITY}`, { waitUntil: 'networkidle' });
   await off(second.page).locator('summary').waitFor();

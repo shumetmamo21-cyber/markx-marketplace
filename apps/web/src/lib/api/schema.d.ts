@@ -3730,7 +3730,11 @@ export interface paths {
          *     staff agree first.
          */
         post: operations["ask_for_telegram_removal_api_v1_me_telegram_removal_post"];
-        delete?: never;
+        /**
+         * Withdraw Telegram Removal
+         * @description Take the request back while it waits for MarkX's staff (D-135).
+         */
+        delete: operations["withdraw_telegram_removal_api_v1_me_telegram_removal_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10374,6 +10378,8 @@ export interface components {
             id: string;
             /** Name */
             name: string | null;
+            /** Phone End */
+            phone_end: string | null;
             /**
              * Route
              * @enum {string}
@@ -10897,6 +10903,8 @@ export interface components {
             by_email: boolean;
             /** Has Telegram */
             has_telegram: boolean;
+            /** Not Before */
+            not_before: string | null;
             open: components["schemas"]["TelegramRemovalOut"] | null;
             /** Refusal */
             refusal: ("needs_email" | "staff_account") | null;
@@ -17574,6 +17582,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_telegram_removal_api_v1_me_telegram_removal_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramRemovalStateOut"];
                 };
             };
         };

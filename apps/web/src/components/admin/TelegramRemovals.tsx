@@ -23,6 +23,7 @@ export async function TelegramRemovals({ lang, t }: { lang: Locale; t: Messages 
             <div className="space-y-1">
               <p className="font-bold wrap-anywhere">{one.name ?? a.dataNoName} · {one.email}</p>
               <p className="text-sm text-slate">{fill(a.removalAsked, { date: at(one.asked_at) })}</p>
+              {one.phone_end ? <p className="text-sm">{fill(a.removalPhone, { end: one.phone_end })}</p> : null}
               <p className="font-semibold">{one.status === "waiting" ? fill(a.removalWaits, { date: at(one.cuts_at) }) : a.removalWaitsStaff}</p>
               {one.waits_for_email ? <p className="text-sm">{a.removalNoEmail}</p> : null}
               {one.checked_at ? <p className="text-sm">{fill(a.removalChecked, { name: one.checked_by ?? a.dataNoName, date: at(one.checked_at), code: one.checked_order ?? "" })}</p> : null}
@@ -33,7 +34,7 @@ export async function TelegramRemovals({ lang, t }: { lang: Locale; t: Messages 
             {one.status === "waiting_for_staff" && one.checked_at ? (
               one.checked_by_you ? <p>{a.removalCheckedYou}</p> : <ApproveRemoval removalId={one.id} t={text} />
             ) : null}
-            <div className="border-t border-line pt-3"><StopRemoval removalId={one.id} t={text} /></div>
+            <div className="border-t border-line pt-3"><StopRemoval removalId={one.id} name={one.name ?? one.email ?? a.dataNoName} t={text} /></div>
           </li>
         ))}
       </ul>

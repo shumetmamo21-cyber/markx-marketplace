@@ -14,6 +14,12 @@ account keeps an email address and a password: its way in afterwards.
   with the person, as the recovery tool does (`check`); another approves
   (`approve`). Until then everything stays as it was.
 
+The address and the password must have stood for some days
+(`auth.email_reset_telegram_block_days`): whoever held the owner's phone for a few
+minutes could otherwise add an address of their own and keep the owner out for good.
+A request that waits for staff ends with a new password, when the owner takes it back
+(`withdraw`), or after `STAFF_WAIT`.
+
 **It begins** (`_begin`): signing in with that Telegram account, and with the
 phone number that came with it, stops; its messages stop; every other sign-in
 ends. The owner is told in MarkX and by email; whoever has that Telegram account
@@ -45,7 +51,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, Select, exists, false, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import aliased
 
@@ -86,10 +92,14 @@ logger = logging.getLogger("markx.accounts.telegram_removal")
 #   Named by the founder as provisional; THE FOUNDER MUST CONFIRM OR CHANGE IT
 #   BEFORE MARKX GOES LIVE.
 WAIT = timedelta(days=7)
+# PROVISIONAL (P-135-7, D-135): how long a request waits for staff before it ends by
+#   itself. THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX GOES LIVE.
+STAFF_WAIT = timedelta(days=30)
 OPEN = (RemovalStatus.WAITING_FOR_STAFF, RemovalStatus.WAITING)
 TOPIC_EMAIL = "telegram.removal_email"
 TOPIC_THERE = "telegram.removal_there"
-STARTED, CALLED_BACK, REMOVED = (
+ASKED, STARTED, CALLED_BACK, REMOVED = (
+    security.TELEGRAM_REMOVAL_ASKED,
     security.TELEGRAM_REMOVAL_STARTED,
     security.TELEGRAM_REMOVAL_CALLED_BACK,
     security.TELEGRAM_REMOVED,
@@ -107,6 +117,14 @@ def _token_hash(token: str) -> bytes:
     return keyed_hash("telegram-removal", token)
 
 
+def _telegram_hash(telegram_id: int) -> bytes:
+    return keyed_hash("telegram-removed", str(telegram_id))
+
+
+def _phone_hash(phone: str) -> bytes:
+    return keyed_hash("telegram-removed-phone", phone)
+
+
 # -- what the rest of MarkX asks ------------------------------------------------------------
 
 
@@ -119,12 +137,25 @@ def current(db: DbSession, user_id: uuid.UUID) -> TelegramRemoval | None:
     )
 
 
+def was_theirs(user: User, team: Select[uuid.UUID]) -> ColumnElement[bool]:
+    """Whether this person's Telegram account or number was taken off the account
+    of somebody in the team: then they are no stranger to that shop (D-134)."""
+    same = []
+    if user.bound_telegram_id is not None:
+        same.append(TelegramRemoval.telegram_hash == _telegram_hash(user.bound_telegram_id))
+    if user.phone is not None:
+        same.append(TelegramRemoval.phone_hash == _phone_hash(user.phone))
+    return exists().where(TelegramRemoval.user_id.in_(team), or_(false(), *same))
+
+
 @dataclass(frozen=True, slots=True)
 class Standing:
     """Where the signed-in person stands with it."""
 
     has_telegram: bool
     refusal: str | None
+    # Until when it has to wait, because the address or the password is new.
+    not_before: datetime | None
     by_email: bool
     row: TelegramRemoval | None
 
@@ -138,13 +169,15 @@ def standing(db: DbSession, user: User) -> Standing:
     return Standing(
         has_telegram=user.bound_telegram_id is not None,
         refusal=refusal,
-        by_email=_by_email(user),
+        not_before=_not_before(db, user, _now()),
+        by_email=_by_email(db, user),
         row=current(db, user.id),
     )
 
 
-def _by_email(user: User) -> bool:
-    return user.email_confirmed_at is not None and get_config().email_on
+def _by_email(db: DbSession, user: User) -> bool:
+    """A link by email can call it back: as for "Forgot password?" (D-122)."""
+    return passwords.email_can_reset(db, user)
 
 
 # -- the owner --------------------------------------------------------------------------------
@@ -183,17 +216,17 @@ def ask(
             "account_password_required", "Enter the password of your MarkX account."
         )
     passwords.prove_current_password(db, user, session, password, now=now)
-    until = recovery_codes.telegram_blocked_until(db, user.id, now)
+    until = _not_before(db, user, now)
     if until is not None:
-        # Whoever has just chosen a new password by email or with a staff code
-        # may not be the owner, who can still stop them with Telegram.
+        # Whoever has just chosen a new password, or added an address, may not be
+        # the owner, who was told of it and can still stop them with Telegram.
         raise Conflict(
             "telegram_removal_after_recovery",
-            "The password of this account was replaced a few days ago. For safety this has to "
-            "wait.",
+            "The email address or the password of this account is new. For safety this has to "
+            "wait some days.",
             details={"until": until.isoformat()},
         )
-    by_email = _by_email(user)
+    by_email = _by_email(db, user)
     row = TelegramRemoval(
         user_id=user.id,
         telegram_id=user.bound_telegram_id,
@@ -211,7 +244,31 @@ def ask(
     )  # fmt: skip
     if by_email:
         _begin(db, row, user, actor, now)
+    else:
+        security.tell(db, user, ASKED)
     return row
+
+
+def _not_before(db: DbSession, user: User, now: datetime) -> datetime | None:
+    """Until when it has to wait after a new password, a recovery, or an address
+    that was added, corrected or confirmed."""
+    days = timedelta(days=settings.get_int(db, "auth.email_reset_telegram_block_days"))
+    moments = [
+        at + days for at in (user.password_changed_at, user.email_confirmed_at) if at is not None
+    ]
+    blocked = recovery_codes.telegram_blocked_until(db, user.id, now)
+    if blocked is not None:
+        moments.append(blocked)
+    until = max(moments, default=now)
+    return until if until > now else None
+
+
+def withdraw(db: DbSession, user: User, session: Session, *, actor: Actor) -> None:
+    """The owner takes back a request that staff have not agreed to yet."""
+    passwords._require_customer_session(session)
+    user = passwords._lock_user(db, user.id)
+    if recovery_codes.end_removal_for_staff(db, user.id, _now(), actor, "withdrawn") == 0:
+        raise Conflict("telegram_removal_not_waiting", "This request does not wait any more.")
 
 
 def _begin(db: DbSession, row: TelegramRemoval, user: User, actor: Actor, now: datetime) -> None:
@@ -224,6 +281,7 @@ def _begin(db: DbSession, row: TelegramRemoval, user: User, actor: Actor, now: d
     user.telegram_id = None
     user.telegram_linked_at = None
     user.telegram_unlinked_at = now
+    db.flush()
     telegram_link._revoke_pending(db, user.id, now)
     passwords._end_other_sessions(db, user.id, row.asked_session_id, now)
     recovery_codes.revoke_reset_links(db, user.id, now)
@@ -334,6 +392,9 @@ class Waiting:
     user_id: uuid.UUID
     name: str | None
     email: str | None
+    # The end of the account's number, so that staff find the account of somebody
+    # who knows only their number: the address may be another person's.
+    phone_end: str | None
     status: str
     route: str
     asked_at: datetime
@@ -361,7 +422,8 @@ def for_staff(db: DbSession, actor: Actor) -> list[Waiting]:
         audit.record_view(db, actor, "telegram_removal", row.id)
     return [
         Waiting(
-            id=row.id, user_id=user.id, name=user.name, email=user.email, status=row.status,
+            id=row.id, user_id=user.id, name=user.name, email=user.email,
+            phone_end=user.phone[-4:] if user.phone else None, status=row.status,
             route=row.route, asked_at=row.asked_at, checked_by=checked_by,
             checked_by_you=row.checked_by_user_id == actor.user_id, checked_at=row.checked_at,
             checked_order=code, cuts_at=row.cuts_at,
@@ -474,22 +536,42 @@ def stop(db: DbSession, actor: Actor, removal_id: uuid.UUID, *, reason: str) -> 
 
 def cut_due(db: DbSession, now: datetime) -> int:
     """The job: cut every tie whose time has come. Where an email calls it back,
-    only once that email has gone out."""
+    only once that email has gone out. Never for a blocked account: its Telegram
+    account and number could make a new one. What staff never agreed to ends."""
+    for user_id in db.scalars(
+        select(TelegramRemoval.user_id)
+        .where(
+            TelegramRemoval.status == RemovalStatus.WAITING_FOR_STAFF,
+            TelegramRemoval.asked_at <= now - STAFF_WAIT,
+        )
+        .order_by(TelegramRemoval.user_id)
+        .limit(100)
+    ).all():
+        passwords._lock_user(db, user_id)
+        recovery_codes.end_removal_for_staff(db, user_id, now, Actor.system(), "too_old")
     due = db.scalars(
         select(TelegramRemoval.id)
+        .join(User, User.id == TelegramRemoval.user_id)
         .where(
+            User.status == UserStatus.ACTIVE,
             TelegramRemoval.status == RemovalStatus.WAITING,
             TelegramRemoval.cuts_at <= now,
             (TelegramRemoval.route == RemovalRoute.STAFF)
             | TelegramRemoval.link_sent_at.is_not(None),
         )
-        .order_by(TelegramRemoval.cuts_at)
+        # As everywhere that locks several accounts: by their id.
+        .order_by(TelegramRemoval.user_id)
         .limit(100)
     ).all()
     cut = 0
     for removal_id in due:
         user, row = _locked(db, removal_id, cuts=True)
-        if row.status != RemovalStatus.WAITING or row.cuts_at is None or row.cuts_at > now:
+        if (
+            row.status != RemovalStatus.WAITING
+            or row.cuts_at is None
+            or row.cuts_at > now
+            or user.status != UserStatus.ACTIVE
+        ):
             continue
         if service.active_staff_for(db, user.id) is not None:
             # Somebody made it a staff account meanwhile.
@@ -497,6 +579,8 @@ def cut_due(db: DbSession, now: datetime) -> int:
             continue
         telegram_link._lock_telegram_account(db, user.bound_telegram_id or 0)
         number = user.phone
+        row.telegram_hash = _telegram_hash(user.bound_telegram_id or 0)
+        row.phone_hash = _phone_hash(number) if number else None
         # The database's own rule looks at the request, which still waits.
         user.bound_telegram_id = None
         user.phone = None
@@ -543,10 +627,14 @@ def send_email(db: DbSession, outbox_row: Outbox) -> None:
         if (
             row.status != RemovalStatus.WAITING
             or row.link_sent_at is not None
-            or user.status != UserStatus.ACTIVE
+            or user.status == UserStatus.DELETED
             or user.email is None
             or user.email_confirmed_at is None
         ):
+            return
+        if user.status != UserStatus.ACTIVE:
+            # Blocked: nothing is cut meanwhile, and it goes on once it is not.
+            _leave_email(db, removal_id, deferred=deferred, run_after=now + timedelta(hours=6))
             return
         record = email.reserve(
             side, purpose=EmailPurpose.WARNING, address=user.email, user_id=user.id, now=now

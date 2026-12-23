@@ -117,6 +117,8 @@ class TelegramRemovalStateOut(ApiModel):
     # Null: they can ask. An account needs an email address and a password as its
     # way in afterwards; the account of MarkX staff keeps its Telegram account.
     refusal: Literal["needs_email", "staff_account"] | None
+    # The address or the password is new: it has to wait until then (D-135).
+    not_before: datetime | None
     # The owner calls it back by email; otherwise two members of staff agree first.
     by_email: bool
     open: TelegramRemovalOut | None
@@ -149,6 +151,8 @@ class StaffTelegramRemovalOut(ApiModel):
     user_id: uuid.UUID
     name: str | None
     email: str | None
+    # The last four digits of the account's number.
+    phone_end: str | None
     status: Literal["waiting_for_staff", "waiting"]
     route: Literal["email", "staff"]
     asked_at: datetime

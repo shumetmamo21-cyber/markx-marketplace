@@ -44,6 +44,8 @@ def upgrade() -> None:
     sa.Column('approved_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('started_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('token_hash', sa.LargeBinary(), nullable=True),
+    sa.Column('telegram_hash', sa.LargeBinary(), nullable=True),
+    sa.Column('phone_hash', sa.LargeBinary(), nullable=True),
     sa.Column('link_sent_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('cuts_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('ended_at', sa.DateTime(timezone=True), nullable=True),
