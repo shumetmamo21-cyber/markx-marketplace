@@ -34,5 +34,5 @@ def uuid7() -> uuid.UUID:
     value |= 0x7 << 76  # version 7
     value |= (moment & 0x0FFF) << 64
     value |= 0b10 << 62  # RFC 4122 variant
-    value |= int.from_bytes(os.urandom(8), "big") >> 2  # 62 random bits
+    value |= int.from_bytes(os.urandom(8), "big") & 0x3FFF_FFFF_FFFF_FFFF  # 62 random bits
     return uuid.UUID(int=value)
