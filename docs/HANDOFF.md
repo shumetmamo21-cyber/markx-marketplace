@@ -95,7 +95,7 @@ the checks actually printed.
 # Part A.00000000000000000000000000000000000000000000000000 — Fair reviews, sales not lost, old records, people's data (23 December 2026, D-134)
 
 Part 2 of the founder's second four-part request of 23 December 2026. Branch
-`claude/modest-albattani-t6v1dd-part2`, from `main` at `@@MAIN@@`. **Nothing
+`claude/modest-albattani-t6v1dd-part2`, from `main` at `bad5d4f`. **Nothing
 deployed: no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-134.
 
 **For the founder, in plain words:**

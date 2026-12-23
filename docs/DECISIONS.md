@@ -12134,7 +12134,7 @@ no deadlock. Repaired after it, each with a test where one can be written:
 
 **Asked for by the founder on 23 December 2026, built on 23 December 2026** as
 part 2 of four. Branch `claude/modest-albattani-t6v1dd-part2`, from `main` at
-`@@MAIN@@`. It answers M1, M5 and L4 of the first audit. One migration (`0041`:
+`bad5d4f`. It answers M1, M5 and L4 of the first audit. One migration (`0041`:
 three new, empty tables; no row changes). **Nothing deployed; no account, no paid
 resource, no money.** Eight PROVISIONAL values, P-134-1 to P-134-8, and no new
 question.
