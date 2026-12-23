@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -57,6 +58,7 @@ from markx.core.slugs import slugify
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
 from markx.notifications import service as notifications
 from markx.orders.models import SellerOrder, SellerOrderStatus
+from markx.sellers import names
 from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, logo_file
 from markx.sellers.models import (
     DocumentType,
@@ -750,6 +752,7 @@ def set_payout_account(
     provider_name: str,
     account_name: str,
     account_number: str,
+    prove: Callable[[], None],
 ) -> SellerPayoutAccount:
     """Record where the seller is paid (S-13). Collected now, used from Release 2.
 
@@ -757,6 +760,11 @@ def set_payout_account(
     period before it replaces the active account, so a stolen session cannot
     silently redirect payouts. The number is stored encrypted; only its last
     four digits are ever shown again.
+
+    A change needs `prove` (`passwords.prove_owner`, D-133): the account's
+    password or a sign-in of the last minutes. The first account of an
+    application does not (PROVISIONAL P-133-1): nothing is changed by it, and
+    staff compare it with the applicant's papers.
     """
     assert actor.user_id is not None
     number = re.sub(r"[\s-]", "", account_number)
@@ -769,6 +777,8 @@ def set_payout_account(
             SellerPayoutAccount.seller_id == seller.id, SellerPayoutAccount.status == "active"
         )
     )
+    if has_active is not None or seller.status != SellerStatus.APPLIED:
+        prove()
     # Until staff approve the application nothing can be paid out, so the
     # applicant may correct the account freely.
     replace_now = has_active is None or seller.status == SellerStatus.APPLIED
@@ -1137,8 +1147,8 @@ def update_store(
         if not _SLUG.fullmatch(slug) or not 3 <= len(slug) <= 60:
             raise ValidationFailed("store_slug_invalid", "Use 3 to 60 letters, digits and hyphens.")
         store.slug = slug
-    if name is not None:
-        store.name = name
+    if name is not None and name != store.name:
+        store.name = names.check_new_name(db, seller.id, name)
     if description is not None:
         store.description = description
     if return_policy is not None:

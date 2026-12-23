@@ -285,7 +285,7 @@ def product_out(
     if for_staff:
         ready = _ready_photo_counts(db, [product.id]).get(product.id, 0)
         out["photo_count"] = ready
-        out["shown_to_buyers"] = product.status == ProductStatus.APPROVED and ready > 0
+        out["shown_to_buyers"] = visibility.is_shown(db, product)
         out["description_am"] = descriptions.get("am", "")
         out["description_en"] = descriptions.get("en", "")
         out["review_note"] = product.review_note
@@ -357,6 +357,7 @@ def staff_products(
         ):
             names.setdefault(t.product_id, {})[t.language] = t.name
         photos = _ready_photo_counts(db, ids)
+    shown = visibility.shown_ids(db, {p.id for p in products})
     return [
         {
             "id": p.id,
@@ -367,7 +368,7 @@ def staff_products(
             "owner_seller_id": p.owner_seller_id,
             "created_at": p.created_at,
             "photo_count": photos.get(p.id, 0),
-            "shown_to_buyers": p.status == ProductStatus.APPROVED and photos.get(p.id, 0) > 0,
+            "shown_to_buyers": p.id in shown,
         }
         for p in products
     ]

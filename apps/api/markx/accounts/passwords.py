@@ -502,7 +502,7 @@ def prove_it_is_you(
     db: DbSession, user: User, session: Session, *, password: str | None, now: datetime
 ) -> None:
     """Whoever holds a phone that is signed in is not always its owner. A new
-    way into the account needs the account's password, or a sign-in of the
+    way into the account, or a new place for a shop's money (`prove_owner`), needs the account's password, or a sign-in of the
     last `RECENT_SIGN_IN_MINUTES` (D-130). The caller holds the account's row."""
     needed = proof_needed(user, session.created_at, now)
     if needed == "none":
@@ -522,6 +522,17 @@ def prove_it_is_you(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
     )
     prove_current_password(db, user, session, password, now=now)
+
+
+def prove_owner(
+    db: DbSession, user_id: uuid.UUID, session: Session, *, password: str | None
+) -> None:
+    """The same proof before a shop's owner changes where money goes (D-133):
+    where buyers pay, and the payout account. The caller holds the shop's row;
+    this takes the account's after it, the order in which a team's changes
+    take them (D-127)."""
+    user = _lock_user(db, user_id)
+    prove_it_is_you(db, user, session, password=password, now=_now())
 
 
 def _had_other_sessions(db: DbSession, user_id: uuid.UUID, now: datetime) -> bool:

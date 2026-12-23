@@ -115,6 +115,8 @@ class PayoutAccountIn(ApiModel):
     provider_name: ShortText
     account_name: ShortText
     account_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=40)]  # fmt: skip
+    # The owner's, when `GET /me` says `proof_needed` (D-133).
+    password: str | None = Field(default=None, min_length=1, max_length=256)
 
 
 class PayoutAccountOut(ApiModel):
@@ -137,6 +139,8 @@ class BuyerPaymentAccountIn(ApiModel):
     bank_name: ShortText | None = None
     account_name: ShortText
     account_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=40)]  # fmt: skip
+    # The owner's, when `GET /me` says `proof_needed` (D-133).
+    password: str | None = Field(default=None, min_length=1, max_length=256)
 
 
 class BuyerPaymentAccountOut(ApiModel):

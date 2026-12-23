@@ -4,8 +4,9 @@ request of 23 December 2026, part 3).
 A digital order is paid before the item is released (D-115), and MarkX takes
 no part in the payment. So the shop writes a telebirr number or a bank
 account, and the name on it. Only the shop's owner reads or changes it here,
-as with the payout account, and the owner is told of every change in MarkX, in
-Telegram and by email. A buyer sees it on their own order only, once the shop
+as with the payout account, and writing or changing it needs the account's
+password or a sign-in of the last ten minutes (D-133). The owner is told of
+every change in MarkX, in Telegram and by email. A buyer sees it on their own order only, once the shop
 has accepted it (`orders.paying`). It is not the payout account, which stays
 secret.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy import exists, select, update
 from sqlalchemy.orm import Session
@@ -107,10 +109,14 @@ def change(
     bank_name: str | None,
     account_name: str,
     account_number: str,
+    prove: Callable[[], None],
 ) -> BuyerPaymentAccount:
     """Write or change where buyers pay. It holds for the orders the shop
     accepts from now on; an accepted order keeps what its buyer was told.
-    The same details again change nothing and tell nobody."""
+    The same details again change nothing and tell nobody. `prove`: whoever
+    holds a phone that is signed in is not always its owner
+    (`passwords.prove_owner`, D-133); the first time too, because buyers pay
+    to it from then on."""
     # As the payout account's change: one at a time for a shop.
     seller = db.scalars(
         select(Seller)
@@ -131,6 +137,7 @@ def change(
         number_of(before),
     ) == (kind, bank, name, number):
         return before
+    prove()
     db.execute(
         update(BuyerPaymentAccount)
         .where(BuyerPaymentAccount.seller_id == seller.id, BuyerPaymentAccount.status == "active")

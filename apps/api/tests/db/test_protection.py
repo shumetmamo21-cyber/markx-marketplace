@@ -284,6 +284,129 @@ def test_the_readonly_role_cannot_read_credentials(readonly_engine: Engine, tabl
     assert "permission denied" in str(excinfo.value)
 
 
+# D-133: what the role for analysis reads, table by table. A new table is
+# readable by it unless its migration says otherwise, so whoever adds one
+# writes it here, in one list or the other, after thinking about it.
+READ_FOR_FIGURES = frozenset(
+    [
+        "alembic_version",
+        "analytics_events",
+        "attribute_option_translations",
+        "attribute_options",
+        "attribute_translations",
+        "attributes",
+        "audit_log",
+        "backup_runs",
+        "brands",
+        "cart_items",
+        "carts",
+        "categories",
+        "category_attributes",
+        "category_translations",
+        "commission_rules",
+        "delivery_areas",
+        "delivery_rates",
+        "delivery_zones",
+        "dispute_cases",
+        "dispute_messages",
+        "fee_charges",
+        "gate_photos",
+        "inventory",
+        "inventory_movements",
+        "inventory_reservations",
+        "ledger_accounts",
+        "ledger_entries",
+        "ledger_transactions",
+        "notification_deliveries",
+        "notifications",
+        "offer_price_history",
+        "offers",
+        "ops_alerts",
+        "order_items",
+        "order_status_events",
+        "orders",
+        "payment_attempts",
+        "payment_intents",
+        "problem_photos",
+        "product_aliases",
+        "product_images",
+        "product_requests",
+        "product_translations",
+        "product_variants",
+        "products",
+        "rate_limit_counters",
+        "rating_summaries",
+        "reports",
+        "restricted_terms",
+        "reviews",
+        "scheduled_jobs",
+        "search_documents",
+        "search_queries",
+        "search_synonyms",
+        "seller_bill_lines",
+        "seller_bills",
+        "seller_documents",
+        "seller_members",
+        "seller_order_reminders",
+        "seller_orders",
+        "seller_weekly_reports",
+        "sellers",
+        "settings",
+        "shipments",
+        "stores",
+        "telegram_updates",
+        "tracking_events",
+    ]
+)
+HIDDEN_FROM_ANALYSIS = frozenset(
+    [
+        "account_invitations",
+        "account_recovery_codes",
+        "addresses",
+        "data_requests",
+        "digital_assets",
+        "digital_payments",
+        "email_links",
+        "email_messages",
+        "known_browsers",
+        "otp_challenges",
+        "otp_locks",
+        "outbox",
+        "payment_claims",
+        "seller_buyer_payment_accounts",
+        "seller_invitations",
+        "seller_payout_accounts",
+        "sessions",
+        "sms_messages",
+        "staff_members",
+        "team_invitations",
+        "telegram_init_data_uses",
+        "telegram_link_tokens",
+        "telegram_sign_ins",
+        "users",
+    ]
+)
+
+
+def test_it_is_decided_for_every_table_whether_the_readonly_role_reads_it(
+    readonly_engine: Engine,
+) -> None:
+    with readonly_engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                "select relname, has_table_privilege(oid, 'select') from pg_class "
+                "where relnamespace = 'public'::regnamespace and relkind = 'r'"
+            )
+        ).all()
+        assert {name for name, reads in rows if reads} == READ_FOR_FIGURES
+        assert {name for name, reads in rows if not reads} == HIDDEN_FROM_ANALYSIS
+        # Of an account: how many and since when, and never who.
+        connection.execute(text("select id, language, status, created_at from users"))
+    for column in ("phone", "email", "password_hash", "name", "telegram_id", "new_email"):
+        with readonly_engine.connect() as connection, pytest.raises(ProgrammingError):
+            connection.execute(text(f"select {column} from users"))
+
+
 def test_no_role_is_a_superuser_or_can_create_databases(migrator_engine: Engine) -> None:
     with migrator_engine.connect() as connection:
         rows = connection.execute(

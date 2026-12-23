@@ -308,6 +308,15 @@ def reorder_catalogue_images(
     return [images[image_id] for image_id in image_ids]
 
 
+def _shops_of(db: Session, product_id: uuid.UUID) -> list[uuid.UUID | None]:
+    row = db.execute(
+        select(Product.owner_seller_id, Product.proposed_by_seller_id).where(
+            Product.id == product_id
+        )
+    ).one()
+    return list(row)
+
+
 def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str) -> ProductImage:
     """Staff take a picture down (AD-03), with a written reason. Logged."""
     image = db.scalar(select(ProductImage).where(ProductImage.id == image_id).with_for_update())
@@ -315,7 +324,9 @@ def remove_image(db: Session, actor: Actor, image_id: uuid.UUID, *, reason: str)
         raise NotFound("image_not_found", "That picture was not found.")
     conflict.refuse_conflict(
         db, actor, action="product_image.remove", target_type="product_image",
-        target_id=image.id, seller_ids=[image.seller_id],
+        target_id=image.id,
+        # A listing's photo names no shop: its product does (D-114, D-133).
+        seller_ids=[image.seller_id, *_shops_of(db, image.product_id)],
     )  # fmt: skip
     if image.status == ImageStatus.REMOVED:
         raise Conflict("image_already_removed", "That picture was already removed.")
@@ -353,6 +364,14 @@ def _own_listing(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> Pr
         raise NotFound("listing_not_found", "That listing was not found.")
     if product.status in (ProductStatus.ARCHIVED, ProductStatus.MERGED):
         raise Conflict("product_not_editable", "Pictures cannot be changed on this product.")
+    if db.scalar(
+        select(Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(ProductVariant.product_id == product.id, Offer.removed_by_staff_at.is_not(None))
+        .limit(1)
+    ):
+        # Staff took it down, perhaps because of its photos (D-133).
+        raise Conflict("offer_removed_by_staff", "MarkX staff took this listing down.")
     return product
 
 

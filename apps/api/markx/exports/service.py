@@ -90,10 +90,17 @@ def text_cell(value: str | None) -> str:
 # -- the four exports -------------------------------------------------------------------
 
 
+def owed(fee: FeeCharge) -> int:
+    """What the shop still owes of it: nothing once it was taken back."""
+    return 0 if fee.reversed_at is not None else fee.amount_santim
+
+
 def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
     header = (
         "completed_at_addis", "order_code", "store", "seller_legal_name", "seller_tin",
         "item_value_etb", "fee_etb", "fee_santim", "cap_applied", "ledger_transaction_id",
+        # A fee that was taken back is not owed (D-133).
+        "taken_back_at_addis", "fee_owed_etb", "fee_owed_santim",
     )  # fmt: skip
     rows = db.execute(
         select(FeeCharge, SellerOrder, Order.code, Store.slug, Seller.legal_name, Seller.tin)
@@ -116,6 +123,9 @@ def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]
             fee.amount_santim,
             "yes" if fee.cap_applied else "no",
             fee.ledger_transaction_id or "",
+            local(fee.reversed_at),
+            birr(owed(fee)),
+            owed(fee),
         )
         for fee, so, code, store, legal_name, tin in rows
     )
@@ -156,12 +166,13 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
     header = (
         "placed_at_addis", "order_code", "store", "status", "items_total_etb",
         "delivery_fee_etb", "total_etb", "fee_etb", "paid_method", "completed_at_addis",
-        "closed_reason",
+        "closed_reason", "fee_owed_etb",
     )  # fmt: skip
     rows = db.execute(
-        select(SellerOrder, Order.code, Store.slug)
+        select(SellerOrder, Order.code, Store.slug, FeeCharge)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .outerjoin(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
         .where(SellerOrder.created_at >= p.start, SellerOrder.created_at < p.end)
         .order_by(SellerOrder.created_at, SellerOrder.id)
     ).all()
@@ -178,8 +189,9 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
             so.paid_method or "",
             local(so.completed_at),
             text_cell(so.closed_reason),
+            birr(owed(fee)) if fee is not None else "",
         )
-        for so, code, store in rows
+        for so, code, store, fee in rows
     )
 
 

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
+from markx.core import ratelimit
+from markx.core.errors import RateLimited
 from markx.core.logging import request_id_var
 
 
@@ -46,6 +50,15 @@ def record_by(
         after=after,
         ip=actor.ip,
     )
+
+
+def record_view(db: Session, actor: Actor, target_type: str, target_id: uuid.UUID) -> None:
+    """A member of staff opened something with people's names and numbers in it
+    (D-133): one line an hour for each person and thing, however often the page
+    is read again meanwhile."""
+    with contextlib.suppress(RateLimited):
+        ratelimit.hit(f"view:{target_type}:{target_id}:{actor.user_id}", 1, timedelta(hours=1))
+        record_by(db, actor, f"{target_type}.viewed", target_type, target_id)
 
 
 def record(

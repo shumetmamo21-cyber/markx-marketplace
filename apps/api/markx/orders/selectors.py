@@ -926,6 +926,12 @@ def _local(digits: str) -> str:
 # -- orders: staff ---------------------------------------------------------------------
 
 
+# Of an order's address: what only somebody who follows the order up needs.
+HOW_TO_REACH_THE_BUYER = frozenset(
+    {"phone", "phone2", "landmark", "latitude", "longitude", "driver_notes", "gate_photo_id"}
+)
+
+
 def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[str, Any]:
     if order is None:
         raise NotFound("order_not_found", "That order was not found.")

@@ -397,6 +397,57 @@ def test_database_and_files_are_backed_up_and_fully_recovered(
     assert run.backup_id == outcome.backup_id
 
 
+def test_what_shops_sell_comes_back_from_a_backup_like_every_picture(
+    setup: Setup, db: DbSession, restored_db: str
+) -> None:
+    """D-133: every kind of file MarkX keeps (D-115), in a new set, and in one
+    made before, whose list does not name what was no picture."""
+    from tests.storage.test_d115_digital_files import MP3_FRAME, MP3_TAGGED, PDF, epub, picture
+
+    kept = {
+        "digital/one/book.pdf": (PDF, "application/pdf"),
+        "digital/one/book.epub": (epub(), "application/epub+zip"),
+        "digital/two/song": (MP3_TAGGED, "audio/mpeg"),
+        "digital/two/loop": (MP3_FRAME, "audio/mpeg"),
+        "digital/two/photo": (picture("JPEG"), "image/jpeg"),
+    }
+    store = S3ObjectStore(
+        make_s3_client(setup.minio), setup.minio.private_bucket, name="private",
+        settings=setup.minio,
+    )  # fmt: skip
+    for key, (data, content_type) in kept.items():
+        store.put(key, data, content_type)
+    outcome = run_backup(setup.ctx)
+    assert outcome.status == "succeeded", outcome.error_code
+    targets = _targets(setup.minio)
+    report = _restore(setup, str(outcome.backup_id), restored_db, targets)
+    assert report.passed, report.text()
+    for key, (data, _) in kept.items():
+        assert targets.stores["private"].get(key) == data  # type: ignore[index]
+
+    # As the list of an older set has it.
+    from markx.backup import restore as restoring
+
+    drop_database(SUPERUSER, restored_db)
+    real = restoring.read_blob
+    seen: list[Any] = []
+
+    def older(copies: Any, blob: str, entry: dict[str, Any], keys: Any) -> Any:
+        seen.append(entry["content_type"])
+        if not str(entry["content_type"]).startswith("image/"):
+            entry["content_type"] = None
+        return real(copies, blob, entry, keys)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(restoring, "read_blob", older)
+        targets = _targets(setup.minio)
+        report = _restore(setup, str(outcome.backup_id), restored_db, targets)
+    assert report.passed, report.text()
+    assert {content_type for _, content_type in kept.values()} <= set(seen)
+    for key, (data, _) in kept.items():
+        assert targets.stores["private"].get(key) == data  # type: ignore[index]
+
+
 def test_a_second_backup_moves_only_new_files(setup: Setup, db: DbSession) -> None:
     bazaar = _marketplace(db)
     first = run_backup(setup.ctx)

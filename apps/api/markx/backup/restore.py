@@ -94,6 +94,7 @@ from markx.core.storage import (
     StoredFileRefused,
     StoreName,
     checked_key,
+    sniff_digital_file_type,
 )
 
 logger = logging.getLogger("markx.backup.restore")
@@ -514,6 +515,10 @@ def _restore_files(
                 verified.copies, manifest_mod.blob_key(entry["blob"]), entry, keys
             )
             content_type = entry.get("content_type")
+            if content_type is None:
+                # Only pictures were named when the set was made; what a shop
+                # sells as a file (D-115) says itself what it is (D-133).
+                content_type = sniff_digital_file_type(data)
             if content_type is None:
                 raise StoredFileRefused("unknown type")
             store.put(entry["key"], data, content_type)

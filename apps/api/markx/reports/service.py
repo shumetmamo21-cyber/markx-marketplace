@@ -117,14 +117,19 @@ def file_report(
 def _target_seller(
     db: Session, target_type: ReportTarget, target_id: uuid.UUID
 ) -> uuid.UUID | None:
-    """The store a reported thing belongs to, if any (D-098)."""
+    """The store a reported thing belongs to, if any (D-098): for a product the
+    shop whose own listing it is (D-133), or the one that proposed it."""
     if target_type == ReportTarget.OFFER:
         return db.scalar(select(Offer.seller_id).where(Offer.id == target_id))
     if target_type == ReportTarget.STORE:
         return db.scalar(select(Store.seller_id).where(Store.id == target_id))
     if target_type == ReportTarget.REVIEW:
         return db.scalar(select(Review.seller_id).where(Review.id == target_id))
-    return db.scalar(select(Product.proposed_by_seller_id).where(Product.id == target_id))
+    return db.scalar(
+        select(func.coalesce(Product.owner_seller_id, Product.proposed_by_seller_id)).where(
+            Product.id == target_id
+        )
+    )
 
 
 def _target_author(
