@@ -198,6 +198,19 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
             "owner_seller_id is null or proposed_by_seller_id is null",
             name="listing_is_not_a_proposal",
         ),
+        # The same suggestion sent twice arrives once (D-128), as an order
+        # does (D.10). Scoped to the shop that sent it.
+        CheckConstraint(
+            "proposal_key is null or proposed_by_seller_id is not null",
+            name="proposal_key_of_a_proposal",
+        ),
+        Index(
+            "uq_products_proposal_key",
+            "proposed_by_seller_id",
+            "proposal_key",
+            unique=True,
+            postgresql_where=text("proposal_key is not null"),
+        ),
         Index(
             "ix_products_owner_seller_id",
             "owner_seller_id",
@@ -224,6 +237,8 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     proposed_by_seller_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT")
     )
+    # Empty: sent before D-128, or by a page that was open then.
+    proposal_key: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("products.id", ondelete="RESTRICT")

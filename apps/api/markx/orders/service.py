@@ -1839,6 +1839,40 @@ def place_guest_order(
     return order, False
 
 
+# PROVISIONAL P-128-3: how long the browser a guest ordered with gets the
+# order's link again (D-128).
+GUEST_LINK_AGAIN = timedelta(minutes=30)
+
+
+def guest_order_again(
+    db: Session, *, cart_token: str, idempotency_key: str, now: datetime | None = None
+) -> Order:
+    """The order a guest placed a moment ago, for a page that was loaded
+    again, or whose answer was lost with the connection (D-128). The link is
+    the only way to it, and MarkX cannot send it.
+
+    It takes two things together: this browser's cart cookie, which no script
+    can read, and the key the order was placed with, which only the tab that
+    placed it has. So on a phone others use too, another tab finds nothing;
+    and after `GUEST_LINK_AGAIN` nobody does. One answer for everything else."""
+    now = now or _now()
+    cart = cart_for_token(db, cart_token)
+    order = (
+        db.scalar(
+            select(Order).where(
+                Order.guest_browser_hash == cart.anon_token_hash,
+                Order.idempotency_key == idempotency_key,
+                Order.created_at > now - GUEST_LINK_AGAIN,
+            )
+        )
+        if cart is not None and cart.anon_token_hash is not None
+        else None
+    )
+    if order is None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return order
+
+
 # -- moving a seller order (G.6) -------------------------------------------------------
 
 
@@ -3117,32 +3151,61 @@ def open_dispute(
 
 
 def _add_dispute_message(
-    db: Session, seller_order: SellerOrder, *, author_type: ActorType, user_id: uuid.UUID, body: str
-) -> DisputeCase:
+    db: Session,
+    seller_order: SellerOrder,
+    *,
+    author_type: ActorType,
+    user_id: uuid.UUID,
+    body: str,
+    idempotency_key: str | None,
+) -> DisputeCase | None:
     """One side adds its account or evidence to an open case. The caller holds
-    the seller order's lock, which is what guards the case."""
+    the seller order's lock, which is what guards the case. None: the same
+    message was there already. Its answer was lost with the connection, and
+    the same person sends it again with the same key (D-128), as an order
+    (D.10); that is so also when the problem was decided in between."""
     case = dispute_case(db, seller_order.id)
     if case is None:
         raise NotFound("problem_not_found", "No problem was reported on this order.")
+    if idempotency_key is not None:
+        arrived = db.scalar(
+            select(DisputeMessage.id).where(
+                DisputeMessage.case_id == case.id,
+                DisputeMessage.author_user_id == user_id,
+                DisputeMessage.idempotency_key == idempotency_key,
+            )
+        )
+        if arrived is not None:
+            return None
     if case.status == CaseStatus.RESOLVED:
         raise Conflict("problem_already_resolved", "This problem has already been decided.")
     db.add(
         DisputeMessage(
-            case_id=case.id, author_type=author_type.value, author_user_id=user_id, body=body
+            case_id=case.id, author_type=author_type.value, author_user_id=user_id, body=body,
+            idempotency_key=idempotency_key,
         )
-    )
+    )  # fmt: skip
     db.flush()
     return case
 
 
 def seller_reply_to_dispute(
-    db: Session, seller: Seller, member: SellerMember, seller_order_id: uuid.UUID, *, body: str
+    db: Session,
+    seller: Seller,
+    member: SellerMember,
+    seller_order_id: uuid.UUID,
+    *,
+    body: str,
+    idempotency_key: str | None = None,
 ) -> SellerOrder:
     """The seller answers a reported problem (S-16)."""
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
     case = _add_dispute_message(
-        db, seller_order, author_type=ActorType.SELLER, user_id=member.user_id, body=body
-    )
+        db, seller_order, author_type=ActorType.SELLER, user_id=member.user_id, body=body,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if case is None:
+        return seller_order
     if case.status == CaseStatus.OPEN:
         case.status = CaseStatus.SELLER_RESPONDED.value
         db.flush()
@@ -3151,7 +3214,13 @@ def seller_reply_to_dispute(
 
 
 def buyer_add_to_dispute(
-    db: Session, user: User, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, body: str
+    db: Session,
+    user: User,
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    *,
+    body: str,
+    idempotency_key: str | None = None,
 ) -> SellerOrder:
     """The buyer adds to their own open case."""
     order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
@@ -3167,8 +3236,12 @@ def buyer_add_to_dispute(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    _add_dispute_message(db, seller_order, author_type=ActorType.BUYER, user_id=user.id, body=body)
-    _notify_seller(db, seller_order, order, "order.problem_buyer_added")
+    case = _add_dispute_message(
+        db, seller_order, author_type=ActorType.BUYER, user_id=user.id, body=body,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if case is not None:
+        _notify_seller(db, seller_order, order, "order.problem_buyer_added")
     return seller_order
 
 

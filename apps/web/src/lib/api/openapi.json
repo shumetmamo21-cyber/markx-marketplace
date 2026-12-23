@@ -1624,6 +1624,18 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
           }
         },
         "required": [
@@ -1652,6 +1664,18 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
           }
         },
         "required": [
@@ -1691,6 +1715,18 @@
       },
       "Body_propose_product_api_v1_seller__seller_id__product_proposals_post": {
         "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
           "photos": {
             "anyOf": [
               {
@@ -3901,6 +3937,37 @@
         "title": "EmailConfirmationIn",
         "type": "object"
       },
+      "EmailCorrectionIn": {
+        "additionalProperties": false,
+        "description": "Correct an address that is not confirmed yet (F-38, D-128).",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Language",
+            "type": "string"
+          },
+          "password": {
+            "description": "The account's password.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "EmailCorrectionIn",
+        "type": "object"
+      },
       "EmailForgotIn": {
         "additionalProperties": false,
         "description": "\"Forgot password?\" by email (D-122).",
@@ -4554,6 +4621,22 @@
           "landmark"
         ],
         "title": "GuestDetailsIn",
+        "type": "object"
+      },
+      "GuestOrderAgainIn": {
+        "additionalProperties": false,
+        "description": "The key the order was placed with, which the tab has kept (D-128).",
+        "properties": {
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "GuestOrderAgainIn",
         "type": "object"
       },
       "GuestOrderOut": {
@@ -5551,6 +5634,18 @@
               }
             ],
             "title": "Name"
+          },
+          "new_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.",
+            "title": "New Email"
           },
           "password_change_needs_current": {
             "default": true,
@@ -7421,6 +7516,18 @@
             "minLength": 3,
             "title": "Body",
             "type": "string"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
           }
         },
         "required": [
@@ -20551,6 +20658,48 @@
         ]
       }
     },
+    "/api/v1/checkout/guest/again": {
+      "post": {
+        "description": "The link of the order this browser placed as a guest a moment ago, for\na page that was loaded again (D-128): with the key it was placed with, and\nfor half an hour. Not while somebody is signed in, who may be somebody\nelse. A POST, so that the key stands in no address and no log.",
+        "operationId": "guest_order_again_api_v1_checkout_guest_again_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestOrderAgainIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Order Again",
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
     "/api/v1/checkout/guest/quote": {
       "post": {
         "description": "A guest's review step: every price, fee and total, computed by the\nserver, for the delivery address the guest typed, and the notice the\nguest reads before placing the order (C-27), in `lang`.",
@@ -21431,7 +21580,7 @@
     },
     "/api/v1/me/email/confirm": {
       "post": {
-        "description": "Confirm the address with the link MarkX emailed to it (D-122), signed in\nto the account that has the address. It works once, for a limited time.",
+        "description": "Confirm the address with the link MarkX emailed to it (D-122), signed in\nto the account that has the address, or waits for it after a correction\n(D-128). It works once, for a limited time.",
         "operationId": "confirm_email_api_v1_me_email_confirm_post",
         "requestBody": {
           "content": {
@@ -21508,6 +21657,48 @@
           }
         },
         "summary": "Ask For Confirmation",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/email/correct": {
+      "post": {
+        "description": "Correct an address that is not confirmed yet (F-38, D-128). It needs\nthe password. The new address waits in `GET /me` (`new_email`) until the\nlink that goes to it is opened; the old links end. The answer is the same\nwhether or not another account has the new address.",
+        "operationId": "correct_email_api_v1_me_email_correct_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailCorrectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Email",
         "tags": [
           "me"
         ]
@@ -22185,6 +22376,7 @@
     },
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/messages": {
       "post": {
+        "description": "The buyer adds to their open problem. The same `idempotency_key` sent\nagain is the same message: it is there once, and told once (D-128).",
         "operationId": "add_to_my_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_messages_post",
         "parameters": [
           {
@@ -22314,7 +22506,7 @@
         ]
       },
       "post": {
-        "description": "The buyer's photo evidence on their own open problem (C-16).",
+        "description": "The buyer's photo evidence on their own open problem (C-16). The same\n`idempotency_key` sent again is the same photo (D-128).",
         "operationId": "add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post",
         "parameters": [
           {
@@ -26523,7 +26715,7 @@
         ]
       },
       "post": {
-        "description": "The seller's evidence on a reported problem, while it is open.",
+        "description": "The seller's evidence on a reported problem, while it is open. The\nsame `idempotency_key` sent again is the same photo (D-128).",
         "operationId": "add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post",
         "parameters": [
           {
@@ -26587,7 +26779,7 @@
     },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/reply": {
       "post": {
-        "description": "The seller's answer to a problem the buyer reported (S-16).",
+        "description": "The seller's answer to a problem the buyer reported (S-16). The same\n`idempotency_key` sent again is the same answer (D-128).",
         "operationId": "reply_to_seller_order_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_reply_post",
         "parameters": [
           {
@@ -27011,7 +27203,7 @@
     },
     "/api/v1/seller/{seller_id}/product-proposals": {
       "post": {
-        "description": "A seller proposes a product missing from the catalogue, with at least\none photo of it (D-113): `product` holds the same fields as a staff\nmember's new product, as JSON; `photos` one file each. It is shown to\nnobody until catalogue staff approve it or merge it into an existing one,\nand the photos become its catalogue pictures.",
+        "description": "A seller proposes a product missing from the catalogue, with at least\none photo of it (D-113): `product` holds the same fields as a staff\nmember's new product, as JSON; `photos` one file each. It is shown to\nnobody until catalogue staff approve it or merge it into an existing one,\nand the photos become its catalogue pictures. 201 the first time; 200\nwith the same suggestion when the same `idempotency_key` is sent again\n(D-128).",
         "operationId": "propose_product_api_v1_seller__seller_id__product_proposals_post",
         "parameters": [
           {

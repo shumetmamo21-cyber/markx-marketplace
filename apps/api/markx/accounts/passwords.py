@@ -674,6 +674,29 @@ def sign_out_everywhere(db: DbSession, user_id: uuid.UUID) -> None:
     recovery_codes.revoke_reset_links(db, user_id, _now())
 
 
+def prove_current_password(
+    db: DbSession, user: User, session: Session, password: str, *, now: datetime
+) -> None:
+    """Whoever is signed in types the account's password once more. Wrong ones
+    pause this session only, never the account (review D1). The caller holds
+    the account's row, so the password cannot change meanwhile."""
+    assert user.password_hash is not None
+    bucket = f"password:current:{session.id}"
+    limit = settings.get_int(db, "auth.password_failures_before_pause")
+    if ratelimit.current(bucket, _pause(db), now=now) >= limit:
+        raise RateLimited(
+            "current_password_paused",
+            "Too many wrong tries. Wait a few minutes, then try again.",
+            details={"retry_after_seconds": ratelimit.seconds_left(_pause(db), now=now)},
+        )
+    if not verify_password(user.password_hash, password):
+        with contextlib.suppress(RateLimited):
+            ratelimit.hit(bucket, limit, _pause(db), now=now)
+        raise AppError(
+            "current_password_wrong", "Your current password is not right.", status_code=400
+        )
+
+
 def change_password(
     db: DbSession,
     user: User,
@@ -704,20 +727,7 @@ def change_password(
                 "current_password_required",
                 "Enter your current password, or continue with Telegram to choose a new one.",
             )
-        bucket = f"password:current:{session.id}"
-        limit = settings.get_int(db, "auth.password_failures_before_pause")
-        if ratelimit.current(bucket, _pause(db), now=now) >= limit:
-            raise RateLimited(
-                "current_password_paused",
-                "Too many wrong tries. Wait a few minutes, then try again.",
-                details={"retry_after_seconds": ratelimit.seconds_left(_pause(db), now=now)},
-            )
-        if not verify_password(user.password_hash, current_password):
-            with contextlib.suppress(RateLimited):
-                ratelimit.hit(bucket, limit, _pause(db), now=now)
-            raise AppError(
-                "current_password_wrong", "Your current password is not right.", status_code=400
-            )
+        prove_current_password(db, user, session, current_password, now=now)
     user.password_hash = _new_password_hash(db, new_password, user.email)
     user.password_changed_at = now
     _end_other_sessions(db, user.id, session.id, now)

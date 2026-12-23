@@ -35,6 +35,7 @@ from markx.accounts.schemas import AddressOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound
 from markx.core.http import Db
+from markx.core.schemas import IdempotencyKey
 from markx.core.storage import StoredFileMissing, get_public_storage
 from markx.images import gate_photos, selectors, service
 from markx.images.schemas import (
@@ -202,12 +203,14 @@ def add_seller_problem_photo(
     request: Request,
     db: Db,
     file: Annotated[UploadFile, File()],
+    idempotency_key: Annotated[IdempotencyKey | None, Form()] = None,
 ) -> ProblemPhotoOut:
-    """The seller's evidence on a reported problem, while it is open."""
+    """The seller's evidence on a reported problem, while it is open. The
+    same `idempotency_key` sent again is the same photo (D-128)."""
     ratelimit.hit(f"image-upload:seller:{context.seller.id}", UPLOADS_PER_HOUR, timedelta(hours=1))
     photo = service.seller_add_problem_photo(
         db, context.principal.actor(request), context.seller, context.member, seller_order_id,
-        _read(db, file),
+        _read(db, file), idempotency_key,
     )  # fmt: skip
     (row,) = [
         r
@@ -245,12 +248,15 @@ def add_my_problem_photo(
     request: Request,
     db: Db,
     file: Annotated[UploadFile, File()],
+    idempotency_key: Annotated[IdempotencyKey | None, Form()] = None,
 ) -> ProblemPhotoOut:
-    """The buyer's photo evidence on their own open problem (C-16)."""
+    """The buyer's photo evidence on their own open problem (C-16). The same
+    `idempotency_key` sent again is the same photo (D-128)."""
     ratelimit.hit(f"image-upload:buyer:{buyer.user.id}", 20, timedelta(hours=1))
     photo = service.buyer_add_problem_photo(
-        db, buyer.actor(request), buyer.user, order_id, seller_order_id, _read(db, file)
-    )
+        db, buyer.actor(request), buyer.user, order_id, seller_order_id, _read(db, file),
+        idempotency_key,
+    )  # fmt: skip
     (row,) = [
         r
         for r in service.buyer_problem_photos(db, buyer.user, order_id, seller_order_id)

@@ -529,21 +529,34 @@ def handle_render(db: Session, row: Outbox) -> None:
 # -- problem photos (C-16) ------------------------------------------------------------------
 
 
-def _open_case(db: Session, seller_order: SellerOrder) -> DisputeCase:
+def _add_problem_photo(
+    db: Session,
+    actor: Actor,
+    seller_order: SellerOrder,
+    *,
+    author_type: str,
+    data: bytes,
+    idempotency_key: str | None,
+) -> ProblemPhoto:
+    """The caller holds the seller order's lock, which guards its case
+    (D-050). A photo sent again with the same key, after an answer that was
+    lost, is the one that is there already (D-128), as for a message."""
+    assert actor.user_id is not None
     case = db.scalar(select(DisputeCase).where(DisputeCase.seller_order_id == seller_order.id))
     if case is None:
         raise NotFound("problem_not_found", "No problem was reported on this order.")
+    if idempotency_key is not None:
+        arrived = db.scalar(
+            select(ProblemPhoto).where(
+                ProblemPhoto.case_id == case.id,
+                ProblemPhoto.uploaded_by_user_id == actor.user_id,
+                ProblemPhoto.idempotency_key == idempotency_key,
+            )
+        )
+        if arrived is not None:
+            return arrived
     if case.status == CaseStatus.RESOLVED:
         raise Conflict("problem_already_resolved", "This problem has already been decided.")
-    return case
-
-
-def _add_problem_photo(
-    db: Session, actor: Actor, seller_order: SellerOrder, *, author_type: str, data: bytes
-) -> ProblemPhoto:
-    """The caller holds the seller order's lock, which guards its case (D-050)."""
-    assert actor.user_id is not None
-    case = _open_case(db, seller_order)
     limit = settings_store.get_int(db, "images.max_problem_photos_per_side")
     count = db.scalar(
         select(func.count())
@@ -565,7 +578,7 @@ def _add_problem_photo(
     photo = ProblemPhoto(
         id=photo_id, case_id=case.id, author_type=author_type, uploaded_by_user_id=actor.user_id,
         file_key=file_key, width=rendered.width, height=rendered.height,
-        size_bytes=len(rendered.data),
+        size_bytes=len(rendered.data), idempotency_key=idempotency_key,
     )  # fmt: skip
     db.add(photo)
     db.flush()
@@ -621,9 +634,12 @@ def buyer_add_problem_photo(
     order_id: uuid.UUID,
     seller_order_id: uuid.UUID,
     data: bytes,
+    idempotency_key: str | None = None,
 ) -> ProblemPhoto:
     seller_order = _buyer_seller_order(db, user, order_id, seller_order_id, lock=True)
-    return _add_problem_photo(db, actor, seller_order, author_type="buyer", data=data)
+    return _add_problem_photo(
+        db, actor, seller_order, author_type="buyer", data=data, idempotency_key=idempotency_key
+    )
 
 
 def seller_add_problem_photo(
@@ -633,9 +649,12 @@ def seller_add_problem_photo(
     member: SellerMember,
     seller_order_id: uuid.UUID,
     data: bytes,
+    idempotency_key: str | None = None,
 ) -> ProblemPhoto:
     seller_order = _seller_seller_order(db, seller, member, seller_order_id, lock=True)
-    return _add_problem_photo(db, actor, seller_order, author_type="seller", data=data)
+    return _add_problem_photo(
+        db, actor, seller_order, author_type="seller", data=data, idempotency_key=idempotency_key
+    )
 
 
 def _photos_of(db: Session, seller_order_id: uuid.UUID) -> list[ProblemPhoto]:

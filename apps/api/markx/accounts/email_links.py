@@ -27,6 +27,16 @@ that has the address (PROVISIONAL P-122-7). Otherwise someone could make an
 account with another person's address and wait for that person to confirm it
 for them.
 
+**Correcting an address** that is not confirmed yet (F-38, option b, D-128;
+`ask_correction`). The new address waits beside the old one
+(`users.new_email`) until its link is opened, signed in to the account; only
+then is it the account's address, confirmed at once. Until then the person
+signs in with the old one, so a second mistake locks nobody out, and the
+answer is the same whether or not another account has the new address: only
+the worker looks, sends nothing then, and says so to nobody. It needs the
+password. Asking ends every open link of the old address, and a request for
+one that still waits in the outbox sends none.
+
 **"Forgot password?" by email** follows the rules of recovery through
 Telegram (D-119):
 
@@ -79,6 +89,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts import passwords, recovery_codes, service
@@ -450,18 +461,32 @@ def ask_reset(
     )
 
 
+def _to_confirm(user: User) -> str:
+    """The address a link that confirms goes to: the corrected one while it
+    waits (D-128), else the account's own."""
+    address = user.new_email or user.email
+    assert address is not None
+    return address
+
+
 def _count_confirmation(db: DbSession, user: User, ip: str | None) -> None:
     """Per account, and per inbox however its address is written. Strangers can
     use up the inbox's share with accounts of their own, day after day: the
     account that holds the inbox then still has its own (found in the second
-    review)."""
-    assert user.email is not None
-    _hit_for_address(_part(f"email:confirm:user:{user.id}"))
-    inbox = f"email:confirm:inbox:{passwords._email_ref(_inbox(user.email))}"
+    review). An address that only waits (D-128) holds no inbox: whether
+    another account has it must not show here."""
+    try:
+        _hit_for_address(_part(f"email:confirm:user:{user.id}"))
+    except RateLimited as exc:
+        if user.new_email is None:
+            raise
+        # Asked for with this account, most of them for the old address.
+        raise _requests_paused(exc.details) from exc
+    inbox = f"email:confirm:inbox:{passwords._email_ref(_inbox(_to_confirm(user)))}"
     try:
         _hit_for_address(_share(db, inbox, ip))
     except RateLimited:
-        if not _holds_the_inbox(db, user):
+        if user.new_email is not None or not _holds_the_inbox(db, user):
             raise
 
 
@@ -481,6 +506,68 @@ def ask_confirmation(
     _count_confirmation(db, user, ip)
     _count_ours(db, ip)
     _leave_for_the_worker(db, _confirmation_of(user, language, now))
+
+
+def ask_correction(
+    db: DbSession,
+    user: User,
+    session: Session,
+    *,
+    raw_email: str,
+    password: str,
+    language: str,
+    ip: str | None,
+    actor: Actor,
+) -> None:
+    """The signed-in person corrects an address that is not confirmed yet
+    (F-38, option b, D-128), with the password. The new address waits, a link
+    goes to it, and the old links end. Returns the same nothing, after the
+    same work, whether or not another account has the new address. The
+    account's own address, typed again, takes a correction back."""
+    _refuse_while_off()
+    passwords._require_customer_session(session)
+    if user.email is None:
+        raise Conflict("no_password_yet", "Add an email address and a password first.")
+    user = passwords._lock_user(db, user.id)
+    assert user.email is not None
+    if user.email_confirmed_at is not None:
+        raise Conflict("email_already_confirmed", "Your email address is already confirmed.")
+    now = _now()
+    # Before anything about the address: whoever does not know the password
+    # learns nothing and counts against nobody's emails.
+    passwords.prove_current_password(db, user, session, password, now=now)
+    address = passwords._parse_new_email(raw_email)
+    before = _to_confirm(user)
+    _refuse_while_none_goes_out(db, EmailPurpose.CONFIRM, now)
+    _refuse_from_a_full_network(db, ip)
+    user.new_email, user.new_email_asked_at = (
+        (None, None) if address == user.email else (address, now)
+    )
+    _count_confirmation(db, user, ip)
+    _count_ours(db, ip)
+    db.flush()
+    _end_confirmations(db, user, now)
+    audit.record_by(
+        db, actor, "account.email_correction_asked", "user", user.id,
+        before={"email": passwords.mask_email(before)},
+        after={"email": passwords.mask_email(address)},
+    )  # fmt: skip
+    _leave_for_the_worker(db, _confirmation_of(user, language, now))
+
+
+def _end_confirmations(db: DbSession, user: User, now: datetime) -> None:
+    """Every open link that confirms an address of this account."""
+    db.execute(
+        update(EmailLink)
+        .where(
+            EmailLink.user_id == user.id,
+            EmailLink.purpose == EmailLinkPurpose.CONFIRM.value,
+            EmailLink.used_at.is_(None),
+            EmailLink.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _confirmation_of(user: User, language: str, now: datetime) -> _Ask:
@@ -539,10 +626,20 @@ def _may_have(db: DbSession, user: User, ask: _Ask) -> bool:
     if user.email is None or user.status != UserStatus.ACTIVE:
         return False
     if ask.purpose is EmailLinkPurpose.CONFIRM:
-        return user.email_confirmed_at is None
+        if user.new_email is None or user.new_email_asked_at is None:
+            return user.email_confirmed_at is None
+        # Asked for before the address was corrected: the correction asked for
+        # its own. And none goes to an address that another account has (D-128).
+        return ask.asked_at >= user.new_email_asked_at and not _taken(db, user, user.new_email)
     changed = user.password_changed_at
     # After a new password was chosen nobody is waiting for a link any more.
     return _resettable(db, user) and (changed is None or changed <= ask.asked_at)
+
+
+def _taken(db: DbSession, user: User, address: str) -> bool:
+    """Whether another account has this address. Never said to anyone who has
+    not opened a link that went to it."""
+    return db.scalar(select(User.id).where(User.email == address, User.id != user.id)) is not None
 
 
 def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
@@ -555,10 +652,12 @@ def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
         if user is None or not _may_have(db, user, ask):
             return None
         assert user.email is not None
+        reset = ask.purpose is EmailLinkPurpose.RESET
+        address = user.email if reset else _to_confirm(user)
         record = email.reserve(
             db,
             purpose=EmailPurpose(ask.purpose.value),
-            address=user.email,
+            address=address,
             user_id=user.id,
             now=now,
             known_browser=ask.known_browser,
@@ -568,12 +667,11 @@ def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
         token = _new_token()
         minutes = settings.get_int(db, "auth.email_reset_minutes")
         hours = settings.get_int(db, "auth.email_confirm_hours")
-        reset = ask.purpose is EmailLinkPurpose.RESET
         link = EmailLink(
             id=uuid7(),
             user_id=user.id,
             purpose=ask.purpose.value,
-            email_ref=email.address_reference(user.email),
+            email_ref=email.address_reference(address),
             token_hash=_token_hash(ask.purpose, token),
             created_at=now,
             expires_at=now + (timedelta(minutes=minutes) if reset else timedelta(hours=hours)),
@@ -586,12 +684,12 @@ def _prepare(ask: _Ask, now: datetime) -> _Ready | email.NoRoom | None:
         contact = settings.get_text(db, "support.contact")
         message = (
             email_texts.reset_email(
-                to=user.email, language=ask.language, links=links, minutes=minutes,
+                to=address, language=ask.language, links=links, minutes=minutes,
                 contact=contact, origin=origin,
             )
             if reset
             else email_texts.confirm_email(
-                to=user.email, language=ask.language, links=links, hours=hours,
+                to=address, language=ask.language, links=links, hours=hours,
                 contact=contact, origin=origin,
                 recovers=service.active_staff_for(db, user.id) is None,
             )
@@ -709,13 +807,16 @@ def _locked(db: DbSession, link: EmailLink) -> EmailLink:
     return row
 
 
-def _open(link: EmailLink, user: User, now: datetime) -> bool:
+def _went_to(link: EmailLink, address: str | None) -> bool:
+    return address is not None and bytes(link.email_ref) == email.address_reference(address)
+
+
+def _open(link: EmailLink, address: str | None, now: datetime) -> bool:
     return (
         link.used_at is None
         and link.revoked_at is None
         and link.expires_at > now
-        and user.email is not None
-        and bytes(link.email_ref) == email.address_reference(user.email)
+        and _went_to(link, address)
     )
 
 
@@ -723,34 +824,27 @@ def confirm(db: DbSession, user: User, session: Session, *, token: str, actor: A
     """The signed-in person confirms their account's address with the link
     MarkX emailed to it. Opened again once it is confirmed, the link says so
     again instead of looking broken. No limit here: 256 random bits are not
-    guessed, and a limit would only ever stop the right link after old ones."""
+    guessed, and a limit would only ever stop the right link after old ones.
+    A link that went to a corrected address makes it the account's (D-128)."""
     passwords._require_customer_session(session)
     found = _find(db, EmailLinkPurpose.CONFIRM, token)
+    if found is not None and found.user_id == user.id and _went_to(found, user.new_email):
+        return _confirm_corrected(db, user, found, actor)
     user = passwords._lock_user(db, user.id)
     if found is None or found.user_id != user.id:
         raise _not_valid()
     link = _locked(db, found)
     now = _now()
-    if user.email is None or bytes(link.email_ref) != email.address_reference(user.email):
+    if user.email is None or not _went_to(link, user.email):
         raise _not_valid()
     if user.email_confirmed_at is not None:
         return user
-    if not _open(link, user, now):
+    if not _open(link, user.email, now):
         raise _not_valid()
     link.used_at = now
     user.email_confirmed_at = now
     db.flush()
-    db.execute(
-        update(EmailLink)
-        .where(
-            EmailLink.user_id == user.id,
-            EmailLink.purpose == EmailLinkPurpose.CONFIRM.value,
-            EmailLink.used_at.is_(None),
-            EmailLink.revoked_at.is_(None),
-        )
-        .values(revoked_at=now)
-        .execution_options(synchronize_session=False)
-    )
+    _end_confirmations(db, user, now)
     audit.record_by(
         db, actor, "account.email_confirmed", "user", user.id,
         after={"email": passwords.mask_email(user.email), "link_id": str(link.id)},
@@ -758,11 +852,51 @@ def confirm(db: DbSession, user: User, session: Session, *, token: str, actor: A
     return user
 
 
+def _confirm_corrected(db: DbSession, user: User, found: EmailLink, actor: Actor) -> User:
+    """The corrected address becomes the account's, confirmed (D-128). Whoever
+    opened this link has the inbox, so they are told when another account got
+    the address first. The address is locked before the account, as when one
+    is added (D-119): of two who want it at once, one waits and is told."""
+    address = user.new_email
+    assert address is not None
+    passwords._lock_email(db, address)
+    user = passwords._lock_user(db, user.id, new_address=True)
+    link = _locked(db, found)
+    now = _now()
+    if user.new_email != address or not _open(link, address, now):
+        raise _not_valid()
+    taken = Conflict(
+        "email_in_use",
+        "This email address belongs to another MarkX account. Use another address, or "
+        "sign in to that account with it.",
+    )
+    if _taken(db, user, address):
+        raise taken
+    before = user.email
+    assert before is not None
+    link.used_at = now
+    try:
+        with db.begin_nested():
+            user.email, user.email_confirmed_at = address, now
+            user.new_email = user.new_email_asked_at = None
+            db.flush()
+    except IntegrityError:
+        raise taken from None
+    _end_confirmations(db, user, now)
+    audit.record_by(
+        db, actor, "account.email_corrected", "user", user.id,
+        before={"email": passwords.mask_email(before)},
+        after={"email": passwords.mask_email(address), "link_id": str(link.id)},
+    )  # fmt: skip
+    notifications.notify(db, user.id, "auth.email_corrected")
+    return user
+
+
 def _resets(db: DbSession, link: EmailLink, user: User, now: datetime) -> bool:
     """Whether a link can choose a new password for the account now. Staff
     keep their own ways back in (P-119-10), also when the account became a
     staff account after the link was sent."""
-    return _open(link, user, now) and service.active_staff_for(db, user.id) is None
+    return _open(link, user.email, now) and service.active_staff_for(db, user.id) is None
 
 
 def _wrong_link(db: DbSession, ip: str | None) -> AppError:

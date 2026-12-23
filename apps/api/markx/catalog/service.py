@@ -489,6 +489,24 @@ def get_product(db: Session, product_id: uuid.UUID) -> Product:
     return product
 
 
+def proposal_sent_before(db: Session, seller_id: uuid.UUID, key: str) -> Product | None:
+    """The suggestion this shop has already sent with this key: its answer was
+    lost with the connection, and the page sends it again (D-128). Two at the
+    same moment wait for each other here, so the second finds the first."""
+    db.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"product-proposal:{seller_id}:{key}", 0)
+            )
+        )
+    )
+    return db.scalar(
+        select(Product).where(
+            Product.proposed_by_seller_id == seller_id, Product.proposal_key == key
+        )
+    )
+
+
 def create_product(
     db: Session,
     actor: Actor,
@@ -507,6 +525,7 @@ def create_product(
     proposed_by_seller_id: uuid.UUID | None = None,
     owner_seller_id: uuid.UUID | None = None,
     handmade: bool = False,
+    proposal_key: str | None = None,
 ) -> Product:
     """Create a shared-catalogue product with its variants, or a shop's own
     listing (`owner_seller_id`, D-114).
@@ -567,6 +586,7 @@ def create_product(
         status=status.value,
         specs=clean_specs,
         proposed_by_seller_id=proposed_by_seller_id,
+        proposal_key=proposal_key,
         owner_seller_id=owner_seller_id,
         handmade=handmade,
         created_by_user_id=actor.user_id,

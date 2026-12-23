@@ -51,6 +51,7 @@ from markx.orders.schemas import (
     GuestCheckoutIn,
     GuestCheckoutTermsOut,
     GuestDetailsIn,
+    GuestOrderAgainIn,
     GuestOrderOut,
     GuestQuoteIn,
     HandoverIn,
@@ -382,6 +383,30 @@ def place_guest_order(
     )
 
 
+@router.post("/checkout/guest/again", response_model=GuestOrderOut, tags=["checkout"])
+def guest_order_again(
+    body: GuestOrderAgainIn,
+    request: Request,
+    response: Response,
+    principal: OptionalPrincipal,
+    db: Db,
+) -> GuestOrderOut:
+    """The link of the order this browser placed as a guest a moment ago, for
+    a page that was loaded again (D-128): with the key it was placed with, and
+    for half an hour. Not while somebody is signed in, who may be somebody
+    else. A POST, so that the key stands in no address and no log."""
+    _refuse_signed_in(principal)
+    order = service.guest_order_again(
+        db, cart_token=request.cookies.get(CART_COOKIE) or "",
+        idempotency_key=body.idempotency_key,
+    )  # fmt: skip
+    response.headers["Cache-Control"] = "no-store"
+    link = service.issue_tracking_link(order)
+    return GuestOrderOut(
+        order_code=order.code, tracking_path=link.path, tracking_expires_at=link.expires_at
+    )
+
+
 # -- the buyer's orders ------------------------------------------------------------
 
 
@@ -562,7 +587,12 @@ def add_to_my_problem(
     db: Db,
     lang: LangQuery = "am",
 ) -> OrderOut:
-    service.buyer_add_to_dispute(db, buyer.user, order_id, seller_order_id, body=body.body)
+    """The buyer adds to their open problem. The same `idempotency_key` sent
+    again is the same message: it is there once, and told once (D-128)."""
+    service.buyer_add_to_dispute(
+        db, buyer.user, order_id, seller_order_id,
+        body=body.body, idempotency_key=body.idempotency_key,
+    )  # fmt: skip
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
 
@@ -807,10 +837,12 @@ def reply_to_seller_order_problem(
     db: Db,
     lang: LangQuery = "am",
 ) -> SellerOrderOut:
-    """The seller's answer to a problem the buyer reported (S-16)."""
+    """The seller's answer to a problem the buyer reported (S-16). The same
+    `idempotency_key` sent again is the same answer (D-128)."""
     service.seller_reply_to_dispute(
-        db, context.seller, context.member, seller_order_id, body=body.body
-    )
+        db, context.seller, context.member, seller_order_id,
+        body=body.body, idempotency_key=body.idempotency_key,
+    )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 
 

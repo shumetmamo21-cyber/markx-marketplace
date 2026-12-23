@@ -34,6 +34,7 @@ from markx.accounts.schemas import (
     DataRequestOut,
     EmailConfirmationIn,
     EmailConfirmIn,
+    EmailCorrectionIn,
     EmailForgotIn,
     EmailOfferOut,
     EmailRecoverIn,
@@ -160,6 +161,7 @@ def _me(
         phone=user.phone,
         email=user.email,
         email_confirmed=user.email_confirmed_at is not None,
+        new_email=user.new_email,
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
         sign_in_method=method,
@@ -663,12 +665,28 @@ def ask_for_confirmation(
     return Ok()
 
 
+@router.post("/me/email/correct", response_model=Ok, status_code=202, tags=["me"])
+def correct_email(
+    body: EmailCorrectionIn, request: Request, principal: CurrentPrincipal, db: Db
+) -> Ok:
+    """Correct an address that is not confirmed yet (F-38, D-128). It needs
+    the password. The new address waits in `GET /me` (`new_email`) until the
+    link that goes to it is opened; the old links end. The answer is the same
+    whether or not another account has the new address."""
+    email_links.ask_correction(
+        db, principal.user, principal.session, raw_email=body.email, password=body.password,
+        language=body.language, ip=client_ip(request), actor=principal.actor(request),
+    )  # fmt: skip
+    return Ok()
+
+
 @router.post("/me/email/confirm", response_model=MeOut, tags=["me"])
 def confirm_email(
     body: EmailConfirmIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> MeOut:
     """Confirm the address with the link MarkX emailed to it (D-122), signed in
-    to the account that has the address. It works once, for a limited time."""
+    to the account that has the address, or waits for it after a correction
+    (D-128). It works once, for a limited time."""
     email_links.confirm(
         db, principal.user, principal.session, token=body.token, actor=principal.actor(request)
     )

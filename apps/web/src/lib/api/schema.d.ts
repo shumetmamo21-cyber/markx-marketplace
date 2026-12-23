@@ -2299,6 +2299,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout/guest/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Order Again
+         * @description The link of the order this browser placed as a guest a moment ago, for
+         *     a page that was loaded again (D-128): with the key it was placed with, and
+         *     for half an hour. Not while somebody is signed in, who may be somebody
+         *     else. A POST, so that the key stands in no address and no log.
+         */
+        post: operations["guest_order_again_api_v1_checkout_guest_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checkout/guest/quote": {
         parameters: {
             query?: never;
@@ -2707,7 +2730,8 @@ export interface paths {
         /**
          * Confirm Email
          * @description Confirm the address with the link MarkX emailed to it (D-122), signed in
-         *     to the account that has the address. It works once, for a limited time.
+         *     to the account that has the address, or waits for it after a correction
+         *     (D-128). It works once, for a limited time.
          */
         post: operations["confirm_email_api_v1_me_email_confirm_post"];
         delete?: never;
@@ -2730,6 +2754,29 @@ export interface paths {
          * @description Email me a link that confirms my address (D-122).
          */
         post: operations["ask_for_confirmation_api_v1_me_email_confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Email
+         * @description Correct an address that is not confirmed yet (F-38, D-128). It needs
+         *     the password. The new address waits in `GET /me` (`new_email`) until the
+         *     link that goes to it is opened; the old links end. The answer is the same
+         *     whether or not another account has the new address.
+         */
+        post: operations["correct_email_api_v1_me_email_correct_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2979,7 +3026,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add To My Problem */
+        /**
+         * Add To My Problem
+         * @description The buyer adds to their open problem. The same `idempotency_key` sent
+         *     again is the same message: it is there once, and told once (D-128).
+         */
         post: operations["add_to_my_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_messages_post"];
         delete?: never;
         options?: never;
@@ -2999,7 +3050,8 @@ export interface paths {
         put?: never;
         /**
          * Add My Problem Photo
-         * @description The buyer's photo evidence on their own open problem (C-16).
+         * @description The buyer's photo evidence on their own open problem (C-16). The same
+         *     `idempotency_key` sent again is the same photo (D-128).
          */
         post: operations["add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post"];
         delete?: never;
@@ -4216,7 +4268,8 @@ export interface paths {
         put?: never;
         /**
          * Add Seller Problem Photo
-         * @description The seller's evidence on a reported problem, while it is open.
+         * @description The seller's evidence on a reported problem, while it is open. The
+         *     same `idempotency_key` sent again is the same photo (D-128).
          */
         post: operations["add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post"];
         delete?: never;
@@ -4236,7 +4289,8 @@ export interface paths {
         put?: never;
         /**
          * Reply To Seller Order Problem
-         * @description The seller's answer to a problem the buyer reported (S-16).
+         * @description The seller's answer to a problem the buyer reported (S-16). The same
+         *     `idempotency_key` sent again is the same answer (D-128).
          */
         post: operations["reply_to_seller_order_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_reply_post"];
         delete?: never;
@@ -4371,7 +4425,9 @@ export interface paths {
          *     one photo of it (D-113): `product` holds the same fields as a staff
          *     member's new product, as JSON; `photos` one file each. It is shown to
          *     nobody until catalogue staff approve it or merge it into an existing one,
-         *     and the photos become its catalogue pictures.
+         *     and the photos become its catalogue pictures. 201 the first time; 200
+         *     with the same suggestion when the same `idempotency_key` is sent again
+         *     (D-128).
          */
         post: operations["propose_product_api_v1_seller__seller_id__product_proposals_post"];
         delete?: never;
@@ -5202,6 +5258,8 @@ export interface components {
         Body_add_my_problem_photo_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** Body_add_seller_photo_api_v1_seller__seller_id__products__product_id__photos_post */
         Body_add_seller_photo_api_v1_seller__seller_id__products__product_id__photos_post: {
@@ -5212,6 +5270,8 @@ export interface components {
         Body_add_seller_problem_photo_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_post: {
             /** File */
             file: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** Body_create_listing_api_v1_seller__seller_id__listings_post */
         Body_create_listing_api_v1_seller__seller_id__listings_post: {
@@ -5222,6 +5282,8 @@ export interface components {
         };
         /** Body_propose_product_api_v1_seller__seller_id__product_proposals_post */
         Body_propose_product_api_v1_seller__seller_id__product_proposals_post: {
+            /** Idempotency Key */
+            idempotency_key?: string | null;
             /** Photos */
             photos?: string[] | null;
             /** Product */
@@ -5983,6 +6045,24 @@ export interface components {
             language: string;
         };
         /**
+         * EmailCorrectionIn
+         * @description Correct an address that is not confirmed yet (F-38, D-128).
+         */
+        EmailCorrectionIn: {
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /**
+             * Password
+             * @description The account's password.
+             */
+            password: string;
+        };
+        /**
          * EmailForgotIn
          * @description "Forgot password?" by email (D-122).
          */
@@ -6249,6 +6329,14 @@ export interface components {
             phone2?: string | null;
             /** Recipient Name */
             recipient_name: string;
+        };
+        /**
+         * GuestOrderAgainIn
+         * @description The key the order was placed with, which the tab has kept (D-128).
+         */
+        GuestOrderAgainIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
         };
         /**
          * GuestOrderOut
@@ -6606,6 +6694,11 @@ export interface components {
             language: string;
             /** Name */
             name: string | null;
+            /**
+             * New Email
+             * @description The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.
+             */
+            new_email?: string | null;
             /**
              * Password Change Needs Current
              * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram (D-119, P-119-11).
@@ -7353,6 +7446,8 @@ export interface components {
         ProblemMessageIn: {
             /** Body */
             body: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** ProblemMessageOut */
         ProblemMessageOut: {
@@ -13955,6 +14050,39 @@ export interface operations {
             };
         };
     };
+    guest_order_again_api_v1_checkout_guest_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestOrderAgainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quote_guest_checkout_api_v1_checkout_guest_quote_post: {
         parameters: {
             query?: {
@@ -14629,6 +14757,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmailConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_email_api_v1_me_email_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCorrectionIn"];
             };
         };
         responses: {

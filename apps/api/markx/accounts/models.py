@@ -84,7 +84,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     "not yet confirmed" (`email_confirmed_at` empty) until the person opens
     the link MarkX emails to it, once this server sends email (D-122). An
     email always comes with a password (Argon2id, as for staff), and the
-    other way round.
+    other way round. An address that is not confirmed yet can be corrected
+    (F-38, D-128): the new one waits in `new_email`, where it reserves and
+    opens nothing, until the link that went to it is opened.
     """
 
     __tablename__ = "users"
@@ -106,6 +108,20 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         ),
         CheckConstraint(
             "email_confirmed_at is null or email is not null", name="confirmed_email_exists"
+        ),
+        CheckConstraint(
+            f"new_email is null or (new_email = lower(new_email) "
+            f"and length(new_email) <= {EMAIL_MAX_LENGTH} and new_email ~ '{EMAIL_PATTERN}')",
+            name="new_email_lower_case_format",
+        ),
+        CheckConstraint(
+            "(new_email is null) = (new_email_asked_at is null)", name="new_email_with_its_time"
+        ),
+        # Only an address that is not confirmed yet is corrected (F-38, b).
+        CheckConstraint(
+            "new_email is null or (email is not null and email_confirmed_at is null "
+            "and new_email <> email)",
+            name="new_email_corrects_an_unconfirmed_one",
         ),
         in_check("language", LANGUAGES),
         in_check("status", UserStatus),
@@ -132,6 +148,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     email: Mapped[str | None] = mapped_column(Text, unique=True)
     # When the person opened the link MarkX emailed to the address (D-122).
     email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # D-128: the corrected address, until its link is opened. Not unique: two
+    # accounts may wait for one address, and whoever opens its link gets it.
+    new_email: Mapped[str | None] = mapped_column(Text)
+    new_email_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Argon2id, as staff passwords (`markx.core.security.hash_password`).
     password_hash: Mapped[str | None] = mapped_column(Text)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
