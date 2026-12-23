@@ -34,6 +34,7 @@ const PAGES = [
   ['product', '/am/p/tecno-spark-20'],
   ['product (English)', '/en/p/tecno-spark-20'],
   ['sign-in', '/en/sign-in'],
+  ['an invitation to a team (D-127)', '/am/invitation'],
 ].map(([name, path]) => [name, path, PAGE_CEILING, SCRIPT_CEILING]);
 
 async function measure(browser, path) {

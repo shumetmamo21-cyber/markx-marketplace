@@ -49,6 +49,7 @@ from tests.factories import (
     add_to_cart,
     address_body,
     checkout,
+    join_team,
     make_seller,
     make_staff,
     staff_client,
@@ -611,8 +612,10 @@ def test_the_recovery_tool_follows_the_not_your_own_shop_rule(
     assert placed.status_code == 201, placed.text
     # A member of support staff who is also on that shop's team.
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
-    joined = owner.post(f"/seller/{seller_id}/members", json={"phone": SUPPORT, "role": "manager"})
-    assert joined.status_code == 201, joined.text
+    # In the shop's team as themselves: with their own account, by a link (D-127).
+    themselves = ApiClient()
+    themselves.sign_in(SUPPORT)
+    join_team(owner, seller_id, themselves)
     user_id = _lookup(support, "shop@example.com").json()["user_id"]
     refused = _code_for(support, user_id, _check(placed.json()))
     assert refused.status_code == 403

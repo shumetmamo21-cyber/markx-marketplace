@@ -30,7 +30,7 @@ type LabelGroup = keyof Messages["labels"];
 /** A code the API sends (a staff role, a review state, a document or product
  * status) in the page's language. A code the app does not know yet is shown
  * as it is rather than hidden, so nothing silently disappears. */
-export function codeLabel(t: Pick<Messages, "labels">, group: LabelGroup, code: string): string {
+export function codeLabel<Group extends LabelGroup>(t: { labels: Pick<Messages["labels"], Group> }, group: Group, code: string): string {
   const labels: Record<string, string> = t.labels[group];
   return labels[code] ?? code;
 }

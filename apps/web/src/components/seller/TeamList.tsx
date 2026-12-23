@@ -5,10 +5,11 @@ import { useState } from "react";
 
 import { accountHref } from "@/lib/account-parts";
 import { useActing } from "@/lib/acting";
-import { browserApi, errorCode } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
+import type { TeamListTexts } from "@/lib/team-words";
 import { tellNextPage } from "@/lib/next-page";
 import { BUTTON_DANGER, BUTTON_QUIET, CARD } from "@/lib/ui";
 
@@ -20,14 +21,15 @@ import { ProblemNotice } from "../Resilience";
 import { Mark } from "../StatusBadge";
 
 type Member = components["schemas"]["MemberOut"];
-type Role = components["schemas"]["MemberIn"]["role"];
 
 /** The people of a shop's team. One tap removes someone, as it always did;
  * who that was is then said above the list, with the way back (D-124), so a
- * tap on the wrong person is undone by the next one. Whoever leaves the team
+ * tap on the wrong person is undone by the next one: the API puts the same
+ * person back, for a few minutes and only for whoever removed them (D-127);
+ * no number is typed again. Whoever leaves the team
  * themselves is out of this page, and of the way back with it: they are asked
  * first, and their account says that it is done. The owner never leaves. */
-export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: Pick<Messages, "seller" | "apiErrors" | "invitation" | "labels"> }) {
+export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: TeamListTexts }) {
   const s = t.seller;
   const router = useRouter();
   const { busy, act } = useActing();
@@ -40,29 +42,38 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
 
   const change = (member: Member, back: boolean) => act(async () => {
     setFailed(null);
+    const one = { params: { path: { ...path, member_id: member.id } } };
     const { error } = back
-      ? await browserApi.POST("/api/v1/seller/{seller_id}/members", { params: { path }, body: { phone: member.phone ?? "", role: member.role as Role } })
-      : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", { params: { path: { ...path, member_id: member.id } } });
-    if (error) setFailed({ member, back, code: errorCode(error) });
-    else if (member.user_id === myId) {
+      ? await browserApi.POST("/api/v1/seller/{seller_id}/members/{member_id}/restore", one)
+      : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", one);
+    const code = error ? errorCode(error) : "";
+    const me = member.user_id === myId;
+    // Out already: the answer to the first tap was lost on the way. Whoever
+    // has left the team themselves finds the shop closed to them.
+    const out = !back && code === (me ? "seller_not_found" : "member_not_found");
+    if (code && !out) setFailed({ member, back, code });
+    else if (me) {
       tellNextPage("left-shop", shop);
       router.push(accountHref(lang, "menu"));
     } else setLast({ member, back });
-    return !error;
+    // Also after a refusal: the team is not as this page says any more.
+    return !isConnectionProblem(code);
   });
-  const problem = failed ? <ProblemNotice code={failed.code} text={apiErrorText(t, failed.code)} retry={() => void change(failed.member, failed.back)} busy={busy} /> : null;
+  const problem = (quiet = false) => failed ? <ProblemNotice code={failed.code} text={apiErrorText(t, failed.code)} retry={() => void change(failed.member, failed.back)} busy={busy} quiet={quiet} /> : null;
 
   return (
     <>
       {last ? (
         <Note tone="good" className="flex flex-wrap items-center justify-between gap-3" data-team-changed="">
           <DoneLine words={fill(last.back ? s.memberIsBack : s.memberRemoved, { name: called(last.member) })} />
-          {last.back || !last.member.phone ? null : (
+          {last.back ? null : (
             <button type="button" disabled={busy} onClick={() => void change(last.member, true)} className={BUTTON_QUIET}>{s.memberBack}</button>
           )}
-          {failed?.back ? problem : null}
+          {failed?.back ? problem() : null}
         </Note>
       ) : null}
+      {/* About somebody who is not in the list any more; read out where it stood first. */}
+      {failed && !failed.back && !members.some((member) => member.id === failed.member.id) ? problem(true) : null}
       <ul className="space-y-2">
         {members.map((member) => (
           <li key={member.id} className={`${CARD} space-y-2 p-4`}>
@@ -83,7 +94,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
             ) : (
               <button type="button" disabled={busy} autoFocus={leaving === false} onClick={() => setLeaving(true)} className={BUTTON_DANGER}>{s.leave}</button>
             )}
-            {failed && !failed.back && failed.member.id === member.id ? problem : null}
+            {failed && !failed.back && failed.member.id === member.id ? problem() : null}
           </li>
         ))}
       </ul>

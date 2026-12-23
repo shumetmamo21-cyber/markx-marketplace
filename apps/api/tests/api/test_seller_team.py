@@ -15,7 +15,14 @@ from markx.notifications.models import Notification
 from markx.sellers import service
 from markx.sellers.models import SellerPayoutAccount
 from tests.conftest import ApiClient, error_code
-from tests.factories import make_seller, payout_body, staff_client, upload_document
+from tests.factories import (
+    join_team,
+    make_seller,
+    make_team_link,
+    payout_body,
+    staff_client,
+    upload_document,
+)
 
 OPS = "0911000200"
 OWNER = "0911000001"
@@ -33,31 +40,33 @@ def shop(staff: ApiClient) -> tuple[ApiClient, str]:
 
 
 def _add_manager(owner: ApiClient, seller_id: str, phone: str = MANAGER) -> ApiClient:
-    response = owner.post(f"/seller/{seller_id}/members", json={"phone": phone})
-    assert response.status_code == 201, response.text
+    """A manager joins the only way there is (F-37, D-127): with their own
+    account, by a link, once the owner confirmed them."""
     manager = ApiClient()
     manager.sign_in(phone)
+    join_team(owner, seller_id, manager)
     return manager
 
 
 # -- members ---------------------------------------------------------------------
 
 
-def test_the_owner_adds_a_manager_by_phone_number(
+def test_the_owner_lets_a_manager_in_by_an_invitation_link(
     shop: tuple[ApiClient, str], db: DbSession
 ) -> None:
     owner, seller_id = shop
-    response = owner.post(f"/seller/{seller_id}/members", json={"phone": "0911 000 050"})
-    assert response.status_code == 201
-    assert response.json()["role"] == "manager"
-    assert response.json()["phone"] == "+251911000050"
+    # The person has no account yet: they make one, and it is in no shop.
+    manager = ApiClient()
+    assert manager.sign_in(MANAGER)["me"]["sellers"] == []
+    member = join_team(owner, seller_id, manager)
+    assert member["role"] == "manager"
+    assert member["phone"] == "+251911000050"
     assert [m["role"] for m in owner.get(f"/seller/{seller_id}/members").json()] == [
         "owner", "manager",
     ]  # fmt: skip
 
-    # The person had no account; they sign in for the first time and find the store.
-    manager = ApiClient()
-    me = manager.sign_in(MANAGER)["me"]
+    # Confirmed, they find the store in their own account.
+    me = manager.get("/me").json()
     assert [(s["seller_id"], s["role"]) for s in me["sellers"]] == [(seller_id, "manager")]
     assert "edit_store" in me["sellers"][0]["capabilities"]
     assert "change_payout_account" not in me["sellers"][0]["capabilities"]
@@ -96,33 +105,37 @@ def test_a_manager_runs_the_store_but_not_its_legal_side(shop: tuple[ApiClient, 
 def test_the_free_plan_has_two_seats(shop: tuple[ApiClient, str], db: DbSession) -> None:
     owner, seller_id = shop
     _add_manager(owner, seller_id)
-    full = owner.post(f"/seller/{seller_id}/members", json={"phone": "0911000051"})
+    full = owner.post(f"/seller/{seller_id}/invitations", json={"role": "manager"})
     assert full.status_code == 409
     assert error_code(full) == "seat_limit_reached"
 
     settings_store.set_setting(db, "sellers.starter_seats", 3)
     db.commit()
-    assert owner.post(f"/seller/{seller_id}/members", json={"phone": "0911000051"}).status_code == (
-        201
-    )
+    _add_manager(owner, seller_id, "0911000051")
+    assert len(owner.get(f"/seller/{seller_id}/members").json()) == 3
 
 
 def test_only_the_manager_role_can_be_given_in_release_one(shop: tuple[ApiClient, str]) -> None:
     owner, seller_id = shop
     for role in ("catalogue", "orders", "finance"):
-        response = owner.post(f"/seller/{seller_id}/members", json={"phone": MANAGER, "role": role})
+        response = owner.post(f"/seller/{seller_id}/invitations", json={"role": role})
         assert response.status_code == 422
         assert error_code(response) == "role_not_available"
     # Ownership cannot be handed out, and an unknown role is not a role.
     for role in ("owner", "admin"):
-        response = owner.post(f"/seller/{seller_id}/members", json={"phone": MANAGER, "role": role})
+        response = owner.post(f"/seller/{seller_id}/invitations", json={"role": role})
         assert response.status_code == 422
         assert error_code(response) == "validation_failed"
-    again = owner.post(f"/seller/{seller_id}/members", json={"phone": OWNER})
-    assert error_code(again) == "already_member"
-    assert error_code(owner.post(f"/seller/{seller_id}/members", json={"phone": "12345"})) == (
-        "validation_failed"
-    )
+    # The owner is in the team already, and cannot join it by their own link.
+    _, token = make_team_link(owner, seller_id)
+    again = owner.post("/me/team-invitation/accept", json={"token": token})
+    assert error_code(again) == "own_invitation"
+    # A phone number is not part of an invitation at all, whatever it holds.
+    for phone in ("12345", MANAGER):
+        typed = {"role": "manager", "phone": phone}
+        assert error_code(owner.post(f"/seller/{seller_id}/invitations", json=typed)) == (
+            "validation_failed"
+        )
 
 
 def test_the_owner_can_never_be_removed(shop: tuple[ApiClient, str], db: DbSession) -> None:
@@ -147,7 +160,7 @@ def test_the_owner_can_never_be_removed(shop: tuple[ApiClient, str], db: DbSessi
     db.rollback()
 
 
-def test_a_manager_can_leave_and_be_added_again(shop: tuple[ApiClient, str]) -> None:
+def test_a_manager_can_leave_and_join_again(shop: tuple[ApiClient, str]) -> None:
     owner, seller_id = shop
     manager = _add_manager(owner, seller_id)
     member_id = owner.get(f"/seller/{seller_id}/members").json()[1]["id"]
@@ -158,7 +171,10 @@ def test_a_manager_can_leave_and_be_added_again(shop: tuple[ApiClient, str]) -> 
     # Removing twice finds nothing to remove.
     assert owner.delete(f"/seller/{seller_id}/members/{member_id}").status_code == 404
 
-    assert owner.post(f"/seller/{seller_id}/members", json={"phone": MANAGER}).status_code == 201
+    # They left by themselves: only their own acceptance brings them back.
+    back = owner.post(f"/seller/{seller_id}/members/{member_id}/restore")
+    assert (back.status_code, error_code(back)) == (409, "member_back_over")
+    assert join_team(owner, seller_id, manager)["id"] == member_id
     assert manager.get(f"/seller/{seller_id}").status_code == 200
 
 

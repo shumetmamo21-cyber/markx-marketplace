@@ -493,11 +493,12 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.invitation_link_hours",
         72,
         "int",
-        "PROVISIONAL (P-121-1), to be confirmed before going live: hours an invitation link "
-        "lives. A shop's team manager makes one for a team member added by phone number, and a "
-        "super administrator for a new member of staff, when nobody has ever signed in to that "
-        "account (F-36, D-121). Each link works once, in Telegram, for the Telegram account "
-        "that has the number it was made for.",
+        "PROVISIONAL (P-121-1, P-127-2), to be confirmed before going live: hours an invitation "
+        "link lives. A shop's owner or manager makes one for that shop's team, and a super "
+        "administrator for MarkX's staff; the person accepts it with their own account, and "
+        "whoever made it confirms, all within these hours (F-37, D-127). The same hours hold for "
+        "the older links of accounts made from a phone number before that (F-36, D-121), which "
+        "work once, in Telegram, for the Telegram account that has the number.",
         1,
         336,
     ),

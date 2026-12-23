@@ -64,7 +64,9 @@ account, the shop and buying in the new design (D-124), and Part
 A.00000000000000000000000000000000000000000 the same day by a second session, the API tests in
 four parts (D-125), and Part
 A.000000000000000000000000000000000000000000 on 23 December 2026 by the session that carried out the founder's
-three-part request of 22 December 2026, part 1, the checks tell the truth (D-126).
+three-part request of 22 December 2026, part 1, the checks tell the truth (D-126), and Part
+A.0000000000000000000000000000000000000000000 the same day by the same session, part 2, nobody joins a team by a
+typed phone number (D-127).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -75,6 +77,57 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.0000000000000000000000000000000000000000000 — Nobody joins a team by a typed phone number (23 December 2026, D-127)
+
+Part 2 of the founder's three-part request of 22 December 2026: your decision
+F-37, option (a). Branch `claude/gifted-keller-ydh0rc-part2`, from `main` at
+`c8b13e7`; pull request #37. **Nothing deployed: no server, account or paid
+resource. Nothing was deleted, and everyone who was in a team or on MarkX's
+staff stays.** Details: `docs/DECISIONS.md`, D-127.
+
+**For the founder, in plain words:**
+
+1. **Look at the pictures first:** `docs/design/screenshots/teams.md`, on a
+   phone and on a computer, in English and Amharic.
+2. **No phone number is typed any more** to add someone to a shop's team or to
+   MarkX's staff, and no account is made from one. The owner or a manager (for
+   staff: a super administrator) presses "Make an invitation link" and gives
+   the link to the person.
+3. **The person decides.** They sign in to their own account or make one, see
+   who invites them and for which role, and accept or decline. Someone who
+   already has an account with an email address keeps that one account.
+4. **You decide too.** Accepting adds nothing. Whoever made the link, and
+   nobody else, sees the name and number of whoever accepted, and confirms with
+   one tap. Only then can that person see or do anything. Someone who has only
+   an email address that is not confirmed is nothing but a typed name: the page
+   says so, and to ask the person first.
+5. **A link works for one person, for 72 hours,** and can be cancelled.
+6. **New staff choose their own password and authenticator app.** Nobody else
+   at MarkX sees them any more. Your own first staff account is still made by
+   hand on the server.
+7. **Someone taken off a team by mistake** can be put back with one tap, for ten
+   minutes, by whoever removed them, as long as they stay on the page.
+8. **A number that is stuck on an account nobody ever used** (from the time when
+   numbers were typed) can be freed in two ways: the person takes the account
+   with the older link, or it is removed by hand on the server with your
+   written approval for that number. How many there are on the live server is
+   UNKNOWN; `docs/DEPLOYMENT.md` has the question that counts them.
+9. **What needs you, before going live:** the ten values marked PROVISIONAL in
+   D-127, for example the ten minutes of point 7.
+
+**For the next engineer:** an invitation is `markx.teams.service`; the shop's and
+the staff's own rules around it are in `sellers.service` ("members") and
+`admin.service` ("staff accounts"). The order of locks is the team's own lock
+(the shop's row, or the staff table's advisory lock), then the invitation's row,
+then the person's; whatever the caller was allowed is asked again once the
+team's lock is held (`_still_manages`). A test that needs somebody in a team uses
+`join_team` or `join_staff` of `tests/factories.py`, a journey `joinTeam` of
+`e2e/phone.mjs`; `add_to_team_by_number` is only for what D-121's links are for.
+A refusal that one of the three team pages can show belongs in
+`apps/web/src/lib/team-words.ts`; a test reads the API's code and names what is
+missing. A button that is tapped before the page's scripts have come sends its
+form the plain way: a journey opens such a page with `waitUntil: 'networkidle'`.
 
 # Part A.000000000000000000000000000000000000000000 — The checks tell the truth (23 December 2026, D-126)
 
@@ -487,7 +540,8 @@ or paid resource; MarkX moves no customer's money.** Details:
    typed for someone new is kept from its holder until the invitation link
    is used, so an application nobody has reviewed must not be able to do
    that; nor may its answer tell an applicant who uses MarkX.
-6. **What needs you (F-37, new).** Adding a person by typing a number still
+6. **What needs you (F-37, new; decided on 22 December 2026 and built in
+   D-127).** Adding a person by typing a number still
    adds, at once, whatever account has that number (the case F-36 first
    described); and a number typed for someone new stays on an unused
    account until its link is used, so a typing mistake can keep that number
@@ -2775,8 +2829,9 @@ request #29), part 2 (D-122: email before the domain exists) as
 browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
 account, the shop and buying in the same design) as `ef363b2` (pull
 request #34). Of the founder's three-part request of 22 December 2026,
-part 1 (D-126: the checks tell the truth) is on branch
-`claude/gifted-keller-ydh0rc` (pull request #36); its checks and merge are
+part 1 (D-126: the checks tell the truth) is merged as `c8b13e7` (pull request
+#36); part 2 (D-127: nobody joins a team by a typed phone number) is on branch
+`claude/gifted-keller-ydh0rc-part2` (pull request #37); its checks and merge are
 in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web

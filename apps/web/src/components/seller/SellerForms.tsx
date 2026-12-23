@@ -370,32 +370,6 @@ export function PayoutForm({ sellerId, t, kinds }: { sellerId: string; t: T; kin
   );
 }
 
-// -- the team ------------------------------------------------------------------------
-
-export function AddMemberForm({ sellerId, t, roles }: { sellerId: string; t: T; roles: Messages["labels"]["sellerRole"] }) {
-  const s = t.seller;
-  return (
-    <SellerForm
-      t={t}
-      label={s.memberAdd}
-      reset
-      onSubmit={(form) =>
-        browserApi.POST("/api/v1/seller/{seller_id}/members", {
-          params: { path: { seller_id: sellerId } },
-          body: { phone: text(form, "phone"), role: text(form, "role") as Schemas["MemberIn"]["role"] },
-        })
-      }
-    >
-      <Field label={s.memberPhone}><input name="phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
-      <Field label={s.memberRole} hint={t.apiErrors.role_not_available}>
-        <select name="role" className={FIELD}>
-          {(["manager", "catalogue", "orders", "finance"] as const).map((role) => <option key={role} value={role}>{roles[role]}</option>)}
-        </select>
-      </Field>
-    </SellerForm>
-  );
-}
-
 // -- a new offer ---------------------------------------------------------------------
 
 export function AddOfferForm({ lang, sellerId, product, variants, defaultLowStock, t, conditions }: {

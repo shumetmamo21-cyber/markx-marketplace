@@ -43,7 +43,11 @@ from tests.conftest import (
     error_code,
 )
 from tests.deployment.test_production_config import production
-from tests.factories import make_seller, staff_client
+from tests.factories import (
+    join_team,
+    make_seller,
+    staff_client,
+)
 
 PHONE = "0911234567"
 OTHER = "0922334455"
@@ -242,10 +246,8 @@ def test_a_store_team_member_can_neither_see_nor_change_a_colleagues_telegram(
     on the caller's own account, and nothing a store shows names it."""
     staff = staff_client(db, "0911000200", StaffRole.OPERATIONS)
     owner, seller_id = make_seller(staff, "0911000001")
-    assert (
-        owner.post(f"/seller/{seller_id}/members", json={"phone": "0911000050"}).status_code == 201
-    )
     manager = _person("0911000050")
+    join_team(owner, seller_id, manager)
     _, token = _start(manager)
     _open_link(token)
     assert _state(manager)["state"] == "connected"

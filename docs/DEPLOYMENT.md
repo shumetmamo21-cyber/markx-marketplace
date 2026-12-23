@@ -141,10 +141,15 @@ key** in `/root/markx-recovery/` (below).
   longer reaches it. Make its invitation link by hand, once, with the second
   snippet in the same section of `docs/SETUP.md`, open it in Telegram and
   share the number with the bot's button; then sign in as above.
-- **Accounts made by number that have no Telegram account** (D-121). Since
-  D-121 each is reached only by its owner signing in with its email address
-  and password, or by an invitation link (Team page for a shop's member,
-  Staff accounts page for staff). To see how many there are, on the server:
+- **Everyone else joins by an invitation link** (F-37, D-127): a super
+  administrator makes one on the Staff accounts page and confirms whoever
+  accepted it; a shop's owner or manager does the same on the Team page. No
+  account is made from a typed phone number any more.
+- **Accounts made by number before that, without a Telegram account** (D-121).
+  Since D-121 each is reached only by its owner signing in with its email
+  address and password, or by the older invitation link (Team page for a
+  shop's member, Staff accounts page for staff). To see how many there are, on
+  the server:
 
   ```bash
   docker compose ... exec -T postgres psql -U postgres -d markx -c "
@@ -163,7 +168,8 @@ key** in `/root/markx-recovery/` (below).
   of staff and team members get an invitation link; an account with an
   email address signs in with it and connects Telegram on its account page;
   any other account has no way in while SMS is off, and needs the founder's
-  decision (F-24, F-37).
+  decision (F-24). How the number of an unused account can be freed:
+  `docs/DECISIONS.md`, D-127, section 6.
 - **Alerts** stand on the staff area's Operations page, but until the staff
   Telegram group exists they reach nobody's phone, only the log: set
   `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch

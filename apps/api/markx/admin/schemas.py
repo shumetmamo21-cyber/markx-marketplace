@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from markx.accounts.models import StaffRole
+from markx.teams.schemas import OwnName
 
 
 class AuditEntryOut(BaseModel):
@@ -57,20 +58,17 @@ class StaffAccountOut(BaseModel):
     )
 
 
-class StaffCreateIn(BaseModel):
-    phone: str = Field(min_length=9, max_length=24)
-    name: str = Field(min_length=2, max_length=100)
+class StaffInvitationIn(BaseModel):
+    """A new invitation link to MarkX's staff (F-37, D-127). No phone number
+    and no password of the person: whoever opens the link signs in to their
+    own account and chooses their own password and authenticator."""
+
     role: StaffRole
-    password: str = Field(min_length=12, max_length=200)
-
-
-class NewStaffOut(BaseModel):
-    """The authenticator secret is shown here once and never again: the new
-    member scans `provisioning_uri` into their authenticator app."""
-
-    staff: StaffAccountOut
-    totp_secret: str
-    provisioning_uri: str
+    name: OwnName | None = Field(
+        default=None,
+        description="The caller's own name, which the invited person sees. Needed when the "
+        "caller's account has none yet (`name_required`); one that has a name keeps it.",
+    )
 
 
 class StaffRoleIn(BaseModel):

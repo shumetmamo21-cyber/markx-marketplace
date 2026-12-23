@@ -64,6 +64,7 @@ from tests.factories import (
     add_to_cart,
     address_body,
     checkout,
+    join_team,
     make_seller,
     staff_client,
     telegram_init_data,
@@ -882,8 +883,10 @@ def test_staff_in_the_accounts_own_shop_cannot_approve_its_code(
     assert owner.post("/me/email", json={"email": EMAIL, "password": PASSWORD}).status_code == 200
     order = _buy(bazaar, owner)
     support = staff_client(db, SUPPORT, StaffRole.SUPPORT)
-    joined = owner.post(f"/seller/{seller_id}/members", json={"phone": SUPPORT, "role": "manager"})
-    assert joined.status_code == 201, joined.text
+    # In the shop's team as themselves: with their own account, by a link (D-127).
+    themselves = ApiClient()
+    themselves.sign_in(SUPPORT)
+    join_team(owner, seller_id, themselves)
     made = _code_for(ops, _lookup(ops).json()["user_id"], _check(order))
     assert made.status_code == 201, made.text
     assert made.json()["needs_approval"] is True

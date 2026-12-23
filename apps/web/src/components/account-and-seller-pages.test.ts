@@ -148,6 +148,9 @@ const TELLS: [string, unknown, string[], Record<string, string>?][] = [
   ["the shop's documents", DocumentsPage, [`${SHOP}/documents`]],
   ["the shop's payout accounts", PayoutPage, [`${SHOP}/payout-accounts`]],
 ];
+/** What the API says of the places in the shop's team (D-127). */
+const room = (over: object = {}) => ({ can_invite: true, reason: null, roles: ["manager"], seats: 2, members: 1, places_free: 1, invitations: [], ...over });
+
 /** The one thing each page is about. */
 const ABOUT: [string, unknown, string][] = [
   ["the orders", OrdersPage, "/api/v1/me/orders"],
@@ -179,6 +182,8 @@ beforeEach(() => {
   answers = {
     ...Object.fromEntries(Object.keys(NOTHING).map((path) => [path, []])),
     "/api/v1/me/orders/count": { to_receive: 0 },
+    // What the shop's team has room for (D-127): the team page asks this too.
+    [`${SHOP}/invitations`]: room(),
     "/api/v1/me/telegram": { available: true, state: "none", telegram_messages_on: false },
     "/api/v1/delivery/zones": [],
     "/api/v1/search": { results: [] },
@@ -1150,9 +1155,75 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(applying.split(level)).toHaveLength(2);
   });
 
-  it("say before a member is added which role can be given", async () => {
+  it("offer on the team page only what would not be refused, and never a phone number to type (D-127)", async () => {
     answers[`${SHOP}/members`] = [];
-    expect(await draw(TeamPage)).toContain(en.apiErrors.role_not_available);
+    const offers = `>${en.invite.make}</button>`;
+    const one = await draw(TeamPage);
+    // One role that can be given: it is said, not asked.
+    expect(one).toContain(fill(en.invite.roleIs, { role: en.labels.sellerRole.manager }));
+    expect(one).toContain(fill(en.invite.places, { free: 1, seats: 2 }));
+    expect(one).toContain(offers);
+    expect(one).not.toMatch(/<select|type="tel"|name="phone"/);
+    // Several: only those the API says can be given today.
+    answers[`${SHOP}/invitations`] = room({ roles: ["manager", "orders"] });
+    const several = await draw(TeamPage);
+    expect([...several.matchAll(/<option value="([a-z]+)"/g)].map(([, role]) => role)).toEqual(["manager", "orders"]);
+    // No place, no approved shop, no team at all: why, and nothing to press.
+    for (const reason of ["seat_limit_reached", "member_needs_approved_shop", "individual_has_no_team", "seller_closed"] as const) {
+      answers[`${SHOP}/invitations`] = room({ can_invite: false, reason, places_free: 0 });
+      const html = await draw(TeamPage);
+      expect(html, reason).toContain(en.apiErrors[reason]);
+      expect(html, reason).not.toContain(offers);
+    }
+  });
+
+  it("show whoever made a link who accepted it, and let nobody else confirm (D-127)", async () => {
+    answers[`${SHOP}/members`] = [];
+    const link = (over: object) => ({ id: "i", role: "manager", status: "pending", created_at: "2026-12-01T09:00:00Z", expires_at: "2099-12-04T09:00:00Z", invited_by: "Hana", mine: true, accepted_at: null, accepted_by: null, ...over });
+    const accepted = { status: "accepted", accepted_at: "2026-12-01T10:00:00Z", accepted_by: { name: "Sara", phone: "+251911000050", phone_last4: "0050", email: "sara@example.com" } };
+    const drawn = async (over: object) => {
+      answers[`${SHOP}/invitations`] = room({ can_invite: false, reason: "seat_limit_reached", places_free: 0, invitations: [link(over)] });
+      return draw(TeamPage);
+    };
+    const waiting = await drawn({});
+    expect(waiting).toContain(en.invite.pending);
+    expect(waiting).toContain(`>${en.invite.cancel}</button>`);
+    expect(waiting).not.toContain(`>${en.invite.confirm}</button>`);
+    const mine = await drawn(accepted);
+    expect(mine).toContain(fill(en.invite.accepted, { who: "Sara" }));
+    for (const detail of ["+251911000050", "sara@example.com", en.invite.doubt, `>${en.invite.confirm}</button>`, `>${en.invite.notThem}</button>`]) expect(mine).toContain(detail);
+    expect(mine).not.toContain(en.invite.unproven);
+    // Both answers say of whom, for whoever goes by ear.
+    expect(mine.match(/aria-describedby="accepted-i"/g)).toHaveLength(2);
+    expect(mine).toContain('id="accepted-i"');
+    // Everyone else who manages the team sees that somebody accepted, and not
+    // who: the person was told that only whoever invited them sees it.
+    for (const seen of [null, accepted.accepted_by]) {
+      const others = await drawn({ ...accepted, accepted_by: seen, mine: false, invited_by: "Abel" });
+      expect(others).toContain(fill(en.invite.acceptedOther, { maker: "Abel" }));
+      for (const detail of ["Sara", "+251911000050", "sara@example.com", `>${en.invite.confirm}</button>`]) expect(others).not.toContain(detail);
+      expect(others).toContain(`>${en.invite.cancel}</button>`);
+    }
+    // Someone whose account has no name is called by their number.
+    expect(await drawn({ ...accepted, accepted_by: { ...accepted.accepted_by, name: null } })).toContain(fill(en.invite.accepted, { who: "+251911000050" }));
+    // An account made with an email address nobody has confirmed: anyone can
+    // have typed that name, and the page says so before the button.
+    const nameOnly = await drawn({ ...accepted, accepted_by: { name: "Sara", phone: null, phone_last4: null, email: null } });
+    expect(nameOnly.indexOf(en.invite.unproven)).toBeGreaterThan(0);
+    expect(nameOnly.indexOf(en.invite.unproven)).toBeLessThan(nameOnly.indexOf(`>${en.invite.confirm}</button>`));
+    // Among MarkX's staff only the last digits are shown: they are proof too.
+    expect(await drawn({ ...accepted, accepted_by: { name: "Sara", phone: null, phone_last4: "0050", email: null } })).not.toContain(en.invite.unproven);
+  });
+
+  it("ask whoever makes a link for a name when their account has none, so that the person sees who invites them (D-127)", async () => {
+    answers[`${SHOP}/members`] = [];
+    answers[`${SHOP}/invitations`] = room({});
+    const before = me.name;
+    me.name = null;
+    expect(await draw(TeamPage)).toMatch(new RegExp(`${en.invite.yourName}</span><input[^>]* required=""[^>]* name="name"|${en.invite.yourName}</span><input[^>]*name="name"[^>]*required`));
+    me.name = "Almaz";
+    expect(await draw(TeamPage)).not.toContain(en.invite.yourName);
+    me.name = before;
   });
 
   it("tell MarkX staff, where they refuse a shop's application, that the shop reads their reason", () => {

@@ -45,7 +45,8 @@
 //    whose answer was lost: whatever is changed afterwards leads to it, there
 //    is no second one, and its page says that it is as it was sent first.
 // 9. The team, an offer and a listing's photos: of two quick taps the second
-//    does nothing; someone taken off the team is put back with one tap, a new
+//    does nothing; someone joins the team by a link and is confirmed (D-127);
+//    someone taken off the team is put back with one tap, a new
 //    offer is named above the list, and a photo goes only after a question.
 // 10. Checkout as a guest with something in the cart, up to the button; a
 //    number too short to be one is named as the reason.
@@ -72,7 +73,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -668,10 +669,25 @@ try {
 
   // 9. The team, an offer, and a listing's photos.
   const helper = `923${randomInt(100000, 1000000)}`;
-  await shop.goto(`${overview}/team`);
-  await shop.getByLabel('Phone number').fill(`0${helper}`);
-  await shop.locator('select[name=role]').selectOption('manager');
-  await shop.getByRole('button', { name: 'Add to the team' }).tap();
+  // Somebody with their own account joins by a link (D-127): the shop makes
+  // it here, they accept, the shop confirms who it was.
+  const helperContext = await browser.newContext(PHONE);
+  const joining = await helperContext.newPage();
+  watch(joining, 'helper');
+  await joining.goto(`${BASE}/en/sign-in?next=/en/account?show=menu`);
+  await signIn(joining, `0${helper}`);
+  await joining.waitForURL(menu);
+  await shop.goto(`${overview}/team`, { waitUntil: 'networkidle' });
+  await nameTheInviter(main(shop));
+  await shop.getByRole('button', { name: 'Make an invitation link' }).tap();
+  const token = teamToken((await shop.locator('[data-team-link]').innerText()).trim());
+  // Their account is called by its number: the name is their number here too.
+  expect((await caller(joining)('POST', '/api/v1/me/team-invitation/accept', { token, name: `+251${helper}` })).status === 200, 'the link was not accepted');
+  await helperContext.close();
+  await shop.reload();
+  await main(shop).getByText(`+251${helper} accepted. Is this the person you invited?`).waitFor();
+  await tapTwice(shop, main(shop).getByRole('button', { name: 'Yes, confirm' }));
+  await main(shop).getByRole('status').filter({ hasText: `+251${helper} is in the team now.` }).waitFor();
   const member = main(shop).locator('li', { hasText: helper });
   const team = await (async () => { await member.waitFor(); return main(shop).locator('li').count(); })();
   const remove = member.getByRole('button', { name: 'Remove from the team' });
@@ -680,7 +696,7 @@ try {
   const gone = `+251${helper} is no longer in the team.`;
   await main(shop).getByRole('status').filter({ hasText: gone }).waitFor();
   await accessible(shop, 'the team, somebody just removed (en)');
-  await shop.getByRole('button', { name: 'Add again' }).tap();
+  await shop.getByRole('button', { name: 'Put back' }).tap();
   await member.waitFor();
   await readOut(shop, `+251${helper} is in the team again.`, 'after somebody was put back');
   expect((await main(shop).locator('li').count()) === team, 'the second tap has removed somebody else');

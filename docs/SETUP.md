@@ -436,8 +436,11 @@ phone number, and press the bot's "Share my phone number" button. The link
 works once, only for that number, and only while nobody has ever signed in
 to the account. Any shop's team seat on the account is switched off when the
 link is accepted (that shop can add the person again).
-Later members of staff get their link from a super administrator on the
-Staff accounts page.
+Everyone after the first joins by an invitation link that a super
+administrator makes on the Staff accounts page and confirms once the person
+has accepted it with their own account (F-37, D-127); nobody is added by a
+phone number there. That page still offers the older link, the one above, for
+a staff account that was made from a number before D-127 and never signed in to.
 
 Then, in the interactive API description at `/api/v1/docs`: sign in at
 `/auth/staff/sign-in`, invite a phone number at `/admin/sellers/invitations`,

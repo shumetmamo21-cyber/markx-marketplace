@@ -24,6 +24,7 @@ from tests.conftest import ApiClient, error_code
 from tests.factories import (
     add_to_cart,
     checkout,
+    join_team,
     make_buyer,
     phone_body,
     propose_product,
@@ -50,10 +51,11 @@ class Market(Bazaar):
         self.insider = staff_client(db, INSIDER, StaffRole.SUPER_ADMIN)
         self.outsider = staff_client(db, OUTSIDER, StaffRole.SUPER_ADMIN)
         self.shopper_staff = staff_client(db, SHOPPER, StaffRole.SUPER_ADMIN)
-        # The insider is added to Alpha's team by its owner, by phone number:
-        # the same person, so the same account.
-        added = self.a.post(f"/seller/{self.a_id}/members", json={"phone": INSIDER})
-        assert added.status_code == 201, added.text
+        # The insider joins Alpha's team by its owner's invitation link (D-127),
+        # signed in as themselves: the same person, so the same account.
+        themselves = ApiClient()
+        themselves.sign_in(INSIDER)
+        join_team(self.a, self.a_id, themselves)
         # The shopper signs in by phone code as any buyer does.
         self.shopper, self.shopper_address = make_buyer(SHOPPER, self.area_id)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
@@ -9,45 +9,10 @@ import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 
 import { ProblemNotice } from "../Resilience";
+import { button, field, StaffForm } from "./StaffForm";
 
 type T = Pick<Messages, "admin" | "apiErrors">;
 type Result = { error?: unknown };
-
-const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
-// Green for every positive step, red only for what takes something away (D-113).
-const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-const dangerButton = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
-
-/** One staff form: runs the call, shows the API's refusal in words, refreshes on success. */
-function StaffForm({ t, onSubmit, children, label, danger = false }: { t: T; onSubmit: (form: FormData) => Promise<Result>; children: ReactNode; label: string; danger?: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
-  return (
-    <form
-      method="post"
-      className="space-y-3"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        setBusy(true);
-        setMessage(null);
-        const { error } = await onSubmit(form);
-        setBusy(false);
-        if (error) setMessage({ ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) });
-        else {
-          setMessage({ ok: true, text: t.admin.done, code: "" });
-          router.refresh();
-        }
-      }}
-    >
-      {children}
-      <button type="submit" disabled={busy} className={danger ? dangerButton : button}>{label}</button>
-      {message?.ok ? <p role="status" className="font-semibold text-highland">{message.text}</p> : null}
-      {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
-    </form>
-  );
-}
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -397,84 +362,6 @@ export function SettingForm({ settingKey, kind, value, t }: { settingKey: string
         // A day setting (D-117) is picked as a day; the API checks it again.
         <input name="value" aria-label={settingKey} type={kind === "int" ? "number" : kind === "date" ? "date" : "text"} step={kind === "int" ? 1 : undefined} required defaultValue={String(value)} className={field} />
       )}
-    </StaffForm>
-  );
-}
-
-const STAFF_ROLES = ["super_admin", "operations", "support", "catalogue", "finance"] as const;
-type StaffRole = (typeof STAFF_ROLES)[number];
-
-export function CreateStaffForm({ t, roleLabels }: { t: T; roleLabels: Record<StaffRole, string> }) {
-  const a = t.admin;
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ code: string; text: string } | null>(null);
-  // Shown once, from the API's answer; never stored or sent anywhere else.
-  const [secret, setSecret] = useState<{ secret: string; uri: string } | null>(null);
-  return (
-    <div className="space-y-3">
-      <form
-        method="post"
-        className="space-y-3"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setBusy(true);
-          setError(null);
-          setSecret(null);
-          const { data, error: refused } = await browserApi.POST("/api/v1/admin/staff", {
-            body: { phone: text(form, "phone"), name: text(form, "name"), role: text(form, "role") as StaffRole, password: String(form.get("password") ?? "") },
-          });
-          setBusy(false);
-          if (refused || !data) setError({ code: errorCode(refused), text: apiErrorText(t, errorCode(refused)) });
-          else {
-            setSecret({ secret: data.totp_secret, uri: data.provisioning_uri });
-            router.refresh();
-          }
-        }}
-      >
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="space-y-1"><span className="block text-sm font-semibold">{a.staffName}</span><input name="name" required minLength={2} maxLength={100} className={field} /></label>
-          <label className="space-y-1"><span className="block text-sm font-semibold">{a.staffPhone}</span><input name="phone" type="tel" required minLength={9} maxLength={24} className={field} /></label>
-          <label className="space-y-1">
-            <span className="block text-sm font-semibold">{a.staffRole}</span>
-            <select name="role" defaultValue="support" className={field}>
-              {STAFF_ROLES.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1"><span className="block text-sm font-semibold">{a.staffPassword}</span><input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={200} className={field} /></label>
-        </div>
-        <button type="submit" disabled={busy} className={button}>{a.createStaff}</button>
-        {error ? <ProblemNotice code={error.code} text={error.text} retry="submit" busy={busy} /> : null}
-      </form>
-      {secret ? (
-        <section role="status" className="space-y-2 rounded-card border-2 border-highland bg-white p-4">
-          <h3 className="font-bold">{a.secretTitle}</h3>
-          <p className="text-sm">{a.secretLead}</p>
-          <p><code className="break-all text-lg font-bold">{secret.secret}</code></p>
-          <p className="text-sm">{a.secretUri} <code className="break-all">{secret.uri}</code></p>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-export function StaffRoleForm({ staffId, role, t, roleLabels }: { staffId: string; role: string; t: T; roleLabels: Record<StaffRole, string> }) {
-  const a = t.admin;
-  return (
-    <StaffForm t={t} label={a.changeRole} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/role", { params: { path: { staff_id: staffId } }, body: { role: text(form, "role") as StaffRole } })}>
-      <select name="role" defaultValue={role} aria-label={a.staffRole} className={field}>
-        {STAFF_ROLES.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
-      </select>
-    </StaffForm>
-  );
-}
-
-export function StaffActiveForm({ staffId, active, t }: { staffId: string; active: boolean; t: T }) {
-  const a = t.admin;
-  return (
-    <StaffForm t={t} danger={active} label={active ? a.switchOff : a.switchOn} onSubmit={(form) => browserApi.POST("/api/v1/admin/staff/{staff_id}/active", { params: { path: { staff_id: staffId } }, body: { active: !active, reason: text(form, "reason") } })}>
-      <label className="block space-y-1"><span className="text-sm font-semibold">{a.switchReason}</span><input name="reason" required minLength={3} maxLength={500} className={field} /></label>
     </StaffForm>
   );
 }

@@ -5024,6 +5024,68 @@
         "title": "InvitationOut",
         "type": "object"
       },
+      "InvitedPersonOut": {
+        "additionalProperties": false,
+        "description": "The person who accepted an invitation to a team, as its maker sees\nthem before confirming (D-127). They were told so before accepting.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address, only once its owner has confirmed it (D-122).",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the person wrote it on their own account.",
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole number, for a shop's team (as its team list shows it). Never for MarkX's staff.",
+            "title": "Phone"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last four digits of the number, if any.",
+            "title": "Phone Last4"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "phone_last4",
+          "email"
+        ],
+        "title": "InvitedPersonOut",
+        "type": "object"
+      },
       "JobOut": {
         "properties": {
           "consecutive_failures": {
@@ -5583,33 +5645,6 @@
         "title": "MeOut",
         "type": "object"
       },
-      "MemberIn": {
-        "additionalProperties": false,
-        "properties": {
-          "phone": {
-            "maxLength": 24,
-            "minLength": 9,
-            "title": "Phone",
-            "type": "string"
-          },
-          "role": {
-            "default": "manager",
-            "enum": [
-              "manager",
-              "catalogue",
-              "orders",
-              "finance"
-            ],
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "phone"
-        ],
-        "title": "MemberIn",
-        "type": "object"
-      },
       "MemberOut": {
         "additionalProperties": false,
         "properties": {
@@ -5955,29 +5990,6 @@
           "has_page"
         ],
         "title": "NamedStoreOut",
-        "type": "object"
-      },
-      "NewStaffOut": {
-        "description": "The authenticator secret is shown here once and never again: the new\nmember scans `provisioning_uri` into their authenticator app.",
-        "properties": {
-          "provisioning_uri": {
-            "title": "Provisioning Uri",
-            "type": "string"
-          },
-          "staff": {
-            "$ref": "#/components/schemas/StaffAccountOut"
-          },
-          "totp_secret": {
-            "title": "Totp Secret",
-            "type": "string"
-          }
-        },
-        "required": [
-          "staff",
-          "totp_secret",
-          "provisioning_uri"
-        ],
-        "title": "NewStaffOut",
         "type": "object"
       },
       "NotificationOut": {
@@ -11747,37 +11759,31 @@
         "title": "StaffActiveIn",
         "type": "object"
       },
-      "StaffCreateIn": {
+      "StaffInvitationIn": {
+        "description": "A new invitation link to MarkX's staff (F-37, D-127). No phone number\nand no password of the person: whoever opens the link signs in to their\nown account and chooses their own password and authenticator.",
         "properties": {
           "name": {
-            "maxLength": 100,
-            "minLength": 2,
-            "title": "Name",
-            "type": "string"
-          },
-          "password": {
-            "maxLength": 200,
-            "minLength": 12,
-            "title": "Password",
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 24,
-            "minLength": 9,
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.",
+            "title": "Name"
           },
           "role": {
             "$ref": "#/components/schemas/StaffRole"
           }
         },
         "required": [
-          "phone",
-          "name",
-          "role",
-          "password"
+          "role"
         ],
-        "title": "StaffCreateIn",
+        "title": "StaffInvitationIn",
         "type": "object"
       },
       "StaffListingOut": {
@@ -12334,6 +12340,26 @@
           "role"
         ],
         "title": "StaffRoleIn",
+        "type": "object"
+      },
+      "StaffSetupOut": {
+        "additionalProperties": false,
+        "description": "The authenticator secret of a future member of staff, shown to them\nonce, before they accept (D-127). Whoever invited them never sees it.",
+        "properties": {
+          "provisioning_uri": {
+            "title": "Provisioning Uri",
+            "type": "string"
+          },
+          "totp_secret": {
+            "title": "Totp Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "totp_secret",
+          "provisioning_uri"
+        ],
+        "title": "StaffSetupOut",
         "type": "object"
       },
       "StaffSignInIn": {
@@ -12974,6 +13000,386 @@
           "created_at"
         ],
         "title": "SynonymOut",
+        "type": "object"
+      },
+      "TeamInvitationAcceptIn": {
+        "additionalProperties": false,
+        "description": "Accept an invitation. For MarkX's staff also the person's own new\nstaff password, and a code from the authenticator app they set up with\n`/me/team-invitation/staff-setup`.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own name, for whoever invited them. Needed when the account has none yet (`name_required`); an account that has a name keeps it.",
+            "title": "Name"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "token": {
+            "description": "What stands after the # in the invitation link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TeamInvitationAcceptIn",
+        "type": "object"
+      },
+      "TeamInvitationIn": {
+        "additionalProperties": false,
+        "description": "A new invitation link to this shop's team (F-37, D-127). No phone\nnumber: the person who opens the link signs in to their own account.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own name, which the invited person sees. Needed when the caller's account has none yet (`name_required`); one that has a name keeps it.",
+            "title": "Name"
+          },
+          "role": {
+            "default": "manager",
+            "enum": [
+              "manager",
+              "catalogue",
+              "orders",
+              "finance"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "title": "TeamInvitationIn",
+        "type": "object"
+      },
+      "TeamInvitationMadeOut": {
+        "additionalProperties": false,
+        "description": "A new invitation link to a team (F-37, D-127). The link exists only\nin this answer: MarkX keeps a keyed hash of it. The person opens it,\nsigns in to their own account, and accepts or declines; nobody is added\nuntil whoever made the link confirms the person who accepted.",
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/TeamInvitationOut"
+          },
+          "link": {
+            "description": "The one-time link to give to the person.",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "invitation"
+        ],
+        "title": "TeamInvitationMadeOut",
+        "type": "object"
+      },
+      "TeamInvitationOut": {
+        "additionalProperties": false,
+        "description": "An open invitation to a team, for one role (F-37, D-127). Never the\nlink: MarkX keeps only a keyed hash of it.",
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvitedPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who accepted, for whoever made the link and nobody else (`mine`)."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "The link, an acceptance and the confirmation all end here.",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of whoever made the link.",
+            "title": "Invited By"
+          },
+          "mine": {
+            "description": "The caller made this link: only they can confirm it.",
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "description": "`pending`: nobody has accepted yet. `accepted`: one person accepted and waits for the confirmation of whoever made the link.",
+            "enum": [
+              "pending",
+              "accepted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status",
+          "created_at",
+          "expires_at",
+          "invited_by",
+          "mine",
+          "accepted_at",
+          "accepted_by"
+        ],
+        "title": "TeamInvitationOut",
+        "type": "object"
+      },
+      "TeamInvitationTokenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "What stands after the # in the invitation link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TeamInvitationTokenIn",
+        "type": "object"
+      },
+      "TeamInvitationViewOut": {
+        "additionalProperties": false,
+        "description": "An invitation as the invited person sees it (D-127).",
+        "properties": {
+          "cannot_accept": {
+            "anyOf": [
+              {
+                "enum": [
+                  "already_member",
+                  "already_staff",
+                  "staff_telegram_required",
+                  "staff_sign_in_again"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why accepting would be refused, so the page says it instead.",
+            "title": "Cannot Accept"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of whoever made the link.",
+            "title": "Invited By"
+          },
+          "kind": {
+            "enum": [
+              "seller_member",
+              "staff"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shop, for an invitation to a shop's team.",
+            "title": "Shop Name"
+          },
+          "state": {
+            "description": "`open`: accept or decline. `waiting`: you accepted; whoever invited you has not confirmed yet, and nothing was added to your account. `joined`: confirmed. `made_by_you`: you made this link yourself.",
+            "enum": [
+              "open",
+              "waiting",
+              "joined",
+              "made_by_you"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "shop_name",
+          "seller_id",
+          "invited_by",
+          "expires_at",
+          "state",
+          "cannot_accept"
+        ],
+        "title": "TeamInvitationViewOut",
+        "type": "object"
+      },
+      "TeamRoomOut": {
+        "additionalProperties": false,
+        "description": "What this shop's team has room for today (D-127), so the page offers\nonly what would not be refused, and the open invitations.",
+        "properties": {
+          "can_invite": {
+            "title": "Can Invite",
+            "type": "boolean"
+          },
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/TeamInvitationOut"
+            },
+            "title": "Invitations",
+            "type": "array"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "places_free": {
+            "description": "Places neither taken by a member nor held by an open invitation.",
+            "title": "Places Free",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller_closed",
+                  "individual_has_no_team",
+                  "member_needs_approved_shop",
+                  "seat_limit_reached"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no invitation can be made now: the code of the refusal.",
+            "title": "Reason"
+          },
+          "roles": {
+            "description": "The roles that can be given today.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "seats": {
+            "description": "The places of the shop's plan, the owner's included.",
+            "title": "Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "can_invite",
+          "reason",
+          "roles",
+          "seats",
+          "members",
+          "places_free",
+          "invitations"
+        ],
+        "title": "TeamRoomOut",
         "type": "object"
       },
       "TelegramConnectionOut": {
@@ -18101,14 +18507,57 @@
         "tags": [
           "admin: operations"
         ]
+      }
+    },
+    "/api/v1/admin/staff/invitations": {
+      "get": {
+        "description": "The open invitation links to MarkX's staff (F-37, D-127), oldest\nfirst: who accepted each, to be confirmed by whoever made it.",
+        "operationId": "list_staff_invitations_api_v1_admin_staff_invitations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamInvitationOut"
+                  },
+                  "title": "Response List Staff Invitations Api V1 Admin Staff Invitations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Staff Invitations",
+        "tags": [
+          "admin: operations"
+        ]
       },
       "post": {
-        "operationId": "create_staff_api_v1_admin_staff_post",
+        "description": "A new invitation link to MarkX's staff, for one role (F-37, D-127).\nNo member of staff is made from a typed phone number. The person opens\nthe link, signs in to their own account, chooses their own password and\nauthenticator, and accepts; nobody becomes staff until whoever made the\nlink confirms. The link works for one person, ends when `expires_at` is\nreached and can be cancelled; it is shown only here. `lang` is the\nlanguage the page behind the link opens in; `name` is needed when the\ncaller's own account has none.",
+        "operationId": "make_staff_invitation_api_v1_admin_staff_invitations_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "enum": [
+                "am",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StaffCreateIn"
+                "$ref": "#/components/schemas/StaffInvitationIn"
               }
             }
           },
@@ -18119,7 +18568,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NewStaffOut"
+                  "$ref": "#/components/schemas/TeamInvitationMadeOut"
                 }
               }
             },
@@ -18136,7 +18585,95 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create Staff",
+        "summary": "Make Staff Invitation",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/staff/invitations/{invitation_id}": {
+      "delete": {
+        "description": "Cancel an open invitation link: its maker, or any other super\nadministrator. It stops working at once, also for a person who had\naccepted and was waiting.",
+        "operationId": "cancel_staff_invitation_api_v1_admin_staff_invitations__invitation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Staff Invitation",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/staff/invitations/{invitation_id}/confirm": {
+      "post": {
+        "description": "Whoever made the link confirms the person who accepted it. Only this\nmakes the staff account, with the password and authenticator the person\nchose. Only the maker of the link can do this (`invitation_not_yours`).",
+        "operationId": "confirm_staff_invitation_api_v1_admin_staff_invitations__invitation_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Staff Invitation",
         "tags": [
           "admin: operations"
         ]
@@ -22065,6 +22602,174 @@
         ]
       }
     },
+    "/api/v1/me/team-invitation/accept": {
+      "post": {
+        "description": "Accept the invitation. Nothing is added to the account yet: whoever\nmade the link sees the person's name (and number, for a shop's team)\nand confirms. For MarkX's staff also `password` and `totp_code`.",
+        "operationId": "accept_team_invitation_api_v1_me_team_invitation_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInvitationAcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInvitationViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Team Invitation",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/team-invitation/decline": {
+      "post": {
+        "description": "Decline the invitation, or take an acceptance back while it waits.\nThe link is used up either way, and nothing is added.",
+        "operationId": "decline_team_invitation_api_v1_me_team_invitation_decline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInvitationTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Team Invitation",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/team-invitation/staff-setup": {
+      "post": {
+        "description": "A new authenticator secret for an invitation to MarkX's staff, before\naccepting it: shown to the invited person only, once. Asking again ends\nthe one before. Accepting then needs a code from it.",
+        "operationId": "set_up_staff_sign_in_api_v1_me_team_invitation_staff_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInvitationTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Up Staff Sign In",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/team-invitation/view": {
+      "post": {
+        "description": "Who invites the signed-in person, to which team and for which role\n(F-37, D-127). Every link that no longer works, for whatever reason,\ngives one answer: `invitation_ended`.",
+        "operationId": "see_team_invitation_api_v1_me_team_invitation_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInvitationTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInvitationViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "See Team Invitation",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/telegram": {
       "delete": {
         "description": "Disconnect Telegram and cancel any link not used yet (D-093). Always\nallowed; the next sign-in with Telegram connects it again (D-101).",
@@ -23253,6 +23958,224 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/invitations": {
+      "get": {
+        "description": "What this shop's team has room for today, and its open invitation\nlinks (F-37, D-127): nobody joins a team by a typed phone number. The\npage offers only what `can_invite`, `roles` and `places_free` allow.",
+        "operationId": "list_team_invitations_api_v1_seller__seller_id__invitations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRoomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Team Invitations",
+        "tags": [
+          "seller"
+        ]
+      },
+      "post": {
+        "description": "A new invitation link to this shop's team, for one role (F-37,\nD-127). No phone number is typed and no account is made: the person\nopens the link, signs in to their own account, sees who invites them and\nfor which role, and accepts or declines. Nobody is added until whoever\nmade the link confirms the person who accepted. The link works for one\nperson, ends when `expires_at` is reached and can be cancelled; it is\nshown only here. `lang` is the language the page behind the link opens\nin; `name` is needed when the caller's own account has none. Refused as\nadding a member was: `role_not_available`, `member_needs_approved_shop`,\n`individual_has_no_team`, `seat_limit_reached` (an open link holds a\nplace).",
+        "operationId": "make_team_invitation_api_v1_seller__seller_id__invitations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "enum": [
+                "am",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInvitationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInvitationMadeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Team Invitation",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}": {
+      "delete": {
+        "description": "Cancel an open invitation link: its maker, or anyone else who may\ninvite to this team. The link stops working at once, also for a person\nwho had accepted and was waiting.",
+        "operationId": "cancel_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Team Invitation",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/invitations/{invitation_id}/confirm": {
+      "post": {
+        "description": "Whoever made the link confirms the person who accepted it\n(`accepted_by` in the list). Only this puts the person in the team:\nuntil now they could see and do nothing. Every rule is checked again.\nOnly the maker of the link can do this (`invitation_not_yours`).",
+        "operationId": "confirm_team_invitation_api_v1_seller__seller_id__invitations__invitation_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Team Invitation",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/legal": {
       "get": {
         "operationId": "read_legal_api_v1_seller__seller_id__legal_get",
@@ -24034,57 +24957,6 @@
         "tags": [
           "seller"
         ]
-      },
-      "post": {
-        "operationId": "add_member_api_v1_seller__seller_id__members_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "seller_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Seller Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MemberIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemberOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Member",
-        "tags": [
-          "seller"
-        ]
       }
     },
     "/api/v1/seller/{seller_id}/members/{member_id}": {
@@ -24190,6 +25062,60 @@
           }
         },
         "summary": "Invite Member",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/members/{member_id}/restore": {
+      "post": {
+        "description": "The way back after removing the wrong person: whoever removed a team\nmember puts them back, with the role they had, for a short while after\nthe removal. Refused (`member_back_over`) for anyone else, later, or for\nsomeone who left by themselves: then a new invitation link is the way.",
+        "operationId": "put_member_back_api_v1_seller__seller_id__members__member_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Member Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Member Back",
         "tags": [
           "seller"
         ]

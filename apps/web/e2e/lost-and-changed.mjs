@@ -47,7 +47,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, joinTeam, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -432,13 +432,13 @@ try {
   console.log(`8 a guest's order ${code} whose answer was lost, and then another address: the page says how it was sent first, and fits a phone 320 pixels wide with letters twice as large`);
 
   // 9. A manager leaves.
-  await done(shopCalls('POST', `${own}/members`, { phone: MANAGER, role: 'manager' }), 'a new manager');
   const teamContext = await browser.newContext(PHONE);
   const manager = await teamContext.newPage();
   watch(manager, 'manager');
   await manager.goto(`${BASE}/en/sign-in?next=/en/account?show=menu`);
   await signIn(manager, MANAGER);
   await manager.waitForURL(menu);
+  await joinTeam(shopCalls, sellerId, caller(manager)); // by a link (D-127)
   await manager.goto(`${overview}/team`);
   const leave = button(main(manager), 'Leave the team');
   await leave.tap();
