@@ -6,14 +6,17 @@ Addis Ababa time, never sent twice.
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
-from markx.core import settings_store
+from markx.accounts.models import User
+from markx.core import ids, settings_store
 from markx.core.db import session_scope
 from markx.notifications.models import Notification
 from markx.orders import service
@@ -21,7 +24,7 @@ from markx.orders.deadlines import ADDIS_ABABA
 from markx.performance import service as performance
 from markx.performance.models import SellerWeeklyReport
 from tests.api.test_reviews import Bought
-from tests.bazaar import Bazaar
+from tests.bazaar import A_PHONE, B_PHONE, Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.db.test_fulfilment_contention import Parcel
 from tests.factories import add_to_cart, checkout
@@ -50,6 +53,36 @@ def _alpha_week(bazaar: Bazaar) -> None:
         f"/me/orders/{problem.order['id']}/seller-orders/{so_id}/problem", json=PROBLEM
     )
     assert reported.status_code == 200, reported.text
+
+
+def _ways_to_write(phone: str) -> set[str]:
+    """One phone number as it may be written: +251911000001, 251911000001,
+    0911000001 and 911000001."""
+    local = phone.removeprefix("+").removeprefix("251").removeprefix("0")
+    return {f"+251{local}", f"251{local}", f"0{local}", local}
+
+
+def _assert_no_phone_number(
+    db: DbSession, params: dict[str, Any], *, seller_id: str, report_id: str
+) -> None:
+    """What a weekly message carries holds no phone number (D-126).
+
+    Its two identifiers are made by chance and may hold any digits, so each
+    is compared with the identifier it has to be: then it is that and
+    nothing else. Everything besides is searched for the digits `0911`, as
+    this test always did, and for the number of every account, in each way
+    of writing it."""
+    rest = dict(params)
+    assert rest.pop("seller_id", None) == seller_id
+    assert rest.pop("report_id", None) == report_id
+    searched = str(rest)
+    assert "0911" not in searched, searched
+    db.rollback()
+    phones = [phone for phone in db.scalars(select(User.phone)) if phone is not None]
+    assert len(phones) >= 3, "the staff member and both shops' owners have a number"
+    for phone in phones:
+        for written in _ways_to_write(phone):
+            assert written not in searched, (written, searched)
 
 
 def test_the_performance_page_counts_what_really_happened(bazaar: Bazaar) -> None:
@@ -107,7 +140,70 @@ def test_the_weekly_message_goes_once_to_every_trading_store(bazaar: Bazaar, db:
     alpha_note = next(n for n in told if n.params["seller_id"] == bazaar.a_id)
     assert alpha_note.params["orders_received"] == 3
     assert alpha_note.params["completed_value_santim"] == 1_850_000
-    assert "0911" not in str(alpha_note.params)
+    _assert_no_phone_number(db, alpha_note.params, seller_id=bazaar.a_id, report_id=alpha["id"])
+    beta_note = next(n for n in told if n is not alpha_note)
+    _assert_no_phone_number(db, beta_note.params, seller_id=bazaar.b_id, report_id=beta["id"])
+
+
+@pytest.fixture
+def identifiers_holding_0911(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bad luck made on purpose (D-126): every identifier MarkX makes holds
+    the digits `0911`, as about one in 7,000 does by chance."""
+
+    class _UnluckyOs:
+        @staticmethod
+        def urandom(size: int) -> bytes:
+            made = bytearray(os.urandom(size))
+            made[-6:-4] = b"\x09\x11"  # the last twelve digits begin 0911
+            return bytes(made)
+
+    monkeypatch.setattr(ids, "os", _UnluckyOs)
+
+
+def test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911(
+    identifiers_holding_0911: None, bazaar: Bazaar, db: DbSession
+) -> None:
+    """The message's two identifiers are made by chance. When they held the
+    digits `0911`, the test above took them for a phone number and failed,
+    about once in 3,500 runs. Here they always hold those digits."""
+    test_the_weekly_message_goes_once_to_every_trading_store(bazaar, db)
+    db.rollback()
+    notes = db.scalars(
+        select(Notification).where(Notification.template == "seller.weekly_report")
+    ).all()
+    assert len(notes) == 2
+    for note in notes:
+        assert "0911" in note.params["seller_id"], "the bad luck was not made"
+        assert "0911" in note.params["report_id"], "the bad luck was not made"
+
+
+def test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """The check itself (D-126): what it accepted before it still accepts,
+    and a phone number is found in any place and however it is written."""
+    report_id = str(ids.uuid7())
+    clean = {"seller_id": bazaar.a_id, "report_id": report_id, "week_start": "2026-11-16",
+             "orders_received": 3, "completed_value_santim": 1_850_000}  # fmt: skip
+
+    def check(params: dict[str, Any]) -> None:
+        _assert_no_phone_number(db, params, seller_id=bazaar.a_id, report_id=report_id)
+
+    check(clean)
+    for bad in (
+        {**clean, "owner": A_PHONE},  # a new field with the number as it is typed
+        {**clean, "owner": "+251911000001"},  # as MarkX stores it
+        {**clean, "owner": "251911000001"},
+        {**clean, "owner": "call 911000001"},
+        {**clean, "contact": {"phone": B_PHONE}},  # deeper in
+        {**clean, "week_start": "0911"},  # the four digits alone, as before
+        {**clean, "seller_id": A_PHONE},  # in place of an identifier
+        {**clean, "report_id": "0911000200"},
+        {**clean, "seller_id": bazaar.b_id},  # another shop's identifier
+        {k: v for k, v in clean.items() if k != "report_id"},  # an identifier missing
+    ):
+        with pytest.raises(AssertionError):
+            check(bad)
 
 
 def test_no_message_for_a_suspended_store_or_when_switched_off(

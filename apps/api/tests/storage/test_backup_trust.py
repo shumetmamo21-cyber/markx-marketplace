@@ -519,12 +519,19 @@ def test_record_drill_refuses_a_report_it_cannot_tie_to_a_real_set(
 # -- BK-6: a forged dump cannot run programs where it is restored ------------------------------
 
 
-def _forged_set(setup: Setup, name: str) -> str:
+def _forged_set(setup: Setup, name: str, mark: str) -> str:
     """What a compromised server could sign: a database whose restore calls
-    a function that runs a program (`COPY ... TO PROGRAM`, here the harmless
-    `true`) for every row loaded, through a CHECK constraint. The function is
-    harmless while the source is made, then its body is replaced, so making
-    the source runs nothing."""
+    a function that runs a program (`COPY ... TO PROGRAM`) for every row
+    loaded, through a CHECK constraint. The program is harmless: it writes
+    the one line it is sent into the file `mark` on the database server,
+    which is how the test knows whether it ran. The function is harmless
+    while the source is made, then its body is replaced, so making the
+    source runs nothing.
+
+    The program reads what it is sent to the end (D-126). Until then it was
+    `true`, which may end before PostgreSQL has written to it: the restore
+    that was meant to come through then failed with a broken pipe, by bad
+    luck."""
     create_database(SUPERUSER, name, bootstrap_script=BOOTSTRAP, psql_command=setup.tools.psql)
     with MIGRATOR.connect(name, autocommit=True) as conn:
         conn.execute("create function public.f(int) returns boolean volatile language plpgsql "
@@ -532,7 +539,8 @@ def _forged_set(setup: Setup, name: str) -> str:
         conn.execute("create table planted (x int check (public.f(x)))")
         conn.execute("insert into planted values (1)")
         conn.execute("create or replace function public.f(int) returns boolean volatile "
-                     "language plpgsql as $$ begin execute 'copy (select 1) to program ''true''';"
+                     "language plpgsql as $$ begin "
+                     f"execute 'copy (select 1) to program ''cat > {mark}''';"
                      " return true; end $$")  # fmt: skip
     config = setup.ctx.config.model_copy(update={"database": name})
     outcome = run_backup(replace(setup.ctx, config=config, recorder=Recorder(MIGRATOR, name)))
@@ -540,19 +548,39 @@ def _forged_set(setup: Setup, name: str) -> str:
     return str(outcome.backup_id)
 
 
+def _left_by_the_program(mark: str) -> str | None:
+    """What the forged dump's program wrote on the database server, or None
+    when it has not run there."""
+    with SUPERUSER.connect(DATABASE, autocommit=True) as conn:
+        row = conn.execute("select pg_read_file(%s, true)", (mark,)).fetchone()
+    assert row is not None
+    return None if row[0] is None else str(row[0])
+
+
+def _remove_what_the_program_left(mark: str) -> None:
+    with SUPERUSER.connect(DATABASE, autocommit=True) as conn:
+        # `cat` first: a program must read what it is sent, see _forged_set.
+        conn.execute(f"copy (select 1) to program 'cat > /dev/null; rm -f {mark}'")
+    assert _left_by_the_program(mark) is None
+
+
 def test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine(
     setup: Setup, restored_db: str, tmp_path: Path
 ) -> None:
     source = f"markx_test_forged_{uuid.uuid4().hex[:6]}"
     contrast = f"markx_test_contrast_{uuid.uuid4().hex[:6]}"
+    # A file on the database server, which only the forged dump's program writes.
+    mark = f"/tmp/markx-test-forged-{uuid.uuid4().hex}"  # noqa: S108
     try:
-        backup_id = _forged_set(setup, source)
+        backup_id = _forged_set(setup, source, mark)
+        assert _left_by_the_program(mark) is None, "making the forged set ran the program"
         # As MarkX restores (the owner role): the program is refused, the
         # restore fails, and the half-made database is gone.
         report = _restore(setup, backup_id, restored_db, None)
         assert not report.passed
         assert "pg_restore_exit_1" in report.text()
         assert not database_exists(SUPERUSER, restored_db)
+        assert _left_by_the_program(mark) is None, "the program ran on the recovery machine"
 
         # Why it matters: the same archive, restored by a SUPERUSER, runs it.
         from markx.backup.restore import Report as RestoreReport
@@ -574,16 +602,23 @@ def test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine(
         refusal = (owner_evidence / "pg_restore.stderr").read_text()
         assert "permission denied" in refusal
         assert "program" in refusal
+        assert _left_by_the_program(mark) is None, "the program ran on the recovery machine"
         drop_database(SUPERUSER, contrast)
         create_database(SUPERUSER, contrast, bootstrap_script=BOOTSTRAP,
                         psql_command=setup.tools.psql)  # fmt: skip
         pg_restore(server=SUPERUSER, target=contrast,
                    plaintext=_plaintext(verified.dump_path, setup.ring),
                    pg_restore_command=setup.tools.pg_restore, evidence_dir=super_evidence)  # fmt: skip
+        # This time it ran, once, for the one row loaded: the line it was
+        # sent is in its file on the database server.
+        assert _left_by_the_program(mark) == "1\n"
     finally:
-        for name in (source, contrast):
-            if database_exists(SUPERUSER, name):
-                drop_database(SUPERUSER, name)
+        try:
+            _remove_what_the_program_left(mark)
+        finally:
+            for name in (source, contrast):
+                if database_exists(SUPERUSER, name):
+                    drop_database(SUPERUSER, name)
 
 
 def test_the_restored_copy_is_owned_by_the_owner_role_with_the_sources_exact_grants(
