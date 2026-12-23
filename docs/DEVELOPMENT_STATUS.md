@@ -1,6 +1,11 @@
 # Development status
 
-**Last updated:** 22 December 2026, by the session carrying out **part 4,
+**Last updated:** 23 December 2026, by the session carrying out **part 1
+of the founder's three-part request of 22 December 2026** (D-126: the checks
+tell the truth), on branch `claude/gifted-keller-ydh0rc`, from `main` at
+`ef363b2` (the merge of pull request #34, D-124) with the complete history;
+pull request #36. The pull request's runs and its merge are in the session's
+report. Before it: 22 December 2026, by the session carrying out **part 4,
 the last, of the founder's four-part request of 11 December 2026** (D-124:
 the account, the shop and buying in the new design), on branch
 `claude/dreamy-volta-uplbjm-part4`, from `main` at `3b15b0c` (the merge
@@ -36,7 +41,7 @@ email and password sign-in for everyone, Telegram second, staff sign-in
 unchanged), on the same branch, from `main` at `f28a9c8` (the merge of pull
 request #26, D-118, part 1) with the complete history. The pull request's
 runs and its merge are in the session's report. **Main's
-recent merge commits:** `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
+recent merge commits:** `ef363b2`, pull request #34 (D-124); `17cfd43`, pull request #33 (D-125); `3b15b0c`, pull request #31 (D-123); `6df94a6`, pull request #30 (D-122); `6a8b792`, pull request #29 (D-121); `b7fd976`, pull request #28 (D-120); `0956778`, pull request #27 (D-119); `f28a9c8`, pull request #26 (D-118); `5c3b277`, pull
 request #25 (D-117); `248b1c5`,
 pull request #24 (D-116); `41c16ac`, pull request #23
 (D-115); `f7445b8`, pull request #22 (D-114); `a2ccab5`, pull request #21 (D-113);
@@ -54,6 +59,87 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The checks tell the truth (23 December 2026, D-126)
+
+**Part 1 of the founder's three-part request of 22 December 2026.** Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2`; pull request #36.
+**Only tests and the tools of the tests changed: no page, no rule of MarkX
+and no table. No migration; nothing deployed; no account or paid resource.**
+The founder approved changing the existing tests named here. None is
+removed, and each checks at least as much as before. No PROVISIONAL value.
+Details: `docs/DECISIONS.md`, D-126.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| The test of the two simultaneous orders must not fail by bad luck | It accepts the refusal that was missing (`delivery_choice_unknown`), and now checks that the refusal fits what really happened: which order was made, which shop the refusal names, what is left in the cart, what stock is held, and that a fourth order is refused for the limit. A new test plays each of the three possible orders of events on purpose | `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together` (changed), `test_whichever_order_reaches_the_cart_first_the_other_is_refused_for_what_happened` (new). The old list, with the unlucky order of events played on purpose: failed 20 of 20 times |
+| The test of the forged dump must not fail by bad luck | The program the forged backup plants now reads what the database gives it (`cat`, adding to a file) and no longer ends at once (`true`), so the pipe cannot break. The file also shows whether the program ran: never under the safe restore, and once under the dangerous one, which the test now proves too | `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` (changed). With the machine kept busy: the old test failed 9 of 80 times, the repaired one passed 320 of 320 |
+| The test of the weekly message must not fail by bad luck | The two identifiers made by chance are compared with the ones the message must carry and then left out of the search for a phone number. The search itself is wider: every phone number in the database, written four ways, besides the digits `0911`. And a Monday that is about to begin begins first: the test could also fail when a week turned while it made its orders (found by the review) | `test_the_weekly_message_goes_once_to_every_trading_store` (changed), `test_the_weekly_message_is_judged_the_same_when_its_identifiers_hold_0911`, `test_the_weekly_message_check_finds_a_phone_number_wherever_it_stands` and `test_the_weekly_message_test_waits_for_a_monday_that_is_about_to_begin` (new). The old last line, with identifiers that hold `0911`: failed 20 of 20 times |
+| The journey admin-queues sometimes makes a key that is too short | The key always has all six digits of the run's number (17 characters; the API takes 16 to 64) | `journeys.test.ts`: the old key is refused by the API's own rule for 10,000 of the 1,000,000 run numbers, the new one for none |
+| The older accessibility checks can look while a page has no title for a moment | `checkAccessibility` (`e2e/a11y.mjs`), which every journey uses, waits for the title, ten seconds at most in all, and then looks whatever it found. When the title went just between the two, it looks once more; only the title is judged by that second look | `journeys.test.ts` (five tests). In a real browser, on four pages of the site, with the title taken away for a third of a second: the old check failed 100 of 100 times, the new one passed 100 of 100; with the title gone for good the new check failed 4 of 4 |
+| The 14 older journeys that measure a page's width with `window.innerWidth` must measure rightly; a page that is then too wide is repaired | All 14 compare with `document.documentElement.clientWidth`, as the journeys of the new design do | `journeys.test.ts` (two tests). In a real browser, a page made 156 px too wide on purpose: on an emulated phone the old measure says 0 px, the new one 156 px. **No page is too wide:** every journey passed here with GitHub's wider font and on GitHub (Browser journeys run 121) |
+| Run each repaired test many times and write how often | Below | Below |
+
+**How often each repaired check ran, and how often it passed.**
+
+| Check | Ran | Passed |
+| --- | --- | --- |
+| The two simultaneous orders (each run is one race) | 548 | 548 |
+| The three orders of events, played on purpose | 300 (100 each) | 300 |
+| The weekly message, as it was (100 of them with the wait for a Monday) | 200 | 200 |
+| The weekly message with identifiers that hold `0911` | 200 | 200 |
+| The weekly message check finds a planted phone number | 100 | 100 |
+| The forged dump, with the machine kept busy | 320 | 320 |
+| The title wait, in a real browser | 100 | 100 |
+| admin-queues' key | every one of the 1,000,000 run numbers, by calculation | all |
+| The 14 journeys with the new measure, admin-queues among them (`telegram-connection` twice each time: Telegram off and on) | 94 in all, each at least 6 times | 91; three runs of `shop-screens` stopped at something else |
+
+Every race ended the same way here: the order for both shops was made and
+the other was refused. The unlucky order of events, which the session of
+D-121 met twice, did not happen by chance in 548 races, which is why it is
+now also played on purpose.
+
+**The existing tests that were changed** (all approved in the request; none
+removed):
+
+- `apps/api/tests/db/test_buyer_limit_contention.py`,
+  `test_two_simultaneous_orders_cannot_pass_the_open_order_limit_together`:
+  one more refusal accepted, and many more things checked.
+- `apps/api/tests/storage/test_backup_trust.py`,
+  `test_a_forged_dump_cannot_run_a_program_on_the_recovery_machine` and its
+  helper `_forged_set`: another planted program, and four new checks.
+- `apps/api/tests/api/test_performance.py`,
+  `test_the_weekly_message_goes_once_to_every_trading_store`: its last line,
+  and a wait at its beginning when a Monday is less than a minute away.
+- `apps/web/e2e/admin-queues.mjs`: the order's key.
+- `apps/web/e2e/a11y.mjs`: the wait for the title, and the second look.
+- The width measure, one line each, in `admin-queues`, `digital-download`,
+  `email-account`, `email-links`, `guest-checkout`, `invitation-link`,
+  `own-listing`, `seller-dashboard`, `setup-and-account`, `shop-screens`,
+  `side-menu`, `telegram-choice`, `telegram-connection` and
+  `telegram-sign-in` (`apps/web/e2e/*.mjs`).
+
+**The independent review** found nothing that checks less than before and
+nothing wrong for buyers or shops. Its two findings that mattered are fixed
+and were checked once more; its smaller wishes are in D-126, section 7.
+**Found and left alone,** because the request did not name it: the journey
+through the shop's screens looks for a photo without waiting for it, and
+failed for that in two of nine runs here (D-126, "What remains").
+
+**Needs the founder:** nothing.
+
+**Tests executed (this session).** First, untouched `main` (`ef363b2`): all
+3,036 runs of the API's tests in four parts passed, and the website's 703.
+With this change: the three changed test files whole (50 runs) and the many runs
+of the table above; `ruff check`, `ruff format --check`; the website's lint,
+types and 711 tests (703 and the 8 new ones of `journeys.test.ts`, of which
+7 fail on the journeys as they were on `main`). Every browser journey ran
+here at least twice, each time against a new demo database with GitHub's font (DejaVu
+Sans): 26 steps, the page weight and the sweep of every page among them, and
+the fourteen changed ones more often (the table above). On GitHub: CI run 246
+and Browser journeys run 121 on `546749a`, CI run 248 and Browser journeys
+run 122 on `96cc187`, all passed whole. The runs on the pull request's last
+commit and on `main` after the merge are in the session's report.
 
 ## The API tests in four parts at the same time (22 December 2026, D-125)
 
@@ -107,7 +193,8 @@ chance. About one identifier in 7,000 holds those digits (86 of 600,000
 tried here), so the test fails about once in 3,500 runs although no phone
 number is there. Run again it passes. Making the test sure would change an
 existing test, so it waits for the founder's approval; until then a failed
-run of it on GitHub is run again, which now runs only its part.
+run of it on GitHub is run again, which now runs only its part. **Made sure
+on 23 December 2026, with the founder's approval (D-126).**
 
 **One browser journey failed once on the trial pull request, and was not
 touched** (Browser journeys run 113, "Browsing": "the keyboard does not
@@ -117,7 +204,8 @@ seen.
 
 **Needs the founder:** nothing must be decided. The four values P-125-1 to
 P-125-4 may be confirmed or changed, and three older tests wait for
-approval to be made sure (this one, and the two under D-122 and D-121).
+approval to be made sure (this one, and the two under D-122 and D-121). The
+three tests were made sure on 23 December 2026 (D-126).
 
 ## Professional redesign, part two: the account, the shop and buying (22 December 2026, D-124)
 
@@ -255,7 +343,8 @@ database has written to it; the database then reports a broken pipe, and the
 test, which expects the restore to come through, stops. That single step
 failed in 110 of 3,000 tries here. Run again it passes. Making the test sure
 would change an existing test, so it waits for the founder's approval; until
-then a failed run of it on GitHub is run again.
+then a failed run of it on GitHub is run again. **Made sure on 23 December
+2026, with the founder's approval (D-126).**
 
 **After the merge, on the server** (the founder's or the architect's step,
 not done here): migration `0035` runs with the others. Email stays off until
@@ -317,7 +406,8 @@ refused with `delivery_choice_unknown`, which is not on the list; the same
 happened once on `main` without this change. The limit it tests held each
 time: only one order was made. Run again it passes. Adding that refusal to
 the test's list would change an existing test, so it waits for the founder's
-approval; until then a failed run of it on GitHub is run again.
+approval; until then a failed run of it on GitHub is run again. **Made sure
+on 23 December 2026, with the founder's approval (D-126).**
 
 **After the merge, on the server** (the founder's or the architect's step,
 not done here): migration `0034` runs with the others. Then read

@@ -62,7 +62,9 @@ the same session, part 3, the new design of the browsing pages (D-123), and Part
 A.0000000000000000000000000000000000000000 the same day by the same session, part 4, the
 account, the shop and buying in the new design (D-124), and Part
 A.00000000000000000000000000000000000000000 the same day by a second session, the API tests in
-four parts (D-125).
+four parts (D-125), and Part
+A.000000000000000000000000000000000000000000 on 23 December 2026 by the session that carried out the founder's
+three-part request of 22 December 2026, part 1, the checks tell the truth (D-126).
 **Who this is for:** the founder, and the next AI engineer (Opus Max).
 
 - **Part A — the report for the founder.**
@@ -73,6 +75,54 @@ Nothing here is new work. It describes what is in the repository and what
 the checks actually printed.
 
 ---
+
+# Part A.000000000000000000000000000000000000000000 — The checks tell the truth (23 December 2026, D-126)
+
+Part 1 of the founder's three-part request of 22 December 2026. Branch
+`claude/gifted-keller-ydh0rc`, from `main` at `ef363b2`; pull request #36.
+**Only tests and the tools of the tests changed. No page, no rule of MarkX
+and no table changed; nothing deployed: no server, account or paid
+resource.** Details: `docs/DECISIONS.md`, D-126.
+
+**For the founder, in plain words:**
+
+1. **Three tests of the API no longer fail by bad luck.** Each failed now
+   and then although nothing was wrong, and passed when run again: the two
+   orders sent at the same moment, the forged backup, and the weekly
+   message to a shop. You approved changing them. Each now checks more than
+   before, and none can fail for the old reason.
+2. **The journey through the staff pages no longer makes a key that is too
+   short.** One run in a hundred did, and failed for that alone.
+3. **The accessibility check waits until a page has its title,** and looks
+   once more when the title went just before it looked. For a third of a
+   second after an action a page may have none; a check that looked just then
+   failed by chance. A page that never has a title still fails.
+4. **Fourteen older journeys now measure a page's width rightly.** Three of
+   them looked at pages on a phone in a way that could never find a page
+   too wide. With the right measure, **no page is too wide**, here and on
+   GitHub, so no page had to be repaired.
+5. **Each repaired check was run many times,** and none failed for an old
+   reason. The counts are in the status document and in D-126. One journey,
+   through the shop's screens, failed now and then for a reason of its own
+   (it looks for a photo without waiting for it). You had not named it, so it
+   was left alone; running the job again is enough.
+6. **Nothing needs you.** No value is provisional, and no question is new.
+
+**For the next engineer:** a test that races two requests must not list the
+refusals it accepts without asking which one is possible when: say what
+each order of events must give, and play each order on purpose as well
+(`test_whichever_order_reaches_the_cart_first_…`). A program that a test
+makes PostgreSQL start (`copy … to program`) must read what it is given, or
+the pipe breaks about once in 3,000 times, and one time in five on a busy
+machine. A test that looks for a phone number must not look inside
+identifiers made by chance; compare those exactly and leave them out.
+`apps/web/src/lib/journeys.test.ts` now refuses a journey that measures
+against `window.innerWidth`, keeps the key of admin-queues within the API's
+rule, and plays a page whose title comes late. A new journey measures with
+`fits()` and checks with `accessible()` from `e2e/phone.mjs`, or the same
+way by hand. One thing was tried and did not work: Next.js would not leave
+the title out on a fast computer (80 pages read again, none without a
+title), so the moment was made by hand for the proof.
 
 # Part A.00000000000000000000000000000000000000000 — The API tests in four parts at the same time (22 December 2026, D-125)
 
@@ -103,7 +153,8 @@ account or paid resource.** Details: `docs/DECISIONS.md`, D-125.
 6. **When a test fails by bad luck,** "Re-run failed jobs" now runs only
    that part again, about 7 minutes, not everything. Three older tests can
    fail that way; they wait for your approval to be made sure (D-125,
-   "What remains", and the status document). One browser journey also
+   "What remains", and the status document; **made sure on 23 December
+   2026, D-126**). One browser journey also
    failed once in seven runs that day, for a reason not known; it is named
    in the same place and was not touched.
 7. **The warning about picomatch is gone** and its exception is removed.
@@ -205,12 +256,13 @@ stay newest first, and no other link that names an order may stand above it with
 the words "Order MX-…", because older checks open the first such link; removing
 someone from the team must work with one tap, for the same reason; and a page
 that is too wide for a phone is not seen by `scrollWidth - window.innerWidth`,
-which some fifteen older journeys measure: on an emulated phone that is always
-0. Compare with `document.documentElement.clientWidth`, as the journeys of the
-new design do. The seventh: Next.js makes the title anew each time a page is
+which some fifteen older journeys measured until D-126: on an emulated phone
+that is always 0. Compare with `document.documentElement.clientWidth`, as every
+journey does now. The seventh: Next.js makes the title anew each time a page is
 read again, as after every action, and for a third of a second there may be
 none; an accessibility check that looks just then fails by chance
-("document-title"). `accessible()` in `e2e/phone.mjs` waits for it. Before you
+("document-title"). `accessible()` in `e2e/phone.mjs` waits for it, and since
+D-126 `checkAccessibility` itself does. Before you
 call it chance, look whether the title is missing for good: one that is read
 from the API must go through `ifAnswered()` (`lib/title.ts`), or the page has
 none when MarkX does not answer. The eighth: a pull request's description takes
@@ -2721,9 +2773,11 @@ connects Telegram to an existing account) is merged as `6a8b792` (pull
 request #29), part 2 (D-122: email before the domain exists) as
 `6df94a6` (pull request #30) and part 3 (D-123: the new design of the
 browsing pages) as `3b15b0c` (pull request #31); part 4 (D-124: the
-account, the shop and buying in the same design) is on branch
-`claude/dreamy-volta-uplbjm-part4`; its pull request, checks and merge are in
-that session's report. The open work is
+account, the shop and buying in the same design) as `ef363b2` (pull
+request #34). Of the founder's three-part request of 22 December 2026,
+part 1 (D-126: the checks tell the truth) is on branch
+`claude/gifted-keller-ydh0rc` (pull request #36); its checks and merge are
+in that session's report. The open work is
 listed in `docs/DEVELOPMENT_STATUS.md` ("Open work for the founder to choose
 from"); do only what the founder chose. **When the founder's choice is web
 work (the web app's owner):** first pick up any API additions made

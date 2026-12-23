@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const folder = new URL("../../e2e/", import.meta.url);
 const journeys = readdirSync(fileURLToPath(folder))
@@ -61,8 +61,9 @@ describe("the key admin-queues sends with its order", () => {
  * has one (Infinity: it never has). Axe is played too: it finds what a page
  * without a title has wrong, "document-title", and nothing else. `gone` takes
  * the title away for axe's first look, after the wait saw it; `also` is
- * something else axe finds then. */
-function played(titledAfter: number, { gone = false, also = "" } = {}) {
+ * something else axe finds then; `takes` is how long each wait lasts, on a
+ * clock that is played too. */
+function played(titledAfter: number, { gone = false, also = "", takes = 0 } = {}) {
   const asked: string[] = [];
   let waits = 0;
   let looks = 0;
@@ -71,6 +72,7 @@ function played(titledAfter: number, { gone = false, also = "" } = {}) {
     async waitForFunction(ready: () => boolean, _arg: unknown, options: { timeout: number }) {
       asked.push(`wait for ${String(ready).replace(/\s+/g, " ")} (${options.timeout} ms)`);
       waits += 1;
+      if (takes) vi.setSystemTime(Date.now() + takes);
       if (waits < titledAfter) throw new Error("Timeout exceeded");
     },
     async addScriptTag() {
@@ -118,6 +120,24 @@ describe("the accessibility check of the journeys", () => {
     const page = played(1, { gone: true });
     await check(page, "a page read again just then");
     expect(page.asked.filter((one) => one === "axe looks")).toHaveLength(2);
+  });
+
+  it("waits ten seconds at most in all, also when it looks once more", async () => {
+    const check = await load();
+    const waited = (page: { asked: string[] }) => page.asked.flatMap((one) => /\((\d+) ms\)$/.exec(one)?.[1] ?? []).map(Number);
+    vi.useFakeTimers({ now: 0 });
+    try {
+      // The first wait took nine seconds: one is left for the second.
+      const late = played(1, { gone: true, takes: 9_000 });
+      await check(late, "a title that comes late and goes again");
+      expect(waited(late)).toEqual([10_000, 1_000]);
+      // All ten are gone: the second look follows at once, never "for ever" (0).
+      const never = played(Infinity, { takes: 10_000 });
+      await expect(check(never, "a page without a title")).rejects.toThrow(/document-title/);
+      expect(waited(never)).toEqual([10_000, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forgives nothing but the title when it looks once more", async () => {
