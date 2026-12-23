@@ -11280,7 +11280,8 @@ new question. No existing test was changed.
 
 On the account page, under "How you sign in": "Is this address wrong? Correct
 it". It needs the password; wrong ones pause this sign-in only, and all tries
-count together with those of changing the password (10 an hour). **The new address waits beside the old one until the link
+count together with those of changing the password and of adding an address (10
+an hour). **The new address waits beside the old one until the link
 that goes to it is opened,** signed in to the account; then it is the account's
 address, confirmed at once. Until then the person signs in with the old one; the
 email says so, without naming it, and so does the page of the link where nobody
@@ -11400,13 +11401,13 @@ older check was not touched; the new journey has a step for it.
 Checkout as a guest in Amharic had the least left (D-124). First something was
 taken away: both checkouts carried every word MarkX has about digital items, for
 shops and for downloads, and now get the four or five they show (2 KB less).
-With the guest's link on it the page weighs 207.3 KB, 0.8 less than before; its
+With the guest's link on it the page weighs 207.4 KB, 0.7 less than before; its
 scripts 168.7 of 170, 0.6 more. No other page comes nearer to its limit.
 
 ### 11. New tests
 
 Each fails on the code before D-128 (tried on it), and passes on the new. The
-API's were repeated 1,100 times side by side: one of them failed at first when a
+API's were repeated 1,500 times side by side: one of them failed at first when a
 second turned while it ran, and does not now.
 
 - `tests/api/test_d128_email_correction.py` (20 tests, 25 runs): the whole way;
@@ -11457,7 +11458,8 @@ refusal; a guest's order was shown again after somebody had signed in and out in
 that tab, or after it was cancelled; the words when a link is asked for again
 said that older ones no longer work, and they do; two rules had no test that
 noticed when they were taken out; and one test could fail when a quarter of an
-hour turned while it ran.
+hour turned while it ran. The one check of these repairs found them right, and
+nothing that got worse.
 
 **Smaller wishes, not done:** what somebody typed to a problem that was decided
 meanwhile is gone with its form, and cannot be copied; a button that is off is

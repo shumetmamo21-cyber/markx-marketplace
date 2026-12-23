@@ -97,13 +97,14 @@ stopped the older journey "Browsing" on GitHub (D-128, section 8).
 Correcting an address appears once the server sends email (the four settings of
 `docs/DEPLOYMENT.md`, "Email, before the domain exists").
 
-**Tests executed (this session).** The API's 3,239 tests passed here (3,238 of
-them in one run, the newest after it), and those of D-128 1,100 times more, side
-by side. The website's lint, types and 738 tests. These journeys passed here on a
-new demo database, in GitHub's order: page weight, buying, checkout as a guest, a
-shop's own listing, digital items, browsing, the account and the seller centre,
-what is lost or changes on the way, teams, links by email, the two new ones
-(`small-repairs`, `correct-email`), and every page's accessibility (160 pages).
+**Tests executed (this session).** The API's 3,249 tests: 3,238 passed here in one
+run, and since then those that came or changed after it; those of D-128 were
+repeated 1,500 times, side by side. The website's lint, types and 740 tests.
+These journeys passed here on a new demo database, in GitHub's order: page
+weight, buying, checkout as a guest, a shop's own listing, digital items,
+browsing, the account and the seller centre, what is lost or changes on the way,
+teams, links by email, the two new ones (`small-repairs`, `correct-email`), and
+every page's accessibility (160 pages).
 The runs on GitHub, on the pull request's last commit and on `main` after the
 merge, are in the session's report.
 
