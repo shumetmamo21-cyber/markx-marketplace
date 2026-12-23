@@ -30,7 +30,9 @@ person might have had an account already, with an email address. Now:
   setting as the links of D-121), acceptance and confirmation included
   (PROVISIONAL P-127-2).
 * Its maker can cancel it, and so can anyone else who may invite to that
-  team (PROVISIONAL P-127-3). Only its maker can confirm it.
+  team (PROVISIONAL P-127-3). Only its maker can confirm it. The open links
+  of whoever stops managing the team end with that: nobody could confirm
+  them any more, and in a shop's team each would go on holding a place.
 * Nobody accepts their own link (a database rule too).
 * Every wrong, used, cancelled or old link gets one answer
   (`invitation_ended`), which says nothing about why.
@@ -361,6 +363,39 @@ def cancel(db: DbSession, actor: Actor, row: TeamInvitation) -> None:
         notifications.notify(db, accepted_by, "invitation.not_confirmed", {})
 
 
+def end_open_links_of(
+    db: DbSession,
+    actor: Actor,
+    maker_id: uuid.UUID,
+    *,
+    kind: AccountInvitationKind,
+    seller_id: uuid.UUID | None,
+) -> None:
+    """Whoever made these links manages the team no longer (they left it, were
+    taken off it, or their staff account was switched off or got another
+    role): nobody could confirm them any more. The caller holds the team's
+    own lock (the shop's row, or the staff table's)."""
+    where = [
+        TeamInvitation.created_by_user_id == maker_id,
+        TeamInvitation.kind == kind.value,
+        TeamInvitation.status.in_(OPEN),
+    ]
+    where.append(
+        TeamInvitation.seller_id == seller_id
+        if seller_id is not None
+        else TeamInvitation.seller_id.is_(None)
+    )
+    rows = db.scalars(
+        select(TeamInvitation)
+        .where(*where)
+        .order_by(TeamInvitation.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    for row in rows:
+        cancel(db, actor, row)
+
+
 def note_expired(db: DbSession, now: datetime) -> int:
     """The daily clean-up: an invitation whose time ran out is written down
     as expired, and what a future member of staff chose is removed. The time
@@ -465,8 +500,24 @@ def _refusal(problem: str) -> Conflict | PermissionDenied:
     return Conflict("already_member", "You are already in this team.")
 
 
+def _still_in(db: DbSession, row: TeamInvitation, user: User) -> bool:
+    """Whether the person this invitation let in is still there: a link that
+    was confirmed says nothing more once they have left the team."""
+    if row.seller_id is None:
+        seat = select(StaffMember.id).where(StaffMember.user_id == user.id, StaffMember.is_active)
+    else:
+        seat = select(SellerMember.id).where(
+            SellerMember.seller_id == row.seller_id,
+            SellerMember.user_id == user.id,
+            SellerMember.is_active,
+        )
+    return db.scalar(seat) is not None
+
+
 def _view(db: DbSession, row: TeamInvitation, user: User, session: Session, now: datetime) -> View:
     state = _state(row, user, now)
+    if state == "joined" and not _still_in(db, row, user):
+        raise ended()
     seller = db.get(Seller, row.seller_id) if row.seller_id is not None else None
     if state is None or (state in ("open", "waiting") and row.seller_id and _shop(db, row) is None):
         raise ended()

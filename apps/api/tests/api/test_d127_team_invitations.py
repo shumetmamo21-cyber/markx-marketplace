@@ -480,6 +480,52 @@ def test_only_its_maker_confirms_an_invitation(db: DbSession, shop: tuple[ApiCli
     _ended(_view(person, token))
 
 
+def test_the_links_of_a_manager_who_leaves_end_with_that(
+    db: DbSession, shop: tuple[ApiClient, str]
+) -> None:
+    """Nobody else could confirm them, and each would go on holding a place."""
+    owner, seller_id = shop
+    _seats(db, 5)
+    person, other = _person(PERSON), _person(THIRD_PERSON)
+    manager = _person(OTHER_PERSON)
+    for by_themselves in (True, False):
+        member = join_team(owner, seller_id, manager)
+        waiting_id, waiting = make_team_link(manager, seller_id)
+        open_id, _ = make_team_link(manager, seller_id)
+        owners_id, owners = make_team_link(owner, seller_id)
+        assert _accept(person, waiting).status_code == 200
+        remover = manager if by_themselves else owner
+        path = f"/seller/{seller_id}/members/{member['id']}"
+        assert remover.delete(path).status_code == 200
+        assert [_row(db, i).status for i in (waiting_id, open_id)] == ["cancelled", "cancelled"]
+        _ended(_view(person, waiting))
+        assert _templates(db, PERSON)[-1] == "invitation.not_confirmed"
+        # The owner's own link lives on, and only it holds a place.
+        assert _row(db, owners_id).status == "pending"
+        room = _room(owner, seller_id)
+        assert (room["places_free"], len(room["invitations"])) == (3, 1)
+        assert _view(other, owners).json()["state"] == "open"
+        assert _cancel(owner, seller_id, owners_id).status_code == 200
+
+
+def test_a_confirmed_link_says_nothing_once_the_person_has_left(
+    db: DbSession, shop: tuple[ApiClient, str]
+) -> None:
+    owner, seller_id = shop
+    person = _person(PERSON)
+    invitation_id, token = make_team_link(owner, seller_id)
+    assert _accept(person, token).status_code == 200
+    member = _confirm(owner, seller_id, invitation_id).json()
+    assert _view(person, token).json()["state"] == "joined"
+    assert owner.delete(f"/seller/{seller_id}/members/{member['id']}").status_code == 200
+    _ended(_view(person, token))
+    _ended(_accept(person, token))
+    # The confirmation, sent again after its answer was lost, brings nobody back.
+    late = _confirm(owner, seller_id, invitation_id)
+    assert (late.status_code, error_code(late)) == (409, "invitation_over")
+    assert _shops_of(person) == []
+
+
 def test_another_shop_never_sees_or_touches_an_invitation(
     db: DbSession, ops: ApiClient, shop: tuple[ApiClient, str]
 ) -> None:
@@ -946,6 +992,30 @@ def test_only_a_super_administrator_invites_staff_and_only_its_maker_confirms(
     for role in ("owner", "manager"):
         refused = admin.post("/admin/staff/invitations", json={"role": role})
         assert refused.status_code == 422
+
+
+@pytest.mark.parametrize("change", ["another role", "switched off"])
+def test_the_links_of_an_administrator_who_stops_being_one_end_with_that(
+    db: DbSession, change: str
+) -> None:
+    admin, other = staff_client(db, ADMIN), staff_client(db, OTHER_ADMIN)
+    person = _person(PERSON)
+    waiting_id, waiting = make_staff_link(other, StaffRole.SUPPORT)
+    accepted, _ = accept_staff_link(person, waiting)
+    assert accepted.status_code == 200, accepted.text
+    mine_id, _ = make_staff_link(admin, StaffRole.SUPPORT)
+    [row] = [r for r in admin.get("/admin/staff").json() if r["phone_last4"] == OTHER_ADMIN[-4:]]
+    path, body = (
+        ("role", {"role": "support"})
+        if change == "another role"
+        else ("active", {"active": False, "reason": "left MarkX"})
+    )
+    assert admin.post(f"/admin/staff/{row['id']}/{path}", json=body).status_code == 200
+    ended = _row(db, waiting_id)
+    assert (ended.status, ended.staff_password_hash) == ("cancelled", None)
+    _ended(_view(person, waiting))
+    assert _row(db, mine_id).status == "pending"
+    assert _count(db, StaffMember) == 2
 
 
 # -- the invitation links of D-121 stay, for accounts already made from a number ---------------

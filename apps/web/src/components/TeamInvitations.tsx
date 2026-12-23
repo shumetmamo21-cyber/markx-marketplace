@@ -61,7 +61,7 @@ export function TeamInvitations({ team, roles, places, cannot, invitations, role
 }) {
   const i = t.invite;
   const { busy, act } = useActing();
-  const [made, setMade] = useState<{ link: string; expiresAt: string } | null>(null);
+  const [made, setMade] = useState<{ id: string; link: string; expiresAt: string } | null>(null);
   const [copy, setCopy] = useState<"none" | "copied" | "failed">("none");
   const [problem, setProblem] = useState<{ at: string; code: string; text: string } | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -78,6 +78,8 @@ export function TeamInvitations({ team, roles, places, cannot, invitations, role
       return false;
     }
     if (words) setDone(words);
+    // A link that was ended or confirmed leads nowhere any more.
+    setMade((now) => (now?.id === at ? null : now));
     return true;
   });
   const newLink = (role: string) => go("make", async () => {
@@ -85,7 +87,7 @@ export function TeamInvitations({ team, roles, places, cannot, invitations, role
     setCopy("none");
     const { data, error } = await make(team, role, lang);
     const link = safeTeamLink(data?.link, window.location.origin);
-    if (data && link) setMade({ link, expiresAt: data.invitation.expires_at });
+    if (data && link) setMade({ id: data.invitation.id, link, expiresAt: data.invitation.expires_at });
     return { error };
   });
   // Some browsers (inside another app, for example) have no clipboard or
@@ -100,9 +102,53 @@ export function TeamInvitations({ team, roles, places, cannot, invitations, role
   };
   const notice = (at: string, retry?: () => void) => problem?.at === at ? <ProblemNotice code={problem.code} text={problem.text} retry={retry} busy={busy} /> : null;
 
+  const open = invitations.length ? (
+    <div className="space-y-2">
+      <h3 className="font-bold">{i.open}</h3>
+      <ul className="space-y-3">
+        {invitations.map((one) => {
+          const who = whoIs(one);
+          const person = one.accepted_by;
+          // Under the name, what says that it is really them.
+          const details = [person?.name ? person.phone : null, person?.phone ? null : person?.phone_last4 ? `…${person.phone_last4}` : null, person?.name || person?.phone ? person?.email : null].filter(Boolean);
+          const end = () => void go(one.id, () => cancel(team, one.id), i.ended);
+          return (
+            <li key={one.id} className="space-y-2 rounded-card border border-line p-3" data-invitation-state={one.status}>
+              <p className="flex flex-wrap items-center justify-between gap-2">
+                <Mark>{word(one.role)}</Mark>
+                <span className="text-sm text-slate">{one.mine ? i.madeByYou : one.invited_by ? fill(i.madeBy, { name: one.invited_by }) : i.madeByOther}</span>
+              </p>
+              {person ? (
+                <>
+                  <p className="font-semibold wrap-anywhere">{one.mine ? fill(i.accepted, { who }) : fill(i.acceptedOther, { who, maker: one.invited_by ?? i.unnamedMaker })}</p>
+                  {details.map((detail) => <p key={detail} className="text-sm text-slate wrap-anywhere">{detail}</p>)}
+                  {one.mine ? <p className="text-sm">{i.doubt}</p> : null}
+                </>
+              ) : <p>{i.pending}</p>}
+              <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(one.expires_at, lang) })}</p>
+              <div className="flex flex-wrap gap-2">
+                {person && one.mine ? (
+                  <button type="button" disabled={busy} className={BUTTON} data-confirm="" onClick={() => void go(one.id, () => confirm(team, one.id), fill(team.kind === "shop" ? i.inTeam : i.inStaff, { who }))}>{i.confirm}</button>
+                ) : null}
+                <button type="button" disabled={busy} className={person && one.mine ? BUTTON_QUIET : BUTTON_DANGER} data-end="" onClick={end}>{person && one.mine ? i.notThem : i.cancel}</button>
+              </div>
+              {notice(one.id)}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ) : null;
+  // Somebody has accepted and waits for whoever reads this: that comes first.
+  const waits = invitations.some((one) => one.mine && one.accepted_by);
+  // The link just made, until somebody has used it.
+  const fresh = made && !invitations.some((one) => one.id === made.id && one.accepted_by) ? made : null;
+
   return (
     <section aria-labelledby="invite-title" className={`${CARD} space-y-4 p-4`} data-invitations="">
       <h2 id="invite-title" className="text-lg font-extrabold">{i.title}</h2>
+      {done ? <DoneLine words={done} /> : null}
+      {waits ? open : null}
       <p className="text-slate">{team.kind === "shop" ? i.shopLead : i.staffLead}</p>
       {cannot ? <p className="font-semibold" data-cannot-invite="">{cannot}</p> : (
         <form
@@ -130,56 +176,19 @@ export function TeamInvitations({ team, roles, places, cannot, invitations, role
           {notice("make")}
         </form>
       )}
-      {made ? (
+      {fresh ? (
         // Not atomic: "Copied." alone is read out, not the whole link again.
         <Note tone="ask" strong as="section" role="status" aria-atomic="false" className="space-y-2">
           <h3 className="font-bold">{i.madeTitle}</h3>
-          <Note className="break-all text-sm" data-team-link="">{made.link}</Note>
+          <Note className="break-all text-sm" data-team-link="">{fresh.link}</Note>
           <p className="text-sm">{i.madeLead}</p>
-          <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(made.expiresAt, lang) })}</p>
-          <button type="button" className={BUTTON_QUIET} onClick={() => void copyLink(made.link)}>{t.link.copy}</button>
+          <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(fresh.expiresAt, lang) })}</p>
+          <button type="button" className={BUTTON_QUIET} onClick={() => void copyLink(fresh.link)}>{t.link.copy}</button>
           {copy === "copied" ? <p className="text-sm font-semibold text-highland">{t.link.copied}</p> : null}
           {copy === "failed" ? <p className="text-sm font-semibold">{t.link.copyFailed}</p> : null}
         </Note>
       ) : null}
-      {done ? <DoneLine words={done} /> : null}
-      {invitations.length ? (
-        <div className="space-y-2">
-          <h3 className="font-bold">{i.open}</h3>
-          <ul className="space-y-3">
-            {invitations.map((one) => {
-              const who = whoIs(one);
-              const person = one.accepted_by;
-              // Under the name, what says that it is really them.
-              const details = [person?.name ? person.phone : null, person?.phone ? null : person?.phone_last4 ? `…${person.phone_last4}` : null, person?.name || person?.phone ? person?.email : null].filter(Boolean);
-              const end = () => void go(one.id, () => cancel(team, one.id), i.ended);
-              return (
-                <li key={one.id} className="space-y-2 rounded-card border border-line p-3" data-invitation-state={one.status}>
-                  <p className="flex flex-wrap items-center justify-between gap-2">
-                    <Mark>{word(one.role)}</Mark>
-                    <span className="text-sm text-slate">{one.mine ? i.madeByYou : one.invited_by ? fill(i.madeBy, { name: one.invited_by }) : i.madeByOther}</span>
-                  </p>
-                  {person ? (
-                    <>
-                      <p className="font-semibold wrap-anywhere">{one.mine ? fill(i.accepted, { who }) : fill(i.acceptedOther, { who, maker: one.invited_by ?? i.unnamedMaker })}</p>
-                      {details.map((detail) => <p key={detail} className="text-sm text-slate wrap-anywhere">{detail}</p>)}
-                      {one.mine ? <p className="text-sm">{i.doubt}</p> : null}
-                    </>
-                  ) : <p>{i.pending}</p>}
-                  <p className="text-sm text-slate">{fill(t.link.expires, { time: formatDateTime(one.expires_at, lang) })}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {person && one.mine ? (
-                      <button type="button" disabled={busy} className={BUTTON} data-confirm="" onClick={() => void go(one.id, () => confirm(team, one.id), fill(team.kind === "shop" ? i.inTeam : i.inStaff, { who }))}>{i.confirm}</button>
-                    ) : null}
-                    <button type="button" disabled={busy} className={person && one.mine ? BUTTON_QUIET : BUTTON_DANGER} data-end="" onClick={end}>{person && one.mine ? i.notThem : i.cancel}</button>
-                  </div>
-                  {notice(one.id)}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
+      {waits ? null : open}
     </section>
   );
 }

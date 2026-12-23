@@ -339,6 +339,8 @@ def change_staff_role(
     staff.role = role.value
     db.flush()
     _end_staff_sessions(db, staff.user_id)
+    if before == StaffRole.SUPER_ADMIN:
+        _end_open_staff_links(db, actor, staff.user_id)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
     return staff
@@ -363,10 +365,19 @@ def set_staff_active(
     db.flush()
     if not active:
         _end_staff_sessions(db, staff.user_id)
+        _end_open_staff_links(db, actor, staff.user_id)
     record_by(db, actor, "staff.activate" if active else "staff.deactivate", "staff_member",
               staff.id, before={"is_active": not active},
               after={"is_active": active, "reason": reason})  # fmt: skip
     return staff
+
+
+def _end_open_staff_links(db: Session, actor: Actor, user_id: uuid.UUID) -> None:
+    """Invitation links of someone who no longer invites staff end with that
+    (D-127). The caller holds the staff table's lock."""
+    team_invitations.end_open_links_of(
+        db, actor, user_id, kind=AccountInvitationKind.STAFF, seller_id=None
+    )
 
 
 def _end_staff_sessions(db: Session, user_id: uuid.UUID) -> None:

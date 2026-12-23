@@ -1243,6 +1243,22 @@ def _closed_to_new_people(seller: Seller) -> Conflict | PermissionDenied | None:
     return None
 
 
+def _still_manages(db: Session, seller: Seller, actor: Actor) -> None:
+    """The caller's own seat was checked before the shop's row was waited
+    for (`accounts.deps.seller_membership`): someone taken off the team
+    meanwhile lets nobody in any more. The answer is the one their next
+    request gets."""
+    role = db.scalar(
+        select(SellerMember.role).where(
+            SellerMember.seller_id == seller.id,
+            SellerMember.user_id == actor.user_id,
+            SellerMember.is_active,
+        )
+    )
+    if role is None or not seller_can(role, SellerCapability.MANAGE_STAFF):
+        raise NotFound("seller_not_found", "That store was not found.")
+
+
 def _active_members(db: Session, seller_id: uuid.UUID) -> int:
     return int(
         db.scalar(
@@ -1301,6 +1317,7 @@ def invite_member(
     if role not in _roles_to_give():
         raise ValidationFailed("role_not_available", "Only the manager role can be given for now.")
     seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
     refusal = _closed_to_new_people(seller)
     if refusal is not None:
         raise refusal
@@ -1330,6 +1347,7 @@ def confirm_invitation(
     nothing.
     """
     seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.SELLER_MEMBER, seller_id=seller.id
     )
@@ -1341,7 +1359,11 @@ def confirm_invitation(
                 SellerMember.user_id == row.accepted_by_user_id,
             )
         )
-        assert member is not None
+        if member is None or not member.is_active:
+            # Confirmed, and taken off the team again since: nothing is undone.
+            raise Conflict(
+                "invitation_over", "This invitation has ended. Make a new link for the person."
+            )
         return member
     refusal = _closed_to_new_people(seller)
     if refusal is not None:
@@ -1391,6 +1413,7 @@ def cancel_invitation(db: Session, actor: Actor, seller: Seller, invitation_id: 
     """Cancel an open invitation to this shop's team: its maker, or anyone
     else who may invite to it (PROVISIONAL P-127-3)."""
     seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.SELLER_MEMBER, seller_id=seller.id
     )
@@ -1457,6 +1480,13 @@ def remove_member(
         db, actor, "seller_member.remove", "seller_member", member.id,
         before={"seller_id": str(seller.id), "user_id": str(member.user_id), "role": member.role},
     )  # fmt: skip
+    team_invitations.end_open_links_of(
+        db,
+        actor,
+        member.user_id,
+        kind=AccountInvitationKind.SELLER_MEMBER,
+        seller_id=seller.id,
+    )
 
 
 def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UUID) -> SellerMember:
@@ -1470,6 +1500,7 @@ def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UU
     back.
     """
     seller = _lock(db, seller)
+    _still_manages(db, seller, actor)
     member = db.scalar(
         select(SellerMember)
         .where(SellerMember.id == member_id, SellerMember.seller_id == seller.id)

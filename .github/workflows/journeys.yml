@@ -271,15 +271,16 @@ jobs:
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-choice.mjs "$RUNNER_TEMP/shots"
       # D-121 (F-36, decided by the founder): a phone number never connects
-      # Telegram to an existing account. A demo shop's owner (signed in with
-      # an SMS code, so SMS is the fake sender here) adds a manager by a
-      # number nobody has an account for; a stranger who holds that number is
+      # Telegram to an existing account. A demo shop (its owner signed in with
+      # an SMS code, so SMS is the fake sender here) has a manager who was
+      # added by a number nobody had an account for, before D-127 ended that
+      # (the journey makes it in the database); a stranger who holds that number is
       # asked first and then refused in words, in English and Amharic, and
       # nobody is signed in; the owner makes the invitation link (a newer
       # link ends the older one, another number is refused and uses the link
       # up); the invited person then signs in with Telegram and has the shop,
       # and the owner removes them again. A shop MarkX has not approved yet is
-      # told when it can add people. Telegram is played by the journey;
+      # told when it can invite people. Telegram is played by the journey;
       # nothing reaches Telegram. The step after this one puts the API back.
       - name: A number alone never opens an account; the invitation link does (F-36; Telegram played by the journey)
         env:
@@ -375,6 +376,19 @@ jobs:
       - name: What is lost or changes on the way
         working-directory: apps/web
         run: node e2e/lost-and-changed.mjs "$RUNNER_TEMP/shots"
+
+      # D-127 (F-37, decided by the founder): nobody joins a team by a typed
+      # phone number. A demo shop's owner makes a link for a manager; somebody
+      # without an account opens it, makes one, sees who invites them and for
+      # which role, and accepts; the shop stays closed to them until the owner
+      # has seen who it was and confirmed. The same link then works for nobody
+      # else; one is declined and one is cancelled; a person taken off the team
+      # is put back with one tap. Then the same for MarkX's staff: the person
+      # chooses their own password and authenticator. axe in English and in
+      # Amharic. The team is left as it was, the staff account switched off.
+      - name: Nobody joins a team by a typed number; the invitation link and the confirmation do (F-37)
+        working-directory: apps/web
+        run: node e2e/team-invitation.mjs "$RUNNER_TEMP/shots"
 
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the

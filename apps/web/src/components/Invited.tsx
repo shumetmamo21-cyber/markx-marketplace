@@ -142,6 +142,9 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   const { busy, act } = useActing({ reads: false });
   const [asking, setAsking] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  // Accepted here and now: then the words take the place of the button for
+  // whoever listens. On a page opened again they stand quietly.
+  const [justNow, setJustNow] = useState(false);
   const staff = view.kind === "staff";
   const shop = view.shop_name ?? "";
   const roles: Record<string, string> = t.roles[view.kind];
@@ -166,6 +169,8 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
       body: { token, name: text("name") || null, password: staff ? String(form?.get("password") ?? "") : null, totp_code: staff ? text("code") : null },
     });
     if (error || !data) return failed(error);
+    setJustNow(true);
+    setAsking(null);
     changed(data);
     return true;
   });
@@ -174,7 +179,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
   if (view.state === "joined") {
     return (
       <div className="space-y-4" data-joined="">
-        <DoneLine words={staff ? i.joinedStaff : fill(i.joinedShop, { shop })} />
+        <p className="font-semibold text-highland">{staff ? i.joinedStaff : fill(i.joinedShop, { shop })}</p>
         <Link href={staff ? `/${lang}/admin` : `/${lang}/seller/${view.seller_id}`} className={BUTTON}>{staff ? i.openStaff : i.openShop}</Link>
       </div>
     );
@@ -193,7 +198,7 @@ function Answer({ lang, t, me, view, token, here, changed, over, gone }: {
       <div className="space-y-4" data-waiting="">
         {head}
         <Note tone="good" strong className="space-y-2">
-          <DoneLine words={i.waiting} />
+          {justNow ? <DoneLine words={i.waiting} /> : <p className="font-semibold text-highland">{i.waiting}</p>}
           <p className="text-sm">{i.waitingLead}</p>
         </Note>
         {asking ? (
@@ -293,7 +298,10 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
         <p className="text-sm">{i.secretLead}</p>
         <p><code className="break-all text-lg font-bold">{secret.totp_secret}</code></p>
         <p className="text-sm">{i.secretUri}</p>
-        <a href={secret.provisioning_uri} className={BUTTON_QUIET}>{i.secretOpen}</a>
+        <div className="flex flex-wrap gap-2">
+          <a href={secret.provisioning_uri} className={BUTTON_QUIET}>{i.secretOpen}</a>
+          <button type="button" disabled={busy || setting} onClick={() => void setUp()} className={BUTTON_QUIET}>{i.setupAgain}</button>
+        </div>
       </Note>
       <form
         method="post"
@@ -315,7 +323,6 @@ function StaffSetup({ t, token, busy, failed, accept, name, notice, decline }: {
         {notice}
         <button type="submit" disabled={busy || setting} className={BUTTON}>{i.accept}</button>
       </form>
-      <button type="button" disabled={busy || setting} onClick={() => void setUp()} className={BUTTON_QUIET}>{i.setupAgain}</button>
       {decline}
     </div>
   );

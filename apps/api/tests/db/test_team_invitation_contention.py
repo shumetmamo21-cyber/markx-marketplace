@@ -279,3 +279,62 @@ def test_the_last_place_goes_to_one_of_two_confirmations_at_once(db: Session, ro
     assert _codes(results) == ["seat_limit_reached"], results
     assert _members(db, shop.id) == 3
     assert sorted(_state(db, i) for i in (owner_link, manager_link)) == ["accepted", "confirmed"]
+
+
+@pytest.mark.parametrize("asked", ["a link", "a confirmation"])
+@pytest.mark.parametrize("round_", range(5))
+def test_a_manager_taken_off_the_team_at_the_same_moment_lets_nobody_in(
+    db: Session, round_: int, asked: str
+) -> None:
+    """The manager's request saw them in the team, then waited for the shop's
+    row while the owner took them off it. Whichever comes first, no link of
+    theirs stays open afterwards and nobody joins by one."""
+    shop = Shop(db, seats=6)
+    invitation_id = None
+    if asked == "a confirmation":
+        made = shop.manager.post(f"/seller/{shop.id}/invitations", json={"role": "manager"}).json()
+        invitation_id = uuid.UUID(made["invitation"]["id"])
+        with session_scope() as session:
+            assert _accept(session, PEOPLE[0], made["link"][-64:]) == "waiting"
+    db.rollback()
+
+    def task(index: int) -> Any:
+        with session_scope() as session:
+            seller = _shop(session, shop.id)
+            if index == 0:
+                owner = _user(session, OWNER)
+                mine = session.scalar(
+                    select(SellerMember).where(
+                        SellerMember.seller_id == shop.id, SellerMember.user_id == owner.id
+                    )
+                )
+                theirs = session.scalar(
+                    select(SellerMember.id).where(
+                        SellerMember.seller_id == shop.id,
+                        SellerMember.user_id == _user(session, MANAGER).id,
+                    )
+                )
+                assert mine is not None
+                assert theirs is not None
+                service.remove_member(session, _actor(owner), seller, mine, theirs)
+                return "removed"
+            manager = _actor(_user(session, MANAGER))
+            if invitation_id is None:
+                service.invite_member(session, manager, seller, role="manager", language="en")
+            else:
+                service.confirm_invitation(session, manager, seller, invitation_id)
+            return "asked first"
+
+    results = _race(2, task)
+    assert "removed" in results, results
+    assert _codes(results) in ([], ["seller_not_found"]), results
+    db.rollback()
+    still_open = db.scalar(
+        select(func.count())
+        .select_from(TeamInvitation)
+        .where(TeamInvitation.status.in_(("pending", "accepted")))
+    )
+    assert still_open == 0, "a link nobody can confirm holds a place"
+    # A confirmation that came first stays; one that came second lets nobody in.
+    came_first = asked == "a confirmation" and "asked first" in results
+    assert _members(db, shop.id) == (2 if came_first else 1)

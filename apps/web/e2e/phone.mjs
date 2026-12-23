@@ -1,6 +1,8 @@
 // What the two journeys of D-124 share: somebody with a 360-pixel phone and a
 // touch screen, against a running API (8000) and web app (3000) filled by
 // scripts/seed_demo.py (DEMO data), and what they can see, hear and do.
+import { createHmac } from 'node:crypto';
+
 import { checkAccessibility } from './a11y.mjs';
 
 export const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -34,6 +36,42 @@ export async function signIn(page, phone) {
   await page.getByText('We sent a code').waitFor();
   await page.fill('input[name=code]', await texted(caller(page), phone));
   await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
+}
+
+/** The token of an invitation to a team: what stands after the "#" of its
+ * link, which must be this site's own page. */
+export function teamToken(link) {
+  const found = /^(https?:\/\/[^/?#]+)\/(?:am|en)\/invitation#([0-9a-f]{64})$/.exec(link);
+  expect(found?.[1] === BASE, `an invitation link that is not this site's: ${link}`);
+  return found[2];
+}
+
+/** The only way into a shop's team (F-37, D-127): a link of `owner`'s, the
+ * acceptance of `person` with their own account, and `owner`'s confirmation.
+ * By the API, for a journey about something else; `team-invitation.mjs` goes
+ * through the pages. Both are callers of the API, signed in. */
+export async function joinTeam(owner, sellerId, person, role = 'manager') {
+  const links = `/api/v1/seller/${sellerId}/invitations`;
+  const made = await owner('POST', `${links}?lang=en`, { role });
+  expect(made.status === 201, `an invitation link: ${made.status} ${JSON.stringify(made.body)}`);
+  const accepted = await person('POST', '/api/v1/me/team-invitation/accept', { token: teamToken(made.body.link) });
+  expect(accepted.status === 200, `accepting it: ${accepted.status} ${JSON.stringify(accepted.body)}`);
+  const confirmed = await owner('POST', `${links}/${made.body.invitation.id}/confirm`);
+  expect(confirmed.status === 200, `confirming it: ${confirmed.status} ${JSON.stringify(confirmed.body)}`);
+  return confirmed.body;
+}
+
+/** RFC 6238: the six-digit code of a base-32 secret; `later`: of so many
+ * steps of 30 seconds further on. */
+export function totp(secret, later = 0) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + later));
+  const mac = createHmac('sha1', key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 0xf;
+  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
 const errors = [];
