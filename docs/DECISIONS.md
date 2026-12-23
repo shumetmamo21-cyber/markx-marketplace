@@ -11500,6 +11500,42 @@ faint (allowed, but faint).
 `correct-email.mjs`, `mail.mjs`; pictures:
 `docs/design/screenshots/repairs.md`.
 
+## D-129 The master blueprint is edition 3.0, and there is less to read before work (the founder's request of 23 December 2026, part 4)
+
+**Asked for by the founder on 23 December 2026,** as part 4 of that request;
+documents only. The blueprint came with pull request #35, merged as `16f7cfe`
+after its checks passed on the then latest `main`; this entry and the reading
+rule came with a pull request of their own, on branch
+`claude/loving-franklin-mjelvq-part4`, from `main` at `16f7cfe`. No code, no
+migration, nothing deployed.
+
+1. **`MARKX_MASTER_BLUEPRINT.md` is edition 3.0 since 23 December 2026.** The
+   founder's architect wrote it at the founder's request. There is still exactly
+   one master blueprint.
+2. **Part One is new, and wins** where the two parts disagree. It says where MarkX
+   stands, what was decided since edition 2.0, and what comes next. It describes
+   MarkX as it stood at `ef363b2` (D-125): that is right for a dated text. What
+   exists today is in the code and in `docs/DEVELOPMENT_STATUS.md`.
+3. **Part Two is edition 2.0 of 16 November 2026, word for word.** It is never
+   edited; it only gets notes marked "Edition 3.0 note" under its headings.
+4. **One file, two places, the same bytes:** the repository and the founder's
+   Claude Project. Whoever changes it changes both: the repository with a pull
+   request, the Project by uploading the same file.
+5. **What an engineer reads before working** (`AGENTS.md`, section 1): of the
+   blueprint, Part One completely, and of Part Two section Q and the sections the
+   task touches; of `docs/DEVELOPMENT_STATUS.md` and `docs/HANDOFF.md`, the short
+   state at the top and the newest part; of `docs/DECISIONS.md`, the entries the
+   task touches, found by searching. These four files have come to about
+   25,000 lines.
+6. `docs/DEVELOPMENT_STATUS.md` begins with a state of at most 40 lines, and
+   `README.md` says what is true today: built, and live for testing since 2
+   December 2026, with no real customers yet.
+
+**Checked before the merge of #35:** it changes only `MARKX_MASTER_BLUEPRINT.md`;
+it adds 555 lines and removes or changes none; the secret scan of this repository
+found no secret in it, and neither did a reader. No PROVISIONAL value and no new
+question.
+
 ## D-130 A Telegram link alone opens nothing: a code from the bot, typed where the step began; a new password needs the old one; the owner is told (F-25, decided by the founder)
 
 **Decided by the founder: F-25, "with a code", in the request of 23 December
