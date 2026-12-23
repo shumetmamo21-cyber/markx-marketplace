@@ -6,7 +6,8 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Locale } from "@/lib/i18n";
+import type { TelegramOffWords } from "@/lib/telegram-off-words";
 import { BUTTON_FINAL, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
 import { FoldTitle } from "./Fold";
@@ -19,7 +20,7 @@ type Standing = components["schemas"]["TelegramRemovalStateOut"];
 // Telegram" does not do. The owner types the password; the API stops signing in
 // with that Telegram account at once, or two members of staff agree first where
 // no email can call it back. How far it is stands here until it is over.
-export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Locale; t: ErrorTexts & { telegramOff: Messages["telegramOff"] } }) {
+export function TelegramOff({ initial, lang, t }: { initial: Standing; lang: Locale; t: ErrorTexts & { telegramOff: TelegramOffWords } }) {
   const w = t.telegramOff;
   const { busy, act } = useActing();
   const [standing, setStanding] = useState(initial);

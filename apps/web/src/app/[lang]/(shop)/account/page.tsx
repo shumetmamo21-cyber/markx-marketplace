@@ -28,6 +28,7 @@ import { getMessages } from "@/lib/messages";
 import { describeNotification } from "@/lib/notifications";
 import { getEmailOffer, getSignInMethods, getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
+import { telegramOffWords } from "@/lib/telegram-off-words";
 import { titled } from "@/lib/title";
 import { BADGE, BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 import { zonesWithAreas } from "@/lib/zones";
@@ -292,7 +293,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               <NotLoaded t={t} />
             </section>
           )}
-          {removal.data ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: t.telegramOff, apiErrors: text.apiErrors }} /> : null}
+          {removal.data ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
 
           <section aria-labelledby="security" className={box}>
             <h2 id="security" className={HEADING}>{a.securityTitle}</h2>
