@@ -12470,10 +12470,11 @@ than before.
   page. The journey holds that answer back each time, in all three jobs.
 - **A button pressed in the first seconds did nothing.** On the slow phone a page is
   there after about a second and its scripts after about five; what was pressed between
-  was lost, and a form lost what was typed. Now the last press waits, marked, and is done
-  once when the page answers: 0.4 KB at the top of every page (`lib/early-press.ts`).
-  The journey makes an account and fills a cart that way in all three jobs. Links,
-  search and filters never needed a script.
+  was lost, and a form lost what was typed. Now the last press waits, marked; when the
+  page answers it is told what was typed and chosen, and the press is done, once: under
+  1 KB at the top of every page (`lib/early-press.ts`). A link pressed after it takes it
+  back. The journey makes an account, fills a cart and signs a shop in that way in all
+  three jobs. Links, search and filters never needed a script.
 - **A price longer than any price** in the address of the API's search was an error; now
   it finds nothing dearer. The page itself already left such a number out.
 - **Nothing was too wide or hard to press at 320 pixels.**
@@ -12481,7 +12482,7 @@ than before.
 ### 3. How fast it is on the slow phone
 
 What a person came for is on the screen within about 3 seconds on every page that is
-opened, and after signing in and placing an order. The first page of a visit answers a
+opened, and after signing in with email and placing an order. The first page of a visit answers a
 press after about 5 seconds, when its scripts have arrived, and does then what was
 pressed before; the pages after it answer at once. The checks allow 15 seconds for a
 first page and 8 for the others.
@@ -12513,7 +12514,7 @@ memory is not small.
 ### 6. The existing tests that were changed
 
 `tests/api/test_search.py`, `test_filters`: it also asks for a price longer than any
-price. Nothing else. New: `lib/early-press.test.ts` (5).
+price. Nothing else. New: `lib/early-press.test.ts` (8).
 
 ### 7. What the independent review found, and what was done
 
@@ -12525,13 +12526,18 @@ One independent review, then a check of the repairs. It found no weakened test. 
 - two checks of the journey could have checked nothing without saying so;
 - three sentences here that said more than was proved.
 
-@@CHECK4@@
+The check of the repairs found that a form whose text the page keeps itself was sent
+empty when it was filled in too early (the number a shop signs in with), and that a
+press at the very moment the page wakes counted twice. Both are repaired, each with a
+test.
 
 ### 8. What remains
 
 - The two values, for the founder to confirm.
 - The main journeys run in English there; both languages are tested in Chromium.
-- Of several presses before a page answers only the last is done.
+- Of several presses before a page answers only the last is done, and that it waits is
+  shown, not said aloud by a screen reader.
+- **UNKNOWN:** whether "Copy", pressed before the page answers, works in Safari.
 - **UNKNOWN:** all that section 5 names as provable on a real phone only.
 
 **Where:** `apps/web/e2e/main-journeys.mjs`, `src/lib/early-press.ts`,

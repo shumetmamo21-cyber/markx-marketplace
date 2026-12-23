@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
-import { pressEarly } from "@/lib/early-press";
+import { pressEarly, wake } from "@/lib/early-press";
 
-/** What was pressed before this page could answer is done now (D-136). */
+/** What was typed and pressed before this page could answer is taken in now (D-136). */
 export function EarlyPress() {
+  useLayoutEffect(() => wake(window), []);
   useEffect(() => {
     // After the effects of everything else on the page.
     const id = setTimeout(() => pressEarly(window), 0);

@@ -22,7 +22,8 @@
 // Everything is done on the pages, as a person does it. On every page: nothing is
 // wider than the screen, and on the small phone nothing is hard to press and no
 // page takes longer than it may. What is pressed before a page's scripts have come
-// is done when they have (an account, a phone in the cart).
+// is done when they have, with what was typed (an account, a phone in the cart, a
+// shop that signs in with its number).
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -266,8 +267,10 @@ try {
   const phone = SHOPS[store.store_slug];
   const shop = await open('the shop');
   await go(shop, '/en/sign-in?next=/en/seller', shop.locator('input[type=tel]'), 'signing in, for a shop', { first: true });
-  await shop.locator('input[type=tel]').fill(phone);
-  await press(button(main(shop), 'Send code'));
+  await beforeItAnswers(shop, '/en/sign-in?next=/en/seller', async () => {
+    await shop.locator('input[type=tel]').fill(phone);
+    await press(button(main(shop), 'Send code'));
+  });
   await shop.getByText('We sent a code').waitFor();
   await shop.locator('input[name=code]').fill(await texted(caller(shop), phone));
   await press(button(main(shop), 'Sign in'));
