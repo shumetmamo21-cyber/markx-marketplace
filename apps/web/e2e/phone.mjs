@@ -87,13 +87,18 @@ export const connection = {
   drop() { cut = true; },
   back() { cut = false; },
 };
+/** WebKit writes this about a question to MarkX's own address that is cut off because
+ * the person has gone to the next page: there is no other reason for it there. */
+const cutOff = (text) => process.env.MARKX_BROWSER === 'webkit' && text.includes(new URL(BASE).host)
+  && /Fetch API cannot load \S+ ?\S* due to access control checks\.$/.test(text);
 /** Notes what goes wrong on a page. */
 export function watch(page, who) {
   page.on('console', (m) => {
+    if (cutOff(m.text())) return;
     if (cut && /ERR_CONNECTION_FAILED/.test(m.text())) return;
     if (m.type() === 'error' && !/_rsc=|404 \(Not Found\)/.test(m.text())) errors.push(`${who}: ${m.text().slice(0, 160)}`);
   });
-  page.on('pageerror', (error) => errors.push(`${who}: ${String(error).slice(0, 160)}`));
+  page.on('pageerror', (error) => { if (!cutOff(String(error))) errors.push(`${who}: ${String(error).slice(0, 160)}`); });
 }
 /** Nothing has gone wrong but the refusals the journey asked for, which the
  * browser notes too: each of `asked` (who, and the status) once. */
