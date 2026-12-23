@@ -12435,7 +12435,7 @@ and the email: `docs/design/screenshots/telegram-off.md`.
 ## D-136 The main journeys in other browsers and on a small, slow phone (the founder's request of 23 December 2026, second of that day, part 4)
 
 **Asked for by the founder on 23 December 2026, built the same day** as part 4, the
-last. Branch `claude/modest-albattani-t6v1dd-part4`, from `main` at `@@MAIN4@@`. No
+last. Branch `claude/modest-albattani-t6v1dd-part4`, from `main` at `57bac73`. No
 migration. **Nothing deployed; no account, no paid resource, no money.** Two
 PROVISIONAL values, P-136-1 and P-136-2, and no new question.
 
@@ -12455,9 +12455,9 @@ runner and a fresh demo database of its own:
 | --- | --- | --- |
 | WebKit | The engine of Safari and of every browser on an iPhone, with an iPhone 13's screen | about 3 minutes |
 | Firefox | A window as wide as a phone, with a touch screen | about 2 minutes |
-| A small, slow phone | Chromium, 320 pixels wide, a processor six times slower, a slow 3G network | about 4 minutes |
+| A small, slow phone | Chromium, 320 pixels wide, a processor six times slower, a slow 3G network | about 5 minutes |
 
-The other browser journeys take about 17 minutes, so a pull request waits no longer
+The other browser journeys take about 20 minutes, so a pull request waits no longer
 than before.
 
 ### 2. What did not work, and is repaired
@@ -12546,7 +12546,8 @@ test.
 **Where:** `apps/web/e2e/main-journeys.mjs`, `src/lib/early-press.ts`,
 `src/components/EarlyPress.tsx` (new), `.github/workflows/journeys.yml`
 (the job `main-journeys`), `apps/web/src/components/TelegramSignIn.tsx`,
-`TelegramConnection.tsx`, `apps/api/markx/search/router.py`.
+`TelegramConnection.tsx`, `src/lib/order-words.ts`, `account-words.ts`,
+`apps/api/markx/search/router.py`.
 
 ## Decisions that need the founder
 

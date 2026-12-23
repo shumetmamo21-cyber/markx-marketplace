@@ -99,7 +99,7 @@ the checks actually printed.
 # Part A.0000000000000000000000000000000000000000000000000000 — Other browsers and small phones (23 December 2026, D-136)
 
 Part 4, the last, of the founder's second four-part request of 23 December 2026. Branch
-`claude/modest-albattani-t6v1dd-part4`, from `main` at `@@MAIN4@@`. **Nothing deployed:
+`claude/modest-albattani-t6v1dd-part4`, from `main` at `57bac73`. **Nothing deployed:
 no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-136.
 
 **For the founder, in plain words:**
@@ -113,7 +113,8 @@ no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-136.
 
 **For the next engineer:** a change of a main page may need a change in
 `e2e/main-journeys.mjs`; Playwright's `isMobile` and the slowing down exist in Chromium
-only. An answer to an earlier question must not undo a later one: `turn` in
+only. A button that opens something by itself, without a script, must be left out in
+`lib/early-press.ts`, or it is pressed twice. An answer to an earlier question must not undo a later one: `turn` in
 `TelegramSignIn.tsx`.
 
 # Part A.000000000000000000000000000000000000000000000000000 — A Telegram account off for good; staff and a digital order (23 December 2026, D-135)
