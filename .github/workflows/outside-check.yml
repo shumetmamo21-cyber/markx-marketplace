@@ -1,0 +1,44 @@
+# Somebody looks from outside (D-143, the first half of F-18): every half hour GitHub
+# looks at the live site and opens one issue when it does not answer.
+# What it does, and how it is tested: .github/scripts/outside_check.py
+name: Look from outside
+
+on:
+  schedule:
+    # Not on the full and the half hour, when GitHub has most to do. GitHub may start it
+    # late, and switches it off when nobody has worked in the repository for 60 days (it
+    # sends an email before; "Enable workflow" on its page switches it on again).
+    - cron: "11,41 * * * *"
+  # By hand: Actions, "Look from outside", "Run workflow".
+  workflow_dispatch:
+
+# Reads the code and writes issues. Nothing else.
+permissions:
+  contents: read
+  issues: write
+
+# Never two at once: the second would open a second issue.
+concurrency:
+  group: outside-check
+  cancel-in-progress: false
+
+env:
+  # THE ADDRESS OF THE SITE. When MarkX has a domain of its own, change it here.
+  MARKX_SITE: https://35-234-81-91.sslip.io
+
+jobs:
+  look:
+    name: Look from outside
+    # On main only, and never in somebody's copy of the repository.
+    if: github.repository == 'shumetmamo21-cyber/markx-marketplace' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: The home page, the API, the worker and the certificate
+        run: python3 .github/scripts/outside_check.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

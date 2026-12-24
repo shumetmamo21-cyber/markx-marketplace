@@ -22,15 +22,16 @@
   brings back one of everything, byte for byte, and a weekly check of the backups (D-138); a shop is
   told before its products are hidden (D-139); who asks for
   a product that MarkX does not have gets an answer (D-140); a link that is sent shows
-  the product's photo and name (D-141); a guide for shops, and fourteen answers in Help (D-142).
+  the product's photo and name (D-141); a guide for shops, and fourteen answers in Help (D-142);
+  GitHub looks at the live site every half hour and opens an issue when it does not answer (D-143).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-142 was deployed by the
+version the founder last put there; **none of D-126 to D-143 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
-MarkX holds no money); a courier's system; an outside monitor; a restore of a
+MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143); a restore of a
 backup on a separate machine; a way to delete an account. A native speaker's review of the Amharic, and a try of the bot's
 newest messages on a real phone, are open.
 
@@ -137,6 +138,19 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Somebody looks from outside (24 December 2026, D-143)
+
+**Part 7 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part7`, from `main` at `e9d95bb`. No migration; nothing
+deployed; no account or paid resource. No PROVISIONAL value. Details:
+`docs/DECISIONS.md`, D-143.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1 to 3. GitHub looks every 30 minutes and opens one issue | `outside-check.yml`, `outside_check.py` | `test_d143_somebody_looks_from_outside.py` |
+| 4. Proved without the live site | A small site that fails and comes back | The same |
+| 5. The ready-made actions: newest, each pinned to its commit | All workflows | The same |
 
 ## A guide for shops, and help that helps (24 December 2026, D-142)
 

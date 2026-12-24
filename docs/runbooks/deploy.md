@@ -107,6 +107,46 @@ API, the worker and the web app are stopped (a safe stop, recorded in
 prints what to do. Either way `deploy` exits with an error.
 `rollback.md` ("When a deployment fails after its migration") explains both.
 
+## When the site does not answer
+
+GitHub looks every half hour and opens an issue, "MarkX does not answer" (D-143). It names
+what failed. From the outside to the inside:
+
+1. **Open the site on a phone with mobile data.** If it opens, wait for the next look.
+2. **Does the browser speak of a certificate?** Then `tls-certificates.md`, not this list.
+3. **Does the server run?** The provider's console says so (Google Cloud: Compute Engine,
+   VM instances). Stopped: start it. The containers start by themselves; give them five
+   minutes.
+4. **Sign in to the server** and ask what runs:
+
+   ```bash
+   cd /opt/markx && sudo infra/production/deploy.sh status
+   ```
+
+   **Does it say THE LAST DEPLOYMENT HALTED?** Then the API, the worker and the pages were
+   stopped on purpose. Start nothing by hand: `rollback.md`, "A deployment halted".
+5. **See every container, also a stopped one,** and why it stopped:
+
+   ```bash
+   sudo docker ps -a
+   ```
+
+   ```bash
+   sudo docker logs --tail 100 NAME
+   ```
+
+   - **Only the worker fails:** buyers can order, but no message goes out and no deadline is
+     kept. `sudo docker restart` and the name of the container with `worker` in it.
+   - **The API is not ready:** open `/api/v1/healthz/ready` of the site in a browser. It says
+     which of three it is: `database`, `storage` (the files), or `schema`. `schema` after a
+     new version: the version and the database do not fit; go to `rollback.md`.
+   - **The home page fails and the API answers:** the container with `web` in its name.
+   - **Nothing answers and all are healthy:** the proxy, or the provider's firewall.
+6. **The disk is full?** See below.
+7. **It began with a new version?** Go back to the one before: `rollback.md`.
+8. Restore a backup only when the data itself is lost or damaged, and only with the
+   founder's written approval (`backup-and-restore.md`).
+
 ## The disk is nearly full
 
 The staff group is told when less than 3 GB, or less than a tenth, of the

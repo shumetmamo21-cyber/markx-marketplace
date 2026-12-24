@@ -41,8 +41,11 @@ HANG_UP = "HANG UP"  # close the connection without a word
 SAY_NOTHING = "SAY NOTHING"  # keep the connection open and never answer
 
 
-def make_certificate(directory: Path, host: str = "localhost") -> tuple[Path, Path]:
-    """A certificate for `host` and 127.0.0.1 that signs itself, and its key."""
+def make_certificate(
+    directory: Path, host: str = "localhost", *, days: int = 30
+) -> tuple[Path, Path]:
+    """A certificate for `host` and 127.0.0.1 that signs itself, and its key. It ends in
+    so many `days`; fewer than none: it has ended."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -58,8 +61,8 @@ def make_certificate(directory: Path, host: str = "localhost") -> tuple[Path, Pa
         .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=30))
+        .not_valid_before(now - timedelta(days=5))
+        .not_valid_after(now + timedelta(days=days))
         .add_extension(
             x509.SubjectAlternativeName(
                 [x509.DNSName(host), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
