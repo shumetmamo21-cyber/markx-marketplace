@@ -6,7 +6,8 @@
 * The message about prices in Telegram says which shop.
 * After "not yet" staff can say "MarkX has it now", and who was told hears it once.
 
-Every test here fails on the code before D-145.
+Every test here fails on the code before D-145, but for the four of
+`test_nobody_else_gets_that_email`: they say what must go on not happening.
 """
 
 from __future__ import annotations
@@ -125,6 +126,10 @@ def test_while_a_shop_is_suspended_its_pictures_are_out_and_they_come_back(
     ended = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
     end = bazaar.a.post(f"/seller/{bazaar.a_id}/listings/{ended['product_id']}/end")
     assert end.status_code == 200, end.text
+    # The same by the way of its offer.
+    gone = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
+    offer = bazaar.a.delete(f"/seller/{bazaar.a_id}/offers/{gone['offer_id']}")
+    assert offer.status_code == 200, offer.text
     shared = str(bazaar.product["id"])
     added = bazaar.a.post(
         f"/seller/{bazaar.a_id}/products/{shared}/photos",
@@ -151,6 +156,7 @@ def test_while_a_shop_is_suspended_its_pictures_are_out_and_they_come_back(
     # Nothing else goes: the other shop's, MarkX's own, and what the shop ended itself.
     for photo in [
         *_photos(db, other["product_id"]), *_photos(db, ended["product_id"]),
+        *_photos(db, gone["product_id"]),
         *(p for p in _photos(db, shared) if p.seller_id is None),
     ]:  # fmt: skip
         assert _public(photo) == [True, True]
@@ -171,7 +177,9 @@ def test_while_a_shop_is_suspended_its_pictures_are_out_and_they_come_back(
     # Until the worker has been there, no page names a picture that is not there yet.
     slug = bazaar.a.get(f"/seller/{bazaar.a_id}/store").json()["slug"]
     assert ApiClient().get(f"/catalog/stores/{slug}").json()["logo_url"] is None
+    assert ApiClient().get(f"/cards/stores/{slug}.jpg").status_code == 404
     _worker()
+    assert ApiClient().get(f"/cards/stores/{slug}.jpg").status_code == 200
     for photo in _photos(db, listing["product_id"]):
         assert public.get(images.main_key(photo)) == before[images.main_key(photo)]
         assert photo.public_copies_removed_at is None
@@ -205,13 +213,17 @@ def test_a_picture_that_arrives_while_the_shop_is_suspended_is_never_public(
     assert _public(photo) == [True, True]
 
 
+@pytest.mark.parametrize("before_this_version", [False, True])
 def test_a_suspended_shop_does_not_get_its_pictures_back_by_closing(
-    bazaar: Bazaar, db: DbSession
+    bazaar: Bazaar, db: DbSession, before_this_version: bool
 ) -> None:
     listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
     _upload_logo(bazaar.a, bazaar.a_id)
     _staff(bazaar, "suspend")
     _worker()
+    if before_this_version:
+        db.execute(update(Seller).values(suspended_at=None))
+        db.commit()
     closed = bazaar.a.post(f"/seller/{bazaar.a_id}/close")
     assert closed.status_code == 200, closed.text
     copies.sweep(db, datetime.now(UTC))

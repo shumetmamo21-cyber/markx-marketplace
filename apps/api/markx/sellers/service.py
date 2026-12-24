@@ -1114,6 +1114,8 @@ def close_seller(db: Session, actor: Actor, seller: Seller) -> Seller:
             details={"open_orders": int(in_progress)},
         )
     before = _seller_snapshot(seller)
+    if seller.status == SellerStatus.SUSPENDED and seller.suspended_at is None:
+        seller.suspended_at = datetime.now(UTC)  # suspended before D-145: its pictures stay out
     seller.status = SellerStatus.CLOSED
     db.flush()
     record_by(

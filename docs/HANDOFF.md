@@ -111,8 +111,7 @@ deployed: no server, account or paid resource.** Details: `docs/DECISIONS.md`, D
    which it runs with.
 2. **When you suspend a shop its pictures go, and they come back with it.**
 3. **"Asked for", under "Answered":** after "Not yet" you can still say "MarkX has it now".
-4. **What needs you:** the values P-145-1 to P-145-5; and once, on the real store of pictures,
-   the role named in `docs/DEPLOYMENT.md`.
+4. **What needs you:** the values P-145-1 to P-145-5.
 
 **For the next engineer:** settings of nginx are changed in `infra/production/nginx` and
 nowhere else. A new sentence with a number of minutes, days or photos takes it from

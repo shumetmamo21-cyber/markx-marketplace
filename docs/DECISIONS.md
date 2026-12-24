@@ -13310,7 +13310,9 @@ P-141-1 to P-141-4 and P-144-1.** They are decided and need no more confirming.
   the front door is not touched; others are another name, so it is started again. Newer code
   that already lies on the server does not reach it when the server is started again.
 - **It is replaced last,** once the API, the worker and the website of the release are well.
-  A release that never gets well leaves it as it was.
+  A release that never gets well leaves it as it was. Settings that nginx accepts and that
+  still leave the front door unwell are a failed deployment; the automatic return uses the
+  same ones, so correct them and deploy again (`docs/runbooks/deploy.md`).
 - **`deploy.sh status`** says whether it runs with the settings of the code, with others, or
   that nobody can tell (a front door that was started before this version).
 
@@ -13325,7 +13327,7 @@ no image, container, volume, backup, setting or code.
 - **While staff have a shop suspended,** the public copies of its listings' photos, of its own
   photos of shared products and of its logo are out of the public store, as those of a listing
   that staff took down (D-137). The private originals and the rows stay. The shop still sees
-  them on its own pages, staff the photos.
+  them on its listings' pages and its settings, staff the photos.
 - **They come back when staff reinstate it,** at the same address with the same bytes.
 - **A listing that the shop had ended itself keeps its photos,** because buyers see them in
   their orders. A picture that is added meanwhile never becomes public before that.
@@ -13347,7 +13349,6 @@ no image, container, volume, backup, setting or code.
 6. **The public pictures store:** the instructions give everybody the role "Storage Legacy
    Object Reader": whoever has a picture's address may open it, and nobody but MarkX may list
    them. Checked in Google's own document ("Make all objects in a bucket publicly readable").
-   Nothing was changed on the real store.
 7. **Pillow** 13.1.0 is not out (13.0.0 is the newest on 24 December 2026). Its exception stays
    until 15 January 2027.
 
@@ -13377,11 +13378,19 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d145_what_the_last_night_left.py` (14),
+`tests/api/test_d145_what_the_last_night_left.py` (15),
 `tests/deployment/test_d145_the_front_door.py` (12), `rules.test.ts` (4). They fail on the
-code before D-145.
+code before D-145, but for four that say who gets no email.
 
-### 8. What remains
+### 8. The independent review
+
+It found nothing wrong for buyers, money, stock or sign-in. Repaired, each with a test: a shop
+that was suspended before this version got its pictures back by closing; and a listing whose
+shop had taken the offer away, not ended the listing, lost its photos. The rehearsal of a
+deployment had found one more before it: a release that failed could leave the front door
+stopped, because it was replaced together with the rest.
+
+### 9. What remains
 
 - **Texts that keep their number:** checkout ("usually within 30 minutes") and taking a
   Telegram account off, on the account page (7 and 30 days), because both pages are full; the

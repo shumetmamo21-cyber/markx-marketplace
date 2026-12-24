@@ -106,7 +106,9 @@ code on the server, with others, or that nobody can tell. A rollback, too, gives
 the code that lies there at that moment. What it reads is a copy in
 `/etc/markx/proxy-settings`; change nothing there. Somebody who starts every service by hand
 with `docker compose up` gives it the settings of the code without trying them, and `status`
-then says UNKNOWN: use `deploy.sh`.
+then says UNKNOWN: use `deploy.sh`. Settings that nginx accepts but that leave the front door
+unwell (its own health page on port 8081 is gone, say) end in a safe stop: correct them in
+the code, and deploy again.
 
 If it stops before step 6, nothing after the failing step ran and the old
 release is still running untouched; a failed migration (step 6) changes
