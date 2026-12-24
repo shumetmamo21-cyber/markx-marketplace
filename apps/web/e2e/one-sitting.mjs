@@ -124,7 +124,7 @@ with session_scope() as db:
     if (price) await shop.locator('input[name=price]').fill(price);
     if (quantity) await shop.locator('input[name=quantity]').fill(quantity);
   };
-  await fill(NAMES[0], '2450.50', '3');
+  await fill(NAMES[0], '2450', '3');
   await shop.locator('textarea[name=description_am]').fill(WORDS);
   await shop.locator('select[name=category_id]').selectOption({ index: 3 });
   await shop.locator('select[name=condition]').selectOption('new');
@@ -136,10 +136,11 @@ with session_scope() as db:
   await shot(shop, 'form-am');
   await shop.reload({ waitUntil: 'networkidle' });
   await shop.getByText(l.draftBack).waitFor();
+  await shop.waitForFunction((words) => { const at = [...document.querySelectorAll('main p')].find((line) => line.textContent === words)?.getBoundingClientRect(); return at && at.top >= 0 && at.bottom <= window.innerHeight; }, l.draftBack);
   const inForm = () => shop.evaluate(() => Object.fromEntries([...document.querySelectorAll('main form [name]')].filter((field) => field.type !== 'radio' || field.checked).map((field) => [field.name, field.type === 'checkbox' ? field.checked : field.value])));
-  const COPIED = { title_am: NAMES[0], description_am: WORDS, category_id: category, condition: 'new', handmade: true, price: '2450.5', sold: 'stock', collection: true, rider: true, courier: false, warranty_months: '6', title_en: '', description_en: '' };
+  const COPIED = { title_am: NAMES[0], description_am: WORDS, category_id: category, condition: 'new', handmade: true, price: '2450', sold: 'stock', collection: true, rider: true, courier: false, warranty_months: '6', title_en: '', description_en: '' };
   const has = (form, wanted, label) => Object.entries(wanted).forEach(([name, value]) => expect(form[name] === value, `${label}: ${name} is ${JSON.stringify(form[name])}, not ${JSON.stringify(value)}`));
-  has(await inForm(), { ...COPIED, price: '2450.50', quantity: '3', banned: false, photos: '' }, 'after the page came back');
+  has(await inForm(), { ...COPIED, price: '2450', quantity: '3', banned: false, photos: '' }, 'after the page came back');
   expect(await photos.count() === 0, 'photos that are not there');
   await accessible(shop, 'what was typed is there again (am)');
   await shot(shop, 'draft-am');

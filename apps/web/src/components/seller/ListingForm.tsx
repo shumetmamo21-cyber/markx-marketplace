@@ -82,23 +82,30 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
       gone = true;
     };
   }, [sellerId, like, lang, router]);
+  // The browser goes back to where the page stood, further down: these words come first.
+  const words = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (from.again) words.current?.scrollIntoView({ block: "center" });
+  }, [from.again]);
   return (
     <div className="space-y-4">
-      {from.again ? (
-        <Note tone="ask" role="status" className="space-y-2">
-          <p className="font-semibold">{l.draftBack}</p>
-          <button
-            type="button"
-            onClick={() => {
-              dropDraft(sellerId);
-              setFrom((before) => ({ round: before.round + 1, values: start, again: false }));
-            }}
-            className={BUTTON_QUIET}
-          >
-            {l.draftDrop}
-          </button>
-        </Note>
-      ) : null}
+      <div ref={words} className="empty:hidden">
+        {from.again ? (
+          <Note tone="ask" role="status" className="space-y-2">
+            <p className="font-semibold">{l.draftBack}</p>
+            <button
+              type="button"
+              onClick={() => {
+                dropDraft(sellerId);
+                setFrom((before) => ({ round: before.round + 1, values: start, again: false }));
+              }}
+              className={BUTTON_QUIET}
+            >
+              {l.draftDrop}
+            </button>
+          </Note>
+        ) : null}
+      </div>
       <Form key={from.round} {...props} start={from.values} sent={from.sent} />
     </div>
   );

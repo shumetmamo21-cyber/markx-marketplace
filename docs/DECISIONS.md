@@ -13511,6 +13511,102 @@ unprintable sign in one shop's name held back the whole message; nine rules had 
 `email_texts.py`, `telegram_bot/keyboards.py`, `sellers/service.py`, `orders/service.py`,
 `worker/jobs.py`, `worker/outbox.py`. The bot's words: `docs/design/screenshots/staff-messages.md`.
 
+## D-147 A shop puts up its products in one sitting (the founder's request of 24 December 2026, part 3)
+
+**Asked for by the founder on 24 December 2026** as part 3 of four. Branch
+`claude/optimistic-pascal-qubj9i-part3`, from `main` at `4cd6856`. **Builds on** D-102, D-107,
+D-113, D-114, D-115, D-124, D-133 and D-142. One migration (`0048`: two new columns, empty for
+every row). **Nothing deployed; no account, no paid resource, no money.** Three PROVISIONAL
+values, P-147-1 to P-147-3, and no new question.
+
+### 1. One language is enough, Amharic or English
+
+- A shop's own product needs a title and a description in one of the two. The form and the page
+  on which it is corrected begin with the language of the page; the other is folded away.
+- **Both rows of `product_translations` are always there,** as before: a missing language holds a
+  copy of the other one, and a copy is known by being equal. So every list, search and order goes
+  on as it was, also after a return to an older version. When the words that were given are
+  corrected, their copy follows; words sent empty are taken away.
+- Which language words are in is decided by the letters most of them have (`written_in` in
+  `core/ethiopic.py`, `lib/words-lang.ts`). Where it is not the page's, the page says so to a
+  screen reader (`lang`), for a product's name and description wherever they stand, except in the
+  checkout, which is full.
+- **The address:** from the name when it has Latin letters; else a short one that MarkX makes,
+  `p-` and seven letters and digits. No address changes with the name.
+- What may never be sold is refused in whichever language is given; search finds the product on
+  both sites.
+
+### 2. The photos show at once
+
+Small, in their order, as soon as they are chosen; choosing again adds to them, because a
+phone's camera gives one at a time. "Make it the first" and "Take it out" are buttons; what they
+did is read out, and the keyboard stands on those words. Each photo is made smaller when it is
+chosen, one after another.
+
+### 3. What was typed is not lost
+
+The words and numbers are kept on that phone, for that shop, with each letter
+(`lib/listing-draft.ts`): until the product is published, for 24 hours after the last one
+(P-147-1), and until somebody signs out there. A list of names says which fields are kept; a
+photo, a file, the private link of a digital product and the yes to the list of things never sold
+are not among them. A product that was sent and not answered is written down too: after the page
+has come back, MarkX looks for it before anything is sent again (D-124).
+
+### 4. The next one from the one before
+
+After "published": "Make another like this one" and "Add another product"; the first also beside
+each product under "My listings", except one that MarkX took down. It copies the category,
+condition, words, price, delivery and warranty (also the handmade mark, and the days of one made
+to order); not the photos, the number of pieces, a file or a private link.
+
+### 5. "Your first steps"
+
+At the top of the Seller centre, for whoever may change the shop's page (owner and managers): a
+product with a photo; the shop's picture, address and working hours; Telegram, for anybody who
+answers its orders; the shop's sign with its QR code. Each is asked of what is there
+(`sellers/first_steps.py`); the sign is done once it is saved or sent from the shop's own page.
+The box goes with the last step or when the shop closes it.
+
+### 6. PROVISIONAL values, three
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-147-1 | What was typed stays 24 hours after the last letter | Named by the founder |
+| P-147-2 | "Your first steps" also stand for shops that were approved before | There are few, and each can close the box |
+| P-147-3 | Without Telegram on this server that step is not there; the sign's only once buyers can open the shop | Each step leads somewhere |
+
+### 7. What stays
+
+At most 60 new products in an hour; the list of things never sold, confirmed for every product;
+at least one photo; "Try again" never publishes one twice.
+
+### 8. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `account-and-seller-pages.test.ts` | The search for a product whose answer was lost takes what was sent in one piece; it also checks an Amharic title and a copy |
+| `guide.test.ts` | The new sentences and the buttons they name |
+| `own-listing`, `browsing`, `digital-download`, `lost-and-changed` | The fields are called "Title" and "Description" |
+
+None checks less than before.
+
+### 9. New tests
+
+`tests/api/test_d147_one_sitting.py` (8), `src/lib/one-sitting.test.ts` (12) and the journey
+`e2e/one-sitting.mjs`: a new shop, in Amharic only, on a 360-pixel phone, puts up three products,
+the second and third made from the one before. They fail on the code before D-147.
+
+### 10. What remains
+
+- The three values, for the founder to confirm.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/listings.py`, `offers/schemas.py`, `catalog/service.py`,
+`core/slugs.py`, `core/ethiopic.py`, `sellers/first_steps.py` (new); `apps/web/src/components/seller/`
+(`ListingForm`, `ListingWords`, `PhotoPicker`, `FirstSteps`, `SignTaken`, `OldDrafts`),
+`src/lib/listing-draft.ts`, `draft-key.ts`, `words-lang.ts`. Pictures:
+`docs/design/screenshots/one-sitting.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's

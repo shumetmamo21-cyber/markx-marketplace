@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000 — A shop puts up its products in one sitting (24 December 2026, D-147)
+
+Part 3 of the founder's request of 24 December 2026. Branch
+`claude/optimistic-pascal-qubj9i-part3`, from `main` at `4cd6856`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-147.
+
+**For the founder, in plain words:**
+
+1. **A shop writes in Amharic or in English; one is enough.** Buyers of both find it.
+2. **After the first product, "Make another like this one"** opens the form with everything but
+   the photos and the number of pieces.
+3. **A phone that closes the page loses only the photos:** the words stand there again.
+4. **What needs you:** the values P-147-1 to P-147-3.
+
+**For the next engineer:** both translation rows of a product always exist, and equal rows mean
+one was given (`offers/listings.py`, `_both`; `lib/words-lang.ts`, `given`). A new field of the
+form is kept on the phone only when `KEPT_FIELDS` (`lib/listing-draft.ts`) names it; never name
+something private there. A shop's words on a page get `lang={langOf(words, lang)}`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000 — MarkX tells its staff (24 December 2026, D-146)
 
 Part 2 of the founder's request of 24 December 2026. Branch
