@@ -5,6 +5,8 @@
 `/search/suggest`      names as the buyer types
 `/product-requests`    "can't find it? ask for it"
 `/admin/search/...`    the zero-result report and the synonym tool
+`/admin/product-requests/...`  what people asked for, and staff's answers (D-140)
+`/seller/{seller_id}/wishes`   what of it staff released to shops
                        (`tune_search`)
 """
 
@@ -17,26 +19,42 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
-from markx.accounts.deps import OptionalPrincipal, Principal, require_staff
-from markx.accounts.permissions import StaffCapability
+from markx.accounts.deps import (
+    CurrentPrincipal,
+    OptionalPrincipal,
+    Principal,
+    SellerContext,
+    require_seller,
+    require_staff,
+)
+from markx.accounts.permissions import SellerCapability, StaffCapability, staff_can
 from markx.core import ratelimit, settings_store
+from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
-from markx.search import selectors, service
+from markx.search import requests, selectors, service
 from markx.search.models import SearchSynonym
 from markx.search.schemas import (
+    AskedAnsweredOut,
+    AskedAnswerIn,
+    AskedListOut,
+    AskedOpenedOut,
     ProductRequestIn,
     ProductRequestOut,
+    ReleaseIn,
     SearchOut,
     ShelvesOut,
     SuggestionOut,
     SynonymIn,
     SynonymOut,
+    WishOut,
     ZeroResultOut,
 )
 
 router = APIRouter(tags=["search"])
 admin_router = APIRouter(prefix="/admin/search", tags=["admin: search"])
+requests_router = APIRouter(prefix="/admin/product-requests", tags=["admin: requests"])
+seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: wishes"])
 SearchTuner = Annotated[Principal, Depends(require_staff(StaffCapability.TUNE_SEARCH))]
 
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
@@ -147,7 +165,7 @@ def request_a_product(
     )
     created = service.request_product(
         db, query=body.query, note=body.note, contact_phone=body.contact_phone,
-        user_id=principal.user.id if principal else None,
+        user_id=principal.user.id if principal else None, ip=client_ip(request),
     )  # fmt: skip
     return ProductRequestOut.model_validate(created)
 
@@ -186,3 +204,88 @@ def add_synonym(body: SynonymIn, staff: SearchTuner, request: Request, db: Db) -
 def remove_synonym(synonym_id: uuid.UUID, staff: SearchTuner, request: Request, db: Db) -> Ok:
     service.remove_synonym(db, staff.actor(request), synonym_id)
     return Ok()
+
+
+# -- who asks for a product gets an answer (D-140) -----------------------------------------
+
+
+def _reads_requests(principal: CurrentPrincipal) -> Principal:
+    """Whoever keeps the catalogue or handles cases. Only the latter see how to reach a
+    buyer (P-133-5, PROVISIONAL P-140-1)."""
+    if not principal.is_staff_session or principal.staff is None:
+        raise PermissionDenied("staff_only", "This area is for MarkX staff.")
+    role = principal.staff.role
+    if not (
+        staff_can(role, StaffCapability.CURATE_CATALOGUE)
+        or staff_can(role, StaffCapability.HANDLE_CASES)
+    ):
+        raise PermissionDenied("permission_denied", "Your role does not allow this.")
+    return principal
+
+
+RequestReader = Annotated[Principal, Depends(_reads_requests)]
+Caller = Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))]
+
+
+@requests_router.get("", response_model=AskedListOut)
+def asked_for(
+    staff: RequestReader, db: Db, status: Literal["open", "to_call", "answered"] = "open"
+) -> AskedListOut:
+    """What people asked for when a search found nothing, the same words together."""
+    sees = staff_can(staff.staff.role if staff.staff else "", StaffCapability.HANDLE_CASES)
+    return AskedListOut.model_validate(
+        {
+            "sees_numbers": sees,
+            **requests.how_many(db),
+            **requests.groups(db, which=status),
+            "released": requests.wishes(db),
+        }
+    )
+
+
+@requests_router.post("/answer", response_model=AskedAnsweredOut)
+def answer_asked(
+    body: AskedAnswerIn, staff: RequestReader, request: Request, db: Db
+) -> AskedAnsweredOut:
+    answered = requests.answer(
+        db, staff.actor(request), body.request_id, seen_until=body.seen_until, kind=body.answer,
+        product=body.product, note=body.note,
+    )  # fmt: skip
+    return AskedAnsweredOut(answered=answered)
+
+
+@requests_router.post("/{request_id}/open", response_model=AskedOpenedOut)
+def open_asked(request_id: uuid.UUID, staff: Caller, request: Request, db: Db) -> AskedOpenedOut:
+    """The number somebody left, and their words as they are. Who opened it is written
+    down (D-133)."""
+    return AskedOpenedOut.model_validate(requests.open_one(db, staff.actor(request), request_id))
+
+
+@requests_router.post("/{request_id}/called", response_model=Ok)
+def asked_called(request_id: uuid.UUID, staff: Caller, request: Request, db: Db) -> Ok:
+    requests.called(db, staff.actor(request), request_id)
+    return Ok()
+
+
+@requests_router.post("/{request_id}/release", response_model=Ok)
+def release_wish(
+    request_id: uuid.UUID, body: ReleaseIn, staff: RequestReader, request: Request, db: Db
+) -> Ok:
+    """Shops read these words, and how many asked. Nothing else."""
+    requests.release(db, staff.actor(request), request_id, words=body.words)
+    return Ok()
+
+
+@requests_router.post("/wishes/{wish_id}/withdraw", response_model=Ok)
+def withdraw_wish(wish_id: uuid.UUID, staff: RequestReader, request: Request, db: Db) -> Ok:
+    requests.withdraw(db, staff.actor(request), wish_id)
+    return Ok()
+
+
+@seller_router.get("/wishes", response_model=list[WishOut])
+def what_buyers_look_for(
+    context: Annotated[SellerContext, Depends(require_seller(SellerCapability.MANAGE_OFFERS))],
+    db: Db,
+) -> list[WishOut]:
+    """The wishes that staff released, as words and a number (D-140)."""
+    return [WishOut(words=row["words"], asked=row["asked"]) for row in requests.wishes(db)]

@@ -1,5 +1,5 @@
 import type { Messages } from "@/lib/i18n";
-import { BOX, CHART, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
+import { BOX, CHART, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SEARCH, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
 
 /** `icon`: one of the site's own icons (`lib/icons.ts`, D-124). */
 export type MenuItem = { href: string; label: string; icon: string; primary: boolean };
@@ -24,6 +24,8 @@ export function sellerMenu(
     ["manage_offers", "/offers", s.navOffers, TAG, true],
     // A shop's own listings of anything legal (D-114).
     ["manage_offers", "/listings", s.navListings, BOX, false],
+    // What buyers asked for and MarkX does not have (D-140).
+    ["manage_offers", "/wishes", s.navWishes, SEARCH, false],
     ["reply_to_reviews", "/reviews", s.navReviews, STAR, true],
     ["see_buyer_contact", "/customers", s.navCustomers, PEOPLE, false],
     ["see_performance", "/performance", s.navPerformance, CHART, false],

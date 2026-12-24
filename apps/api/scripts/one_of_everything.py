@@ -70,6 +70,11 @@ ROWS: dict[str, dict[str, Any]] = {
     },
     "payment_claims": {"method": "telebirr"},
     "price_reminders": {"hidden": 0, "soon": 2, "first_day": "2026-12-05"},
+    "product_requests": {
+        "query": "Kettle", "wish": "kettle", "status": "added", "answer": "added",
+        "answered_at": LATER, "called_at": LATER, "called_by_user_id": A_PARENT,
+        "contact_phone": "+251911000000",
+    },
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
     "seller_bills": {
         "month": "2026-11-01", "fees_santim": 300, "reversals_santim": 100, "credit_santim": 50,

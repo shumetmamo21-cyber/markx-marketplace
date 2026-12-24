@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import re
 import threading
-import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -1667,15 +1666,18 @@ def test_emails_that_take_long_hold_up_neither_the_rest_nor_the_worker(
     db.commit()
     done: list[str] = []
 
+    # A clock of the test's own: how fast this machine is decides nothing.
+    clock = [1000.0]
+    monkeypatch.setattr(outbox.time, "monotonic", lambda: clock[0])
+
     def slow(_: DbSession, row: Outbox) -> None:
-        time.sleep(0.05)
+        clock[0] += outbox.EMAIL_SECONDS_PER_PASS * 0.6
         done.append("email")
 
     handlers = {
         email_links.TOPIC_LINK: slow,
         "something.else": lambda *_: done.append("the rest"),
     }
-    monkeypatch.setattr(outbox, "EMAIL_SECONDS_PER_PASS", 0.08)
     assert drain(handlers=handlers).handled == 3
     assert done == ["email", "email", "the rest"]
     assert drain(handlers=handlers).handled == 2

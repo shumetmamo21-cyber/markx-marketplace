@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import AwareDatetime, Field, StringConstraints
 
 from markx.core.schemas import ApiModel, PhoneText
 
@@ -138,3 +138,86 @@ class ZeroResultOut(ApiModel):
     searches: int
     last_searched_at: datetime
     example: str
+
+
+# -- who asks for a product gets an answer (D-140) -----------------------------------------
+
+
+class AskedOut(ApiModel):
+    """One request. A number or an address in its words is left out ("…")."""
+
+    id: uuid.UUID
+    query: str
+    note: str | None
+    created_at: datetime
+    # Told in MarkX and in Telegram when staff answer.
+    signed_in: bool
+    # There is a number, or one among the words: only `/open` gives it, to whoever may
+    # see how to reach a buyer.
+    says_how_to_reach: bool
+    left_number: bool
+    # Left a number and was not signed in: nobody has called yet.
+    to_call: bool
+    called_at: datetime | None
+    answer: str | None
+    answer_note: str | None
+    answered_at: datetime | None
+    product_slug: str | None
+
+
+class AskedGroupOut(ApiModel):
+    # The oldest request that is shown: it stands for the group in an answer.
+    id: uuid.UUID
+    words: str
+    # How many people asked for the same.
+    asked: int
+    first_at: datetime
+    last_at: datetime
+    # Requests of this group that are not listed below.
+    more_requests: int
+    requests: list[AskedOut]
+
+
+class WishOut(ApiModel):
+    words: str
+    asked: int
+
+
+class ReleasedOut(WishOut):
+    id: uuid.UUID
+
+
+class AskedListOut(ApiModel):
+    # Whether this role may open the numbers and mark a call.
+    sees_numbers: bool
+    open: int
+    to_call: int
+    # There are more groups than these.
+    more: bool
+    groups: list[AskedGroupOut]
+    # What shops read now, with the way to take it back.
+    released: list[ReleasedOut]
+
+
+class AskedOpenedOut(ApiModel):
+    phone: str | None
+    query: str
+    note: str | None
+
+
+class AskedAnswerIn(ApiModel):
+    # The group, by one of its requests, and the newest request that was on the page.
+    request_id: uuid.UUID
+    seen_until: AwareDatetime
+    answer: Literal["added", "not_yet"]
+    # The product's address on MarkX, or its short name; for "added".
+    product: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+
+
+class AskedAnsweredOut(ApiModel):
+    answered: int
+
+
+class ReleaseIn(ApiModel):
+    words: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]

@@ -27,6 +27,7 @@ const TEMPLATES = [
   "auth.telegram_removal_started", "auth.telegram_removal_asked", "auth.telegram_removal_ended", "auth.telegram_removal_called_back", "auth.telegram_removal_refused", "auth.telegram_removed",
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
   "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
+  "request.added", "request.not_yet",
 ];
 
 describe("notifications", () => {
@@ -57,6 +58,11 @@ describe("notifications", () => {
     expect(pricesText(en, "en", { hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toBe(said.text);
     expect(pricesText(en, "en", { hidden: 0, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toContain("one press keeps them on sale");
     expect(pricesText(en, "en", { hidden: 2, soon: 0, first_day: null, limit_days: 14 })).toContain("one press brings them back");
+  });
+  it("tell whoever asked for a product the answer, and lead to it (D-140)", () => {
+    const params = { request_id: "r-1", words: "Kenwood mixer", note: "The red one." };
+    expect(describeNotification(en, "en", { template: "request.added", params: { ...params, product_slug: "kenwood-mixer" } })).toEqual({ text: "MarkX has what you asked for: “Kenwood mixer”. Open it here. The red one.", href: "/en/p/kenwood-mixer" });
+    expect(describeNotification(am, "am", { template: "request.not_yet", params: { ...params, note: null } })).toEqual({ text: "«Kenwood mixer» ጠይቀው ነበር። ማርክኤክስ ላይ ገና የለም።", href: null });
   });
   it("lead an answer about somebody's data to the part of the account where it is read (D-134)", () => {
     const answered = { template: "account.data_request_answered", params: { request_id: "r-1" } };

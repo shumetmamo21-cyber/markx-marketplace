@@ -26,3 +26,4 @@ The names say what a picture shows:
 - [Taking a Telegram account off for good, and staff in a digital order](telegram-off.md): 12 pages, and what the bot and the email say
 - [What was taken down](taken-down.md): 4 pages
 - [A shop is told before its products are hidden](prices-confirmed.md): 4 pages and the bot's messages
+- [Who asks for a product gets an answer](asked-for.md): 6 pages and the bot's messages

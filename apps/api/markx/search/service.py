@@ -47,6 +47,7 @@ from markx.notifications.models import Outbox
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.orders.models import OrderItem, SellerOrder, SellerOrderStatus
 from markx.search.models import SearchDocument, SearchSynonym
+from markx.search.requests import asker, wish_of
 from markx.sellers.models import Seller, SellerStatus
 
 TOPIC_REBUILD = "search.rebuild"
@@ -343,16 +344,20 @@ def request_product(
     note: str | None,
     contact_phone: str | None,
     user_id: uuid.UUID | None,
+    ip: str | None = None,
 ) -> ProductRequest:
     """ "Can't find it? Ask for it" from an empty search (D.8). Catalogue staff
-    read the requests; nobody is promised an answer."""
+    answer the requests (D-140, `search/requests.py`); nobody is promised an answer."""
     phone = None
     if contact_phone:
         try:
             phone = normalize_phone(contact_phone)
         except InvalidPhoneNumber as exc:
             raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
-    request = ProductRequest(query=query.strip(), note=note, contact_phone=phone, user_id=user_id)
+    request = ProductRequest(
+        query=query.strip(), wish=wish_of(query), note=note, contact_phone=phone,
+        user_id=user_id, asker_hash=asker(user_id=user_id, phone=phone, ip=ip),
+    )  # fmt: skip
     db.add(request)
     db.flush()
     return request

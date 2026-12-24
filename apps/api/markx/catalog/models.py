@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -387,6 +388,15 @@ class ProductRequest(UUIDPrimaryKey, CreatedAt, Base):
             name="contact_phone_format",
         ),
         CheckConstraint("length(btrim(query)) > 0", name="query_present"),
+        # Staff's answer (D-140).
+        in_check("answer", ("added", "not_yet", "called")),
+        CheckConstraint("(answer is null) = (answered_at is null)", name="answer_and_when"),
+        CheckConstraint("(answer is null) = (status = 'open')", name="answered_is_not_open"),
+        CheckConstraint(
+            "(called_at is null) = (called_by_user_id is null)", name="called_by_and_when"
+        ),
+        Index("ix_product_requests_wish", "wish"),
+        Index("ix_product_requests_answered_at", "answered_at"),
     )
 
     query: Mapped[str] = mapped_column(Text, nullable=False)
@@ -396,3 +406,39 @@ class ProductRequest(UUIDPrimaryKey, CreatedAt, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    # The words as they are compared: the same is the same wish (D-140,
+    # `search.requests.wish_of`). Empty until somebody looks, for a row from before.
+    wish: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    # A keyed hash of who asked, for counting people.
+    asker_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    answer: Mapped[str | None] = mapped_column(Text)
+    answer_note: Mapped[str | None] = mapped_column(Text)
+    answer_product_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("products.id", ondelete="RESTRICT")
+    )
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    called_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # When the number was taken off, some time after the answer.
+    number_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ProductWish(UUIDPrimaryKey, CreatedAt, Base):
+    """What buyers look for, as shops may read it (D-140): the words staff chose for
+    one `wish`. How many asked is counted when it is read."""
+
+    __tablename__ = "product_wishes"
+    __table_args__ = (CheckConstraint("length(btrim(words)) > 0", name="words_present"),)
+
+    wish: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    words: Mapped[str] = mapped_column(Text, nullable=False)
+    released_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    released_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

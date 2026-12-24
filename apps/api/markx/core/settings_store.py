@@ -449,6 +449,16 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         30,
     ),
+    # PROVISIONAL (P-140-3, D-140): the founder's own number, named as provisional.
+    SettingSpec(
+        "retention.request_numbers_days",
+        90,
+        "int",
+        "PROVISIONAL (P-140-3), to be confirmed before going live: days after staff's answer "
+        "for which the phone number stays on a request for a product; a daily job takes it off.",
+        1,
+        365,
+    ),
     # Sign-in
     SettingSpec(
         "auth.otp_per_phone_per_hour",
