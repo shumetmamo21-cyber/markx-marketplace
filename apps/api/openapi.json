@@ -9476,6 +9476,40 @@
         "title": "PublicImageOut",
         "type": "object"
       },
+      "PublicPagesOut": {
+        "additionalProperties": false,
+        "description": "The short names of every page that everybody may open (D-141).",
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "products",
+          "stores",
+          "categories"
+        ],
+        "title": "PublicPagesOut",
+        "type": "object"
+      },
       "PublicReviewOut": {
         "description": "A published review as anyone sees it: from a verified buyer, never\nwith their name or phone number.",
         "properties": {
@@ -22840,6 +22874,82 @@
         ]
       }
     },
+    "/api/v1/cards/products/{slug}.jpg": {
+      "get": {
+        "description": "A product's photo for a chat; none for a product that buyers do not see.",
+        "operationId": "product_card_api_v1_cards_products__slug__jpg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Card",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/cards/stores/{slug}.jpg": {
+      "get": {
+        "description": "A shop's own picture for a chat, while the shop trades and has one.",
+        "operationId": "store_card_api_v1_cards_stores__slug__jpg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store Card",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/cart": {
       "delete": {
         "operationId": "clear_cart_api_v1_cart_delete",
@@ -23577,6 +23687,28 @@
           }
         },
         "summary": "Product Reviews",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/public-pages": {
+      "get": {
+        "description": "For the list of all public pages that search engines read (D-141).",
+        "operationId": "public_pages_api_v1_catalog_public_pages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPagesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public Pages",
         "tags": [
           "catalog"
         ]

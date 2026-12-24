@@ -8,10 +8,11 @@ import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { Wordmark } from "@/components/Wordmark";
 import { shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
+import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { getMe, getSignInMethods } from "@/lib/session";
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
 // Staff sign in with Telegram, then add their existing second step: the
 // password and the authenticator code (D-101, decision SI-1). Phone,

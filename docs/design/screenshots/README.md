@@ -27,3 +27,4 @@ The names say what a picture shows:
 - [What was taken down](taken-down.md): 4 pages
 - [A shop is told before its products are hidden](prices-confirmed.md): 4 pages and the bot's messages
 - [Who asks for a product gets an answer](asked-for.md): 6 pages and the bot's messages
+- [What a link that is sent shows](link-card.md): the cards of a chat, and the icon

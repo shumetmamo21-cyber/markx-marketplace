@@ -29,6 +29,7 @@ from markx.catalog.schemas import (
     ProductIn,
     ProductOut,
     ProductTextIn,
+    PublicPagesOut,
     RestrictedTermIn,
     RestrictedTermOut,
     StaffProductOut,
@@ -78,6 +79,13 @@ def brands(db: Db, response: Response) -> list[BrandOut]:
 def product(slug: str, db: Db, response: Response, lang: LangQuery = "am") -> ProductOut:
     response.headers["Cache-Control"] = PUBLIC_CACHE
     return ProductOut.model_validate(selectors.public_product(db, slug, lang))
+
+
+@router.get("/public-pages", response_model=PublicPagesOut)
+def public_pages(db: Db, response: Response) -> PublicPagesOut:
+    """For the list of all public pages that search engines read (D-141)."""
+    response.headers["Cache-Control"] = PUBLIC_CACHE
+    return PublicPagesOut.model_validate(selectors.public_pages(db))
 
 
 # ---- staff: categories, attributes, brands -------------------------------------

@@ -7,6 +7,7 @@ import { ResilienceProvider } from "@/components/Resilience";
 import { EARLY_PRESS, EARLY_SAID } from "@/lib/early-press";
 import { resilienceText } from "@/lib/fallback-text";
 import { LOCALES, isLocale } from "@/lib/i18n";
+import { publicPage, siteAddress } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { COLOURS } from "@/lib/theme";
 
@@ -21,9 +22,11 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   if (!isLocale(lang)) return {};
   const t = await getMessages(lang);
   return {
+    metadataBase: siteAddress(),
+    // Every page that says nothing of itself has the site's own card (D-141).
+    ...publicPage({ lang, t, path: "" }),
     title: { default: t.meta.title, template: `%s · ${t.brand.wordmark}` },
     description: t.meta.description,
-    alternates: { languages: { am: "/am", en: "/en" } },
   };
 }
 

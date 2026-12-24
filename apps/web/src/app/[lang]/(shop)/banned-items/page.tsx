@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { isLocale } from "@/lib/i18n";
+import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 
 const GROUPS = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -9,7 +10,8 @@ const GROUPS = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult",
 export async function generateMetadata({ params }: PageProps<"/[lang]/banned-items">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
-  return { title: (await getMessages(lang)).banned.title };
+  const t = await getMessages(lang);
+  return publicPage({ lang, t, path: "/banned-items", title: t.banned.title });
 }
 
 // The things never sold on MarkX (D-114; PROVISIONAL P-114-2), shown to every

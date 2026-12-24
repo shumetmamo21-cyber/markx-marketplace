@@ -98,6 +98,26 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000 — A shared link shows the product (24 December 2026, D-141)
+
+Part 5 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part5`, from `main` at `1894430`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-141.
+
+**For the founder, in plain words:**
+
+1. **When somebody sends a MarkX link in a chat,** the chat shows the product's photo and
+   name. A link to an order or an account shows only "MarkX".
+2. **MarkX has an icon.** It works once you have put this version on the server.
+3. **Google is asked not to list the site** until you have a domain. Then one line in the
+   server's settings changes it.
+4. **What needs you:** the values P-141-1 to P-141-4.
+
+**For the next engineer:** a page about a person uses `titled`; a page for everybody uses
+`publicPage` and stands in `PUBLIC` of `link-card.test.ts` and, without a product, a shop
+or a category in its address, in `PUBLIC_PAGES` (`app/sitemap.ts`). New files for the
+browser go into `apps/web/public`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000 — Who asks for a product gets an answer (24 December 2026, D-140)
 
 Part 4 of the founder's request for the night of 23 December 2026. Branch

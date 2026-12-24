@@ -250,6 +250,9 @@ services:
       MARKX_API_ORIGIN: http://api:8000
       MARKX_PUBLIC_ORIGIN: ${MARKX_PUBLIC_ORIGIN:?set MARKX_PUBLIC_ORIGIN to https://<the site hostname>}
       MARKX_MEDIA_ORIGIN: ${MARKX_MEDIA_ORIGIN}
+      # D-141: "allow" once MarkX has a domain of its own; anything else asks search
+      # engines not to list the site.
+      MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}
       # D-111: the same bot check setting as the API's (see x-api-environment):
       # "off" shows no Turnstile widget and needs no site key.
       MARKX_BOT_CHECK_PROVIDER:

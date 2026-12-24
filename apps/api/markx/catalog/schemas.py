@@ -229,3 +229,11 @@ class RestrictedTermOut(ApiModel):
     id: uuid.UUID
     term: str
     reason: str
+
+
+class PublicPagesOut(ApiModel):
+    """The short names of every page that everybody may open (D-141)."""
+
+    products: list[str]
+    stores: list[str]
+    categories: list[str]

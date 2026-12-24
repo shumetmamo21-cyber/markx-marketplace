@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 
 import { isLocale, type Locale, type Messages } from "./i18n";
+import { ONLY_MARKX } from "./link-card";
 import { getMessages } from "./messages";
 
 type Name = (t: Messages, lang: Locale) => string | undefined | Promise<string | undefined>;
@@ -21,13 +22,14 @@ export async function ifAnswered<What>(read: () => What | Promise<What>): Promis
 
 /** What a page about a person's own things says of itself (D-124): its name,
  * in the page's language, for the browser's tab, its history and whoever
- * hears the page read; and that it is nothing for search engines. A name that
- * is not known leaves the site's own title. */
+ * hears the page read; and that it is nothing for search engines, and nothing for
+ * a chat in which somebody sends its address (D-141). A name that is not known
+ * leaves the site's own title. */
 export async function titled(params: Promise<{ lang: string }>, name: Name): Promise<Metadata> {
   const { lang } = await params;
   const robots = { index: false };
   const title = isLocale(lang) ? await ifAnswered(async () => name(await getMessages(lang), lang)) : undefined;
-  return title ? { robots, title } : { robots };
+  return { ...ONLY_MARKX, robots, ...(title ? { title } : {}) };
 }
 
 /** The same for a screen of the Seller centre, which it names too: a shop has

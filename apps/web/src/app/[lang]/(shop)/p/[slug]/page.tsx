@@ -18,8 +18,10 @@ import { areaCode, one, productAddress } from "@/lib/browse";
 import { formatCount, formatPrice, formatRating, timeAgo } from "@/lib/format";
 import { around, fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK, CLOCK, NEXT, PIN, SHARE, SHIELD, SHOP, STAR, TRUCK } from "@/lib/icons";
+import { publicPage } from "@/lib/link-card";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { asScript, productFacts } from "@/lib/product-facts";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 import { ifAnswered } from "@/lib/title";
@@ -38,7 +40,17 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
   const { lang, slug } = await params;
   if (!isLocale(lang)) return {};
   const product = await ifAnswered(() => load(lang, slug));
-  return product ? { title: product.name, description: product.description || undefined } : {};
+  if (!product) return {};
+  const t = await getMessages(lang);
+  // A photo, when buyers see one (D-141): the API gives none for a product they do not.
+  const pictures = await ifAnswered(async () => (await (await serverApi()).GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } })).data?.catalogue ?? []);
+  const first = pictures?.find((picture) => picture.main_url);
+  return publicPage({
+    lang, t, path: `/p/${product.slug}`, title: product.name, description: product.description || undefined,
+    // Another photo is another address: a chat keeps the card of the one it knows. The
+    // end of its id: the beginning is only the time, the same for photos sent together.
+    picture: first ? `/api/v1/cards/products/${product.slug}.jpg?v=${first.id.slice(-12)}` : undefined,
+  });
 }
 
 type OfferProps = { offer: RankedOffer; lang: Locale; t: Messages };
@@ -203,8 +215,15 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const keep = `${variant ? `variant=${variant.id}&` : ""}${zone ? `zone=${zone}&` : ""}`;
   const report = reportTexts(t);
 
+  // What search engines read of it (D-141): the page's own facts, so the offers it shows.
+  const facts = origin ? productFacts({
+    name: product.name, description: product.description || undefined, brand: product.brand?.name, url: `${origin}${path}`,
+    pictures: catalogue.map((picture) => new URL(picture.main, origin).href), offers: ranked, rating,
+  }) : null;
+
   return (
     <div className="space-y-8">
+      {facts ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: asScript(facts) }} /> : null}
       {/* One column on a phone, in this order. On a wide screen the words and
           figures stand under the photos, and the buying beside them both. */}
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">

@@ -12,6 +12,7 @@ import { serverApi } from "@/lib/api/server";
 import { address, chosen, one, pageCount, readFilters, searchQuery, withoutGone } from "@/lib/browse";
 import { formatCount } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
+import { publicPage } from "@/lib/link-card";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { BUTTON_QUIET, CARD, HEADING, RESULTS_GRID } from "@/lib/ui";
@@ -22,7 +23,8 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
   const q = one((await searchParams).q);
   if (!isLocale(lang)) return {};
   const t = await getMessages(lang);
-  return { title: q || t.search.label, robots: { index: false } };
+  // What somebody looks for is in the address already; the card says only that it is a search.
+  return { ...publicPage({ lang, t, path: "/search", title: t.search.label }), title: q || t.search.label, robots: { index: false } };
 }
 
 export default async function SearchPage({ params, searchParams }: PageProps<"/[lang]/search">) {

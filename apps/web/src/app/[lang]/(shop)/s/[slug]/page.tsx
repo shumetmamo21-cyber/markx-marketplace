@@ -13,6 +13,7 @@ import { one } from "@/lib/browse";
 import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
+import { publicPage } from "@/lib/link-card";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
@@ -21,10 +22,15 @@ import { ifAnswered } from "@/lib/title";
 import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
+  const { lang, slug } = await params;
+  if (!isLocale(lang)) return {};
   const api = await serverApi();
-  const store = await ifAnswered(() => api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }));
-  return store?.data ? { title: store.data.name } : {};
+  const store = (await ifAnswered(() => api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } })))?.data;
+  if (!store) return {};
+  return publicPage({
+    lang, t: await getMessages(lang), path: `/s/${store.slug}`, title: store.name, description: store.description || undefined,
+    picture: store.logo_url ? `/api/v1/cards/stores/${store.slug}.jpg?v=${store.logo_url.replace(/[^0-9a-z]/gi, "").slice(-24)}` : undefined,
+  });
 }
 
 // Judge a seller (blueprint I.5): the level and exactly what was checked,

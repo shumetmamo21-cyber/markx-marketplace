@@ -8,12 +8,13 @@ import { SignOutButton } from "@/components/SignOutButton";
 import { Wordmark } from "@/components/Wordmark";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
+import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 
 import { adminMenu } from "./menu";
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
 // The admin dashboard (blueprint I.4): a side menu on wide screens, queues
 // first. Only a staff session gets in; every API call checks the role's

@@ -472,6 +472,11 @@ jobs:
       - name: Who asks for a product gets an answer
         working-directory: apps/web
         run: node e2e/asked-for.mjs "$RUNNER_TEMP/shots"
+      # D-141: what a chat reads when somebody sends a link, the icon, and the lists
+      # for search engines.
+      - name: What a link that is sent shows
+        working-directory: apps/web
+        run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
 
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed

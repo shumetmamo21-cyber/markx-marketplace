@@ -2404,6 +2404,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/products/{slug}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Product Card
+         * @description A product's photo for a chat; none for a product that buyers do not see.
+         */
+        get: operations["product_card_api_v1_cards_products__slug__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/stores/{slug}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Store Card
+         * @description A shop's own picture for a chat, while the shop trades and has one.
+         */
+        get: operations["store_card_api_v1_cards_stores__slug__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cart": {
         parameters: {
             query?: never;
@@ -2632,6 +2672,26 @@ export interface paths {
          *     The summary is the product's rating totals.
          */
         get: operations["product_reviews_api_v1_catalog_products__slug__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/public-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Pages
+         * @description For the list of all public pages that search engines read (D-141).
+         */
+        get: operations["public_pages_api_v1_catalog_public_pages_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8963,6 +9023,18 @@ export interface components {
             thumb_url: string | null;
             /** Width */
             width: number;
+        };
+        /**
+         * PublicPagesOut
+         * @description The short names of every page that everybody may open (D-141).
+         */
+        PublicPagesOut: {
+            /** Categories */
+            categories: string[];
+            /** Products */
+            products: string[];
+            /** Stores */
+            stores: string[];
         };
         /**
          * PublicReviewOut
@@ -15715,6 +15787,64 @@ export interface operations {
             };
         };
     };
+    product_card_api_v1_cards_products__slug__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    store_card_api_v1_cards_stores__slug__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_cart_api_v1_cart_get: {
         parameters: {
             query?: {
@@ -16145,6 +16275,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_pages_api_v1_catalog_public_pages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPagesOut"];
                 };
             };
         };

@@ -1,11 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n";
+import { searchEnginesMayList } from "@/lib/link-card";
 import { NOT_FOUND_HEADER, hasPage } from "@/lib/pages";
 
 // Every page lives under /am or /en (blueprint F.1). An address without one
 // goes to the language the visitor chose last, or Amharic.
 export function proxy(request: NextRequest) {
+  const response = answer(request);
+  // D-141: said on every page, and not in robots.txt, which would keep the chats from
+  // reading the card of a link as well.
+  if (!searchEnginesMayList(process.env)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   const [, first = "", word = ""] = pathname.split("/");
   if (isLocale(first)) {
