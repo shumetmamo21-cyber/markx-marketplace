@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { alreadyMade, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS, titleSent } from "@/lib/listing";
@@ -24,7 +24,7 @@ type Props = {
   opened: string;
   /** The product this one is made after ("another like this one"), or null. */
   like: string | null;
-  photosAtMost: number;
+  photosAtMost: number | undefined;
   categories: { id: string; label: string }[];
   t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital">;
 };
@@ -64,16 +64,13 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
     const draft = draftOf(sellerId, like);
     if (!draft) return;
     let gone = false;
-    const begin = () => {
-      if (!gone) setFrom((before) => ({ round: before.round + 1, values: draft.values, sent: draft.sent, again: true }));
-    };
-    if (!draft.sent) {
-      begin();
-    } else {
-      // It was sent, and the page went before the answer came: is it there?
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
+    setFrom((before) => ({ round: before.round + 1, values: draft.values, sent: draft.sent, again: true }));
+    if (draft.sent) {
+      // It was sent, and the page went before the answer came: is it there? The form stands
+      // meanwhile and knows it too, so that nothing typed in it can make MarkX forget.
       void findSent(sellerId, draft.sent).then((found) => {
-        if (gone) return;
-        if (!("id" in found) || !found.id) return begin();
+        if (gone || !("id" in found) || !found.id) return;
         dropDraft(sellerId);
         router.replace(`/${lang}/seller/${sellerId}/listings/${found.id}?created=before`);
       });
@@ -115,7 +112,7 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
  * could not be asked. */
 async function findSent(sellerId: string, sent: Sent) {
   const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang: "en", limit: 20 } } });
-  return data ? { id: alreadyMade(data, sent, published) } : { error };
+  return data ? { id: alreadyMade(data, sent) } : { error };
 }
 
 function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, sent, t }: Props & { start: ListingValues; sent?: Sent }) {
@@ -131,10 +128,17 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
   const lost = useRef<Sent | undefined>(sent);
   const typed = useRef<ListingValues>(start);
+  const over = useRef(false);
+  const session = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    session.current = sessionMark();
+  }, []);
   const seller = encodeURIComponent(sellerId);
   const on = (value: string | undefined, else_: boolean) => (value === undefined ? else_ : value === "on");
   /** Kept at once with every letter: nobody knows when the phone takes the page away. */
   const keep = (form: HTMLFormElement) => {
+    // Not after it is published, and not once somebody has signed out in another tab.
+    if (over.current || !session.current || sessionMark() !== session.current) return;
     typed.current = typedIn(form, typed.current);
     keepDraft(sellerId, { like, values: typed.current, sent: lost.current });
   };
@@ -176,12 +180,13 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
         const arrived = productId !== null;
         if (!productId) {
           // Written down before it goes: the page may be gone when the answer comes.
-          lost.current = { title: titleSent(body), price_santim: body.price_santim, opened };
+          lost.current = { title: titleSent(body), price_santim: body.price_santim, opened, known: [...published] };
           keep(element);
           const answer = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, upload);
           productId = (answer.body as { product_id?: string } | null)?.product_id ?? null;
           if (!answer.ok || !productId) {
-            if (!isConnectionProblem(failed(answer.body))) {
+            // "Done" without the rest of the answer is an answer that was lost too.
+            if (!isConnectionProblem(failed(answer.ok ? { error: { code: NETWORK_FAILED } } : answer.body))) {
               lost.current = undefined;
               keep(element);
             }
@@ -189,6 +194,7 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
           }
         }
         published.add(productId);
+        over.current = true;
         dropDraft(sellerId);
         const page = `/${lang}/seller/${sellerId}/listings/${productId}?created=${arrived ? "before" : "1"}`;
         if (file instanceof File) {
@@ -314,7 +320,7 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
       </Note>
 
       <button type="submit" disabled={busy || reading} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
-      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
+      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy || reading} /> : null}
     </form>
   );
 }

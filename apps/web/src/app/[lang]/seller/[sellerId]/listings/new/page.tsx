@@ -48,8 +48,8 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         sellerId={sellerId}
         opened={new Date().toISOString()}
         like={listing?.product_id ?? null}
-        start={listing ? startLike(listing) : undefined}
-        photosAtMost={rules.data?.photos_at_most ?? 1}
+        start={listing ? startLike(listing, lang) : undefined}
+        photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
         t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
       />

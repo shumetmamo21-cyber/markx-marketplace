@@ -18,7 +18,7 @@ export type Photo = { id: number; file: File; url: string };
 // time. Each is made smaller at once (D-107), so that many of them do not fill a small
 // phone, and what stands here is what is sent. What a button did is read out, and the
 // keyboard stands on those words, because the button itself has moved or gone.
-export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: Photo[]; onChange: (change: (photos: Photo[]) => Photo[]) => void; onReading: (reading: boolean) => void; most: number; t: Pick<Messages, "listings"> }) {
+export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: Photo[]; onChange: (change: (photos: Photo[]) => Photo[]) => void; onReading: (reading: boolean) => void; most: number | undefined; t: Pick<Messages, "listings"> }) {
   const l = t.listings;
   const [said, setSaid] = useState("");
   const [waiting, setWaiting] = useState(0);
@@ -32,8 +32,8 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
   useEffect(() => () => shown.current.forEach((photo) => URL.revokeObjectURL(photo.url)), []);
 
   const add = async (chosen: File[]) => {
-    const room = most - photos.length;
-    const files = chosen.slice(0, Math.max(0, room));
+    // Without the rule (its answer did not come) MarkX itself refuses what is too many.
+    const files = chosen.slice(0, most === undefined ? undefined : Math.max(0, most - photos.length));
     onReading(true);
     setWaiting(files.length);
     // One after another: together they would need a small phone's whole memory.
@@ -44,8 +44,8 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
       setWaiting((count) => count - 1);
     }
     onReading(false);
-    const chosenNow = fill(l.photosChosen, { count: photos.length + files.length, max: most });
-    setSaid(chosen.length > files.length ? `${chosenNow} ${fill(l.photosTooMany, { max: most })}` : chosenNow);
+    const chosenNow = fill(l.photosChosen, { count: photos.length + files.length, max: most ?? "–" });
+    setSaid(chosen.length > files.length ? `${chosenNow} ${fill(l.photosTooMany, { max: most ?? "–" })}` : chosenNow);
   };
   const change = (words: string, how: (photos: Photo[]) => Photo[]) => {
     onChange(how);
@@ -65,7 +65,7 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
           accept="image/jpeg,image/png,image/webp"
           multiple
           required={!photos.length}
-          disabled={waiting > 0 || photos.length >= most}
+          disabled={waiting > 0 || (most !== undefined && photos.length >= most)}
           onChange={(event) => {
             const chosen = [...(event.target.files ?? [])];
             event.target.value = ""; // the same one may be chosen again after it was taken out

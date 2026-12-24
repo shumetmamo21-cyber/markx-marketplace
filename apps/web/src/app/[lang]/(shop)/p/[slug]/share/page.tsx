@@ -8,6 +8,7 @@ import { getMessages } from "@/lib/messages";
 import { productLines, publicOrigin } from "@/lib/share";
 import { titled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/p/[slug]/share">) => titled(params, (t) => t.share.title);
 
@@ -27,7 +28,7 @@ export default async function ShareProductPage({ params }: PageProps<"/[lang]/p/
   const shops = new Set((offers?.offers ?? []).map((offer) => offer.store_slug)).size;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <p><PageLink href={`/${lang}/p/${product.slug}`} className={LINK}>{product.name}</PageLink></p>
+      <p><PageLink href={`/${lang}/p/${product.slug}`} lang={langOf(product.name, lang)} className={LINK}>{product.name}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{fill(t.share.titleOf, { name: product.name })}</h1>
       <SharePanel origin={origin} lang={lang} kind="product" slug={product.slug} name={product.name} lines={productLines(t, lang, offers?.lowest_price_santim ?? null, shops)} t={t} />
     </div>

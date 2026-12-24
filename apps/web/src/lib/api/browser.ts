@@ -16,6 +16,10 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
+/** Something that is the same as long as the same person is signed in here, in every tab;
+ * undefined while nobody is. */
+export const sessionMark = (): string | undefined => readCookie(CSRF_COOKIE);
+
 // The API refuses a change without the app's header, and a signed-in change
 // without the session's CSRF token (docs/ARCHITECTURE.md). Both go on every
 // request that changes something.

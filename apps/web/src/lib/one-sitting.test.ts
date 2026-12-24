@@ -22,10 +22,12 @@ describe("the language of a shop's words", () => {
   it("is told only where it is not the page's", () => {
     expect([langOf(NAME, "am"), langOf(NAME, "en"), langOf("Gabi", "am"), langOf("Gabi", "en"), langOf("38", "am")]).toEqual([undefined, "am", "en", undefined, undefined]);
   });
-  it("tells what the shop wrote from the copy that stands in for the other language", () => {
-    expect(given(NAME, NAME)).toEqual({ en: "", am: NAME });
-    expect(given("Gabi", "Gabi")).toEqual({ en: "Gabi", am: "" });
-    expect(given("Gabi", NAME)).toEqual({ en: "Gabi", am: NAME });
+  it("puts one text into the page's own field, whatever its letters, so that nothing old is left in the other", () => {
+    for (const words of [NAME, "Samsung Galaxy A15"]) {
+      expect(given(words, words, "am")).toEqual({ en: "", am: words });
+      expect(given(words, words, "en")).toEqual({ en: words, am: "" });
+    }
+    for (const page of ["am", "en"] as const) expect(given("Gabi", NAME, page)).toEqual({ en: "Gabi", am: NAME });
   });
 });
 
@@ -106,19 +108,19 @@ describe("another product like this one", () => {
     delivers_by_seller_rider: true, delivers_by_partner_courier: false, offers_shop_collection: false, warranty_months: 6,
   } as const;
   it("begins with its category, condition, words, price, delivery and warranty, and not with its pieces", () => {
-    expect(startLike(LISTING)).toEqual({
+    expect(startLike(LISTING, "am")).toEqual({
       selling: "carried", title_en: "", title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used",
       handmade: "on", price: "450.5", sold: "stock", collection: "", rider: "on", courier: "", warranty_months: "6",
     });
   });
   it("keeps the days of one made to order, and never takes the private link of a digital one", () => {
-    expect(startLike({ ...LISTING, made_to_order_days: 5 })).toMatchObject({ sold: "made_to_order", days: "5" });
-    const digital = startLike({ ...LISTING, digital_delivery: "link" });
+    expect(startLike({ ...LISTING, made_to_order_days: 5 }, "am")).toMatchObject({ sold: "made_to_order", days: "5" });
+    const digital = startLike({ ...LISTING, digital_delivery: "link" }, "am");
     expect(digital).toMatchObject({ selling: "digital", digital_kind: "link" });
     expect(JSON.stringify(digital)).not.toContain("private");
   });
   it("is sent in the one language it has", () => {
-    const values: Record<string, string> = { ...startLike(LISTING), description_en: "", quantity: "2", banned: "on" };
+    const values: Record<string, string> = { ...startLike(LISTING, "am"), description_en: "", quantity: "2", banned: "on" };
     expect(listingRequest({ get: (name) => values[name] ?? null })).toMatchObject({ title_en: null, title_am: NAME, description_en: null, description_am: "ሞቅ ያለ።", quantity: 2 });
   });
 });

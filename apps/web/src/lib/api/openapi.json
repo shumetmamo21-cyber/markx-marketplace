@@ -6659,7 +6659,7 @@
       },
       "ListingUpdateIn": {
         "additionalProperties": false,
-        "description": "Only the fields sent change. `made_to_order_days: null` means \"no\nlonger made to order\". Price, stock and delivery use the offer's routes. Words\nsent empty are taken away: buyers read the other language's (D-147).",
+        "description": "Only the fields sent change. `made_to_order_days: null` means \"no\nlonger made to order\". Price, stock and delivery use the offer's routes. Words\nsent empty or null are taken away: buyers read the other language's (D-147).",
         "properties": {
           "description_am": {
             "anyOf": [

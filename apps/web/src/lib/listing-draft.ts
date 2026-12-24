@@ -17,7 +17,7 @@ export const KEPT_FIELDS = [
 export type ListingValues = Partial<Record<(typeof KEPT_FIELDS)[number], string>>;
 
 /** A product that was sent and whose answer never came: enough to find it again. */
-export type Sent = { title: string; price_santim: number; opened: string };
+export type Sent = { title: string; price_santim: number; opened: string; known?: string[] };
 export type Draft = { at: number; like: string | null; values: ListingValues; sent?: Sent };
 
 function read(now: number): Record<string, Draft> {

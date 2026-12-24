@@ -12,6 +12,8 @@
 //    asked anew.
 // 4. The first product is published, the second is made from it, the third from the second.
 //    The third's answer is lost with the page: it is found again, not sent twice.
+//    A name in Latin letters is copied and corrected as one text; "Try again" waits for the
+//    photos; an answer that came without its words counts as lost.
 // 5. Buyers read them in both languages under a short address, find them by their Amharic
 //    name, and see the photo that was made the first.
 // 6. The steps are ticked by themselves, and the box goes with the last one.
@@ -205,6 +207,62 @@ with session_scope() as db:
   const mine = await listings();
   expect(same(mine.map((row) => row.title), NAMES.toReversed()), `the shop's products: ${JSON.stringify(mine.map((row) => row.title))}`);
   expect(await kept() === null, 'what was typed is still kept after it had arrived');
+  // The corners: a phone that goes away at the worst moment, and "Try again".
+  const lists = `**/api/v1/seller/${id}/listings?lang=am`;
+  const count = async () => (await listings()).length;
+  const ready = async (path) => {
+    await shop.goto(`${base}/listings/${path}`, { waitUntil: 'networkidle' });
+    await shop.getByRole('heading', { name: l.new, level: 1 }).waitFor();
+  };
+  // A name in Latin letters: the next one has its own name in both languages, not the old one.
+  await ready(`new?like=${made[0]}`);
+  await fill(`Samsung Galaxy A15 ${RUN}`, '9000', '1');
+  await shop.setInputFiles('input[name=photos]', grey);
+  await chosen(1);
+  // "Done" without the rest of the answer is an answer that was lost: nothing is sent twice.
+  await shop.route(lists, async (route) => { const answer = await route.fetch(); await route.fulfill({ status: answer.status(), body: '' }); }, { times: 1 });
+  await publish();
+  const again = shop.locator('main form [data-retry]');
+  await again.waitFor();
+  expect(await count() === 4, 'the fourth product has not arrived');
+  // While more photos are being read, "Try again" waits as "Publish" does.
+  await shop.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async (...all) => { await new Promise((done) => setTimeout(done, 1200)); return real(...all); }; });
+  await shop.setInputFiles('input[name=photos]', [blue, brown]);
+  await shop.getByText(l.photosReading).waitFor();
+  expect(await again.isDisabled() && await shop.getByRole('button', { name: l.publish }).isDisabled(), 'it can be sent while photos are still being read');
+  await chosen(3);
+  await until(async () => !(await again.isDisabled()), '"Try again" stays switched off');
+  await again.tap();
+  const latin = await isLive();
+  await shop.getByText(l.arrivedBefore).waitFor();
+  expect(await count() === 4, 'the fourth product was sent twice');
+  await shop.getByRole('link', { name: l.another }).tap();
+  await shop.waitForURL(`${base}/listings/new?like=${latin}`);
+  expect((await inForm()).title_am === `Samsung Galaxy A15 ${RUN}` && await shop.locator('input[name=title_en]').isVisible() === false, 'the old name stands in the folded field');
+  await fill(`Samsung Galaxy A25 ${RUN}`, null, '1');
+  await shop.setInputFiles('input[name=photos]', grey);
+  await chosen(1);
+  // Its answer is lost with the page; when that comes back, it asks slowly whether it is there,
+  // and the shop types at once: MarkX still knows that something was sent.
+  let reached;
+  const sent = new Promise((done) => { reached = done; });
+  await shop.route(lists, async (route) => { await route.fetch(); reached(); }, { times: 1 });
+  await publish();
+  await sent;
+  const asks = `**/api/v1/seller/${id}/listings?lang=en&limit=20`;
+  await shop.route(asks, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue().catch(() => {}); }, { times: 1 });
+  await shop.goto(`${base}/listings/new?like=${latin}`);
+  await shop.getByText(l.draftBack).waitFor();
+  await title.pressSequentially('x');
+  expect((await kept()).includes('"sent"'), 'typing made it forget what was sent');
+  const second = await isLive();
+  await shop.getByText(l.arrivedBefore).waitFor();
+  expect(await count() === 5, 'the fifth product was sent twice');
+  const both = (await call('GET', `/api/v1/seller/${id}/listings/${second}?lang=en`)).body;
+  expect(both.title_en === `Samsung Galaxy A25 ${RUN}` && both.title_am === both.title_en && both.slug === `samsung-galaxy-a25-${RUN}`, `its names: ${both.title_en}, ${both.title_am}, ${both.slug}`);
+  // The two leave again, so that the shop has the three it came for.
+  for (const one of [latin, second]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
+
   console.log('4 three products, the second and the third made from the one before; one whose answer was lost was found, not sent twice');
 
   // 5. What buyers see.
@@ -257,6 +315,11 @@ with session_scope() as db:
   await shot(shop, 'first-steps-half-am');
   await box.getByRole('link', { name: f.sign }).tap();
   await shop.waitForURL(`${base}/store#share-store`);
+  // The shop's link alone is no sign.
+  await shop.evaluate(() => document.addEventListener('click', (event) => { if (event.target.closest('a[href^="https://t.me"]')) event.preventDefault(); }));
+  await shop.getByRole('link', { name: am.share.telegram }).tap();
+  await shop.waitForTimeout(700);
+  expect((await call('GET', `/api/v1/seller/${id}/first-steps`)).body.some((step) => step.key === 'sign' && !step.done), 'sending the link alone ticked the sign');
   await shop.getByRole('link', { name: am.share.qrDownload }).tap();
   const left = async () => (await call('GET', `/api/v1/seller/${id}/first-steps`)).body.filter((step) => !step.done).map((step) => step.key);
   await until(async () => !(await left()).includes('sign'), 'the sign is not ticked');
@@ -271,18 +334,39 @@ with session_scope() as db:
   expect(s.quickTitle && await shop.getByRole('heading', { name: s.quickTitle }).count() === 1, 'the Seller centre itself');
   console.log('6 each step is ticked by what is done; then the box goes and stays away');
 
-  // 7. What is never kept.
-  await shop.goto(`${base}/listings/new`, { waitUntil: 'networkidle' });
+  // 7. What is never kept: nothing typed while the file of a published product still goes up.
+  await ready('new');
+  await shop.locator('input[name=selling][value=digital]').check();
+  await fill(`የጥለት ፋይል ${RUN}`, '120');
+  await shop.locator('textarea[name=description_am]').fill(WORDS);
+  await shop.locator('select[name=category_id]').selectOption({ index: 3 });
+  await shop.setInputFiles('input[name=digital_file]', { name: 'pattern.png', mimeType: 'image/png', buffer: await studio.screenshot() });
+  await shop.setInputFiles('input[name=photos]', blue);
+  await chosen(1);
+  let going;
+  const uploading = new Promise((done) => { going = done; });
+  await shop.route('**/digital-file?lang=am', async (route) => { going(); await new Promise((done) => setTimeout(done, 1500)); await route.continue(); }, { times: 1 });
+  await publish();
+  await uploading;
+  await title.pressSequentially('ሀ');
+  await isLive();
+  expect(await kept() === null, 'what was typed after publishing is kept');
+  await ready('new');
   await shop.locator('input[name=selling][value=digital]').check();
   await title.fill('የሙከራ ፋይል');
   await shop.locator('input[name=digital_kind][value=link]').check();
   await shop.locator('input[name=digital_link]').fill('https://private.example/secret');
   await shop.locator('input[name=price]').fill('99');
   expect((await kept()).includes('የሙከራ ፋይል') && (await kept()).includes('"link"') && !(await kept()).includes('private.example'), `what is kept: ${await kept()}`);
-  await shop.goto(`${BASE}/am/account`, { waitUntil: 'networkidle' });
-  await main(shop).getByRole('button', { name: am.auth.signOut, exact: true }).first().tap();
-  await shop.waitForURL((url) => !url.pathname.includes('/account'));
+  // Signed out in another tab, with this form still open: nothing is kept any more.
+  const other = await shop.context().newPage();
+  watch(other, 'the shop, a second tab');
+  await other.goto(`${BASE}/am/account`, { waitUntil: 'networkidle' });
+  await main(other).getByRole('button', { name: am.auth.signOut, exact: true }).first().tap();
+  await other.waitForURL((url) => !url.pathname.includes('/account'));
   expect(await kept() === null, 'something is kept after signing out');
+  await title.pressSequentially('ሀ');
+  expect(await kept() === null, 'what is typed after signing out is kept again');
   console.log('7 the private link is never kept, and nothing is after signing out');
   nothingElseWentWrong([]);
 } finally {

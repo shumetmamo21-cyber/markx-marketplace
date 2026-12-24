@@ -13525,11 +13525,12 @@ values, P-147-1 to P-147-3, and no new question.
   on which it is corrected begin with the language of the page; the other is folded away.
 - **Both rows of `product_translations` are always there,** as before: a missing language holds a
   copy of the other one, and a copy is known by being equal. So every list, search and order goes
-  on as it was, also after a return to an older version. When the words that were given are
-  corrected, their copy follows; words sent empty are taken away.
+  on as it was, also after a return to an older version. Words that are the same in both are one
+  text: a form shows it in the page's own field, whatever its letters, and when it is corrected
+  both follow, so that no old name is left for whoever reads the other language.
 - Which language words are in is decided by the letters most of them have (`written_in` in
   `core/ethiopic.py`, `lib/words-lang.ts`). Where it is not the page's, the page says so to a
-  screen reader (`lang`), for a product's name and description wherever they stand, except in the
+  screen reader (`lang`), for a product's name and description on the pages that show them; not in the
   checkout, which is full.
 - **The address:** from the name when it has Latin letters; else a short one that MarkX makes,
   `p-` and seven letters and digits. No address changes with the name.
@@ -13549,8 +13550,10 @@ The words and numbers are kept on that phone, for that shop, with each letter
 (`lib/listing-draft.ts`): until the product is published, for 24 hours after the last one
 (P-147-1), and until somebody signs out there. A list of names says which fields are kept; a
 photo, a file, the private link of a digital product and the yes to the list of things never sold
-are not among them. A product that was sent and not answered is written down too: after the page
-has come back, MarkX looks for it before anything is sent again (D-124).
+are not among them. Nothing is kept once the product is published, or once somebody has signed out
+in any tab. A product that was sent and not answered is written down too: after the page has come
+back, MarkX looks for it before anything is sent again (D-124). An answer that says "done" and
+then breaks off counts as lost.
 
 ### 4. The next one from the one before
 
@@ -13564,7 +13567,8 @@ to order); not the photos, the number of pieces, a file or a private link.
 At the top of the Seller centre, for whoever may change the shop's page (owner and managers): a
 product with a photo; the shop's picture, address and working hours; Telegram, for anybody who
 answers its orders; the shop's sign with its QR code. Each is asked of what is there
-(`sellers/first_steps.py`); the sign is done once it is saved or sent from the shop's own page.
+(`sellers/first_steps.py`); the sign is done once its QR code or a card with it is saved from the
+shop's own page.
 The box goes with the last step or when the shop closes it.
 
 ### 6. PROVISIONAL values, three
@@ -13587,6 +13591,7 @@ at least one photo; "Try again" never publishes one twice.
 | `account-and-seller-pages.test.ts` | The search for a product whose answer was lost takes what was sent in one piece; it also checks an Amharic title and a copy |
 | `guide.test.ts` | The new sentences and the buttons they name |
 | `own-listing`, `browsing`, `digital-download`, `lost-and-changed` | The fields are called "Title" and "Description" |
+| `account-and-seller-centre` | The shop's numbers come first once it has closed "Your first steps"; before that the journey checks that the box stands at the top |
 
 None checks less than before.
 
@@ -13596,9 +13601,19 @@ None checks less than before.
 `e2e/one-sitting.mjs`: a new shop, in Amharic only, on a 360-pixel phone, puts up three products,
 the second and third made from the one before. They fail on the code before D-147.
 
+**The independent review** found eight faults, repaired here: an old name in the other language
+after a copy or a correction of a name in Latin letters; two ways in which a phone that goes away,
+or an answer that breaks off, could publish a product twice; "Try again" while photos were still
+being read; a product taken for a lost one after the phone's "back"; words kept after publishing or
+after signing out in another tab; and the sign ticked by a link. The journey goes through all but
+the "back", which `one-sitting.test.ts` and `account-and-seller-pages.test.ts` check.
+
 ### 10. What remains
 
 - The three values, for the founder to confirm.
+- What is older than a day is never shown again, and leaves the phone when a page of the Seller
+  centre is next opened there.
+- One form at a time is kept for a shop; a second one takes its place.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/offers/listings.py`, `offers/schemas.py`, `catalog/service.py`,

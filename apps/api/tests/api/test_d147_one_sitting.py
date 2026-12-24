@@ -158,6 +158,13 @@ def test_correcting_it_later_follows_the_same_rule(bazaar: Bazaar) -> None:
     )  # fmt: skip
     # English was the one given now, and its copy follows it.
     assert change(title_en="Blue gabi") == ("Blue gabi", "Blue gabi", WORDS, WORDS)
+    # A name in Latin letters, written on the Amharic page, is corrected as one text too: no
+    # old name is left for whoever reads English.
+    assert change(title_am="Samsung A15", title_en="")[:2] == ("Samsung A15", "Samsung A15")
+    assert change(title_am="Samsung A25")[:2] == ("Samsung A25", "Samsung A25")
+    assert change(title_en="ነጭ ጋቢ", title_am=None)[:2] == ("ነጭ ጋቢ", "ነጭ ጋቢ")
+    assert change(title_en="ጥቁር ጋቢ")[:2] == ("ጥቁር ጋቢ", "ጥቁር ጋቢ")
+    assert change(title_am="", title_en="Blue gabi")[:2] == ("Blue gabi", "Blue gabi")
     for nothing, code in (
         ({"title_en": ""}, "title_required"), ({"title_en": "", "title_am": ""}, "title_required"),
         ({"description_am": ""}, "description_required"),

@@ -91,7 +91,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
             <li key={review.id} className={`${CARD} space-y-2 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-bold">{review.title}{review.variant_label ? ` (${review.variant_label})` : ""}</p>
+                  <p className="font-bold"><span lang={langOf(review.title, lang)}>{review.title}</span>{review.variant_label ? ` (${review.variant_label})` : ""}</p>
                   {review.order_id && review.order_code ? (
                     <PageLink href={`/${lang}/orders/${review.order_id}`} className={`${LINK} text-sm`}>{fill(r.order, { code: review.order_code })}</PageLink>
                   ) : null}

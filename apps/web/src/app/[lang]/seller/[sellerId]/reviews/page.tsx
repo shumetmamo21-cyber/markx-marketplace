@@ -15,6 +15,7 @@ import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { shopTitled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/reviews">) => shopTitled(params, (t) => t.seller.reviewsTitle);
 
@@ -46,7 +47,7 @@ export default async function SellerReviewsPage({ params, searchParams }: PagePr
           <li key={review.id} className={`${CARD} space-y-2 p-4`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="font-bold">{review.title}{review.variant_label ? ` (${review.variant_label})` : ""}</p>
+                <p className="font-bold"><span lang={langOf(review.title, lang)}>{review.title}</span>{review.variant_label ? ` (${review.variant_label})` : ""}</p>
                 <p className="text-sm text-slate">{formatDateTime(review.created_at, lang)}</p>
               </div>
               <Mark>{codeLabel(t, "reviewStatus", review.status)}</Mark>

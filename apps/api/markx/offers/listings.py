@@ -87,11 +87,14 @@ def _both(
     it sent nothing for that language, so what it gave before stays). The language that has
     no words of its own takes the other's."""
     had_en, had_am = now or ("", "")
-    if had_en == had_am:
-        # One of them is the copy, and a copy is not what the shop gave.
-        had_en, had_am = ("", had_am) if written_in(had_am) == "am" else (had_en, "")
     in_english = had_en if english is None else _text(english)
     in_amharic = had_am if amharic is None else _text(amharic)
+    if had_en == had_am and (english is None) != (amharic is None):
+        # One text for both so far, and one language was sent. In the same letters it is
+        # that text corrected, and its copy follows; in the other's it is the translation.
+        sent = in_amharic if english is None else in_english
+        if not sent or written_in(sent) == written_in(had_en):
+            in_english = in_amharic = sent
     if not in_english and not in_amharic:
         raise ValidationFailed(*missing)
     return in_english or in_amharic, in_amharic or in_english

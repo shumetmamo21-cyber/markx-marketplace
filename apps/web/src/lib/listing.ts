@@ -1,6 +1,7 @@
 import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
+import type { Locale } from "./i18n";
 import type { ListingValues, Sent } from "./listing-draft";
 import { given } from "./words-lang";
 
@@ -40,17 +41,18 @@ export const titleSent = (body: Pick<ListingIn, "title_en" | "title_am">): strin
  * newest of the shop's with the title and the price that were sent, made since
  * the form was opened (`opened`, by the server's clock). Null when there is
  * none: then it has to be sent again. Never one of `known`, whose answer did
- * come: a copy may have the same title and price (D-147). */
-export function alreadyMade(rows: { product_id: string; title: string; price_santim: number; created_at: string }[], sent: Sent, known: ReadonlySet<string> = new Set()): string | null {
-  return rows.find((row) => row.title === sent.title && row.price_santim === sent.price_santim && new Date(row.created_at) >= new Date(sent.opened) && !known.has(row.product_id))?.product_id ?? null;
+ * come: a copy may have the same title and price, and the phone's "back" shows
+ * a form that was opened before it was made (D-147). */
+export function alreadyMade(rows: { product_id: string; title: string; price_santim: number; created_at: string }[], sent: Sent): string | null {
+  return rows.find((row) => row.title === sent.title && row.price_santim === sent.price_santim && new Date(row.created_at) >= new Date(sent.opened) && !sent.known?.includes(row.product_id))?.product_id ?? null;
 }
 
 /** The form for "another like this one" (D-147): the same words, category, condition,
  * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
  * link: these are the new product's own. */
-export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "warranty_months">): ListingValues {
-  const title = given(listing.title_en, listing.title_am);
-  const words = given(listing.description_en, listing.description_am);
+export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "warranty_months">, page: Locale): ListingValues {
+  const title = given(listing.title_en, listing.title_am, page);
+  const words = given(listing.description_en, listing.description_am, page);
   const on = (value: boolean) => (value ? "on" : "");
   return {
     selling: listing.digital_delivery ? "digital" : "carried",

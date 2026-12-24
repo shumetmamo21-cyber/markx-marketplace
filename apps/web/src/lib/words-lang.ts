@@ -19,8 +19,12 @@ export function langOf(words: string, page: Locale): Locale | undefined {
   return written && written !== page ? written : undefined;
 }
 
-/** What the shop itself wrote: MarkX keeps a missing language as a copy of the other one. */
-export function given(en: string, am: string): { en: string; am: string } {
+/** The words for the two fields of a form on a page in `page`. MarkX keeps a missing
+ * language as a copy of the other one: words that are the same in both are one text, and it
+ * stands in the page's own field, whatever its letters. So nothing old is left in the other
+ * field when it is changed ("Samsung A15", written on the Amharic page, is no English that
+ * somebody added). */
+export function given(en: string, am: string, page: Locale): { en: string; am: string } {
   if (en !== am) return { en, am };
-  return writtenIn(am) === "am" ? { en: "", am } : { en, am: "" };
+  return page === "am" ? { en: "", am } : { en, am: "" };
 }

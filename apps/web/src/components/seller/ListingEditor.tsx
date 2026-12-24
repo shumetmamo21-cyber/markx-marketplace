@@ -71,8 +71,8 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
   const ended = listing.status !== "approved" || listing.offer_status === "removed";
   const open = trades && !ended;
   const photos = listing.photos;
-  const title = given(listing.title_en, listing.title_am);
-  const words = given(listing.description_en, listing.description_am);
+  const title = given(listing.title_en, listing.title_am, lang);
+  const words = given(listing.description_en, listing.description_am, lang);
   const { busy, act } = useActing();
   // The photo that is asked about before it is taken away for good; null
   // until the first question, "" after a "no": the button that asked comes

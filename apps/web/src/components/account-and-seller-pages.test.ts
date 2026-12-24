@@ -1011,7 +1011,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     // Of one in Amharic only, the shop's list in English gives the Amharic title (D-147).
     expect(alreadyMade([made({ title: "ማስቀመጫ" })] as never, { ...sent, title: titleSent({ title_en: null, title_am: "ማስቀመጫ" }) })).toBe("new");
     // One whose answer did come is not the lost one, though a copy may look the same.
-    expect(alreadyMade([made({}), made({ product_id: "lost" })] as never, sent, new Set(["new"]))).toBe("lost");
+    expect(alreadyMade([made({}), made({ product_id: "lost" })] as never, { ...sent, known: ["new"] })).toBe("lost");
   });
 
   it("let a shop that is not active decline an order, not accept it, and say why", async () => {

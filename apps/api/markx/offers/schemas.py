@@ -318,7 +318,7 @@ class DigitalFileOut(ApiModel):
 class ListingUpdateIn(ApiModel):
     """Only the fields sent change. `made_to_order_days: null` means "no
     longer made to order". Price, stock and delivery use the offer's routes. Words
-    sent empty are taken away: buyers read the other language's (D-147)."""
+    sent empty or null are taken away: buyers read the other language's (D-147)."""
 
     title_en: ListingTitle | None = None
     title_am: ListingTitle | None = None

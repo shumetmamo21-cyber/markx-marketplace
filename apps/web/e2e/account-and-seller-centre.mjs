@@ -464,6 +464,13 @@ try {
     expect(same(said, counted), `${when}: the seller centre says ${JSON.stringify(said)} and the API ${JSON.stringify(counted)}`);
   };
   const before = await summary();
+  // A shop that has not done its first steps yet reads them above everything (D-147);
+  // once it closes them, its numbers come first.
+  await now();
+  const firstSteps = main(shop).getByRole('region', { name: 'Your first steps' });
+  expect((await firstSteps.boundingBox()).y < (await main(shop).locator('section[aria-labelledby=shop-now]').boundingBox()).y, 'the first steps do not stand at the top');
+  await firstSteps.getByRole('button', { name: 'Close this box' }).tap();
+  await firstSteps.waitFor({ state: 'detached' });
   const first = await now();
   agrees(first, before, 'before the answer');
   // In its last hour the minutes, before that the time of day: at night a shop
