@@ -108,6 +108,8 @@ class GoogleAndTheServer:
     # "refused": nothing was done. "lost": it was done, and the answer never came.
     fail_how: str = "refused"
     failed: str = ""  # the call that did
+    on_call: Callable[[str], None] = lambda _: None  # what a test does while a call runs
+    asked: int = 0  # commands the server is still carrying out
     roles: list[tuple[str, str]] = field(default_factory=lambda: [
         ("projectOwner:" + PROJECT, "roles/storage.legacyBucketOwner"),
         ("serviceAccount:" + ACCOUNT, "roles/storage.objectAdmin"),
@@ -274,6 +276,7 @@ class GoogleAndTheServer:
             self.arguments.append(argv)
             fails = index == self.fail_at
             self.failed = what if fails else self.failed
+            self.on_call(what)
             if fails and self.fail_how == "refused":
                 return {
                     "code": 1,
@@ -323,14 +326,18 @@ class GoogleAndTheServer:
         if fails and self.fail_how == "refused":
             return {"code": 255, "out": "", "err": "ERROR: (gcloud.compute.ssh) [255]\n"}
         Path(flags["ssh-key-file"]).write_text("the key of this visit")
-        done = subprocess.run(
-            ["bash", "-c", command], input=stdin, capture_output=True, text=True, check=False,
-            cwd="/", env={
-                "PATH": f"{self.server_bin}:/usr/bin:/bin", "MARKX_VISIT_TEST_ROOT": str(self.server_root),
-                "MARKX_VISIT_TEST_METADATA": self.url, "MARKX_VISIT_TEST_SECRETS": f"{self.url}/secrets",
-                "NO_PROXY": "*", "no_proxy": "*",
-            },
-        )  # fmt: skip
+        self.asked += 1
+        try:
+            done = subprocess.run(
+                ["bash", "-c", command], input=stdin, capture_output=True, text=True, check=False,
+                cwd="/", env={
+                    "PATH": f"{self.server_bin}:/usr/bin:/bin", "MARKX_VISIT_TEST_ROOT": str(self.server_root),
+                    "MARKX_VISIT_TEST_METADATA": self.url, "MARKX_VISIT_TEST_SECRETS": f"{self.url}/secrets",
+                    "NO_PROXY": "*", "no_proxy": "*",
+                },
+            )  # fmt: skip
+        finally:
+            self.asked -= 1
         if fails:
             return {"code": 255, "out": "", "err": "ERROR: the connection was lost\n"}
         return {"code": done.returncode, "out": "Welcome\n" + done.stdout, "err": done.stderr}

@@ -14,11 +14,15 @@ ever printed, but for the key, when the founder says yes.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import pty
 import re
+import signal
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -74,7 +78,7 @@ class Phone:
         self.world, self.home = world, home
 
     def visit(self, *steps: str, rules: list[tuple[str, Answer]] | None = None,
-              environ: dict[str, str] | None = None) -> Visited:  # fmt: skip
+              environ: dict[str, str] | None = None, terminal: bool = False) -> Visited:  # fmt: skip
         paper: dict[int, str] = {}
 
         def begin(question: str) -> str:
@@ -113,11 +117,16 @@ class Phone:
             **(environ or {}),
         }  # fmt: skip
         (self.home / "tmp").mkdir(exist_ok=True)
+        keyboard = None
+        if terminal:  # a real terminal, which shows what is typed unless it is told not to
+            keyboard, there = pty.openpty()
         process = subprocess.Popen(
-            [self.world.python, str(VISIT)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, env=env, cwd=self.home,
+            [self.world.python, str(VISIT)], stdin=there if terminal else subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=self.home,
         )  # fmt: skip
-        assert process.stdin is not None
+        self.pid = process.pid
+        if terminal:
+            os.close(there)
         assert process.stdout is not None
         self.seen, newest, raw, prompts = "", "", b"", []
         while piece := os.read(process.stdout.fileno(), 65536):
@@ -130,11 +139,23 @@ class Phone:
                 answer = next((a for words, a in every if re.search(words, newest)), None)
                 assert answer is not None, f"no answer for: {newest[-600:]}"
                 question, newest = newest, ""
-                process.stdin.write(
-                    (answer(question) if callable(answer) else answer).encode() + b"\n"
-                )
-                process.stdin.flush()
-        process.stdin.close()
+                typed = (answer(question) if callable(answer) else answer).encode() + b"\n"
+                if keyboard is not None:
+                    os.write(keyboard, typed)
+                    continue
+                assert process.stdin is not None
+                with contextlib.suppress(BrokenPipeError):  # the visit is over
+                    process.stdin.write(typed)
+                    process.stdin.flush()
+        self.echoed = ""
+        if keyboard is not None:
+            with contextlib.suppress(OSError):  # the other end is closed when all is read
+                while piece := os.read(keyboard, 65536):
+                    self.echoed += piece.decode()
+            os.close(keyboard)
+        if process.stdin is not None:
+            with contextlib.suppress(BrokenPipeError):
+                process.stdin.close()
         process.stdout.close()
         self.paper = paper
         return Visited(self.seen, process.wait(60), prompts)
@@ -268,6 +289,60 @@ def test_an_empty_answer_decides_nothing(world: GoogleAndTheServer, phone: Phone
     assert done.code == 0
     assert done.text.count("Shall I do this now") == 7
     assert len(world.calls) == 2
+
+
+def test_on_a_real_terminal_nothing_hidden_is_shown(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    done = phone.visit("monitor", "key", "secrets", terminal=True)
+    assert done.code == 0, done.text
+    assert EMAIL in phone.echoed  # an ordinary answer is seen while it is typed
+    _no_secret_in(phone.echoed)
+    _no_secret_in(done.text)
+    # Of the four groups typed from the paper nothing is seen either.
+    assert not [x for x in phone.echoed.split() if re.fullmatch("[0-9A-F]{4}", x)]
+
+
+def test_a_phone_that_loses_the_connection_leaves_nothing_half_done(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    def gone(_: str) -> str:
+        os.kill(phone.pid, signal.SIGHUP)
+        time.sleep(0.5)
+        return ""
+
+    done = phone.visit("monitor", rules=[("Has the test email arrived", gone)])
+    assert "closed_by_the_founder" in done.lines[0]
+    assert (world.checks, world.policies, world.channels) == ({}, {}, {})
+    _nothing_left_behind(phone)
+
+
+@pytest.mark.parametrize("while_it", ["whoami", "email-test", "compose up"])
+@pytest.mark.parametrize("starts", [True, False])
+def test_the_server_ends_what_it_began_when_the_phone_is_gone(
+    world: GoogleAndTheServer, phone: Phone, while_it: str, starts: bool
+) -> None:
+    world.api_starts = starts
+
+    def gone(call: str) -> None:
+        if while_it in call.replace("-f ", "").replace("--env-file ", ""):
+            cut.append(call)
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(phone.pid, signal.SIGHUP)
+
+    cut: list[str] = []
+    world.on_call = gone
+    done = phone.visit("secrets")
+    assert cut
+    assert "closed_by_the_founder" in done.lines[0]
+    for _ in range(100):
+        if not world.asked:
+            break
+        time.sleep(0.1)
+    assert world.running == ((NEW_TOKEN, NEW_PASSWORD) if starts else (OLD_TOKEN, OLD_PASSWORD))
+    assert f"MARKX_TELEGRAM_BOT_TOKEN={world.running[0]}\n" in world.env_file()
+    assert f"MARKX_EMAIL_SMTP_PASSWORD='{world.running[1]}'\n" in world.env_file()
+    _nothing_left_behind(phone)
 
 
 # -- every call failing once ------------------------------------------------------------------

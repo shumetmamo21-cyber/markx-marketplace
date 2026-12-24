@@ -54,6 +54,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import urllib.error
@@ -175,21 +176,21 @@ class Visit:
 
     def read(self, *, hidden: bool = False) -> str:
         """One answer. Hidden: nothing appears while it is typed or pasted."""
-        print("> ", end="", flush=True)
-        if not hidden or not sys.stdin.isatty():
-            text = sys.stdin.readline()
-        else:
-            import termios
-
+        if hidden and sys.stdin.isatty():
             before = termios.tcgetattr(sys.stdin)
             quiet = termios.tcgetattr(sys.stdin)
             quiet[3] &= ~termios.ECHO
             try:
+                # Quiet first, then the question: what is pasted quickly is not shown either.
                 termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, quiet)
+                print("> ", end="", flush=True)
                 text = sys.stdin.readline()
             finally:
                 termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, before)
             print(flush=True)
+        else:
+            print("> ", end="", flush=True)
+            text = sys.stdin.readline()
         if text == "":
             raise Leave
         return text.strip()
@@ -1403,7 +1404,7 @@ def do_step(v: Visit, number: int) -> None:
     except Trouble as trouble:
         _failed(v, trouble, number)
     except (Leave, KeyboardInterrupt):
-        _failed(v, Trouble("closed_by_the_founder"), number)
+        _failed(v, Trouble(_CLOSED), number)
         raise Leave from None
     except Exception as exc:
         _failed(v, Trouble("unexpected", f"{type(exc).__name__} line {_where(exc)}"), number)
@@ -1431,17 +1432,21 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
     ]  # fmt: skip
     line = " | ".join(p for p in parts if p)
     v.for_the_architect.append(line)
+    # What was begun on the server ends there, whatever became of the phone.
+    code = "server_not_reached" if at in _GOES_ON and trouble.code == _CLOSED else trouble.code
     if left:
         v.say("ይህ እርምጃ አልተሳካም፤ ሁሉንም መመለስ አልተቻለም።",
               "This step did not succeed, and not everything could be put back.")  # fmt: skip
     else:
-        v.say("ይህ እርምጃ አልተሳካም።" + _WHAT_STAYED.get(trouble.code, _PUT_BACK)[0],
-              "This step did not succeed." + _WHAT_STAYED.get(trouble.code, _PUT_BACK)[1])  # fmt: skip
+        v.say("ይህ እርምጃ አልተሳካም።" + _WHAT_STAYED.get(code, _PUT_BACK)[0],
+              "This step did not succeed." + _WHAT_STAYED.get(code, _PUT_BACK)[1])  # fmt: skip
     v.say("ይህን አንድ መስመር ቀድተው ለአርክቴክትዎ ይላኩ፦", "Copy this one line to your architect:")
     v.line(line)
     v.line()
 
 
+_CLOSED = "closed_by_the_founder"
+_GOES_ON = ("server new-secrets", "server take-key-away", "server record-drill")
 _PUT_BACK = (
     " የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።",
     " Whatever I had changed is put back.",
