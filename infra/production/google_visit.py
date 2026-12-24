@@ -1,0 +1,1585 @@
+"""One visit to Google Cloud (D-152): the steps that need the founder's own account.
+
+The founder opens Google Cloud Shell on a phone and pastes one line
+(docs/runbooks/one-visit-to-google-cloud.md):
+
+    cd ~ && rm -rf markx-visit && git clone -q --depth 1 \\
+      https://github.com/shumetmamo21-cyber/markx-marketplace.git markx-visit \\
+      && python3 markx-visit/infra/production/google_visit.py
+
+It then asks before each of five steps, in Amharic and English:
+
+    1. pictures   everybody may open a picture by its address, nobody may list them
+    2. monitor    Google looks at the site every five minutes and sends an email
+    3. key        the key that opens the backups: to Secret Manager, on paper,
+                  and only then away from the server
+    4. drill      the newest backup is opened and restored here, as a test
+    5. secrets    a new Telegram bot token, a new Gmail app password
+
+What holds for all of it:
+
+- A step can be left out, done later, or done twice. What is there already
+  is looked at first and kept.
+- A step that fails puts back what it can, says one line to copy to the
+  architect, and the next step is offered.
+- Nothing secret is printed, but for the key of step 3, once, when the
+  founder says yes. Every line that is printed or passed on goes through
+  `Visit.clean`, which knows the secrets of this visit.
+- The price stands before every step.
+- Google is spoken to through `gcloud` alone, with the arguments Google's own
+  pages give; the server through `gcloud compute ssh`, which carries
+  `google_visit_server.py` and leaves nothing behind there.
+
+Python 3.12 and nothing beside it, as Cloud Shell has it.
+"""
+
+# It prints (T201), calls gcloud, git and docker by name (S603, S607) and opens the
+# fixed https addresses below (S310): that is all it is for.
+# ruff: noqa: S310, S603, S607, T201
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import hashlib
+import hmac
+import http.client
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import zlib
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import quote, urlsplit
+
+PROJECT = "project-4a51597a-225e-4707-8f3"
+PROJECT_NUMBER = "284929371615"
+ZONE = "europe-west3-a"
+SERVER = "markx-server"
+PICTURES = f"markx-pictures-{PROJECT_NUMBER}"
+BACKUPS = f"markx-backups-{PROJECT_NUMBER}"
+REPOSITORY = "https://github.com/shumetmamo21-cyber/markx-marketplace.git"
+UV = "uv==0.11.32"  # the version the images are built with (apps/api/Dockerfile)
+
+NEW_ROLE = "roles/storage.legacyObjectReader"
+OLD_ROLE = "roles/storage.objectViewer"
+EVERYBODY = ("allUsers", "allAuthenticatedUsers")
+KEY_LABEL = "MARKX-BACKUP-RECOVERY-KEY-1:"
+REGIONS = "europe,usa-virginia,asia-pacific"
+
+# Read on Google's own pages on this day; the pages carry no date of their own.
+PRICES_READ = "2026-12-24"
+MONITORING_PRICES = "https://cloud.google.com/products/observability/pricing"
+SECRETS_PRICES = "https://cloud.google.com/secret-manager/pricing"
+SHELL_PRICES = "https://cloud.google.com/shell/pricing"
+STORAGE_PRICES = "https://cloud.google.com/storage/pricing"
+
+EMAIL = re.compile(r"[^\s@'\"\\,=]{1,64}@[A-Za-z0-9.-]{1,180}\.[A-Za-z]{2,24}")
+BOT_TOKEN = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
+GOOGLE_PASSWORD = re.compile(r"[a-z]{16}", re.IGNORECASE)
+ANSWER = "MARKX-ANSWER:"
+
+# Only the tests set this: their stand-ins for Google and for the server.
+TEST = os.environ.get("MARKX_VISIT_TEST") == "1"
+
+
+def _setting(name: str, real: str) -> str:
+    return (os.environ.get(f"MARKX_VISIT_TEST_{name}") or real) if TEST else real
+
+
+class Trouble(Exception):
+    """A step stops here. `code` is a fixed word; `detail` is cleaned before
+    it is shown."""
+
+    def __init__(self, code: str, detail: str = "") -> None:
+        super().__init__(code)
+        self.code, self.detail = code, detail
+
+
+class Leave(Exception):
+    """The founder closes the visit, or the phone lost it."""
+
+
+@dataclass
+class Done:
+    code: int
+    out: str
+    err: str
+
+    @property
+    def ok(self) -> bool:
+        return self.code == 0
+
+    def why(self) -> str:
+        """The first line in which gcloud says what is wrong."""
+        lines = [line.strip() for line in self.err.splitlines() if line.strip()]
+        said = next((line for line in lines if "ERROR" in line), lines[-1] if lines else "")
+        return said or f"exit {self.code}"
+
+
+@dataclass
+class Step:
+    key: str
+    en: str
+    am: str
+    run: Callable[[Visit], None]
+
+
+# -- the visit: what is said, asked and called ------------------------------------------------
+
+
+class Visit:
+    def __init__(self) -> None:
+        self.secret_words: list[str] = []
+        self.undo: list[tuple[str, Callable[[], None]]] = []
+        self.for_the_architect: list[str] = []
+        self.results: dict[str, str] = {}
+        self.work = Path(tempfile.mkdtemp(prefix="markx-visit-"))
+        self.work.chmod(0o700)
+        self.at = ""
+        self.step = ""
+        self.address = ""  # the email address the founder typed in this visit
+        self._facts: dict[str, Any] | None = None
+        self._expiring_key = True
+
+    # -- words
+
+    def keep_secret(self, *words: str) -> None:
+        self.secret_words += [w for w in words if len(w) >= 4]
+
+    def clean(self, text: str) -> str:
+        for word in self.secret_words:
+            text = text.replace(word, "***")
+        return text
+
+    def say(self, am: str, en: str) -> None:
+        print(f"{self.clean(am)}\n{self.clean(en)}\n", flush=True)
+
+    def line(self, text: str = "") -> None:
+        print(self.clean(text), flush=True)
+
+    def read(self, *, hidden: bool = False) -> str:
+        """One answer. Hidden: nothing appears while it is typed or pasted."""
+        print("> ", end="", flush=True)
+        if not hidden or not sys.stdin.isatty():
+            text = sys.stdin.readline()
+        else:
+            import termios
+
+            before = termios.tcgetattr(sys.stdin)
+            quiet = termios.tcgetattr(sys.stdin)
+            quiet[3] &= ~termios.ECHO
+            try:
+                termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, quiet)
+                text = sys.stdin.readline()
+            finally:
+                termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, before)
+            print(flush=True)
+        if text == "":
+            raise Leave
+        return text.strip()
+
+    def yes(self, am: str, en: str) -> bool:
+        """y or n; x closes the visit. An empty answer is asked again: a line
+        that was pasted with one more Enter must not decide anything."""
+        while True:
+            self.say(am, en)
+            print("y = አዎ / yes    n = አይ / no    x = ዝጋ / close", flush=True)
+            answer = self.read().lower()
+            if answer in ("y", "yes", "አዎ", "አዎን"):
+                return True
+            if answer in ("n", "no", "አይ", "አይደለም"):
+                return False
+            if answer in ("x", "ዝጋ"):
+                raise Leave
+
+    def ask_address(self, am: str, en: str) -> str:
+        while True:
+            self.say(am, en)
+            typed = self.read()
+            if typed.lower() == "x":
+                raise Leave
+            if EMAIL.fullmatch(typed) and self.yes(
+                f"«{typed}»፦ ትክክል ነው?", f'"{typed}": is this right?'
+            ):
+                return typed
+            if not EMAIL.fullmatch(typed):
+                self.say("ይህ የኢሜይል አድራሻ አይደለም።", "That is not an email address.")
+
+    def wait(self, seconds: float) -> None:
+        time.sleep(0 if TEST else seconds)
+
+    # -- Google, through gcloud
+
+    def gcloud(
+        self, *words: str, given: str | None = None, timeout: int = 300, bare: bool = False
+    ) -> Done:
+        command = ["gcloud", *words]
+        if not bare:
+            command.append(f"--project={PROJECT}")
+        try:
+            done = subprocess.run(
+                command, input=given if given is not None else "", capture_output=True,
+                text=True, errors="replace", timeout=timeout, check=False,
+                env={**os.environ, "CLOUDSDK_CORE_DISABLE_PROMPTS": "1"},
+            )  # fmt: skip
+        except subprocess.TimeoutExpired:
+            return Done(124, "", "ERROR: it took too long")
+        except OSError as exc:
+            return Done(127, "", f"ERROR: gcloud: {type(exc).__name__}")
+        return Done(done.returncode, done.stdout, done.stderr)
+
+    def must(self, at: str, *words: str, given: str | None = None, timeout: int = 300) -> str:
+        self.at = at
+        done = self.gcloud(*words, given=given, timeout=timeout)
+        if not done.ok:
+            raise Trouble("google_refused", done.why())
+        return done.out
+
+    def must_json(self, at: str, *words: str) -> Any:
+        out = self.must(at, *words, "--format=json")
+        try:
+            return json.loads(out or "null")
+        except ValueError:
+            raise Trouble("google_answer_unreadable") from None
+
+    def switch_on(self, api: str) -> None:
+        """Google's own name for it: to enable an API. It costs nothing by itself."""
+        self.must(f"switch on {api}", "services", "enable", api, timeout=600)
+
+    def patient(self, at: str, *words: str, given: str | None = None) -> str:
+        """A call that Google may refuse for some minutes after `switch_on`."""
+        self.at = at
+        for attempt in range(12):
+            done = self.gcloud(*words, given=given)
+            if done.ok:
+                return done.out
+            waiting = "has not been used" in done.err or "SERVICE_DISABLED" in done.err
+            if not waiting or attempt == 11:
+                raise Trouble("google_refused", done.why())
+            self.wait(20)
+        raise Trouble("google_refused")
+
+    # -- the server, through gcloud compute ssh
+
+    def server(
+        self, command: str, given: dict[str, Any] | None = None, *, timeout: int = 300
+    ) -> dict[str, Any]:
+        self.at = f"server {command}"
+        source = (Path(__file__).resolve().parent / "google_visit_server.py").read_bytes()
+        packed = base64.b64encode(zlib.compress(source, 9)).decode()
+        program = f'import base64,zlib;exec(zlib.decompress(base64.b64decode("{packed}")))'
+        remote = f"sudo -n python3 -c {shlex.quote(program)} {command}"
+        words = ["compute", "ssh", f"ubuntu@{SERVER}", f"--zone={ZONE}", "--quiet",
+                 f"--ssh-key-file={self.work / 'ssh' / 'key'}"]  # fmt: skip
+        (self.work / "ssh").mkdir(mode=0o700, exist_ok=True)
+        body = json.dumps(given or {})
+        while True:
+            # The key of this visit ends by itself after half a day. Google takes
+            # no such time together with OS Login: then without it.
+            extra = ["--ssh-key-expire-after=12h"] if self._expiring_key else []
+            done = self.gcloud(*words, *extra, f"--command={remote}", given=body, timeout=timeout)
+            said = [x for x in done.out.splitlines() if x.startswith(ANSWER)]
+            if said or not self._expiring_key or "expir" not in done.err.lower():
+                break
+            self._expiring_key = False
+        if not said:
+            raise Trouble("server_not_reached", done.why())
+        try:
+            answer = json.loads(said[-1][len(ANSWER) :])
+        except ValueError:
+            raise Trouble("server_answer_unreadable") from None
+        if not isinstance(answer, dict):
+            raise Trouble("server_answer_unreadable")
+        if answer.get("ok") is not True:
+            raise Trouble(f"server_{answer.get('code')}", str(answer.get("detail") or ""))
+        return answer
+
+    def facts(self, *, again: bool = False) -> dict[str, Any]:
+        if self._facts is None or again:
+            self.say("ሰርቨሩን እጠይቃለሁ፤ ትንሽ ይጠብቁ።", "Asking the server; please wait a moment.")
+            self._facts = self.server("facts")
+        return self._facts
+
+    # -- a step's end
+
+    def remember(self, what: str, back: Callable[[], None]) -> None:
+        self.undo.append((what, back))
+
+    def put_back(self) -> list[str]:
+        """Everything this step made, the newest first. What could not be put back."""
+        left = []
+        while self.undo:
+            what, back = self.undo.pop()
+            try:
+                back()
+            except (Trouble, OSError, subprocess.SubprocessError):
+                left.append(what)
+        return left
+
+
+# -- as a stranger: no account, no key --------------------------------------------------------
+
+
+def stranger(url: str) -> int:
+    """The HTTP status a stranger gets; 0 when nobody answered."""
+    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as answer:
+            answer.read(1024)
+            return int(answer.status)
+    except urllib.error.HTTPError as exc:
+        return exc.code
+    except (OSError, http.client.HTTPException, ValueError):
+        return 0
+
+
+# -- 1. the pictures store --------------------------------------------------------------------
+
+ONE_PIXEL = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2d5b2f40000000049454e44ae426082"
+)
+
+
+_CHECK = "the test picture in visit-check/"
+
+
+def _public_roles(v: Visit) -> dict[str, set[str]]:
+    policy = v.must_json(
+        "read who may open the pictures", "storage", "buckets", "get-iam-policy", f"gs://{PICTURES}"
+    )
+    bindings = policy.get("bindings") if isinstance(policy, dict) else None
+    found: dict[str, set[str]] = {who: set() for who in EVERYBODY}
+    for binding in bindings or []:
+        for who in EVERYBODY:
+            if who in (binding.get("members") or []):
+                found[who].add(str(binding.get("role")))
+    return found
+
+
+def _role(v: Visit, at: str, what: Literal["add", "remove"], who: str, role: str) -> None:
+    v.must(at, "storage", "buckets", f"{what}-iam-policy-binding", f"gs://{PICTURES}",
+           f"--member={who}", f"--role={role}")  # fmt: skip
+
+
+def step_pictures(v: Visit) -> None:
+    media = _setting("PICTURES", f"https://{PICTURES}.storage.googleapis.com")
+    storage = _setting("STORAGE", "https://storage.googleapis.com")
+    lists = (
+        f"{media}/?list-type=2&max-keys=1",
+        f"{storage}/{PICTURES}?list-type=2&max-keys=1",
+        f"{storage}/storage/v1/b/{PICTURES}/o?maxResults=1",
+    )
+    roles = _public_roles(v)
+    # A picture nobody has opened yet, so that no copy on the way can answer for the store.
+    name = f"visit-check/{secrets.token_hex(12)}.png"
+    local = v.work / "check.png"
+    local.write_bytes(ONE_PIXEL)
+
+    def remove_the_check() -> None:
+        v.must("remove the test picture", "storage", "rm", f"gs://{PICTURES}/{name}")
+
+    v.must("add a test picture", "storage", "cp", str(local), f"gs://{PICTURES}/{name}",
+           "--content-type=image/png", "--cache-control=no-store")  # fmt: skip
+    v.remember(_CHECK, remove_the_check)
+
+    old = [(who, OLD_ROLE) for who in EVERYBODY if OLD_ROLE in roles[who]]
+    if NEW_ROLE not in roles["allUsers"]:
+
+        def take_the_new_role_back() -> None:
+            if NEW_ROLE in _public_roles(v)["allUsers"]:
+                _role(v, "take the new role back", "remove", "allUsers", NEW_ROLE)
+
+        # Remembered first, here and below: Google may have done it, and its answer be lost.
+        v.remember("the new role of the pictures store", take_the_new_role_back)
+        _role(v, "give the new role", "add", "allUsers", NEW_ROLE)
+        if old:
+            v.say("አዲሱ ፈቃድ ተሰጥቷል። ጎግል በሁሉም ቦታ እስኪያውቀው ሁለት ደቂቃ እጠብቃለሁ።",
+                  "The new role is given. I wait two minutes, until all of Google knows it.")  # fmt: skip
+            v.wait(120)
+    for who, role in old:
+        v.remember(
+            "the old role of the pictures store",
+            lambda who=who, role=role: _role(v, "put the old role back", "add", who, role),  # type: ignore[misc]
+        )
+        _role(v, "take the old role away", "remove", who, role)
+
+    v.say("አሁን እንደ ማንኛውም እንግዳ ሰው እሞክራለሁ። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
+          "Now I try it as a stranger would. This may take up to 10 minutes.")  # fmt: skip
+    v.at = "prove it as a stranger"
+    good = closed = 0
+    seen: tuple[int, list[int]] = (0, [])
+    for _ in range(60):
+        seen = (stranger(f"{media}/{name}"), [stranger(url) for url in lists])
+        opens, refused = seen[0] == 200, all(s in (401, 403) for s in seen[1])
+        good = good + 1 if opens and refused else 0
+        closed = 0 if opens else closed + 1
+        if good == 3 or closed == 30:
+            break
+        v.wait(10)
+    answers = f"picture {seen[0]}, lists {'/'.join(map(str, seen[1]))}"
+    if closed or seen[0] != 200:
+        raise Trouble("picture_does_not_open", answers)
+    if good < 3:
+        # The pictures open and only the list is still open too: to give the old,
+        # wider role back would help nobody.
+        v.undo = [u for u in v.undo if u[0] == _CHECK]
+        raise Trouble("list_is_still_open", f"{answers}; roles: {_public_words(_public_roles(v))}")
+    found = v.gcloud("storage", "objects", "list", f"gs://{PICTURES}/**", "--limit=20",
+                     "--format=value(name)")  # fmt: skip
+    real = [n for n in found.out.splitlines() if n and not n.startswith("visit-check/")]
+    if real and stranger(f"{media}/{quote(real[0])}?visit={secrets.token_hex(6)}") != 200:
+        raise Trouble("a_shops_picture_does_not_open")
+    v.undo = [u for u in v.undo if u[0] == _CHECK]
+    remove_the_check()
+    v.undo.clear()
+    v.say("ተረጋግጧል፦ ሥዕል በአድራሻው ይከፈታል፤ የሥዕሎቹን ዝርዝር ግን እንግዳ ሰው ማየት አይችልም።",
+          "Proven: a picture opens by its address, and a stranger cannot list the pictures.")  # fmt: skip
+
+
+def _public_words(roles: dict[str, set[str]]) -> str:
+    return ", ".join(sorted(f"{who}={role}" for who in roles for role in roles[who])) or "none"
+
+
+# -- 2. the monitor ---------------------------------------------------------------------------
+
+LOOKS = (
+    ("home", "/", "MarkX: the home page"),
+    ("ready", "/api/v1/healthz/ready", "MarkX: the site is ready"),
+)
+
+
+def _policy(
+    title: str, check_id: str, *, test: bool, channel: str, host: str, path: str
+) -> dict[str, Any]:
+    """Google's own sample for a check every five minutes
+    (docs.cloud.google.com/monitoring/alerts/policies-in-json): an alert when
+    in more than one region the newest look failed, for ten minutes, which is
+    longer than one round. The test counts every look, good or bad, so it
+    alerts as soon as Google has looked once."""
+    where = (
+        'metric.type="monitoring.googleapis.com/uptime_check/check_passed"'
+        f' AND metric.label.check_id="{check_id}" AND resource.type="uptime_url"'
+    )
+    if test:
+        subject = "MarkX TEST / የማርክኤክስ ሙከራ"
+        text = (
+            "ይህ ሙከራ ነው፤ ምንም አልተበላሸም። የማርክኤክስ ማንቂያዎች ወደዚህ ኢሜይል ይደርሳሉ።\n\n"
+            "This is a test; nothing is wrong. MarkX's alerts arrive at this address."
+        )
+    else:
+        subject = "MarkX does not answer / ማርክኤክስ አይመልስም"
+        text = (
+            f"ጎግል https://{host}{path} ሁለት ጊዜ በተከታታይ ሲከፍት አልተሳካለትም። ለአርክቴክቱ ይንገሩ።\n\n"
+            f"Google could not open https://{host}{path} twice in a row. Tell the architect."
+        )
+    return {
+        "displayName": title,
+        "combiner": "OR",
+        "enabled": True,
+        "notificationChannels": [channel],
+        "userLabels": {"markx": "visit-test" if test else "visit"},
+        "documentation": {"content": text, "mimeType": "text/markdown", "subject": subject},
+        "conditions": [
+            {
+                "displayName": title,
+                "conditionThreshold": {
+                    "filter": where,
+                    "aggregations": [
+                        {
+                            "alignmentPeriod": "1200s",
+                            "perSeriesAligner": "ALIGN_NEXT_OLDER",
+                            "crossSeriesReducer": "REDUCE_COUNT" if test else "REDUCE_COUNT_FALSE",
+                            "groupByFields": ["resource.label.*"],
+                        }
+                    ],
+                    "comparison": "COMPARISON_GT",
+                    "thresholdValue": 0 if test else 1,
+                    "duration": "0s" if test else "600s",
+                    "trigger": {"count": 1},
+                },
+            }
+        ],
+    }
+
+
+def _label(thing: Any) -> str:
+    return (
+        str((thing.get("userLabels") or {}).get("markx") or "") if isinstance(thing, dict) else ""
+    )
+
+
+def _made(v: Visit, at: str, *words: str) -> str:
+    """The name Google gave to what a `create` made."""
+    name = v.must(at, *words, "--format=value(name)").strip()
+    if not name.startswith("projects/"):
+        raise Trouble("google_answer_unreadable", name[:80])
+    return name
+
+
+def _alert_policy(v: Visit, at: str, policy: dict[str, Any]) -> str:
+    path = v.work / "policy.json"
+    path.write_text(json.dumps(policy, ensure_ascii=False), encoding="utf-8")
+    return _made(v, at, "monitoring", "policies", "create", f"--policy-from-file={path}")
+
+
+def _delete(v: Visit, kind: str, name: str) -> None:
+    words = {
+        "check": ("monitoring", "uptime", "delete"),
+        "policy": ("monitoring", "policies", "delete"),
+        "channel": ("beta", "monitoring", "channels", "delete"),
+    }[kind]
+    v.must(f"remove a {kind}", *words, name)
+
+
+def _all(v: Visit, kind: str) -> list[dict[str, Any]]:
+    words = {
+        "check": ("monitoring", "uptime", "list-configs"),
+        "policy": ("monitoring", "policies", "list"),
+        "channel": ("beta", "monitoring", "channels", "list"),
+    }[kind]
+    found = v.must_json(f"list every {kind}", *words)
+    return [x for x in found or [] if isinstance(x, dict) and x.get("name")]
+
+
+def _looks_at(check: dict[str, Any], host: str, path: str) -> bool:
+    resource = (check.get("monitoredResource") or {}).get("labels") or {}
+    page = check.get("httpCheck") or {}
+    return (
+        resource.get("host") == host
+        and page.get("path") == path
+        and bool(page.get("useSsl"))
+        and check.get("period") == "300s"
+        and not check.get("disabled")
+    )
+
+
+def step_monitor(v: Visit) -> None:
+    host = str(v.facts().get("host") or "")
+    if not re.fullmatch(r"[a-z0-9.-]{4,190}", host):
+        raise Trouble("no_address_of_the_site")
+    site = _setting("SITE", f"https://{host}")
+    v.at = "open the site"
+    for _, path, _ in LOOKS:
+        status = stranger(f"{site}{path}")
+        if status != 200:
+            raise Trouble("the_site_does_not_answer", f"{path} {status}")
+    address = v.ask_address(
+        "ማንቂያው ወደ የትኛው ኢሜይል ይላክ? አድራሻውን ይጻፉ።",
+        "To which email address shall the alert go? Type it.",
+    )
+    v.address = address
+    v.switch_on("monitoring.googleapis.com")
+
+    v.patient("ask whether monitoring answers", "monitoring", "uptime", "list-configs",
+              "--format=value(name)")  # fmt: skip
+    for policy in _all(v, "policy"):  # a test that an earlier visit could not remove
+        if _label(policy) == "visit-test":
+            _delete(v, "policy", policy["name"])
+
+    channels = [c for c in _all(v, "channel") if _label(c) == "visit"]
+    channel = next(
+        (str(c["name"]) for c in channels
+         if (c.get("labels") or {}).get("email_address") == address and c.get("enabled", True)),
+        "",
+    )  # fmt: skip
+    if not channel:
+        channel = _made(v, "add the email address", "beta", "monitoring", "channels", "create",
+                        "--display-name=MarkX alerts", "--type=email",
+                        f"--channel-labels=email_address={address}",
+                        "--user-labels=markx=visit")  # fmt: skip
+        v.remember("the email address in Google", lambda: _delete(v, "channel", channel))
+
+    checks = {}
+    there = _all(v, "check")
+    for key, path, title in LOOKS:
+        name = next((str(c["name"]) for c in there
+                     if _label(c) == "visit" and _looks_at(c, host, path)), "")  # fmt: skip
+        if not name:
+            name = _made(
+                v, f"make the look at {key}", "monitoring", "uptime", "create", title,
+                "--resource-type=uptime-url", f"--resource-labels=host={host},project_id={PROJECT}",
+                "--protocol=https", "--port=443", f"--path={path}", "--request-method=get",
+                "--validate-ssl=true", "--status-codes=200", "--period=5", "--timeout=10",
+                f"--regions={REGIONS}", "--user-labels=markx=visit",
+            )  # fmt: skip
+            v.remember(f"the look at {key}", lambda name=name: _delete(v, "check", name))  # type: ignore[misc]
+        checks[key] = name
+
+    policies = {}
+    alerts = _all(v, "policy")
+    for key, path, title in LOOKS:
+        check_id = checks[key].rsplit("/", 1)[-1]
+        wanted = _policy(title, check_id, test=False, channel=channel, host=host, path=path)
+        name = next((str(p["name"]) for p in alerts if _same_policy(p, wanted)), "")
+        if not name:
+            name = _alert_policy(v, f"make the alert for {key}", wanted)
+            v.remember(f"the alert for {key}", lambda name=name: _delete(v, "policy", name))  # type: ignore[misc]
+        policies[key] = name
+
+    # Read back what Google keeps now.
+    there, alerts = _all(v, "check"), _all(v, "policy")
+    v.at = "read the monitor back"
+    for key, path, title in LOOKS:
+        check = next((c for c in there if c["name"] == checks[key]), {})
+        policy = next((p for p in alerts if p["name"] == policies[key]), {})
+        check_id = checks[key].rsplit("/", 1)[-1]
+        wanted = _policy(title, check_id, test=False, channel=channel, host=host, path=path)
+        if not _looks_at(check, host, path) or not _same_policy(policy, wanted):
+            raise Trouble("google_keeps_something_else", key)
+
+    _test_message(v, checks["home"].rsplit("/", 1)[-1], channel, host, address)
+
+    # Only now, proven, the leavings of an earlier visit: another address, another site.
+    v.undo.clear()
+    for policy in alerts:
+        if _label(policy) == "visit" and policy["name"] not in policies.values():
+            _delete(v, "policy", policy["name"])
+    for check in there:
+        if _label(check) == "visit" and check["name"] not in checks.values():
+            _delete(v, "check", check["name"])
+    for old in channels:
+        if old["name"] != channel:
+            _delete(v, "channel", old["name"])
+    v.say(f"ተዘጋጅቷል፦ ጎግል {host} በየ5 ደቂቃው ያያል፤ ሁለት ጊዜ ካልተሳካ ኢሜይል ይልካል።",
+          f"Ready: Google looks at {host} every 5 minutes, and sends an email when it fails twice.")  # fmt: skip
+
+
+def _same_policy(there: Any, wanted: dict[str, Any]) -> bool:
+    try:
+        now, then = (p["conditions"][0]["conditionThreshold"] for p in (there, wanted))
+        return (
+            _label(there) == _label(wanted)
+            and there.get("enabled") is not False
+            and list(there["notificationChannels"]) == wanted["notificationChannels"]
+            and len(there["conditions"]) == 1
+            and now["filter"] == then["filter"]
+            and now["duration"] == then["duration"]
+        )
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
+def _test_message(v: Visit, check_id: str, channel: str, host: str, address: str) -> None:
+    test = _alert_policy(
+        v, "send a test message",
+        _policy("MarkX TEST", check_id, test=True, channel=channel, host=host, path="/"),
+    )  # fmt: skip
+    v.remember("the test alert", lambda: _delete(v, "policy", test))
+    v.say(
+        f"ጎግል አሁን የሙከራ ኢሜይል ወደ {address} ይልካል፦ «MarkX TEST»። እስከ 15 ደቂቃ ሊወስድ ይችላል። "
+        "የኢሜይል ሳጥንዎን ይክፈቱ፤ Spam የሚለውንም ይመልከቱ። ላኪው alerting-noreply@google.com ነው።",
+        f'Google now sends a test email to {address}: "MarkX TEST". It may take up to 15 minutes. '
+        "Open your mailbox, and look under Spam too. The sender is alerting-noreply@google.com.",
+    )
+    v.at = "the test message"
+    arrived = v.yes(
+        "የሙከራ ኢሜይሉ ደርሷል? ሲደርስ y ይጻፉ። ከ15 ደቂቃ በኋላ ካልደረሰ n ይጻፉ።",
+        "Has the test email arrived? Type y when it is there. Type n if it is not there after "
+        "15 minutes.",
+    )
+    _delete(v, "policy", test)
+    v.undo = [u for u in v.undo if u[0] != "the test alert"]
+    if not arrived:
+        raise Trouble("the_test_email_did_not_arrive")
+
+
+# -- 3. the key that opens the backups --------------------------------------------------------
+
+
+def key_to_groups(key: str) -> list[str]:
+    """The 32 bytes of the key as 16 groups of 4 signs, 0-9 and A-F: no small and
+    capital letters to mix up on paper, as the file's own form would have."""
+    raw = base64.b64decode(key.strip().removeprefix(KEY_LABEL), validate=True)
+    if len(raw) != 32 or not key.startswith(KEY_LABEL):
+        raise Trouble("key_unreadable")
+    text = raw.hex().upper()
+    return [text[i : i + 4] for i in range(0, 64, 4)]
+
+
+def groups_to_key(groups: list[str]) -> str:
+    text = re.sub(r"[\s-]", "", "".join(groups)).upper()
+    if not re.fullmatch(r"[0-9A-F]{64}", text):
+        raise Trouble("key_unreadable")
+    return KEY_LABEL + base64.b64encode(bytes.fromhex(text)).decode()
+
+
+SIGNS = {
+    "0": (" #### ", "##  ##", "## ###", "### ##", " #### "),
+    "1": ("  ##  ", " ###  ", "  ##  ", "  ##  ", "######"),
+    "2": ("##### ", "    ##", "  ##  ", "##    ", "######"),
+    "3": ("##### ", "    ##", "  ### ", "    ##", "##### "),
+    "4": ("##  ##", "##  ##", "######", "    ##", "    ##"),
+    "5": ("######", "##    ", "##### ", "    ##", "##### "),
+    "6": (" #### ", "##    ", "##### ", "##  ##", " #### "),
+    "7": ("######", "    ##", "   ## ", "  ##  ", "  ##  "),
+    "8": (" #### ", "##  ##", " #### ", "##  ##", " #### "),
+    "9": (" #### ", "##  ##", " #####", "    ##", " #### "),
+    "A": ("  ##  ", " #### ", "##  ##", "######", "##  ##"),
+    "B": ("##### ", "##  ##", "##### ", "##  ##", "##### "),
+    "C": (" #####", "##    ", "##    ", "##    ", " #####"),
+    "D": ("####  ", "## ## ", "##  ##", "## ## ", "####  "),
+    "E": ("######", "##    ", "####  ", "##    ", "######"),
+    "F": ("######", "##    ", "####  ", "##    ", "##    "),
+}
+
+
+def large(group: str) -> str:
+    rows = ["  ".join(SIGNS[sign][row] for sign in group) for row in range(5)]
+    return "\n".join(rows).replace("#", "█")
+
+
+def _screen(*, open_: bool) -> None:
+    """The key is shown on the terminal's second page, which is never part of what
+    can be scrolled back to; it is wiped before the first page returns."""
+    if open_:
+        print("\033[?1049h\033[2J\033[H", end="", flush=True)
+        return
+    print("\033[2J\033[3J\033[H\033[?1049l\033[3J", end="", flush=True)
+    if os.environ.get("TMUX"):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(["tmux", "clear-history"], timeout=5, check=False, capture_output=True)
+
+
+def _show_once(groups: list[str], name: str) -> None:
+    """The one place where a secret is printed, past `Visit.clean`, on purpose."""
+    for number, group in enumerate(groups, 1):
+        print("\033[2J\033[H", end="")
+        print(f"MarkX  {name}\n")
+        print(f"ቡድን {number} ከ{len(groups)}  /  group {number} of {len(groups)}\n")
+        print(large(group))
+        kinds = "   ".join(f"{s} = {'ቁጥር/number' if s.isdigit() else 'ፊደል/letter'}" for s in group)
+        print(f"\n{group}\n\n{kinds}\n")
+        print("ከቁጥሩ ጋር በወረቀት ይጻፉት፤ ከዚያ Enter ይጫኑ።")
+        print("Write it on paper beside its number; then press Enter.")
+        print("> ", end="", flush=True)
+        if sys.stdin.readline() == "":
+            raise Leave
+
+
+def _typed_back(v: Visit, groups: list[str]) -> bool:
+    """Four groups, chosen now, typed from the paper."""
+    chosen = sorted(secrets.SystemRandom().sample(range(len(groups)), 4))
+    for index in chosen:
+        for attempt in range(3):
+            v.say(f"ከወረቀቱ ላይ ቡድን {index + 1} ይጻፉ (4 ምልክቶች)።",
+                  f"Type group {index + 1} from your paper (4 signs).")  # fmt: skip
+            typed = re.sub(r"\s", "", v.read(hidden=True)).upper()
+            if hmac.compare_digest(typed.encode(), groups[index].encode()):
+                break
+            if attempt < 2:
+                v.say("አይመሳሰልም። ወረቀቱን እንደገና ይመልከቱ።",
+                      "It is not the same. Look at the paper again.")  # fmt: skip
+        else:
+            return False
+    return True
+
+
+def _secret_name(key_name: str) -> str:
+    return "markx-" + key_name.removesuffix(".key")
+
+
+def _versions(v: Visit, secret: str) -> list[str]:
+    """The numbers of the versions that can be read, the newest first."""
+    found = v.must_json("list the versions of the copy", "secrets", "versions", "list", secret)
+    numbers = [
+        str(x["name"]).rsplit("/", 1)[-1]
+        for x in found or []
+        if isinstance(x, dict) and str(x.get("state", "")).upper() == "ENABLED"
+    ]
+    return sorted((n for n in numbers if n.isdigit()), key=int, reverse=True)
+
+
+def _read_copy(v: Visit, secret: str, version: str) -> str:
+    text = v.must("read the copy back", "secrets", "versions", "access", version,
+                  f"--secret={secret}").strip()  # fmt: skip
+    v.keep_secret(text, text.removeprefix(KEY_LABEL))
+    return text
+
+
+def _secrets_there(v: Visit) -> list[str]:
+    names = v.patient("list the secrets", "secrets", "list", "--format=value(name)").split()
+    return [n.rsplit("/", 1)[-1] for n in names]
+
+
+def _server_cannot_read(v: Visit, secret: str, version: str) -> None:
+    """Asked twice over: the server itself tries, and the rights are read."""
+    account = str(v.facts().get("account") or "")
+    if not re.fullmatch(r"[^\s@]+@[a-z0-9.-]+", account):
+        raise Trouble("the_servers_account_is_unknown")
+    answers = []
+    for attempt in range(3):
+        tried = v.server("try-secret", {"project": PROJECT, "secret": secret, "version": version})
+        status, reason = tried.get("status"), str(tried.get("reason") or "")
+        answers.append(f"{status} {reason}".strip())
+        if status == 200:
+            raise Trouble("the_server_can_read_the_copy")
+        if status != 403 or reason not in (
+            "IAM_PERMISSION_DENIED",
+            "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+        ):
+            raise Trouble("not_proven_that_the_server_cannot_read_it", answers[-1])
+        if attempt < 2:
+            v.wait(20)
+    who = f"serviceAccount:{account}"
+    roles = set()
+    for words in (("projects", "get-iam-policy", PROJECT), ("secrets", "get-iam-policy", secret)):
+        policy = v.must_json("read who may read the copy", *words)
+        for binding in (policy or {}).get("bindings") or []:
+            if {who, *EVERYBODY} & set(binding.get("members") or []):
+                roles.add(str(binding.get("role")))
+    # Google's list of the roles that may read a secret
+    # (docs.cloud.google.com/secret-manager/docs/access-control). A role of the
+    # founder's own making may hold anything: the server's own refusal above
+    # speaks for it, unless only the machine's settings refused.
+    readers = {"roles/owner", "roles/secretmanager.admin", "roles/secretmanager.secretAccessor"}
+    own = {role for role in roles if not role.startswith("roles/")}
+    if roles & readers or (own and "IAM_PERMISSION_DENIED" not in " ".join(answers)):
+        raise Trouble("the_servers_account_has_a_role_that_reads_it",
+                      ", ".join(sorted(roles & readers | own)))  # fmt: skip
+
+
+def _store_the_key(v: Visit, key: str, secret: str) -> str:
+    """The version of Secret Manager that holds exactly this key."""
+    if secret in _secrets_there(v):
+        for version in _versions(v, secret):
+            if hmac.compare_digest(_read_copy(v, secret, version).encode(), key.encode()):
+                return version
+        v.must("add the key to its place", "secrets", "versions", "add", secret,
+               "--data-file=-", given=key)  # fmt: skip
+    else:
+
+        def remove_the_copy() -> None:
+            v.must("remove the copy", "secrets", "delete", secret)
+
+        v.remember("the copy in Secret Manager", remove_the_copy)
+        v.must("make a place for the key", "secrets", "create", secret,
+               "--replication-policy=user-managed", "--locations=europe-west3",
+               "--labels=markx=visit", "--data-file=-", given=key)  # fmt: skip
+    for version in _versions(v, secret)[:1]:
+        if hmac.compare_digest(_read_copy(v, secret, version).encode(), key.encode()):
+            return version
+    raise Trouble("the_copy_is_not_the_same")
+
+
+def _on_paper(v: Visit, key: str, name: str) -> bool:
+    groups = key_to_groups(key)
+    v.keep_secret("".join(groups), " ".join(groups))
+    if v.yes(
+        "ቁልፉን አሁን አንድ ጊዜ ብቻ ላሳይዎት? በወረቀት ይጽፉታል፦ 16 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች። "
+        "ብቻዎን ይሁኑ፤ ፎቶ ወይም ስክሪንሾት አያንሱ።",
+        "Shall I show the key now, once only? You write it on paper: 16 groups of 4 signs. "
+        "Be alone; take no photo and no screenshot.",
+    ):
+        _screen(open_=True)
+        try:
+            _show_once(groups, name)
+        finally:
+            _screen(open_=False)
+    elif not v.yes(
+        "ቀድሞውኑ በወረቀት ጽፈውታል? ከሆነ ጥቂት ቡድኖችን በመጻፍ እናረጋግጣለን።",
+        "Do you have it on paper already? Then we check it: you type some of its groups.",
+    ):
+        return False
+    if _typed_back(v, groups):
+        v.say("ወረቀቱ ትክክል ነው። ከስልክዎ ርቆ በተቆለፈ ቦታ ያስቀምጡት።",
+              "The paper is right. Keep it locked away, not with your phone.")  # fmt: skip
+        return True
+    v.say("ወረቀቱ ከቁልፉ ጋር አይመሳሰልም። ቁልፉ ሰርቨሩ ላይ ይቆያል። ይህን እርምጃ እንደገና ያድርጉ።",
+          "The paper is not the same as the key. The key stays on the server. Do this step "
+          "again.")  # fmt: skip
+    return False
+
+
+def step_key(v: Visit) -> None:
+    found = v.facts(again=True)
+    keys = [k for k in found.get("keys") or [] if not k.get("unreadable")]
+    if len(keys) != len(found.get("keys") or []):
+        raise Trouble("a_key_on_the_server_is_unreadable")
+    v.switch_on("secretmanager.googleapis.com")
+    if not keys:
+        kept = [s for s in _secrets_there(v) if s.startswith("markx-recovery-")]
+        if not kept:
+            raise Trouble("no_key_anywhere")
+        for secret in kept:
+            versions = _versions(v, secret)
+            if not versions:
+                raise Trouble("the_copy_is_empty", secret)
+            key = _read_copy(v, secret, versions[0])
+            _server_cannot_read(v, secret, versions[0])
+            v.say(f"ቁልፉ ከሰርቨሩ ላይ ቀድሞ ተነስቷል፤ በSecret Manager ውስጥ አለ ({secret})።",
+                  f"The key is already away from the server; it is in Secret Manager ({secret}).")  # fmt: skip
+            _on_paper(v, key, secret)
+        return
+    for entry in keys:
+        name = str(entry["name"])
+        secret = _secret_name(name)
+        kind_am = "የዛሬዎቹ ምትኬዎች ቁልፍ" if entry.get("opens_todays_backups") else "የቆዩ ምትኬዎች ቁልፍ"
+        kind = (
+            "the key of today's backups"
+            if entry.get("opens_todays_backups")
+            else "a key of older backups"
+        )
+        v.say(f"{name}፦ {kind_am}።", f"{name}: {kind}.")
+        key = str(v.server("give-key", {"name": name}).get("key") or "")
+        v.keep_secret(key, key.removeprefix(KEY_LABEL))
+        key_to_groups(key)
+        version = _store_the_key(v, key, secret)
+        _server_cannot_read(v, secret, version)
+        v.undo.clear()
+        v.say("ተረጋግጧል፦ ቁልፉ በSecret Manager ውስጥ አለ፤ ከሰርቨሩ ቁልፍ ጋር አንድ ነው፤ ሰርቨሩ ግን እዚያ ሊያነበው አይችልም።",
+              "Proven: the key is in Secret Manager, the same as on the server, and the server "
+              "cannot read it there.")  # fmt: skip
+        if not _on_paper(v, key, name):
+            v.say("ቁልፉ ሰርቨሩ ላይ ይቆያል፤ ሁለተኛው ቦታ (ወረቀቱ) ገና አልተረጋገጠም።",
+                  "The key stays on the server: the second place, the paper, is not proven yet.")  # fmt: skip
+            continue
+        if not v.yes(
+            "ሁለቱም ቦታዎች ተረጋግጠዋል። ቁልፉን አሁን ከሰርቨሩ ላይ ላጥፋው? ሁለቱም ከጠፉ ማንም ምትኬዎቹን ሊከፍት አይችልም።",
+            "Both places are proven. Shall I take the key off the server now? If both were lost, "
+            "nobody could ever open the backups.",
+        ):
+            v.say("ቁልፉ ሰርቨሩ ላይ ይቆያል።", "The key stays on the server.")
+            continue
+        if not hmac.compare_digest(_read_copy(v, secret, version).encode(), key.encode()):
+            raise Trouble("the_copy_is_not_the_same")
+        v.server("take-key-away",
+                 {"name": name, "sha256": hashlib.sha256(key.encode()).hexdigest()})  # fmt: skip
+        if any(k.get("name") == name for k in v.facts(again=True).get("keys") or []):
+            raise Trouble("the_key_is_still_on_the_server")
+        v.say("ቁልፉ ከሰርቨሩ ላይ ተነስቷል።", "The key is off the server.")
+
+
+# -- 4. a test restore ------------------------------------------------------------------------
+
+
+class ReadOnlyStore:
+    """Between the drill and Google: the drill speaks to this address on this
+    machine, which passes on only questions (GET) about the backup store, with
+    the founder's own right to read. The drill never holds that right itself,
+    and nothing can be written or deleted this way."""
+
+    def __init__(self, v: Visit) -> None:
+        self._v = v
+        self._lock = threading.Lock()
+        self._token, self._until = "", 0.0
+        self._google = urlsplit(_setting("STORAGE", "https://storage.googleapis.com"))
+        store = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *_: Any) -> None:
+                pass
+
+            def do_GET(self) -> None:
+                store.serve(self)
+
+            def _refuse(self) -> None:
+                self.close_connection = True
+                store.answer(self, 405, {"error": {"code": 405, "message": "only reading"}})
+
+            do_POST = do_PUT = do_DELETE = do_PATCH = _refuse
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+    def token(self) -> str:
+        with self._lock:
+            if time.monotonic() > self._until:
+                done = self._v.gcloud("auth", "print-access-token", bare=True, timeout=60)
+                self._token = done.out.strip() if done.ok else ""
+                self._v.keep_secret(self._token)
+                self._until = time.monotonic() + (1200 if self._token else 0)
+            return self._token
+
+    def answer(self, to: BaseHTTPRequestHandler, status: int, body: dict[str, Any]) -> None:
+        data = json.dumps(body).encode()
+        to.send_response(status)
+        to.send_header("Content-Type", "application/json")
+        to.send_header("Content-Length", str(len(data)))
+        to.send_header("Metadata-Flavor", "Google")
+        to.end_headers()
+        to.wfile.write(data)
+
+    def serve(self, asked: BaseHTTPRequestHandler) -> None:
+        path = asked.path.split("?", 1)[0]
+        if path == "/computeMetadata/v1/instance/service-accounts/default/token":
+            self.answer(asked, 200, {"access_token": "reading-only", "expires_in": 3600,
+                                     "token_type": "Bearer"})  # fmt: skip
+            return
+        ours = f"/storage/v1/b/{BACKUPS}"
+        if path != ours and not path.startswith(f"{ours}/"):
+            self.answer(asked, 403, {"error": {"code": 403, "message": "only the backup store"}})
+            return
+        kind = (
+            http.client.HTTPSConnection
+            if self._google.scheme == "https"
+            else http.client.HTTPConnection
+        )
+        there = kind(self._google.netloc, timeout=120)
+        try:
+            headers = {"Accept-Encoding": asked.headers.get("Accept-Encoding", "identity")}
+            if asked.headers.get("Range"):
+                headers["Range"] = str(asked.headers["Range"])
+            if asked.headers.get("Authorization"):
+                headers["Authorization"] = f"Bearer {self.token()}"
+            there.request("GET", asked.path, headers=headers)
+            answer = there.getresponse()
+            length = answer.getheader("Content-Length")
+            asked.send_response(answer.status)
+            for name, value in answer.getheaders():
+                if name.lower() not in ("connection", "transfer-encoding", "keep-alive"):
+                    asked.send_header(name, value)
+            if length is None:
+                asked.send_header("Connection", "close")
+                asked.close_connection = True
+            asked.end_headers()
+            while piece := answer.read(65536):
+                asked.wfile.write(piece)
+        except (OSError, http.client.HTTPException):
+            asked.close_connection = True  # the drill asks again, and says so if it must
+        finally:
+            there.close()
+
+
+DRILL = r"""
+set -euo pipefail
+cd "$MARKX_VISIT_CODE/apps/api"
+uv sync --locked --no-dev --quiet
+trap '../../infra/backup/recovery-host.sh stop' EXIT
+host="$(../../infra/backup/recovery-host.sh start)"
+eval "$host"
+.venv/bin/python -m markx.backup drill --from-destination \
+  --recovery-key "$MARKX_VISIT_KEY" --signer "$MARKX_VISIT_SIGNER" --report "$MARKX_VISIT_REPORT"
+"""
+
+
+def _the_code(v: Visit, commit: str) -> Path:
+    """MarkX as it runs on the server: the drill and the server that enters its
+    result must speak of the same things. When GitHub does not have that
+    version, the one this script came with."""
+    here = Path(__file__).resolve().parents[2]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return here
+    code = v.work / "code"
+    code.mkdir()
+    for words in (
+        ["git", "init", "--quiet", "."],
+        ["git", "fetch", "--quiet", "--depth", "1", _setting("REPOSITORY", REPOSITORY), commit],
+        ["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
+    ):
+        done = subprocess.run(words, cwd=code, capture_output=True, timeout=600, check=False,
+                              stdin=subprocess.DEVNULL)  # fmt: skip
+        if done.returncode != 0:
+            shutil.rmtree(code, ignore_errors=True)
+            return here
+    return code
+
+
+def _uv(v: Visit) -> str:
+    """The folder with `uv`, which brings the Python MarkX needs."""
+    v.at = "get uv"
+    found = shutil.which("uv")
+    if found and TEST:
+        return str(Path(found).parent)
+    into = v.work / "uv"
+    done = subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--quiet", "--target", str(into), UV],
+        capture_output=True, text=True, timeout=600, check=False, stdin=subprocess.DEVNULL,
+    )  # fmt: skip
+    if done.returncode != 0:
+        raise Trouble("uv_not_installed", (done.stderr.strip().splitlines() or [""])[-1])
+    return str(into / "bin")
+
+
+def _the_key_for_the_drill(v: Visit) -> tuple[str, str]:
+    """From Secret Manager when it is there, so that the drill proves that copy too."""
+    enabled = v.gcloud("services", "list", "--enabled", "--filter=NAME=secretmanager.googleapis.com",
+                       "--format=value(NAME)")  # fmt: skip
+    keys = [k for k in v.facts().get("keys") or [] if not k.get("unreadable")]
+    if enabled.ok and enabled.out.strip():
+        names = [s for s in _secrets_there(v) if s.startswith("markx-recovery-")]
+        todays = [_secret_name(str(k["name"])) for k in keys if k.get("opens_todays_backups")]
+        wanted = next((s for s in todays if s in names), "") or max(names, default="")
+        if wanted:
+            versions = _versions(v, wanted)
+            if versions:
+                return _read_copy(v, wanted, versions[0]), "Secret Manager"
+    keys.sort(key=lambda k: (bool(k.get("opens_todays_backups")), str(k["name"])))
+    if not keys:
+        raise Trouble("no_key_anywhere")
+    key = str(v.server("give-key", {"name": keys[-1]["name"]}).get("key") or "")
+    v.keep_secret(key, key.removeprefix(KEY_LABEL))
+    return key, SERVER
+
+
+def step_drill(v: Visit) -> None:
+    found = v.facts()
+    signers = [s for s in found.get("signers") or [] if isinstance(s, str) and s]
+    if not signers:
+        raise Trouble("no_signer_on_the_server")
+    if not shutil.which("docker"):
+        raise Trouble("no_docker_here")
+    key, where = _the_key_for_the_drill(v)
+    key_to_groups(key)
+    v.say(f"ቁልፉን ያገኘሁት፦ {where}። አሁን የማርክኤክስ ኮድና የሙከራ ዳታቤዝ አዘጋጃለሁ።",
+          f"The key comes from: {where}. Now I get MarkX's code and a throwaway database.")  # fmt: skip
+    v.at = "get the code"
+    code = _the_code(v, str(found.get("commit") or ""))
+    path = f"{_uv(v)}:{os.environ.get('PATH', '')}"
+    memory = Path("/dev/shm")  # noqa: S108  the key lies in memory only, never on the disk
+    folder = Path(tempfile.mkdtemp(prefix="markx-key-", dir=memory if memory.is_dir() else v.work))
+    v.remember("the drill's folder", lambda: shutil.rmtree(folder, ignore_errors=True))
+    folder.chmod(0o700)
+    for name, text in (
+        ("recovery.key", key),
+        *((f"signer-{i}.key", s) for i, s in enumerate(signers)),
+    ):
+        (folder / name).write_text(text + "\n", encoding="ascii")
+        (folder / name).chmod(0o600)
+    report = v.work / "drill.json"
+    report.unlink(missing_ok=True)
+    scratch = v.work / "drill"
+    scratch.mkdir(mode=0o700, exist_ok=True)
+    had = _images()
+    store = ReadOnlyStore(v)
+    v.at = "the drill"
+    v.say("ምትኬውን እከፍታለሁ፣ እመልሳለሁ፣ እፈትሻለሁ። ከ5 እስከ 30 ደቂቃ ሊወስድ ይችላል። ስልኩን ክፍት ያድርጉት።",
+          "I open the backup, restore it and check it. It may take 5 to 30 minutes. Keep the "
+          "phone awake.")  # fmt: skip
+    script = DRILL.replace(
+        '--signer "$MARKX_VISIT_SIGNER"',
+        " ".join(f"--signer {shlex.quote(str(folder / f'signer-{i}.key'))}" for i in range(len(signers))),
+    )  # fmt: skip
+    env = {k: x for k, x in os.environ.items() if not k.startswith("MARKX_") or TEST}
+    env |= {
+        "PATH": path, "TMPDIR": str(scratch), "UV_CACHE_DIR": str(v.work / "uv-cache"),
+        "UV_PYTHON_INSTALL_DIR": str(v.work / "python"), "NO_PROXY": "127.0.0.1,localhost",
+        "no_proxy": "127.0.0.1,localhost",
+        "MARKX_BACKUP_DESTINATION": "gcs", "MARKX_BACKUP_DESTINATION_BUCKET": BACKUPS,
+        "MARKX_BACKUP_DESTINATION_PREFIX": str(found.get("backup_prefix") or "markx/production"),
+        "MARKX_BACKUP_DESTINATION_ENDPOINT_URL": store.url, "MARKX_GCS_METADATA_URL": store.url,
+        "MARKX_RECOVERY_SOCKET_DIR": str(v.work / "pg"),
+        "MARKX_VISIT_CODE": str(code), "MARKX_VISIT_KEY": str(folder / "recovery.key"),
+        "MARKX_VISIT_REPORT": str(report),
+    }  # fmt: skip
+    log = v.work / "drill.log"
+    started = time.monotonic()
+    try:
+        with log.open("wb") as out:
+            process = subprocess.Popen(
+                ["bash", "-c", script], stdin=subprocess.DEVNULL, stdout=out,
+                stderr=subprocess.STDOUT, env=env, start_new_session=True,
+            )  # fmt: skip
+            try:
+                while process.poll() is None:
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        process.wait(60)
+                    if process.poll() is None:
+                        minutes = int((time.monotonic() - started) / 60)
+                        v.line(f"… {minutes} ደቂቃ / min")
+                        if minutes >= 120:
+                            raise Trouble("the_drill_took_too_long")
+            finally:
+                if process.poll() is None:
+                    # Its own end removes the throwaway database.
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGTERM)
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        process.wait(60)
+    finally:
+        store.close()
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+        _remove_images(had)
+    try:
+        result = json.loads(report.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Trouble("the_drill_did_not_run", _last_line(log)) from None
+    passed = process.returncode == 0 and result.get("passed") is True
+    entered = v.server("record-drill", {"report": result}, timeout=900)
+    v.undo.clear()
+    if not passed:
+        raise Trouble("the_drill_failed", _last_line(log))
+    if entered.get("recorded") != "passed":
+        raise Trouble("the_server_did_not_accept_the_drill", str(entered.get("why") or ""))
+    minutes = max(1, round((time.monotonic() - started) / 60))
+    v.say(f"አልፏል፦ ምትኬ {result.get('backup_id')} ተከፍቶ ተመልሷል ({minutes} ደቂቃ)፤ ውጤቱ በሰርቨሩ ተመዝግቧል።",
+          f"PASSED: backup {result.get('backup_id')} was opened and restored ({minutes} min), and "
+          "the result is entered on the server.")  # fmt: skip
+
+
+def _last_line(log: Path) -> str:
+    with contextlib.suppress(OSError):
+        lines = [x.strip() for x in log.read_text(errors="replace").splitlines() if x.strip()]
+        for wanted in ("DRILL FAILED", "FAIL", "refused", "rror"):
+            for line in reversed(lines):
+                if wanted in line:
+                    return line[:300]
+        return lines[-1][:300] if lines else ""
+    return ""
+
+
+def _images() -> set[str] | None:
+    """The images Docker has here; None when it did not say."""
+    done = subprocess.run(
+        ["docker", "image", "ls", "--quiet", "--no-trunc"], check=False, capture_output=True,
+        text=True, timeout=60, stdin=subprocess.DEVNULL,
+    )  # fmt: skip
+    return set(done.stdout.split()) if done.returncode == 0 else None
+
+
+def _remove_images(had: set[str] | None) -> None:
+    """The images the drill brought, never one that was here before it. When that is not
+    known, all stay: Cloud Shell itself keeps none of them after the visit."""
+    now = _images()
+    if had is None or now is None:
+        return
+    for image in now - had:
+        subprocess.run(
+            ["docker", "image", "rm", "--force", image], check=False, capture_output=True,
+            timeout=120, stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+
+
+# -- 5. new secrets ---------------------------------------------------------------------------
+
+
+def _hidden(v: Visit, shape: re.Pattern[str], am: str, en: str, not_am: str, not_en: str) -> str:
+    while True:
+        v.say(am, en)
+        typed = re.sub(r"\s", "", v.read(hidden=True))
+        if typed in ("", "x", "X"):
+            if typed:
+                raise Leave
+            return ""
+        v.keep_secret(typed)
+        if shape.fullmatch(typed):
+            return typed
+        v.say(not_am, not_en)
+
+
+def step_secrets(v: Visit) -> None:
+    found = v.facts()
+    bot = str(found.get("bot") or "")
+    token = _hidden(
+        v, BOT_TOKEN,
+        f"የቴሌግራም ቦቱን{f' (@{bot})' if bot else ''} አዲስ ቶከን ይለጥፉ። አይታይም። የድሮውን ለማቆየት Enter ብቻ ይጫኑ።",
+        f"Paste the new token of the Telegram bot{f' (@{bot})' if bot else ''}. It is not shown. "
+        "Press only Enter to keep the old one.",
+        "ይህ የቦት ቶከን አይመስልም (ቁጥሮች፣ ሁለት ነጥብ፣ ከዚያ ፊደላት)።",
+        "That does not look like a bot token (digits, a colon, then letters).",
+    )  # fmt: skip
+    mailbox = str(found.get("mailbox") or "")
+    password = _hidden(
+        v, GOOGLE_PASSWORD,
+        f"የጂሜይሉን{f' ({mailbox})' if mailbox else ''} አዲስ App password ይለጥፉ (16 ፊደላት)። አይታይም። "
+        "የድሮውን ለማቆየት Enter ብቻ ይጫኑ።",
+        f"Paste the new app password of the Gmail mailbox{f' ({mailbox})' if mailbox else ''} "
+        "(16 letters). It is not shown. Press only Enter to keep the old one.",
+        "App password 16 ፊደላት ብቻ ነው። የጂሜይሉን የራሱን የይለፍ ቃል አያስገቡ።",
+        "An app password is 16 letters. Never type the mailbox's own password.",
+    )  # fmt: skip
+    if not token and not password:
+        v.say("ምንም አልተቀየረም፤ የድሮዎቹ ይቆያሉ።", "Nothing was changed; the old ones stay.")
+        return
+    given: dict[str, Any] = {"bot_token": token, "app_password": password}
+    if password:
+        if not mailbox:
+            given["mailbox"] = v.ask_address(
+                "ማርክኤክስ ኢሜይል የሚልክበት የጂሜይል አድራሻ የትኛው ነው? (የApp password ባለቤት)",
+                "Which Gmail address does MarkX send from? (the one the app password belongs to)",
+            )
+        if not v.address:
+            v.address = v.ask_address(
+                "የሙከራ ኢሜይል ወደ የትኛው አድራሻ ልላክ?", "To which address shall I send a test email?"
+            )
+        given["send_to"] = v.address
+    v.say("ሰርቨሩ ላይ እየቀየርኩና እየሞከርኩ ነው። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
+          "I am changing and trying them on the server. It may take up to 10 minutes.")  # fmt: skip
+    answer = v.server("new-secrets", given, timeout=2400)
+    v.at = "server new-secrets"
+    troubles = []
+    if answer.get("bot") == "new":
+        v.say("የቴሌግራም ቦቱ በአዲሱ ቶከን ይመልሳል።", "The Telegram bot answers with the new token.")
+    elif token:
+        v.say("ቴሌግራም አዲሱን ቶከን አልተቀበለም፤ የድሮው ተመልሷል።",
+              "Telegram did not take the new token; the old one is back.")  # fmt: skip
+        troubles.append(f"bot: {answer.get('bot_why')}")
+    if answer.get("email") == "new":
+        v.say(f"ኢሜይሉ በአዲሱ የይለፍ ቃል ይሠራል። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",
+              f"Email works with the new password. A test email is on its way to {v.address}; "
+              "look in that mailbox.")  # fmt: skip
+    elif password:
+        v.say("የኢሜይል ሰርቨሩ አዲሱን የይለፍ ቃል አልተቀበለም፤ የድሮው ተመልሷል።",
+              "The mail server did not take the new password; the old one is back.")  # fmt: skip
+        troubles.append(f"email: {answer.get('email_why')}")
+    if answer.get("secrets_copy") == "failed":
+        troubles.append("the new secrets work; deploy.sh escrow-secrets failed: run it again")
+    if troubles:
+        raise Trouble("new_secrets_not_all_taken", "; ".join(troubles))
+    if answer.get("email") == "new" or answer.get("bot") == "new":
+        v.say("አሁን የድሮውን App password በጎግል ገጽ ላይ ይሰርዙት።" if password else "የድሮው ቶከን ከእንግዲህ አያስፈልግም።",
+              "Now remove the old app password on Google's page." if password
+              else "The old token is no longer needed.")  # fmt: skip
+
+
+# -- the whole visit --------------------------------------------------------------------------
+
+STEPS = [
+    Step("pictures",
+         "The pictures store: everybody may open a picture, nobody may list them.\n"
+         "Price: nothing by the month; today less than one US cent, for the requests.\n"
+         f"({STORAGE_PRICES}, read on {PRICES_READ})",
+         "የሥዕሎቹ ማከማቻ፦ ማንም ሰው ሥዕልን ይከፍታል፤ ዝርዝሩን ግን ማንም አያይም።\n"
+         "ዋጋ፦ ወርኃዊ ክፍያ የለም፤ ዛሬ ለጥያቄዎቹ ከአንድ የአሜሪካ ሳንቲም ያነሰ።", step_pictures),
+    Step("monitor",
+         "A monitor: Google opens your site every 5 minutes, and sends you an email when it "
+         "fails twice.\n"
+         "Price: free. It makes about 52,600 looks a month; Google gives 1,000,000 a month free, "
+         "then 0.30 US dollars for 1,000.\n"
+         f"({MONITORING_PRICES}, read on {PRICES_READ})",
+         "ጠባቂ፦ ጎግል ጣቢያዎን በየ5 ደቂቃው ይከፍታል፤ ሁለት ጊዜ ካልተሳካ ኢሜይል ይልክልዎታል።\n"
+         "ዋጋ፦ ነጻ። በወር ወደ 52,600 ጊዜ ያያል፤ ጎግል በወር 1,000,000 በነጻ ይሰጣል፤ ከዚያ በላይ ለ1,000 0.30 ዶላር።",
+         step_monitor),
+    Step("key",
+         "The key that opens the backups: into Google's Secret Manager, on paper, and then off "
+         "the server.\n"
+         "Price: free up to 6 secrets in your Google account; above that 0.06 US dollars a month "
+         f"for each.\n({SECRETS_PRICES}, read on {PRICES_READ})",
+         "የምትኬዎቹ መክፈቻ ቁልፍ፦ ወደ ጎግል Secret Manager፣ በወረቀት፣ ከዚያ ከሰርቨሩ ላይ ይነሳል።\n"
+         "ዋጋ፦ በጎግል መለያዎ እስከ 6 ሚስጥሮች ነጻ፤ ከዚያ በላይ ለእያንዳንዱ በወር 0.06 ዶላር።", step_key),
+    Step("drill",
+         "A test: the newest backup is opened and restored here, in Cloud Shell, and then "
+         "removed.\n"
+         f"Price: Cloud Shell is free ({SHELL_PRICES}, read on {PRICES_READ}). Reading the backup out of "
+         "its store may cost up to 0.12 US dollars for each GB: Google does not say how it counts "
+         f"Cloud Shell.\n({STORAGE_PRICES})",
+         "ሙከራ፦ የቅርቡ ምትኬ እዚህ በCloud Shell ይከፈታል፣ ይመለሳል፣ ከዚያ ይጠፋል።\n"
+         "ዋጋ፦ Cloud Shell ነጻ ነው። ምትኬውን ከማከማቻው ማንበብ ለእያንዳንዱ GB እስከ 0.12 ዶላር "
+         "ሊያስከፍል ይችላል፤ ጎግል Cloud Shellን እንዴት እንደሚቆጥር አይናገርም።", step_drill),
+    Step("secrets",
+         "New secrets: a new Telegram bot token and a new Gmail app password.\n"
+         "Price: nothing.",
+         "አዲስ ሚስጥሮች፦ የቴሌግራም ቦቱ አዲስ ቶከን እና የጂሜይሉ አዲስ App password።\n"
+         "ዋጋ፦ ምንም።", step_secrets),
+]  # fmt: skip
+
+
+def do_step(v: Visit, number: int) -> None:
+    step = STEPS[number - 1]
+    v.step, v.at = step.key, "begin"
+    v.undo.clear()
+    v.line(f"\n========== {number} / {len(STEPS)} ==========")
+    v.say(step.am, step.en)
+    if not v.yes("ይህን አሁን ላድርገው?", "Shall I do this now?"):
+        v.results.setdefault(step.key, "left out")
+        return
+    try:
+        step.run(v)
+        v.results[step.key] = "done"
+    except Trouble as trouble:
+        _failed(v, trouble, number)
+    except (Leave, KeyboardInterrupt):
+        _failed(v, Trouble("closed_by_the_founder"), number)
+        raise Leave from None
+    except Exception as exc:
+        _failed(v, Trouble("unexpected", f"{type(exc).__name__} line {_where(exc)}"), number)
+
+
+def _where(exc: BaseException) -> int:
+    trace, line = exc.__traceback__, 0
+    while trace is not None:
+        if trace.tb_frame.f_code.co_filename == __file__:
+            line = trace.tb_lineno
+        trace = trace.tb_next
+    return line
+
+
+def _failed(v: Visit, trouble: Trouble, number: int) -> None:
+    at = v.at
+    left = v.put_back()
+    v.results[v.step] = "failed"
+    detail = EMAIL.sub("<email>", BOT_TOKEN.sub("***", v.clean(trouble.detail)))
+    detail = " ".join("".join(c if c.isprintable() else " " for c in detail).split())[:300]
+    parts = [
+        f"MARKX-VISIT step {number} {v.step}", f"at: {at}", trouble.code, detail,
+        f"NOT PUT BACK: {', '.join(left)}" if left else "",
+        f"{datetime.now(UTC):%Y-%m-%dT%H:%MZ}",
+    ]  # fmt: skip
+    line = " | ".join(p for p in parts if p)
+    v.for_the_architect.append(line)
+    if left:
+        v.say("ይህ እርምጃ አልተሳካም፤ ሁሉንም መመለስ አልተቻለም።",
+              "This step did not succeed, and not everything could be put back.")  # fmt: skip
+    else:
+        v.say("ይህ እርምጃ አልተሳካም።" + _WHAT_STAYED.get(trouble.code, _PUT_BACK)[0],
+              "This step did not succeed." + _WHAT_STAYED.get(trouble.code, _PUT_BACK)[1])  # fmt: skip
+    v.say("ይህን አንድ መስመር ቀድተው ለአርክቴክትዎ ይላኩ፦", "Copy this one line to your architect:")
+    v.line(line)
+    v.line()
+
+
+_PUT_BACK = (
+    " የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።",
+    " Whatever I had changed is put back.",
+)
+_WHAT_STAYED = {
+    "list_is_still_open": (
+        " ሥዕሎቹ ይከፈታሉ፤ ዝርዝሩ ግን አሁንም ክፍት ነው።",
+        " The pictures open, but the list is still open too.",
+    ),
+    "new_secrets_not_all_taken": (
+        " ያልሠራው ወደ ድሮው ተመልሷል።",
+        " What did not work is back to the old one.",
+    ),
+    "server_not_reached": (
+        " ከሰርቨሩ ምንም መልስ አልመጣም፤ እንዴት እንደቆመ ለማየት ይህን እርምጃ እንደገና ያድርጉ።",
+        " No answer came from the server; do this step again to see how it stands.",
+    ),
+    "the_drill_failed": (
+        " ውጤቱ በሰርቨሩ ተመዝግቧል። በምትኬው ላይ ምንም አልተቀየረም።",
+        " The result is entered on the server. Nothing was changed in the backups.",
+    ),
+}
+
+
+def begin(v: Visit) -> None:
+    v.say("ሰላም! ይህ የማርክኤክስ የጎግል ክላውድ ጉብኝት ነው። አምስት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
+          "Hello! This is MarkX's visit to Google Cloud. There are five steps, and I ask before "
+          "each one.")  # fmt: skip
+    v.at = "who is here"
+    account = v.gcloud(
+        "auth", "list", "--filter=status:ACTIVE", "--format=value(account)", bare=True
+    )
+    if not account.ok or not account.out.strip():
+        raise Trouble("nobody_is_signed_in", account.why() if not account.ok else "")
+    v.line(f"Google: {account.out.strip().splitlines()[0]}")
+    v.at = "open the project"
+    number = v.must("open the project", "projects", "describe", PROJECT,
+                    "--format=value(projectNumber)").strip()  # fmt: skip
+    if number != PROJECT_NUMBER:
+        raise Trouble("another_project", number[:40])
+
+
+def visit(v: Visit) -> None:
+    begin(v)
+    for number in range(1, len(STEPS) + 1):
+        do_step(v, number)
+    while True:
+        v.say("አንድ እርምጃ እንደገና ለማድረግ ቁጥሩን (1-5) ይጻፉ። ለመጨረስ Enter ብቻ ይጫኑ።",
+              "To do a step again, type its number (1-5). To finish, press only Enter.")  # fmt: skip
+        chosen = v.read()
+        if chosen in ("", "x"):
+            return
+        if chosen in "12345" and len(chosen) == 1:
+            do_step(v, int(chosen))
+
+
+def finish(v: Visit) -> None:
+    words = {
+        "done": "ተደርጓል / done",
+        "failed": "አልተሳካም / did not succeed",
+        "left out": "ተዘሏል / left out",
+    }
+    v.line("\n==============================")
+    for number, step in enumerate(STEPS, 1):
+        v.line(f"{number}. {step.key}: {words[v.results.get(step.key, 'left out')]}")
+    if v.for_the_architect:
+        v.say("\nለአርክቴክትዎ የሚላኩ መስመሮች፦", "Lines to copy to your architect:")
+        for line in v.for_the_architect:
+            v.line(line)
+    v.line()
+    v.say("ይህን እርምጃ ሁሉ ሌላ ጊዜ መድገም ይቻላል፤ ያንኑ መስመር እንደገና ይለጥፉ።",
+          "Every step can be done again another day: paste the same line again.")  # fmt: skip
+
+
+def tidy(v: Visit) -> None:
+    """Nothing of the visit stays in Cloud Shell: neither the folder it worked in,
+    nor the copy of the code the pasted line fetched."""
+    shutil.rmtree(v.work, ignore_errors=True)
+    clone = Path.home() / "markx-visit"
+    if Path(__file__).resolve().parents[2] == clone.resolve() and (clone / ".git").is_dir():
+        shutil.rmtree(clone, ignore_errors=True)
+
+
+def paper_to_key(target: str) -> int:
+    """`google_visit.py paper-to-key FILE`: the key file again, from the paper."""
+    path = Path(target)
+    if path.exists():
+        print(f"{path}: አለ / exists already")
+        return 1
+    groups = []
+    for number in range(1, 17):
+        while True:
+            print(f"ቡድን {number} / group {number}\n> ", end="", flush=True)
+            typed = sys.stdin.readline()
+            if typed == "":
+                return 1
+            typed = re.sub(r"\s", "", typed).upper()
+            if re.fullmatch(r"[0-9A-F]{4}", typed):
+                groups.append(typed)
+                break
+            print("4 ምልክቶች፦ 0-9 እና A-F / 4 signs: 0-9 and A-F")
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(handle, "w", encoding="ascii") as out:
+        out.write(groups_to_key(groups) + "\n")
+    print(f"{path}: ተጽፏል / written")
+    return 0
+
+
+def _the_phone_is_gone(*_: object) -> None:
+    for name in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(name, signal.SIG_IGN)  # what is being put back now is put back whole
+    raise Leave
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "paper-to-key":
+        return paper_to_key(argv[1])
+    if argv:
+        print("google_visit.py            አንድ ጉብኝት / one visit")
+        print("google_visit.py paper-to-key FILE")
+        return 2
+    os.umask(0o077)
+    v = Visit()
+    for name in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(name, _the_phone_is_gone)
+    try:
+        visit(v)
+    except (Leave, KeyboardInterrupt):
+        v.line()
+    except Trouble as trouble:
+        v.step = "begin"
+        _failed(v, trouble, 0)
+    finally:
+        with contextlib.suppress(OSError):  # a phone that is gone hears nothing
+            finish(v)
+        tidy(v)
+    return 1 if "failed" in v.results.values() else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
