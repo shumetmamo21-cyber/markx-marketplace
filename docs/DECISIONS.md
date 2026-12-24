@@ -13487,7 +13487,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d146_markx_tells_its_staff.py` (34). They fail on the code before D-146.
+`tests/api/test_d146_markx_tells_its_staff.py` (35). They fail on the code before D-146.
 
 **The independent review** found no way for a message to say too much or to come twice. It
 found, and this part repairs: an outage of Telegram of a quarter of an hour at 8:30 ended the
@@ -13502,8 +13502,8 @@ unprintable sign in one shop's name held back the whole message; nine rules had 
   not to a group, and say nothing about what is broken; that is the operations watch's.
 - Whoever runs MarkX alone gets both messages only when their own account has Telegram, or a
   confirmed address.
-- Whoever takes Telegram off their account between the writing and the sending of a message, a
-  matter of seconds, reads that one only in MarkX.
+- Whoever takes Telegram off their account between the writing and the sending of a message
+  (seconds; in an outage of Telegram, until it is over) reads that one only in MarkX.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/ops/waiting.py`, `ops/staff_news.py`, `ops/staff_events.py` (new),

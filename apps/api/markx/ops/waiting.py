@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, literal, or_, select, union_all
+from sqlalchemy import ColumnElement, exists, false, func, literal, or_, select, union_all
 from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.data_requests import OPEN as DATA_REQUEST_OPEN
@@ -170,7 +170,11 @@ def _accounts(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
     rows = union_all(
         select(
             TelegramRemoval.asked_at.label("since"),
-            _my_account(user_id, TelegramRemoval.user_id).label("own"),
+            # Whoever checked it first may not approve it either.
+            or_(
+                func.coalesce(TelegramRemoval.checked_by_user_id == user_id, false()),
+                _my_account(user_id, TelegramRemoval.user_id),
+            ).label("own"),
         ).where(TelegramRemoval.status == RemovalStatus.WAITING_FOR_STAFF),
         select(
             AccountRecoveryCode.created_at.label("since"),

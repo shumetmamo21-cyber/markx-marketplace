@@ -557,6 +557,36 @@ def test_nothing_joins_a_message_that_is_on_its_way(
     assert told == [1, 1]
 
 
+def test_what_comes_in_while_a_message_is_read_out_is_not_lost(
+    db: DbSession, staff: dict[str, Any], clock: Clock, telegram: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """Between "what is there to say" and "it is on its way", nothing may join it."""
+    _morning(clock)
+    telegram["off"] = True
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(10))
+    _work(clock.now)
+    telegram["off"] = False
+    record, passes = delivery._record, []
+
+    def and_another_worker(*args: Any, **values: Any) -> int:
+        if values["status"] == "sending" and not passes:
+            passes.append(1)
+            _applies(staff, "0911000022", "Two")
+            _came_in(db, clock.now)
+            with session_scope() as side:
+                staff_news.tell_at_once(side, clock.now)
+        return record(*args, **values)
+
+    monkeypatch.setattr(delivery, "_record", and_another_worker)
+    for hour, minute in ((10, 5), (10, 20), (11, 25), (12, 30)):
+        _work(clock.at(hour, minute))
+    assert passes == [1]
+    told = [sum("Two" in one for one in _said(who)) for who in ("super", "ops")]
+    assert told == [1, 1]
+
+
 # == nothing twice, nothing to somebody else ===================================================
 
 
@@ -916,6 +946,14 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=admin, role="manager"))
     db.commit()
     assert "removals" in own(admin)
+    # Whoever checked it first may not approve it.
+    assert "removals" not in own(buyer)
+    db.execute(
+        text("update telegram_removals set checked_by_user_id = :who, checked_at = now()"),
+        {"who": buyer},
+    )
+    db.commit()
+    assert "removals" in own(buyer)
 
 
 def test_what_a_role_may_not_open_or_somebody_else_does_is_not_counted(
