@@ -13925,7 +13925,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d151_staff_change_their_own_keys.py` (30),
+`tests/api/test_d151_staff_change_their_own_keys.py` (33),
 `tests/deployment/test_d151_staff_authenticator.py` (1), `staff-keys.test.ts` (6) and the journey
 `e2e/staff-keys.mjs`. They fail on the code before D-151.
 

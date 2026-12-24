@@ -525,6 +525,41 @@ def test_a_link_does_not_come_back_with_the_account_or_the_role(db: DbSession) -
     assert error_code(gone) == "authenticator_link_ended"
 
 
+@pytest.mark.parametrize("step", ["begin", "confirm"])
+def test_a_link_that_is_withdrawn_at_that_very_moment_opens_nothing(
+    db: DbSession, step: str
+) -> None:
+    _, _, person, token = _lost(db)
+    begun = person.post(f"{LINK}/begin", json={"token": token, "password": STAFF_PASSWORD}).json()
+    body = {
+        "begin": {"token": token, "password": STAFF_PASSWORD},
+        "confirm": {"token": token, "totp_code": code(begun["totp_secret"])},
+    }[step]
+    db.rollback()
+    maker = db.scalars(select(StaffMember).join(User).where(User.phone.like(f"%{BOSS[1:]}"))).one()
+    staff_keys.withdraw(db, maker)  # not finished yet: the role is just being taken away
+    with ThreadPoolExecutor(1) as pool:
+        asked = pool.submit(person.post, f"{LINK}/{step}", json=body)
+        time.sleep(0.5)
+        assert not asked.done()  # it waits for that
+        db.commit()
+        answer = asked.result()
+    assert (answer.status_code, error_code(answer)) == (409, "authenticator_link_ended")
+    row = db.scalars(select(StaffKeySetup).execution_options(populate_existing=True)).one()
+    assert (row.ended, row.totp_secret_encrypted) == ("withdrawn", None)
+
+
+def test_wrong_codes_with_a_link_do_not_close_the_page(db: DbSession) -> None:
+    here, secret = _staff(db)
+    new = _begin(here, secret).json()["totp_secret"]
+    ordinary = ApiClient()
+    ordinary.sign_in(PHONE)
+    for _ in range(6):
+        ordinary.post(f"{LINK}/confirm", json={"token": "0" * 64, "totp_code": "000000"})
+    done = here.post(f"{MINE}/authenticator/confirm", json={"totp_code": code(new)})
+    assert done.status_code == 200, done.text
+
+
 def test_a_key_that_nobody_finished_is_taken_off_by_the_daily_job(db: DbSession) -> None:
     here, secret = _staff(db)
     assert _begin(here, secret).status_code == 201

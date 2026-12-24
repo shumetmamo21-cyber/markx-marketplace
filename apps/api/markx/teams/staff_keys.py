@@ -193,11 +193,11 @@ def _new_key(row: StaffKeySetup, user: User, now: datetime) -> NewKey:
     return NewKey(secret, uri, row.expires_at)
 
 
-def _count_new_code(db: DbSession, user: User) -> None:
+def _count_new_code(db: DbSession, user: User, way: Literal["own", "link"]) -> None:
     """As many tries as at the staff sign-in, counted apart: whoever mistypes the new code
-    does not close the sign-in with the old one."""
+    does not close the sign-in with the old one, nor one way the other."""
     ratelimit.hit(
-        f"staff-new-authenticator:{user.id}",
+        f"staff-new-authenticator:{way}:{user.id}",
         settings.get_int(db, "auth.staff_failures_before_lock"),
         service._staff_lock_window(db),
     )
@@ -321,7 +321,7 @@ def begin(
 
 
 def finish(db: DbSession, actor: Actor, user: User, session: Session, *, totp_code: str) -> None:
-    _count_new_code(db, user)
+    _count_new_code(db, user, "own")
     staff = _locked(db, user)
     row = _open_setup(db, staff, "own")
     if row is None or row.expires_at <= _now():
@@ -419,7 +419,9 @@ def _of_the_link(
             "staff_telegram_required",
             "Staff sign in with Telegram first, then with their password and code.",
         )
-    db.refresh(row)
+    # Locked as well: whoever takes a role away ends the links it made (`withdraw`) and holds
+    # no lock on the person they are for.
+    db.refresh(row, with_for_update=True)
     return staff, row
 
 
@@ -456,7 +458,7 @@ def begin_with_link(
 def finish_with_link(
     db: DbSession, actor: Actor, user: User, session: Session, token: str, *, totp_code: str
 ) -> None:
-    _count_new_code(db, user)
+    _count_new_code(db, user, "link")
     staff, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
         if _taken_before(db, staff, row, totp_code):
