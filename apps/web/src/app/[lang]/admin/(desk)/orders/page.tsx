@@ -1,10 +1,17 @@
 import { notFound } from "next/navigation";
 
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
+import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";
 import { StaffReceived } from "@/components/admin/StaffReceived";
+import { FoldTitle } from "@/components/Fold";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
+import { Note } from "@/components/Note";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
+import { ProductThumb } from "@/components/ProductThumb";
+import { ShopWords } from "@/components/ShopWords";
+import { StatusBadge } from "@/components/StatusBadge";
+import { allowed, found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -12,8 +19,12 @@ import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { staffRules } from "@/lib/rules";
 import { getMe } from "@/lib/session";
+import { staffTitled } from "@/lib/title";
+import { BUTTON, CARD, FIELD, HEADING } from "@/lib/ui";
 
 const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
+
+export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/orders">) => staffTitled(params, (t) => t.admin.navOrders);
 
 // The orders desk (P11): any order by its code, every part with its full
 // timeline; dispatch, a new handover code, and problem decisions. Staff
@@ -26,15 +37,17 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
   const code = (typeof raw === "string" ? raw : "").trim().toUpperCase();
   const api = await serverApi();
   const t = { ...messages, admin: staffRules(messages.admin, (await api.GET("/api/v1/help", {})).data) };
-  const found = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
-  const order = found?.data;
+  const asked = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
+  if (asked?.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
+  // "No order has that code" only when MarkX says so.
+  const order = asked && asked.response.status !== 404 ? found(asked) : undefined;
   // Evidence on each reported problem, for staff who handle cases; for other
   // roles the API refuses and nothing is shown.
   const photos = new Map(
     await Promise.all(
       (order?.seller_orders ?? []).filter((part) => part.problem).map(async (part) => {
-        const { data } = await api.GET("/api/v1/admin/orders/seller-orders/{seller_order_id}/problem/photos", { params: { path: { seller_order_id: part.id } } });
-        return [part.id, data ?? []] as const;
+        const evidence = await api.GET("/api/v1/admin/orders/seller-orders/{seller_order_id}/problem/photos", { params: { path: { seller_order_id: part.id } } });
+        return [part.id, allowed(evidence) ?? []] as const;
       }),
     ),
   );
@@ -50,9 +63,9 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
       <form method="get" className="flex max-w-md items-end gap-2">
         <label className="flex-1 space-y-1">
           <span className="block text-sm font-semibold">{a.findCode}</span>
-          <input name="code" defaultValue={code} placeholder="MX-…" className="min-h-12 w-full rounded-card border border-line bg-white px-3 uppercase" />
+          <input name="code" defaultValue={code} placeholder="MX-…" autoCapitalize="characters" autoComplete="off" className={`${FIELD} uppercase`} />
         </label>
-        <button type="submit" className="min-h-12 rounded-card bg-highland text-white px-5 font-bold">{a.find}</button>
+        <button type="submit" className={BUTTON}>{a.find}</button>
       </form>
       {code && !order ? <p role="alert" className="text-clay">{a.notFound}</p> : null}
       {order ? (
@@ -61,27 +74,30 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
             {fill(t.orders.code, { code: order.code })} · {formatDateTime(order.created_at, lang)} · {statusLabel(t, order.status)} · {formatPrice(order.grand_total_santim, lang)}
           </p>
           {order.seller_orders.map((part) => (
-            <section key={part.id} className="space-y-3 rounded-card border border-line bg-white p-4">
-              <div className="flex flex-wrap justify-between gap-2">
-                <h2 className="text-lg font-bold">{part.store_name}</h2>
-                <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabel(t, part.status)}</span>
+            <section key={part.id} className={`${CARD} space-y-3 p-4`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={`${HEADING} min-w-0 wrap-anywhere`}>{part.store_name}</h2>
+                <StatusBadge status={part.status} delivery={part.delivery_method} t={t} />
               </div>
-              <ul className="text-sm">
+              <ul className="space-y-2 text-sm">
                 {part.items.map((item) => (
-                  <li key={item.id}>
-                    {item.quantity} × {item.title} · {formatPrice(item.line_total_santim, lang)}
-                    <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
+                  <li key={item.id} className="flex flex-wrap items-center gap-3">
+                    <ProductThumb url={item.thumb_url} size={48} />
+                    <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
+                      {item.quantity} × <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
+                      <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
+                    </WithAmount>
                   </li>
                 ))}
               </ul>
               {part.problem ? (
-                <div className="space-y-2 rounded-card border border-clay p-3 text-sm">
+                <Note tone="problem" className="space-y-2 text-sm">
                   <p className="font-semibold">{t.problemType[part.problem.problem_type as keyof typeof t.problemType] ?? part.problem.problem_type}</p>
-                  <p>{part.problem.description}</p>
+                  <p className="whitespace-pre-line wrap-anywhere">{part.problem.description}</p>
                   <ul className="space-y-1">{part.problem.messages.map((m, i) => <li key={i} className="break-words"><span className="font-semibold">{codeLabel(t, "author", m.author_type)}:</span> {m.body}</li>)}</ul>
                   <ProblemPhotos photos={photos.get(part.id) ?? []} lang={lang} t={t} />
                   {part.problem.decision ? <p className="font-semibold">{part.problem.decision === "seller_refunded" ? a.decisionRefunded : a.decisionNoAction} · {part.problem.decision_reason}</p> : null}
-                </div>
+                </Note>
               ) : null}
               <StaffPaid part={part} lang={lang} t={t} />
               <StaffReceived part={part} guest={order.is_guest ?? false} decides={handlesCases} lang={lang} t={t} />
@@ -99,12 +115,12 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
               ) : null}
               {part.status === "completed" && approvesMoney ? (
                 <details className="border-t border-line pt-3">
-                  <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{a.feeReversalTitle}</summary>
+                  <FoldTitle>{a.feeReversalTitle}</FoldTitle>
                   <FeeReversalForm sellerOrderId={part.id} t={text} />
                 </details>
               ) : null}
               <details>
-                <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{t.orders.timeline}</summary>
+                <FoldTitle>{t.orders.timeline}</FoldTitle>
                 <ol className="space-y-1 border-l-2 border-line pl-4 text-sm">
                   {part.events.map((event, i) => (
                     <li key={i}>

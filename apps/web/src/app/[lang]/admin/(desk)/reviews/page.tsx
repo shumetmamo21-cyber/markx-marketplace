@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ModerateReviewForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -29,7 +30,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
-  const rows = data ?? [];
+  const rows = found({ data, response });
   const last = rows.at(-1);
   return (
     <div className="space-y-4">

@@ -192,7 +192,7 @@ export async function signInStaff(page, secret) {
     expect(refusals < 3, 'the administrator cannot sign in');
     await page.fill('input[name=totp]', totp(secret));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    if ((await Promise.race([page.waitForURL(/\/en\/admin\/(?!sign-in)/).then(() => 'in'), page.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') return refusals;
+    if ((await Promise.race([page.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), page.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') return refusals;
     await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   }
 }

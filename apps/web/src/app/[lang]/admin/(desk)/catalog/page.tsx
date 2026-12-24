@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProposalDecision } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -24,7 +25,7 @@ export default async function ProposalsPage({ params }: PageProps<"/[lang]/admin
   const a = t.admin;
   if (pending.response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
-  const rows = pending.data ?? [];
+  const rows = found(pending);
   const survivors = (approved.data ?? []).map((row) => ({ id: row.id, name: row.name }));
   return (
     <div className="space-y-4">

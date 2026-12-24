@@ -84,7 +84,7 @@ async function staffSignIn(page) {
     // refused once as a replay; the next one is then tried.
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([
-      page.waitForURL(/\/en\/admin\/(?!sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
+      page.waitForURL(/\/en\/admin(?!\/sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
       refusal.waitFor().then(() => 'refused'),
     ]);
     if (outcome === 'in') {
@@ -206,7 +206,7 @@ async function checkColours(page, label) {
   const staffProducts = (await asStaff('GET', '/api/v1/admin/catalog/products?status=approved&limit=5&lang=en')).body;
   const staffBills = (await asStaff('GET', '/api/v1/admin/bills')).body.bills;
   await sweep(staff, 'staff', [
-    '/admin', '/admin/problems', '/admin/orders', '/admin/dispatch', '/admin/dashboard', '/admin/sellers',
+    '/admin', '/admin/more', '/admin/problems', '/admin/orders', '/admin/dispatch', '/admin/dashboard', '/admin/sellers',
     '/admin/invitations', '/admin/catalog', '/admin/products', '/admin/products?missing_photo=1', '/admin/products/new',
     '/admin/products/new?category=phones', '/admin/setup', '/admin/listings', '/admin/listings?product=xiaomi-redmi-13c',
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',

@@ -122,7 +122,7 @@ async function staffSignIn(page) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([
-      page.waitForURL(/\/en\/admin\/(?!sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
+      page.waitForURL(/\/en\/admin(?!\/sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
       refusal.waitFor().then(() => 'refused'),
     ]);
     if (outcome === 'in') {

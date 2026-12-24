@@ -40,3 +40,11 @@ export function shopTitled(params: Promise<{ lang: string }>, name: Name): Promi
     return own && `${own} · ${t.seller.title}`;
   });
 }
+
+/** The same for a page of the staff area (D-148). */
+export function staffTitled(params: Promise<{ lang: string }>, name: Name): Promise<Metadata> {
+  return titled(params, async (t, lang) => {
+    const own = await name(t, lang);
+    return own && `${own} · ${t.admin.title}`;
+  });
+}

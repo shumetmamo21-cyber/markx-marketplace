@@ -118,7 +118,7 @@ async function signIn(page, phone) {
     await staff.getByRole('button', { name: 'Sign in' }).click();
     const refusal = staff.locator('form [role=alert]');
     const outcome = await Promise.race([
-      staff.waitForURL(/\/en\/admin\/problems$/).then(() => 'in'),
+      staff.waitForURL(/\/en\/admin$/).then(() => 'in'),
       refusal.waitFor().then(() => 'refused'),
     ]);
     if (outcome === 'in') break;
@@ -126,7 +126,15 @@ async function signIn(page, phone) {
     await staff.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   }
   signingIn = false;
-  console.log('2 staff signed in; queue shows', await staff.locator('main li').count(), 'case(s)');
+  // "Today" (D-148): the problem is counted there, first of all, and one tap leads to it.
+  const problems = staff.locator('main li').first().getByRole('link', { name: 'Problems' });
+  const waits = Number((await problems.innerText()).match(/(\d+) waiting/)[1]);
+  await problems.click();
+  await staff.waitForURL(/\/en\/admin\/problems$/);
+  await staff.getByRole('heading', { name: 'Problems waiting for a decision', level: 1 }).waitFor();
+  const cases = await staff.locator('main li').count();
+  if (cases !== waits) throw new Error(`"Today" says ${waits} problems, the list has ${cases}`);
+  console.log('2 staff signed in; "Today" and the queue show', cases, 'case(s)');
 
   // 3. Open the case and decide it: refunded, goods back at the shop.
   await staff.locator('main li', { hasText: order.code }).getByRole('link', { name: 'Open' }).click();

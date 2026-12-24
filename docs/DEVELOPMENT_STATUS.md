@@ -26,11 +26,12 @@
   GitHub looks at the live site every half hour and opens an issue when it does not answer (D-143);
   the front door runs with the settings of the code after each deployment, and a suspended shop's
   pictures are out of the public store (D-145); MarkX's staff are told what came in, and each
-  morning what waits (D-146); a shop puts up its products in one sitting, in one language (D-147).
+  morning what waits (D-146); a shop puts up its products in one sitting, in one language (D-147);
+  the staff area works on a phone and begins with what waits today (D-148).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-147 was deployed by the
+version the founder last put there; **none of D-126 to D-148 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -141,6 +142,15 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The staff area on a phone (24 December 2026, D-148)
+
+Part 4 of the founder's request of 24 December 2026, branch
+`claude/optimistic-pascal-qubj9i-part4`, from `main` at `5f68638`. The staff area begins with
+"Today": what waits, counted where the daily message counts it, and the first goal. The menu
+stands in six groups, on a phone behind a bar at the bottom. The staff's main pages have the look
+of the rest of MarkX, and every staff page fits 320 pixels. No migration. **Nothing was
+deployed.** Three PROVISIONAL values, P-148-1 to P-148-3. Details: `docs/DECISIONS.md`, D-148.
 
 ## A shop puts up its products in one sitting (24 December 2026, D-147)
 

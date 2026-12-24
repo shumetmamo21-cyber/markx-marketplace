@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../../../../messages/am.json";
 import en from "../../../../../messages/en.json";
-import { adminMenu } from "./menu";
+import { adminBar, adminGroups } from "./menu";
 
 // Blueprint C.4, as apps/api/markx/accounts/permissions.py holds it. The API
 // sends a person's capabilities on /me; the menu must show exactly the screens
@@ -22,32 +22,69 @@ const CAPABILITIES: Record<string, string[]> = {
   finance: ["find_orders", "approve_money", "change_fees", "read_audit_log", "export_data"],
 };
 
-const EXPECTED: Record<string, string[]> = {
-  super_admin: [
-    "problems", "accounts", "data-requests", "orders", "without-sale", "shops-to-call", "dispatch", "dashboard", "sellers", "invitations", "catalog", "products", "setup", "asked-for", "listings",
-    "pictures", "reviews", "reports", "search", "audit", "exports", "bills", "fees", "ops", "delivery", "settings", "staff",
-  ],
-  operations: ["problems", "accounts", "data-requests", "orders", "without-sale", "shops-to-call", "dispatch", "dashboard", "sellers", "invitations", "asked-for", "listings", "pictures", "reviews", "reports", "ops", "delivery", "settings"],
-  support: ["problems", "accounts", "data-requests", "orders", "without-sale", "shops-to-call", "dashboard", "asked-for", "reviews", "reports", "ops"],
-  catalogue: ["catalog", "products", "setup", "asked-for", "listings", "pictures", "reviews", "reports", "search"],
-  finance: ["orders", "dashboard", "audit", "exports", "bills", "fees", "ops"],
+// In their groups (D-148), the work first. Each role has exactly the pages it had before.
+const ALL = {
+  orders: ["problems", "orders", "dispatch", "without-sale"],
+  shops: ["sellers", "invitations", "shops-to-call"],
+  products: ["products", "catalog", "listings", "pictures", "asked-for", "reviews", "reports", "setup"],
+  money: ["bills", "fees", "exports"],
+  people: ["accounts", "data-requests", "staff"],
+  site: ["dashboard", "ops", "search", "delivery", "settings", "audit"],
+};
+const EXPECTED: Record<string, Record<string, string[]>> = {
+  super_admin: ALL,
+  operations: {
+    orders: ALL.orders, shops: ALL.shops, products: ["listings", "pictures", "asked-for", "reviews", "reports"],
+    people: ["accounts", "data-requests"], site: ["dashboard", "ops", "delivery", "settings"],
+  },
+  support: {
+    orders: ["problems", "orders", "without-sale"], shops: ["shops-to-call"], products: ["asked-for", "reviews", "reports"],
+    people: ["accounts", "data-requests"], site: ["dashboard", "ops"],
+  },
+  catalogue: { products: ALL.products, site: ["search"] },
+  finance: { orders: ["orders"], money: ALL.money, site: ["dashboard", "ops", "audit"] },
+};
+/** What the bar at the bottom of a phone opens. */
+const BAR: Record<string, string[]> = {
+  super_admin: ["", "orders", "sellers", "products", "more"],
+  operations: ["", "orders", "sellers", "listings", "more"],
+  support: ["", "orders", "shops-to-call", "asked-for", "more"],
+  catalogue: ["", "products", "more"],
+  finance: ["", "orders", "bills", "more"],
 };
 
-describe("the admin menu", () => {
+describe("the staff menu", () => {
+  const page = (href: string) => href.replace(/^\/en\/admin\/?/, "");
   for (const [role, capabilities] of Object.entries(CAPABILITIES)) {
-    it(`shows ${role} exactly the screens its capabilities open`, () => {
-      const paths = adminMenu("en", capabilities, en).map((item) => item.href.replace("/en/admin/", ""));
-      expect(paths).toEqual(EXPECTED[role]);
+    const groups = adminGroups("en", capabilities, en);
+    it(`shows ${role} exactly the pages its capabilities open, in their groups`, () => {
+      expect(Object.fromEntries(groups.map((group) => [group.key, group.items.map((item) => page(item.href))]))).toEqual(EXPECTED[role]);
+    });
+    it(`gives ${role} a bar of at most five places, and every page belongs to exactly one`, () => {
+      const bar = adminBar("en", groups, en);
+      expect(bar.map((item) => page(item.href))).toEqual(BAR[role]);
+      const under = bar.flatMap((item) => item.under);
+      expect(under.map(page).sort()).toEqual(Object.values(EXPECTED[role]!).flat().sort());
+      // Each place opens a page of its own group.
+      for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
   }
+  it("has 27 pages, each once", () => {
+    expect(new Set(Object.values(ALL).flat()).size).toBe(27);
+    expect(Object.values(ALL).flat()).toHaveLength(27);
+  });
   it("shows nothing to a role with no capability", () => {
-    expect(adminMenu("en", [], en)).toEqual([]);
+    expect(adminGroups("en", [], en)).toEqual([]);
+    expect(adminBar("en", [], en).map((item) => page(item.href))).toEqual(["", "more"]);
   });
   it("labels every item in both languages, and keeps the language in the address", () => {
-    const english = adminMenu("en", CAPABILITIES.super_admin ?? [], en);
-    const amharic = adminMenu("am", CAPABILITIES.super_admin ?? [], am);
+    const items = (lang: "en" | "am", t: typeof en) => adminGroups(lang, CAPABILITIES.super_admin ?? [], t).flatMap((group) => group.items);
+    const [english, amharic] = [items("en", en), items("am", am as typeof en)];
     expect(amharic.map((item) => item.href.replace("/am/", "/en/"))).toEqual(english.map((item) => item.href));
-    for (const item of [...english, ...amharic]) expect(item.label.length).toBeGreaterThan(1);
+    for (const item of [...english, ...amharic]) {
+      expect(item.label.length).toBeGreaterThan(1);
+      expect(item.icon).toMatch(/^M/);
+    }
     expect(new Set(amharic.map((item) => item.label)).size).toBe(amharic.length);
   });
 });

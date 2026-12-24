@@ -158,7 +158,7 @@ try {
   for (;;) {
     await staff.fill('input[name=totp]', totp(TOTP));
     await staff.getByRole('button', { name: 'Sign in' }).click();
-    if ((await Promise.race([staff.waitForURL(/\/en\/admin\/(?!sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
+    if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;
     expect(refusals < 3, 'the administrator cannot sign in');
     await staff.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);

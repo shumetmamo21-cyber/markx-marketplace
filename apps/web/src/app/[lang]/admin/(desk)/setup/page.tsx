@@ -38,7 +38,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
             <li key={category.id} className="rounded-card border border-line bg-white p-3" style={{ marginInlineStart: `${category.depth * 1}rem` }}>
               <details>
                 <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 font-semibold">
-                  {category.name} <span className="text-sm font-normal text-slate">({category.slug})</span>
+                  <span className="min-w-0 wrap-anywhere">{category.name} <span className="text-sm font-normal text-slate">({category.slug})</span></span>
                   {!category.is_active ? <span className="rounded-full border border-clay px-2 text-sm text-clay">{a.categoryOff}</span> : null}
                 </summary>
                 <CategoryForm category={category} t={text} />
@@ -83,7 +83,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
         <ul className="grid gap-2 sm:grid-cols-2">
           {(terms.data ?? []).map((term) => (
             <li key={term.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-white p-2">
-              <span><span className="font-semibold">{term.term}</span>{term.reason ? <span className="text-sm text-slate"> · {term.reason}</span> : null}</span>
+              <span className="min-w-0 wrap-anywhere"><span className="font-semibold">{term.term}</span>{term.reason ? <span className="text-sm text-slate"> · {term.reason}</span> : null}</span>
               <RemoveTermButton termId={term.id} t={text} />
             </li>
           ))}

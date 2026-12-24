@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { SettingForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -18,7 +19,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
   const shown = (value: boolean | number | string) => (typeof value === "boolean" ? (value ? a.on : a.off) : String(value));
-  const rows = [...(data ?? [])].sort((x, y) => Number(y.may_change) - Number(x.may_change) || x.key.localeCompare(y.key));
+  const rows = [...found({ data, response })].sort((x, y) => Number(y.may_change) - Number(x.may_change) || x.key.localeCompare(y.key));
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.settingsTitle}</h1>

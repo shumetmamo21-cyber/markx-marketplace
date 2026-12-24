@@ -49,11 +49,11 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold">{a.dashboardTitle}</h1>
           <p className="text-sm text-slate">{fill(a.fromTo, { from: formatDateTime(data.from_time, lang), to: formatDateTime(data.to_time, lang) })}</p>
         </div>
-        <form method="get" className="flex items-end gap-2">
+        <form method="get" className="flex flex-wrap items-end gap-2">
           <label className="space-y-1">
             <span className="block text-sm font-semibold">{a.period}</span>
             <select name="days" defaultValue={String(days)} className="min-h-12 rounded-card border border-line bg-white px-3">
@@ -63,7 +63,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
           <button type="submit" className="min-h-12 rounded-card bg-highland px-5 font-bold text-white">{a.show}</button>
         </form>
       </div>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 max-[16rem]:grid-cols-1 md:grid-cols-4">
         {tiles.map(([label, value]) => (
           <div key={label} className="rounded-card border border-line bg-white p-4">
             <dt className="text-sm text-slate">{label}</dt>
@@ -75,7 +75,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
         <h2 className="text-lg font-bold">{a.byStatus}</h2>
         <ul className="divide-y divide-line rounded-card border border-line bg-white">
           {byStatus.map(([status, count]) => (
-            <li key={status} className="flex justify-between gap-2 p-3"><span>{statusLabel(t, status)}</span><span className="font-semibold">{count}</span></li>
+            <li key={status} className="flex justify-between gap-2 p-3"><span className="min-w-0 wrap-anywhere">{statusLabel(t, status)}</span><span className="font-semibold">{count}</span></li>
           ))}
         </ul>
       </section>
@@ -83,7 +83,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
         <h2 className="text-lg font-bold">{a.funnel}</h2>
         <ol className="divide-y divide-line rounded-card border border-line bg-white">
           {funnel.map(([label, count]) => (
-            <li key={label} className="flex justify-between gap-2 p-3"><span>{label}</span><span className="font-semibold">{count}</span></li>
+            <li key={label} className="flex justify-between gap-2 p-3"><span className="min-w-0 wrap-anywhere">{label}</span><span className="font-semibold">{count}</span></li>
           ))}
         </ol>
       </section>

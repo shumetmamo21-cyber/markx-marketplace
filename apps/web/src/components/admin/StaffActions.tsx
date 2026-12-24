@@ -7,6 +7,7 @@ import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
+import { BUTTON_QUIET } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
 import { button, field, StaffForm } from "./StaffForm";
@@ -38,7 +39,7 @@ export function ResolveProblemForm({ sellerOrderId, t }: { sellerOrderId: string
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="no_action" defaultChecked className="h-5 w-5" />{a.decisionNoAction}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="seller_refunded" className="h-5 w-5" />{a.decisionRefunded}</label>
       </fieldset>
-      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5" />{a.goodsReturned}</label>
+      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5 shrink-0" />{a.goodsReturned}</label>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.reason}</span><textarea name="reason" required minLength={3} maxLength={500} rows={3} className="w-full rounded-card border border-line bg-white p-3" /></label>
     </StaffForm>
   );
@@ -104,7 +105,7 @@ export function DocumentReview({ sellerId, documentId, t }: { sellerId: string; 
         type="button"
         disabled={opening}
         onClick={view}
-        className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60"
+        className={BUTTON_QUIET}
       >
         {a.viewDocument}
       </button>

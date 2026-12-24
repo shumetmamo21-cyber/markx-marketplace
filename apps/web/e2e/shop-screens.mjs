@@ -134,7 +134,7 @@ async function staffSignIn(page) {
     // The form's own refusal, not Next.js's route announcer (also an alert).
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([
-      page.waitForURL(/\/en\/admin\/(?!sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
+      page.waitForURL(/\/en\/admin(?!\/sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),
       refusal.waitFor().then(() => 'refused'),
     ]);
     if (outcome === 'in') {

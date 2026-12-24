@@ -296,7 +296,7 @@ try {
     for (let attempt = 1; ; attempt++) {
       await desk.fill('input[name=totp]', totp(SECRET));
       await desk.getByRole('button', { name: 'Sign in' }).click();
-      const went = await Promise.race([desk.waitForURL(/\/en\/admin\/(?!sign-in)/).then(() => 'in'), desk.locator('form [role=alert]').waitFor().then(() => 'refused')]);
+      const went = await Promise.race([desk.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), desk.locator('form [role=alert]').waitFor().then(() => 'refused')]);
       if (went === 'in') break;
       expect(attempt < 3, 'the administrator cannot sign in');
       await desk.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
@@ -374,7 +374,7 @@ try {
     await newcomer.fill('input[name=password]', password);
     await newcomer.fill('input[name=totp]', totp(secret, 1));
     await newcomer.getByRole('button', { name: 'Sign in' }).click();
-    await newcomer.waitForURL(/\/en\/admin\/(?!sign-in)/);
+    await newcomer.waitForURL(/\/en\/admin(?!\/sign-in)/);
     await newcomer.getByText('Role: Support').first().waitFor();
     const asDesk = caller(desk);
     const account = (await asDesk('GET', '/api/v1/admin/staff')).body.find((one) => one.name === NAME && one.phone_last4 === PERSON.slice(-4));

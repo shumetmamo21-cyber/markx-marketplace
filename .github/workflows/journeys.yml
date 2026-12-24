@@ -335,6 +335,10 @@ jobs:
         working-directory: apps/web
         run: node e2e/own-listing.mjs "$RUNNER_TEMP/shots"
 
+      - name: The staff area on a phone, what waits today and the first goal
+        working-directory: apps/web
+        run: node e2e/staff-on-a-phone.mjs "$RUNNER_TEMP/shots"
+
       - name: A new shop puts up its products in one sitting, in Amharic only
         working-directory: apps/web
         run: node e2e/one-sitting.mjs "$RUNNER_TEMP/shots"

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AreaSwitch, NewAreaForm, NewZoneForm, RateForm, ZoneForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
   const { data, response } = await api.GET("/api/v1/admin/delivery/zones", {});
   const a = t.admin;
   if (response.status === 403) return <p role="alert">{a.notAllowed}</p>;
-  const zones = data ?? [];
+  const zones = found({ data, response });
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
     <div className="space-y-6">
@@ -56,7 +57,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
             <ul className="grid gap-2 sm:grid-cols-2">
               {zone.areas.map((area) => (
                 <li key={area.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line p-2">
-                  <span className={area.is_active ? "" : "text-slate line-through"}>{lang === "am" ? area.name_am : area.name_en}</span>
+                  <span className={`min-w-0 wrap-anywhere ${area.is_active ? "" : "text-slate line-through"}`}>{lang === "am" ? area.name_am : area.name_en}</span>
                   <AreaSwitch areaId={area.id} active={area.is_active} t={text} />
                 </li>
               ))}

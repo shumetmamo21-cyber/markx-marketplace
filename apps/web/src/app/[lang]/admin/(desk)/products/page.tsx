@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -23,6 +24,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
   const { data, response } = await api.GET("/api/v1/admin/catalog/products", { params: { query: missingPhoto ? { missing_photo: true, limit: 200, lang } : { status, limit: 200, lang } } });
   const a = t.admin;
   if (response.status === 403) return <p role="alert">{a.notAllowed}</p>;
+  const rows = found({ data, response });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,12 +46,12 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
         </li>
       </ul>
       {missingPhoto ? <p className="text-slate">{a.missingPhotoLead}</p> : null}
-      {(data ?? []).length === 0 ? <p>{a.productsNone}</p> : null}
+      {rows.length === 0 ? <p>{a.productsNone}</p> : null}
       <ul className="space-y-2">
-        {(data ?? []).map((product) => (
+        {rows.map((product) => (
           <li key={product.id}>
             <Link href={`/${lang}/admin/products/${product.id}`} className="flex flex-wrap items-baseline justify-between gap-2 rounded-card border border-line bg-white p-3 hover:border-highland">
-              <span className="font-semibold">{product.name} <span className="text-sm font-normal text-slate">({product.slug})</span></span>
+              <span className="min-w-0 font-semibold wrap-anywhere">{product.name} <span className="text-sm font-normal text-slate">({product.slug})</span></span>
               <span className="text-sm text-slate">{product.proposed_by_seller_id ? `${a.proposedByShop} · ` : ""}{fill(a.photoCount, { count: product.photo_count })} · {formatDateTime(product.created_at, lang)}</span>
             </Link>
           </li>
