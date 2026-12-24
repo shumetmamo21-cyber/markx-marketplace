@@ -141,6 +141,9 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
     for (const path of all.filter((_, index) => index % 3 === from)) {
       await small.goto(`${BASE}/en/admin${path ? `/${path}` : ''}`, { waitUntil: 'networkidle' });
       await fits(small, `/admin/${path} with letters twice as large`);
+      // The phone's own, wider letters stand there until MarkX's have arrived.
+      await small.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }' });
+      await fits(small, `/admin/${path} with the phone's own letters, twice as large`);
     }
     await small.context().close();
   }));

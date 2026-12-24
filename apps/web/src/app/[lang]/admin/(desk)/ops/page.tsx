@@ -69,7 +69,7 @@ export default async function OpsPage({ params }: PageProps<"/[lang]/admin/ops">
         {outbox.length === 0 ? <p className="text-slate">{a.noOutbox}</p> : null}
         <ul className="divide-y divide-line rounded-card border border-line bg-white">
           {outbox.map((row) => (
-            <li key={`${row.topic}-${row.status}`} className="flex justify-between gap-2 p-3 text-sm"><span>{row.topic} · {codeLabel(t, "outboxStatus", row.status)}</span><span className="font-semibold">{row.count}</span></li>
+            <li key={`${row.topic}-${row.status}`} className="flex justify-between gap-2 p-3 text-sm"><span className="min-w-0 wrap-anywhere">{row.topic} · {codeLabel(t, "outboxStatus", row.status)}</span><span className="font-semibold">{row.count}</span></li>
           ))}
         </ul>
       </section>
