@@ -13371,6 +13371,7 @@ no image, container, volume, backup, setting or code.
 | `test_d142_the_guide_and_help_say_what_is_so.py` | The answer of `/help` has seven more numbers, and each is compared with its rule |
 | `test_d139_a_shop_is_told_...py` | The staff's list "Shops to call" says one number more: within how many days a product goes |
 | The journeys `taken-down` and `asked-for` | One step more each |
+| The journey `staff-ends-digital` | It looks for "for 7 days" on the page itself, not in the file of messages |
 | The rehearsal of a restore (`one_of_everything.py`) | It has a suspended shop's logo too, in the private store |
 | The rehearsal of a deployment | Twelve checks more for the front door, four for the builder |
 

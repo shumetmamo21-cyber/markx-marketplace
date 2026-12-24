@@ -25,7 +25,7 @@ const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const RUN = `${randomInt(1e5, 1e6)}`;
 const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
-const { admin: a, digitalPay: d, received: r } = words.en;
+const { admin: a, received: r } = words.en;
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 
@@ -126,7 +126,8 @@ try {
   const after = await done(asBuyer('GET', `/api/v1/me/orders/${order.id}?lang=en`), 'the order');
   const ended = after.seller_orders[0];
   expect(ended.status === 'cancelled' && ended.paid_at === null && ended.items[0].digital_released_at === null, `after staff ended it: ${JSON.stringify(ended)}`);
-  expect(d.staffEnded.includes('7 days'), 'the page does not say how long an answer is read');
+  // On the page itself: the number is the rule's own (D-145).
+  await main(buyer).locator('[data-ended-by-staff]').getByText('you can answer there for 7 days').waitFor();
   console.log('3 staff ended the order with a reason; both read it and can answer; nothing was released or recorded');
 
   // 4. Eight days later nobody is told any more that it can be answered (D-137).
