@@ -12,12 +12,17 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
+from markx.accounts.passwords import TELEGRAM_PROOF_MINUTES, WRONG_CHECKS_SHOWN
 from markx.accounts.telegram_removal import WAIT
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
+from markx.exports.service import MAX_DAYS
+from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
 from markx.orders.deadlines import ADDIS_ABABA
+from markx.orders.paying import ANSWER_AFTER_END, LOOK_AGAIN_AFTER
 from markx.orders.received import ANSWER_WITHIN
+from markx.sellers.service import DOCUMENT_LINK_SECONDS
 from tests.conftest import ApiClient
 from tests.factories import staff_client
 
@@ -58,6 +63,9 @@ OTHERS = {
     "support_contact", "handover_attempts", "received_answer_days", "telegram_removal_days",
     "price_warning_days", "guest_order_at_most_santim", "guest_open_orders", "fee_rate_bps",
     "fee_cap_santim", "free_months", "free_months_last_day", "emails_are_sent",
+    # Older texts, which had their number written into them until D-145.
+    "digital_answer_days", "digital_look_again_days", "made_to_order_days_at_most",
+    "document_link_minutes", "export_days_at_most", "telegram_proof_minutes", "wrong_checks_days",
 }  # fmt: skip
 
 
@@ -90,6 +98,13 @@ def test_what_is_fixed_in_the_code_is_said_as_the_code_has_it(db: DbSession) -> 
     assert said["handover_attempts"] == MAX_HANDOVER_ATTEMPTS
     assert said["telegram_removal_days"] == WAIT.days
     assert said["received_answer_days"] == ANSWER_WITHIN.days
+    assert said["digital_answer_days"] == ANSWER_AFTER_END.days
+    assert said["digital_look_again_days"] == LOOK_AGAIN_AFTER.days
+    assert said["made_to_order_days_at_most"] == MADE_TO_ORDER_MAX_DAYS
+    assert said["document_link_minutes"] * 60 == DOCUMENT_LINK_SECONDS
+    assert said["export_days_at_most"] == MAX_DAYS
+    assert said["telegram_proof_minutes"] == TELEGRAM_PROOF_MINUTES
+    assert said["wrong_checks_days"] == WRONG_CHECKS_SHOWN.days
     for days, warned in ((14, [3, 1]), (3, [1]), (2, [1])):
         settings_store.set_setting(db, "offers.stale_after_days", days)
         db.commit()

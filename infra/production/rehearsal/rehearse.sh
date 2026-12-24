@@ -151,9 +151,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# What the image builder remembers of earlier builds, in bytes (D-145).
+# What the image builder remembers of earlier builds, in bytes (D-145), beside what an
+# image has as well: that takes no room of its own and is not pruned.
 builder_memory() {
-  docker system df --format '{{.Type}}|{{.Size}}' | sed -n 's/^Build Cache|//p' \
+  docker system df --format '{{.Type}}|{{.Reclaimable}}' | sed -n 's/^Build Cache|//p' \
     | awk '{ n = $1 + 0; u = $1; gsub(/[0-9.]/, "", u); f["B"] = 1; f["kB"] = 1e3; f["MB"] = 1e6; f["GB"] = 1e9; printf "%.0f\n", n * f[u] }'
 }
 
@@ -1076,7 +1077,8 @@ if broken_release fixed yes healthy; then
   # and the build after it still finds its newest part.
   door_before="$(front_door)"
   memory_before="$(builder_memory)"; limit=$(( memory_before / 3 ))
-  others_before="$(docker image ls -q --no-trunc | sort -u; docker volume ls -q | sort; ls "$config" | sort)"
+  everything_else() { docker image ls --format '{{.Repository}}:{{.Tag}}' | sort -u; docker volume ls -q | sort; ls "$config" "$backups" | grep -v '^markx-' | sort; }
+  others_before="$(everything_else)"
   if MARKX_BUILD_CACHE_LIMIT="$limit" MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" "$prod/deploy.sh" deploy rehearsal-7 \
     > "$work/deploy-7b.txt" 2>&1; then
     [[ "$(front_door)" == "$door_before" ]] \
@@ -1088,12 +1090,16 @@ if broken_release fixed yes healthy; then
   (( memory_before > 0 && memory_after <= limit + limit / 10 )) \
     && pass "the image builder's memory is cut after a deployment ($(( memory_before / 1000000 )) MB, now $(( memory_after / 1000000 )) MB)" \
     || fail "the image builder's memory: before $memory_before, limit $limit, now $memory_after"
-  [[ "$(docker image ls -q --no-trunc | sort -u; docker volume ls -q | sort; ls "$config" | sort)" == "$others_before" ]] \
-    && pass "... and nothing else: the images, the volumes and the settings are as they were" || fail "something else changed with the builder's memory"
+  [[ "$(everything_else)" == "$others_before" ]] \
+    && pass "... and nothing else: the images, the volumes and the settings are as they were" \
+    || { fail "something else changed with the builder's memory"; diff <(echo "$others_before") <(everything_else); }
   started=$SECONDS
   MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" MARKX_RELEASE=rehearsal-7 \
     docker compose "${compose_files[@]}" -f "$work/fixed.yaml" --env-file "$MARKX_COMPOSE_ENV" build api web backup > "$work/build-again.txt" 2>&1
-  grep -c CACHED "$work/build-again.txt"; echo "build again: $((SECONDS - started)) s"
+  steps="$(grep -c CACHED "$work/build-again.txt")"
+  (( SECONDS - started <= 60 && steps > 0 )) \
+    && pass "... and the newest part is still there: the next build takes $((SECONDS - started)) s, $steps steps of it from memory" \
+    || { fail "the next build after the memory was cut: $((SECONDS - started)) s, $steps steps from memory"; tail -5 "$work/build-again.txt"; }
 else
   fail "making the fixed release"
 fi

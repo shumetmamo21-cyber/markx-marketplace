@@ -35,7 +35,8 @@ NEW = (
 def upgrade() -> None:
     for table, column in NEW:
         op.add_column(table, sa.Column(column, sa.DateTime(timezone=True), nullable=True))
-    # The reading role sees chosen columns of the requests only (0045); a time is one.
+    # The reading role sees chosen columns of these two only (0040, 0045); a time is one.
+    op.execute("grant select (suspended_at) on sellers to markx_readonly")
     op.execute("grant select (not_yet_at) on product_requests to markx_readonly")
 
 

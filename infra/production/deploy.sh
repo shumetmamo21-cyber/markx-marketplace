@@ -588,7 +588,8 @@ cmd_deploy() {
 
 # D-145: what the image builder remembers of earlier builds grew to 7.6 GB on the
 # server. Cut to about this much once a new release runs and was verified: the
-# parts used longest ago go first, so the next build still finds the newest.
+# parts used longest ago go first, so the next build still finds the newest. What an
+# image has as well takes no room of its own: it is not counted and not removed.
 # PROVISIONAL (P-145-1): 3 GB. `builder prune` knows the builder's memory only: no
 # image, container, volume, backup, setting or code. Older versions of Docker
 # have another name for the same limit.

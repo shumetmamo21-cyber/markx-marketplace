@@ -13367,10 +13367,11 @@ no image, container, volume, backup, setting or code.
 | --- | --- |
 | `test_launch_script.py` | The role of the public pictures store; two checks more |
 | `digital-pay.test.ts`, `guide.test.ts` | The made-up answers have the new numbers; one check more |
-| `test_d118_open_applications.py` | The answer of `/help` has seven more numbers |
-| `test_worker.py`, `tests/db` | See the pull request, if any |
+| `test_d142_the_guide_and_help_say_what_is_so.py` | The answer of `/help` has seven more numbers, and each is compared with its rule |
+| `test_d139_a_shop_is_told_...py` | The staff's list "Shops to call" says one number more: within how many days a product goes |
 | The journeys `taken-down` and `asked-for` | One step more each |
-| The rehearsal | Nine checks more for the front door, three for the builder |
+| The rehearsal of a restore (`one_of_everything.py`) | It has a suspended shop's logo too, in the private store |
+| The rehearsal of a deployment | Twelve checks more for the front door, four for the builder |
 
 None checks less than before.
 

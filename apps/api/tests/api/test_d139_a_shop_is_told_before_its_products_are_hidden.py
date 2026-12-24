@@ -869,7 +869,7 @@ def test_staff_see_whom_to_call_and_that_they_looked_is_written_down(
     db.execute(update(Offer).values(price_confirmed_at=now))
     db.commit()
     assert bazaar.staff.get("/admin/offers/shops-to-call").json() == {
-        "limit_days": 14, "more": False, "shops": [],
+        "limit_days": 14, "soon_days": 3, "more": False, "shops": [],
     }  # fmt: skip
     db.execute(update(Offer).where(Offer.seller_id == alpha)
                .values(price_confirmed_at=now - timedelta(days=13)))  # fmt: skip
