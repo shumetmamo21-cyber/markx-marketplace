@@ -45,8 +45,10 @@ def _plain(words: str) -> str:
         code = ord(char)
         if 0x1369 <= code <= 0x1371:
             out.append(str(code - 0x1368))
-        elif 0x1372 <= code <= 0x137C:
-            out.append(str((code - 0x1371) % 10))
+        elif 0x1372 <= code <= 0x137A:
+            out.append(str(code - 0x1371))
+        elif code in (0x137B, 0x137C):
+            continue  # the signs for a hundred and ten thousand: 911 is nine, hundred, ten, one
         else:
             out.append(str(unicodedata.digit(char)) if char.isdigit() else char)
     return "".join(out)
