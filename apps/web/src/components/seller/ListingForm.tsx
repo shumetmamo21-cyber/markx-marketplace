@@ -77,6 +77,12 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
       gone = true;
     };
   }, [sellerId, like, lang]);
+  /** To the product that arrived: its words go; the next one's, written over them by now, stay. */
+  const leave = () => {
+    const now = draftOf(sellerId, like);
+    if (now && JSON.stringify(now.values) !== JSON.stringify(from.values)) keepDraft(sellerId, { ...now, key: newKey(), sent: false });
+    else dropDraft(sellerId);
+  };
   // The browser goes back to where the page stood, further down: these words come first.
   const words = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -89,7 +95,7 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
           <Note tone="ask" role="status" className="space-y-2">
             <p className="font-semibold">{arrived ? fill(l.arrivedLate, { title: arrived.title }) : l.draftBack}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {arrived ? <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}?created=before`} onClick={() => dropDraft(sellerId)} className={BUTTON}>{l.arrivedOpen}</PageLink> : null}
+              {arrived ? <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}?created=before`} onClick={leave} className={BUTTON}>{l.arrivedOpen}</PageLink> : null}
               <button
                 type="button"
                 onClick={() => {

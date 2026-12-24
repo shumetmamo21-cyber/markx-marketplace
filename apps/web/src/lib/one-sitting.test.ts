@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { DRAFT_KEY, forgetDrafts } from "./draft-key";
+import { DRAFT_KEY, forgetDrafts } from "./api/browser";
 import { listingRequest, startLike } from "./listing";
 import { draftOf, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
 import { corrected, given, langOf, writtenIn } from "./words-lang";

@@ -31,6 +31,7 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
   // The pictures are let go with the page.
   useEffect(() => () => shown.current.forEach((photo) => URL.revokeObjectURL(photo.url)), []);
 
+  const full = waiting > 0 || (most !== undefined && photos.length >= most);
   const add = async (chosen: File[]) => {
     // Without the rule (its answer did not come) MarkX itself refuses what is too many.
     const files = chosen.slice(0, most === undefined ? undefined : Math.max(0, most - photos.length));
@@ -56,7 +57,7 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
   return (
     <div className="space-y-3">
       {/* The browser's own "no file chosen" would stand beside photos that are chosen. */}
-      <label className={`${BUTTON_QUIET} relative cursor-pointer has-disabled:opacity-60 has-focus-visible:outline-3 has-focus-visible:outline-pine has-focus-visible:outline-offset-2`}>
+      <label className={`${BUTTON_QUIET} cursor-pointer has-focus-visible:outline-3`} style={full ? { opacity: 0.6 } : undefined}>
         <Icon d={PLUS} />
         {photos.length ? l.photosMore : l.photosChoose}
         <input
@@ -65,13 +66,13 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
           accept="image/jpeg,image/png,image/webp"
           multiple
           required={!photos.length}
-          disabled={waiting > 0 || (most !== undefined && photos.length >= most)}
+          disabled={full}
           onChange={(event) => {
             const chosen = [...(event.target.files ?? [])];
             event.target.value = ""; // the same one may be chosen again after it was taken out
             if (chosen.length) void add(chosen);
           }}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          className="sr-only"
         />
       </label>
       <p className="text-sm text-slate">{l.photosHint}</p>
@@ -83,7 +84,7 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
             return (
               <li key={photo.id} className={`min-w-0 space-y-2 rounded-card border bg-white p-2 ${index ? "border-line" : "border-highland"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a picture on this phone, not sent yet */}
-                <img src={photo.url} alt={name} className="aspect-square w-full rounded-card bg-mist object-contain" />
+                <img src={photo.url} alt={name} className="aspect-square w-full rounded-card object-contain" />
                 <p className={`text-sm font-semibold ${index ? "" : "text-highland"}`}>{index ? name : l.photoFirst}</p>
                 {index ? (
                   <button type="button" onClick={() => change(l.photoFirstDone, (now) => moveItem(now, index, 0))} className={`${BUTTON_QUIET} w-full text-sm`}>

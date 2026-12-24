@@ -291,17 +291,37 @@ with session_scope() as db:
   await isLive();
   expect(same((await listings()).slice(0, 2).map((row) => row.title), [`ሌላ ምርት ${RUN}`, `Samsung Galaxy A35 ${RUN}`]), 'the next product, and the one before it, once each');
 
+  // What arrived is opened while the next one stands in the form already: that one stays.
+  await ready(`new?like=${second}`);
+  await fill(`Samsung Galaxy A45 ${RUN}`, null, '1');
+  await shop.setInputFiles('input[name=photos]', grey);
+  await chosen(1);
+  await loses();
+  await shop.goto(`${base}/listings/new`);
+  await shop.getByText(say(l.arrivedLate, { title: `Samsung Galaxy A45 ${RUN}` })).waitFor();
+  await fill(`የሚቀጥለው ${RUN}`);
+  await shop.getByRole('link', { name: l.arrivedOpen }).tap();
+  await isLive();
+  await ready('new');
+  await shop.getByText(l.draftBack).waitFor();
+  expect((await inForm()).title_am === `የሚቀጥለው ${RUN}`, 'opening what arrived threw the next product away');
+  await shop.getByRole('button', { name: l.draftDrop }).tap();
+  expect(await kept() === null, 'an empty form keeps the old words');
+
   // English is added to a product in Amharic only, on the English page: both names stay.
   await shop.goto(`${BASE}/en/seller/${id}/listings/${made[1]}`, { waitUntil: 'networkidle' });
   expect(await shop.locator('input[name=title_en]').inputValue() === NAMES[1], 'the one name does not stand in the first field');
   await shop.locator('input[name=title_en]').fill('Brown leather bag');
   await shop.locator('form', { has: shop.locator('input[name=title_en]') }).getByRole('button', { name: words.en.listings.save, exact: true }).tap();
   await shop.getByText(words.en.listings.saved, { exact: true }).waitFor();
+  // Now that the two differ, both names stand in sight.
+  await shop.locator('input[name=title_am]').waitFor();
+  expect(await shop.locator('input[name=title_am]').inputValue() === NAMES[1], 'the Amharic name is not in sight beside the English one');
   const named = (await call('GET', `/api/v1/seller/${id}/listings/${made[1]}?lang=en`)).body;
   expect(named.title_en === 'Brown leather bag' && named.title_am === NAMES[1] && named.description_am === WORDS && named.description_en === WORDS, `adding English: ${named.title_en}, ${named.title_am}`);
 
   // These leave again, so that the shop has the three it came for.
-  for (const one of [latin, second, ...(await listings()).filter((row) => /A35|ሌላ ምርት/.test(row.title)).map((row) => row.product_id)]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
+  for (const one of [latin, second, ...(await listings()).filter((row) => /A35|A45|ሌላ ምርት/.test(row.title)).map((row) => row.product_id)]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
 
   console.log('4 three products, the second and the third made from the one before; one whose answer was lost was found, not sent twice');
 

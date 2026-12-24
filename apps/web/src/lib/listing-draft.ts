@@ -1,4 +1,4 @@
-import { DRAFT_KEY } from "./draft-key";
+import { DRAFT_KEY } from "./api/browser";
 
 // What a shop typed for a new product stays on its phone until it is published (D-147): a
 // cheap phone throws the page away when the camera opens. The words and numbers of the

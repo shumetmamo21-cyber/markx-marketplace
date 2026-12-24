@@ -13623,12 +13623,14 @@ signing out in another tab; and the sign ticked by a link. The journey goes thro
 - What is older than a day is never shown again, and leaves the phone when a page of the Seller
   centre is next opened there.
 - One form at a time is kept for a shop; a second one takes its place.
+- A name in Latin letters that is corrected to an Amharic one on the Amharic page counts as its
+  translation: letters alone cannot tell. The page shows both names after "Save" for that reason.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/offers/listings.py`, `offers/schemas.py`, `catalog/service.py`,
 `core/slugs.py`, `core/ethiopic.py`, `sellers/first_steps.py` (new); `apps/web/src/components/seller/`
 (`ListingForm`, `ListingWords`, `PhotoPicker`, `FirstSteps`, `SignTaken`, `OldDrafts`),
-`src/lib/listing-draft.ts`, `draft-key.ts`, `words-lang.ts`. Pictures:
+`src/lib/listing-draft.ts`, `words-lang.ts`. Pictures:
 `docs/design/screenshots/one-sitting.md`.
 
 ## Decisions that need the founder

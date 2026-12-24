@@ -240,7 +240,8 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
               return { ok: !error, body: error };
             }}
           >
-            <ListingWords lang={lang} start={{ title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am }} t={t} />
+            {/* Drawn anew after "Save": where the two languages differ, both stand in sight. */}
+            <ListingWords key={[listing.title_en, listing.title_am, listing.description_en, listing.description_am].join("\n")} lang={lang} start={{ title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am }} t={t} />
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="handmade" defaultChecked={listing.handmade} className="h-5 w-5" />{l.handmade}</label>
             {digital ? null : (
               // A digital item is never made to order (D-115).

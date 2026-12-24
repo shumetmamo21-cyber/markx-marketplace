@@ -72,7 +72,7 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
               </PageLink>
               {/* Not after one that MarkX took down. */}
               {trades && state !== "takenDown" ? (
-                <PageLink href={`${newest}/new?like=${row.product_id}`} className={`${LINK} mx-4 mb-1`}><Icon d={PLUS} className="h-4 w-4" />{l.another}<span className="sr-only" lang={langOf(row.title, lang)}>: {row.title}</span></PageLink>
+                <PageLink href={`${newest}/new?like=${row.product_id}`} className={`${LINK} px-4`}><Icon d={PLUS} className="h-4 w-4" />{l.another}<span className="sr-only" lang={langOf(row.title, lang)}>: {row.title}</span></PageLink>
               ) : null}
             </li>
           );

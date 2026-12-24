@@ -5,8 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { accountHref } from "@/lib/account-parts";
-import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
-import { forgetDrafts } from "@/lib/draft-key";
+import { browserApi, errorCode, forgetDrafts, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";

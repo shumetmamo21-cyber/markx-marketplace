@@ -68,6 +68,20 @@ export function hasSignedOut(error: unknown): boolean {
   return !error || errorCode(error) === "not_authenticated";
 }
 
+/** Where the phone keeps what a shop typed for a new product (`lib/listing-draft.ts`). It
+ * stands here, beside what every sign-out uses, because each page with a sign-out button
+ * carries these bytes. */
+export const DRAFT_KEY = "markx_draft";
+
+/** Somebody has signed out: nothing they typed stays on the phone (D-147). */
+export function forgetDrafts(): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // no storage, so nothing was kept
+  }
+}
+
 /** The error body for a failure, shaped like the API's own (`{error: {code}}`). */
 function failureBody(code: typeof NETWORK_FAILED | typeof SERVER_FAILED | typeof TOO_MANY) {
   return { error: { code, message: "" } };

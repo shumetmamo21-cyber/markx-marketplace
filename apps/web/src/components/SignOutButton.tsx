@@ -3,8 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
-import { forgetDrafts } from "@/lib/draft-key";
+import { browserApi, errorCode, forgetDrafts, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
 import { LEAVE } from "@/lib/icons";
 import { BUTTON_QUIET } from "@/lib/ui";
