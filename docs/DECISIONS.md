@@ -13515,7 +13515,7 @@ unprintable sign in one shop's name held back the whole message; nine rules had 
 
 **Asked for by the founder on 24 December 2026** as part 3 of four. Branch
 `claude/optimistic-pascal-qubj9i-part3`, from `main` at `4cd6856`. **Builds on** D-102, D-107,
-D-113, D-114, D-115, D-124, D-133 and D-142. One migration (`0048`: two new columns, empty for
+D-113, D-114, D-115, D-124, D-133 and D-142. One migration (`0048`: three new columns, empty for
 every row). **Nothing deployed; no account, no paid resource, no money.** Three PROVISIONAL
 values, P-147-1 to P-147-3, and no new question.
 
@@ -13526,9 +13526,10 @@ values, P-147-1 to P-147-3, and no new question.
 - **Both rows of `product_translations` are always there,** as before: a missing language holds a
   copy of the other one, and a copy is known by being equal. So every list, search and order goes
   on as it was, also after a return to an older version. Words that are the same in both are one
-  text: a form shows it in the page's own field, whatever its letters. New words in the same
-  letters are a correction, and both follow, so that no old name is left for whoever reads the
-  other language; words in the other's letters are the translation, and what was there stays.
+  text: a form shows it in the page's own field, whatever its letters. English words
+  added to an Amharic text, or Amharic ones to an English text, are its translation, and what was
+  there stays; anything else is a correction, and both follow, so that no old name is left for
+  whoever reads the other language.
 - Which language words are in is decided by the letters most of them have (`written_in` in
   `core/ethiopic.py`, `lib/words-lang.ts`). Where it is not the page's, the page says so to a
   screen reader (`lang`), for a product's name and description on the pages that show them; not in the
@@ -13552,10 +13553,15 @@ The words and numbers are kept on that phone, for that shop, with each letter
 (P-147-1), and until somebody signs out there. A list of names says which fields are kept; a
 photo, a file, the private link of a digital product and the yes to the list of things never sold
 are not among them. Nothing is kept once the product is published, or once somebody has signed out
-in any tab. A product that was sent and not answered is written down too: after the page has come
-back, MarkX looks for it before anything is sent again (D-124); found while the next one is being
-typed already, it is named and nothing is taken away. An answer that says "done" and
-then breaks off counts as lost.
+in any tab.
+
+**Never twice.** Each form has a number of its own, which goes with the product and stays with what
+was typed (`products.listing_key`, as `proposal_key` of D-128, in place of the look by title and
+price of D-124). MarkX makes one product of it, however often it is sent, also at the same moment,
+and whatever was changed in between. The page asks for it by that number before it sends the
+photos again, which cost the shop's data. When it had arrived, the page says so. When other words or
+another price stand in the form by then, it asks: open the one that arrived, or publish what stands
+there as another product. Nothing the shop wrote is thrown away.
 
 ### 4. The next one from the one before
 
@@ -13590,7 +13596,8 @@ at least one photo; "Try again" never publishes one twice.
 
 | Where | What changed |
 | --- | --- |
-| `account-and-seller-pages.test.ts` | The search for a product whose answer was lost takes what was sent in one piece; it also checks an Amharic title and a copy |
+| `account-and-seller-pages.test.ts` | The search by title and price for a product whose answer was lost is gone: the API knows the form's number, which `test_d147_one_sitting.py` proves for a changed price, title, two at once, another shop and the hour's limit; the page's test checks when it says "it had arrived" and when it asks |
+| `browser.test.ts` | An upload also tells the status of the answer |
 | `guide.test.ts` | The new sentences and the buttons they name |
 | `own-listing`, `browsing`, `digital-download`, `lost-and-changed` | The fields are called "Title" and "Description" |
 | `account-and-seller-centre` | The shop's numbers come first once it has closed "Your first steps"; before that the journey checks that the box stands at the top |
@@ -13599,17 +13606,16 @@ None checks less than before.
 
 ### 9. New tests
 
-`tests/api/test_d147_one_sitting.py` (8), `src/lib/one-sitting.test.ts` (15) and the journey
+`tests/api/test_d147_one_sitting.py` (10), `src/lib/one-sitting.test.ts` (15) and the journey
 `e2e/one-sitting.mjs`: a new shop, in Amharic only, on a 360-pixel phone, puts up three products,
 the second and third made from the one before. They fail on the code before D-147.
 
-**The independent review** found eight faults, repaired here: an old name in the other language
-after a copy or a correction of a name in Latin letters (and, in the first repair of it, a name
-lost when its translation was added); two ways in which a phone that goes away,
-or an answer that breaks off, could publish a product twice; "Try again" while photos were still
-being read; a product taken for a lost one after the phone's "back"; words kept after publishing or
-after signing out in another tab; and the sign ticked by a link. The journey goes through all but
-the "back", which `one-sitting.test.ts` and `account-and-seller-pages.test.ts` check.
+**The independent review** looked four times. It found, and this part repairs: an old name left in
+the other language after a copy or a correction, and in the first repair of it a name lost when its
+translation was added; ways in which a phone that goes away, or an answer that breaks off, could
+publish a product twice or throw the next one away, until the number of the form took the place of
+guessing; "Try again" while photos were still being read; words kept after publishing or after
+signing out in another tab; and the sign ticked by a link. The journey goes through them.
 
 ### 10. What remains
 

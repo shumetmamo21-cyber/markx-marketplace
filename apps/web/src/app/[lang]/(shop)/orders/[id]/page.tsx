@@ -21,6 +21,7 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
+import { ShopWords } from "@/components/ShopWords";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -162,7 +163,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             <Notices>
               {part.items.filter((item) => toRate.has(item.id)).map((item) => (
                 <details key={item.id} className="rounded-card border border-highland p-3">
-                  <FoldTitle><Icon d={STAR} className="mr-2 inline h-5 w-5 align-text-bottom text-highland" />{t.reviews.rate}: <span lang={langOf(item.title, lang)}>{item.title}</span></FoldTitle>
+                  <FoldTitle><Icon d={STAR} className="mr-2 inline h-5 w-5 align-text-bottom text-highland" />{t.reviews.rate}: <ShopWords page={lang}>{item.title}</ShopWords></FoldTitle>
                   <ReviewForm target={{ kind: "write", orderId: order.id, itemId: item.id }} t={reviewText} />
                 </details>
               ))}

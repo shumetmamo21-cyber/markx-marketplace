@@ -144,7 +144,7 @@ export const browserApi = createBrowserApi();
 
 /** A multipart upload (a photo) with the same headers as every other change.
  * The browser sets the multipart boundary itself. Never throws (D-100). */
-export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_TIMEOUT_MS): Promise<{ ok: boolean; body: unknown }> {
+export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_TIMEOUT_MS): Promise<{ ok: boolean; status: number; body: unknown }> {
   const headers: Record<string, string> = { "X-MarkX-Client": "web" };
   const csrf = readCookie(CSRF_COOKIE);
   if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
@@ -152,9 +152,9 @@ export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_
     const response = await fetchWithin(path, { method: "POST", body: form, headers, credentials: "same-origin" }, timeoutMs);
     const answer = (await normalisedFailure(response)) ?? response;
     const body: unknown = await answer.json().catch(() => null);
-    return { ok: answer.ok, body };
+    return { ok: answer.ok, status: answer.status, body };
   } catch {
-    return { ok: false, body: failureBody(NETWORK_FAILED) };
+    return { ok: false, status: 0, body: failureBody(NETWORK_FAILED) };
   }
 }
 

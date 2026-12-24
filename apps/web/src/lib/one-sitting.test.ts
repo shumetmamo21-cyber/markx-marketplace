@@ -6,7 +6,7 @@ import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { DRAFT_KEY, forgetDrafts } from "./draft-key";
 import { listingRequest, startLike } from "./listing";
-import { draftOf, dropDraft, dropOldDrafts, isStill, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
+import { draftOf, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
 import { corrected, given, langOf, writtenIn } from "./words-lang";
 
 // A shop puts up its products in one sitting (D-147).
@@ -56,7 +56,7 @@ describe("what was typed for a new product", () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
-  const draft = (title: string, like: string | null = null) => ({ like, values: { title_am: title, price: "450" } });
+  const draft = (title: string, like: string | null = null) => ({ like, key: "form-0123456789abcdef", sent: false, values: { title_am: title, price: "450" } });
 
   it("stands there again for that shop, for a day and no longer", () => {
     keepDraft("a", draft("ጋቢ"), NOW);
@@ -89,13 +89,12 @@ describe("what was typed for a new product", () => {
     for (const code of signOut) expect(code).toMatch(/\n\s+forgetKey\(\);\n\s+forgetDrafts\(\);\n/);
   });
 
-  it("knows whether the form still holds what was sent, or the next product already", () => {
-    const sent = { title: "ጋቢ", price_santim: 45000, opened: "2026-12-24T08:00:00Z" };
-    const now = (values: object, was: object | undefined = sent) => ({ at: NOW, like: null, values, sent: was }) as never;
-    expect(isStill(now({ title_am: " ጋቢ ", title_en: "", price: "450" }), sent)).toBe(true);
-    expect(isStill(now({ title_am: "ነጠላ", price: "450" }), sent)).toBe(false);
-    expect(isStill(now({ title_am: "ጋቢ", price: "451" }), sent)).toBe(false);
-    expect(isStill({ at: NOW, like: null, values: { title_am: "ጋቢ", price: "450" } }, sent)).toBe(false);
+  it("keeps the number of the form with it, so that what was sent is known again", () => {
+    keepDraft("a", { ...draft("ጋቢ"), sent: true }, NOW);
+    expect(draftOf("a", null, NOW)).toMatchObject({ key: "form-0123456789abcdef", sent: true });
+    const form = readFileSync(new URL("../components/seller/ListingForm.tsx", import.meta.url), "utf8");
+    // Written down before the product goes, and sent with it.
+    expect(form).toMatch(/upload\.set\("idempotency_key", key\.current\);[\s\S]*?sent\.current = true;\n\s+keep\(element\);\n\s+const answer = await sendForm\(/);
   });
 
   it("does not take the place of a copy that is asked for", () => {

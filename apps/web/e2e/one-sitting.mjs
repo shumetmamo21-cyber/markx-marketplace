@@ -11,7 +11,8 @@
 //    that the photos must be chosen again, and the yes to the list of things never sold is
 //    asked anew.
 // 4. The first product is published, the second is made from it, the third from the second.
-//    The third's answer is lost with the page: it is found again, not sent twice.
+//    The third's answer is lost with the page: it is found again, not sent twice; nor is one
+//    whose price was corrected meanwhile, and nothing the shop wrote is thrown away.
 //    A name in Latin letters is copied and corrected as one text; "Try again" waits for the
 //    photos; an answer that came without its words counts as lost.
 // 5. Buyers read them in both languages under a short address, find them by their Amharic
@@ -202,6 +203,10 @@ with session_scope() as db:
   await shop.goto(`${base}/listings/new?like=${made[1]}`);
   // Only now: a request that is still held would go out a second time.
   await shop.unroute(`**/api/v1/seller/${id}/listings?lang=am`);
+  // It is there, says the page; and it is the shop that opens it.
+  await shop.getByText(say(l.arrivedLate, { title: NAMES[2] })).waitFor();
+  await accessible(shop, 'what was sent had arrived (am)');
+  await shop.getByRole('link', { name: l.arrivedOpen }).tap();
   made.push(await isLive());
   await shop.getByText(l.arrivedBefore).waitFor();
   const mine = await listings();
@@ -242,42 +247,49 @@ with session_scope() as db:
   await fill(`Samsung Galaxy A25 ${RUN}`, null, '1');
   await shop.setInputFiles('input[name=photos]', grey);
   await chosen(1);
-  // Its answer is lost with the page; when that comes back, it asks slowly whether it is there,
-  // and the shop types at once: MarkX still knows that something was sent.
-  let reached;
-  const sent = new Promise((done) => { reached = done; });
-  await shop.route(lists, async (route) => { await route.fetch(); reached(); }, { times: 1 });
-  await publish();
-  await sent;
-  const asks = `**/api/v1/seller/${id}/listings?lang=en&limit=20`;
-  await shop.route(asks, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue().catch(() => {}); }, { times: 1 });
+  // Its answer is lost with the page. The shop corrects the price before it goes out again:
+  // MarkX knows the form, makes no second product, and asks.
+  const loses = async () => {
+    let reached;
+    const sent = new Promise((done) => { reached = done; });
+    await shop.route(lists, async (route) => { await route.fetch(); reached(); }, { times: 1 });
+    await publish();
+    await sent;
+  };
+  await loses();
   await shop.goto(`${base}/listings/new?like=${latin}`);
-  await shop.getByText(l.draftBack).waitFor();
-  await shop.locator('input[name=quantity]').fill('2');
-  expect((await kept()).includes('"sent"'), 'typing made it forget what was sent');
-  const second = await isLive();
-  await shop.getByText(l.arrivedBefore).waitFor();
+  await shop.getByText(say(l.arrivedLate, { title: `Samsung Galaxy A25 ${RUN}` })).waitFor();
+  await fill(null, '9500');
+  await shop.setInputFiles('input[name=photos]', grey);
+  await chosen(1);
+  await publish();
+  const asks = shop.getByRole('alert').filter({ hasText: say(l.arrivedOther, { title: `Samsung Galaxy A25 ${RUN}` }) });
+  await asks.waitFor();
   expect(await count() === 5, 'the fifth product was sent twice');
+  expect((await inForm()).price === '9500' && await photos.count() === 1, 'what stood in the form is gone');
+  await accessible(shop, 'asked before another one goes out (am)');
+  const second = (await asks.getByRole('link', { name: l.arrivedOpen }).getAttribute('href')).split('/').at(-1);
   const both = (await call('GET', `/api/v1/seller/${id}/listings/${second}?lang=en`)).body;
   expect(both.title_en === `Samsung Galaxy A25 ${RUN}` && both.title_am === both.title_en && both.slug === `samsung-galaxy-a25-${RUN}`, `its names: ${both.title_en}, ${both.title_am}, ${both.slug}`);
-  // The next one is lost in the same way; but the shop has begun another by the time MarkX
-  // answers: that stays, and the one that arrived is only named.
+  // The next one is lost in the same way; the shop writes another over its words and sends that
+  // before MarkX has said anything: it is not thrown away, and it goes out as its own.
   await ready(`new?like=${second}`);
   await fill(`Samsung Galaxy A35 ${RUN}`, null, '1');
   await shop.setInputFiles('input[name=photos]', grey);
   await chosen(1);
-  const third = new Promise((done) => { reached = done; });
-  await shop.route(lists, async (route) => { await route.fetch(); reached(); }, { times: 1 });
-  await publish();
-  await third;
-  await shop.route(asks, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue().catch(() => {}); }, { times: 1 });
+  await loses();
+  await shop.route(`**/api/v1/seller/${id}/listings?lang=am&idempotency_key=*`, (route) => route.fulfill({ status: 503, body: '' }), { times: 1 });
   await shop.goto(`${base}/listings/new`);
-  await shop.getByRole('button', { name: l.draftDrop }).tap();
-  await title.fill('ሌላ ምርት');
-  await shop.getByText(say(l.arrivedOther, { title: `Samsung Galaxy A35 ${RUN}` })).waitFor();
-  expect((await inForm()).title_am === 'ሌላ ምርት' && (await kept()).includes('ሌላ ምርት') && !(await kept()).includes('"sent"'), 'the next product was pushed away');
-  await accessible(shop, 'one that had arrived is named (am)');
-  await shop.evaluate(() => localStorage.clear());
+  await shop.getByText(l.draftBack).waitFor();
+  await fill(`ሌላ ምርት ${RUN}`);
+  await shop.setInputFiles('input[name=photos]', blue);
+  await chosen(1);
+  await publish();
+  await shop.getByRole('alert').filter({ hasText: say(l.arrivedOther, { title: `Samsung Galaxy A35 ${RUN}` }) }).waitFor();
+  expect((await inForm()).title_am === `ሌላ ምርት ${RUN}` && (await kept()).includes(`ሌላ ምርት ${RUN}`), 'the next product was thrown away');
+  await publish();
+  await isLive();
+  expect(same((await listings()).slice(0, 2).map((row) => row.title), [`ሌላ ምርት ${RUN}`, `Samsung Galaxy A35 ${RUN}`]), 'the next product, and the one before it, once each');
 
   // English is added to a product in Amharic only, on the English page: both names stay.
   await shop.goto(`${BASE}/en/seller/${id}/listings/${made[1]}`, { waitUntil: 'networkidle' });
@@ -288,8 +300,8 @@ with session_scope() as db:
   const named = (await call('GET', `/api/v1/seller/${id}/listings/${made[1]}?lang=en`)).body;
   expect(named.title_en === 'Brown leather bag' && named.title_am === NAMES[1] && named.description_am === WORDS && named.description_en === WORDS, `adding English: ${named.title_en}, ${named.title_am}`);
 
-  // The three leave again, so that the shop has the three it came for.
-  for (const one of [latin, second, ...(await listings()).filter((row) => row.title.includes('A35')).map((row) => row.product_id)]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
+  // These leave again, so that the shop has the three it came for.
+  for (const one of [latin, second, ...(await listings()).filter((row) => /A35|ሌላ ምርት/.test(row.title)).map((row) => row.product_id)]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
 
   console.log('4 three products, the second and the third made from the one before; one whose answer was lost was found, not sent twice');
 
@@ -396,7 +408,7 @@ with session_scope() as db:
   await title.pressSequentially('ሀ');
   expect(await kept() === null, 'what is typed after signing out is kept again');
   console.log('7 the private link is never kept, and nothing is after signing out');
-  nothingElseWentWrong([]);
+  nothingElseWentWrong([['the shop', 503]]);
 } finally {
   await browser.close();
 }

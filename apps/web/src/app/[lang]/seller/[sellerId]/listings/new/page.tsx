@@ -46,7 +46,6 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         key={listing?.product_id ?? "new"}
         lang={lang}
         sellerId={sellerId}
-        opened={new Date().toISOString()}
         like={listing?.product_id ?? null}
         start={listing ? startLike(listing, lang) : undefined}
         photosAtMost={rules.data?.photos_at_most}

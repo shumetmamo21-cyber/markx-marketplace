@@ -7,13 +7,15 @@ test here fails on the code before D-147.
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine, func, select, update
+from sqlalchemy import Engine, func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
@@ -165,6 +167,14 @@ def test_correcting_it_later_follows_the_same_rule(bazaar: Bazaar) -> None:
     assert change(title_en="ነጭ ጋቢ", title_am=None)[:2] == ("ነጭ ጋቢ", "ነጭ ጋቢ")
     assert change(title_en="ጥቁር ጋቢ")[:2] == ("ጥቁር ጋቢ", "ጥቁር ጋቢ")
     assert change(title_am="", title_en="Blue gabi")[:2] == ("Blue gabi", "Blue gabi")
+    # An Amharic name corrected to one in Latin letters, on the Amharic page, is no English
+    # translation; English added to an Amharic name is one.
+    assert change(title_am="ሳምሰንግ ስልክ A15", title_en="")[:2] == ("ሳምሰንግ ስልክ A15",) * 2
+    assert change(title_am="Samsung Galaxy A25")[:2] == ("Samsung Galaxy A25",) * 2
+    assert change(title_am="ስልክ Samsung A15", title_en="")[:2] == ("ስልክ Samsung A15",) * 2
+    assert change(title_am="ስልክ ሳምሰንግ A25")[:2] == ("ስልክ ሳምሰንግ A25",) * 2
+    assert change(title_en="Samsung phone A25")[:2] == ("Samsung phone A25", "ስልክ ሳምሰንግ A25")
+    assert change(title_am="", title_en="Blue gabi")[:2] == ("Blue gabi", "Blue gabi")
     for nothing, code in (
         ({"title_en": ""}, "title_required"), ({"title_en": "", "title_am": ""}, "title_required"),
         ({"description_am": ""}, "description_required"),
@@ -181,6 +191,78 @@ def test_the_language_of_words_is_that_of_most_of_their_letters() -> None:
     ):  # fmt: skip
         assert written_in(words) == language, words
     assert len({made_slug() for _ in range(500)}) == 500
+
+
+# == what is sent twice arrives once ============================================================
+
+KEY, OTHER_KEY = "form-0123456789abcdef", "form-fedcba9876543210"
+
+
+def _send(client: ApiClient, seller_id: str, body: dict[str, Any], key: str | None) -> Any:
+    return client.post(
+        f"/seller/{seller_id}/listings",
+        params={"lang": "en"},
+        data={"listing": json.dumps(body)} | ({"idempotency_key": key} if key else {}),
+        files=[("photos", ("photo.png", image_bytes(), "image/png"))],
+    )
+
+
+def _products(db: DbSession) -> int:
+    db.rollback()
+    return db.scalar(
+        select(func.count()).select_from(Product).where(Product.owner_seller_id.is_not(None))
+    ) or 0  # fmt: skip
+
+
+def test_a_product_sent_again_from_the_same_form_is_there_once(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    body = amharic(bazaar.catalog["electronics"])
+    first = _send(bazaar.a, bazaar.a_id, body, KEY)
+    assert first.status_code == 201, first.text
+    # Whatever was changed before "Try again", and though the hour is full: it has arrived, and
+    # the answer says how.
+    ratelimit_key = f"listing-create:{bazaar.a_id}"
+    db.execute(text("update rate_limit_counters set count = 60 where bucket = :b"),
+               {"b": ratelimit_key})  # fmt: skip
+    db.commit()
+    for again in (body, body | {"price_santim": 1_00}, body | {"title_am": "ሌላ"}):
+        answer = _send(bazaar.a, bazaar.a_id, again, KEY)
+        assert (answer.status_code, answer.json()["product_id"]) == (
+            200, first.json()["product_id"],
+        )  # fmt: skip
+        assert (answer.json()["price_santim"], answer.json()["title_am"]) == (250_000, NAME)
+    assert _products(db) == 1
+    assert error_code(_send(bazaar.a, bazaar.a_id, body, OTHER_KEY)) == "rate_limited"
+    # The key is that shop's own; so is the next form's.
+    assert _send(bazaar.b, bazaar.b_id, body, KEY).status_code == 201
+    db.execute(text("delete from rate_limit_counters"))
+    db.commit()
+    assert _send(bazaar.a, bazaar.a_id, body, OTHER_KEY).status_code == 201
+    # From a page without one: as before.
+    for _ in range(2):
+        assert _send(bazaar.a, bazaar.a_id, body, None).status_code == 201
+    assert _products(db) == 5
+    assert _send(bazaar.a, bazaar.a_id, body, "short").status_code == 422
+
+
+def test_two_at_the_same_moment_are_one_and_a_page_can_ask_whether_it_arrived(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    body = amharic(bazaar.catalog["electronics"])
+    path = f"/seller/{bazaar.a_id}/listings"
+    assert bazaar.a.get(path, params={"idempotency_key": KEY}).json() == []
+    with ThreadPoolExecutor(2) as pool:
+        both = list(pool.map(lambda _: _send(bazaar.a, bazaar.a_id, body, KEY), range(2)))
+    assert sorted(one.status_code for one in both) == [200, 201]
+    assert len({one.json()["product_id"] for one in both}) == 1
+    assert _products(db) == 1
+    create_listing(bazaar.a, bazaar.a_id, body)
+    (found,) = bazaar.a.get(path, params={"idempotency_key": KEY}).json()
+    assert found["product_id"] == both[0].json()["product_id"]
+    assert bazaar.b.get(
+        f"/seller/{bazaar.b_id}/listings", params={"idempotency_key": KEY}
+    ).json() == []  # fmt: skip
 
 
 # == the first steps ============================================================================

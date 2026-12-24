@@ -2459,8 +2459,9 @@
     "addNext": "Add another product",
     "likeLead": "Copied from “{title}”: the category, condition, words, price, delivery and warranty. Choose its own photos, and say how many you have.",
     "photosChoose": "Choose photos",
-    "arrivedOther": "“{title}” had already arrived. What stands here is a new product.",
-    "arrivedOpen": "Open it"
+    "arrivedOther": "“{title}” had already arrived, as it was sent before. To correct it, open it. To publish what stands here as another product, press “Publish listing” once more.",
+    "arrivedOpen": "Open it",
+    "arrivedLate": "“{title}” had already arrived before your phone closed the page."
   },
   "firstSteps": {
     "title": "Your first steps",

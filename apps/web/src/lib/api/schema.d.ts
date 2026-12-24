@@ -4463,7 +4463,8 @@ export interface paths {
         };
         /**
          * List Listings
-         * @description The shop's own listings, newest first.
+         * @description The shop's own listings, newest first. With `idempotency_key` only the one that was
+         *     sent with it: a page whose answer was lost asks so whether it arrived (D-147).
          */
         get: operations["list_listings_api_v1_seller__seller_id__listings_get"];
         put?: never;
@@ -4472,7 +4473,9 @@ export interface paths {
          * @description List anything legal in a few steps (D-114): `listing` holds the
          *     fields as JSON, `photos` one file each (at least one). The listing goes
          *     live at once, moderated afterwards (PROVISIONAL P-114-4); a listing that
-         *     names a banned item is refused (`restricted_goods`).
+         *     names a banned item is refused (`restricted_goods`). 201 the first time; 200
+         *     with the listing as it is now when the same `idempotency_key` is sent again,
+         *     whatever else is sent with it (D-147).
          */
         post: operations["create_listing_api_v1_seller__seller_id__listings_post"];
         delete?: never;
@@ -6263,6 +6266,8 @@ export interface components {
         };
         /** Body_create_listing_api_v1_seller__seller_id__listings_post */
         Body_create_listing_api_v1_seller__seller_id__listings_post: {
+            /** Idempotency Key */
+            idempotency_key?: string | null;
             /** Listing */
             listing: string;
             /** Photos */
@@ -19482,6 +19487,7 @@ export interface operations {
                 before?: string | null;
                 limit?: number;
                 lang?: string;
+                idempotency_key?: string | null;
             };
             header?: never;
             path: {

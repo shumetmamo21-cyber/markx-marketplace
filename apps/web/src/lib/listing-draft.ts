@@ -16,15 +16,15 @@ export const KEPT_FIELDS = [
 ] as const;
 export type ListingValues = Partial<Record<(typeof KEPT_FIELDS)[number], string>>;
 
-/** A product that was sent and whose answer never came: enough to find it again. */
-export type Sent = { title: string; price_santim: number; opened: string; known?: string[] };
-export type Draft = { at: number; like: string | null; values: ListingValues; sent?: Sent };
+/** `key`: the number of the form, which goes with the product. `sent`: it has been sent
+ * at least once, so it may be there. */
+export type Draft = { at: number; like: string | null; key: string; sent: boolean; values: ListingValues };
 
 function read(now: number): Record<string, Draft> {
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}");
     if (!kept || typeof kept !== "object") return {};
-    return Object.fromEntries(Object.entries(kept as Record<string, Draft>).filter(([, draft]) => draft?.values && draft.at <= now && now - draft.at < KEPT_HOURS * 3_600_000));
+    return Object.fromEntries(Object.entries(kept as Record<string, Draft>).filter(([, draft]) => draft?.values && draft.key && draft.at <= now && now - draft.at < KEPT_HOURS * 3_600_000));
   } catch {
     return {};
   }
@@ -50,12 +50,6 @@ export function keepDraft(seller: string, draft: Omit<Draft, "at">, now = Date.n
 export function draftOf(seller: string, like: string | null, now = Date.now()): Draft | null {
   const draft = read(now)[seller];
   return draft && (like === null || draft.like === like) ? draft : null;
-}
-
-/** Whether the form still holds the product that was sent: its title and its price. */
-export function isStill(draft: Draft, sent: Sent): boolean {
-  const title = draft.values.title_en?.trim() || draft.values.title_am?.trim();
-  return draft.sent?.opened === sent.opened && title === sent.title && Math.round(Number(draft.values.price) * 100) === sent.price_santim;
 }
 
 export function dropDraft(seller: string, now = Date.now()): void {

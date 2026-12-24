@@ -45,7 +45,7 @@ from markx.audit.service import Actor, record_by
 from markx.catalog import service as catalog
 from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
 from markx.core.errors import Conflict, NotFound, ValidationFailed
-from markx.core.ethiopic import written_in
+from markx.core.ethiopic import detect_script, written_in
 from markx.images import service as images
 from markx.offers import digital
 from markx.offers import service as offers
@@ -74,6 +74,8 @@ class ListingInput:
     # A digital item (D-115): "file", "key" or "link"; the link itself for "link".
     digital_delivery: str | None = None
     digital_link: str | None = None
+    # The number of the form it was sent from, so that it arrives once (D-147).
+    key: str | None = None
 
 
 def _text(value: str | None) -> str:
@@ -90,10 +92,12 @@ def _both(
     in_english = had_en if english is None else _text(english)
     in_amharic = had_am if amharic is None else _text(amharic)
     if had_en == had_am and (english is None) != (amharic is None):
-        # One text for both so far, and one language was sent. In the same letters it is
-        # that text corrected, and its copy follows; in the other's it is the translation.
-        sent = in_amharic if english is None else in_english
-        if not sent or written_in(sent) == written_in(had_en):
+        # One text for both so far, and one language was sent. English words for an Amharic
+        # text, or Amharic ones for an English text, are its translation: what was there stays
+        # for its own readers. Anything else is that text corrected, and its copy follows.
+        sent, language = (in_amharic, "am") if english is None else (in_english, "en")
+        was = "am" if detect_script(had_en) == "ethiopic" else "en"
+        if not (sent and written_in(sent) == language != was):
             in_english = in_amharic = sent
     if not in_english and not in_amharic:
         raise ValidationFailed(*missing)
@@ -156,6 +160,7 @@ def create_listing(
         name_en=title_en, name_am=title_am,
         description_en=description_en, description_am=description_am,
         status=ProductStatus.DRAFT, owner_seller_id=seller.id, handmade=data.handmade,
+        listing_key=data.key,
     )  # fmt: skip
     images.add_proposal_photos(db, actor, product, photos)
     catalog.publish_listing(db, actor, product)

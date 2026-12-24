@@ -2008,6 +2008,18 @@
       },
       "Body_create_listing_api_v1_seller__seller_id__listings_post": {
         "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
           "listing": {
             "maxLength": 50000,
             "title": "Listing",
@@ -28819,7 +28831,7 @@
     },
     "/api/v1/seller/{seller_id}/listings": {
       "get": {
-        "description": "The shop's own listings, newest first.",
+        "description": "The shop's own listings, newest first. With `idempotency_key` only the one that was\nsent with it: a page whose answer was lost asks so whether it arrived (D-147).",
         "operationId": "list_listings_api_v1_seller__seller_id__listings_get",
         "parameters": [
           {
@@ -28871,6 +28883,23 @@
               "title": "Lang",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "idempotency_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency Key"
+            }
           }
         ],
         "responses": {
@@ -28905,7 +28934,7 @@
         ]
       },
       "post": {
-        "description": "List anything legal in a few steps (D-114): `listing` holds the\nfields as JSON, `photos` one file each (at least one). The listing goes\nlive at once, moderated afterwards (PROVISIONAL P-114-4); a listing that\nnames a banned item is refused (`restricted_goods`).",
+        "description": "List anything legal in a few steps (D-114): `listing` holds the\nfields as JSON, `photos` one file each (at least one). The listing goes\nlive at once, moderated afterwards (PROVISIONAL P-114-4); a listing that\nnames a banned item is refused (`restricted_goods`). 201 the first time; 200\nwith the listing as it is now when the same `idempotency_key` is sent again,\nwhatever else is sent with it (D-147).",
         "operationId": "create_listing_api_v1_seller__seller_id__listings_post",
         "parameters": [
           {

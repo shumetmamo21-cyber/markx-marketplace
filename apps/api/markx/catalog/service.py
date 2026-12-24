@@ -524,6 +524,19 @@ def proposal_sent_before(db: Session, seller_id: uuid.UUID, key: str) -> Product
     )
 
 
+def listing_sent_before(db: Session, seller_id: uuid.UUID, key: str) -> Product | None:
+    """The shop's own product that was already made from the form with this key (D-147), as
+    `proposal_sent_before`: two at the same moment wait for each other here."""
+    db.execute(
+        select(
+            func.pg_advisory_xact_lock(func.hashtextextended(f"own-listing:{seller_id}:{key}", 0))
+        )
+    )
+    return db.scalar(
+        select(Product).where(Product.owner_seller_id == seller_id, Product.listing_key == key)
+    )
+
+
 def create_product(
     db: Session,
     actor: Actor,
@@ -543,6 +556,7 @@ def create_product(
     owner_seller_id: uuid.UUID | None = None,
     handmade: bool = False,
     proposal_key: str | None = None,
+    listing_key: str | None = None,
 ) -> Product:
     """Create a shared-catalogue product with its variants, or a shop's own
     listing (`owner_seller_id`, D-114).
@@ -608,6 +622,7 @@ def create_product(
         specs=clean_specs,
         proposed_by_seller_id=proposed_by_seller_id,
         proposal_key=proposal_key,
+        listing_key=listing_key,
         owner_seller_id=owner_seller_id,
         handmade=handmade,
         created_by_user_id=actor.user_id,

@@ -2,7 +2,7 @@ import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
 import type { Locale } from "./i18n";
-import type { ListingValues, Sent } from "./listing-draft";
+import type { ListingValues } from "./listing-draft";
 import { given } from "./words-lang";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
@@ -33,18 +33,12 @@ export type ListingIn = {
   accepts_banned_list: true;
 };
 
-/** A listing's title as the shop's list gives it in English: the English one, or the
- * Amharic one where there is no other. */
-export const titleSent = (body: Pick<ListingIn, "title_en" | "title_am">): string => body.title_en ?? body.title_am ?? "";
-
-/** The listing that was made although the answer to it never came (D-124): the
- * newest of the shop's with the title and the price that were sent, made since
- * the form was opened (`opened`, by the server's clock). Null when there is
- * none: then it has to be sent again. Never one of `known`, whose answer did
- * come: a copy may have the same title and price, and the phone's "back" shows
- * a form that was opened before it was made (D-147). */
-export function alreadyMade(rows: { product_id: string; title: string; price_santim: number; created_at: string }[], sent: Sent): string | null {
-  return rows.find((row) => row.title === sent.title && row.price_santim === sent.price_santim && new Date(row.created_at) >= new Date(sent.opened) && !sent.known?.includes(row.product_id))?.product_id ?? null;
+/** Whether a listing that had arrived is the one that stands in the form now: the same words
+ * and price (D-147). Then its page says so; else the form holds something else by now. */
+export function isAsSent(body: ListingIn, made: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "price_santim">): boolean {
+  return made.price_santim === body.price_santim
+    && made.title_en === (body.title_en ?? body.title_am) && made.title_am === (body.title_am ?? body.title_en)
+    && made.description_en === (body.description_en ?? body.description_am) && made.description_am === (body.description_am ?? body.description_en);
 }
 
 /** The form for "another like this one" (D-147): the same words, category, condition,

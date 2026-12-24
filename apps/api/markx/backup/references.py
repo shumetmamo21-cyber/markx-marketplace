@@ -41,6 +41,7 @@ NOT_FILES = frozenset(
         "categories.path",
         "ops_alerts.key",
         "product_variants.attribute_key",
+        "products.listing_key",
         "products.proposal_key",
         "rate_limit_counters.bucket",
         "search_documents.category_path",

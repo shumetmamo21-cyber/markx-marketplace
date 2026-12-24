@@ -155,7 +155,7 @@ describe("a photo or document upload", () => {
   it("sends the same headers as before and reports success", async () => {
     answer(() => json(201, { id: "d1" }));
     const sent = await sendForm("/api/v1/seller/s/documents", form());
-    expect(sent).toEqual({ ok: true, body: { id: "d1" } });
+    expect(sent).toEqual({ ok: true, status: 201, body: { id: "d1" } });
     expect(seen[0]?.request.headers.get("X-MarkX-Client")).toBe("web");
     expect(seen[0]?.request.headers.get("X-CSRF-Token")).toBe("token/value");
   });

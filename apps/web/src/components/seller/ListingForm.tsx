@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { browserApi, errorCode, isConnectionProblem, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
+import { browserApi, errorCode, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
-import { alreadyMade, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS, titleSent } from "@/lib/listing";
-import { draftOf, dropDraft, isStill, keepDraft, type ListingValues, type Sent, typedIn } from "@/lib/listing-draft";
+import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
+import { draftOf, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { DigitalSteps } from "../DigitalSteps";
@@ -20,8 +21,6 @@ import { type Photo, PhotoPicker } from "./PhotoPicker";
 type Props = {
   lang: Locale;
   sellerId: string;
-  /** When the server drew this form. */
-  opened: string;
   /** The product this one is made after ("another like this one"), or null. */
   like: string | null;
   photosAtMost: number | undefined;
@@ -42,53 +41,42 @@ const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult",
 // right after the listing is made, as it is, never shrunk), a licence key
 // typed for each buyer, or the shop's own link.
 //
-// Where the connection drops before the answer comes, the listing may be there
-// all the same. It is looked for before anything is sent again, so that "Try
-// again" does not publish it twice, each with its own stock (D-124).
+// Each form has a number of its own, which goes with the product: MarkX makes one
+// product of it, however often it is sent (D-147, as D-128). So "Try again" after a lost
+// answer, or after the phone has thrown the page away, never publishes it twice.
 //
 // What was typed stays on the phone until it is published (D-147,
-// `lib/listing-draft.ts`): the form begins with it when the page comes back, and
-// also knows then that something was sent and not answered. `like` is the product
-// this one is made after, `start` its words and numbers.
+// `lib/listing-draft.ts`), and with it that number: the form begins with it when the
+// page comes back. `like` is the product this one is made after, `start` its words and
+// numbers.
 
-/** The products this visit has published: none of them is an answer that was lost. */
-const published = new Set<string>();
+const newKey = () => crypto.randomUUID().replaceAll("-", "");
+type Made = components["schemas"]["SellerListingDetailOut"];
+type Arrived = { id: string; title: string };
 
 export function ListingForm({ start = {}, ...props }: Props & { start?: ListingValues }) {
   const { lang, sellerId, like, t } = props;
   const l = t.listings;
-  const router = useRouter();
-  // What the form begins with; a number of its own, so that it is drawn anew.
-  const [from, setFrom] = useState<{ round: number; values: ListingValues; sent?: Sent; again: boolean }>({ round: 0, values: start, again: false });
-  // One that had arrived, found while the next one was being typed.
-  const [arrived, setArrived] = useState<{ id: string; title: string } | null>(null);
+  // What the form begins with; a round of its own, so that it is drawn anew.
+  const [from, setFrom] = useState<{ round: number; key: string; sent: boolean; values: ListingValues; again: boolean }>(() => ({ round: 0, key: newKey(), sent: false, values: start, again: false }));
+  /** It was sent, the page went before the answer came, and it is there. */
+  const [arrived, setArrived] = useState<Arrived | null>(null);
   useEffect(() => {
     const draft = draftOf(sellerId, like);
     if (!draft) return;
     let gone = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
-    setFrom((before) => ({ round: before.round + 1, values: draft.values, sent: draft.sent, again: true }));
+    setFrom((before) => ({ round: before.round + 1, key: draft.key, sent: draft.sent, values: draft.values, again: true }));
     if (draft.sent) {
-      // It was sent, and the page went before the answer came: is it there? The form stands
-      // meanwhile and knows it too, so that nothing typed in it can make MarkX forget.
-      void findSent(sellerId, draft.sent).then((found) => {
-        if (gone || !("id" in found) || !found.id) return;
-        const now = draftOf(sellerId, like);
-        if (now && isStill(now, draft.sent!)) {
-          dropDraft(sellerId);
-          router.replace(`/${lang}/seller/${sellerId}/listings/${found.id}?created=before`);
-          return;
-        }
-        // The next product stands in the form by now: it stays, and that one is only named.
-        if (now?.sent) keepDraft(sellerId, { like: now.like, values: now.values });
-        published.add(found.id);
-        setArrived({ id: found.id, title: draft.sent!.title });
+      void findSent(sellerId, lang, draft.key).then(({ data }) => {
+        // Said, and nothing more: what stands in the form is the shop's to keep or to leave.
+        if (!gone && data) setArrived({ id: data.product_id, title: data.title });
       });
     }
     return () => {
       gone = true;
     };
-  }, [sellerId, like, lang, router]);
+  }, [sellerId, like, lang]);
   // The browser goes back to where the page stood, further down: these words come first.
   const words = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -99,39 +87,40 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
       <div ref={words} className="empty:hidden">
         {from.again ? (
           <Note tone="ask" role="status" className="space-y-2">
-            <p className="font-semibold">{l.draftBack}</p>
-            <button
-              type="button"
-              onClick={() => {
-                dropDraft(sellerId);
-                setFrom((before) => ({ round: before.round + 1, values: start, again: false }));
-              }}
-              className={BUTTON_QUIET}
-            >
-              {l.draftDrop}
-            </button>
+            <p className="font-semibold">{arrived ? fill(l.arrivedLate, { title: arrived.title }) : l.draftBack}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {arrived ? <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}?created=before`} onClick={() => dropDraft(sellerId)} className={BUTTON}>{l.arrivedOpen}</PageLink> : null}
+              <button
+                type="button"
+                onClick={() => {
+                  dropDraft(sellerId);
+                  setArrived(null);
+                  setFrom((before) => ({ round: before.round + 1, key: newKey(), sent: false, values: start, again: false }));
+                }}
+                className={BUTTON_QUIET}
+              >
+                {l.draftDrop}
+              </button>
+            </div>
           </Note>
         ) : null}
       </div>
-      {arrived ? (
-        <Note tone="good" role="status" className="flex flex-wrap items-center gap-x-3">
-          <span className="font-semibold">{fill(l.arrivedOther, { title: arrived.title })}</span>
-          <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}`} className={LINK}>{l.arrivedOpen}</PageLink>
-        </Note>
-      ) : null}
-      <Form key={from.round} {...props} start={from.values} sent={from.sent} settled={arrived !== null} />
+      <Form key={from.round} {...props} start={from.values} first={from.key} wasSent={from.sent} />
     </div>
   );
 }
 
-/** The listing that was sent before, null when it never arrived; or why that
- * could not be asked. */
-async function findSent(sellerId: string, sent: Sent) {
-  const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang: "en", limit: 20 } } });
-  return data ? { id: alreadyMade(data, sent) } : { error };
+/** The product that was made from the form with this number, as it is now; null when none
+ * arrived; or why that could not be asked. */
+async function findSent(sellerId: string, lang: Locale, key: string): Promise<{ data: Made | null; error?: unknown }> {
+  const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang, idempotency_key: key } } });
+  if (!data) return { data: null, error };
+  if (!data[0]) return { data: null };
+  const one = await browserApi.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: data[0].product_id }, query: { lang } } });
+  return one.data ? { data: one.data } : { data: null, error: one.error };
 }
 
-function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, sent, settled, t }: Props & { start: ListingValues; sent?: Sent; settled: boolean }) {
+function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wasSent, t }: Props & { start: ListingValues; first: string; wasSent: boolean }) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
@@ -142,11 +131,14 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
-  const lost = useRef<Sent | undefined>(sent);
-  // What was sent has been found, and this is the next product.
+  /** What was sent before had arrived, and other words stand here now. */
+  const [before, setBefore] = useState<Arrived | null>(null);
+  const said = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (settled) lost.current = undefined;
-  }, [settled]);
+    if (before) said.current?.scrollIntoView({ block: "nearest" });
+  }, [before]);
+  const key = useRef(first);
+  const sent = useRef(wasSent);
   const typed = useRef<ListingValues>(start);
   const over = useRef(false);
   const session = useRef<string | undefined>(undefined);
@@ -160,7 +152,7 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
     // Not after it is published, and not once somebody has signed out in another tab.
     if (over.current || !session.current || sessionMark() !== session.current) return;
     typed.current = typedIn(form, typed.current);
-    keepDraft(sellerId, { like, values: typed.current, sent: lost.current });
+    keepDraft(sellerId, { like, key: key.current, sent: sent.current, values: typed.current });
   };
 
   return (
@@ -191,29 +183,36 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
         };
         setBusy(true);
         setProblem(null);
-        let productId: string | null = null;
-        if (lost.current) {
-          const before = await findSent(sellerId, lost.current);
-          if ("error" in before) return void failed(before.error);
-          productId = before.id;
+        setBefore(null);
+        upload.set("idempotency_key", key.current);
+        let made: Made | null = null;
+        if (sent.current) {
+          // It may be there already: asked first, for the photos cost the shop's data.
+          const { data, error } = await findSent(sellerId, lang, key.current);
+          if (error) return void failed(error);
+          made = data;
         }
-        const arrived = productId !== null;
-        if (!productId) {
+        let arrived = made !== null;
+        if (!made) {
           // Written down before it goes: the page may be gone when the answer comes.
-          lost.current = { title: titleSent(body), price_santim: body.price_santim, opened, known: [...published] };
+          sent.current = true;
           keep(element);
           const answer = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, upload);
-          productId = (answer.body as { product_id?: string } | null)?.product_id ?? null;
-          if (!answer.ok || !productId) {
-            // "Done" without the rest of the answer is an answer that was lost too.
-            if (!isConnectionProblem(failed(answer.ok ? { error: { code: NETWORK_FAILED } } : answer.body))) {
-              lost.current = undefined;
-              keep(element);
-            }
-            return;
-          }
+          made = answer.body as Made | null;
+          // "Done" without the rest of the answer is an answer that was lost, too.
+          if (!answer.ok || !made?.product_id) return void failed(answer.ok ? { error: { code: NETWORK_FAILED } } : answer.body);
+          arrived = answer.status === 200;
         }
-        published.add(productId);
+        if (arrived && !isAsSent(body, made)) {
+          // It had arrived, and something else stands here by now: nothing of it is thrown
+          // away, and it goes out only when the shop says so once more, as another product.
+          key.current = newKey();
+          sent.current = false;
+          keep(element);
+          setBusy(false);
+          return setBefore({ id: made.product_id, title: made.title });
+        }
+        const productId = made.product_id;
         over.current = true;
         dropDraft(sellerId);
         const page = `/${lang}/seller/${sellerId}/listings/${productId}?created=${arrived ? "before" : "1"}`;
@@ -340,6 +339,14 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
       </Note>
 
       <button type="submit" disabled={busy || reading} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
+      {before ? (
+        <div ref={said}>
+          <Note tone="ask" role="alert" className="space-y-2">
+            <p className="font-semibold">{fill(l.arrivedOther, { title: before.title })}</p>
+            <PageLink href={`/${lang}/seller/${sellerId}/listings/${before.id}`} className={LINK}>{l.arrivedOpen}</PageLink>
+          </Note>
+        </div>
+      ) : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy || reading} /> : null}
     </form>
   );

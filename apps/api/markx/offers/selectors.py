@@ -704,8 +704,10 @@ def seller_listings(
     *,
     before: uuid.UUID | None,
     limit: int,
+    key: str | None = None,
 ) -> list[dict[str, Any]]:
-    """The shop's own listings, newest first, paged by cursor (D-114)."""
+    """The shop's own listings, newest first, paged by cursor (D-114); with `key` the one
+    that was made from that form, if it arrived (D-147)."""
     query = (
         _listing_query()
         .where(Product.owner_seller_id == seller_id)
@@ -714,6 +716,8 @@ def seller_listings(
     )
     if before is not None:
         query = query.where(Product.id < before)
+    if key is not None:
+        query = query.where(Product.listing_key == key)
     rows = list(db.execute(query).all())
     return [row for row, *_ in _listing_rows(db, rows, language, viewer_user_id)]
 
