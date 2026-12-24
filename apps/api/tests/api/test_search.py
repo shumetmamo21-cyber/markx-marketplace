@@ -206,7 +206,9 @@ def test_did_you_mean_and_suggestions(shelf: Shelf) -> None:
     assert [card["slug"] for card in found["did_you_mean"]][:1] == [shelf.samsung["slug"]]
     suggestions = shelf.visitor.get("/search/suggest", params={"q": "tec", "lang": "en"})
     assert suggestions.status_code == 200, suggestions.text
-    assert suggestions.json() == [{"slug": shelf.tecno["slug"], "name": "Tecno Spark 20"}]
+    assert suggestions.json() == [
+        {"slug": shelf.tecno["slug"], "name": "Tecno Spark 20", "lang": None}
+    ]
     assert shelf.visitor.get("/search/suggest", params={"q": "  "}).json() == []
 
 

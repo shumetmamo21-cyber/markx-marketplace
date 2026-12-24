@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 
 import { PageLink } from "./PageLink";
 
-type Suggestion = { name: string; slug: string };
+/** `lang`: the name's own language, where it is not the page's (D-150). */
+type Suggestion = { name: string; slug: string; lang?: string | null };
 
 // The search field with product suggestions as the person types (blueprint
 // D.8: suggestions from two letters). The form around it still works without
@@ -99,7 +100,7 @@ export function SearchBox({ lang, labels }: { lang: string; labels: { label: str
           {items.map((item) => (
             <li key={item.slug}>
               {/* Fetched when pressed, not one page for every suggestion shown (D-084). */}
-              <PageLink href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</PageLink>
+              <PageLink href={`/${lang}/p/${item.slug}`} lang={item.lang ?? undefined} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</PageLink>
             </li>
           ))}
         </ul>

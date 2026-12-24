@@ -419,7 +419,8 @@ function expect(condition, message) {
   await member.getByRole('button', { name: 'Change the role' }).click();
   await member.getByText('Finance', { exact: false }).first().waitFor();
   await helper.goto(`${BASE}/en/admin/orders`);
-  await helper.waitForURL(/\/en\/admin\/sign-in$/);
+  // They have to sign in again, and would come back to the orders desk (D-150).
+  await helper.waitForURL(`${BASE}/en/admin/sign-in?next=%2Fen%2Fadmin%2Forders`);
   await member.locator('input[name=reason]').fill('Left the support team.');
   await member.getByRole('button', { name: 'Switch off' }).click();
   await member.getByText('Switched off').waitFor();

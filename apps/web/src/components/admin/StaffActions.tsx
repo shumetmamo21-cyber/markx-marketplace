@@ -5,9 +5,10 @@ import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { BUTTON_QUIET } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { ProblemNotice } from "../Resilience";
 import { button, field, StaffForm } from "./StaffForm";
@@ -214,7 +215,7 @@ export function RemoveSynonymButton({ id, t }: { id: string; t: T }) {
 
 // -- catalogue curation (AD-02) --------------------------------------------------
 
-export function ProposalDecision({ productId, approved, t }: { productId: string; approved: { id: string; name: string }[]; t: T }) {
+export function ProposalDecision({ productId, approved, lang, t }: { productId: string; approved: { id: string; name: string }[]; lang: Locale; t: T }) {
   const a = t.admin;
   const path = { params: { path: { product_id: productId } } };
   return (
@@ -231,7 +232,7 @@ export function ProposalDecision({ productId, approved, t }: { productId: string
             <span className="text-sm font-semibold">{a.mergeInto}</span>
             <select name="into" required defaultValue="" className={field}>
               <option value="" disabled>{a.chooseProduct}</option>
-              {approved.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+              {approved.map((product) => <option key={product.id} value={product.id} lang={langOf(product.name, lang)}>{product.name}</option>)}
             </select>
           </label>
         </StaffForm>

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MarkX — compare prices, buy from trusted shops",
-    "description": "Compare phone and electronics prices from verified Addis Ababa shops. See the total to your door and pay after you inspect."
+    "description": "Anything legal from verified Addis Ababa shops: new, used, handmade or made to order. Compare prices, see the total to your door and pay after you inspect."
   },
   "brand": {
     "wordmark": "MarkX",
@@ -1388,6 +1388,8 @@
     "navAudit": "Audit trail",
     "noAccess": "Your role has no work queue here yet.",
     "catalogTitle": "Products proposed by sellers",
+    "catalogFirst": "Back to those that wait longest",
+    "catalogNext": "The next ones",
     "noProposals": "No product is waiting for review.",
     "proposedBySeller": "Proposed by a seller",
     "proposedByStaff": "Added by staff",
@@ -1835,12 +1837,13 @@
     "askedShowNumber": "Open the number",
     "askedCalled": "I called",
     "askedCalledOn": "Called on {date}",
+    "askedCalledBefore": "called about “Not yet” on {date}",
     "askedHave": "MarkX has it now",
     "askedProduct": "Address of the product’s page",
     "askedNotYet": "Not yet",
     "askedNote": "A short note to them (optional)",
     "askedLater": "MarkX has it now?",
-    "askedLaterNote": "Whoever was signed in and was told “Not yet” is told once.",
+    "askedLaterNote": "Whoever was signed in and was told “Not yet” is told once. Whoever only left a number stands under “To call” again, once.",
     "askedSend": "Send this answer",
     "askedAnswer_added": "Answered on {date}: MarkX has it now",
     "askedAnswer_not_yet": "Answered on {date}: not yet",

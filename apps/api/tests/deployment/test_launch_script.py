@@ -292,7 +292,7 @@ def test_every_step_and_every_stop_is_said_in_english_and_amharic() -> None:
         assert ETHIOPIC.search(call), call  # the Amharic follows the English
     # Every note the summary prints has its Amharic twin, set in the same place.
     text = LAUNCH.read_text()
-    for note in ("site", "certificate", "check", "backup", "telegram"):
+    for note in ("site", "certificate", "check", "backup", "telegram", "alerts"):
         english = len(re.findall(rf"\b{note}_note\+?=", text))
         assert english, note
         assert len(re.findall(rf"\b{note}_am\+?=", text)) >= english, note
@@ -313,6 +313,7 @@ def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> No
       check_note=PASSED check_am=አልፏል
       backup_note="a verified set in gs://b" backup_am="የተረጋገጠ ምትኬ በgs://b ውስጥ አለ"
       telegram_note="webhook set for @markx_bot" telegram_am="ዌብሁኩ ለ@markx_bot ተዘጋጅቷል"
+      alerts_note="ON: they reach a Telegram chat" alerts_am="በርተዋል፦ ይደርሳሉ"
       summary
     """
     done = _bash(script)
@@ -324,6 +325,6 @@ def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> No
     assert all(ETHIOPIC.search(line.split()[0]) for line in amharic_items), amharic_items
     for said in ("https://35-234-81-91.sslip.io", "በHTTPS ዝግጁ ነው", "አሁን ተሰጥቷል", "አልፏል",
                  "ጠፍቷል (የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)", "gs://markx-files-1",
-                 "የተረጋገጠ ምትኬ በgs://b ውስጥ አለ", "ዌብሁኩ ለ@markx_bot ተዘጋጅቷል",
+                 "የተረጋገጠ ምትኬ በgs://b ውስጥ አለ", "ዌብሁኩ ለ@markx_bot ተዘጋጅቷል", "በርተዋል፦ ይደርሳሉ",
                  "2 ቅንብሮችና ሚስጥሮች", "recovery-test.key", "የመጀመሪያውን የሠራተኛ መለያ"):  # fmt: skip
         assert said in amharic, said

@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 
 import { PageLink } from "@/components/PageLink";
 import { SharePanel } from "@/components/SharePanel";
+import { Naming } from "@/components/ShopWords";
 import { serverApi } from "@/lib/api/server";
-import { fill, isLocale } from "@/lib/i18n";
+import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { productLines, publicOrigin } from "@/lib/share";
 import { titled } from "@/lib/title";
@@ -29,7 +30,7 @@ export default async function ShareProductPage({ params }: PageProps<"/[lang]/p/
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/p/${product.slug}`} lang={langOf(product.name, lang)} className={LINK}>{product.name}</PageLink></p>
-      <h1 className="text-2xl font-extrabold">{fill(t.share.titleOf, { name: product.name })}</h1>
+      <h1 className="text-2xl font-extrabold"><Naming words={t.share.titleOf} page={lang}>{product.name}</Naming></h1>
       <SharePanel origin={origin} lang={lang} kind="product" slug={product.slug} name={product.name} lines={productLines(t, lang, offers?.lowest_price_santim ?? null, shops)} t={t} />
     </div>
   );

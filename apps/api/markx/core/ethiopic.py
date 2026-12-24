@@ -68,6 +68,15 @@ def written_in(text: str) -> Literal["am", "en"]:
     return "am" if ethiopic > latin or (ethiopic and ethiopic == latin) else "en"
 
 
+def other_language(text: str, page: str) -> Literal["am", "en"] | None:
+    """The language of a shop's words on a page in `page`, where it is another one; None
+    where it is the page's own, or the words have no letters (as `langOf` of the site)."""
+    if not any(is_ethiopic_char(c) or c.isascii() for c in text if c.isalpha()):
+        return None
+    written = written_in(text)
+    return written if written != page else None
+
+
 def merge_same_sound_letters(text: str) -> str:
     return text.translate(_MERGE_TABLE)
 

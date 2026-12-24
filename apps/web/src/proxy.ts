@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { searchEnginesMayList } from "@/lib/link-card";
 import { NOT_FOUND_HEADER, hasPage } from "@/lib/pages";
+import { STAFF_PLACE_HEADER } from "@/lib/staff-next";
 
 // Every page lives under /am or /en (blueprint F.1). An address without one
 // goes to the language the visitor chose last, or Amharic.
@@ -18,6 +19,12 @@ function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   const [, first = "", word = ""] = pathname.split("/");
   if (isLocale(first)) {
+    if (word === "admin") {
+      // Whoever has to sign in first comes back to the page they were led to (D-150).
+      const headers = new Headers(request.headers);
+      headers.set(STAFF_PLACE_HEADER, `${pathname}${request.nextUrl.search}`);
+      return NextResponse.next({ request: { headers } });
+    }
     if (hasPage(word)) return NextResponse.next();
     // No page has this address. A page that finds out by itself can only say
     // "not found" with an empty body, until the scripts are there; answered

@@ -115,11 +115,20 @@ try {
   // 5. Not yet, and then after all.
   const later = randomInt(1e5, 1e6);
   await ask(buyer, 'en', `Weaving loom ${later}`);
+  await ask(guest, 'en', `Weaving loom ${later}`, `09${randomInt(1e7, 1e8)}`);
   const second = (page) => main(page).locator('[data-asked] > li').filter({ hasText: `${later}` });
   await staff.goto(`${BASE}/en/admin/asked-for`);
   await second(staff).getByRole('radio', { name: 'Not yet' }).check();
   await second(staff).getByRole('button', { name: 'Send this answer' }).click();
   await second(staff).waitFor({ state: 'detached' });
+  // The guest left only a number: called about "not yet".
+  const call = async () => {
+    await staff.goto(`${BASE}/en/admin/asked-for?status=to_call`);
+    await second(staff).getByRole('button', { name: 'Open the number' }).click();
+    await second(staff).getByRole('button', { name: 'I called' }).click();
+    await second(staff).waitFor({ state: 'detached' });
+  };
+  await call();
   await inBothLanguages(staff, '/admin/asked-for?status=answered', second, 'an answer that may get better', { shots, name: 'asked-later' });
   await staff.goto(`${BASE}/en/admin/asked-for?status=answered`);
   await second(staff).getByLabel('Address of the product’s page').fill(`${BASE}/en/p/${slug}`);
@@ -131,7 +140,13 @@ try {
   await heard.first().waitFor();
   expect(await heard.count() === 2, `the buyer heard it ${await heard.count()} times`);
   expect(await heard.locator(`a[href="/en/p/${slug}"]`).count() === 1, 'the better answer leads to the product once');
-  console.log('5 after “not yet” the better answer still comes, once');
+  // They stand under "To call" once more, and it says that they were called before (D-150).
+  await inBothLanguages(staff, '/admin/asked-for?status=to_call', second, 'who is to be called again', { shots, name: 'asked-again' });
+  await staff.goto(`${BASE}/en/admin/asked-for?status=to_call`);
+  const again = await second(staff).innerText();
+  expect(again.includes('MarkX has it now') && again.includes('called about “Not yet” on'), again);
+  await call();
+  console.log('5 after “not yet” the better answer still comes, once; whoever only left a number is called again, once');
 
   nothingElseWentWrong(Array.from({ length: refusals }, () => ['staff', 401]));
   console.log('WHO ASKS FOR A PRODUCT GETS AN ANSWER: ALL PASSED');

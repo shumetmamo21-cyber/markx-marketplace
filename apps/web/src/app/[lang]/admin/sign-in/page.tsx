@@ -11,6 +11,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { getMe, getSignInMethods } from "@/lib/session";
+import { staffNext, staffSignIn } from "@/lib/staff-next";
 
 export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
@@ -20,12 +21,16 @@ export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follo
 // backup (P-101-8). Staff keep this stronger sign-in, unchanged, when
 // email and password come for everyone (D-119): the API refuses the staff
 // step on a session signed in with a password, and this page says why.
-export default async function StaffSignInPage({ params }: PageProps<"/[lang]/admin/sign-in">) {
+//
+// Whoever came by a button in Telegram or an email goes on to the page it names (D-150).
+export default async function StaffSignInPage({ params, searchParams }: PageProps<"/[lang]/admin/sign-in">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
+  const next = staffNext((await searchParams).next, lang);
+  const here = staffSignIn(next, lang);
   const t = await getMessages(lang);
   const me = await getMe();
-  if (me?.session_kind === "staff" && me.staff) redirect(`/${lang}/admin`);
+  if (me?.session_kind === "staff" && me.staff) redirect(next);
   const methods = me ? null : await getSignInMethods();
   const forms = { admin: t.admin, apiErrors: t.apiErrors };
   const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code" || me?.sign_in_method === "email_link";
@@ -36,26 +41,26 @@ export default async function StaffSignInPage({ params }: PageProps<"/[lang]/adm
       {me && emailSession ? (
         <>
           <p className="font-semibold">{t.email.staffNeedTelegram}</p>
-          <SignOutButton label={t.auth.signOut} home={`/${lang}/admin/sign-in`} />
+          <SignOutButton label={t.auth.signOut} home={here} />
         </>
       ) : me ? (
         <>
           <p className="text-slate">{fill(t.admin.stepLead, { phone: shownAs(me) })}</p>
-          <StaffStepForm next={`/${lang}/admin`} t={forms} />
+          <StaffStepForm next={next} t={forms} />
         </>
       ) : (
         <>
           {methods?.telegram ? (
             <>
               <p className="text-slate">{t.admin.signInLeadTelegram}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={`/${lang}/admin/sign-in`} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={here} />
             </>
           ) : null}
           {methods?.staff_phone_password ? (
             <section aria-labelledby="staff-phone-password" className="space-y-3">
               <h2 id="staff-phone-password" className={methods.telegram ? "pt-2 text-lg font-bold" : "sr-only"}>{t.admin.orPhonePassword}</h2>
               <p className="text-slate">{t.admin.signInLead}</p>
-              <StaffSignInForm next={`/${lang}/admin`} t={forms} />
+              <StaffSignInForm next={next} t={forms} />
             </section>
           ) : null}
           {!methods?.telegram && !methods?.staff_phone_password ? <p role="alert" className="font-semibold">{t.auth.unavailable}</p> : null}

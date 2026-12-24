@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ProductPhotos } from "@/components/admin/ProductPhotos";
 import { AddVariantForm, AliasForm, ApproveProductForm, ProductTextForm, RemoveAliasButton } from "@/components/admin/StaffActions";
+import { ShopWords } from "@/components/ShopWords";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
@@ -72,7 +73,7 @@ export default async function StaffProductPage({ params }: PageProps<"/[lang]/ad
         <h2 id="variants" className="font-bold">{a.variantsTitle}</h2>
         <ul className="space-y-1 text-sm">
           {product.variants.map((variant) => (
-            <li key={variant.id} className={variant.is_active ? "" : "text-slate line-through"}>{variant.label || product.name}{variant.model_code ? ` · ${variant.model_code}` : ""}</li>
+            <li key={variant.id} className={variant.is_active ? "" : "text-slate line-through"}>{variant.label || <ShopWords page={lang}>{product.name}</ShopWords>}{variant.model_code ? ` · ${variant.model_code}` : ""}</li>
           ))}
         </ul>
         {defining.length ? <AddVariantForm productId={product.id} attributes={defining.map((x) => ({ code: x.code, name: x.name, is_required: x.is_required, options: x.options }))} t={text} /> : null}

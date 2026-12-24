@@ -43,8 +43,8 @@ LISTS: dict[str, dict[str, str]] = {
 }
 
 _HEAD: dict[str, dict[str, str]] = {
-    NEWS: {"en": "MarkX, for the staff:", "am": "MarkX፣ ለሰራተኞች፦"},
-    WAITING: {"en": "MarkX: what waits for you", "am": "MarkX፦ እርስዎን የሚጠብቁ ሥራዎች"},
+    NEWS: {"en": "MarkX, for the staff:", "am": "ማርክኤክስ፣ ለሰራተኞች፦"},
+    WAITING: {"en": "MarkX: what waits for you", "am": "ማርክኤክስ፦ እርስዎን የሚጠብቁ ሥራዎች"},
 }
 _NEWS: dict[str, dict[str, str]] = {
     "shop_applied": {"en": "A shop applied: {name}", "am": "ሱቅ አመልክቷል፦ {name}"},
@@ -58,7 +58,7 @@ _NEWS: dict[str, dict[str, str]] = {
     },
     "digital_help": {
         "en": "The buyer of a digital product asks MarkX for help: order {code}",
-        "am": "የዲጂታል ምርት ገዢ የMarkXን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
+        "am": "የዲጂታል ምርት ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
     },
 }
 # D-098: nobody decides about a shop, or an order, of their own.

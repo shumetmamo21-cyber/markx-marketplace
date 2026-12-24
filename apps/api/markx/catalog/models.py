@@ -408,6 +408,10 @@ class ProductRequest(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint(
             "(called_at is null) = (called_by_user_id is null)", name="called_by_and_when"
         ),
+        CheckConstraint(
+            "(not_yet_called_at is null) = (not_yet_called_by_user_id is null)",
+            name="not_yet_called_by_and_when",
+        ),
         Index("ix_product_requests_wish", "wish"),
         Index("ix_product_requests_answered_at", "answered_at"),
     )
@@ -438,6 +442,12 @@ class ProductRequest(UUIDPrimaryKey, CreatedAt, Base):
     not_yet_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     called_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # The call about "not yet", once "MarkX has it now" took its place (D-150): whoever only
+    # left a number is to be called again, so `called_at` is empty until that is done.
+    not_yet_called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    not_yet_called_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     # When the number was taken off, some time after the answer.

@@ -349,7 +349,9 @@ export interface paths {
         /**
          * List Products
          * @description `missing_photo=true`: the approved products buyers cannot see because
-         *     no photo is ready yet (D-113).
+         *     no photo is ready yet (D-113). `shared_only=true`: without the shops' own listings.
+         *     The newest first, or with `oldest_first=true` the one that waits longest; `after`: the
+         *     last product of the page before, for the next page (D-150).
          */
         get: operations["list_products_api_v1_admin_catalog_products_get"];
         put?: never;
@@ -5997,6 +5999,8 @@ export interface components {
             answered_at: string | null;
             /** Called At */
             called_at: string | null;
+            /** Called Before At */
+            called_before_at: string | null;
             /**
              * Created At
              * Format: date-time
@@ -9712,6 +9716,8 @@ export interface components {
             quantity: number;
             /** Title */
             title: string;
+            /** Title Lang */
+            title_lang: ("am" | "en") | null;
             /** Unit Price Santim */
             unit_price_santim: number;
             /** Variant Label */
@@ -9736,6 +9742,8 @@ export interface components {
             reason: "offer_unavailable" | "cart_full";
             /** Title */
             title: string;
+            /** Title Lang */
+            title_lang: ("am" | "en") | null;
             /** Variant Label */
             variant_label: string;
         };
@@ -11129,6 +11137,8 @@ export interface components {
         };
         /** SuggestionOut */
         SuggestionOut: {
+            /** Lang */
+            lang: ("am" | "en") | null;
             /** Name */
             name: string;
             /** Slug */
@@ -12505,6 +12515,9 @@ export interface operations {
                 limit?: number;
                 lang?: "am" | "en";
                 missing_photo?: boolean;
+                shared_only?: boolean;
+                oldest_first?: boolean;
+                after?: string | null;
             };
             header?: never;
             path?: never;

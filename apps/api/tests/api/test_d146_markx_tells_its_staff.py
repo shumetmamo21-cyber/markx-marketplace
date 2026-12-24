@@ -168,7 +168,7 @@ def test_a_shop_that_applies_or_comes_back_is_told_at_once_to_who_may_open_that_
     _work(clock.at(12, 1))
     assert _said("ops")[-1].endswith("• A shop came back with what was missing: Selam Shoes")
     assert _said("ops", "am")[-1] == (
-        "MarkX፣ ለሰራተኞች፦\n• ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ Selam Shoes"
+        "ማርክኤክስ፣ ለሰራተኞች፦\n• ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ Selam Shoes"
     )  # fmt: skip
     # Later passes say nothing more.
     said = len(_said("ops"))

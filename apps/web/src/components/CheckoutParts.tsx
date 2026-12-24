@@ -19,6 +19,7 @@ import { OrderNotice } from "./OrderNotice";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
+import { ShopWords } from "./ShopWords";
 import { Steps } from "./Steps";
 
 // What checkout looks like, for a signed-in buyer and for a guest alike
@@ -93,7 +94,7 @@ export function CheckoutItems({ items, lite = false, lang, t }: { items: Group["
         <li key={item.offer_id} className="flex flex-wrap items-center gap-3">
           <ProductThumb url={item.thumb_url} lite={lite} size={48} />
           <span className="min-w-0 flex-1 basis-32 text-sm">
-            <span className="font-semibold">{item.product_name}</span>
+            <span className="font-semibold"><ShopWords page={lang}>{item.product_name}</ShopWords></span>
             {item.variant_label ? <span className="text-slate"> · {item.variant_label}</span> : null}
             <span className="text-slate"> × {item.quantity}</span>
             <MadeNote item={item} t={t} />
@@ -219,7 +220,7 @@ export function Emptied({ tried, children }: { tried: boolean; children: ReactNo
  * above it. */
 export function CartFirst({ cart, said, tried = false, lang, t }: { cart: Cart; said: boolean; tried?: boolean; lang: Locale; t: CheckoutText }) {
   const part = useTaking<HTMLParagraphElement>(tried);
-  const [first] = cart.groups.flatMap((group) => group.items).flatMap((item) => itemNeeds(t, item, lang).map((words) => `${item.product_name}: ${words}`));
+  const [first] = cart.groups.flatMap((group) => group.items).flatMap((item) => itemNeeds(t, item, lang).map((words) => <><ShopWords page={lang}>{item.product_name}</ShopWords>: {words}</>));
   const words = first ?? (said ? null : t.cart.answerFirst);
   return (
     <>
@@ -283,7 +284,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
           <ul className="text-sm">
             {group.items.map((item) => (
               <li key={item.offer_id} className="wrap-anywhere">
-                {item.quantity} × {item.product_name}{item.variant_label ? ` · ${item.variant_label}` : ""}
+                {item.quantity} × <ShopWords page={lang}>{item.product_name}</ShopWords>{item.variant_label ? ` · ${item.variant_label}` : ""}
                 <MadeNote item={item} t={t} />
               </li>
             ))}

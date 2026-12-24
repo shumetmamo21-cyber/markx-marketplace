@@ -10,6 +10,8 @@ of `product_requests`.
   better answer may still follow (D-145): it goes to those too, once.
 * **Whoever left a number and was not signed in is reached by a call only.** Such a
   request stays under "To call" until somebody marks the call, whatever was answered.
+  Whoever was called about "not yet" stands there again after "MarkX has it now", once
+  (D-150).
 * **No list has a number or an address in it,** also not one that somebody wrote into
   their words (`core/reach.py`). Who may see how to reach a buyer (P-133-5: the roles that
   handle cases) opens a request one by one, and that is written down as for an order
@@ -121,9 +123,12 @@ def _one(row: ProductRequest, slugs: Mapping[uuid.UUID, str] | None = None) -> d
         # There is something to open: a number that was left, or one among the words.
         "says_how_to_reach": row.contact_phone is not None
         or (query, note) != (row.query, row.note),
-        "left_number": row.contact_phone is not None or row.called_at is not None,
+        "left_number": row.contact_phone is not None
+        or row.called_at is not None
+        or row.not_yet_called_at is not None,
         "to_call": row.contact_phone is not None and row.user_id is None and row.called_at is None,
         "called_at": row.called_at,
+        "called_before_at": row.not_yet_called_at,
         "answer": row.answer,
         "answer_note": row.answer_note,
         "answered_at": row.answered_at,
@@ -291,6 +296,10 @@ def answer(
     for row in rows:
         if row.answer == NOT_YET:
             row.not_yet_at = row.answered_at
+            if row.user_id is None and row.contact_phone is not None and row.called_at is not None:
+                # Only a call reaches them, and the one they had said "not yet" (D-150).
+                row.not_yet_called_at, row.called_at = row.called_at, None
+                row.not_yet_called_by_user_id, row.called_by_user_id = row.called_by_user_id, None
         row.answer, row.answer_note = kind, note
         row.answered_at, row.answered_by_user_id = now, actor.user_id
         row.answer_product_id = found.id if found else None

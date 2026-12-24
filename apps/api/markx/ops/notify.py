@@ -5,6 +5,12 @@
         A test alert. Exit 0 only when the Telegram group accepted it; exit 1
         when alerts are switched off (the alert went to the log only, so NO
         PERSON WAS TOLD) or Telegram refused it.
+    python -m markx.ops.notify check
+        Whether alerts reach Telegram, as one line: `alerts=on` (Telegram lets the bot
+        write to the chat that is set: it was asked now, and nobody got a message),
+        `alerts=off` (not set: the log only), `alerts=refused` (set, and Telegram does not
+        take them) or `alerts=unknown` (Telegram did not answer). Never which chat. Exit 0
+        only when they are on (D-150).
     python -m markx.ops.notify send --key KEY --severity critical|warning \\
             --state opened|resolved --text TEXT
         One operational alert, for what runs outside the application: the
@@ -28,6 +34,7 @@ from datetime import UTC, datetime
 
 from markx.core.config import get_config
 from markx.ops.alerts import TelegramAlertSender, get_alert_sender
+from markx.ops.telegram_setup import BotApi, SetupFailed, api_base
 
 MAX_TEXT = 500
 EXIT_NOT_DELIVERED = 1
@@ -57,17 +64,40 @@ def _deliver(*, text: str, severity: str, state: str, key: str) -> int:
     return EXIT_NOT_DELIVERED
 
 
+def whether_they_arrive() -> str:
+    """`on`, `off`, `refused` or `unknown`. "Typing" is the one thing Telegram lets a bot do
+    in a chat that nobody is told of, and only a bot that may write there can do it
+    (https://core.telegram.org/bots/api#sendchataction)."""
+    config = get_config()
+    if not (config.telegram_bot_token and config.alert_telegram_chat_id):
+        return "off"
+    try:
+        BotApi(config.telegram_bot_token, base=api_base()).call(
+            "sendChatAction", {"chat_id": config.alert_telegram_chat_id, "action": "typing"}
+        )
+    except SetupFailed as failed:
+        # The reason may name the chat (a group that became a supergroup): only the kind.
+        refused = ("telegram_refused:400", "telegram_refused:401", "telegram_refused:403")
+        return "refused" if failed.reason.startswith(refused) else "unknown"
+    return "on"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m markx.ops.notify", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("test", help="send a test alert to the staff Telegram group")
+    sub.add_parser("check", help="say whether alerts reach Telegram, and send nothing")
     send = sub.add_parser("send", help="send one operational alert")
     send.add_argument("--key", required=True)
     send.add_argument("--severity", choices=["critical", "warning"], default="critical")
     send.add_argument("--state", choices=["opened", "resolved"], default="opened")
     send.add_argument("--text", required=True)
     args = parser.parse_args(argv)
+    if args.command == "check":
+        arrive = whether_they_arrive()
+        _say(f"alerts={arrive}")
+        return 0 if arrive == "on" else EXIT_NOT_DELIVERED
     if args.command == "test":
         env = get_config().env
         stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")

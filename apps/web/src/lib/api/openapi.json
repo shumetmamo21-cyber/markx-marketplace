@@ -1176,6 +1176,18 @@
             ],
             "title": "Called At"
           },
+          "called_before_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Called Before At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1239,6 +1251,7 @@
           "left_number",
           "to_call",
           "called_at",
+          "called_before_at",
           "answer",
           "answer_note",
           "answered_at",
@@ -10998,6 +11011,21 @@
             "title": "Title",
             "type": "string"
           },
+          "title_lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "am",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Lang"
+          },
           "unit_price_santim": {
             "title": "Unit Price Santim",
             "type": "integer"
@@ -11010,6 +11038,7 @@
         "required": [
           "offer_id",
           "title",
+          "title_lang",
           "variant_label",
           "quantity",
           "unit_price_santim",
@@ -11050,6 +11079,21 @@
             "title": "Title",
             "type": "string"
           },
+          "title_lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "am",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Lang"
+          },
           "variant_label": {
             "title": "Variant Label",
             "type": "string"
@@ -11058,6 +11102,7 @@
         "required": [
           "offer_id",
           "title",
+          "title_lang",
           "variant_label",
           "product_slug",
           "reason"
@@ -14986,6 +15031,21 @@
       "SuggestionOut": {
         "additionalProperties": false,
         "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "am",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -14997,7 +15057,8 @@
         },
         "required": [
           "slug",
-          "name"
+          "name",
+          "lang"
         ],
         "title": "SuggestionOut",
         "type": "object"
@@ -17875,7 +17936,7 @@
     },
     "/api/v1/admin/catalog/products": {
       "get": {
-        "description": "`missing_photo=true`: the approved products buyers cannot see because\nno photo is ready yet (D-113).",
+        "description": "`missing_photo=true`: the approved products buyers cannot see because\nno photo is ready yet (D-113). `shared_only=true`: without the shops' own listings.\nThe newest first, or with `oldest_first=true` the one that waits longest; `after`: the\nlast product of the page before, for the next page (D-150).",
         "operationId": "list_products_api_v1_admin_catalog_products_get",
         "parameters": [
           {
@@ -17935,6 +17996,43 @@
               "default": false,
               "title": "Missing Photo",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shared_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Shared Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "oldest_first",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Oldest First",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
             }
           }
         ],

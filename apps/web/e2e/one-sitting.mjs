@@ -340,6 +340,14 @@ with session_scope() as db:
     await accessible(buyer, `a product in Amharic only (${lang})`);
     await shot(buyer, `product-${lang}`);
   }
+  // So do the suggestions of the search box (D-150).
+  for (const lang of ['am', 'en']) {
+    await buyer.goto(`${BASE}/${lang}`, { waitUntil: 'networkidle' });
+    await buyer.locator('#q').fill(NAMES[0]);
+    const suggested = buyer.locator('#q-suggestions a').filter({ hasText: NAMES[0] }).first();
+    await suggested.waitFor();
+    expect(await suggested.getAttribute('lang') === (lang === 'en' ? 'am' : null), `a suggestion's language on the ${lang} page`);
+  }
   const shown = mine.find((row) => row.title === NAMES[0]);
   const after = (await listings()).find((row) => row.title === NAMES[0]);
   expect(shown.slug === after.slug && after.shown_to_buyers, 'the first product is not shown');

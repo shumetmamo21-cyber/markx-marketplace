@@ -15,6 +15,7 @@ import { DigitalSteps } from "../DigitalSteps";
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
+import { Naming } from "../ShopWords";
 import { ListingWords } from "./ListingWords";
 import { type Photo, PhotoPicker } from "./PhotoPicker";
 
@@ -89,7 +90,7 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
       <div ref={words} className="empty:hidden">
         {from.again ? (
           <Note tone="ask" role="status" className="space-y-2">
-            <p className="font-semibold">{arrived ? fill(l.arrivedLate, { title: arrived.title }) : l.draftBack}</p>
+            <p className="font-semibold">{arrived ? <Naming words={l.arrivedLate} at="title" page={lang}>{arrived.title}</Naming> : l.draftBack}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {arrived ? <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}?created=before`} onClick={leave} className={BUTTON}>{l.arrivedOpen}</PageLink> : null}
               <button
@@ -344,7 +345,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wa
       {before ? (
         <div ref={said}>
           <Note tone="ask" role="alert" className="space-y-2">
-            <p className="font-semibold">{fill(l.arrivedOther, { title: before.title })}</p>
+            <p className="font-semibold"><Naming words={l.arrivedOther} at="title" page={lang}>{before.title}</Naming></p>
             <PageLink href={`/${lang}/seller/${sellerId}/listings/${before.id}`} className={LINK}>{l.arrivedOpen}</PageLink>
           </Note>
         </div>

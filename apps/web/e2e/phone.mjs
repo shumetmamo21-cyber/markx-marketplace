@@ -184,8 +184,10 @@ export async function findOffers(call, enough) {
 /** The demo administrator, signed in to the staff area on a desktop screen. A
  * code opens one session, and another journey may have used this half minute's:
  * then the next one. Returns how many were refused. */
-export async function signInStaff(page, secret) {
-  await page.goto(`${BASE}/en/admin/sign-in`);
+/** `by`: the page they came for, which asks them to sign in first (D-150). */
+export async function signInStaff(page, secret, by = '/en/admin/sign-in') {
+  await page.goto(`${BASE}${by}`);
+  await page.waitForURL(/\/en\/admin\/sign-in/);
   await page.fill('input[name=phone]', '0911000900');
   await page.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
   for (let refusals = 0; ; refusals += 1) {

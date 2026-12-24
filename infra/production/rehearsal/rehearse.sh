@@ -1144,6 +1144,7 @@ project_number=123456789012
 python_image="$(sed -n 's/^ARG PYTHON_IMAGE=//p' "$repo/apps/api/Dockerfile")"
 standins_net=markx-rehearsal-standins
 launch_token="7000000001:REHEARSAL-$(random)"
+launch_chat=-1009876543210
 printf '%s\n' "$launch_token" > "$launch/telegram-token"; chmod 644 "$launch/telegram-token"
 install -d -m 700 "$launch_etc" "$launch_etc/secrets"
 install -m 600 "$launch/telegram-token" "$launch_etc/secrets/telegram-bot-token"
@@ -1157,7 +1158,7 @@ docker run -d --rm --name markx-rehearsal-google --network "$standins_net" -p 12
 docker run -d --rm --name markx-rehearsal-telegram --network "$standins_net" \
   -v "$repo/apps/api/tests/standins:/standins:ro" -v "$launch/telegram-token:/run/token:ro" \
   "$python_image" python /standins/telegram.py --listen 0.0.0.0:8081 --token-file /run/token \
-  --username markx_rehearsal_bot >/dev/null
+  --username markx_rehearsal_bot --chat="$launch_chat" >/dev/null
 for _ in $(seq 1 30); do curl -fsS --noproxy '*' -o /dev/null -H 'Metadata-Flavor: Google' \
   http://127.0.0.1:18090/computeMetadata/v1/project/numeric-project-id 2>/dev/null && break; sleep 1; done
 
@@ -1323,6 +1324,11 @@ fi
   && grep -q "ACTION        the backup RECOVERY key is still on this server" "$work/launch-1.txt" \
   && pass "secrets root's alone; the recovery key outside /etc/markx, and the summary asks for it to leave" \
   || fail "secret files and the recovery key"
+# D-150: what the closing words say of the alarms is asked of Telegram, and names no chat.
+grep -q "alerts        OFF: only to the log until a Telegram chat is set" "$work/launch-1.txt" \
+  && grep -q "ማንቂያዎች         ጠፍተዋል" "$work/launch-1.txt" \
+  && pass "without a chat the closing words say that the alarms are off, in English and Amharic" \
+  || fail "alerts, off: $(grep alerts "$work/launch-1.txt")"
 total=0; counted=0
 for s in postgres api worker web proxy backup; do
   id="$(launch_compose ps -q "$s" 2>/dev/null)"
@@ -1336,7 +1342,10 @@ done
   && pass "the long-running services' memory limits add up to $((total / 1048576)) MiB (an e2-small has 2 GB and 4 GB of swap)" \
   || fail "memory limits: $counted of 6 services running, $((total / 1048576)) MiB in all"
 
-# Twice: nothing made again, nothing overwritten, the same certificate.
+# Twice: nothing made again, nothing overwritten, the same certificate. The chat of the
+# alarms is written in by hand between the two, as the architect does (D-150).
+sed -i '/^MARKX_ALERT_TELEGRAM_CHAT_ID=/d' "$launch_etc/api.env"
+printf '%s\n' "MARKX_ALERT_TELEGRAM_CHAT_ID=$launch_chat" >> "$launch_etc/api.env"
 before="$(sha256sum "$launch_etc"/*.env "$launch_etc"/backup-*.key | sort)"
 certificate_before="$(openssl x509 -in "$launch_etc/tls/fullchain.pem" -noout -serial)"
 recovery_before="$(ls "$launch_recovery")"
@@ -1354,6 +1363,11 @@ grep -q "made now      nothing: every setting and secret was already there" "$wo
   && pass "run twice: the certificate is kept, not ordered again" || fail "the certificate after the second run"
 grep -q "site          ready over HTTPS" "$work/launch-2.txt" && pass "run twice: the site is still ready" \
   || fail "site after the second run"
+grep -q "alerts        ON: they reach a Telegram chat" "$work/launch-2.txt" \
+  && grep -q "ማንቂያዎች         በርተዋል" "$work/launch-2.txt" \
+  && ! grep -qF -e "$launch_chat" "$work/launch-2.txt" "$launch"/log/*.log \
+  && pass "with a chat they say that the alarms reach Telegram, and neither they nor the log name it" \
+  || fail "alerts, on: $(grep alerts "$work/launch-2.txt")"
 check "the second run printed no secret, nor did its log" prints_no_secret "$work/launch-2.txt" "$launch"/log/*.log
 env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" "$launch/opt-markx/infra/production/deploy.sh" status \
   > "$work/launch-status.txt" 2>&1 || true

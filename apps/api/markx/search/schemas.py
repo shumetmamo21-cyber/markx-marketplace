@@ -106,6 +106,8 @@ class ShelvesOut(ApiModel):
 class SuggestionOut(ApiModel):
     slug: str
     name: str
+    # The language of the name, where it is not the one that was asked for (D-150).
+    lang: Literal["am", "en"] | None
 
 
 class ProductRequestIn(ApiModel):
@@ -159,6 +161,8 @@ class AskedOut(ApiModel):
     # Left a number and was not signed in: nobody has called yet.
     to_call: bool
     called_at: datetime | None
+    # Called about "not yet", before "MarkX has it now" (D-150).
+    called_before_at: datetime | None
     answer: str | None
     answer_note: str | None
     answered_at: datetime | None

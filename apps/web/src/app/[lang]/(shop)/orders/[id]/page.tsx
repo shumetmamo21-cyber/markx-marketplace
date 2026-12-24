@@ -21,7 +21,7 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
-import { ShopWords } from "@/components/ShopWords";
+import { Naming, ShopWords } from "@/components/ShopWords";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -237,7 +237,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                     const offer = alternative.offer;
                     return (
                       <li key={alternative.order_item_id} className="space-y-2 rounded-card border border-line bg-white p-3 text-sm">
-                        <p className="text-slate">{fill(o.alternativeFor, { quantity: alternative.quantity, title: item?.title ?? "" })}</p>
+                        <p className="text-slate"><Naming words={fill(o.alternativeFor, { quantity: alternative.quantity })} at="title" page={lang}>{item?.title ?? ""}</Naming></p>
                         <p className="flex flex-wrap items-baseline justify-between gap-2">
                           <PageLink href={`/${lang}/s/${offer.store_slug}`} className="inline-flex min-h-12 items-center font-bold wrap-anywhere underline">{offer.store_name}</PageLink>
                           <span className="price text-lg">{formatPrice(offer.price_santim, lang)}</span>
