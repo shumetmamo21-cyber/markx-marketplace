@@ -404,6 +404,7 @@ def views(
             "can_answer_staff": payment is not None
             and payment.ended_by_staff_at is not None
             and payment.ended_by_staff_at > now - ANSWER_AFTER_END,
+            "answer_staff_days": ANSWER_AFTER_END.days,
             "can_end": ends is not None and now >= ends,
             "end_opens_at": ends,
         }

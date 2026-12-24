@@ -10,7 +10,7 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, ...priceFigures(n.params, lang), ...askedWords(n.params) });
+  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), ...priceFigures(n.params, lang), ...askedWords(n.params) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -33,6 +33,10 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template.startsWith("auth.")) return { text, href: `${accountHref(lang, "security")}${n.template === "auth.new_sign_in" ? "#security" : ""}` };
   return { text, href: null };
 }
+
+/** For how many days staff may be answered who ended an order (D-135). A message written
+ * before D-145 does not say: it was seven. */
+const answerDays = (p: Record<string, unknown>) => (typeof p.days === "number" ? p.days : 7);
 
 /** What a message about a shop's prices counts (D-139), and its day in words. */
 function priceFigures(p: Record<string, unknown>, lang: Locale): Record<string, string | number> {

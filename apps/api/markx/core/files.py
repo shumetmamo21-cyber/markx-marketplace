@@ -35,8 +35,9 @@ KINDS: dict[str, KindOfFile] = {
     ),
     "picture_copy": KindOfFile("public", "products/", ("product_images.file_key",)),
     "store_logo": KindOfFile("public", "stores/", ("stores.logo_key",)),
-    # A logo that no shop shows any more (D-137): the record of actions has its key.
-    "store_logo_taken_down": KindOfFile("private", "logos-taken-down/"),
+    # A logo that no shop shows any more (D-137): the record of actions has its key. And
+    # that of a suspended shop, whose row still has it (D-145).
+    "store_logo_taken_down": KindOfFile("private", "logos-taken-down/", ("stores.logo_key",)),
     "digital_file": KindOfFile("private", "digital/", ("digital_assets.storage_key",)),
     # The watch's own small picture, by which it asks whether the store is private.
     "privacy_canary": KindOfFile("private", "ops/"),

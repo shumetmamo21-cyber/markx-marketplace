@@ -82,7 +82,11 @@ def store_card(db: Session, slug: str) -> bytes:
     key = db.scalar(
         select(Store.logo_key)
         .join(Seller, Seller.id == Store.seller_id)
-        .where(Store.slug == slug, Seller.status == SellerStatus.ACTIVE)
+        .where(
+            Store.slug == slug,
+            Seller.status == SellerStatus.ACTIVE,
+            Store.logo_public_copy_removed_at.is_(None),
+        )
     )
     if key is None:
         raise _none()

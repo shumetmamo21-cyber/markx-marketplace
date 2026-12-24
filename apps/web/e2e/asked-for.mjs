@@ -11,6 +11,8 @@
 // 4. "MarkX has it now", with the product: the buyer reads it among their messages and
 //    it leads to the product; the shops' list is empty again. The guest is still to call,
 //    until staff say that they did.
+// 5. "Not yet", and later "MarkX has it now" after all (D-145): the buyer reads both, each
+//    once, and staff see one answer, the better one.
 //
 // English and Amharic, a phone's and a desktop's screen, axe.
 import { randomInt } from 'node:crypto';
@@ -109,6 +111,27 @@ try {
   await main(shop).getByRole('heading', { level: 1 }).waitFor();
   expect(await wish(shop).count() === 0, 'shops still read what MarkX has');
   console.log('4 the buyer is told, and the message leads to the product');
+
+  // 5. Not yet, and then after all.
+  const later = randomInt(1e5, 1e6);
+  await ask(buyer, 'en', `Weaving loom ${later}`);
+  const second = (page) => main(page).locator('[data-asked] > li').filter({ hasText: `${later}` });
+  await staff.goto(`${BASE}/en/admin/asked-for`);
+  await second(staff).getByRole('radio', { name: 'Not yet' }).check();
+  await second(staff).getByRole('button', { name: 'Send this answer' }).click();
+  await second(staff).waitFor({ state: 'detached' });
+  await inBothLanguages(staff, '/admin/asked-for?status=answered', second, 'an answer that may get better', { shots, name: 'asked-later' });
+  await staff.goto(`${BASE}/en/admin/asked-for?status=answered`);
+  await second(staff).getByLabel('Address of the product’s page').fill(`${BASE}/en/p/${slug}`);
+  await second(staff).getByRole('button', { name: 'MarkX has it now' }).click();
+  await second(staff).getByText('Whoever was signed in and was told').waitFor({ state: 'detached' });
+  await second(staff).locator(`a[href="/en/p/${slug}"]`).waitFor();
+  await buyer.goto(`${BASE}/en/account?show=messages`);
+  const heard = main(buyer).locator('li').filter({ hasText: `${later}` });
+  await heard.first().waitFor();
+  expect(await heard.count() === 2, `the buyer heard it ${await heard.count()} times`);
+  expect(await heard.locator(`a[href="/en/p/${slug}"]`).count() === 1, 'the better answer leads to the product once');
+  console.log('5 after “not yet” the better answer still comes, once');
 
   nothingElseWentWrong(Array.from({ length: refusals }, () => ['staff', 401]));
   console.log('WHO ASKS FOR A PRODUCT GETS AN ANSWER: ALL PASSED');

@@ -57,8 +57,20 @@ with **Telegram**, SMS off (SI-1, D-101).
    ```
 
    ```bash
-   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member=allUsers --role=roles/storage.objectViewer
+   gcloud storage buckets add-iam-policy-binding gs://markx-pictures-284929371615 --member=allUsers --role=roles/storage.legacyObjectReader
    ```
+
+   The last command gives everybody the role **Storage Legacy Object Reader**: they may
+   open a picture whose exact address they have, and may not list the pictures. Only
+   MarkX's own account, which has the role of the second command, lists them (D-145;
+   [Google: making data public](https://cloud.google.com/storage/docs/access-control/making-data-public)).
+   What everybody may do can be read at any time, and changes nothing:
+
+   ```bash
+   gcloud storage buckets get-iam-policy gs://markx-pictures-284929371615 --flatten="bindings[].members" --filter="bindings.members=allUsers" --format="value(bindings.role)"
+   ```
+
+   It answers one line, `roles/storage.legacyObjectReader`.
 
    (These need an account allowed to create buckets, for example the
    architect's own after `gcloud auth login`; the server's own account may

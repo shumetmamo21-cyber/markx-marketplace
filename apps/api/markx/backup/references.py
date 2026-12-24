@@ -11,7 +11,8 @@ Both run on a plain psycopg connection, so they work on the live database
   public, once `processed_at` is set, and only while they are there: those of a
   picture that was taken down are taken out (`public_copies_removed_at`, D-137;
   a set made before that column has them all);
-- a shop's logo, `<stores.logo_key>-256.webp`, public (S-03, D-106);
+- a shop's logo, `<stores.logo_key>-256.webp`, public (S-03, D-106), or in the private
+  store while the shop is suspended (D-145);
 - `gate_photos.file_key`, private (C-08, D-107), once that table exists;
 - `digital_assets.storage_key`, private, for a digital item's file (D-115;
   a link has no file), once that table exists.
@@ -32,7 +33,7 @@ from psycopg import Connection, sql
 from markx.core.files import KINDS
 from markx.core.storage import StoreName
 from markx.images.service import MAIN_SIDE, THUMB_SIDE
-from markx.sellers.logos import logo_file
+from markx.sellers.logos import kept_logo_file, logo_file
 
 # Columns named like a file's that name none.
 NOT_FILES = frozenset(
@@ -102,10 +103,23 @@ def file_references(conn: Connection[Any]) -> list[FileReference]:
         if processed:
             refs.append(FileReference("public", f"{file_key}-{THUMB_SIDE}.webp", "picture_thumb"))
             refs.append(FileReference("public", f"{file_key}-{MAIN_SIDE}.webp", "picture_main"))
-    rows = conn.execute(
-        "select logo_key from stores where logo_key is not null order by id"
-    ).fetchall()
-    refs += [FileReference("public", logo_file(row[0]), "store_logo") for row in rows]
+    # ... and migration 0046: the logo of a suspended shop is in the private store (D-145).
+    moved = conn.execute(
+        "select exists (select 1 from information_schema.columns where table_schema = 'public' "
+        "and table_name = 'stores' and column_name = 'logo_public_copy_removed_at')"
+    ).fetchone()
+    out: LiteralString = (
+        "logo_public_copy_removed_at is not null" if moved and moved[0] else "false"
+    )
+    for logo_key, suspended in conn.execute(
+        sql.SQL("select logo_key, {} from stores where logo_key is not null order by id").format(
+            sql.SQL(out)
+        )
+    ).fetchall():
+        if suspended:
+            refs.append(FileReference("private", kept_logo_file(logo_key), "store_logo"))
+        else:
+            refs.append(FileReference("public", logo_file(logo_key), "store_logo"))
     # A restore of an older set may predate migration 0023.
     gate_table = conn.execute("select to_regclass('public.gate_photos') is not null").fetchone()
     if gate_table and gate_table[0]:

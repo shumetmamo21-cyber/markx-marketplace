@@ -237,7 +237,10 @@ def test_a_missing_pictures_bucket_stops_the_launch_and_says_how_to_make_it(
     assert done.returncode == 1
     assert "the pictures bucket gs://markx-pictures-284929371615 does not answer" in done.stderr
     assert "gcloud storage buckets create gs://markx-pictures-284929371615" in done.stdout
-    assert "--member=allUsers --role=roles/storage.objectViewer" in done.stdout
+    # D-145: everybody may open a picture by its address, and nobody may list them.
+    assert "--member=allUsers --role=roles/storage.legacyObjectReader" in done.stdout
+    assert "storage.objectViewer" not in done.stdout
+    assert "nobody list the pictures" in done.stdout
 
 
 def test_a_server_that_may_only_read_storage_is_stopped_before_anything_changes(

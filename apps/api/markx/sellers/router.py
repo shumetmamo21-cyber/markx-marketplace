@@ -328,7 +328,16 @@ def change_buyer_payment_account(
 
 
 def _logo_url(store: Store) -> str | None:
-    return public_url(logo_file(store.logo_key)) if store.logo_key else None
+    if store.logo_key is None or store.logo_public_copy_removed_at is not None:
+        return None
+    return public_url(logo_file(store.logo_key))
+
+
+def _own_logo_url(store: Store) -> str | None:
+    """For the shop's own members: while it is suspended nobody else sees it (D-145)."""
+    if store.logo_key is not None and store.logo_public_copy_removed_at is not None:
+        return f"/api/v1/seller/{store.seller_id}/store/logo?v={store.logo_key[-24:]}"
+    return _logo_url(store)
 
 
 def _store_out(store: Store) -> StoreOut:
@@ -336,7 +345,7 @@ def _store_out(store: Store) -> StoreOut:
         slug=store.slug, name=store.name, description=store.description,
         return_policy=store.return_policy, working_hours=store.working_hours,
         areas_served=list(store.areas_served), telegram_channel=store.telegram_channel,
-        logo_url=_logo_url(store),
+        logo_url=_own_logo_url(store),
     )  # fmt: skip
 
 
@@ -368,6 +377,17 @@ def upload_store_logo(
     data = file.file.read(settings_store.get_int(db, "images.max_upload_bytes") + 1)
     store = service.set_store_logo(db, context.principal.actor(request), context.seller, data)
     return _store_out(store)
+
+
+@router.get("/{seller_id}/store/logo")
+def read_suspended_store_logo(context: AnyMember, db: Db) -> Response:
+    """The logo of a suspended shop, for its own members: it has no public address
+    until staff reinstate the shop (D-145)."""
+    return Response(
+        content=service.suspended_logo(db, context.seller.id),
+        media_type="image/webp",
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": "inline"},
+    )
 
 
 @router.delete("/{seller_id}/store/logo", response_model=StoreOut)

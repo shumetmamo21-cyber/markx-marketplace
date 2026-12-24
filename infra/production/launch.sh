@@ -204,10 +204,12 @@ check_google() {
         say "pictures apart from documents (blueprint F.6). Create it once (it costs storage only):"
         say "  gcloud storage buckets create gs://$bucket --location=europe-west3 --uniform-bucket-level-access"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=serviceAccount:\$(curl -s -H 'Metadata-Flavor: Google' $metadata_url/computeMetadata/v1/instance/service-accounts/default/email) --role=roles/storage.objectAdmin"
-        say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=allUsers --role=roles/storage.objectViewer"
+        say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=allUsers --role=roles/storage.legacyObjectReader"
+        say "The last one lets everybody open a picture by its address, and nobody list the pictures."
         say "(docs/DEPLOYMENT.md, 'Launching on the Google Cloud server'). Then run this again."
         say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። ማርክኤክስ የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
         say "(blueprint F.6)። ከላይ ባሉት ሦስት ትዕዛዞች አንድ ጊዜ ይፍጠሩት (የማከማቻ ወጪ ብቻ ነው)፤ ከዚያ ይህን እንደገና ያስኪዱት።"
+        say "የመጨረሻው ትዕዛዝ ማንም ሰው ሥዕልን በአድራሻው እንዲከፍት ይፈቅዳል፤ የሥዕሎቹን ዝርዝር ግን ማንም ማየት አይችልም።"
       fi
       fail "the $what bucket gs://$bucket does not answer this server's account (HTTP $status)" \
            "$what_am ባልዲ gs://$bucket ለዚህ ሰርቨር መለያ መልስ አይሰጥም (HTTP $status)።"

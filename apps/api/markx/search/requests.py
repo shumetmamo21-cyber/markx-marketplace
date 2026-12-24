@@ -6,7 +6,8 @@ of `product_requests`.
 * **Staff** read them in groups: the same words, however they were typed, are one thing
   people ask for (`wish_of`), with how many people asked. One answer goes to everybody of
   a group who still waits: "MarkX has it now" and the product, or "not yet", with a short
-  note. Whoever was signed in is told in MarkX and in Telegram.
+  note. Whoever was signed in is told in MarkX and in Telegram. After "not yet" the
+  better answer may still follow (D-145): it goes to those too, once.
 * **Whoever left a number and was not signed in is reached by a call only.** Such a
   request stays under "To call" until somebody marks the call, whatever was answered.
 * **No list has a number or an address in it,** also not one that somebody wrote into
@@ -256,7 +257,8 @@ def answer(
     product: str | None, note: str | None,
 ) -> int:  # fmt: skip
     """One answer for everybody who asked for the same as this request, still waits, and
-    had asked when the page was read (`seen_until`). Returns how many requests."""
+    had asked when the page was read (`seen_until`). "MarkX has it now" also goes to those
+    who were told "not yet" (D-145). Returns how many requests."""
     _name_wishes(db)
     wish = _get(db, request_id).wish
     found = _product(db, product or "") if kind == ADDED else None
@@ -266,11 +268,14 @@ def answer(
             db, actor, action="product_request.answer", target_type="product", target_id=found.id,
             seller_ids=[found.owner_seller_id, found.proposed_by_seller_id],
         )  # fmt: skip
+    waits: list[Any] = [ProductRequest.answer.is_(None)]
+    if kind == ADDED:
+        waits.append(ProductRequest.answer == NOT_YET)
     rows = list(
         db.scalars(
             select(ProductRequest)
             .where(
-                ProductRequest.wish == wish, ProductRequest.answer.is_(None),
+                ProductRequest.wish == wish, or_(*waits),
                 ProductRequest.created_at <= seen_until,
             )
             .order_by(ProductRequest.id)
@@ -283,6 +288,8 @@ def answer(
     note = (note or "").strip() or None
     told: set[uuid.UUID] = set()
     for row in rows:
+        if row.answer == NOT_YET:
+            row.not_yet_at = row.answered_at
         row.answer, row.answer_note = kind, note
         row.answered_at, row.answered_by_user_id = now, actor.user_id
         row.answer_product_id = found.id if found else None
@@ -394,7 +401,9 @@ def forget_numbers(db: Session, answered_before: datetime, now: datetime) -> int
     taken = 0
     for row in db.scalars(
         select(ProductRequest).where(
-            ProductRequest.answered_at < answered_before, ProductRequest.number_removed_at.is_(None)
+            # From the first answer on, whatever was said later (D-145).
+            func.coalesce(ProductRequest.not_yet_at, ProductRequest.answered_at) < answered_before,
+            ProductRequest.number_removed_at.is_(None),
         )
     ):
         query, note = without_reach(row.query), without_reach(row.note) if row.note else row.note

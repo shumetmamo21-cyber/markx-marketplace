@@ -179,8 +179,9 @@ def end_reported(
         db, actor, "order.end_reported", "seller_order", part.id, after={"reason": reason}
     )
     order = service._parent(db, part)
-    service._notify_buyer(db, part, order, "order.ended_by_staff")
-    service._notify_seller(db, part, order, "order.ended_by_staff_for_seller")
+    days = paying.ANSWER_AFTER_END.days
+    service._notify_buyer(db, part, order, "order.ended_by_staff", days=days)
+    service._notify_seller(db, part, order, "order.ended_by_staff_for_seller", days=days)
     return part
 
 

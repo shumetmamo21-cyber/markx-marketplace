@@ -5,7 +5,8 @@ its own words for every template (`apps/web/messages/*.json`); a message that
 leaves the server needs words here, in both languages.
 
 The rule that matters: **the only parameter an SMS may carry is the order
-code.** (Telegram: also the weekly message's figures, on a store's own
+code.** (Telegram: also the weekly message's figures, the shop's public name on a message
+about its prices, D-145, on a store's own
 order messages the product names, F-26, and on a buyer's own release message
 of a digital order its licence key, D-115; see `render_telegram`.) Never a buyer's or seller's name, phone number, address,
 handover code, price or product: an SMS sits unencrypted on a phone and at
@@ -273,15 +274,15 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.delivery_failed": {
         "en": "MarkX: the shop says that the delivery of order {code} did not succeed. Did you get "
-        "this order? Please say yes or no on your order page, within 7 days. It also shows what "
+        "this order? Please say yes or no on your order page, within {answer_days} days. It also shows what "
         "happens next.",
-        "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ7 ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
+        "am": "MarkX፦ ሱቁ የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
         "ወይም «አይ» ይበሉ። ቀጥሎ የሚሆነውንም እዚያ ያያሉ።",
     },
     "order.returned": {
         "en": "MarkX: the shop says that order {code} went back to it. Did you get this order? If "
-        "you have not told us yet, please say yes or no on your order page, within 7 days.",
-        "am": "MarkX፦ ሱቁ ትዕዛዝ {code} ወደ እሱ እንደተመለሰ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? እስካሁን ካልነገሩን በ7 ቀናት ውስጥ በትዕዛዝ "
+        "you have not told us yet, please say yes or no on your order page, within {answer_days} days.",
+        "am": "MarkX፦ ሱቁ ትዕዛዝ {code} ወደ እሱ እንደተመለሰ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? እስካሁን ካልነገሩን በ{answer_days} ቀናት ውስጥ በትዕዛዝ "
         "ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.payment_recorded": {
@@ -360,10 +361,10 @@ TELEGRAM_TEXTS |= ACCOUNT_TEXTS
 TELEGRAM_TEXTS |= {
     "order.did_you_get_it": {
         "en": "MarkX: the shop sent order {code} to you some days ago and has not told MarkX what "
-        "came of it. Did you get this order? Please say yes or no on your order page, within 7 "
+        "came of it. Did you get this order? Please say yes or no on your order page, within {answer_days} "
         "days.",
         "am": "MarkX፦ ሱቁ ትዕዛዝ {code}ን ከጥቂት ቀናት በፊት ልኮልዎታል፤ ምን እንደሆነ ግን ለMarkX አልገለጸም። ይህ ትዕዛዝ ደርሶዎታል? "
-        "በ7 ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
+        "በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.received_after_all_for_seller": {
         "en": "MarkX: the buyer of order {code} says they got it. You marked it as failed or "
@@ -422,16 +423,16 @@ TELEGRAM_TEXTS["order.digital_ended_unpaid"] = {
 # A digital order that was said to be paid, ended by MarkX staff (D-135).
 TELEGRAM_TEXTS["order.ended_by_staff"] = {
     "en": "MarkX: MarkX staff ended order {code}. The reason is on your order page, and you can "
-    "answer there for 7 days. MarkX never held your money: if you paid the shop, ask it to give the "
+    "answer there for {after_end_days} days. MarkX never held your money: if you paid the shop, ask it to give the "
     "money back.",
-    "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code}ን ዘግተዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ፤ እዚያ ለ7 ቀናት መመለስ ይችላሉ። MarkX "
+    "am": "MarkX፦ የMarkX ሰራተኞች ትዕዛዝ {code}ን ዘግተዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ፤ እዚያ ለ{after_end_days} ቀናት መመለስ ይችላሉ። MarkX "
     "ገንዘብዎን በፍጹም አልያዘም፤ ለሱቁ ከፍለው ከሆነ ገንዘቡን እንዲመልስልዎ ሱቁን ይጠይቁ።",
 }
 TELEGRAM_TEXTS["order.ended_by_staff_for_seller"] = {
     "en": "MarkX: MarkX staff ended order {code}, whose buyer said they had paid. The reason is on "
-    "the order’s page, and you can answer there for 7 days. If you did receive the money, give it "
+    "the order’s page, and you can answer there for {after_end_days} days. If you did receive the money, give it "
     "back to the buyer.",
-    "am": "MarkX፦ ገዢው ከፍያለሁ ያሉበትን ትዕዛዝ {code} የMarkX ሰራተኞች ዘግተዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ ለ7 ቀናት "
+    "am": "MarkX፦ ገዢው ከፍያለሁ ያሉበትን ትዕዛዝ {code} የMarkX ሰራተኞች ዘግተዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ ለ{after_end_days} ቀናት "
     "መመለስ ይችላሉ። ገንዘቡ ደርሶዎት ከሆነ ለገዢው ይመልሱ።",
 }
 # A Telegram account taken off for good (D-135). The first one goes to that very
@@ -439,11 +440,11 @@ TELEGRAM_TEXTS["order.ended_by_staff_for_seller"] = {
 TELEGRAM_TEXTS["telegram.removal_there"] = {
     "en": "MarkX: somebody signed in to a MarkX account, with its password, asked to take this "
     "Telegram account off it for good. From now on you cannot sign in to it with this Telegram "
-    "account, and its messages no longer come here. It is done in 7 days. If it was you, there is "
+    "account, and its messages no longer come here. It is done in {removal_days} days. If it was you, there is "
     "nothing to do. If the account is yours and it was not you: contact MarkX support at once. If "
     "MarkX sent an email to your own address, the link in it keeps everything as it was.",
     "am": "MarkX፦ የይለፍ ቃሉን አስገብቶ ወደ አንድ የMarkX መለያ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ ጠይቋል። "
-    "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። በ7 ቀናት ውስጥ ይፈጸማል። እርስዎ ከሆኑ "
+    "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። በ{removal_days} ቀናት ውስጥ ይፈጸማል። እርስዎ ከሆኑ "
     "ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወዲያውኑ የMarkX ድጋፍን ያግኙ። MarkX ወደ ራስዎ አድራሻ "
     "ኢሜይል ልኮ ከሆነ፣ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።",
 }
@@ -499,6 +500,21 @@ TELEGRAM_PLACEHOLDERS: dict[str, str] = {
     "limit": "limit_days",
     "day": "first_day",
 }
+
+
+def _days_of_the_rules() -> dict[str, int]:
+    """Days that a text names and the code has as a rule (D-145), read where the rule is."""
+    from markx.accounts.telegram_removal import WAIT
+    from markx.orders.paying import ANSWER_AFTER_END
+    from markx.orders.received import ANSWER_WITHIN
+
+    return {
+        "answer_days": ANSWER_WITHIN.days,
+        "after_end_days": ANSWER_AFTER_END.days,
+        "removal_days": WAIT.days,
+    }
+
+
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MAX_COUNT = 1_000_000
 
@@ -556,6 +572,14 @@ PRODUCTS_LINE: dict[str, str] = {
 }
 MAX_PRODUCTS_TEXT = 200
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+# D-145: a message about a shop's prices says which shop, for somebody who has two: its
+# public name, on the first line, read when the message is sent (`offers/reminders.py`)
+# and never in an SMS.
+SHOP_PARAM = "shop_name"
+SHOP_TEMPLATES_PREFIX = "seller.prices_"
+SHOP_LINE: dict[str, str] = {"en": "Shop: {shop}", "am": "ሱቅ፦ {shop}"}
+MAX_SHOP_TEXT = 200
 
 # D-115 (the founder's request of 3 December 2026, part 3): a released
 # licence key reaches its buyer "on their order page and in Telegram". The
@@ -616,6 +640,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
     order message also gets its product names on a line of their own (F-26)."""
     lang = "en" if language == "en" else "am"
     words = (TELEGRAM_TEXTS.get(template) or ORDER_TEXTS.get(template) or GENERIC_TEXT)[lang]
+    for name, days in _days_of_the_rules().items():
+        words = words.replace("{" + name + "}", str(days))
     used = placeholders(words)
     if not used <= set(TELEGRAM_PLACEHOLDERS):
         raise UnsafeText(f"text for {template!r} uses {sorted(used - set(TELEGRAM_PLACEHOLDERS))}")
@@ -634,6 +660,16 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
                 raise UnsafeText(f"text for {template!r} needs a whole number for {name!r}")
             filled = str(value)
         words = words.replace("{" + name + "}", filled)
+    shop = params.get(SHOP_PARAM)
+    if shop is not None and template.startswith(SHOP_TEMPLATES_PREFIX):
+        if (
+            not isinstance(shop, str)
+            or not shop.strip()
+            or len(shop) > MAX_SHOP_TEXT
+            or _NOT_ONE_PLAIN_LINE.search(shop)
+        ):
+            raise UnsafeText(f"text for {template!r} needs one short line for the shop's name")
+        words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
     names = params.get(PRODUCTS_PARAM)
     if names is not None:
         if not template.startswith("order.") or not params.get("seller_order_id"):

@@ -130,6 +130,9 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     # Level 2 needs a visited shop (blueprint C.6); staff record the visit.
     shop_visited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Since when staff have the shop suspended (D-145); empty again once it is reinstated.
+    # A shop that is closed while it is suspended keeps it, and its pictures stay out.
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Verification is re-checked every year (blueprint D.3).
     recheck_due_on: Mapped[date | None] = mapped_column(Date)
     plan: Mapped[str] = mapped_column(Text, nullable=False, server_default="starter")
@@ -349,3 +352,6 @@ class Store(UUIDPrimaryKey, Timestamps, Base):
     )
     telegram_channel: Mapped[str | None] = mapped_column(Text)
     logo_key: Mapped[str | None] = mapped_column(Text)
+    # Since when the logo is in the private store only, because staff suspended the
+    # shop (D-145, `images/copies.py`); empty while buyers can open it.
+    logo_public_copy_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

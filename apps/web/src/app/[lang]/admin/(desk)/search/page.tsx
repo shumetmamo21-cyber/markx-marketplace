@@ -6,6 +6,9 @@ import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 
+/** How far back the list of searches looks. */
+const DAYS = 7;
+
 // What buyers searched for and did not find, and the synonym tool (AD-07).
 export default async function SearchToolsPage({ params }: PageProps<"/[lang]/admin/search">) {
   const { lang } = await params;
@@ -13,7 +16,7 @@ export default async function SearchToolsPage({ params }: PageProps<"/[lang]/adm
   const t = await getMessages(lang);
   const api = await serverApi();
   const [zero, synonyms] = await Promise.all([
-    api.GET("/api/v1/admin/search/zero-results", { params: { query: { days: 7 } } }),
+    api.GET("/api/v1/admin/search/zero-results", { params: { query: { days: DAYS } } }),
     api.GET("/api/v1/admin/search/synonyms", {}),
   ]);
   const a = t.admin;
@@ -22,7 +25,7 @@ export default async function SearchToolsPage({ params }: PageProps<"/[lang]/adm
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.searchTitle}</h1>
       <section className="space-y-2">
-        <h2 className="text-lg font-bold">{a.zeroTitle}</h2>
+        <h2 className="text-lg font-bold">{fill(a.zeroTitle, { days: DAYS })}</h2>
         {(zero.data ?? []).length === 0 ? <p className="text-slate">{a.noZero}</p> : null}
         <ul className="divide-y divide-line rounded-card border border-line bg-white">
           {(zero.data ?? []).map((row) => (

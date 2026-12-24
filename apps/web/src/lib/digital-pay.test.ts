@@ -8,10 +8,11 @@ import { nextActions } from "@/components/SellerOrderActions";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { cleanReference, copiedNumber, lastSaid, shownNumber } from "./digital-pay";
+import { fill } from "./i18n";
 import { describeNotification } from "./notifications";
 
 const claim = { id: "c-1", method: "telebirr", reference: "TESTONLY01", claimed_at: "2026-12-23T08:00:00Z", answer: null, answered_at: null };
-const payment = { can_end: false, ended_by_staff: false, can_answer_staff: false, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
+const payment = { can_end: false, ended_by_staff: false, can_answer_staff: false, answer_staff_days: 9, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
 
 describe("paying for a digital item (D-132)", () => {
   it("shows a telebirr number as people type it, and copies it without spaces", () => {
@@ -41,10 +42,11 @@ describe("paying for a digital item (D-132)", () => {
   });
   it("says how long an answer is read only while one is (D-137)", () => {
     for (const t of [en, am]) {
-      const says = (can_answer_staff: boolean, ended_by_staff = true) => renderToStaticMarkup(createElement(EndedByStaff, { payment: { ended_by_staff, can_answer_staff }, t }));
-      expect(says(true)).toContain(t.digitalPay.staffEnded);
+      const says = (can_answer_staff: boolean, ended_by_staff = true) => renderToStaticMarkup(createElement(EndedByStaff, { payment: { ended_by_staff, can_answer_staff, answer_staff_days: 9 }, t }));
+      expect(says(true)).toContain(fill(t.digitalPay.staffEnded, { days: 9 }));
+      expect(says(true)).toMatch(/9 (days|ቀናት)/);
       expect(says(false)).toContain(t.digitalPay.staffEndedOver);
-      expect(says(false)).not.toMatch(/\b7/);
+      expect(says(false)).not.toMatch(/\b[79]/);
       expect(says(false, false)).toBe("");
     }
   });

@@ -10,6 +10,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { staffRules } from "@/lib/rules";
 import { getMe } from "@/lib/session";
 
 const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
@@ -20,10 +21,11 @@ const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
 export default async function OrdersDeskPage({ params, searchParams }: PageProps<"/[lang]/admin/orders">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getMessages(lang);
+  const messages = await getMessages(lang);
   const raw = (await searchParams).code;
   const code = (typeof raw === "string" ? raw : "").trim().toUpperCase();
   const api = await serverApi();
+  const t = { ...messages, admin: staffRules(messages.admin, (await api.GET("/api/v1/help", {})).data) };
   const found = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
   const order = found?.data;
   // Evidence on each reported problem, for staff who handle cases; for other

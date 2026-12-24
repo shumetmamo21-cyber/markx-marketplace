@@ -19,7 +19,8 @@ migrates the database down; there is no down-migration on a server.
    **From D-137 on (migration `0043`)**, going back to a release before it works for
    the site and not for the backups: that release looks for public pictures that have
    been taken out since, so each of its backups is "incomplete". Go back only for as
-   long as it takes to roll forward.
+   long as it takes to roll forward. The same holds for a release before D-145
+   (migration `0046`) while a shop with a picture of its own is suspended.
 3. **Migrations ran and are not backward-compatible, or nobody knows**: do
    not run old code against the new schema. Roll **forward** with a fix
    instead. If data is damaged and a fix cannot wait, restore the database

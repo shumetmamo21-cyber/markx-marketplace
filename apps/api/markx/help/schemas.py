@@ -64,3 +64,19 @@ class HelpOut(ApiModel):
         description="Days that a new password or a newly confirmed address has to stand first."
     )
     emails_are_sent: bool
+    # -- older texts, which had their number written into them until D-145 --------------
+    digital_answer_days: int = Field(
+        description="Days in which both sides may answer staff who ended a digital order."
+    )
+    digital_look_again_days: int = Field(
+        description="Days after which a report that staff looked at comes back to their list."
+    )
+    made_to_order_days_at_most: int
+    document_link_minutes: int = Field(description="How long a link to a private file opens it.")
+    export_days_at_most: int
+    telegram_proof_minutes: int = Field(
+        description="Minutes after a sign-in with Telegram in which a new password may be chosen."
+    )
+    wrong_checks_days: int = Field(
+        description="Days in which staff see checks of an account that did not match."
+    )

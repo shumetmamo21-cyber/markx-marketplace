@@ -1031,7 +1031,9 @@ def _order_handlers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
     )
 
 
-def _notify_seller(db: Session, seller_order: SellerOrder, order: Order, template: str) -> None:
+def _notify_seller(
+    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
+) -> None:
     for user_id in _order_handlers(db, seller_order.seller_id):
         notifications.notify(
             db, user_id, template,
@@ -1039,18 +1041,24 @@ def _notify_seller(db: Session, seller_order: SellerOrder, order: Order, templat
                 "seller_id": str(seller_order.seller_id),
                 "seller_order_id": str(seller_order.id),
                 "order_code": order.code,
+                **more,
             },
         )  # fmt: skip
 
 
-def _notify_buyer(db: Session, seller_order: SellerOrder, order: Order, template: str) -> None:
+def _notify_buyer(
+    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
+) -> None:
     if order.buyer_user_id is None:
         # A guest gets the tracking link and nothing more (C-07, D-108): no
         # message, and above all none to the account that has the number.
         return
     notifications.notify(
         db, order.buyer_user_id, template,
-        {"order_id": str(order.id), "seller_order_id": str(seller_order.id), "order_code": order.code},
+        {
+            "order_id": str(order.id), "seller_order_id": str(seller_order.id),
+            "order_code": order.code, **more,
+        },
     )  # fmt: skip
 
 

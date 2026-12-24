@@ -58,6 +58,13 @@
 #                  setting on, a failed update): the automatic return checks
 #                  the old release with the setting forced off and refuses;
 #                  then a roll forward, and the run ends with the setting off
+#   front door     (D-145) other settings of nginx reach the front door with the next
+#   settings       deployment, rollback or automatic return, and not before, also
+#                  not when it is started again; the same settings leave it alone;
+#                  settings that nginx refuses stop deploy.sh before anything
+#                  changes; `status` says which it runs with
+#   the builder's  (D-145) after a deployment the image builder's memory is cut, and
+#   memory         the next build still finds what it needs
 #   shutdown       every service stops on SIGTERM within its grace period
 #   the launch     (D-111) infra/production/launch.sh, run twice as on
 #                  markx-server, with stand-ins for Google (storage and the
@@ -98,6 +105,9 @@ if [[ -n "${MARKX_BUILD_CA:-}" ]]; then
 fi
 export MARKX_DEPLOY_REHEARSAL=1
 export MARKX_DEPENDENCY_SERVICES="postgres minio"
+# D-145: nginx's settings come from a copy, which the checks below change.
+export MARKX_PROXY_SOURCE_DIR="$work/nginx"
+cp -R "$prod/nginx" "$MARKX_PROXY_SOURCE_DIR"
 # D-103: the whole rehearsal names its images with a prefix of its own, so
 # deploy, rollback and recovery prove they use MARKX_IMAGE_PREFIX.
 prefix="markx-rehearsal"
@@ -140,6 +150,13 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+
+# What the image builder remembers of earlier builds, in bytes (D-145), beside what an
+# image has as well: that takes no room of its own and is not pruned.
+builder_memory() {
+  docker system df --format '{{.Type}}|{{.Reclaimable}}' | sed -n 's/^Build Cache|//p' \
+    | awk '{ n = $1 + 0; u = $1; gsub(/[0-9.]/, "", u); f["B"] = 1; f["kB"] = 1e3; f["MB"] = 1e6; f["GB"] = 1e9; printf "%.0f\n", n * f[u] }'
+}
 
 random() { head -c 32 /dev/urandom | base64 | tr -d '/+=' | cut -c1-32; }
 
@@ -756,7 +773,19 @@ echo "== rollback"
 image_of() { docker inspect "$(compose ps -q "$1")" --format '{{.Config.Image}}'; }
 release_images_of() { echo "$(image_of api) $(image_of worker) $(image_of web) $(image_of backup)"; }
 images_of_release() { echo "$prefix/api:$1 $prefix/api:$1 $prefix/web:$1 $prefix/backup:$1"; }
+# D-145: which container the front door is and since when it runs; the mark that a
+# setting of nginx puts into every page; and settings with another mark.
+front_door() { docker inspect "$(compose ps -q proxy)" --format '{{.Id}} {{.State.StartedAt}}'; }
+door_mark() { https -D - -o /dev/null "$url/healthz" | tr -d '\r' | sed -n 's/^x-rehearsal: //ip'; }
+door_settings() { # mark, one more line of settings (or nothing)
+  rm -rf "$MARKX_PROXY_SOURCE_DIR"; cp -R "$prod/nginx" "$MARKX_PROXY_SOURCE_DIR"
+  sed -i "s|^    add_header Strict-Transport-Security .*|&\n    add_header X-Rehearsal \"$1\" always;\n${2:-}|" "$MARKX_PROXY_SOURCE_DIR/templates/markx.conf.template"
+  echo "# rehearsal: $1" >> "$MARKX_PROXY_SOURCE_DIR/nginx.conf"
+  # As on a server whose code was cloned with a strict umask (D-112).
+  chmod -R go-rwx "$MARKX_PROXY_SOURCE_DIR"
+}
 for i in api web backup; do docker tag "$prefix/$i:rehearsal-1" "$prefix/$i:rehearsal-2"; done
+door_before="$(front_door)"
 if MARKX_RELEASE=rehearsal-2 "$prod/deploy.sh" rollback rehearsal-2 > "$work/rollback.txt" 2>&1 \
   && [[ "$(release_images_of)" == "$(images_of_release rehearsal-2)" ]]; then
   pass "deploy.sh rollback starts another release's images, the backup service's too, verified"
@@ -764,6 +793,54 @@ else
   fail "rollback ($(release_images_of))"; tail -30 "$work/rollback.txt"
 fi
 export MARKX_RELEASE=rehearsal-2
+[[ -n "$door_before" && "$(front_door)" == "$door_before" ]] \
+  && pass "a rollback with the same settings of nginx leaves the front door alone (the same container, not started again)" \
+  || fail "the front door was touched by a rollback with the same settings"
+
+# -- 8b. the front door's settings (D-145) -----------------------------------------------
+
+echo "== the front door's settings"
+door_status() { "$prod/deploy.sh" status > "$work/status-door.txt" 2>&1; grep -q "$1" "$work/status-door.txt"; }
+check "deploy.sh status says that the front door runs with the settings of the code" \
+  door_status "^front door: it runs with the settings of the code here"
+# Only the settings change, in both kinds of file; the Compose file does not.
+door_settings one
+door_status "^!! front door: it runs with OTHER settings than the code here" && [[ "$(door_mark)" == "" ]] \
+  && pass "deploy.sh status says so when newer settings lie in the code and have not reached the front door" \
+  || { fail "status with newer settings in the code"; grep "front door" "$work/status-door.txt"; }
+door_before="$(front_door)"
+compose restart proxy >/dev/null 2>&1; for _ in $(seq 1 30); do [[ "$(code "$url/healthz")" == 200 ]] && break; sleep 1; done
+[[ "$(front_door)" != "$door_before" && "$(code "$url/healthz")" == 200 && "$(door_mark)" == "" ]] \
+  && pass "a front door that is only started again keeps the settings that were tried" || fail "the front door after a restart: $(door_mark)"
+if "$prod/deploy.sh" rollback rehearsal-2 > "$work/rollback-door.txt" 2>&1 && [[ "$(door_mark)" == one ]] \
+  && [[ "$(compose exec -T proxy cat /etc/nginx/nginx.conf)" == *"# rehearsal: one"* ]]; then
+  pass "after a rollback the front door runs with the settings of the code at that moment"
+else
+  fail "the front door after a rollback: $(door_mark)"; tail -20 "$work/rollback-door.txt"
+fi
+check "... and deploy.sh status says so" door_status "^front door: it runs with the settings of the code here"
+
+# Settings that nginx refuses.
+everything_running() { for s in postgres minio api worker web proxy backup; do docker inspect "$(compose ps -q "$s")" --format '{{.Id}} {{.State.StartedAt}}'; done; }
+running_before="$(everything_running)"; log_before="$(cat "$config/releases.log")"; sets_before="$(ls "$backups" | sort)"
+kept_before="$(ls -A "$config/proxy-settings" | sort)"
+door_settings two "    no_such_directive on;"
+for how in "deploy rehearsal-3" "rollback rehearsal-2"; do
+  # shellcheck disable=SC2086
+  "$prod/deploy.sh" $how > "$work/refused-door.txt" 2>&1 && st=0 || st=$?
+  if [[ $st -ne 0 ]] && grep -q 'unknown directive "no_such_directive"' "$work/refused-door.txt" \
+    && grep -q "Nothing was changed: the site runs as before" "$work/refused-door.txt" \
+    && ! grep -q -E "== (build|the database|a verified|the one-time|start)" "$work/refused-door.txt" \
+    && [[ "$(everything_running)" == "$running_before" && "$(cat "$config/releases.log")" == "$log_before" ]] \
+    && [[ "$(ls "$backups" | sort)" == "$sets_before" && "$(ls -A "$config/proxy-settings" | sort)" == "$kept_before" ]] \
+    && [[ "$(door_mark)" == one ]]; then
+    pass "settings that nginx refuses stop '${how%% *}' before anything is changed; the front door goes on"
+  else
+    fail "$how with settings that nginx refuses (exit $st, $(door_mark))"; tail -20 "$work/refused-door.txt"
+  fi
+done
+door_settings one # as they run now
+
 refuse "rollback refuses a release whose images are not here" "$prod/deploy.sh" rollback no-such-release
 docker image rm "$prefix/backup:rehearsal-2" >/dev/null 2>&1 || true
 refuse "rollback refuses a release whose backup image is missing" "$prod/deploy.sh" rollback rehearsal-2
@@ -816,6 +893,7 @@ services:
 OVERRIDE
 }
 if broken_release broken-a no; then
+  door_settings three
   MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/broken-a.yaml" "$prod/deploy.sh" deploy rehearsal-3 \
     > "$work/deploy-3.txt" 2>&1 && st=0 || st=$?
   if [[ $st -ne 0 ]] && grep -q "rehearsal-2 is running again, verified" "$work/deploy-3.txt" \
@@ -828,6 +906,8 @@ if broken_release broken-a no; then
   fi
   [[ "$(https "$url/api/v1/healthz/ready")" == *'"status":"ready"'* ]] \
     && pass "and the site is ready through the proxy" || fail "site after the automatic return"
+  [[ "$(door_mark)" == three ]] && pass "and the front door runs with the settings of the code (D-145)" \
+    || fail "the front door after the automatic return: $(door_mark)"
   grep -q " deploy rehearsal-3$" "$config/releases.log" && fail "the failed release was recorded as deployed" \
     || pass "the failed release is never recorded as deployed"
 else
@@ -971,6 +1051,7 @@ fi
 # that is not one of the three.
 if broken_release fixed yes healthy; then
   docker tag "$prefix/api:rehearsal-1" "$prefix/other:rehearsal-4"
+  door_settings four
   if MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" "$prod/deploy.sh" deploy rehearsal-7 \
     > "$work/deploy-7.txt" 2>&1 \
     && [[ "$(https "$url/api/v1/healthz/ready")" == *'"schema":"current"'* ]] \
@@ -980,6 +1061,8 @@ if broken_release fixed yes healthy; then
   else
     fail "the roll forward"; tail -30 "$work/deploy-7.txt"
   fi
+  [[ "$(door_mark)" == four ]] && grep -q "^front door: it runs with the settings of the code here" "$work/deploy-7.txt" \
+    && pass "after a deployment the front door runs with the settings of the code (D-145)" || fail "the front door after a deployment: $(door_mark)"
   left="$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^$prefix/" | grep ':rehearsal-' | sort | tr '\n' ' ')"
   wanted="$(for r in 1 2 7; do for i in api web backup; do echo "$prefix/$i:rehearsal-$r"; done; done; echo "$prefix/other:rehearsal-4")"
   wanted="$(sort <<< "$wanted" | tr '\n' ' ')"
@@ -989,6 +1072,34 @@ if broken_release fixed yes healthy; then
   docker volume inspect "$(docker inspect "$(compose ps -q postgres)" --format '{{range .Mounts}}{{if .Name}}{{.Name}}{{end}}{{end}}')" >/dev/null 2>&1 \
     && pass "... the database's volume among it" || fail "the database's volume"
   docker image rm "$prefix/other:rehearsal-4" >/dev/null 2>&1 || true
+  # D-145: once more, with nothing changed: the front door is not touched. The
+  # builder's memory is cut to a third of what it is, volumes, images and files stay,
+  # and the build after it still finds its newest part.
+  door_before="$(front_door)"
+  memory_before="$(builder_memory)"; limit=$(( memory_before / 3 ))
+  everything_else() { docker image ls --format '{{.Repository}}:{{.Tag}}' | sort -u; docker volume ls -q | sort; ls "$config" "$backups" | grep -v '^markx-' | sort; }
+  others_before="$(everything_else)"
+  if MARKX_BUILD_CACHE_LIMIT="$limit" MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" "$prod/deploy.sh" deploy rehearsal-7 \
+    > "$work/deploy-7b.txt" 2>&1; then
+    [[ "$(front_door)" == "$door_before" ]] \
+      && pass "a deployment with the same settings leaves the front door alone" || fail "the front door was touched by a deployment with the same settings"
+  else
+    fail "the same release once more"; tail -30 "$work/deploy-7b.txt"
+  fi
+  memory_after="$(builder_memory)"
+  (( memory_before > 0 && memory_after <= limit + limit / 10 )) \
+    && pass "the image builder's memory is cut after a deployment ($(( memory_before / 1000000 )) MB, now $(( memory_after / 1000000 )) MB)" \
+    || fail "the image builder's memory: before $memory_before, limit $limit, now $memory_after"
+  [[ "$(everything_else)" == "$others_before" ]] \
+    && pass "... and nothing else: the images, the volumes and the settings are as they were" \
+    || { fail "something else changed with the builder's memory"; diff <(echo "$others_before") <(everything_else); }
+  started=$SECONDS
+  MARKX_COMPOSE_OVERRIDE="$MARKX_COMPOSE_OVERRIDE:$work/fixed.yaml" MARKX_RELEASE=rehearsal-7 \
+    docker compose "${compose_files[@]}" -f "$work/fixed.yaml" --env-file "$MARKX_COMPOSE_ENV" build api web backup > "$work/build-again.txt" 2>&1
+  steps="$(grep -c CACHED "$work/build-again.txt")"
+  (( SECONDS - started <= 60 && steps > 0 )) \
+    && pass "... and the newest part is still there: the next build takes $((SECONDS - started)) s, $steps steps of it from memory" \
+    || { fail "the next build after the memory was cut: $((SECONDS - started)) s, $steps steps from memory"; tail -5 "$work/build-again.txt"; }
 else
   fail "making the fixed release"
 fi
@@ -1025,6 +1136,7 @@ done
 
 echo "== the launch script (D-111), twice, with stand-ins for Google, Telegram and Let's Encrypt"
 compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+unset MARKX_PROXY_SOURCE_DIR # the launch has a copy of the code of its own
 launch="$work/launch"; mkdir -p "$launch"
 launch_etc="$launch/etc"; launch_recovery="$launch/recovery"
 launch_host="127-0-0-1.sslip.io"

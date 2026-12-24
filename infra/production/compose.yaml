@@ -285,9 +285,12 @@ services:
       # Fill in only these two; leave nginx's own $variables alone.
       NGINX_ENVSUBST_FILTER: "^MARKX_"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/templates:/etc/nginx/templates:ro
-      - ./nginx/snippets:/etc/nginx/snippets:ro
+      # D-145: deploy.sh names the copy of ./nginx that nginx has tried, under a
+      # name made from its content, so that other settings start the front door
+      # again and the same ones leave it alone.
+      - ${MARKX_PROXY_SETTINGS_DIR:-./nginx}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${MARKX_PROXY_SETTINGS_DIR:-./nginx}/templates:/etc/nginx/templates:ro
+      - ${MARKX_PROXY_SETTINGS_DIR:-./nginx}/snippets:/etc/nginx/snippets:ro
       # fullchain.pem and privkey.pem (docs/runbooks/tls-certificates.md).
       - ${MARKX_TLS_DIR:-/etc/markx/tls}:/etc/nginx/tls:ro
       # Certificate challenges, written by the certificate tool on the host.

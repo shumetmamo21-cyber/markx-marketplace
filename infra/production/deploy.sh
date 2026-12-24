@@ -12,7 +12,8 @@
 #                                                 the same, for a COMPATIBLE rollback to a release
 #                                                 older than the database (docs/runbooks/rollback.md)
 #   infra/production/deploy.sh backup             one verified, encrypted backup set now
-#   infra/production/deploy.sh status             containers and health
+#   infra/production/deploy.sh status             containers, health, and whether the front door
+#                                                 runs with the settings of the code here (D-145)
 #   infra/production/deploy.sh certificate install DIR
 #                                                 put DIR/fullchain.pem and DIR/privkey.pem
 #                                                 in place, checked, and reload the proxy
@@ -40,7 +41,16 @@
 # PREFIX is MARKX_IMAGE_PREFIX, default "markx"): use the Git commit being
 # deployed (git rev-parse --short HEAD). Every release deployed is appended
 # to $MARKX_CONFIG_DIR/releases.log. After a deployment that was verified the
-# images of releases older than the last three are removed (D-137).
+# images of releases older than the last three are removed (D-137), and the
+# image builder's memory is cut to about 3 GB (D-145).
+#
+# The front door (nginx, the service "proxy") runs after every deploy and
+# rollback with the settings that lie in infra/production/nginx here at that
+# moment (D-145). They are tried first, in a container of their own; when
+# nginx refuses them the script stops and nothing was changed. A copy of
+# those that passed is kept in $MARKX_CONFIG_DIR/proxy-settings, and the front
+# door reads that copy: so what was not tried never reaches it, not even when
+# the server starts again while newer code already lies here.
 #
 # If anything fails AFTER the database was migrated (D-103), deploy goes
 # back to the last working release when that release accepts the migrated
@@ -305,6 +315,78 @@ cmd_check() {
   say "check: PASSED"
 }
 
+# -- the front door's settings (D-145) ----------------------------------------------------
+
+proxy_store="$config_dir/proxy-settings"
+# Only the rehearsal points this elsewhere (a copy whose settings it changes).
+proxy_source="${MARKX_PROXY_SOURCE_DIR:-$here/nginx}"
+
+# One word for the content of a folder of settings: the same files with the same
+# names give the same word, whoever owns them and whenever they were written.
+settings_word() { # folder
+  (cd "$1" && find nginx.conf templates snippets -type f -print0 | LC_ALL=C sort -z \
+    | xargs -0 sha256sum) | sha256sum | cut -c1-16
+}
+
+# Copy the settings of the code here, let nginx try the copy, and keep it. Every
+# later `compose up` of this run gives the front door that copy, under a name made
+# from its content: other settings are another name, so Compose starts the front
+# door again with them; the same settings are the same name, so it is not touched.
+# Called before anything was changed; it stops the script when nginx refuses them.
+take_proxy_settings() {
+  say "== the front door's settings"
+  local new word
+  mkdir -p "$proxy_store"; chmod 755 "$proxy_store"
+  new="$(mktemp -d "$proxy_store/.new.XXXXXX")"
+  # Readable by nginx's own user (uid 101), however strictly the code was cloned.
+  if ! cp -R "$proxy_source/nginx.conf" "$proxy_source/templates" "$proxy_source/snippets" "$new/" \
+    || ! chmod -R u+rwX,go+rX,go-w "$new"; then
+    rm -rf "$new"; fail "the front door's settings could not be copied to $proxy_store; nothing was changed"
+  fi
+  word="$(settings_word "$new")"
+  # Started as the front door is, with its certificate and hostname, but with no
+  # port and beside the one that runs. It ends once nginx has read everything.
+  if ! MARKX_PROXY_SETTINGS_DIR="$new" compose run --rm --no-deps -T proxy nginx -t \
+    > "$new.txt" 2>&1 < /dev/null; then
+    grep -v 'docker-entrypoint' "$new.txt" | tail -20 || true
+    rm -rf "$new" "$new.txt"
+    fail "nginx refuses the front door's settings in $proxy_source (see above). Nothing was changed: the site runs as before. Correct them and run this again."
+  fi
+  rm -f "$new.txt"
+  if [[ ! -d "$proxy_store/$word" ]]; then
+    mv -T "$new" "$proxy_store/$word"
+  elif [[ "$(settings_word "$proxy_store/$word")" == "$word" ]]; then
+    rm -rf "$new"
+  else
+    rm -rf "$new"
+    fail "somebody changed $proxy_store/$word by hand. Remove that folder and run this again. Nothing was changed."
+  fi
+  export MARKX_PROXY_SETTINGS_DIR="$proxy_store/$word"
+  say "   nginx accepts them ($word)"
+}
+
+# Does the front door that runs now have the settings of the code here? In words;
+# status 1 when it has not, or nobody can tell.
+proxy_settings_state() {
+  local container folder word
+  container="$(compose ps --status running -q proxy 2>/dev/null | head -1)"
+  if [[ -z "$container" ]]; then say "front door: not running"; return 1; fi
+  folder="$(docker inspect "$container" --format \
+    '{{range .Mounts}}{{if eq .Destination "/etc/nginx/templates"}}{{.Source}}{{end}}{{end}}' 2>/dev/null)" || folder=""
+  folder="${folder%/templates}"; word="$(settings_word "$proxy_source")"
+  if [[ "${folder##*/}" == "$word" && -d "$folder" && "$(settings_word "$folder")" == "$word" ]]; then
+    say "front door: it runs with the settings of the code here ($word)"
+  elif [[ "$folder" == */proxy-settings/* ]]; then
+    say "!! front door: it runs with OTHER settings than the code here (${folder##*/}, not $word)."
+    say "   The next deploy or rollback gives it those of the code."
+    return 1
+  else
+    say "!! front door: it was not started by this version of deploy.sh, so which settings it runs with"
+    say "   is UNKNOWN. The next deploy or rollback gives it those of the code ($word)."
+    return 1
+  fi
+}
+
 # -- deploy -----------------------------------------------------------------------------
 
 preflight() { # extra arguments for markx.ops.preflight
@@ -365,6 +447,9 @@ verified() {
 # waiting: it reports healthy only once a set newer than 26 hours exists,
 # which is not this script's to decide.
 start_built_release() {
+  # The front door last: one that gets other settings stops first, and may only do so
+  # once what stands behind it runs (D-145).
+  compose up -d --wait --no-build api worker web || { say "   the release did not become healthy"; return 1; }
   compose up -d --wait --no-build api worker web proxy || { say "   the release did not become healthy"; return 1; }
   compose up -d --no-build --no-deps backup || { say "   the backup service did not start"; return 1; }
   running_ok
@@ -458,6 +543,7 @@ cmd_deploy() {
   [[ "$(disk_state)" == ok ]] \
     || fail "the disk is nearly full (less than 3 GB or 10% free). Make room first: 'The disk is nearly full' in docs/runbooks/deploy.md. Nothing was changed."
   cmd_check
+  take_proxy_settings
   say "== build release $release"
   compose build api web backup
   say "== the new release's configuration check"
@@ -483,7 +569,9 @@ cmd_deploy() {
     recover "$release" "$previous"
   fi
   say "== start"
-  if ! compose up -d --wait --remove-orphans; then
+  # As in start_built_release: the front door goes on answering until the rest is well,
+  # so that a release that fails leaves it as it was.
+  if ! compose up -d --wait api worker web || ! compose up -d --wait --remove-orphans; then
     say "   the new release did not become healthy"
     recover "$release" "$previous"
   fi
@@ -493,7 +581,25 @@ cmd_deploy() {
   rm -f "$halt_file"
   verified
   say "deployed $release"
+  proxy_settings_state || true
   remove_old_images "$release" || say "   (old program files could not all be removed; nothing else is affected)"
+  cut_build_cache || say "   (the image builder's memory could not be cut; nothing else is affected)"
+}
+
+# D-145: what the image builder remembers of earlier builds grew to 7.6 GB on the
+# server. Cut to about this much once a new release runs and was verified: the
+# parts used longest ago go first, so the next build still finds the newest. What an
+# image has as well takes no room of its own: it is not counted and not removed.
+# PROVISIONAL (P-145-1): 3 GB. `builder prune` knows the builder's memory only: no
+# image, container, volume, backup, setting or code. Older versions of Docker
+# have another name for the same limit.
+build_cache_limit="${MARKX_BUILD_CACHE_LIMIT:-3GB}"
+cut_build_cache() {
+  local limit=--max-used-space
+  docker builder prune --help 2>/dev/null | grep -q -e "$limit" || limit=--keep-storage
+  say "== the image builder's memory (at most about $build_cache_limit; the newest part stays)"
+  docker builder prune --force "$limit" "$build_cache_limit" 2>&1 | grep -i '^total' | sed 's/^/   given back: /'
+  return "${PIPESTATUS[0]}"
 }
 
 # D-137: the program files (the three images) of releases that are no longer
@@ -560,11 +666,13 @@ cmd_rollback() {
   elif (( accept )); then
     say "   (--accept-newer-schema is not needed: $MARKX_RELEASE accepts the database as it is)"
   fi
+  take_proxy_settings
   start_built_release || fail "the rollback to $MARKX_RELEASE did not start cleanly; see docs/runbooks/rollback.md"
   record rollback "$MARKX_RELEASE"
   rm -f "$halt_file"
   verified
   say "rolled back to $MARKX_RELEASE (API, worker, web app, proxy and backup service)"
+  proxy_settings_state || true
   if newer_schema_setting_on; then
     say "REMEMBER: MARKX_ALLOW_NEWER_SCHEMA is on in $config_dir/api.env. Remove it before the next"
     say "deploy (deploy refuses to start while it is on)."
@@ -588,6 +696,7 @@ cmd_status() {
   say ""
   compose exec -T api python -c "import json, urllib.request; print(json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/healthz/ready', timeout=5)))" 2>/dev/null \
     || say "the API is not ready (or not running)"
+  proxy_settings_state || true
   tail -5 "$releases_log" 2>/dev/null || true
 }
 
@@ -956,5 +1065,5 @@ case "$command" in
            *) fail "watch: (nothing) | install-timer" ;;
          esac ;;
   escrow-secrets) cmd_escrow_secrets ;;
-  *) sed -n '2,54p' "$0"; exit 2 ;;
+  *) sed -n '2,/So: the automatic return checks the$/p' "$0"; exit 2 ;;
 esac

@@ -359,8 +359,18 @@ def files(conn: Connection[Any], private: ObjectStore, public: ObjectStore) -> d
     conn.execute(
         "update stores set logo_key = 'stores/' || id || '/logo-example' where logo_key is null"
     )
+    # The logo of a suspended shop lies in the private store (D-145).
+    out = {
+        str(row[0])
+        for row in conn.execute(
+            "select logo_key from stores where logo_public_copy_removed_at is not null"
+        ).fetchall()
+    }
     for n, key in enumerate(named("store_logo", "stores", "logo_key")):
-        put("store_logo", logo_file(key), webp, _picture("WEBP", 50 + n))
+        if key in out:
+            put("store_logo_taken_down", kept_logo_file(key), webp, _picture("WEBP", 50 + n))
+        else:
+            put("store_logo", logo_file(key), webp, _picture("WEBP", 50 + n))
     put("store_logo_taken_down", kept_logo_file("stores/example/logo-old"), webp,
         _picture("WEBP", 60))  # fmt: skip
     for key in named("digital_file", "digital_assets", "storage_key"):

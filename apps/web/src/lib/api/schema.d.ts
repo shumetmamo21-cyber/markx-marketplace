@@ -5285,7 +5285,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Suspended Store Logo
+         * @description The logo of a suspended shop, for its own members: it has no public address
+         *     until staff reinstate the shop (D-145).
+         */
+        get: operations["read_suspended_store_logo_api_v1_seller__seller_id__store_logo_get"];
         put?: never;
         /**
          * Upload Store Logo
@@ -6975,6 +6980,11 @@ export interface components {
          * @description How an accepted digital part is being paid (D-132).
          */
         DigitalPaymentOut: {
+            /**
+             * Answer Staff Days
+             * @default 0
+             */
+            answer_staff_days: number;
             /** Can Answer */
             can_answer: boolean;
             /**
@@ -7599,10 +7609,27 @@ export interface components {
             cancellation_pause_hours: number;
             /** Cancellations Before Pause */
             cancellations_before_pause: number;
+            /**
+             * Digital Answer Days
+             * @description Days in which both sides may answer staff who ended a digital order.
+             */
+            digital_answer_days: number;
+            /**
+             * Digital Look Again Days
+             * @description Days after which a report that staff looked at comes back to their list.
+             */
+            digital_look_again_days: number;
             /** Digital Silence Hours */
             digital_silence_hours: number;
+            /**
+             * Document Link Minutes
+             * @description How long a link to a private file opens it.
+             */
+            document_link_minutes: number;
             /** Emails Are Sent */
             emails_are_sent: boolean;
+            /** Export Days At Most */
+            export_days_at_most: number;
             /** Fee Cap Santim */
             fee_cap_santim: number | null;
             /**
@@ -7639,6 +7666,8 @@ export interface components {
             individuals_may_sell: boolean;
             /** Level To Be Seen */
             level_to_be_seen: number;
+            /** Made To Order Days At Most */
+            made_to_order_days_at_most: number;
             /** Photos At Most */
             photos_at_most: number;
             /** Price Hidden After Days */
@@ -7671,6 +7700,11 @@ export interface components {
              * @description How people reach MarkX for help (setting `support.contact`), as the founder wrote it. Empty until the founder fills it in.
              */
             support_contact: string;
+            /**
+             * Telegram Proof Minutes
+             * @description Minutes after a sign-in with Telegram in which a new password may be chosen.
+             */
+            telegram_proof_minutes: number;
             /** Telegram Removal Days */
             telegram_removal_days: number;
             /**
@@ -7680,6 +7714,11 @@ export interface components {
             telegram_removal_wait_days: number;
             /** Telegram Sign In Minutes */
             telegram_sign_in_minutes: number;
+            /**
+             * Wrong Checks Days
+             * @description Days in which staff see checks of an account that did not match.
+             */
+            wrong_checks_days: number;
         };
         /**
          * ImageOrderIn
@@ -10513,6 +10552,8 @@ export interface components {
             more: boolean;
             /** Shops */
             shops: components["schemas"]["ShopToCallOut"][];
+            /** Soon Days */
+            soon_days: number;
         };
         /**
          * SignInMethodsOut
@@ -21074,6 +21115,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_suspended_store_logo_api_v1_seller__seller_id__store_logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

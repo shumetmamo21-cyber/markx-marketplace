@@ -19,7 +19,8 @@ const RULES: Rules = {
   price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,
   level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
   bill_due_days: 116, bill_pause_after_days: 117, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
-  telegram_removal_wait_days: 121, emails_are_sent: true,
+  telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
+  document_link_minutes: 125, export_days_at_most: 126, telegram_proof_minutes: 127, wrong_checks_days: 128,
 };
 const LANGS = [["en", en as Messages], ["am", am as Messages]] as const;
 const said = (parts: { lines: string[] }[]) => parts.flatMap((part) => part.lines).join("\n");

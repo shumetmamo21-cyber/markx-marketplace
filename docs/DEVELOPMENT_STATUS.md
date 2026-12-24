@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (23 December 2026)
+## The state in short (24 December 2026)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -23,11 +23,13 @@
   told before its products are hidden (D-139); who asks for
   a product that MarkX does not have gets an answer (D-140); a link that is sent shows
   the product's photo and name (D-141); a guide for shops, and fourteen answers in Help (D-142);
-  GitHub looks at the live site every half hour and opens an issue when it does not answer (D-143).
+  GitHub looks at the live site every half hour and opens an issue when it does not answer (D-143);
+  the front door runs with the settings of the code after each deployment, and a suspended shop's
+  pictures are out of the public store (D-145).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-144 was deployed by the
+version the founder last put there; **none of D-126 to D-145 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -138,6 +140,18 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The front door, and what the last night left (24 December 2026, D-145)
+
+Part 1 of the founder's request of 24 December 2026, branch
+`claude/optimistic-pascal-qubj9i`, from `main` at `b357404`. After every deployment and every
+return to an older release nginx runs with the settings of the code on the server, tried
+first; the image builder's memory is cut to about 3 GB; a suspended shop's pictures leave the
+public store and come back with it; an owner who blocked the bot is warned by email; "MarkX
+has it now" may follow "not yet"; fourteen older texts take their number from the rule. One
+migration (`0046`). **Nothing was deployed.** The founder accepted the 25 values of D-137 to
+D-144. Five PROVISIONAL values, P-145-1 to P-145-5. Details: `docs/DECISIONS.md`, D-145.
+**Known:** Pillow 13.1.0 is not out; its exception ends on 15 January 2027.
 
 ## The last look at all seven parts together (24 December 2026, D-144)
 
