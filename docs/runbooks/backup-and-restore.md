@@ -112,9 +112,7 @@ The backup id is the start time and a random part, e.g.
 **What is not encrypted** (the manifest and `blobs.txt`) names no table and counts
 nothing: rows, files and sizes are in `details.mxb`, and the list of blobs is as
 long as the next power of two, at least 1,024 lines, filled with made-up names (BK-15).
-Which names are made up only the signing key can tell; two lists side by side show how
-many names are new. **Whoever may list the bucket
-still sees how many encrypted pieces lie there and how large each is.** A set from
+A set from
 before D-138 has its counts in the manifest and is read as before; a set from D-138
 on needs this version of MarkX, or a newer one, to be restored.
 

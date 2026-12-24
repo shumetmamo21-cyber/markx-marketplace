@@ -12753,7 +12753,7 @@ on the recovery machine has to use it too.
 | --- | --- | --- |
 | P-138-1 | Two sets once a week | Named by the founder |
 | P-138-2 | After 10 days without a weekly check that ended well staff are told, counted from the first backup of this version | One missed night is no reason |
-| P-138-3 | The list of blobs has at least 1,024 lines, then the next power of two | One list says at most in which range the number of files lies. Two lists side by side show how many names are new |
+| P-138-3 | The list of blobs has at least 1,024 lines, then the next power of two | The list says at most in which range the number of files lies |
 | P-138-4 | A weekly check ends after six hours | It must not keep the next night's backup waiting |
 
 ### 5. The existing tests that were changed
@@ -12792,9 +12792,6 @@ filled as well was followed (section 1).
 ### 8. What remains
 
 - The three values, for the founder to confirm.
-- **Whoever may list the bucket still sees how many encrypted pieces there are and how
-  large,** and whoever has two lists of blobs sees how many files are new between them.
-  Only somebody with rights on the bucket can.
 - **UNKNOWN:** how long the weekly check takes on the real bucket, and whether Google asks
   money for reading so much (within one region it is said to be free; not checked).
 

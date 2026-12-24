@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.backup import __main__ as cli
 from markx.backup import crypto, destination, manifest, restore, runner, weekly
-from markx.backup.contents import compare_files, compare_tables
+from markx.backup.contents import compare_files, compare_tables, tables
 from markx.backup.database import database_exists
 from markx.backup.destination import (
     DestinationError,
@@ -45,6 +45,7 @@ from markx.backup.runner import MIN_BLOB_LINES, real_blobs, run_backup
 from markx.backup.weekly import run_weekly_check
 from markx.core.files import KINDS
 from markx.core.storage import (
+    ObjectStorageSettings,
     StoredFileRefused,
     get_private_storage,
     get_public_storage,
@@ -69,11 +70,25 @@ from tests.storage.test_backup_recovery import (
 )
 
 
+@pytest.fixture
+def empty_stores(on_minio: ObjectStorageSettings) -> None:
+    """This run's two buckets are every test's: what others left there is no file of
+    the marketplace that is about to be made."""
+    client = make_s3_client(on_minio)
+    for bucket in (on_minio.private_bucket, on_minio.public_bucket):
+        for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket):
+            for item in page.get("Contents", []):
+                client.delete_object(Bucket=bucket, Key=item["Key"])
+    client.close()
+
+
 def _everything() -> None:
     """What `scripts/one_of_everything.py` does, in the tests' own database."""
     with SUPERUSER.connect(DATABASE) as conn:
         conn.execute("set session_replication_role = replica")
         one_of_everything.fill_tables(conn)
+        for table in tables(conn):
+            one_of_everything.fill_columns(conn, table)
         made = one_of_everything.files(conn, get_private_storage(), get_public_storage())
         conn.commit()
     assert set(made) == set(KINDS)
@@ -115,7 +130,7 @@ def _drill(s: Setup, monkeypatch: pytest.MonkeyPatch) -> dict[str, tuple[bool, s
 
 
 def test_one_of_everything_comes_back_byte_for_byte_and_anything_new_is_noticed(
-    setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    empty_stores: None, setup: Setup, db: DbSession, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:  # fmt: skip
     _marketplace(db)
     _everything()
@@ -150,7 +165,7 @@ def test_one_of_everything_comes_back_byte_for_byte_and_anything_new_is_noticed(
 
 
 def test_the_comparison_sees_one_changed_letter_and_one_changed_byte(
-    setup: Setup, db: DbSession, restored_db: str  # noqa: F811
+    empty_stores: None, setup: Setup, db: DbSession, restored_db: str  # noqa: F811
 ) -> None:  # fmt: skip
     _marketplace(db)
     _everything()
