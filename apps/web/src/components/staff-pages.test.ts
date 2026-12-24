@@ -31,7 +31,7 @@ describe("the staff's lists", () => {
   it.each(["", ...LISTS, "bills/", "fees/", "search/", "sellers/[id]/", "bills/[id]/"])("/admin/%s is an error with “Try again” when it could not be read", async (name) => {
     await expect(page(name)).rejects.toThrow("the API answered 500");
   });
-  it.each(LISTS)("/admin/%s says so to a role that may not open it", async (name) => {
+  it.each([...LISTS, "search/", "sellers/[id]/"])("/admin/%s says so to a role that may not open it", async (name) => {
     answer = { status: 403 };
     expect(await page(name)).toContain(en.admin.notAllowed);
   });

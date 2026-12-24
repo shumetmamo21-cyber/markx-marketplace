@@ -5,7 +5,7 @@ import { DocumentReview, SellerDecision, SellerStanding } from "@/components/adm
 import { Icon } from "@/components/Icon";
 import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
-import { found } from "@/lib/api/found";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
@@ -25,7 +25,8 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const seller = found(await api.GET("/api/v1/admin/sellers/{seller_id}", { params: { path: { seller_id: id } } }));
+  const seller = allowed(await api.GET("/api/v1/admin/sellers/{seller_id}", { params: { path: { seller_id: id } } }));
+  if (!seller) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   const a = staffRules(t.admin, (await api.GET("/api/v1/help", {})).data);
   const text = { admin: a, apiErrors: t.apiErrors };
   return (

@@ -22,6 +22,7 @@ export default async function SearchToolsPage({ params }: PageProps<"/[lang]/adm
   ]);
   const a = t.admin;
   const text = { admin: a, apiErrors: t.apiErrors };
+  if (zero.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.searchTitle}</h1>

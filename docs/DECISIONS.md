@@ -13696,7 +13696,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d148_today.py` (4), `staff-pages.test.ts` (34) and the journey
+`tests/api/test_d148_today.py` (4), `staff-pages.test.ts` (36) and the journey
 `e2e/staff-on-a-phone.mjs`. They fail on the code before D-148.
 
 **The independent review** found nothing wrong in who may see or do what. It found, and this part
