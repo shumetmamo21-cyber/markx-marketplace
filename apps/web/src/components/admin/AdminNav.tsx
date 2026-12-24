@@ -53,3 +53,9 @@ export function AdminSide({ home, groups, label, children }: { home: MenuItem; g
     </nav>
   );
 }
+
+/** One link of its own, marked while its page is open. */
+export function SideLinkHere({ item }: { item: MenuItem }) {
+  const here = under(usePathname(), item.href);
+  return <SideLink item={item} here={here} current={here ? "page" : undefined} />;
+}

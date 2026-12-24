@@ -151,7 +151,7 @@ async function checkColours(page, label) {
   const store = 'merkato-mobile';
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
-    `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in',
+    `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in', '/admin/new-authenticator',
     '/banned-items', '/help', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram',
     // D-123: every category, with its picture.
     '/categories',
@@ -210,7 +210,7 @@ async function checkColours(page, label) {
     '/admin/invitations', '/admin/catalog', '/admin/products', '/admin/products?missing_photo=1', '/admin/products/new',
     '/admin/products/new?category=phones', '/admin/setup', '/admin/listings', '/admin/listings?product=xiaomi-redmi-13c',
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
-    '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff',
+    '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff', '/admin/my-sign-in',
     // D-119: the account recovery tool.
     '/admin/accounts', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',
     // D-116: the shops' monthly bills and MarkX's fee.

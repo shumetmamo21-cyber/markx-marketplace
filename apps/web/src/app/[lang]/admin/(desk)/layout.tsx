@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
-import { AdminBar, AdminSide } from "@/components/admin/AdminNav";
+import { AdminBar, AdminSide, SideLinkHere } from "@/components/admin/AdminNav";
 import { OpeningScreen } from "@/components/OpeningScreen";
 import { SellerHeader } from "@/components/seller/SellerHeader";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -14,7 +14,7 @@ import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { STAFF_PLACE_HEADER, staffNext, staffSignIn } from "@/lib/staff-next";
 
-import { adminBar, adminGroups } from "./menu";
+import { adminBar, adminGroups, mySignIn } from "./menu";
 
 export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
@@ -37,6 +37,7 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
         <div className="hidden md:block">
           <AdminSide home={{ href: home, label: t.staffMenu.today, icon: HOME }} groups={groups} label={t.admin.title}>
             <p className="text-slate">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
+            <SideLinkHere item={{ ...mySignIn(lang), label: t.staffKeys.title }} />
             <SignOutButton label={t.admin.signOut} home={`${home}/sign-in`} />
           </AdminSide>
         </div>

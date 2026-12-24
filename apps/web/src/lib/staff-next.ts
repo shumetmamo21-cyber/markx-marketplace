@@ -4,7 +4,7 @@ import { safeNext } from "./safe-next";
  * `staff-next.test.ts` keeps the list in step with the folders of `admin/(desk)`. */
 export const STAFF_PAGES = new Set([
   "accounts", "asked-for", "audit", "bills", "catalog", "dashboard", "data-requests", "delivery", "dispatch", "exports",
-  "fees", "invitations", "listings", "more", "ops", "orders", "pictures", "problems", "products", "reports", "reviews",
+  "fees", "invitations", "listings", "more", "my-sign-in", "ops", "orders", "pictures", "problems", "products", "reports", "reviews",
   "search", "sellers", "settings", "setup", "shops-to-call", "staff", "without-sale",
 ]);
 

@@ -75,12 +75,17 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
 const FIRST: Partial<Record<GroupKey, string>> = { orders: "orders", shops: "sellers", products: "products" };
 const BAR = { orders: RECEIPT, shops: SHOP, products: BOX, money: WALLET } as const;
 
+/** A member of staff's own password and authenticator (D-151): every role has it, so it
+ * stands beside "Sign out" and in no group. */
+export const mySignIn = (lang: string) => ({ href: `/${lang}/admin/my-sign-in`, icon: LOCK });
+
 /** What stands at the bottom of a phone, as in the Seller centre: Today, three groups by a
  * short name, and "More" with all of them. `under`: the pages for which it is marked. */
 export function adminBar(lang: string, groups: MenuGroup[], t: Pick<Messages, "staffMenu">): (MenuItem & { under: string[] })[] {
   const m = t.staffMenu;
   const home = `/${lang}/admin`;
   const shown = groups.filter((group): group is MenuGroup & { key: keyof typeof BAR } => group.key in BAR).slice(0, 3);
+  const own = [mySignIn(lang).href]; // stands on "More", for every role
   const rest = groups.filter((group) => !shown.includes(group as (typeof shown)[number])).flatMap((group) => group.items.map((item) => item.href));
   return [
     { href: home, label: m.today, icon: HOME, under: [] },
@@ -88,6 +93,6 @@ export function adminBar(lang: string, groups: MenuGroup[], t: Pick<Messages, "s
       href: group.items.find((item) => item.href === `${home}/${FIRST[group.key]}`)?.href ?? group.items[0]!.href,
       label: m[`bar_${group.key}`], icon: BAR[group.key], under: group.items.map((item) => item.href),
     })),
-    { href: `${home}/more`, label: m.more, icon: GRID, under: rest },
+    { href: `${home}/more`, label: m.more, icon: GRID, under: [...rest, ...own] },
   ];
 }
