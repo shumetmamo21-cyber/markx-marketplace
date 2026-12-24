@@ -9142,6 +9142,10 @@
             "title": "Catalogue",
             "type": "array"
           },
+          "on_a_card": {
+            "title": "On A Card",
+            "type": "boolean"
+          },
           "product_slug": {
             "title": "Product Slug",
             "type": "string"
@@ -9164,7 +9168,8 @@
         "required": [
           "product_slug",
           "catalogue",
-          "real_photos"
+          "real_photos",
+          "on_a_card"
         ],
         "title": "ProductImagesOut",
         "type": "object"

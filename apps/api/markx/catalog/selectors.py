@@ -403,7 +403,7 @@ def public_pages(db: Session) -> dict[str, list[str]]:
     open: products that buyers see, shops that trade, categories in use."""
     products = db.scalars(
         select(Product.slug)
-        .where(visibility.shown_to_buyers())
+        .where(visibility.on_a_card())
         .order_by(Product.created_at.desc(), Product.id.desc())
         .limit(PRODUCTS_AT_MOST)
     )

@@ -194,32 +194,32 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     # A shop's prices that nobody confirmed (D-139): counts and a day only.
     "seller.prices_ending": {
-        "en": "MarkX: buyers will stop seeing {soon} of your products from {day}. MarkX hides a "
-        "product when its price has not been confirmed for {limit} days. Are your prices and stock "
-        "still right? One press on the button below keeps all of them on sale. If a price has "
-        "changed, open your products and correct it first.",
-        "am": "MarkX፦ ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማየት ያቆማሉ። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን "
-        "ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው "
-        "የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "en": "MarkX: from {day} buyers can no longer order {soon} of your products. MarkX takes "
+        "a product off sale when its price has not been confirmed for {limit} days. Are your "
+        "prices and stock still right? One press on the button below keeps all of them on sale. "
+        "If a price has changed, open your products and correct it first.",
+        "am": "MarkX፦ ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ "
+        "ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ "
+        "ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
     },
     "seller.prices_hidden": {
-        "en": "MarkX: buyers cannot see {hidden} of your products now. MarkX hides a product when "
-        "its price has not been confirmed for {limit} days. Are your prices and stock still right? "
-        "One press on the button below brings all of them back. If a price has changed, open your "
-        "products and correct it first.",
-        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ይደብቃል። "
-        "ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይመለሳሉ። ዋጋው የተቀየረ ካለ "
-        "መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "en": "MarkX: buyers can no longer order {hidden} of your products. MarkX takes a product "
+        "off sale when its price has not been confirmed for {limit} days. Are your prices and "
+        "stock still right? One press on the button below puts all of them back on sale. If a "
+        "price has changed, open your products and correct it first.",
+        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን "
+        "ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ ይመለሳሉ። "
+        "ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
     },
     "seller.prices_hidden_and_ending": {
-        "en": "MarkX: buyers cannot see {hidden} of your products now, and from {day} they will not "
-        "see {soon} more. MarkX hides a product when its price has not been confirmed for {limit} "
-        "days. Are your prices and stock still right? One press on the button below brings them "
-        "back and keeps the others. If a price has changed, open your products and correct it "
-        "first.",
-        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም፤ ከ{day} ጀምሮ ደግሞ {soon} ተጨማሪ ምርቶችን አያዩም። MarkX "
-        "ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ "
-        "ጊዜ ሲጫኑ የተደበቁት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "en": "MarkX: buyers can no longer order {hidden} of your products, and {soon} more from "
+        "{day}. MarkX takes a product off sale when its price has not been confirmed for {limit} "
+        "days. Are your prices and stock still right? One press on the button below puts them "
+        "back on sale and keeps the others. If a price has changed, open your products and "
+        "correct it first.",
+        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም፤ ከ{day} ጀምሮ ደግሞ {soon} ተጨማሪ ምርቶችንም ማዘዝ አይችሉም። MarkX "
+        "ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ "
+        "አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
     },
     # Somebody asked for a product that a search did not find (D-140). Not their words:
     # they are the person's own, and MarkX shows them.

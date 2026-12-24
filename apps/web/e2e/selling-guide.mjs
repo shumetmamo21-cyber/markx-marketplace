@@ -186,6 +186,8 @@ os.unlink(sys.argv[1])`);
   const toGuide = (page, lang = 'en') => main(page).locator(`a[href="/${lang}/selling"]`).first();
   await guest.goto(`${BASE}/en/sign-in?next=/en/seller`);
   await toGuide(guest).waitFor();
+  const link = (page, lang) => toGuide(page, lang);
+  await inBothLanguages(guest, '/sign-in?next=/en/seller', link, 'the way to the guide before an account', { shots, name: 'guide-from-sign-in' });
   const owner = await signedIn('a shop', SHOPS['merkato-mobile']);
   const shopId = (await caller(owner)('GET', '/api/v1/me')).body.sellers[0].seller_id;
   await owner.goto(`${BASE}/en/seller/${shopId}`, { waitUntil: 'networkidle' });
@@ -195,6 +197,7 @@ os.unlink(sys.argv[1])`);
   const anybody = await signedIn('somebody new', `0918${String(randomInt(0, 1e6)).padStart(6, '0')}`);
   await anybody.goto(`${BASE}/en/seller`);
   await toGuide(anybody).waitFor();
+  await inBothLanguages(anybody, '/seller', link, 'the way to the guide on "Become a seller"', { shots, name: 'guide-from-application' });
   console.log('3 Help answers every question; it, "Become a seller" and the Seller centre lead to the guide');
 
   nothingElseWentWrong(refused);

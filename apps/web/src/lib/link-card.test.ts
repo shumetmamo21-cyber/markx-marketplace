@@ -46,7 +46,7 @@ beforeEach(() => {
   vi.stubEnv("MARKX_PUBLIC_ORIGIN", "https://markx.example");
   answers = {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", slug: "galaxy-a16", description: "128 GB." },
-    "/api/v1/catalog/products/{slug}/images": { catalogue: [{ id: PHOTOS[0], main_url: "/m.webp", thumb_url: "/t.webp" }] },
+    "/api/v1/catalog/products/{slug}/images": { on_a_card: true, catalogue: [{ id: PHOTOS[0], main_url: "/m.webp", thumb_url: "/t.webp" }] },
     "/api/v1/catalog/categories/{slug}": { name: "Phones", slug: "phones" },
     "/api/v1/catalog/stores/{slug}": { name: "Hana Phones", slug: "hana-phones", description: "", logo_url: "https://media.example/stores/x/logo-abc-256.webp" },
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
@@ -73,7 +73,7 @@ describe("the card of a link", () => {
   it("has another address for another photo, and only the first words", async () => {
     const card = async () => (await head("(shop)/p/[slug]")).openGraph as { images: { url: string }[]; description: string };
     const before = (await card()).images[0]!.url;
-    answers["/api/v1/catalog/products/{slug}/images"] = { catalogue: [{ id: PHOTOS[1], main_url: "/m.webp", thumb_url: "/t.webp" }] };
+    answers["/api/v1/catalog/products/{slug}/images"] = { on_a_card: true, catalogue: [{ id: PHOTOS[1], main_url: "/m.webp", thumb_url: "/t.webp" }] };
     expect((await card()).images[0]!.url).not.toBe(before);
     answers["/api/v1/catalog/products/{slug}"] = { name: "Galaxy A16", slug: "galaxy-a16", description: "A phone\n with  words. ".repeat(250) };
     const { description } = await card();
@@ -81,6 +81,12 @@ describe("the card of a link", () => {
     expect(description).toMatch(/^A phone with words\. A phone .*[^ ]…$/);
     expect(firstWords("ስ".repeat(400))).toBe(`${"ስ".repeat(200)}…`);
     expect(firstWords(" \n ")).toBeUndefined();
+  });
+
+  it("has no photo of a product that is off sale: the page names MarkX's own picture", async () => {
+    const images = answers["/api/v1/catalog/products/{slug}/images"] as object;
+    answers["/api/v1/catalog/products/{slug}/images"] = { ...images, on_a_card: false };
+    expect((await head("(shop)/p/[slug]")).openGraph?.images).toEqual([{ url: "/markx-card.png", width: 1200, height: 630 }]);
   });
 
   it("does not repeat what somebody looks for", async () => {

@@ -25,7 +25,7 @@ The names say what a picture shows:
 - [Did you get this order? And answers about people's data](after-delivery.md): 15 pages, and what the bot says
 - [Taking a Telegram account off for good, and staff in a digital order](telegram-off.md): 12 pages, and what the bot and the email say
 - [What was taken down](taken-down.md): 4 pages
-- [A shop is told before its products are hidden](prices-confirmed.md): 4 pages and the bot's messages
+- [A shop is told before its products go off sale](prices-confirmed.md): 4 pages, the bot's messages and the email
 - [Who asks for a product gets an answer](asked-for.md): 6 pages and the bot's messages
 - [What a link that is sent shows](link-card.md): the cards of a chat, and the icon
-- [A guide for shops, and Help](selling-guide.md): 3 pages, and the guide on paper
+- [A guide for shops, and Help](selling-guide.md): 5 pages, and the guide on paper

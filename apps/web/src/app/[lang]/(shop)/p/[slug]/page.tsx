@@ -42,9 +42,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
   const product = await ifAnswered(() => load(lang, slug));
   if (!product) return {};
   const t = await getMessages(lang);
-  // A photo, when buyers see one (D-141): the API gives none for a product they do not.
-  const pictures = await ifAnswered(async () => (await (await serverApi()).GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } })).data?.catalogue ?? []);
-  const first = pictures?.find((picture) => picture.main_url);
+  // A photo, when buyers see one and somebody sells it (D-141, D-144): the API says so.
+  const pictures = await ifAnswered(async () => (await (await serverApi()).GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } })).data);
+  const first = pictures?.on_a_card ? pictures.catalogue.find((picture) => picture.main_url) : undefined;
   return publicPage({
     lang, t, path: `/p/${product.slug}`, title: product.name, description: product.description || undefined,
     // Another photo is another address: a chat keeps the card of the one it knows. The

@@ -1,4 +1,4 @@
-# A shop is told before its products are hidden (24 December 2026, D-139)
+# A shop is told before its products go off sale (24 December 2026, D-139)
 
 Taken by the journey `apps/web/e2e/prices-confirmed.mjs` on the demo shops.
 Tap a picture to see it large. **Everything in them is made up.** [All groups](README.md)
@@ -12,14 +12,14 @@ At the top of the Seller centre, from three days before.
 <p><img src="prices-ending-desktop-en.png" width="48%" alt="The first warning, computer, English">
 <img src="prices-ending-desktop-am.png" width="48%" alt="The first warning, computer, Amharic"></p>
 
-## One product is hidden, others will be
+## One product is off sale, others will be
 
-The same button brings them back and keeps the others.
+The same button puts it back on sale and keeps the others.
 
-<p><img src="prices-hidden-phone-en.png" width="48%" alt="One product is hidden, others will be, phone, English">
-<img src="prices-hidden-phone-am.png" width="48%" alt="One product is hidden, others will be, phone, Amharic"></p>
-<p><img src="prices-hidden-desktop-en.png" width="48%" alt="One product is hidden, others will be, computer, English">
-<img src="prices-hidden-desktop-am.png" width="48%" alt="One product is hidden, others will be, computer, Amharic"></p>
+<p><img src="prices-hidden-phone-en.png" width="48%" alt="One product is off sale, others will be, phone, English">
+<img src="prices-hidden-phone-am.png" width="48%" alt="One product is off sale, others will be, phone, Amharic"></p>
+<p><img src="prices-hidden-desktop-en.png" width="48%" alt="One product is off sale, others will be, computer, English">
+<img src="prices-hidden-desktop-am.png" width="48%" alt="One product is off sale, others will be, computer, Amharic"></p>
 
 ## The message in MarkX
 
@@ -45,18 +45,54 @@ The numbers and the day are examples. Under each stand two buttons: **✔ All my
 
 ### Three days before, and one day before
 
-> MarkX: buyers will stop seeing 3 of your products from 2027-03-15. MarkX hides a product when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below keeps all of them on sale. If a price has changed, open your products and correct it first.
+> MarkX: from 2027-03-15 buyers can no longer order 3 of your products. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below keeps all of them on sale. If a price has changed, open your products and correct it first.
 >
-> MarkX፦ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ገዢዎች 3 ምርቶችዎን ማየት ያቆማሉ። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> MarkX፦ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ገዢዎች 3 ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
 
 ### When it has happened
 
-> MarkX: buyers cannot see 2 of your products now. MarkX hides a product when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below brings all of them back. If a price has changed, open your products and correct it first.
+> MarkX: buyers can no longer order 2 of your products. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below puts all of them back on sale. If a price has changed, open your products and correct it first.
 >
-> MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን አያዩም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይመለሳሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ ይመለሳሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
 
-### When some are hidden and others will be
+### When some are off sale and others will be
 
-> MarkX: buyers cannot see 2 of your products now, and from 2027-03-15 they will not see 3 more. MarkX hides a product when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below brings them back and keeps the others. If a price has changed, open your products and correct it first.
+> MarkX: buyers can no longer order 2 of your products, and 3 more from 2027-03-15. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below puts them back on sale and keeps the others. If a price has changed, open your products and correct it first.
 >
-> MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን አያዩም፤ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ደግሞ 3 ተጨማሪ ምርቶችን አያዩም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ የተደበቁት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም፤ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ደግሞ 3 ተጨማሪ ምርቶችንም ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+
+## The email, to an owner without Telegram
+
+> **MarkX: Products of your shop are off sale / ምርቶችዎ ከሽያጭ ወርደዋል**
+>
+> MarkX
+>
+> Buyers can no longer order 2 of your products.
+>
+> From 2027-03-15 they can no longer order 3 more.
+>
+> MarkX takes a product off sale when its price has not been confirmed for 14 days.
+>
+> If your prices and stock are still right: open your products and press “All my prices and stock are still right” once. If a price has changed, correct it first.
+>
+> Open my products:
+> https://markx.example/en/seller/00000000-0000-0000-0000-000000000000/offers
+>
+> MarkX never asks for your password by email.
+> Help: https://markx.example/en/help
+>
+> ----------
+>
+> ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም።
+>
+> ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ገዢዎች 3 ምርቶችዎን ማዘዝ አይችሉም።
+>
+> ማርክኤክስ ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል።
+>
+> ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ከሆኑ፦ ምርቶችዎን ከፍተው «ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው»ን አንድ ጊዜ ይጫኑ። ዋጋው የተቀየረ ካለ መጀመሪያ ያስተካክሉት።
+>
+> ምርቶቼን ክፈት:
+> https://markx.example/am/seller/00000000-0000-0000-0000-000000000000/offers
+>
+> ማርክኤክስ የይለፍ ቃልዎን በኢሜይል በፍጹም አይጠይቅም።
+> እርዳታ፦ https://markx.example/am/help

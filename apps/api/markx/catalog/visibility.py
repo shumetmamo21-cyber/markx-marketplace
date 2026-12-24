@@ -38,7 +38,7 @@ from markx.catalog.models import (
     ProductStatus,
     ProductVariant,
 )
-from markx.offers.models import Offer
+from markx.offers.models import Offer, OfferStatus
 from markx.sellers.models import Seller, SellerStatus
 
 # A picture that counts for approval: uploaded and not failed or removed.
@@ -73,6 +73,23 @@ def listing_may_show() -> ColumnElement[bool]:
     return or_(Product.owner_seller_id.is_(None), and_(trades, ~taken_down))
 
 
+def off_sale_for_old_prices() -> ColumnElement[bool]:
+    """Nobody can order it now, because its shops did not confirm their prices (D-029,
+    D-139). A link that is sent shows no photo of it and no list for search engines names
+    it (D-144). PROVISIONAL (P-144-1): its page stays, without a price. A condition on
+    `Product`."""
+
+    def offered(status: OfferStatus) -> ColumnElement[bool]:
+        version, offer = aliased(ProductVariant), aliased(Offer)
+        return exists().where(
+            version.product_id == Product.id,
+            offer.variant_id == version.id,
+            offer.status == status.value,
+        )
+
+    return and_(offered(OfferStatus.STALE), ~offered(OfferStatus.ACTIVE))
+
+
 def shown_to_buyers() -> ColumnElement[bool]:
     """The SQL condition for "a buyer may see this product" (on `Product`)."""
     return and_(
@@ -80,6 +97,12 @@ def shown_to_buyers() -> ColumnElement[bool]:
         has_ready_photo(Product.id),
         listing_may_show(),
     )
+
+
+def on_a_card() -> ColumnElement[bool]:
+    """A link to it that somebody sends shows its photo, and the list of public pages
+    names it (D-141, D-144). A condition on `Product`."""
+    return and_(shown_to_buyers(), ~off_sale_for_old_prices())
 
 
 def is_shown(db: Session, product: Product) -> bool:

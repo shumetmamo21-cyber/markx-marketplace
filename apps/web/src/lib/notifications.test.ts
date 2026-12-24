@@ -49,15 +49,15 @@ describe("notifications", () => {
     const params = { seller_id: "x", reminder_id: "r-1", hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 };
     const said = describeNotification(en, "en", { template: "seller.prices_hidden_and_ending", params });
     expect(said.href).toBe("/en/seller/x/offers");
-    expect(said.text).toContain("Buyers cannot see 2 of your products now");
-    expect(said.text).toContain("from 15 Mar 2027 they will not see 3 more");
+    expect(said.text).toContain("Buyers can no longer order 2 of your products");
+    expect(said.text).toContain("and 3 more from 15 Mar 2027");
     for (const template of ["seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending"]) {
       for (const [t, lang] of [[en, "en"], [am, "am"]] as const) expect(describeNotification(t, lang, { template, params }).text).not.toContain("{");
     }
     // The top of the Seller centre says the same.
     expect(pricesText(en, "en", { hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toBe(said.text);
     expect(pricesText(en, "en", { hidden: 0, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toContain("one press keeps them on sale");
-    expect(pricesText(en, "en", { hidden: 2, soon: 0, first_day: null, limit_days: 14 })).toContain("one press brings them back");
+    expect(pricesText(en, "en", { hidden: 2, soon: 0, first_day: null, limit_days: 14 })).toContain("one press puts them back on sale");
   });
   it("tell whoever asked for a product the answer, and lead to it (D-140)", () => {
     const params = { request_id: "r-1", words: "Kenwood mixer", note: "The red one." };

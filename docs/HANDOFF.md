@@ -98,6 +98,19 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000 — The last look at all seven parts together (24 December 2026, D-144)
+
+The end of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part8`, from `main` at `6a40a73`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-144.
+
+**For the founder, in plain words:** the messages about old prices now say exactly what
+happens: buyers can no longer order the product. And your staff can answer "MarkX has it
+now" only with a product that somebody sells. **What needs you:** the value P-144-1.
+
+**For the next engineer:** "off sale" is the status `stale` of an offer; "hidden" is what
+`catalog/visibility.py` says of a product. Do not mix them in a sentence.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000 — Somebody looks from outside (24 December 2026, D-143)
 
 Part 7 of the founder's request for the night of 23 December 2026. Branch
@@ -230,8 +243,8 @@ no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-137.
 **For the founder, in plain words:**
 
 1. **A picture that you or a shop take down** can no longer be opened, not even with its
-   exact address. Phones and Google may remember it for a day; one that was put up
-   before this version, for up to a year.
+   exact address. Phones and Google may remember it for a day; that holds for
+   every picture stored from this version on.
 2. **The first day after you put this version on the server,** the public copies of all
    pictures, listings and logos that were taken down before are removed too. The
    originals stay.

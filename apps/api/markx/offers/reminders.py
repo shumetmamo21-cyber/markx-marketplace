@@ -165,6 +165,23 @@ def _trades() -> Any:
     return and_(Seller.status == SellerStatus.ACTIVE, Seller.bill_paused_at.is_(None))
 
 
+def can_be_ordered(db: Session, product_id: uuid.UUID) -> bool:
+    """Whether some shop sells this product at this moment."""
+    return (
+        db.scalar(
+            select(Offer.id)
+            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .join(Seller, Seller.id == Offer.seller_id)
+            .outerjoin(Inventory, Inventory.offer_id == Offer.id)
+            .where(Product.id == product_id, Offer.status == OfferStatus.ACTIVE)
+            .where(_on_sale(), _trades())
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def _soon(now: datetime, limit: int) -> Any:
     days = warn_days(limit)
     if not days:

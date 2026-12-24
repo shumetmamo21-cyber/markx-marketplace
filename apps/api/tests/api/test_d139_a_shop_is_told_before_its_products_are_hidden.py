@@ -514,9 +514,9 @@ def test_the_telegram_message_says_it_in_both_languages_with_the_button_and_the_
 ) -> None:
     count = _count(db, bazaar.a_id)
     for telegram_id, language, words, button, where in (
-        (7101, "en", f"stop seeing {count} of your products from 2027-03-15",
+        (7101, "en", f"from 2027-03-15 buyers can no longer order {count} of your products",
          "✔ All my prices and stock are still right", "/en/"),
-        (7101, "am", f"ገዢዎች {count} ምርቶችዎን ማየት ያቆማሉ", "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው", "/am/"),
+        (7101, "am", f"ገዢዎች {count} ምርቶችዎን ማዘዝ አይችሉም", "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው", "/am/"),
     ):  # fmt: skip
         user = _telegram(db, A_PHONE, telegram_id, language)
         db.execute(update(PriceReminder).values(day=PriceReminder.day - 30))
@@ -695,9 +695,9 @@ def test_an_owner_without_telegram_gets_one_email(
     _drain(clock.day(12, 8))
     (mail,) = [taken.message for taken in email_on.taken]
     text = mail.get_body(("plain",)).get_content()
-    assert "Your products will soon be hidden" in str(mail["Subject"])
-    assert "ምርቶችዎ በቅርቡ ይደበቃሉ" in str(mail["Subject"])
-    assert f"Buyers will stop seeing {count} of your products from 2027-03-15." in text
+    assert "Your products will soon be off sale" in str(mail["Subject"])
+    assert "ምርቶችዎ በቅርቡ ከሽያጭ ይወርዳሉ" in str(mail["Subject"])
+    assert f"From 2027-03-15 buyers can no longer order {count} of your products." in text
     assert f"/en/seller/{bazaar.a_id}/offers" in text
     assert f"/am/seller/{bazaar.a_id}/offers" in text
     # A notice like those of D-130, counted as one.

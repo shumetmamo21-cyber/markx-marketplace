@@ -82,6 +82,10 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
             for i, store in real
         ],
         "stores": named_stores(db, {store for _image, store in real}),
+        "on_a_card": db.scalar(
+            select(Product.id).where(Product.id == product.id, visibility.on_a_card())
+        )
+        is not None,
     }
 
 

@@ -100,7 +100,7 @@ MAX_SIGNED_URL_SECONDS = 300
 # How long a browser, and the provider in front of its bucket, may show a public
 # picture without asking again. The bytes under a key never change (D-062), but a
 # picture can be taken down (D-137): what remembers it forgets it within a day.
-# PROVISIONAL (P-137-3); it was a year.
+# PROVISIONAL (P-137-3).
 PUBLIC_FILE_CACHE = "public, max-age=86400"
 
 StoreName = Literal["private", "public"]

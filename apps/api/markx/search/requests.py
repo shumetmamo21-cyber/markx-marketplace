@@ -39,6 +39,7 @@ from markx.core.ids import uuid7
 from markx.core.reach import says_how_to_reach, without_reach
 from markx.core.security import keyed_hash
 from markx.notifications import service as notifications
+from markx.offers.reminders import can_be_ordered
 from markx.trust.conflict import refuse_conflict
 
 ADDED, NOT_YET, CALLED = "added", "not_yet", "called"
@@ -242,6 +243,11 @@ def _product(db: Session, address: str) -> Product:
             "request_product_unknown",
             "Buyers see no product with that address. Copy it from the product's page.",
         )
+    if not can_be_ordered(db, product.id):
+        raise ValidationFailed(
+            "request_product_not_on_sale",
+            "No shop sells that product now: buyers could not order it.",
+        )
     return product
 
 
@@ -283,7 +289,8 @@ def answer(
         row.status = "added" if kind == ADDED else "dismissed"
         if row.user_id is not None and row.user_id not in told:
             told.add(row.user_id)
-            params = {"request_id": str(row.id), "words": row.query, "note": note}
+            # Without a number they wrote among them: the message outlives the request's.
+            params = {"request_id": str(row.id), "words": without_reach(row.query), "note": note}
             if found is not None:
                 params["product_slug"] = found.slug
             notifications.notify(db, row.user_id, TOLD[kind], params)

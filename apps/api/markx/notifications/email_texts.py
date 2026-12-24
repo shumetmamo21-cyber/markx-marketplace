@@ -537,15 +537,15 @@ def _price_words(
     day = first_day.isoformat() if first_day else ""
     if code == "am":
         when = f"{amharic_date(first_day)} ({day})" if first_day else ""
-        because = f"ማርክኤክስ ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ይደብቃል።"
+        because = f"ማርክኤክስ ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል።"
         press = (
             "ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ከሆኑ፦ ምርቶችዎን ከፍተው «ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው»ን አንድ ጊዜ ይጫኑ። "
             "ዋጋው የተቀየረ ካለ መጀመሪያ ያስተካክሉት።"
         )
-        are = f"ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም።"
-        will = f"ከ{when} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማየት ያቆማሉ።"
+        are = f"ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም።"
+        will = f"ከ{when} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም።"
         return _Words(
-            subject="ምርቶችዎ ተደብቀዋል" if hidden else "ምርቶችዎ በቅርቡ ይደበቃሉ",
+            subject="ምርቶችዎ ከሽያጭ ወርደዋል" if hidden else "ምርቶችዎ በቅርቡ ከሽያጭ ይወርዳሉ",
             before=tuple(
                 part
                 for part in (are if hidden else "", will if soon else "", because, press)
@@ -553,19 +553,19 @@ def _price_words(
             ),
             button="ምርቶቼን ክፈት",
         )
-    because = f"MarkX hides a product when its price has not been confirmed for {limit_days} days."
+    because = f"MarkX takes a product off sale when its price has not been confirmed for {limit_days} days."
     press = (
         "If your prices and stock are still right: open your products and press “All my prices and "
         "stock are still right” once. If a price has changed, correct it first."
     )
-    are = f"Buyers cannot see {hidden} of your products now."
-    will = f"Buyers will stop seeing {soon} of your products from {day}."
+    are = f"Buyers can no longer order {hidden} of your products."
+    will = f"From {day} buyers can no longer order {soon} of your products."
     if hidden and soon:
-        will = f"From {day} they will not see {soon} more."
+        will = f"From {day} they can no longer order {soon} more."
     return _Words(
-        subject="Products of your shop are hidden"
+        subject="Products of your shop are off sale"
         if hidden
-        else "Your products will soon be hidden",
+        else "Your products will soon be off sale",
         before=tuple(
             part for part in (are if hidden else "", will if soon else "", because, press) if part
         ),

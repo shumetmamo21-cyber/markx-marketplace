@@ -8931,6 +8931,8 @@ export interface components {
         ProductImagesOut: {
             /** Catalogue */
             catalogue: components["schemas"]["PublicImageOut"][];
+            /** On A Card */
+            on_a_card: boolean;
             /** Product Slug */
             product_slug: string;
             /** Real Photos */
