@@ -78,7 +78,7 @@ def _rehearse(work: Path) -> int:
     store.buckets[BACKUPS].permissions["founder"] = set(READ_WRITE)
     store.start()
     server_env = {
-        **os.environ, "MARKX_BACKUP_DESTINATION": "gcs", "MARKX_BACKUP_DESTINATION_BUCKET": BACKUPS,
+        **{k: v for k, v in os.environ.items() if not k.startswith("MARKX_BACKUP_DESTINATION")}, "MARKX_BACKUP_DESTINATION": "gcs", "MARKX_BACKUP_DESTINATION_BUCKET": BACKUPS,
         "MARKX_BACKUP_DESTINATION_PREFIX": "markx/production",
         "MARKX_BACKUP_DESTINATION_ENDPOINT_URL": store.base_url,
         "MARKX_GCS_METADATA_URL": store.base_url, "MARKX_BACKUP_WORK_DIR": str(work / "backup"),
