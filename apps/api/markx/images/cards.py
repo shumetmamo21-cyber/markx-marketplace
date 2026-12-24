@@ -6,7 +6,8 @@ MarkX's white, in the measure those chats show large (1200 × 630), as a JPEG, w
 every one of them reads. No price and no other word stands on it: a card stays as it was
 when the link was sent (PROVISIONAL P-141-1).
 
-A product that buyers do not see, and a shop that does not trade, have none. Nothing is
+A product that buyers do not see or that is off sale because nobody confirmed its price,
+and a shop that does not trade, have none. Nothing is
 stored: the card is drawn from the public copy when a chat asks for it, and may be
 remembered as long as the photo itself (D-137).
 """
@@ -68,10 +69,10 @@ def _none() -> NotFound:
 
 
 def product_card(db: Session, slug: str) -> bytes:
-    product = db.scalar(select(Product).where(Product.slug == slug))
-    if product is None or not visibility.is_shown(db, product):
+    product_id = db.scalar(select(Product.id).where(Product.slug == slug, visibility.on_a_card()))
+    if product_id is None:
         raise _none()
-    key = first_main_keys(db, [product.id]).get(product.id)
+    key = first_main_keys(db, [product_id]).get(product_id)
     if key is None:
         raise _none()
     return draw(_read(key))

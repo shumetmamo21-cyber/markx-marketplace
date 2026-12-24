@@ -2,8 +2,8 @@
 address, a name or a link in a messenger. One rule for hiding it and for refusing it.
 
 It is made for free words about a product, so it looks for what a phone number is, not for
-every long row of digits: sizes, years and a phone's memory stay. Somebody who wants to
-hide a number from it can: staff read what they release to shops.
+every long row of digits: sizes, years and a phone's memory stay. Staff read what they
+release to shops besides.
 """
 
 from __future__ import annotations

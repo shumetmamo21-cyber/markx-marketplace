@@ -60,7 +60,7 @@ try {
   expect(count >= 2, `the demo shop has ${count} products on sale`);
   await inBothLanguages(page, centre, says, 'the first warning', { shots, name: 'prices-ending' });
   await page.goto(`${BASE}/en${centre}`);
-  expect((await says(page).innerText()).includes(`Buyers will stop seeing ${count} of your products from `), await says(page).innerText());
+  expect((await says(page).innerText()).match(new RegExp(`From .* buyers can no longer order ${count} of your products`)), await says(page).innerText());
   python(`one = db.scalars(select(Offer.id).join(Inventory, Inventory.offer_id == Offer.id).where(Offer.seller_id == shop, Offer.status == 'active', Inventory.on_hand > Inventory.reserved).order_by(Offer.id).limit(1)).one()
     db.execute(update(Offer).where(Offer.id == one).values(status='stale', price_confirmed_at=now - timedelta(days=15)))
     db.flush()

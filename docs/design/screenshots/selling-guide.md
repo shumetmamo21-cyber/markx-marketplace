@@ -21,6 +21,24 @@ A few short sentences, and the page itself. The numbers are those in force.
 <p><img src="guide-step-desktop-en.png" width="48%" alt="One step, computer, English">
 <img src="guide-step-desktop-am.png" width="48%" alt="One step, computer, Amharic"></p>
 
+## From the sign-in page
+
+For somebody who has no account yet.
+
+<p><img src="guide-from-sign-in-phone-en.png" width="48%" alt="From the sign-in page, phone, English">
+<img src="guide-from-sign-in-phone-am.png" width="48%" alt="From the sign-in page, phone, Amharic"></p>
+<p><img src="guide-from-sign-in-desktop-en.png" width="48%" alt="From the sign-in page, computer, English">
+<img src="guide-from-sign-in-desktop-am.png" width="48%" alt="From the sign-in page, computer, Amharic"></p>
+
+## From "Become a seller"
+
+Above the application.
+
+<p><img src="guide-from-application-phone-en.png" width="48%" alt="From 'Become a seller', phone, English">
+<img src="guide-from-application-phone-am.png" width="48%" alt="From 'Become a seller', phone, Amharic"></p>
+<p><img src="guide-from-application-desktop-en.png" width="48%" alt="From 'Become a seller', computer, English">
+<img src="guide-from-application-desktop-am.png" width="48%" alt="From 'Become a seller', computer, Amharic"></p>
+
 ## Help
 
 One of the fourteen answers.

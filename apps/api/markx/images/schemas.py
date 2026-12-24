@@ -29,6 +29,8 @@ class ProductImagesOut(BaseModel):
     real_photos: list[RealPhotoOut]
     # The shops of the real photos, each once, by name (D-123).
     stores: list[NamedStoreOut] = Field(default_factory=list)
+    # A link to the product that somebody sends shows the first photo (D-144).
+    on_a_card: bool
 
 
 class ImageOut(BaseModel):

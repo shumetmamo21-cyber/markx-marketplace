@@ -192,6 +192,8 @@ async function checkColours(page, label) {
     `${base}/listings`, `${base}/listings/new`, ...(listings.length ? [`${base}/listings/${listings[0].product_id}`] : []),
     // D-116: MarkX's monthly fee bills, and one when the shop has any.
     `${base}/bills`, ...(shopBills.length ? [`${base}/bills/${shopBills[0].id}`] : []),
+    // D-140: what buyers look for.
+    `${base}/wishes`,
   ]);
   console.log(`3 shop pages checked in English and Amharic${shopOrders.length ? ', an order page included' : ''}`);
 
