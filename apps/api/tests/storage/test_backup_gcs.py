@@ -31,10 +31,16 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 from sqlalchemy.orm import Session as DbSession
+from urllib3.exceptions import ProtocolError
 
 from markx.backup import crypto
 from markx.backup.config import BackupConfig
-from markx.backup.destination import DestinationError, GCSDestination, make_destination
+from markx.backup.destination import (
+    DestinationError,
+    DestinationUnavailable,
+    GCSDestination,
+    make_destination,
+)
 from markx.backup.records import Recorder
 from markx.backup.restore import FileTargets, restore_set
 from markx.backup.runner import BackupContext, LedgerEntry, run_backup
@@ -181,8 +187,20 @@ def test_the_weekly_check_and_the_question_of_strangers_work_on_google_too(
     for ledger in google.ctx.config.work_dir.glob("blob-ledger-*.json"):
         ledger.unlink()
     assert run_weekly_check(google.ctx).status == "succeeded"
-    monkeypatch.setattr(GCSDestination, "stated_sha256", lambda *_: "0" * 64)
-    assert run_weekly_check(google.ctx).error_code == "a_set_is_damaged"
+    with monkeypatch.context() as patch:
+        patch.setattr(GCSDestination, "stated_sha256", lambda *_: "0" * 64)
+        assert run_weekly_check(google.ctx).error_code == "a_set_is_damaged"
+
+    # A connection that breaks in the middle of an object is "unavailable", said so.
+    class Breaks:
+        def read(self, *_: Any) -> bytes:
+            raise ProtocolError("Connection broken")
+
+        def release_conn(self) -> None: ...
+
+    monkeypatch.setattr(google.destination._client, "open_media", lambda *_, **__: Breaks())
+    with pytest.raises(DestinationUnavailable, match="connection_lost"):
+        google.destination.read_bytes(manifest, limit=10)
 
 
 # -- the retention policy in place of the object lock ----------------------------------------------

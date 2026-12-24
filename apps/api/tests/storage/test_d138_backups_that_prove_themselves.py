@@ -430,6 +430,16 @@ def test_what_was_found_before_the_check_broke_off_is_not_lost(
     assert (record.status, record.error_code) == ("failed", "a_set_is_damaged")
     assert record.details["broke_off"] == "destination:timeout"
     assert _read_sets(record)[second] == ["files.index.mxb: altered"]
+    # Whatever it was that broke off: what was found is remembered.
+    with monkeypatch.context() as patch:
+        (Path(s.ctx.config.work_dir) / "weekly-checks.json").unlink()
+        patch.setattr(S3Destination, "reader", fails(f"{first}/files.index", RuntimeError("x")))
+        record = run_weekly_check(s.ctx)
+    assert (record.error_code, record.details["broke_off"]) == (
+        "a_set_is_damaged", "unexpected:RuntimeError",
+    )  # fmt: skip
+    run_backup(s.ctx)
+    assert second in _read_sets(run_weekly_check(s.ctx))
     # One object that cannot be read, though the place answers, is damage as well.
     with monkeypatch.context() as patch:
         patch.setattr(S3Destination, "reader", fails("details.mxb", DestinationError("provider:x")))
@@ -461,6 +471,38 @@ def test_a_damaged_file_is_uploaded_again_by_the_next_backup(
     assert report.passed, report.text()
     assert run_weekly_check(s.ctx).status == "succeeded"
     assert run_backup(s.ctx).manifest["files"]["new_blobs"] == 0
+
+
+def test_damage_that_nobody_can_upload_again_stays_an_alert(
+    setup: Setup, db: DbSession  # noqa: F811
+) -> None:  # fmt: skip
+    """The file of a damaged blob may have left the store since (D-137)."""
+    _marketplace(db)
+    s = _ticking(setup)
+    client = make_s3_client(setup.minio)
+    extra = "logos-taken-down/example/logo-320.webp"
+    where = {"Bucket": setup.minio.private_bucket, "Key": extra}
+    client.put_object(**where, Body=b"RIFF-a logo that was taken down", ContentType="image/webp")
+    run_backup(s.ctx)
+    work = Path(s.ctx.config.work_dir)
+    catalog = json.loads(next(work.glob("file-catalog-*.json")).read_text())
+    (blob,) = {one["blob"] for one in catalog if one["key"] == extra}
+    client.delete_object(**where)
+    client.close()
+    _altered(s, manifest.blob_key(blob))
+    assert run_weekly_check(s.ctx).error_code == "a_set_is_damaged"
+    for _ in range(2):
+        # The backup still says that somebody wrote a file again (RN-1) ...
+        assert run_backup(s.ctx).status == "succeeded"
+        assert _runs(db)[-1].details["overwritten"]["count"] == 1
+        # ... and the check that the older set is damaged.
+        assert run_weekly_check(s.ctx).error_code == "a_set_is_damaged"
+    # Also when this server has lost its own notes of what it wrote: then nobody can
+    # tell, and that is no end of the damage.
+    next(work.glob("blob-ledger-*.json")).unlink()
+    record = run_weekly_check(s.ctx)
+    assert record.error_code == "a_set_is_damaged"
+    assert "not comparable now" in str(record.error_summary)
 
 
 def test_the_last_backup_this_server_made_must_be_the_one_that_is_there(

@@ -729,11 +729,13 @@ def _seed_samples(config: BackupConfig) -> None:
         stores = {"private": get_private_storage(), "public": get_public_storage()}
     # Distinct bytes per file (trailing bytes after the image end), so each has its own blob.
     for n in range(3):
-        stores["private"].put(f"drill-samples/document-{n}.png", _PNG + bytes([n]), "image/png")
-        stores["public"].put(
-            f"drill-samples/picture-{n}-320.webp", _WEBP + bytes([n]), "image/webp"
+        stores["private"].put(
+            f"seller-documents/drill-sample-{n}.png", _PNG + bytes([n]), "image/png"
         )
-    say("seeded 3 private and 3 public sample files under drill-samples/")
+        stores["public"].put(
+            f"products/drill-sample-{n}-320.webp", _WEBP + bytes([n]), "image/webp"
+        )
+    say("seeded 3 private and 3 public sample files, named drill-sample")
 
 
 def main(argv: list[str] | None = None) -> int:

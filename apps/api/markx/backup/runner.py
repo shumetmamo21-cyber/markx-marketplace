@@ -306,11 +306,20 @@ DAMAGED = "damaged-blobs.json"
 
 
 def damaged_blobs(work_dir: Path) -> list[str]:
-    """What the weekly check found damaged since the last backup."""
+    """What the weekly check found damaged and no backup has uploaded again since."""
     try:
         return [str(blob) for blob in json.loads((work_dir / DAMAGED).read_text("utf-8"))]
     except (OSError, ValueError, TypeError):
         return []
+
+
+def note_damaged_blobs(work_dir: Path, blobs: set[str]) -> None:
+    try:
+        tmp = work_dir / f"{DAMAGED}.tmp"
+        tmp.write_text(json.dumps(sorted(blobs)), encoding="utf-8")
+        tmp.replace(work_dir / DAMAGED)
+    except OSError:
+        logger.warning("could not note which blobs are damaged")
 
 
 def known_checksums(ctx: BackupContext) -> dict[str, str]:
@@ -322,9 +331,15 @@ def known_checksums(ctx: BackupContext) -> dict[str, str]:
     return known
 
 
-def _reusable(blob: str, remote: dict[str, RemoteObject], ledger: dict[str, LedgerEntry]) -> bool:
+def _reusable(
+    blob: str, remote: dict[str, RemoteObject], ledger: dict[str, LedgerEntry], damaged: set[str]
+) -> bool:
     """The destination still holds exactly the object that passed its check:
-    the same size and the same fingerprint (ETag) as right after it."""
+    the same size and the same fingerprint (ETag) as right after it; and the
+    weekly check has not found it damaged since (BK-11), although the store may
+    still state the size and checksum it once had."""
+    if blob in damaged:
+        return False
     obj, record = remote.get(blob), ledger.get(blob)
     return (
         obj is not None
@@ -402,7 +417,7 @@ def _locked_long_enough(ctx: BackupContext, blob: str, record: LedgerEntry, now:
 
 def _blob_name(
     ctx: BackupContext, plaintext_sha256: str, remote: dict[str, RemoteObject],
-    ledger: dict[str, LedgerEntry], now: datetime,
+    ledger: dict[str, LedgerEntry], damaged: set[str], now: datetime,
 ) -> str:  # fmt: skip
     """The name a file's blob is stored under. One name per file for ever,
     where a lock can be lengthened (S3) or there is none. Under a Google
@@ -428,7 +443,9 @@ def _blob_name(
         # Taken: usable only as the very copy this server proved, kept long
         # enough still (a policy shortened since, or a record from before the
         # rule, would not be); otherwise the next name.
-        if _reusable(name, remote, ledger) and _locked_long_enough(ctx, name, ledger[name], now):
+        if _reusable(name, remote, ledger, damaged) and _locked_long_enough(
+            ctx, name, ledger[name], now
+        ):
             return name
     raise VerificationFailed("no_free_blob_name")
 
@@ -439,11 +456,10 @@ def backup_files(
     catalog = _load_catalog(_catalog_path(ctx, work_dir))
     ledger_path = _ledger_path(ctx, work_dir)
     ledger = _load_ledger(ledger_path)
-    # BK-11: a blob that the weekly check found damaged is never reused, although
-    # the store may still state the size and checksum it once had. Its file goes up
-    # again: over it (S3), or under the next name (Google keeps what was written).
-    for blob in damaged_blobs(work_dir):
-        ledger.pop(blob, None)
+    # BK-11: a blob that the weekly check found damaged is never reused. Its file goes
+    # up again: over it (S3), or under the next name (Google keeps what was written).
+    # Its entry stays until then: it is the proof of what was written.
+    damaged = set(damaged_blobs(work_dir))
     remote: dict[str, RemoteObject] = {
         obj.key.rsplit("/", 1)[-1]: obj for obj in ctx.destination.list("objects/")
     }
@@ -460,7 +476,7 @@ def backup_files(
     new = reused = 0
 
     def reuse(blob: str) -> LedgerEntry | None:
-        if not _reusable(blob, remote, ledger):
+        if not _reusable(blob, remote, ledger, damaged):
             return None
         record = ledger[blob]
         if blob not in proved:
@@ -499,12 +515,13 @@ def backup_files(
                     )
                     skipped["corrupt"] = skipped.get("corrupt", 0) + 1
                     continue
-                blob = _blob_name(ctx, digest.plaintext_sha256, remote, ledger, now)
+                blob = _blob_name(ctx, digest.plaintext_sha256, remote, ledger, damaged, now)
                 record = reuse(blob)
                 if record is not None and record.bytes == digest.ciphertext_bytes:
                     reused += 1
                 else:
                     record = _upload_blob(ctx, blob, path, digest, remote, ledger)
+                    damaged.discard(blob)
                     proved.add(blob)
                     new += 1
                 path.unlink(missing_ok=True)
@@ -516,7 +533,7 @@ def backup_files(
     finally:
         # Even an interrupted run keeps what it proved, for the next run.
         _save_ledger(ledger_path, ledger)
-        (work_dir / DAMAGED).unlink(missing_ok=True)
+        note_damaged_blobs(work_dir, damaged)
     present = {(e.store, e.key) for e in entries}
     missing = [ref for ref in refs if (ref.store, ref.key) not in present]
     return FilesResult(entries, new, reused, missing, skipped, proved, changed)

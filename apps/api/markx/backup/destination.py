@@ -58,6 +58,7 @@ from botocore.exceptions import (
     EndpointConnectionError,
     ReadTimeoutError,
 )
+from urllib3.exceptions import HTTPError as Urllib3Error
 
 from markx.core.gcs import (
     UPLOAD_CHUNK_BYTES,
@@ -692,6 +693,9 @@ def _google() -> Iterator[None]:
         yield
     except GCSError as exc:
         raise _from_google(exc) from None
+    except Urllib3Error as exc:
+        # The connection broke while an object was being read.
+        raise DestinationUnavailable(f"connection_lost:{type(exc).__name__}") from None
 
 
 class GCSDestination:

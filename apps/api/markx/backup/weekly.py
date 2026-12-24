@@ -49,10 +49,10 @@ from markx.backup.destination import Destination, DestinationError, ObjectMissin
 from markx.backup.records import RunRecord
 from markx.backup.restore import SetRefused, list_sets, read_manifest
 from markx.backup.runner import (
-    DAMAGED,
     BackupContext,
     damaged_blobs,
     known_checksums,
+    note_damaged_blobs,
     real_blobs,
 )
 
@@ -269,9 +269,17 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
                 result.broke_off = broke_off or f"destination:{getattr(exc, 'reason', exc)}"
                 broke_off = result.broke_off
                 break
+            except Exception as exc:
+                logger.exception("the weekly check of the backups broke off")
+                result.broke_off = broke_off = f"unexpected:{type(exc).__name__}"
+                break
             if result.problems and backup_id not in list_sets(ctx.destination):
                 results.remove(result)  # retention, away from this server, has just removed it
                 continue
+            if result.doubts and backup_id in notes.damaged:
+                # Damaged when there was something to compare it with: no doubt is
+                # an end of that.
+                result.problems.append("found damaged before, and not comparable now")
             if not result.problems:
                 notes.read[backup_id] = started.isoformat()
         damaged = [one.backup_id for one in results if one.problems and one.backup_id in there]
@@ -279,9 +287,9 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
         notes.damaged = sorted({*damaged, *(set(notes.damaged) & set(there)) - well})
         notes.read = {k: v for k, v in notes.read.items() if k in there}
         _remember(work, _STATE, {"read": notes.read, "damaged": notes.damaged})
-        blobs = sorted({blob for one in results for blob in one.damaged_blobs})
-        if blobs:
-            _remember(work, DAMAGED, sorted({*blobs, *damaged_blobs(work)}))
+        well_read = {blob for blob, found in seen.items() if found == "ok"}
+        bad = {blob for one in results for blob in one.damaged_blobs}
+        note_damaged_blobs(work, (set(damaged_blobs(work)) | bad) - well_read)
     except DestinationError as exc:
         broke_off = f"destination:{exc.reason}"
     except Exception as exc:
