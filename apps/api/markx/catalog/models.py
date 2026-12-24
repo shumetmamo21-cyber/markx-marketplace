@@ -212,6 +212,17 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
             unique=True,
             postgresql_where=text("proposal_key is not null"),
         ),
+        # A shop's own product, sent twice, arrives once (D-147).
+        CheckConstraint(
+            "listing_key is null or owner_seller_id is not null", name="listing_key_of_a_listing"
+        ),
+        Index(
+            "uq_products_listing_key",
+            "owner_seller_id",
+            "listing_key",
+            unique=True,
+            postgresql_where=text("listing_key is not null"),
+        ),
         Index(
             "ix_products_owner_seller_id",
             "owner_seller_id",
@@ -240,6 +251,8 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     )
     # Empty: sent before D-128, or by a page that was open then.
     proposal_key: Mapped[str | None] = mapped_column(Text)
+    # The same for a shop's own product; empty for one made before D-147.
+    listing_key: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("products.id", ondelete="RESTRICT")

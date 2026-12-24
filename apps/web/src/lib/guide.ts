@@ -1,6 +1,7 @@
 import type { components } from "./api/schema";
 import { formatClock, formatDate, formatPrice } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
+import { KEPT_HOURS } from "./listing-draft";
 
 type Rules = components["schemas"]["HelpOut"];
 type Texts = Pick<Messages, "guide" | "help">;
@@ -33,9 +34,9 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
   const steps: [string, string, (string | null)[]][] = [
     ["open", g.openTitle, [
       g.open1, rules.sellers_by_invitation ? g.openInvite : null, persons ? g.open2both : g.open2, g.open3, persons ? g.open3person : null, g.open4,
-      rules.level_to_be_seen >= 2 ? g.open5visit : g.open5,
+      rules.level_to_be_seen >= 2 ? g.open5visit : g.open5, g.openSteps,
     ]],
-    ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.product2, g.product3, g.product4, g.product5]],
+    ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.productPhotos, g.product2, g.product3, g.product4, g.productNext, say(lang, g.productKept, { hours: KEPT_HOURS }), g.product5]],
     ["price", g.priceTitle, [g.price1, g.price2, g.price3, g.price4]],
     ["answer", g.answerTitle, [
       say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, ...hours }),

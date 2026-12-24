@@ -1,5 +1,9 @@
+import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
+import type { Locale } from "./i18n";
+import type { ListingValues } from "./listing-draft";
+import { given } from "./words-lang";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
 
@@ -8,9 +12,10 @@ type Condition = "new" | "used" | "refurbished" | "open_box";
  * description has no schema for it to generate a type from. */
 export type ListingIn = {
   category_id: string;
-  title_en: string;
+  // One language is enough (D-147).
+  title_en: string | null;
   title_am: string | null;
-  description_en: string;
+  description_en: string | null;
   description_am: string | null;
   condition: Condition;
   handmade: boolean;
@@ -28,12 +33,34 @@ export type ListingIn = {
   accepts_banned_list: true;
 };
 
-/** The listing that was made although the answer to it never came (D-124): the
- * newest of the shop's with the title and the price that were sent, made since
- * the form was opened (`opened`, by the server's clock). Null when there is
- * none: then it has to be sent again. */
-export function alreadyMade(rows: { product_id: string; title: string; price_santim: number; created_at: string }[], sent: Pick<ListingIn, "title_en" | "price_santim">, opened: string): string | null {
-  return rows.find((row) => row.title === sent.title_en && row.price_santim === sent.price_santim && new Date(row.created_at) >= new Date(opened))?.product_id ?? null;
+/** Whether a listing that had arrived is the one that stands in the form now: the same words
+ * and price (D-147). Then its page says so; else the form holds something else by now. */
+export function isAsSent(body: ListingIn, made: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "price_santim">): boolean {
+  return made.price_santim === body.price_santim
+    && made.title_en === (body.title_en ?? body.title_am) && made.title_am === (body.title_am ?? body.title_en)
+    && made.description_en === (body.description_en ?? body.description_am) && made.description_am === (body.description_am ?? body.description_en);
+}
+
+/** The form for "another like this one" (D-147): the same words, category, condition,
+ * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
+ * link: these are the new product's own. */
+export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "warranty_months">, page: Locale): ListingValues {
+  const title = given(listing.title_en, listing.title_am, page);
+  const words = given(listing.description_en, listing.description_am, page);
+  const on = (value: boolean) => (value ? "on" : "");
+  return {
+    selling: listing.digital_delivery ? "digital" : "carried",
+    ...(listing.digital_delivery ? { digital_kind: listing.digital_delivery } : {}),
+    title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am,
+    category_id: listing.category_id, condition: listing.condition, handmade: on(listing.handmade),
+    price: String(listing.price_santim / 100),
+    sold: listing.made_to_order_days === null ? "stock" : "made_to_order",
+    ...(listing.made_to_order_days === null ? {} : { days: String(listing.made_to_order_days) }),
+    ...(listing.digital_delivery ? {} : {
+      collection: on(listing.offers_shop_collection), rider: on(listing.delivers_by_seller_rider), courier: on(listing.delivers_by_partner_courier),
+      warranty_months: String(listing.warranty_months),
+    }),
+  };
 }
 
 /** As the API keeps them (apps/api/markx/offers/service.py, orders/models.py). */
@@ -76,9 +103,9 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
   const condition = text("condition") as Condition;
   return {
     category_id: text("category_id"),
-    title_en: text("title_en"),
+    title_en: text("title_en") || null,
     title_am: text("title_am") || null,
-    description_en: text("description_en"),
+    description_en: text("description_en") || null,
     description_am: text("description_am") || null,
     condition: LISTING_CONDITIONS.includes(condition) ? condition : "new",
     handmade: form.get("handmade") === "on",

@@ -155,6 +155,9 @@ describe("both", () => {
 
   // Where each button or menu that a sentence names stands, in the order of the sentence.
   const NAMED: Record<string, string[]> = {
+  "guide.openSteps": ["firstSteps.title"],
+  "guide.productPhotos": ["listings.photoMakeFirst", "listings.photoOut"],
+  "guide.productNext": ["listings.another"],
     "guide.open1": ["menu.becomeSeller"], "guide.open4": ["seller.navPayout", "seller.submit"], "guide.product1": ["seller.navListings", "listings.new"],
     "guide.product3": ["listings.publish"], "guide.product5": ["seller.navAddOffer"], "guide.price1": ["seller.navOffers", "seller.save"], "guide.price2": ["product.outOfStock"],
     "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch"],

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from markx.core.schemas import ApiModel
 from markx.offers.digital import LINK_MAX_CHARS
@@ -243,26 +243,33 @@ class HeldOfferOut(ApiModel):
 
 # -- a shop's own listing (D-114) ------------------------------------------------
 
+
+def _a_title_or_none(title: str) -> str:
+    if len(title) == 1:
+        raise ValueError("a title has two letters at least")
+    return title
+
+
+# Empty: the shop has no words in that language, and buyers read the other's (D-147).
 ListingTitle = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)
+    str,
+    StringConstraints(strip_whitespace=True, max_length=200),
+    AfterValidator(_a_title_or_none),
 ]
-ListingDescription = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
-]
-OptionalTitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
-OptionalDescription = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+ListingDescription = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
 MadeToOrderDays = Annotated[int, Field(ge=1, le=MADE_TO_ORDER_MAX_DAYS)]
 
 
 class ListingIn(ApiModel):
     """A shop's own listing of anything legal (D-114), sent from a phone in a
-    few steps. English is enough; the Amharic words are optional."""
+    few steps. One language is enough, Amharic or English (D-147): a title and a
+    description in either. Where one is missing, buyers read the other."""
 
     category_id: uuid.UUID
-    title_en: ListingTitle
-    title_am: OptionalTitle | None = None
-    description_en: ListingDescription
-    description_am: OptionalDescription | None = None
+    title_en: ListingTitle | None = None
+    title_am: ListingTitle | None = None
+    description_en: ListingDescription | None = None
+    description_am: ListingDescription | None = None
     condition: ConditionText = "new"
     handmade: bool = False
     price_santim: PriceSantim
@@ -284,6 +291,14 @@ class ListingIn(ApiModel):
     # The shop has read the list of things never sold on MarkX.
     accepts_banned_list: Literal[True]
 
+    @model_validator(mode="after")
+    def _in_one_language_at_least(self) -> Self:
+        if not (self.title_en or self.title_am):
+            raise ValueError("a title is needed, in Amharic or in English")
+        if not (self.description_en or self.description_am):
+            raise ValueError("a description is needed, in Amharic or in English")
+        return self
+
 
 class DigitalLinkIn(ApiModel):
     """A new download link for a digital link listing (D-115)."""
@@ -302,12 +317,13 @@ class DigitalFileOut(ApiModel):
 
 class ListingUpdateIn(ApiModel):
     """Only the fields sent change. `made_to_order_days: null` means "no
-    longer made to order". Price, stock and delivery use the offer's routes."""
+    longer made to order". Price, stock and delivery use the offer's routes. Words
+    sent empty or null are taken away: buyers read the other language's (D-147)."""
 
     title_en: ListingTitle | None = None
-    title_am: OptionalTitle | None = None
+    title_am: ListingTitle | None = None
     description_en: ListingDescription | None = None
-    description_am: OptionalDescription | None = None
+    description_am: ListingDescription | None = None
     handmade: bool | None = None
     made_to_order_days: MadeToOrderDays | None = None
 

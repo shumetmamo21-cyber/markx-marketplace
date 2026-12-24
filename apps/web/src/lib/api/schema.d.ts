@@ -4330,6 +4330,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/first-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read First Steps
+         * @description What a shop that was just approved still has to do (D-147), each step done or not;
+         *     empty once all are done or the shop closed the box.
+         */
+        get: operations["read_first_steps_api_v1_seller__seller_id__first_steps_get"];
+        put?: never;
+        /**
+         * Note First Step
+         * @description The shop took its sign with the QR code, or closed the box.
+         */
+        post: operations["note_first_step_api_v1_seller__seller_id__first_steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/invitations": {
         parameters: {
             query?: never;
@@ -4438,7 +4463,8 @@ export interface paths {
         };
         /**
          * List Listings
-         * @description The shop's own listings, newest first.
+         * @description The shop's own listings, newest first. With `idempotency_key` only the one that was
+         *     sent with it: a page whose answer was lost asks so whether it arrived (D-147).
          */
         get: operations["list_listings_api_v1_seller__seller_id__listings_get"];
         put?: never;
@@ -4447,7 +4473,9 @@ export interface paths {
          * @description List anything legal in a few steps (D-114): `listing` holds the
          *     fields as JSON, `photos` one file each (at least one). The listing goes
          *     live at once, moderated afterwards (PROVISIONAL P-114-4); a listing that
-         *     names a banned item is refused (`restricted_goods`).
+         *     names a banned item is refused (`restricted_goods`). 201 the first time; 200
+         *     with the listing as it is now when the same `idempotency_key` is sent again,
+         *     whatever else is sent with it (D-147).
          */
         post: operations["create_listing_api_v1_seller__seller_id__listings_post"];
         delete?: never;
@@ -6238,6 +6266,8 @@ export interface components {
         };
         /** Body_create_listing_api_v1_seller__seller_id__listings_post */
         Body_create_listing_api_v1_seller__seller_id__listings_post: {
+            /** Idempotency Key */
+            idempotency_key?: string | null;
             /** Listing */
             listing: string;
             /** Photos */
@@ -7425,6 +7455,27 @@ export interface components {
             /** Rules */
             rules: components["schemas"]["FeeRuleOut"][];
         };
+        /** FirstStepIn */
+        FirstStepIn: {
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "sign_taken" | "closed";
+        };
+        /**
+         * FirstStepOut
+         * @description One of the first steps of a shop that was just approved (D-147).
+         */
+        FirstStepOut: {
+            /** Done */
+            done: boolean;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "product" | "shop" | "telegram" | "sign";
+        };
         /** FunnelOut */
         FunnelOut: {
             /** Carts Filled */
@@ -7941,7 +7992,8 @@ export interface components {
         /**
          * ListingUpdateIn
          * @description Only the fields sent change. `made_to_order_days: null` means "no
-         *     longer made to order". Price, stock and delivery use the offer's routes.
+         *     longer made to order". Price, stock and delivery use the offer's routes. Words
+         *     sent empty or null are taken away: buyers read the other language's (D-147).
          */
         ListingUpdateIn: {
             /** Description Am */
@@ -19165,6 +19217,72 @@ export interface operations {
             };
         };
     };
+    read_first_steps_api_v1_seller__seller_id__first_steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstStepOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_first_step_api_v1_seller__seller_id__first_steps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstStepOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_team_invitations_api_v1_seller__seller_id__invitations_get: {
         parameters: {
             query?: never;
@@ -19369,6 +19487,7 @@ export interface operations {
                 before?: string | null;
                 limit?: number;
                 lang?: string;
+                idempotency_key?: string | null;
             };
             header?: never;
             path: {

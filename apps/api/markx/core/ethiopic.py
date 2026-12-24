@@ -59,6 +59,15 @@ def detect_script(text: str) -> Script:
     return "ethiopic" if any(is_ethiopic_char(c) for c in text) else "latin"
 
 
+def written_in(text: str) -> Literal["am", "en"]:
+    """The language of a shop's words, by the letters that most of them have (D-147):
+    Amharic with a brand's name in Latin letters is Amharic. The site decides it the same
+    way (`apps/web/src/lib/words-lang.ts`)."""
+    ethiopic = sum(is_ethiopic_char(char) and char.isalpha() for char in text)
+    latin = sum(char.isascii() and char.isalpha() for char in text)
+    return "am" if ethiopic > latin or (ethiopic and ethiopic == latin) else "en"
+
+
 def merge_same_sound_letters(text: str) -> str:
     return text.translate(_MERGE_TABLE)
 

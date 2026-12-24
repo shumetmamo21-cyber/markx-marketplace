@@ -20,6 +20,7 @@ import { getMessages } from "@/lib/messages";
 import { SHOP_PAGE, pageBefore, pageOf } from "@/lib/orders-view";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 type Status = NonNullable<NonNullable<operations["list_seller_orders_api_v1_seller__seller_id__orders_get"]["parameters"]["query"]>["status"]>;
 
@@ -107,7 +108,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                   </span>
                 )}
                 <p className="min-w-0 flex-1 basis-32 text-sm">
-                  {order.items.map((item) => `${item.quantity} × ${item.title}`).join(", ")}
+                  {order.items.map((item, index) => <span key={item.id}>{index ? ", " : ""}{item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span></span>)}
                 </p>
               </div>
               <p className="flex flex-wrap gap-x-4 text-sm text-slate">

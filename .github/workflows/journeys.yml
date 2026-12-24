@@ -335,6 +335,10 @@ jobs:
         working-directory: apps/web
         run: node e2e/own-listing.mjs "$RUNNER_TEMP/shots"
 
+      - name: A new shop puts up its products in one sitting, in Amharic only
+        working-directory: apps/web
+        run: node e2e/one-sitting.mjs "$RUNNER_TEMP/shots"
+
       # D-115: a demo shop lists a digital photo from its phone (a cover
       # photo, the words, a price and the photo it sells, kept by MarkX); it
       # is live at once. A guest finds it but is told a digital item needs an

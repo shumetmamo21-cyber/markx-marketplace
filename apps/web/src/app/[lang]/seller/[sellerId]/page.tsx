@@ -6,6 +6,7 @@ import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
+import { FirstSteps } from "@/components/seller/FirstSteps";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { PricesBox } from "@/components/seller/PricesBox";
 import { CloseShopForm, SubmitApplicationForm } from "@/components/seller/SellerForms";
@@ -41,19 +42,21 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   const t = await getMessages(lang);
   const api = await serverApi();
   const path = { params: { path: { seller_id: sellerId } } };
-  const [seller, dashboard, summary, me, telegram] = await Promise.all([
+  const me = await getMe();
+  const membership = me?.sellers.find((m) => m.seller_id === sellerId);
+  const [seller, dashboard, summary, telegram, steps] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}", path),
     tried(api.GET("/api/v1/seller/{seller_id}/dashboard", path)),
     tried(api.GET("/api/v1/seller/{seller_id}/summary", path)),
-    getMe(),
     // The signed-in person's own connection, never a colleague's (D-093).
     tried(api.GET("/api/v1/me/telegram", {})),
+    // Only for whoever may do them (D-147); nothing for a shop that has done them all.
+    membership?.status === "active" && membership.capabilities.includes("edit_store") ? tried(api.GET("/api/v1/seller/{seller_id}/first-steps", path)) : null,
   ]);
   const s = t.seller;
   const shop = allowed(seller);
   if (!shop) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const base = `/${lang}/seller/${sellerId}`;
-  const membership = me?.sellers.find((m) => m.seller_id === sellerId);
   const screens = membership ? sellerMenu(lang, sellerId, membership, t).filter((item) => item.href !== base) : [];
   const checks = Object.entries(shop.checks).filter(([, done]) => done).map(([key]) => key);
   const d = dashboard.data;
@@ -84,6 +87,15 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       )}
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
+
+      {steps?.data?.length ? (
+        <FirstSteps
+          sellerId={sellerId}
+          steps={steps.data}
+          links={{ product: `${base}/listings/new`, shop: `${base}/store`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
+          t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
+        />
+      ) : null}
 
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}
       {active && shop.capabilities.includes("manage_offers") ? (

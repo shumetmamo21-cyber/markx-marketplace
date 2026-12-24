@@ -163,6 +163,17 @@ class StoreUpdateIn(ApiModel):
     telegram_channel: Annotated[str, StringConstraints(pattern=r"^(@[A-Za-z0-9_]{5,32})?$")] | None = None  # fmt: skip
 
 
+class FirstStepOut(ApiModel):
+    """One of the first steps of a shop that was just approved (D-147)."""
+
+    key: Literal["product", "shop", "telegram", "sign"]
+    done: bool
+
+
+class FirstStepIn(ApiModel):
+    what: Literal["sign_taken", "closed"]
+
+
 class StoreOut(ApiModel):
     slug: str
     name: str

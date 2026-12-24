@@ -30,3 +30,4 @@ The names say what a picture shows:
 - [What MarkX tells its staff](staff-messages.md): the bot's words and the email
 - [What a link that is sent shows](link-card.md): the cards of a chat, and the icon
 - [A guide for shops, and Help](selling-guide.md): 5 pages, and the guide on paper
+- [A shop puts up its products in one sitting](one-sitting.md): 6 pages

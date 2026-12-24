@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 
 import { qrMatrix } from "@/lib/qr";
 import { CARD_SIZES, type CardFormat, cardLayout } from "@/lib/share";
@@ -113,9 +113,13 @@ async function draw(format: CardFormat, text: CardText): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 
+/** Told when a card was really saved (the shop's own page wants to know, D-147). */
+export const CardSaved = createContext<(() => void) | null>(null);
+
 export function ShareCards({ text, fileStem, labels }: { text: CardText; fileStem: string; labels: Record<CardFormat, string> & { failed: string } }) {
   const [busy, setBusy] = useState<CardFormat | null>(null);
   const [failed, setFailed] = useState(false);
+  const saved = useContext(CardSaved);
   const save = async (format: CardFormat) => {
     setBusy(format);
     setFailed(false);
@@ -130,6 +134,7 @@ export function ShareCards({ text, fileStem, labels }: { text: CardText; fileSte
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saved?.();
     } catch {
       setFailed(true);
     } finally {

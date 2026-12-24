@@ -26,6 +26,7 @@ import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 import { ifAnswered } from "@/lib/title";
 import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 import { versionShown } from "@/lib/versions";
 import { zonesWithAreas } from "@/lib/zones";
 
@@ -254,7 +255,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
         <div className="min-w-0 space-y-4 lg:row-span-2 lg:pt-8">
           <div className="space-y-1">
-            <h1 className="text-xl font-bold wrap-anywhere md:text-2xl">{product.name}</h1>
+            <h1 lang={langOf(product.name, lang)} className="text-xl font-bold wrap-anywhere md:text-2xl">{product.name}</h1>
             <p className="flex flex-wrap items-center gap-x-4 text-sm">
               {rating?.count && rating.average != null ? (
                 <a href="#reviews" className={LINK}>
@@ -358,7 +359,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <section aria-labelledby="about" className="space-y-2">
               <h2 id="about" className={HEADING}>{t.product.about}</h2>
               {product.sold_by ? <p className="text-sm text-slate">{t.product.ownListing}</p> : null}
-              {product.description ? <p className="max-w-prose whitespace-pre-line break-words">{product.description}</p> : null}
+              {product.description ? <p lang={langOf(product.description, lang)} className="max-w-prose whitespace-pre-line break-words">{product.description}</p> : null}
             </section>
           ) : null}
 

@@ -6,6 +6,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { RecoveryWarning } from "@/components/RecoveryWarning";
+import { OldDrafts } from "@/components/seller/OldDrafts";
 import { SellerHeader } from "@/components/seller/SellerHeader";
 import { SellerNav } from "@/components/seller/SellerNav";
 import { tried } from "@/lib/api/found";
@@ -80,6 +81,7 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
       </div>
       <SellerNav items={items} label={t.seller.title} more={t.seller.navMore} place="bar" />
       <OpeningScreen label={t.nav.opening} place="seller" />
+      <OldDrafts />
     </div>
   );
 }

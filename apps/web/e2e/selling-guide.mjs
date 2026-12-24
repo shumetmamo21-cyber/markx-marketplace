@@ -97,7 +97,7 @@ try {
     const button = (page, name) => main(page).getByRole('button', { name, exact: true }).first();
     const places = {
       open: [person, '/seller', (page) => main(page).locator('form').first()],
-      product: [shop, `${base}/listings/new`, (page) => main(page).locator('form').first()],
+      product: [shop, `${base}/listings/new`, (page) => main(page).locator('form fieldset').nth(1), 70],
       price: [shop, `${base}/offers`, (page) => main(page).locator('input').first(), 210],
       answer: [shop, `${base}/orders/${waiting}`, (page, t) => button(page, t.seller.confirm), 420],
       pack: [shop, `${base}/orders/${accepted}`, (page, t) => button(page, t.seller.markReady), 330],
@@ -115,12 +115,23 @@ from markx.core.db import session_scope
 from markx.offers.models import Offer
 with session_scope() as db:
     db.execute(update(Offer).where(Offer.seller_id == uuid.UUID(sys.argv[1]), Offer.status == 'active').values(price_confirmed_at=datetime.now(UTC) - timedelta(days=12)))`);
+    // Two photos of a cup, as a phone takes them.
+    const studio = await (await browser.newContext({ viewport: { width: 800, height: 800 } })).newPage();
+    const cups = [];
+    for (const colour of ['#1b6b4f', '#b4552d']) {
+      await studio.setContent(`<body style="margin:0;background:#ece7dd;display:grid;place-items:center;height:100vh"><svg width="560" height="560" viewBox="0 0 56 56"><ellipse cx="26" cy="47" rx="20" ry="4" fill="#0002"/><path d="M40 22h5a6 6 0 010 13h-6" fill="none" stroke="${colour}" stroke-width="4"/><path d="M9 15h34l-4 27a5 5 0 01-5 4H18a5 5 0 01-5-4z" fill="${colour}"/><ellipse cx="26" cy="15" rx="17" ry="4" fill="#4a2c17"/></svg></body>`);
+      cups.push({ name: 'cup.jpg', mimeType: 'image/jpeg', buffer: await studio.screenshot({ type: 'jpeg', quality: 90 }) });
+    }
     for (const [step, [page, path, part, down = 100]] of Object.entries(places)) {
       for (const lang of LANGS) {
         await page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
         const seen = part(page, words[lang]);
         await seen.waitFor();
         if (step === 'code') await seen.click(); // the field for the code
+        if (step === 'product') {
+          await page.setInputFiles('input[name=photos]', cups);
+          await page.waitForFunction(() => document.querySelectorAll('ol img[src^="blob:"]').length === 2);
+        }
         await seen.evaluate((element, from) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - from), down);
         await page.waitForTimeout(250);
         const raw = `${FOLDER}${step}-${lang}.png`;

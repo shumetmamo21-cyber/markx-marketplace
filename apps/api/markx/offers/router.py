@@ -296,11 +296,14 @@ def list_listings(
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     lang: LangQuery = "am",
+    idempotency_key: Annotated[IdempotencyKey | None, Query()] = None,
 ) -> list[SellerListingOut]:
-    """The shop's own listings, newest first."""
+    """The shop's own listings, newest first. With `idempotency_key` only the one that was
+    sent with it: a page whose answer was lost asks so whether it arrived (D-147)."""
     rows = selectors.seller_listings(
-        db, context.seller.id, lang, context.member.user_id, before=before, limit=limit
-    )
+        db, context.seller.id, lang, context.member.user_id,
+        before=before, limit=limit, key=idempotency_key,
+    )  # fmt: skip
     return [SellerListingOut.model_validate(row) for row in rows]
 
 
@@ -309,15 +312,25 @@ def create_listing(
     context: OfferManager,
     request: Request,
     db: Db,
+    response: Response,
     listing: Annotated[str, Form(max_length=50_000)],
     photos: Annotated[list[UploadFile] | None, File()] = None,
+    idempotency_key: Annotated[IdempotencyKey | None, Form()] = None,
     lang: LangQuery = "am",
 ) -> SellerListingDetailOut:
     """List anything legal in a few steps (D-114): `listing` holds the
     fields as JSON, `photos` one file each (at least one). The listing goes
     live at once, moderated afterwards (PROVISIONAL P-114-4); a listing that
-    names a banned item is refused (`restricted_goods`)."""
+    names a banned item is refused (`restricted_goods`). 201 the first time; 200
+    with the listing as it is now when the same `idempotency_key` is sent again,
+    whatever else is sent with it (D-147)."""
     body = _listing_body(listing)
+    if idempotency_key is not None:
+        # Before anything else: whatever has changed since, it has arrived.
+        arrived = catalog.listing_sent_before(db, context.seller.id, idempotency_key)
+        if arrived is not None:
+            response.status_code = 200
+            return _listing(db, context, arrived.id, lang)
     ratelimit.hit(f"listing-create:{context.seller.id}", LISTINGS_PER_HOUR, timedelta(hours=1))
     # One byte past the limit is enough to know a file is too large.
     most = settings_store.get_int(db, "images.max_upload_bytes") + 1
@@ -325,7 +338,7 @@ def create_listing(
     fields = body.model_dump(exclude={"accepts_banned_list"})
     offer = listings.create_listing(
         db, context.principal.actor(request), context.seller,
-        listings.ListingInput(**fields), uploads,
+        listings.ListingInput(**fields, key=idempotency_key), uploads,
     )  # fmt: skip
     product_id = db.scalar(
         select(ProductVariant.product_id).where(ProductVariant.id == offer.variant_id)

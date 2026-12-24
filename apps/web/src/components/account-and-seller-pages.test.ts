@@ -80,7 +80,7 @@ import { tellNextPage } from "../lib/next-page";
 import { whyNot } from "../lib/shops";
 import * as ui from "../lib/ui";
 import { fill, type Messages } from "../lib/i18n";
-import { alreadyMade } from "../lib/listing";
+import { isAsSent } from "../lib/listing";
 import { SellerDecision } from "./admin/StaffActions";
 import { BottomNav } from "./BottomNav";
 import { SellerNav } from "./seller/SellerNav";
@@ -1000,14 +1000,19 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(await says({})).toEqual([false, false]);
     expect(await says({ created: "1" })).toEqual([true, false]);
     expect(await says({ created: "before" })).toEqual([false, true]);
-    // Which one it is: same title, same price, made since the form was opened.
-    const made = (over: object) => ({ product_id: "new", title: "Blue vase", price_santim: 500_00, created_at: "2026-12-22T09:05:00Z", ...over });
-    const sent = { title_en: "Blue vase", price_santim: 500_00 };
-    const found = (...rows: object[]) => alreadyMade(rows as never, sent, "2026-12-22T09:00:00.000Z");
-    expect(found(made({ product_id: "other", title: "Red vase" }), made({}), made({ product_id: "older" }))).toBe("new");
-    expect(found()).toBeNull();
-    expect(found(made({ created_at: "2026-12-22T08:59:00Z" }))).toBeNull();
-    expect(found(made({ price_santim: 400_00 }))).toBeNull();
+    // Which one it is, MarkX says by the number of the form (D-147, `test_d147_one_sitting.py`:
+    // whatever else was changed, never another product, and never another shop's). The page
+    // says "it had arrived" of the same words and price alone; of others it asks.
+    const made = { title_en: "Blue vase", title_am: "Blue vase", description_en: "Clay.", description_am: "Clay.", price_santim: 500_00 };
+    const sent = { title_en: "Blue vase", title_am: null, description_en: "Clay.", description_am: null, price_santim: 500_00 };
+    const same = (over: object) => isAsSent({ ...sent, ...over } as never, made);
+    expect(same({})).toBe(true);
+    expect(same({ title_en: "Red vase" })).toBe(false);
+    expect(same({ price_santim: 400_00 })).toBe(false);
+    expect(same({ title_am: "ሰማያዊ ማስቀመጫ" })).toBe(false);
+    expect(same({ description_en: "Glass." })).toBe(false);
+    // In Amharic only it stands in both languages (D-147).
+    expect(isAsSent({ ...sent, title_en: null, title_am: "ማስቀመጫ" } as never, { ...made, title_en: "ማስቀመጫ", title_am: "ማስቀመጫ" })).toBe(true);
   });
 
   it("let a shop that is not active decline an order, not accept it, and say why", async () => {

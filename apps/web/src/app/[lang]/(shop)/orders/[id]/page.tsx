@@ -21,6 +21,7 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
+import { ShopWords } from "@/components/ShopWords";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -37,6 +38,7 @@ import { buyerOrderWords } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 // Read once, for the page and for its title.
 const readOrder = cache(async (lang: Locale, id: string) =>
@@ -161,7 +163,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             <Notices>
               {part.items.filter((item) => toRate.has(item.id)).map((item) => (
                 <details key={item.id} className="rounded-card border border-highland p-3">
-                  <FoldTitle><Icon d={STAR} className="mr-2 inline h-5 w-5 align-text-bottom text-highland" />{t.reviews.rate}: {item.title}</FoldTitle>
+                  <FoldTitle><Icon d={STAR} className="mr-2 inline h-5 w-5 align-text-bottom text-highland" />{t.reviews.rate}: <ShopWords page={lang}>{item.title}</ShopWords></FoldTitle>
                   <ReviewForm target={{ kind: "write", orderId: order.id, itemId: item.id }} t={reviewText} />
                 </details>
               ))}
@@ -172,7 +174,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                   if (item.digital_key || item.can_download) {
                     return (
                       <div key={item.id} className="space-y-1">
-                        <p className="text-sm font-semibold">{item.title}</p>
+                        <p lang={langOf(item.title, lang)} className="text-sm font-semibold">{item.title}</p>
                         <DigitalItem orderId={order.id} item={item} t={{ digital: t.digital, apiErrors: t.apiErrors }} />
                       </div>
                     );

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { accountHref } from "@/lib/account-parts";
-import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
+import { browserApi, errorCode, forgetDrafts, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
 import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
@@ -132,6 +132,7 @@ export function SideMenu({ lang, categories, person, shopHref, signedInAs, t }: 
     setBusy(false);
     if (!hasSignedOut(error)) return setFailed(errorCode(error));
     forgetKey();
+    forgetDrafts();
     leave();
     router.replace(`/${lang}`);
     router.refresh();

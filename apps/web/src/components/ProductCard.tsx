@@ -4,6 +4,7 @@ import { formatCount, formatPrice, formatRating } from "@/lib/format";
 import { around, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK, SHOP, STAR } from "@/lib/icons";
 import { CARD } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { Icon } from "./Icon";
 import { PageLink } from "./PageLink";
@@ -52,7 +53,7 @@ export function ProductCard({ card, facts, lang, t, lite = false, door, zone, ea
     <PageLink href={productAddress(lang, card.slug, facts?.variant_id, zone)} className={`relative flex h-full flex-col overflow-hidden ${CARD} hover:border-highland`}>
       {card.thumb_url && !lite ? <CardPhoto url={card.thumb_url} eager={eager} /> : null}
       <span className="flex flex-1 flex-col gap-1 p-2.5">
-        <span className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere">{card.name}</span>
+        <span lang={langOf(card.name, lang)} className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere">{card.name}</span>
         {price ? (
           <span className="price text-base">
             {before ? <span className="text-xs font-normal">{before}</span> : null}

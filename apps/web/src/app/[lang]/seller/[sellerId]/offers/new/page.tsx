@@ -16,6 +16,7 @@ import { getMessages } from "@/lib/messages";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers/new">) => shopTitled(params, (t) => t.seller.addOfferTitle);
 
@@ -60,7 +61,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
       <h1 className="text-2xl font-extrabold">{s.addOfferTitle}</h1>
       {product ? (
         <section className={`${CARD} space-y-3 p-4`}>
-          <p className="text-lg font-bold">{product.name}</p>
+          <p lang={langOf(product.name, lang)} className="text-lg font-bold">{product.name}</p>
           <AddOfferForm
             lang={lang}
             sellerId={sellerId}
@@ -91,7 +92,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
                 {matches.map((card) => (
                   <li key={card.product_id} className={`${CARD} flex flex-wrap items-center justify-between gap-2 p-4`}>
                     <span className="min-w-0">
-                      <span className="block font-semibold">{card.name}</span>
+                      <span lang={langOf(card.name, lang)} className="block font-semibold">{card.name}</span>
                       <span className="block text-sm text-slate">{[card.brand, categoryName(card.category_path)].filter(Boolean).join(" · ")}</span>
                     </span>
                     <PageLink href={`${base}?product=${card.slug}`} className={BUTTON_QUIET}>{s.addOfferPick}</PageLink>

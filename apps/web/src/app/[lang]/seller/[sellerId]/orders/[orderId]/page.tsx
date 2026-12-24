@@ -35,6 +35,7 @@ import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
+import { langOf } from "@/lib/words-lang";
 
 // Read once, for the page and for its title.
 const readOrder = cache(async (lang: Locale, sellerId: string, orderId: string) =>
@@ -176,7 +177,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             {/* What the buyer asks for decides whether the shop accepts; the items stand further down. */}
             {order.items.map((item) => item.buyer_note ? (
               <p key={item.id} className="whitespace-pre-line wrap-anywhere">
-                <span className="block font-semibold">{item.title}</span>
+                <span lang={langOf(item.title, lang)} className="block font-semibold">{item.title}</span>
                 {fill(s.buyerNote, { note: item.buyer_note })}
               </p>
             ) : null)}
@@ -210,7 +211,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               <li key={item.id} className="flex flex-wrap items-center gap-3">
                 <ProductThumb url={item.thumb_url} lite={lite} size={48} />
                 <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
-                  {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
+                  {item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}
                   <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />
                   {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
                 </WithAmount>

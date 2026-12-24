@@ -1,26 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
-import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem } from "@/lib/digital";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
-import { alreadyMade, LISTING_CONDITIONS, type ListingIn, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
-import { withShrunkPhotos } from "@/lib/shrink-photo";
-import { AREA, BUTTON, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
+import { browserApi, errorCode, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
+import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
+import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
+import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
+import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { DigitalSteps } from "../DigitalSteps";
-import { FoldTitle } from "../Fold";
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
+import { ListingWords } from "./ListingWords";
+import { type Photo, PhotoPicker } from "./PhotoPicker";
 
 type Props = {
-  lang: string;
+  lang: Locale;
   sellerId: string;
-  /** When the server drew this form. */
-  opened: string;
+  /** The product this one is made after ("another like this one"), or null. */
+  like: string | null;
+  photosAtMost: number | undefined;
   categories: { id: string; label: string }[];
   t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital">;
 };
@@ -28,43 +31,140 @@ type Props = {
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
 
 // A shop lists anything legal from its phone, in four short steps (D-114):
-// photos, what it is, price and stock (or made to order), delivery. English
-// is enough. The list of things never sold is shown before the button, and
-// the shop confirms it; the API refuses an obviously banned listing anyway.
-// The listing goes live at once and is moderated afterwards (P-114-4).
+// photos, what it is, price and stock (or made to order), delivery. One
+// language is enough (D-147). The list of things never sold is shown before the
+// button, and the shop confirms it; the API refuses an obviously banned listing
+// anyway. The listing goes live at once and is moderated afterwards (P-114-4).
 //
 // A digital item (D-115) has the same first steps; instead of stock and
 // delivery the shop says how the buyer gets it: a file MarkX keeps (sent
 // right after the listing is made, as it is, never shrunk), a licence key
 // typed for each buyer, or the shop's own link.
 //
-// Where the connection drops before the answer comes, the listing may be there
-// all the same. It is looked for before anything is sent again, so that "Try
-// again" does not publish it twice, each with its own stock (D-124).
-export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
+// Each form has a number of its own, which goes with the product: MarkX makes one
+// product of it, however often it is sent (D-147, as D-128). So "Try again" after a lost
+// answer, or after the phone has thrown the page away, never publishes it twice.
+//
+// What was typed stays on the phone until it is published (D-147,
+// `lib/listing-draft.ts`), and with it that number: the form begins with it when the
+// page comes back. `like` is the product this one is made after, `start` its words and
+// numbers.
+
+const newKey = () => crypto.randomUUID().replaceAll("-", "");
+type Made = components["schemas"]["SellerListingDetailOut"];
+type Arrived = { id: string; title: string };
+
+export function ListingForm({ start = {}, ...props }: Props & { start?: ListingValues }) {
+  const { lang, sellerId, like, t } = props;
+  const l = t.listings;
+  // What the form begins with; a round of its own, so that it is drawn anew.
+  const [from, setFrom] = useState<{ round: number; key: string; sent: boolean; values: ListingValues; again: boolean }>(() => ({ round: 0, key: newKey(), sent: false, values: start, again: false }));
+  /** It was sent, the page went before the answer came, and it is there. */
+  const [arrived, setArrived] = useState<Arrived | null>(null);
+  useEffect(() => {
+    const draft = draftOf(sellerId, like);
+    if (!draft) return;
+    let gone = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
+    setFrom((before) => ({ round: before.round + 1, key: draft.key, sent: draft.sent, values: draft.values, again: true }));
+    if (draft.sent) {
+      void findSent(sellerId, lang, draft.key).then(({ data }) => {
+        // Said, and nothing more: what stands in the form is the shop's to keep or to leave.
+        if (!gone && data) setArrived({ id: data.product_id, title: data.title });
+      });
+    }
+    return () => {
+      gone = true;
+    };
+  }, [sellerId, like, lang]);
+  /** To the product that arrived: its words go; the next one's, written over them by now, stay. */
+  const leave = () => dropArrived(sellerId, from, newKey());
+  // The browser goes back to where the page stood, further down: these words come first.
+  const words = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (from.again) words.current?.scrollIntoView({ block: "center" });
+  }, [from.again]);
+  return (
+    <div className="space-y-4">
+      <div ref={words} className="empty:hidden">
+        {from.again ? (
+          <Note tone="ask" role="status" className="space-y-2">
+            <p className="font-semibold">{arrived ? fill(l.arrivedLate, { title: arrived.title }) : l.draftBack}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {arrived ? <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}?created=before`} onClick={leave} className={BUTTON}>{l.arrivedOpen}</PageLink> : null}
+              <button
+                type="button"
+                onClick={() => {
+                  dropDraft(sellerId);
+                  setArrived(null);
+                  setFrom((before) => ({ round: before.round + 1, key: newKey(), sent: false, values: start, again: false }));
+                }}
+                className={BUTTON_QUIET}
+              >
+                {l.draftDrop}
+              </button>
+            </div>
+          </Note>
+        ) : null}
+      </div>
+      <Form key={from.round} {...props} start={from.values} first={from.key} wasSent={from.sent} />
+    </div>
+  );
+}
+
+/** The product that was made from the form with this number, as it is now; null when none
+ * arrived; or why that could not be asked. */
+async function findSent(sellerId: string, lang: Locale, key: string): Promise<{ data: Made | null; error?: unknown }> {
+  const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang, idempotency_key: key } } });
+  if (!data) return { data: null, error };
+  if (!data[0]) return { data: null };
+  const one = await browserApi.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: data[0].product_id }, query: { lang } } });
+  return one.data ? { data: one.data } : { data: null, error: one.error };
+}
+
+function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wasSent, t }: Props & { start: ListingValues; first: string; wasSent: boolean }) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
-  const [digital, setDigital] = useState(false);
-  const [kind, setKind] = useState<DigitalKind>("file");
-  const [madeToOrder, setMadeToOrder] = useState(false);
+  const [digital, setDigital] = useState(start.selling === "digital");
+  const [kind, setKind] = useState<DigitalKind>(isDigitalKind(start.digital_kind) ? start.digital_kind : "file");
+  const [madeToOrder, setMadeToOrder] = useState(start.sold === "made_to_order");
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
-  const lost = useRef<ListingIn | null>(null);
+  /** What was sent before had arrived, and other words stand here now. */
+  const [before, setBefore] = useState<Arrived | null>(null);
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (before) said.current?.scrollIntoView({ block: "nearest" });
+  }, [before]);
+  const key = useRef(first);
+  const sent = useRef(wasSent);
+  const typed = useRef<ListingValues>(start);
+  const over = useRef(false);
+  const session = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    session.current = sessionMark();
+  }, []);
   const seller = encodeURIComponent(sellerId);
-  /** The listing that was sent before, null when it never arrived; or why that
-   * could not be asked. */
-  const findLost = async (sent: ListingIn) => {
-    const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang: "en", limit: 20 } } });
-    return data ? { id: alreadyMade(data, sent, opened) } : { error };
+  const on = (value: string | undefined, else_: boolean) => (value === undefined ? else_ : value === "on");
+  /** Kept at once with every letter: nobody knows when the phone takes the page away. */
+  const keep = (form: HTMLFormElement) => {
+    // Not after it is published, and not once somebody has signed out in another tab.
+    if (over.current || !session.current || sessionMark() !== session.current) return;
+    typed.current = typedIn(form, typed.current);
+    keepDraft(sellerId, { like, key: key.current, sent: sent.current, values: typed.current });
   };
 
   return (
     <form
       className="space-y-4"
+      onInput={(event) => keep(event.currentTarget)}
       onSubmit={async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const element = event.currentTarget;
+        const form = new FormData(element);
         const body = listingRequest(form);
         if (!body) return;
         const file = body.digital_delivery === "file" ? form.get("digital_file") : null;
@@ -76,7 +176,7 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
         // The fields as JSON beside the photos, one multipart form.
         const upload = new FormData();
         upload.set("listing", JSON.stringify(body));
-        for (const photo of form.getAll("photos")) upload.append("photos", photo);
+        for (const photo of photos) upload.append("photos", photo.file, photo.file.name);
         const failed = (error: unknown) => {
           setBusy(false);
           const code = errorCode(error ?? { error: { code: "unknown" } });
@@ -85,22 +185,38 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
         };
         setBusy(true);
         setProblem(null);
-        let productId: string | null = null;
-        if (lost.current) {
-          const before = await findLost(lost.current);
-          if ("error" in before) return void failed(before.error);
-          productId = before.id;
+        setBefore(null);
+        upload.set("idempotency_key", key.current);
+        let made: Made | null = null;
+        if (sent.current) {
+          // It may be there already: asked first, for the photos cost the shop's data.
+          const { data, error } = await findSent(sellerId, lang, key.current);
+          if (error) return void failed(error);
+          made = data;
         }
-        const arrived = productId !== null;
-        if (!productId) {
-          lost.current = null;
-          const sent = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, await withShrunkPhotos(upload));
-          productId = (sent.body as { product_id?: string } | null)?.product_id ?? null;
-          if (!sent.ok || !productId) {
-            if (isConnectionProblem(failed(sent.body))) lost.current = body;
-            return;
-          }
+        let arrived = made !== null;
+        if (!made) {
+          // Written down before it goes: the page may be gone when the answer comes.
+          sent.current = true;
+          keep(element);
+          const answer = await sendForm(`/api/v1/seller/${seller}/listings?lang=${lang}`, upload);
+          made = answer.body as Made | null;
+          // "Done" without the rest of the answer is an answer that was lost, too.
+          if (!answer.ok || !made?.product_id) return void failed(answer.ok ? { error: { code: NETWORK_FAILED } } : answer.body);
+          arrived = answer.status === 200;
         }
+        if (arrived && !isAsSent(body, made)) {
+          // It had arrived, and something else stands here by now: nothing of it is thrown
+          // away, and it goes out only when the shop says so once more, as another product.
+          key.current = newKey();
+          sent.current = false;
+          keep(element);
+          setBusy(false);
+          return setBefore({ id: made.product_id, title: made.title });
+        }
+        const productId = made.product_id;
+        over.current = true;
+        dropDraft(sellerId);
         const page = `/${lang}/seller/${sellerId}/listings/${productId}?created=${arrived ? "before" : "1"}`;
         if (file instanceof File) {
           // The file the listing sells: it goes on sale once this is in.
@@ -125,16 +241,15 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{l.stepPhotos}</legend>
-        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required aria-label={l.photos} className={FILE} />
-        <p className="text-sm text-slate">{l.photosHint}</p>
+        <PhotoPicker photos={photos} onChange={setPhotos} onReading={setReading} most={photosAtMost} t={t} />
       </fieldset>
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{l.stepWhat}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleEn}</span><input name="title_en" lang="en" required minLength={2} maxLength={200} className={FIELD} /></label>
+        <ListingWords lang={lang} start={start} t={t}>
         <label className="block space-y-1">
           <span className="text-sm font-semibold">{l.category}</span>
-          <select name="category_id" required defaultValue="" className={FIELD}>
+          <select name="category_id" required defaultValue={categories.some((one) => one.id === start.category_id) ? start.category_id : ""} className={FIELD}>
             <option value="" disabled>{l.chooseCategory}</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
@@ -143,24 +258,19 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
           {digital ? null : (
             <label className="block space-y-1">
               <span className="text-sm font-semibold">{l.condition}</span>
-              <select name="condition" defaultValue="new" className={FIELD}>
+              <select name="condition" defaultValue={start.condition ?? "new"} className={FIELD}>
                 {LISTING_CONDITIONS.map((condition) => <option key={condition} value={condition}>{t.condition[condition]}</option>)}
               </select>
             </label>
           )}
-          <label className="flex min-h-12 items-center gap-3 self-end"><input type="checkbox" name="handmade" className="h-5 w-5" />{l.handmade}</label>
+          <label className="flex min-h-12 items-center gap-3 self-end"><input type="checkbox" name="handmade" defaultChecked={start.handmade === "on"} className="h-5 w-5" />{l.handmade}</label>
         </div>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionEn}</span><textarea name="description_en" lang="en" required maxLength={5000} rows={4} className={AREA} /></label>
-        <details className="space-y-3">
-          <FoldTitle>{l.titleAm}</FoldTitle>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleAm}</span><input name="title_am" lang="am" maxLength={200} className={FIELD} /></label>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionAm}</span><textarea name="description_am" lang="am" maxLength={5000} rows={3} className={AREA} /></label>
-        </details>
+        </ListingWords>
       </fieldset>
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{digital ? d.stepPrice : l.stepPrice}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={FIELD} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" defaultValue={start.price} className={FIELD} /></label>
         {digital ? null : (
           <>
             <fieldset className="space-y-1">
@@ -170,11 +280,11 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
             </fieldset>
             {madeToOrder ? (
               <>
-                <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" className={FIELD} /></label>
+                <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" defaultValue={start.days} className={FIELD} /></label>
                 <p className="text-sm text-slate">{l.madeToOrderLead}</p>
               </>
             ) : (
-              <label className="block space-y-1"><span className="text-sm font-semibold">{l.quantity}</span><input name="quantity" type="number" required min={1} step={1} inputMode="numeric" className={FIELD} /></label>
+              <label className="block space-y-1"><span className="text-sm font-semibold">{l.quantity}</span><input name="quantity" type="number" required min={1} step={1} inputMode="numeric" defaultValue={start.quantity} className={FIELD} /></label>
             )}
           </>
         )}
@@ -214,10 +324,10 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
         <fieldset className={`${CARD} space-y-3 p-4`}>
           <legend className={HEADING}>{l.stepDelivery}</legend>
           <p className="text-sm text-slate">{l.deliveryLead}</p>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="collection" defaultChecked className="h-5 w-5" />{l.collection}</label>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rider" className="h-5 w-5" />{l.rider}</label>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="courier" className="h-5 w-5" />{l.courier}</label>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{l.warrantyMonths}</span><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={FIELD} /></label>
+          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="collection" defaultChecked={on(start.collection, true)} className="h-5 w-5" />{l.collection}</label>
+          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rider" defaultChecked={on(start.rider, false)} className="h-5 w-5" />{l.rider}</label>
+          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="courier" defaultChecked={on(start.courier, false)} className="h-5 w-5" />{l.courier}</label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{l.warrantyMonths}</span><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={start.warranty_months ?? 0} inputMode="numeric" className={FIELD} /></label>
         </fieldset>
       )}
 
@@ -230,8 +340,16 @@ export function ListingForm({ lang, sellerId, opened, categories, t }: Props) {
         <label className="flex min-h-12 items-start gap-3 py-2"><input type="checkbox" name="banned" required className="mt-1 h-5 w-5 shrink-0" />{l.bannedConfirm}</label>
       </Note>
 
-      <button type="submit" disabled={busy} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
-      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
+      <button type="submit" disabled={busy || reading} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>
+      {before ? (
+        <div ref={said}>
+          <Note tone="ask" role="alert" className="space-y-2">
+            <p className="font-semibold">{fill(l.arrivedOther, { title: before.title })}</p>
+            <PageLink href={`/${lang}/seller/${sellerId}/listings/${before.id}`} className={LINK}>{l.arrivedOpen}</PageLink>
+          </Note>
+        </div>
+      ) : null}
+      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy || reading} /> : null}
     </form>
   );
 }

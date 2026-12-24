@@ -113,9 +113,9 @@ try {
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await shop.setInputFiles('input[name=photos]', { name: 'belt.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') });
-  await shop.getByLabel('Title (English)').fill(TITLE);
+  await shop.getByLabel('Title', { exact: true }).fill(TITLE);
   await shop.locator('select[name=category_id]').selectOption({ label: 'Handmade and crafts' });
-  await shop.getByLabel('Description (English)').fill('A belt, cut and stitched by hand (DEMO).');
+  await shop.getByLabel('Description', { exact: true }).fill('A belt, cut and stitched by hand (DEMO).');
   await shop.getByLabel('Price in birr').fill('850');
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill('5');

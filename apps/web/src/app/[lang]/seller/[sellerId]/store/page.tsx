@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { SignTaken } from "@/components/seller/SignTaken";
 import { StoreForm } from "@/components/seller/SellerForms";
 import { StoreLogo } from "@/components/seller/StoreLogo";
 import { SharePanel } from "@/components/SharePanel";
@@ -36,7 +37,7 @@ export default async function SellerStorePage({ params }: PageProps<"/[lang]/sel
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.seller.storeTitle}</h1>
       <StoreLogo sellerId={sellerId} storeName={data.name} logoUrl={data.logo_url} t={{ seller: t.seller, store: t.store, apiErrors: t.apiErrors }} />
-      {origin && shown ? <SharePanel origin={origin} lang={lang} kind="store" slug={shown.slug} name={shown.name} lines={storeLines(t, shown.verification_level)} t={t} heading={t.seller.shareTitle} /> : null}
+      {origin && shown ? <SignTaken sellerId={sellerId}><SharePanel origin={origin} lang={lang} kind="store" slug={shown.slug} name={shown.name} lines={storeLines(t, shown.verification_level)} t={t} heading={t.seller.shareTitle} /></SignTaken> : null}
       <section className={`${CARD} p-4`}>
         <StoreForm sellerId={sellerId} store={data} fixed={status !== "applied"} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       </section>

@@ -2008,6 +2008,18 @@
       },
       "Body_create_listing_api_v1_seller__seller_id__listings_post": {
         "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
           "listing": {
             "maxLength": 50000,
             "title": "Listing",
@@ -5284,6 +5296,50 @@
         "title": "FeeRulesOut",
         "type": "object"
       },
+      "FirstStepIn": {
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "enum": [
+              "sign_taken",
+              "closed"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "title": "FirstStepIn",
+        "type": "object"
+      },
+      "FirstStepOut": {
+        "additionalProperties": false,
+        "description": "One of the first steps of a shop that was just approved (D-147).",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "product",
+              "shop",
+              "telegram",
+              "sign"
+            ],
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "done"
+        ],
+        "title": "FirstStepOut",
+        "type": "object"
+      },
       "FunnelOut": {
         "properties": {
           "carts_filled": {
@@ -6615,7 +6671,7 @@
       },
       "ListingUpdateIn": {
         "additionalProperties": false,
-        "description": "Only the fields sent change. `made_to_order_days: null` means \"no\nlonger made to order\". Price, stock and delivery use the offer's routes.",
+        "description": "Only the fields sent change. `made_to_order_days: null` means \"no\nlonger made to order\". Price, stock and delivery use the offer's routes. Words\nsent empty or null are taken away: buyers read the other language's (D-147).",
         "properties": {
           "description_am": {
             "anyOf": [
@@ -6633,7 +6689,6 @@
             "anyOf": [
               {
                 "maxLength": 5000,
-                "minLength": 1,
                 "type": "string"
               },
               {
@@ -6682,7 +6737,6 @@
             "anyOf": [
               {
                 "maxLength": 200,
-                "minLength": 2,
                 "type": "string"
               },
               {
@@ -28359,6 +28413,110 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/first-steps": {
+      "get": {
+        "description": "What a shop that was just approved still has to do (D-147), each step done or not;\nempty once all are done or the shop closed the box.",
+        "operationId": "read_first_steps_api_v1_seller__seller_id__first_steps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FirstStepOut"
+                  },
+                  "title": "Response Read First Steps Api V1 Seller  Seller Id  First Steps Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read First Steps",
+        "tags": [
+          "seller"
+        ]
+      },
+      "post": {
+        "description": "The shop took its sign with the QR code, or closed the box.",
+        "operationId": "note_first_step_api_v1_seller__seller_id__first_steps_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstStepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FirstStepOut"
+                  },
+                  "title": "Response Note First Step Api V1 Seller  Seller Id  First Steps Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note First Step",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/invitations": {
       "get": {
         "description": "What this shop's team has room for today, and its open invitation\nlinks (F-37, D-127): nobody joins a team by a typed phone number. The\npage offers only what `can_invite`, `roles` and `places_free` allow.",
@@ -28673,7 +28831,7 @@
     },
     "/api/v1/seller/{seller_id}/listings": {
       "get": {
-        "description": "The shop's own listings, newest first.",
+        "description": "The shop's own listings, newest first. With `idempotency_key` only the one that was\nsent with it: a page whose answer was lost asks so whether it arrived (D-147).",
         "operationId": "list_listings_api_v1_seller__seller_id__listings_get",
         "parameters": [
           {
@@ -28725,6 +28883,23 @@
               "title": "Lang",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "idempotency_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency Key"
+            }
           }
         ],
         "responses": {
@@ -28759,7 +28934,7 @@
         ]
       },
       "post": {
-        "description": "List anything legal in a few steps (D-114): `listing` holds the\nfields as JSON, `photos` one file each (at least one). The listing goes\nlive at once, moderated afterwards (PROVISIONAL P-114-4); a listing that\nnames a banned item is refused (`restricted_goods`).",
+        "description": "List anything legal in a few steps (D-114): `listing` holds the\nfields as JSON, `photos` one file each (at least one). The listing goes\nlive at once, moderated afterwards (PROVISIONAL P-114-4); a listing that\nnames a banned item is refused (`restricted_goods`). 201 the first time; 200\nwith the listing as it is now when the same `idempotency_key` is sent again,\nwhatever else is sent with it (D-147).",
         "operationId": "create_listing_api_v1_seller__seller_id__listings_post",
         "parameters": [
           {

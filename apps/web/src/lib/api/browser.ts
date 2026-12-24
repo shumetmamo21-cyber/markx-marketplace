@@ -16,6 +16,10 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
+/** Something that is the same as long as the same person is signed in here, in every tab;
+ * undefined while nobody is. */
+export const sessionMark = (): string | undefined => readCookie(CSRF_COOKIE);
+
 // The API refuses a change without the app's header, and a signed-in change
 // without the session's CSRF token (docs/ARCHITECTURE.md). Both go on every
 // request that changes something.
@@ -62,6 +66,20 @@ export function isConnectionProblem(code: string): boolean {
  * so (D-133): the next one to use the phone would have their account. */
 export function hasSignedOut(error: unknown): boolean {
   return !error || errorCode(error) === "not_authenticated";
+}
+
+/** Where the phone keeps what a shop typed for a new product (`lib/listing-draft.ts`). It
+ * stands here, beside what every sign-out uses, because each page with a sign-out button
+ * carries these bytes. */
+export const DRAFT_KEY = "markx_draft";
+
+/** Somebody has signed out: nothing they typed stays on the phone (D-147). */
+export function forgetDrafts(): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // no storage, so nothing was kept
+  }
 }
 
 /** The error body for a failure, shaped like the API's own (`{error: {code}}`). */
@@ -140,7 +158,7 @@ export const browserApi = createBrowserApi();
 
 /** A multipart upload (a photo) with the same headers as every other change.
  * The browser sets the multipart boundary itself. Never throws (D-100). */
-export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_TIMEOUT_MS): Promise<{ ok: boolean; body: unknown }> {
+export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_TIMEOUT_MS): Promise<{ ok: boolean; status: number; body: unknown }> {
   const headers: Record<string, string> = { "X-MarkX-Client": "web" };
   const csrf = readCookie(CSRF_COOKIE);
   if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
@@ -148,9 +166,9 @@ export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_
     const response = await fetchWithin(path, { method: "POST", body: form, headers, credentials: "same-origin" }, timeoutMs);
     const answer = (await normalisedFailure(response)) ?? response;
     const body: unknown = await answer.json().catch(() => null);
-    return { ok: answer.ok, body };
+    return { ok: answer.ok, status: answer.status, body };
   } catch {
-    return { ok: false, body: failureBody(NETWORK_FAILED) };
+    return { ok: false, status: 0, body: failureBody(NETWORK_FAILED) };
   }
 }
 
