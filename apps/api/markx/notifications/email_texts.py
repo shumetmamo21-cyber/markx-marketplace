@@ -16,8 +16,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from html import escape
+from typing import Any
 
 from markx.core.ethiopian import amharic_date
+from markx.notifications import staff_texts
 from markx.notifications.email import OutgoingEmail
 
 LANGUAGES = ("en", "am")
@@ -583,6 +585,29 @@ def prices_email(
         for code in LANGUAGES
     }
     links = {code: f"{origin}/{code}/seller/{seller_id}/offers" for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=words, links=links, contact=contact, origin=origin
+    )
+
+
+def staff_email(
+    *, to: str, language: str, params: Mapping[str, Any], contact: str, origin: str
+) -> OutgoingEmail:
+    """What waits, for a member of staff without Telegram (D-146): numbers and days."""
+    said = {
+        "en": ("What waits for you", "Open the staff area", "You sign in there as always."),
+        "am": ("እርስዎን የሚጠብቁ ሥራዎች", "የሰራተኞችን ገጽ ክፈት", "እንደ ወትሮው ይገባሉ።"),
+    }
+    words = {
+        code: _Words(
+            subject=said[code][0],
+            before=tuple(staff_texts.lines(staff_texts.WAITING, params, code)),
+            button=said[code][1],
+            after=(said[code][2],),
+        )
+        for code in LANGUAGES
+    }
+    links = {code: f"{origin}/{code}/admin" for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )

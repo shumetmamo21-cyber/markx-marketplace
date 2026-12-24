@@ -1,0 +1,269 @@
+"""What waits for MarkX's staff: the one place that counts it (D-146).
+
+Each of `LISTS` is a page of the staff area, with the capability that opens it (C.4,
+D-070), and says how many things wait there and since when the oldest does. The daily
+message (`ops/staff_news.py`) and the staff area's first page ask here, so they never
+differ. A member of staff gets the lists their role may open and no others.
+
+Only what waits for staff counts, not everything a page shows: an application that waits
+for the shop's papers waits for the shop. The most urgent list stands first.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import ColumnElement, exists, func, literal, or_, select, union_all
+from sqlalchemy.orm import Session
+
+from markx.accounts.data_requests import OPEN as DATA_REQUEST_OPEN
+from markx.accounts.models import (
+    AccountInvitationKind,
+    DataRequest,
+    RemovalStatus,
+    TeamInvitation,
+    TeamInvitationStatus,
+    TelegramRemoval,
+)
+from markx.accounts.permissions import StaffCapability as Can
+from markx.accounts.permissions import staff_can
+from markx.billing.models import BillStatus, SellerBill
+from markx.catalog.models import Product, ProductRequest, ProductStatus
+from markx.delivery.models import DeliveryMode, Shipment, ShipmentStatus
+from markx.offers import reminders
+from markx.ops.models import OpsAlert
+from markx.orders import paying, received
+from markx.orders.deadlines import ADDIS_ABABA
+from markx.orders.models import (
+    DigitalPayment,
+    Order,
+    ReceivedAnswer,
+    ReceivedQuestion,
+    SellerOrder,
+    SellerOrderStatus,
+)
+from markx.search.requests import waits_for_a_call
+from markx.sellers.models import ReviewState, Seller, SellerMember
+from markx.trust.models import CaseStatus, DisputeCase, Report, ReportStatus, Review, ReviewStatus
+
+
+@dataclass(frozen=True, slots=True)
+class Waits:
+    count: int
+    since: datetime | None  # the oldest; None when nobody can say
+    # Of these, how many concern a shop or an order of the reader's own: another member of
+    # staff decides about them (D-098).
+    own: int = 0
+
+
+Counter = Callable[[Session, datetime, uuid.UUID], Waits]
+
+
+@dataclass(frozen=True, slots=True)
+class StaffList:
+    key: str
+    # The page under /admin, and who may open it: any of these.
+    path: str
+    capabilities: tuple[Can, ...]
+    count: Counter
+
+
+def _waits(db: Session, query: Any) -> Waits:
+    count, since, own = db.execute(query).one()
+    return Waits(int(count or 0), since, int(own or 0))
+
+
+def _mine(user_id: uuid.UUID, seller: Any, buyer: Any = None) -> ColumnElement[bool]:
+    """The reader belongs to that shop, or placed that order (as `trust/conflict.py`)."""
+    member = exists().where(
+        SellerMember.seller_id == seller,
+        SellerMember.user_id == user_id,
+        SellerMember.is_active,
+    )
+    return member if buyer is None else or_(member, buyer == user_id)
+
+
+def _simple(since: Any, *where: Any, own: ColumnElement[bool] | None = None) -> Any:
+    return select(
+        func.count(), func.min(since), func.count().filter(own) if own is not None else literal(0)
+    ).where(*where)
+
+
+def _problems(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
+    """The three kinds that the page "Problems" shows (`orders.selectors`)."""
+    part = select(SellerOrder.seller_id, Order.buyer_user_id).join(
+        Order, Order.id == SellerOrder.order_id
+    )
+    rows = union_all(
+        part.add_columns(DisputeCase.created_at.label("since"))
+        .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
+        .where(DisputeCase.status != CaseStatus.RESOLVED),
+        part.add_columns(DigitalPayment.problem_reported_at.label("since"))
+        .join(DigitalPayment, DigitalPayment.seller_order_id == SellerOrder.id)
+        # One that staff have looked at waits for the shop again, for a while (D-135).
+        .where(
+            paying.waiting_for_staff(),
+            or_(
+                DigitalPayment.looked_at.is_(None),
+                DigitalPayment.looked_at < now - paying.LOOK_AGAIN_AFTER,
+            ),
+        ),
+        part.add_columns(func.min(ReceivedQuestion.answered_at).label("since"))
+        .join(ReceivedQuestion, ReceivedQuestion.seller_order_id == SellerOrder.id)
+        .where(
+            received.waiting_for_staff(),
+            ReceivedQuestion.answer == ReceivedAnswer.YES,
+            ReceivedQuestion.decision.is_(None),
+        )
+        .group_by(SellerOrder.id, Order.id),
+    ).subquery()
+    own = _mine(user_id, rows.c.seller_id, rows.c.buyer_user_id)
+    return _waits(db, select(func.count(), func.min(rows.c.since), func.count().filter(own)))
+
+
+def _alerts(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(OpsAlert.first_seen_at, OpsAlert.resolved_at.is_(None)))
+
+
+def _applications(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    return _waits(
+        db,
+        _simple(
+            Seller.submitted_at,
+            Seller.review_state == ReviewState.PENDING,
+            own=_mine(user_id, Seller.id),
+        ),
+    )
+
+
+def _removals(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(
+        db,
+        _simple(
+            TelegramRemoval.asked_at, TelegramRemoval.status == RemovalStatus.WAITING_FOR_STAFF
+        ),
+    )
+
+
+def _data_requests(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(DataRequest.created_at, DataRequest.status == DATA_REQUEST_OPEN))
+
+
+def _reports(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(Report.created_at, Report.status == ReportStatus.OPEN))
+
+
+def _to_call(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(ProductRequest.created_at, waits_for_a_call()))
+
+
+def _shops_to_call(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
+    count, since = reminders.how_many_to_call(db, now)
+    return Waits(count, since)
+
+
+def _dispatch(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
+    """A partner courier's parcels, which staff send, and those that a shop's own rider
+    brings late, which staff chase (J.9). The others wait for their shop."""
+    since = func.coalesce(SellerOrder.ready_at, SellerOrder.confirmed_at)
+    late = since + func.make_interval(0, 0, 0, 0, Shipment.promised_hours) < now
+    return _waits(
+        db,
+        select(func.count(), func.min(since), literal(0))
+        .select_from(SellerOrder)
+        .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
+        .where(
+            SellerOrder.status.in_((SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)),
+            Shipment.status.in_((ShipmentStatus.PENDING, ShipmentStatus.READY)),
+            Shipment.mode != DeliveryMode.SHOP_COLLECTION,
+            or_(Shipment.mode == DeliveryMode.PARTNER_COURIER, late),
+        ),
+    )
+
+
+def _bills(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    """Drafts, which staff look at and send."""
+    return _waits(
+        db,
+        _simple(
+            SellerBill.created_at, SellerBill.status == BillStatus.DRAFT,
+            own=_mine(user_id, SellerBill.seller_id),
+        ),
+    )  # fmt: skip
+
+
+def _reviews(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(Review.created_at, Review.moderation_status == ReviewStatus.HELD))
+
+
+def _proposals(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(Product.created_at, Product.status == ProductStatus.PENDING_REVIEW))
+
+
+def _asked_for(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+    return _waits(db, _simple(ProductRequest.created_at, ProductRequest.answer.is_(None)))
+
+
+def _new_staff(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
+    """Somebody accepted the reader's own invitation to the staff: only they confirm it."""
+    return _waits(
+        db,
+        _simple(
+            TeamInvitation.accepted_at,
+            TeamInvitation.kind == AccountInvitationKind.STAFF,
+            TeamInvitation.status == TeamInvitationStatus.ACCEPTED,
+            TeamInvitation.created_by_user_id == user_id,
+            TeamInvitation.expires_at > now,
+        ),
+    )
+
+
+# PROVISIONAL (P-146-5): what is urgent. A buyer or a shop who waits for a decision stands
+# before what only grows better with an answer.
+LISTS: tuple[StaffList, ...] = (
+    StaffList("problems", "problems", (Can.HANDLE_CASES,), _problems),
+    StaffList("alerts", "ops", (Can.FIND_ORDERS,), _alerts),
+    StaffList("applications", "sellers", (Can.REVIEW_SELLERS,), _applications),
+    StaffList("dispatch", "dispatch", (Can.INTERVENE_IN_ORDERS,), _dispatch),
+    StaffList("removals", "accounts", (Can.HANDLE_CASES,), _removals),
+    StaffList("data_requests", "data-requests", (Can.HANDLE_CASES,), _data_requests),
+    StaffList("reports", "reports", (Can.MODERATE_REVIEWS,), _reports),
+    StaffList("shops_to_call", "shops-to-call", (Can.HANDLE_CASES,), _shops_to_call),
+    StaffList("to_call", "asked-for?status=to_call", (Can.HANDLE_CASES,), _to_call),
+    StaffList("bills", "bills?status=draft", (Can.APPROVE_MONEY,), _bills),
+    StaffList("new_staff", "staff", (Can.MANAGE_STAFF_AND_SETTINGS,), _new_staff),
+    StaffList("proposals", "products", (Can.CURATE_CATALOGUE,), _proposals),
+    StaffList("reviews", "reviews", (Can.MODERATE_REVIEWS,), _reviews),
+    StaffList("asked_for", "asked-for", (Can.HANDLE_CASES, Can.CURATE_CATALOGUE), _asked_for),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Waiting:
+    key: str
+    path: str
+    count: int
+    since: date | None  # the day in Addis Ababa
+    own: int
+
+
+def may_open(role: str, one: StaffList) -> bool:
+    return any(staff_can(role, capability) for capability in one.capabilities)
+
+
+def what_waits(db: Session, now: datetime, *, user_id: uuid.UUID, role: str) -> list[Waiting]:
+    """The lists this member of staff may open and that have something in them, the most
+    urgent first."""
+    found = []
+    for one in LISTS:
+        if not may_open(role, one):
+            continue
+        waits = one.count(db, now, user_id)
+        if waits.count:
+            since = waits.since.astimezone(ADDIS_ABABA).date() if waits.since else None
+            found.append(Waiting(one.key, one.path, waits.count, since, waits.own))
+    return found

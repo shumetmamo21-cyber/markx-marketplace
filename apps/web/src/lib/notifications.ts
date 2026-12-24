@@ -10,7 +10,7 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), ...priceFigures(n.params, lang), ...askedWords(n.params) });
+  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -20,6 +20,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "seller.invitation_accepted" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/team` };
   if (n.template === "staff.invitation_accepted") return { text, href: `/${lang}/admin/staff` };
   if (n.template === "staff.invitation_confirmed") return { text, href: `/${lang}/admin` };
+  // What came in for MarkX's staff, and what waits (D-146): behind their own sign-in.
+  if (n.template === "staff.news" || n.template === "staff.waiting") return { text, href: `/${lang}/admin` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };

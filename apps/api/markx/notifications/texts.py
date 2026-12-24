@@ -28,6 +28,7 @@ from typing import Any
 
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import amharic_date
+from markx.notifications import staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
 ALLOWED_PLACEHOLDERS = frozenset({"code"})
@@ -639,6 +640,11 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
     order code, the week and whole-number counts are ever filled in; a store's
     order message also gets its product names on a line of their own (F-26)."""
     lang = "en" if language == "en" else "am"
+    if template in staff_texts.TEMPLATES:  # to MarkX's own staff (D-146)
+        try:
+            return staff_texts.render(template, params, lang)
+        except staff_texts.Unsafe as exc:
+            raise UnsafeText(str(exc)) from None
     words = (TELEGRAM_TEXTS.get(template) or ORDER_TEXTS.get(template) or GENERIC_TEXT)[lang]
     for name, days in _days_of_the_rules().items():
         words = words.replace("{" + name + "}", str(days))

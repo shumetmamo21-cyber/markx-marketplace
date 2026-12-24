@@ -27,5 +27,6 @@ The names say what a picture shows:
 - [What was taken down](taken-down.md): 6 pages
 - [A shop is told before its products go off sale](prices-confirmed.md): 4 pages, the bot's messages and the email
 - [Who asks for a product gets an answer](asked-for.md): 7 pages and the bot's messages
+- [What MarkX tells its staff](staff-messages.md): the bot's words and the email
 - [What a link that is sent shows](link-card.md): the cards of a chat, and the icon
 - [A guide for shops, and Help](selling-guide.md): 5 pages, and the guide on paper

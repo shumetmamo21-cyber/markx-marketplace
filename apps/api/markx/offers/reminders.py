@@ -702,3 +702,10 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
 
 
 SHOPS_SHOWN = 100
+
+
+def how_many_to_call(db: Session, now: datetime) -> tuple[int, datetime | None]:
+    """The shops on that list, and since when the first has something hidden (D-146)."""
+    figures = _figures(now, _limit(db)).subquery()
+    count, since = db.execute(select(func.count(), func.min(figures.c.since))).one()
+    return int(count), since

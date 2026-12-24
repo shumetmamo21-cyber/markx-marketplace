@@ -98,6 +98,26 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000 — MarkX tells its staff (24 December 2026, D-146)
+
+Part 2 of the founder's request of 24 December 2026. Branch
+`claude/optimistic-pascal-qubj9i-part2`, from `main` at `f4f806c`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-146.
+
+**For the founder, in plain words:**
+
+1. **When a shop applies or a buyer reports a problem, your Telegram says so,** between 8:00 and
+   20:00, at most once an hour.
+2. **At 8:30 each morning: "What waits for you",** with a button to each list.
+3. **What needs you:** the values P-146-1 to P-146-7; and your staff account connected to
+   Telegram, or with a confirmed email address.
+
+**For the next engineer:** a new list of the staff area gets a line in `LISTS`
+(`ops/waiting.py`) and its name in `notifications/staff_texts.py`; nothing else counts. What
+staff should hear at once is a kind in `StaffEventKind`, noted with `staff_events.note` in the
+transaction of the change. A message that goes out at most once and asks again when it is sent
+is registered in `_ONCE` (`notifications/delivery.py`).
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000 — The front door, and what the last night left (24 December 2026, D-145)
 
 Part 1 of the founder's request of 24 December 2026, "the first real shops, run by one person

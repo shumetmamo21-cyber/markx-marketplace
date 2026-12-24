@@ -54,6 +54,8 @@ from markx.core.security import constant_time_equal, encrypt_text, sign
 from markx.core.slugs import slugify
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
 from markx.notifications import service as notifications
+from markx.ops import staff_events
+from markx.ops.models import StaffEventKind
 from markx.orders.models import SellerOrder, SellerOrderStatus
 from markx.sellers import names
 from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, kept_logo_file, logo_file
@@ -542,9 +544,13 @@ def submit_application(db: Session, actor: Actor, seller: Seller) -> Seller:
     # A bill may have come since the application was begun.
     _refuse_while_owing(db, owner_user_id(db, seller.id))
     before = _seller_snapshot(seller)
+    first = seller.review_state == ReviewState.DRAFT
     seller.review_state = ReviewState.PENDING
     seller.submitted_at = _now()
     db.flush()
+    # MarkX's staff hear of it (D-146).
+    kind = StaffEventKind.SHOP_APPLIED if first else StaffEventKind.SHOP_CAME_BACK
+    staff_events.note(db, kind, seller_id=seller.id)
     record_by(
         db, actor, "seller.submit", "seller", seller.id,
         before=before, after=_seller_snapshot(seller),

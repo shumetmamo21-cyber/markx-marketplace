@@ -48,6 +48,7 @@ from markx.notifications.service import TOPIC_PUSH
 from markx.notifications.sms import get_sms_sender
 from markx.offers import reminders
 from markx.ops import service as ops
+from markx.ops import staff_news
 from markx.reviews import service as reviews
 from markx.search import service as search
 
@@ -69,6 +70,7 @@ EMAIL_TOPICS = (
     security.TOPIC_NOTICE,
     telegram_removal.TOPIC_EMAIL,
     reminders.TOPIC_EMAIL,
+    staff_news.TOPIC_EMAIL,
 )
 
 Handler = Callable[[Session, Outbox], None]
@@ -109,6 +111,7 @@ HANDLERS: dict[str, Handler] = {
     email_links.TOPIC_LINK: email_links.handle,
     security.TOPIC_NOTICE: security.handle,
     reminders.TOPIC_EMAIL: reminders.handle_email,
+    staff_news.TOPIC_EMAIL: staff_news.handle_email,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
     telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
 }

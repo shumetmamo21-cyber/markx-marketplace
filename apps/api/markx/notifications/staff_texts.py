@@ -1,0 +1,166 @@
+"""The words of what MarkX tells its own staff (D-146), in English and Amharic.
+
+Two messages: what came in just now (`staff.news`), and each morning what waits
+(`staff.waiting`). They say at most a shop's public name, an order's code and numbers:
+never a person, a phone number, an address, or what somebody wrote. `render` refuses
+anything else, as `texts.render_telegram` does.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from datetime import date
+from typing import Any
+
+from markx.core.codes import is_order_code
+from markx.core.ethiopian import amharic_date
+
+NEWS, WAITING = "staff.news", "staff.waiting"
+TEMPLATES = frozenset({NEWS, WAITING})
+# So many lines of news; the rest is a number.
+LINES_AT_MOST = 10
+MAX_NAME = 120
+MAX_COUNT = 1_000_000
+
+# The names of the lists: those of the menu of the staff area (a test compares), or, where
+# only a part of a page waits, what that part is.
+LISTS: dict[str, dict[str, str]] = {
+    "problems": {"en": "Problems", "am": "ችግሮች"},
+    "alerts": {"en": "Operations", "am": "ኦፕሬሽንስ"},
+    "applications": {"en": "Seller applications", "am": "የሻጭ ማመልከቻዎች"},
+    "dispatch": {"en": "Dispatch board", "am": "የመላኪያ ሰሌዳ"},
+    "removals": {"en": "Account recovery", "am": "መለያ ማስመለሻ"},
+    "data_requests": {"en": "Requests about data", "am": "ስለ መረጃ የቀረቡ ጥያቄዎች"},
+    "reports": {"en": "Reports", "am": "ሪፖርቶች"},
+    "shops_to_call": {"en": "Shops to call", "am": "የሚደወልላቸው ሱቆች"},
+    "to_call": {"en": "Asked for: to call", "am": "የተጠየቁ ምርቶች፦ የሚደወልላቸው"},
+    "bills": {"en": "Bills to send", "am": "የሚላኩ የሂሳብ መጠየቂያዎች"},
+    "new_staff": {"en": "Staff accounts to confirm", "am": "የሚረጋገጡ የሰራተኛ መለያዎች"},
+    "proposals": {"en": "Products to approve", "am": "የሚጸድቁ ምርቶች"},
+    "reviews": {"en": "Reviews", "am": "ግምገማዎች"},
+    "asked_for": {"en": "Asked for", "am": "የተጠየቁ ምርቶች"},
+}
+
+_HEAD: dict[str, dict[str, str]] = {
+    NEWS: {"en": "MarkX, for the staff:", "am": "MarkX፣ ለሰራተኞች፦"},
+    WAITING: {"en": "MarkX: what waits for you", "am": "MarkX፦ እርስዎን የሚጠብቁ ሥራዎች"},
+}
+_NEWS: dict[str, dict[str, str]] = {
+    "shop_applied": {"en": "A shop applied: {name}", "am": "ሱቅ አመልክቷል፦ {name}"},
+    "shop_came_back": {
+        "en": "A shop came back with what was missing: {name}",
+        "am": "ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ {name}",
+    },
+    "problem_reported": {
+        "en": "A problem was reported with order {code}",
+        "am": "በትዕዛዝ {code} ላይ ችግር ሪፖርት ተደርጓል",
+    },
+    "digital_help": {
+        "en": "The buyer of a digital product asks MarkX for help: order {code}",
+        "am": "የዲጂታል ምርት ገዢ የMarkXን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
+    },
+}
+# D-098: nobody decides about a shop, or an order, of their own.
+_OWN = {
+    "en": "This is your own: another member of staff must decide.",
+    "am": "ይህ የራስዎ ነው፦ ሌላ ሰራተኛ መወሰን አለበት።",
+}
+_OWN_SOME = {
+    "en": "{n} of them your own: another member of staff must decide.",
+    "am": "ከእነዚህ {n} የራስዎ፦ ሌላ ሰራተኛ መወሰን አለበት።",
+}
+_MORE = {"en": "And {n} more.", "am": "ሌሎች {n}ም አሉ።"}
+_SINCE = {"en": "{list}: {n}, the oldest since {day}", "am": "{list}፦ {n}፣ የቆየው ከ{day} ጀምሮ"}
+_NO_DAY = {"en": "{list}: {n}", "am": "{list}፦ {n}"}
+_NEW = {
+    "en": "New since the last message: {n}",
+    "am": "ከመጨረሻው መልዕክት በኋላ የመጡ፦ {n}",
+}
+_NOT_PLAIN = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+class Unsafe(ValueError):
+    """Something that such a message may not carry."""
+
+
+def _lang(language: str) -> str:
+    return "en" if language == "en" else "am"
+
+
+def _number(value: Any) -> str:
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_COUNT:
+        raise Unsafe("a message to staff needs a whole number")
+    return str(value)
+
+
+def _name(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip() or _NOT_PLAIN.search(value):
+        raise Unsafe("a shop's name is one plain line")
+    return value if len(value) <= MAX_NAME else value[: MAX_NAME - 1] + "…"
+
+
+def _code(value: Any) -> str:
+    if not isinstance(value, str) or not is_order_code(value):
+        raise Unsafe("a message to staff needs a plain order code")
+    return value
+
+
+def _day(value: Any, lang: str) -> str:
+    try:
+        day = date.fromisoformat(str(value))
+    except ValueError:
+        raise Unsafe("a message to staff needs a real date") from None
+    return f"{amharic_date(day)} ({day})" if lang == "am" else str(day)
+
+
+def news_line(one: Mapping[str, Any], language: str) -> str:
+    lang = _lang(language)
+    words = _NEWS.get(str(one.get("kind")))
+    if words is None:
+        raise Unsafe("a message to staff has no words for that")
+    line = words[lang]
+    # Filled alone and last, so nothing in a name is read as a placeholder.
+    line = (
+        line.replace("{name}", _name(one.get("name")))
+        if "{name}" in line
+        else line.replace("{code}", _code(one.get("code")))
+    )
+    return f"{line}. {_OWN[lang]}" if one.get("own") else line
+
+
+def list_line(one: Mapping[str, Any], language: str) -> str:
+    lang = _lang(language)
+    names = LISTS.get(str(one.get("key")))
+    if names is None:
+        raise Unsafe("a message to staff has no words for that list")
+    since = one.get("since")
+    words = _SINCE[lang] if since else _NO_DAY[lang]
+    line = words.replace("{list}", names[lang]).replace("{n}", _number(one.get("count")))
+    if since:
+        line = line.replace("{day}", _day(since, lang))
+    if one.get("own"):
+        line += ". " + _OWN_SOME[lang].replace("{n}", _number(one["own"]))
+    return line
+
+
+def lines(template: str, params: Mapping[str, Any], language: str) -> list[str]:
+    """What the message says, a line for each thing, without its first line."""
+    lang = _lang(language)
+    if template == NEWS:
+        news = list(params.get("news") or [])
+        out = [news_line(one, lang) for one in news[:LINES_AT_MOST]]
+        if len(news) > LINES_AT_MOST:
+            out.append(_MORE[lang].replace("{n}", str(len(news) - LINES_AT_MOST)))
+    else:
+        out = [list_line(one, lang) for one in params.get("lists") or []]
+        if params.get("new"):
+            out.append(_NEW[lang].replace("{n}", _number(params["new"])))
+    if not out:
+        raise Unsafe("a message to staff that says nothing")
+    return out
+
+
+def render(template: str, params: Mapping[str, Any], language: str) -> str:
+    head = _HEAD[template][_lang(language)]
+    return "\n".join([head, *(f"• {line}" for line in lines(template, params, language))])

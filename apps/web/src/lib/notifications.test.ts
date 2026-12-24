@@ -113,5 +113,8 @@ describe("notifications", () => {
   });
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });
+    // To MarkX's own staff (D-146): a number, and the way to the staff area.
+    expect(describeNotification(en, "en", { template: "staff.news", params: { notice_id: "n-1", count: 2 } })).toEqual({ text: "New for MarkX staff: 2. Open the staff area to see it.", href: "/en/admin" });
+    expect(describeNotification(am, "am", { template: "staff.waiting", params: { notice_id: "n-1", count: 3 } })).toEqual({ text: expect.stringContaining("3"), href: "/am/admin" });
   });
 });

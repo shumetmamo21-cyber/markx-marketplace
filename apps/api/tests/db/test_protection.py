@@ -358,6 +358,9 @@ READ_FOR_FIGURES = frozenset(
         "sellers",
         "settings",
         "shipments",
+        "staff_events",  # which shop or order, and when: nothing about a person (D-146)
+        "staff_notice_events",
+        "staff_notices",
         "stores",
         "telegram_updates",
         "tracking_events",
