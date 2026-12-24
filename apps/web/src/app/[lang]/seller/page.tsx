@@ -53,6 +53,7 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
           <>
             <h1 className="text-2xl font-extrabold">{s.applyTitle}</h1>
             <p className="text-slate">{s.applyLead}</p>
+            <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
             <div className={`${CARD} p-4`}>
               <ApplicationForm lang={lang} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.sellerKind} />
             </div>
@@ -62,6 +63,7 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
             <h1 className="text-2xl font-extrabold">{s.title}</h1>
             <p>{s.notSeller}</p>
             <p className="text-slate">{s.notInvited}</p>
+            <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
           </>
         )}
         <PageLink href={`/${lang}`} className={LINK}>{s.exit}</PageLink>

@@ -477,6 +477,10 @@ jobs:
       - name: What a link that is sent shows
         working-directory: apps/web
         run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
+      # D-142: the guide for shops with its pictures, on a screen and on paper, and Help.
+      - name: The guide for shops and Help
+        working-directory: apps/web
+        run: node e2e/selling-guide.mjs "$RUNNER_TEMP/shots"
 
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed

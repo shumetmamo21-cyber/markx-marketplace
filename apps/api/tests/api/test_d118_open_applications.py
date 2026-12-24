@@ -239,7 +239,8 @@ def test_the_help_page_shows_the_support_contact_once_the_founder_fills_it_in(
     db: DbSession,
 ) -> None:
     visitor = ApiClient()
-    assert visitor.get("/help").json() == {"support_contact": "", "problem_window_hours": 72}
+    first = visitor.get("/help").json()
+    assert (first["support_contact"], first["problem_window_hours"]) == ("", 72)
 
     ops = staff_client(db, OPS, StaffRole.OPERATIONS)
     contact = "Telegram @MarkXSupportExample, 8:00 to 20:00"
@@ -256,7 +257,8 @@ def test_the_help_page_shows_the_support_contact_once_the_founder_fills_it_in(
 
     answer = visitor.get("/help")
     assert answer.status_code == 200
-    assert answer.json() == {"support_contact": contact, "problem_window_hours": 48}
+    # Nothing else moved with them (the other numbers came with D-142).
+    assert answer.json() == {**first, "support_contact": contact, "problem_window_hours": 48}
 
 
 def test_the_support_contact_is_provisional_in_both_languages() -> None:

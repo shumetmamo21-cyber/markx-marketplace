@@ -27,7 +27,7 @@ const under = (folder: URL): URL[] => readdirSync(folder, { withFileTypes: true 
 });
 const PAGES = under(APP).map((file) => fileURLToPath(file)).map((file) => [file.slice(fileURLToPath(APP).length).replace(/\/?page\.tsx$/, ""), file] as const).filter(([place]) => !place.includes("[...missing]"));
 /** Everybody may open these, and a link to them says what they are. */
-const PUBLIC = ["(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/search"];
+const PUBLIC = ["(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/search", "(shop)/selling"];
 /** The head Next.js reads for a page: its own, or its layout's. */
 async function head(place: string, lang: "en" | "am" = "en"): Promise<Metadata> {
   const props = { params: Promise.resolve({ lang, slug: "one", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve({ expires: "1", signature: "s".repeat(20) }) };
@@ -140,10 +140,10 @@ describe("search engines", () => {
   it("find every public page in both languages, and no other", async () => {
     const { default: sitemap, PUBLIC_PAGES } = await import("../app/sitemap");
     const urls = (await sitemap()).map((one) => one.url);
-    for (const path of ["", "/categories", "/help", "/banned-items", "/c/phones", "/s/hana-phones", "/p/galaxy-a16"]) {
+    for (const path of ["", "/categories", "/selling", "/help", "/banned-items", "/c/phones", "/s/hana-phones", "/p/galaxy-a16"]) {
       for (const lang of ["am", "en"]) expect(urls).toContain(`https://markx.example/${lang}${path}`);
     }
-    expect(urls.length).toBe(14);
+    expect(urls.length).toBe(16);
     // When the list cannot be read there is none: a short one would say the rest is gone.
     delete answers["/api/v1/catalog/public-pages"];
     await expect(sitemap()).rejects.toThrow();

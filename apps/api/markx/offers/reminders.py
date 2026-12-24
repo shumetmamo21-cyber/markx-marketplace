@@ -131,7 +131,7 @@ def _limit(db: Session) -> int:
     return settings_store.get_int(db, "offers.stale_after_days")
 
 
-def _warn_days(limit: int) -> list[int]:
+def warn_days(limit: int) -> list[int]:
     """A price that may stand for two days is not warned about three days before."""
     return [days for days in WARN_DAYS if days < limit]
 
@@ -166,7 +166,7 @@ def _trades() -> Any:
 
 
 def _soon(now: datetime, limit: int) -> Any:
-    days = _warn_days(limit)
+    days = warn_days(limit)
     if not days:
         return text("false")
     return and_(
@@ -189,7 +189,7 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
     """For the job that hides products (`service.mark_stale_offers`), on `Offer`: its
     shop was warned before today, or nobody has to be, or it has waited long enough
     since the job first found it due (`note_unwarned`)."""
-    if not _warn_days(limit):
+    if not warn_days(limit):
         return true()
     sells = (
         exists()
@@ -303,7 +303,7 @@ def _untold(now: datetime, limit: int) -> Any:
     """Products that reached a stage their shop was not told about: since the price was
     last confirmed, no message counted them at this stage or a later one. When staff
     change how long a price may stand, the warnings begin anew."""
-    days = _warn_days(limit)
+    days = warn_days(limit)
     # 0: hidden; else for how many days before it is counted now.
     stages = [
         (Offer.price_confirmed_at < _confirmed_before(now, limit, n), n) for n in sorted(days)

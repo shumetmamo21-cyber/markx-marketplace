@@ -1,0 +1,100 @@
+import type { components } from "./api/schema";
+import { formatClock, formatDate, formatPrice } from "./format";
+import { fill, type Locale, type Messages } from "./i18n";
+
+type Rules = components["schemas"]["HelpOut"];
+type Texts = Pick<Messages, "guide" | "help">;
+
+/** One step of the guide for shops: its name in an address and of its picture, its
+ * title, and its sentences. */
+export type GuideStep = { id: string; title: string; lines: string[] };
+
+/** A number of one: "1 day", not "1 days". */
+const ONE: Record<Locale, [RegExp, string][]> = {
+  en: [[/\b1 (minute|hour|day|month|order)s\b/g, "1 $1"]],
+  am: [[/(?<!\d)1 ቀናት/g, "1 ቀን"], [/(?<!\d)1 ሰዓታት/g, "1 ሰዓት"], [/(?<!\d)1 ወራት/g, "1 ወር"], [/(?<!\d)1 ትዕዛዞችን/g, "1 ትዕዛዝ"]],
+};
+const say = (lang: Locale, words: string, values: Record<string, string | number>) => ONE[lang].reduce((text, [many, one]) => text.replace(many, one), fill(words, values));
+
+/** The hours in which the time to answer counts; null when it is the whole day
+ * (`orders/deadlines.py`: a span that is none counts as all day). */
+const clock = (rules: Rules, lang: Locale) => rules.business_open_hour < rules.business_close_hour && rules.business_close_hour - rules.business_open_hour < 24
+  ? { open: formatClock(rules.business_open_hour, lang), close: formatClock(rules.business_close_hour, lang) } : null;
+
+/** "Selling on MarkX, step by step" (D-142). Every number is a rule's own, as the API
+ * reads it now; a sentence about something that is switched off is not there. */
+export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
+  const g = t.guide;
+  const [first, second] = rules.price_warning_days;
+  const hours = clock(rules, lang);
+  const fee = rules.fee_rate_bps ? `${rules.fee_rate_bps / 100}%` : null;
+  // Buyers see no shop below that level, and a single person cannot reach the second.
+  const persons = rules.individuals_may_sell && rules.level_to_be_seen < 2;
+  const steps: [string, string, (string | null)[]][] = [
+    ["open", g.openTitle, [
+      g.open1, rules.sellers_by_invitation ? g.openInvite : null, persons ? g.open2both : g.open2, g.open3, persons ? g.open3person : null, g.open4,
+      rules.level_to_be_seen >= 2 ? g.open5visit : g.open5,
+    ]],
+    ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.product2, g.product3, g.product4, g.product5]],
+    ["price", g.priceTitle, [g.price1, g.price2, g.price3, g.price4]],
+    ["answer", g.answerTitle, [
+      say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, ...hours }),
+      // There is no reminder when it would come before the order does.
+      rules.response_reminder_minutes < rules.response_window_minutes ? say(lang, g.answerReminder, { reminder: rules.response_reminder_minutes }) : null,
+      g.answer2, g.answer3, g.answer4, g.answer5, g.answer5made,
+    ]],
+    ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
+    ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts })]],
+    ["pay", g.payTitle, [g.pay1, g.pay2, say(lang, g.pay3, { hours: rules.problem_window_hours }), g.pay4]],
+    ["confirm", g.confirmTitle, [
+      say(lang, g.confirm1, { days: rules.price_hidden_after_days }),
+      rules.price_sinks_after_days < rules.price_hidden_after_days ? say(lang, g.confirmSinks, { sinks: rules.price_sinks_after_days }) : null,
+      first && second ? say(lang, g.confirm2, { first, second }) : first ? say(lang, g.confirm2one, { first }) : null,
+      g.confirm3,
+    ]],
+    ["digital", g.digitalTitle, [g.digital1, g.digital2, g.digital3, g.digital4, say(lang, g.digital5, { hours: rules.digital_silence_hours })]],
+    ["fee", g.feeTitle, fee === null ? [g.fee0] : [
+      rules.fee_cap_santim === null ? fill(g.fee1open, { rate: fee }) : fill(g.fee1, { rate: fee, cap: formatPrice(rules.fee_cap_santim, lang) }),
+      g.fee2,
+      rules.free_months && rules.free_months_last_day ? say(lang, g.fee3, { months: rules.free_months, date: formatDate(rules.free_months_last_day, lang) }) : null,
+      say(lang, g.fee4, { due: rules.bill_due_days, pause: rules.bill_pause_after_days }),
+    ]],
+    ["never", g.neverTitle, [g.never1, g.never2]],
+  ];
+  return steps.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line !== null) }));
+}
+
+/** What buyers ask (D-118, D-142). Without the rules only what needs no number. */
+export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): GuideStep[] {
+  const h = t.help;
+  const answers: [string, string, (string | null)[]][] = [["order", h.orderTitle, [h.orderText]]];
+  if (rules?.guests_may_order) {
+    answers.push(["guest", h.guestTitle, [
+      h.guestText, rules.guests_may_collect ? h.guestCollect : h.guestDoor,
+      say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), orders: rules.guest_open_orders }), h.guestLink,
+    ]]);
+  }
+  answers.push(["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
+  if (rules) {
+    const hours = clock(rules, lang);
+    answers.push(
+      ["no-answer", h.noAnswerTitle, [say(lang, hours ? h.noAnswerClock : h.noAnswerAlways, { minutes: rules.response_window_minutes, ...hours }), h.noAnswerText]],
+      ["cancel", h.cancelTitle, [say(lang, h.cancelText, { count: rules.cancellations_before_pause, hours: rules.cancellation_pause_hours })]],
+      ["problem", h.problemTitle, [say(lang, h.problemText, { hours: rules.problem_window_hours })]],
+      ["received", h.receivedTitle, [say(lang, h.receivedText, { days: rules.received_answer_days })]],
+      ["digital", h.digitalTitle, [say(lang, h.digitalText, { hours: rules.digital_silence_hours })]],
+    );
+  }
+  answers.push(["sign-in", h.signInTitle, [h.signInText]]);
+  if (rules) {
+    answers.push(
+      ["telegram", h.telegramTitle, [say(lang, h.telegramText, { minutes: rules.telegram_sign_in_minutes })]],
+      // A link by email can bring it back only where MarkX sends emails.
+      ["lost-telegram", h.lostTitle, rules.emails_are_sent
+        ? [h.lostText, say(lang, h.lostConfirmed, { days: rules.telegram_removal_days }), h.lostNotConfirmed, rules.telegram_removal_wait_days ? say(lang, h.lostWait, { wait: rules.telegram_removal_wait_days }) : null, h.lostAdd]
+        : [h.lostText, h.lostStaff, rules.telegram_removal_wait_days ? say(lang, h.lostWait, { wait: rules.telegram_removal_wait_days }) : null, h.lostAddStaff]],
+    );
+  }
+  answers.push(["data", h.dataTitle, [h.dataText]], ["sell", h.sellTitle, [rules?.sellers_by_invitation ? t.guide.openInvite : null, h.sellText]]);
+  return answers.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line !== null) }));
+}

@@ -1,0 +1,179 @@
+// D-142: the guide for shops and the Help page say only what is so. Their numbers are the
+// rules' own, and a button they name is written as it stands on its page.
+import { existsSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+import type { components } from "./api/schema";
+import { guideSteps, helpAnswers } from "./guide";
+import type { Messages } from "./i18n";
+
+type Rules = components["schemas"]["HelpOut"];
+// Numbers that stand nowhere else, so that one taken from another rule is seen.
+const RULES: Rules = {
+  support_contact: "", problem_window_hours: 101, response_window_minutes: 103, response_reminder_minutes: 102,
+  business_open_hour: 7, business_close_hour: 21, fulfilment_days: 104, handover_attempts: 105, received_answer_days: 106,
+  digital_silence_hours: 107, cancellations_before_pause: 108, cancellation_pause_hours: 109, price_sinks_after_days: 110,
+  price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,
+  level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
+  bill_due_days: 116, bill_pause_after_days: 117, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
+  telegram_removal_wait_days: 121, emails_are_sent: true,
+};
+const LANGS = [["en", en as Messages], ["am", am as Messages]] as const;
+const said = (parts: { lines: string[] }[]) => parts.flatMap((part) => part.lines).join("\n");
+const guide = (changes: Partial<Rules> = {}) => said(guideSteps(en as Messages, "en", { ...RULES, ...changes }));
+const help = (changes: Partial<Rules> = {}) => said(helpAnswers(en as Messages, "en", { ...RULES, ...changes }));
+
+describe("the guide for shops", () => {
+  it("has the founder's steps, each with sentences and a picture in both languages", () => {
+    for (const [lang, t] of LANGS) {
+      const steps = guideSteps(t, lang, RULES);
+      expect(steps.map((step) => step.id)).toEqual(["open", "product", "price", "answer", "pack", "code", "pay", "confirm", "digital", "fee", "never"]);
+      for (const step of steps) {
+        expect(step.lines.length, step.id).toBeGreaterThan(1);
+        expect(existsSync(new URL(`../../public/guide/${step.id}-${lang}.webp`, import.meta.url)), `${step.id}-${lang}`).toBe(true);
+      }
+    }
+  });
+
+  it("takes every number from its own rule", () => {
+    const text = guide();
+    for (const sentence of [
+      "you can add up to 112.",
+      "You have 103 minutes to answer. Only the time from 7:00 to 21:00 counts, every day of the week.",
+      "MarkX reminds you once, 102 minutes before the end.",
+      "do not send or hand over within 104 days is cancelled",
+      "After 105 wrong codes",
+      "or 101 hours after the delivery when no problem was reported",
+      "nobody has confirmed a price for 111 days, MarkX takes the product off sale",
+      "After 110 days it already stands lower",
+      "You are told 13 days before, and again 12 days before.",
+      "Answer within 107 hours.",
+      "MarkX takes 2.5% of the price of the goods, and never more than ETB 115 for one order.",
+      "approves by 31 Mar 2027 pays no fee on what it sells in its first 118 months",
+      "You have 116 days to pay. An unpaid bill stops new orders 117 days after that",
+      "MarkX staff check every application and visit the shop.",
+      "A business with a licence and a tax number (TIN) can apply.",
+    ]) expect(text).toContain(sentence);
+    expect(text).not.toContain("single person");
+    const amharic = said(guideSteps(am as Messages, "am", RULES));
+    for (const sentence of [
+      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው ከጥዋት 1:00 እስከ ምሽት 3:00 ያለው ጊዜ ብቻ ነው", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
+      "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
+      "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "እስከ 112 ማከል",
+    ]) expect(amharic).toContain(sentence);
+  });
+
+  it("leaves out what is not so now", () => {
+    expect(guide({ free_months: null, free_months_last_day: null })).not.toContain("pays no fee");
+    expect(guide({ fee_cap_santim: null })).toContain("MarkX takes 2.5% of the price of the goods. It takes");
+    for (const rate of [0, null]) {
+      expect(guide({ fee_rate_bps: rate })).toContain("MarkX takes no fee now.");
+      expect(guide({ fee_rate_bps: rate })).not.toMatch(/0%|bill/);
+    }
+    expect(guide({ level_to_be_seen: 1 })).not.toContain("visit");
+    // Nobody but a business reaches the level at which buyers see a shop.
+    expect(guide({ individuals_may_sell: true })).not.toContain("single person");
+    const both = guide({ individuals_may_sell: true, level_to_be_seen: 1 });
+    for (const words of ["or a single person, can apply", "as a single person, the owner’s ID is enough"]) expect(both).toContain(words);
+    expect(guide()).not.toContain("invited");
+    expect(guide({ sellers_by_invitation: true })).toContain("For now only a shop that MarkX has invited can apply.");
+    for (const [business_open_hour, business_close_hour] of [[20, 8], [8, 8], [0, 24]] as const) {
+      expect(guide({ business_open_hour, business_close_hour })).toContain("You have 103 minutes to answer, by day and by night.");
+      expect(help({ business_open_hour, business_close_hour })).toContain("A shop has 103 minutes to answer.");
+    }
+    expect(guide({ response_reminder_minutes: 103 })).not.toContain("reminds you");
+    expect(guide({ price_sinks_after_days: 111 })).not.toContain("stands lower");
+    expect(guide({ price_warning_days: [1] })).toContain("You are told 1 day before.");
+    expect(guide({ price_warning_days: [] })).not.toContain("You are told");
+  });
+});
+
+describe("Help", () => {
+  it("answers what people ask, each number from its own rule", () => {
+    for (const [lang, t] of LANGS) {
+      const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
+      expect(ids).toEqual(["order", "guest", "pay", "code", "no-answer", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+    }
+    const text = help();
+    for (const sentence of [
+      "The shop brings the order to your door and you pay there.",
+      "At most ETB 113 for one order, and at most 114 orders open at a time.",
+      "A shop has 103 minutes to answer, counted from 7:00 to 21:00.",
+      "Whoever cancels 108 orders within 109 hours",
+      "within 101 hours of receiving it",
+      "on the page of the order, within 106 days.",
+      "not answer within 107 hours?",
+      "within 119 minutes",
+      "for 120 days a link in an email",
+      "you have to wait 121 days first",
+    ]) expect(text).toContain(sentence);
+    const amharic = said(helpAnswers(am as Messages, "am", RULES));
+    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ከጥዋት 1:00 እስከ ምሽት 3:00", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+  });
+
+  it("leaves out what is not so now", () => {
+    expect(help({ guests_may_order: false })).not.toContain("Order as a guest");
+    expect(help({ guests_may_collect: true })).toContain("or you collect it where the shop offers that");
+    expect(help()).not.toContain("invited");
+    expect(help({ sellers_by_invitation: true })).toContain("only a shop that MarkX has invited");
+    const noEmail = help({ emails_are_sent: false });
+    expect(noEmail).not.toMatch(/link in an email|confirm the address/);
+    expect(noEmail).toContain("Then contact MarkX support with the code");
+    expect(help({ telegram_removal_wait_days: 0 })).not.toContain("have to wait 0");
+    // Without the rules nothing with a number is said, and nothing half.
+    for (const [lang, t] of LANGS) {
+      const bare = helpAnswers(t, lang, undefined);
+      expect(bare.length).toBeGreaterThan(4);
+      expect(said(bare)).not.toMatch(/\d/);
+    }
+  });
+});
+
+describe("both", () => {
+  it("have no number of their own, and no gap", () => {
+    for (const [lang, t] of LANGS) {
+      const written = Object.entries({ ...t.guide, ...t.help }).filter(([, words]) => /\d/.test(words.replace(/\{\w+\}/g, "")));
+      expect(written, lang).toEqual([]);
+      const text = `${said(guideSteps(t, lang, RULES))}\n${said(helpAnswers(t, lang, RULES))}`;
+      expect(text).not.toMatch(/[{}]|undefined|null|NaN/);
+    }
+  });
+
+  it("speak of one as one", () => {
+    const one = { ...RULES, problem_window_hours: 1, response_window_minutes: 21, response_reminder_minutes: 1, fulfilment_days: 1, received_answer_days: 1, digital_silence_hours: 1, cancellations_before_pause: 1, cancellation_pause_hours: 1, price_sinks_after_days: 1, bill_due_days: 1, bill_pause_after_days: 1, free_months: 1, telegram_removal_days: 1, telegram_removal_wait_days: 1, guest_open_orders: 1, telegram_sign_in_minutes: 1, price_warning_days: [3, 1] };
+    const [english, amharic] = LANGS.map(([lang, t]) => `${said(guideSteps(t, lang, one))}\n${said(helpAnswers(t, lang, one))}`);
+    expect(english).not.toMatch(/\b1 (minute|hour|day|month|order)s/);
+    expect(english).toContain("again 1 day before");
+    expect(english).toContain("You have 21 minutes");
+    expect(amharic).not.toMatch(/(?<!\d)1 (ቀናት|ሰዓታት|ወራት|ትዕዛዞችን)/);
+    expect(amharic).toContain("ከ1 ቀን በፊት");
+  });
+
+  // Where each button or menu that a sentence names stands, in the order of the sentence.
+  const NAMED: Record<string, string[]> = {
+    "guide.open1": ["menu.becomeSeller"], "guide.open4": ["seller.navPayout", "seller.submit"], "guide.product1": ["seller.navListings", "listings.new"],
+    "guide.product3": ["listings.publish"], "guide.product5": ["seller.navAddOffer"], "guide.price1": ["seller.navOffers", "seller.save"], "guide.price2": ["product.outOfStock"],
+    "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch"],
+    "guide.pack3": ["seller.deliveryFailed", "seller.returned"], "guide.code2": ["seller.handover"], "guide.pay2": ["seller.recordPayment"], "guide.pay3": ["orders.received"],
+    "guide.confirm3": ["seller.checkIn"], "guide.digital2": ["digitalPay.navLabel"], "guide.digital3": ["digitalPay.havePaid"], "guide.digital4": ["digital.release", "digitalPay.sayNotReceived"],
+    "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"],
+    "help.problemText": ["menu.orders", "orders.problem", "orders.received"], "help.guestText": ["guest.orderAsGuest"], "help.cancelText": ["orders.cancel"],
+    "help.receivedTitle": ["received.title"], "help.receivedText": ["received.yes", "received.no"], "help.digitalText": ["digitalPay.havePaid", "digitalPay.help"],
+    "help.telegramText": ["email.continueTelegram"], "help.lostText": ["account.signInAndSecurity", "telegramOff.title"], "help.dataText": ["account.helpTitle", "account.privacyTitle"],
+    "help.sellText": ["menu.becomeSeller"], "help.signInText": ["email.forgot"],
+  };
+  it("name each button as it stands on its page", () => {
+    for (const [lang, t] of LANGS) {
+      const at = (path: string) => path.split(".").reduce<unknown>((part, key) => (part as Record<string, unknown>)[key], t);
+      for (const section of ["guide", "help"] as const) {
+        for (const [key, words] of Object.entries(t[section])) {
+          const named = [...words.matchAll(/[“«]([^”»]+)[”»]/g)].map(([, one]) => one);
+          expect(named, `${lang} ${section}.${key}`).toEqual((NAMED[`${section}.${key}`] ?? []).map(at));
+        }
+      }
+    }
+  });
+});

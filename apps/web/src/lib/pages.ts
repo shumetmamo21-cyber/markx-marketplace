@@ -21,6 +21,7 @@ const PAGES = new Set([
   "s",
   "search",
   "seller",
+  "selling",
   "sign-in",
   "track",
 ]);

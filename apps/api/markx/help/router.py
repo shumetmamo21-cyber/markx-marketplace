@@ -1,22 +1,85 @@
-"""The Help page's changeable facts (D-118): public, no personal data."""
+"""What the Help page and the guide for shops say in numbers (D-118, D-142): public, no
+personal data.
+
+Every number in their sentences comes from here, and here from where the rule itself is
+read: a setting, a fee rule, or the constant the code uses. So a sentence changes with
+its rule and cannot fall behind it.
+"""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter
 
+from markx.accounts import passwords, telegram_removal
+from markx.billing import founding
+from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.http import Db
+from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
+from markx.offers.reminders import warn_days
+from markx.orders.received import ANSWER_WITHIN
 
 from .schemas import HelpOut
 
 router = APIRouter(tags=["help"])
 
+# The field of the answer, and the setting it is.
+_SETTINGS = {
+    "response_window_minutes": "orders.response_window_minutes",
+    "response_reminder_minutes": "orders.response_reminder_minutes",
+    "business_open_hour": "orders.business_open_hour",
+    "business_close_hour": "orders.business_close_hour",
+    "fulfilment_days": "orders.fulfilment_hold_days",
+    "problem_window_hours": "orders.problem_window_hours",
+    "digital_silence_hours": "orders.digital_silence_hours",
+    "cancellations_before_pause": "orders.cancellations_before_cooldown",
+    "cancellation_pause_hours": "orders.cancellation_cooldown_hours",
+    "price_hidden_after_days": "offers.stale_after_days",
+    "price_sinks_after_days": "offers.sink_after_days",
+    "photos_at_most": "images.max_catalogue_per_product",
+    "level_to_be_seen": "sellers.min_level_to_publish",
+    "bill_due_days": "billing.due_days",
+    "bill_pause_after_days": "billing.pause_after_days",
+    "telegram_sign_in_minutes": "auth.telegram_sign_in_minutes",
+    "telegram_removal_wait_days": "auth.email_reset_telegram_block_days",
+}
+_SWITCHES = {
+    "individuals_may_sell": "sellers.individual_enabled",
+    "sellers_by_invitation": "sellers.invite_only",
+    "guests_may_order": "guest_checkout.enabled",
+    "guests_may_collect": "guest_checkout.shop_collection",
+}
+
 
 @router.get("/help", response_model=HelpOut)
 def read_help(db: Db) -> HelpOut:
-    """How to reach MarkX for help, and the time a buyer has to report a problem (D-118)."""
+    """How to reach MarkX for help, and the numbers of its rules (D-118, D-142)."""
     contact = settings_store.get_setting(db, "support.contact")
+    now = datetime.now(UTC)
+    fee = billing.rule_in_force(db, now)
+    free = founding.offered(db, now)
     return HelpOut(
         support_contact=contact.strip() if isinstance(contact, str) else "",
-        problem_window_hours=settings_store.get_int(db, "orders.problem_window_hours"),
+        **{field: settings_store.get_int(db, key) for field, key in _SETTINGS.items()},
+        **{field: settings_store.get_bool(db, key) for field, key in _SWITCHES.items()},
+        handover_attempts=MAX_HANDOVER_ATTEMPTS,
+        price_warning_days=warn_days(settings_store.get_int(db, "offers.stale_after_days")),
+        # A guest is held to the limit of a new buyer and to everybody's (D-108).
+        guest_order_at_most_santim=min(
+            settings_store.get_int(db, "risk.new_account_max_order_value_santim"),
+            settings_store.get_int(db, "orders.max_order_value_santim"),
+        ),
+        guest_open_orders=min(
+            settings_store.get_int(db, "risk.new_account_max_open_orders"),
+            settings_store.get_int(db, "orders.max_open_direct_orders"),
+        ),
+        emails_are_sent=passwords.email_goes_out(db),
+        received_answer_days=ANSWER_WITHIN.days,
+        telegram_removal_days=telegram_removal.WAIT.days,
+        fee_rate_bps=fee.rate_bps if fee else None,
+        fee_cap_santim=fee.cap_santim if fee else None,
+        free_months=free[0] if free else None,
+        free_months_last_day=free[1] if free else None,
     )

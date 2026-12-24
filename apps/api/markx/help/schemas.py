@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import Field
 
 from markx.core.schemas import ApiModel
 
 
 class HelpOut(ApiModel):
-    """What the Help page shows that staff may change (D-118)."""
+    """What the Help page and the guide for shops show that staff may change (D-118,
+    D-142): the numbers of MarkX's rules, each from where the rule itself reads it."""
 
     support_contact: str = Field(
         description="How people reach MarkX for help (setting `support.contact`), as the founder "
@@ -16,3 +19,48 @@ class HelpOut(ApiModel):
         description="Hours after receiving an order in which a signed-in buyer may report a "
         "problem from the order page (setting `orders.problem_window_hours`)."
     )
+    # -- answering an order -----------------------------------------------------------
+    response_window_minutes: int
+    response_reminder_minutes: int
+    # Whole hours in Addis Ababa between which those minutes count.
+    business_open_hour: int
+    business_close_hour: int
+    fulfilment_days: int = Field(description="Days after which an accepted order ends by itself.")
+    handover_attempts: int = Field(description="Wrong codes after which the code is locked.")
+    received_answer_days: int = Field(description='Days to answer "Did you get this order?".')
+    digital_silence_hours: int
+    cancellations_before_pause: int
+    cancellation_pause_hours: int
+    # -- prices and products ----------------------------------------------------------
+    price_sinks_after_days: int
+    price_hidden_after_days: int
+    price_warning_days: list[int] = Field(
+        description="How many days before it is hidden the shop is told; fewer times when a price may stand only for so long."
+    )
+    photos_at_most: int
+    # -- who may sell, and who sees it ------------------------------------------------
+    individuals_may_sell: bool
+    sellers_by_invitation: bool
+    level_to_be_seen: int
+    # -- guests -----------------------------------------------------------------------
+    guests_may_order: bool
+    guests_may_collect: bool
+    guest_order_at_most_santim: int
+    guest_open_orders: int
+    # -- MarkX's fee ------------------------------------------------------------------
+    fee_rate_bps: int | None = Field(description="Hundredths of one per cent; null: no rule.")
+    fee_cap_santim: int | None
+    bill_due_days: int
+    bill_pause_after_days: int
+    free_months: int | None = Field(
+        description="A shop approved until `free_months_last_day` pays no fee so long; null once "
+        "that day has passed."
+    )
+    free_months_last_day: date | None
+    # -- signing in -------------------------------------------------------------------
+    telegram_sign_in_minutes: int
+    telegram_removal_days: int
+    telegram_removal_wait_days: int = Field(
+        description="Days that a new password or a newly confirmed address has to stand first."
+    )
+    emails_are_sent: bool

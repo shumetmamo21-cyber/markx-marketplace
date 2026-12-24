@@ -58,6 +58,16 @@ def free_until(approved_at: datetime, months: int) -> datetime:
     return datetime.combine(last_free_day + timedelta(days=1), time.min, ADDIS_ABABA)
 
 
+def offered(db: Session, at: datetime) -> tuple[int, date] | None:
+    """The free months a shop approved at this moment gets, and the last day on which
+    one does; None once that day has passed, or while none are given."""
+    months = settings_store.get_int(db, "billing.founding_free_months")
+    last_day = settings_store.get_date(db, "billing.founding_period_ends")
+    if months <= 0 or at.astimezone(ADDIS_ABABA).date() > last_day:
+        return None
+    return months, last_day
+
+
 def start_free_months(
     db: Session, seller: Seller, approved_at: datetime, *, by_user_id: uuid.UUID | None
 ) -> CommissionRule | None:
@@ -65,10 +75,10 @@ def start_free_months(
     day, while free months are given, becomes a founding shop with one
     founding rule. Returns the rule, or None for a shop that pays from day
     one."""
-    months = settings_store.get_int(db, "billing.founding_free_months")
-    last_day = settings_store.get_date(db, "billing.founding_period_ends")
-    if months <= 0 or approved_at.astimezone(ADDIS_ABABA).date() > last_day:
+    offer = offered(db, approved_at)
+    if offer is None:
         return None
+    months, _ = offer
     if founding_rule(db, seller.id) is not None:
         # A shop is approved once; its free months never start again.
         return None

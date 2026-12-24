@@ -22,11 +22,11 @@
   brings back one of everything, byte for byte, and a weekly check of the backups (D-138); a shop is
   told before its products are hidden (D-139); who asks for
   a product that MarkX does not have gets an answer (D-140); a link that is sent shows
-  the product's photo and name (D-141).
+  the product's photo and name (D-141); a guide for shops, and fourteen answers in Help (D-142).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-141 was deployed by the
+version the founder last put there; **none of D-126 to D-142 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -137,6 +137,19 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A guide for shops, and help that helps (24 December 2026, D-142)
+
+**Part 6 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part6`, from `main` at `1fc7ea8`. No migration; nothing
+deployed; no account or paid resource; no PROVISIONAL value. Details: `docs/DECISIONS.md`,
+D-142; the pages: `docs/design/screenshots/selling-guide.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1, 2. A guide in both languages with a picture for each step, that prints on a few A4 pages | `/selling` | The journey `selling-guide`, `guide.test.ts` |
+| 3. Help that answers what people ask | Fourteen answers | The same |
+| 4. Every sentence true, every number from its rule | `GET /help` reads the rules | `test_d142_the_guide_and_help_say_what_is_so.py`, `guide.test.ts` |
 
 ## A shared link shows the product (24 December 2026, D-141)
 

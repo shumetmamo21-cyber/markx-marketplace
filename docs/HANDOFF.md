@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000 — A guide for shops, and help that helps (24 December 2026, D-142)
+
+Part 6 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part6`, from `main` at `1fc7ea8`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-142.
+
+**For the founder, in plain words:**
+
+1. **"Selling on MarkX, step by step"** is a page you can open, send and print for a shop.
+2. **Help** answers fourteen questions of buyers.
+3. **Numbers change by themselves** when you change a setting: minutes, days, per cent.
+4. **What needs you:** your support contact (a setting), and what you or a lawyer want to
+   add: returns, guarantee, taxes, terms of use.
+
+**For the next engineer:** a sentence with a number takes it from `HelpOut`
+(`help/schemas.py`); a button is quoted exactly as its page has it. When one of the pages
+in the pictures changes, run `node e2e/selling-guide.mjs draw` on a fresh demo database
+and commit `public/guide/`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000 — A shared link shows the product (24 December 2026, D-141)
 
 Part 5 of the founder's request for the night of 23 December 2026. Branch
