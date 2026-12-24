@@ -38,7 +38,8 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
             <SignOutButton label={t.admin.signOut} home={`${home}/sign-in`} />
           </AdminSide>
         </div>
-        <main id="main" className="min-w-0 space-y-4 pt-4 pb-24 md:py-6">{children}</main>
+        {/* A name or a word longer than a line breaks, on every page. */}
+        <main id="main" className="min-w-0 break-words space-y-4 pt-4 pb-24 md:py-6">{children}</main>
       </div>
       <AdminBar items={adminBar(lang, groups, t)} label={t.admin.title} />
       <OpeningScreen label={t.nav.opening} place="seller" />

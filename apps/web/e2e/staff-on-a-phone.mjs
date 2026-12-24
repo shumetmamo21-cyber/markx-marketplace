@@ -34,6 +34,7 @@ function python(script, ...args) {
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select, update
 from markx.accounts.models import StaffMember, User
+from markx.catalog.models import RestrictedTerm
 from markx.core.db import session_scope
 from markx.ops.models import OpsAlert
 from markx.payments import models as payments
@@ -61,7 +62,8 @@ try {
   expect((await asks('POST', '/api/v1/product-requests', { query: `Extraordinarily-long-loom-with-a-name-${digits(4)}`, note: null })).status === 201, 'a wish');
   python(`shop = db.get(Seller, uuid.UUID(sys.argv[1]))
 shop.review_state, shop.submitted_at = "pending", now - timedelta(days=3)
-db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning", summary="A demo alert (DEMO)"))`, applied.body.id);
+db.add(RestrictedTerm(term=sys.argv[2], normalized=sys.argv[2].lower(), reason="demo"))
+db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning", summary="A demo alert (DEMO)"))`, applied.body.id, `Forbidden-word-without-any-space-${'x'.repeat(40)}`);
 
   const context = await browser.newContext({ ...PHONE, ...(shots ? { deviceScaleFactor: 2 } : {}) });
   const staff = await context.newPage();
@@ -167,7 +169,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   console.log('4 on a wide screen the 27 pages stand beside the page in their groups, and there is no bar');
 
   // 5. Another role; and nothing that waits.
-  python('db.execute(delete(OpsAlert).where(OpsAlert.key == "demo:staff-on-a-phone"))');
+  python('db.execute(delete(OpsAlert).where(OpsAlert.key == "demo:staff-on-a-phone"))\ndb.execute(delete(RestrictedTerm).where(RestrictedTerm.reason == "demo"))');
   role('finance');
   try {
     await staff.goto(`${BASE}/en/admin`, { waitUntil: 'networkidle' });

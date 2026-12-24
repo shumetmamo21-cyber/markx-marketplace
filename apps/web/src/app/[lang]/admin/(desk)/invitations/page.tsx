@@ -34,7 +34,7 @@ export default async function InvitationsPage({ params }: PageProps<"/[lang]/adm
               : fill(a.expires, { time: formatDateTime(row.expires_at, lang) });
           return (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <p className="font-semibold">{row.phone}</p>
                 <p className="text-sm text-slate">{state}{row.note ? ` · ${row.note}` : ""}</p>
               </div>

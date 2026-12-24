@@ -32,7 +32,7 @@ export default async function SearchToolsPage({ params }: PageProps<"/[lang]/adm
         <ul className="divide-y divide-line rounded-card border border-line bg-white">
           {(found(zero)).map((row) => (
             <li key={row.normalized} className="flex flex-wrap justify-between gap-2 p-3">
-              <span className="font-semibold">{row.example}</span>
+              <span className="min-w-0 font-semibold wrap-anywhere">{row.example}</span>
               <span className="text-sm text-slate">{fill(a.searches, { count: row.searches })} · {formatDateTime(row.last_searched_at, lang)}</span>
             </li>
           ))}
@@ -45,7 +45,7 @@ export default async function SearchToolsPage({ params }: PageProps<"/[lang]/adm
         <ul className="divide-y divide-line rounded-card border border-line bg-white">
           {(found(synonyms)).map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-3">
-              <span>{row.term} → {row.expansion}</span>
+              <span className="min-w-0 wrap-anywhere">{row.term} → {row.expansion}</span>
               <RemoveSynonymButton id={row.id} t={text} />
             </li>
           ))}

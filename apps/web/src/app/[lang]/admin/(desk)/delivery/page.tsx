@@ -57,7 +57,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
             <ul className="grid gap-2 sm:grid-cols-2">
               {zone.areas.map((area) => (
                 <li key={area.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line p-2">
-                  <span className={area.is_active ? "" : "text-slate line-through"}>{lang === "am" ? area.name_am : area.name_en}</span>
+                  <span className={`min-w-0 wrap-anywhere ${area.is_active ? "" : "text-slate line-through"}`}>{lang === "am" ? area.name_am : area.name_en}</span>
                   <AreaSwitch areaId={area.id} active={area.is_active} t={text} />
                 </li>
               ))}
