@@ -98,6 +98,24 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000 — The staff area on a phone (24 December 2026, D-148)
+
+Part 4 of the founder's request of 24 December 2026. Branch
+`claude/optimistic-pascal-qubj9i-part4`, from `main` at `5f68638`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-148.
+
+**For the founder, in plain words:**
+
+1. **The staff area begins with "Today":** what waits, the most urgent first, one tap away; and
+   the first goal in three numbers.
+2. **On the phone a bar at the bottom:** Today, Orders, Shops, Products, More.
+3. **What needs you:** the values P-148-1 to P-148-3.
+
+**For the next engineer:** a new staff page gets a line in a group of `adminGroups`
+(`admin/(desk)/menu.ts`), and its capability there is the one its API checks. A new list of what
+waits belongs in `ops/waiting.py`, with its name in `notifications/staff_texts.py` and in the
+site's texts (`today.list_…`); a test compares the two.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000 — A shop puts up its products in one sitting (24 December 2026, D-147)
 
 Part 3 of the founder's request of 24 December 2026. Branch

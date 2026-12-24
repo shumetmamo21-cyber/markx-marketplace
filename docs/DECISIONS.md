@@ -13633,6 +13633,80 @@ signing out in another tab; and the sign ticked by a link. The journey goes thro
 `src/lib/listing-draft.ts`, `words-lang.ts`. Pictures:
 `docs/design/screenshots/one-sitting.md`.
 
+## D-148 The staff area on a phone (the founder's request of 24 December 2026, part 4)
+
+**Asked for by the founder on 24 December 2026** as part 4 of four. Branch
+`claude/optimistic-pascal-qubj9i-part4`, from `main` at `5f68638`. **Builds on** D-064, D-070,
+D-098, D-124 and D-146. No migration. **Nothing deployed; no account, no paid resource, no
+money.** Three PROVISIONAL values, P-148-1 to P-148-3, and no new question.
+
+### 1. The first page: "Today"
+
+- **What waits, list by list,** with its number and since which day the oldest waits, the most
+  urgent first, each one tap away. `/admin/today` asks `ops/waiting.py`, where the daily message
+  of D-146 is counted, so the two never differ; the lists have the same names. When nothing
+  waits, the page says so. About something of the reader's own it says that another must decide.
+- **The first goal,** for the super administrator alone (the blueprint, 7.1, marks 11 and 12):
+  active shops, of 30; products on sale with a photo, of 500; orders delivered and paid, of 50.
+  Three numbers and nothing else. The goals stand in one place, `apps/api/markx/admin/goals.py`.
+
+### 2. The menu
+
+- **Six groups with plain names:** Orders and problems, Shops, Products, Money, People and
+  accounts, The site. The 27 pages keep their names and addresses.
+- **On a phone** a bar at the bottom, as in the Seller centre: Today, Orders, Shops, Products,
+  More; the one that is open is marked. "More" has every page in its groups, the role and
+  "Sign out". A role without one of the three has the next group in its place.
+- **On a wide screen** the groups stand beside the page.
+
+### 3. The look
+
+"Today", the applications and one of them, problems, the orders desk, listings, "Asked for",
+"Shops to call", bills and one of them have the look of the rest of MarkX (D-124). Every other
+staff page keeps its own. Every page fits 320 pixels in both languages, and nothing has to be
+pushed sideways. No staff page had a table; long names break inside their cards.
+
+### 4. What did not change
+
+Who may open or do what (C.4, D-070, D-098). Every page and every call keeps its own check, and
+each role sees its own lists and pages only, the same as before.
+
+### 5. PROVISIONAL values, three
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-148-1 | The goals: 30 shops, 500 products, 50 orders | Named by the founder |
+| P-148-2 | What counts: a shop that is approved and neither suspended nor closed; a shop's product that buyers see with a photo and can order now (the same product in two shops is two); an order handed over and paid, by what the shop recorded, without an open problem | The marks speak of offers and of real orders |
+| P-148-3 | The groups, and what the bar opens: the orders desk, the applications, the products | The founder's own example, with a group for people |
+
+### 6. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `menu.test.ts` (staff) | The same pages for each role, now in their groups; it also checks the bar, and that each page belongs to exactly one place of it |
+| `admin-queues`, `staff-journey` | Staff land on "Today"; the menu's order; "Today" and the list of problems say the same number |
+| Eleven journeys and `phone.mjs` | After signing in, staff stand on `/admin` itself |
+| `every-page-a11y` | One page more |
+
+None checks less than before.
+
+### 7. New tests
+
+`tests/api/test_d148_today.py` (4) and the journey `e2e/staff-on-a-phone.mjs`. They fail on the
+code before D-148.
+
+### 8. What remains
+
+- The three values, for the founder to confirm.
+- After signing in, staff stand on "Today", also when a message's button led to a list: that
+  list is then one tap away.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/admin/goals.py` (new), `admin/router.py`, `admin/service.py`;
+`apps/web/src/app/[lang]/admin/(desk)/` (`menu.ts`, `layout.tsx`, `page.tsx`, `more/`),
+`components/admin/AdminNav.tsx`, `components/NavLinks.tsx`. Pictures:
+`docs/design/screenshots/staff-on-a-phone.md`.
+
 ## Decisions that need the founder
 
 **F-01 to F-08 have PROVISIONAL answers (D-083), given at the founder's

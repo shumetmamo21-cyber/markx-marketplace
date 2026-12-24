@@ -39,7 +39,7 @@ export function ResolveProblemForm({ sellerOrderId, t }: { sellerOrderId: string
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="no_action" defaultChecked className="h-5 w-5" />{a.decisionNoAction}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="seller_refunded" className="h-5 w-5" />{a.decisionRefunded}</label>
       </fieldset>
-      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5" />{a.goodsReturned}</label>
+      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5 shrink-0" />{a.goodsReturned}</label>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.reason}</span><textarea name="reason" required minLength={3} maxLength={500} rows={3} className="w-full rounded-card border border-line bg-white p-3" /></label>
     </StaffForm>
   );
