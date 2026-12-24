@@ -47,19 +47,19 @@ The numbers and the day are examples. Under each stand two buttons: **✔ All my
 
 > Shop: Bole Phone House<br>MarkX: from 2027-03-15 buyers can no longer order 3 of your products. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below keeps all of them on sale. If a price has changed, open your products and correct it first.
 >
-> ሱቅ፦ Bole Phone House<br>MarkX፦ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ገዢዎች 3 ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> ሱቅ፦ Bole Phone House<br>ማርክኤክስ፦ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ገዢዎች 3 ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
 
 ### When it has happened
 
 > Shop: Bole Phone House<br>MarkX: buyers can no longer order 2 of your products. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below puts all of them back on sale. If a price has changed, open your products and correct it first.
 >
-> ሱቅ፦ Bole Phone House<br>MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ ይመለሳሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> ሱቅ፦ Bole Phone House<br>ማርክኤክስ፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ ይመለሳሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
 
 ### When some are off sale and others will be
 
 > Shop: Bole Phone House<br>MarkX: buyers can no longer order 2 of your products, and 3 more from 2027-03-15. MarkX takes a product off sale when its price has not been confirmed for 14 days. Are your prices and stock still right? One press on the button below puts them back on sale and keeps the others. If a price has changed, open your products and correct it first.
 >
-> ሱቅ፦ Bole Phone House<br>MarkX፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም፤ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ደግሞ 3 ተጨማሪ ምርቶችንም ማዘዝ አይችሉም። MarkX ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
+> ሱቅ፦ Bole Phone House<br>ማርክኤክስ፦ ገዢዎች አሁን 2 ምርቶችዎን ማዘዝ አይችሉም፤ ከ6 መጋቢት 2019 (2027-03-15) ጀምሮ ደግሞ 3 ተጨማሪ ምርቶችንም ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ14 ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።
 
 ## The email, to an owner without Telegram, or who blocked the bot (D-145)
 

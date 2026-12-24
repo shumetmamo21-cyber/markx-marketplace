@@ -68,16 +68,16 @@ Under “Answered” the better answer may still follow. Whoever was signed in a
 
 ## The bot's messages
 
-Under each stands the button **Open in MarkX** (በMarkX ክፈት): to the product, and to the person's messages.
+Under each stands the button **Open in MarkX** (በማርክኤክስ ክፈት): to the product, and to the person's messages.
 
 ### MarkX has it now
 
 > MarkX: a product you asked for is on MarkX now. Press the button below to see it.
 >
-> MarkX፦ የጠየቁት ምርት አሁን በMarkX ላይ አለ። ለማየት ከታች ያለውን ቁልፍ ይጫኑ።
+> ማርክኤክስ፦ የጠየቁት ምርት አሁን በማርክኤክስ ላይ አለ። ለማየት ከታች ያለውን ቁልፍ ይጫኑ።
 
 ### Not yet
 
 > MarkX: we looked for a product you asked for. It is not on MarkX yet. Your messages on MarkX say more.
 >
-> MarkX፦ የጠየቁትን ምርት ፈልገናል። ገና በMarkX ላይ የለም። በMarkX መልዕክቶችዎ ውስጥ ተጨማሪ ያገኛሉ።
+> ማርክኤክስ፦ የጠየቁትን ምርት ፈልገናል። ገና በማርክኤክስ ላይ የለም። በማርክኤክስ መልዕክቶችዎ ውስጥ ተጨማሪ ያገኛሉ።
