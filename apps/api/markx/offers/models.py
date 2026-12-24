@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -141,6 +142,11 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     stock_confirmed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # Written by the job that hides products and by nothing else (D-139): when it hid this
+    # one, and when it first found it due although its shop had not been warned. Each
+    # counts only for a price that was confirmed before it.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due_unwarned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set when staff take the listing down (AD-03). While it is set the seller
     # cannot list this variant and condition again.
     removed_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -305,3 +311,56 @@ class InventoryMovement(UUIDPrimaryKey, CreatedAt, Base):
     reference_type: Mapped[str | None] = mapped_column(Text)
     reference_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+
+class PriceReminder(UUIDPrimaryKey, CreatedAt, Base):
+    """One message to a shop about its prices (D-139): at most one a day, and what it
+    said. `mailed_at`: when the email to an owner without Telegram was given to the
+    mail server, so that it never goes out twice."""
+
+    __tablename__ = "price_reminders"
+    __table_args__ = (
+        UniqueConstraint("seller_id", "day"),
+        in_check(
+            "template",
+            ("seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending"),
+        ),
+        CheckConstraint("hidden >= 0 and soon >= 0 and hidden + soon > 0", name="says_something"),
+        CheckConstraint("(soon > 0) = (first_day is not null)", name="day_with_soon"),
+    )
+
+    seller_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT"), nullable=False
+    )
+    # The day in Addis Ababa.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    template: Mapped[str] = mapped_column(Text, nullable=False)
+    hidden: Mapped[int] = mapped_column(Integer, nullable=False)
+    soon: Mapped[int] = mapped_column(Integer, nullable=False)
+    first_day: Mapped[date | None] = mapped_column(Date)
+    mailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PriceReminderOffer(Base):
+    """What a shop was last told about one product (D-139). It counts for the
+    confirmation it names: a price confirmed since begins anew."""
+
+    __tablename__ = "price_reminder_offers"
+    __table_args__ = (CheckConstraint("days_before between 0 and 90", name="days_before_range"),)
+
+    offer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("offers.id", ondelete="CASCADE"), primary_key=True
+    )
+    price_confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # 0: that it is hidden; else how many days before it was said.
+    days_before: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    # How long a price could stand when it was said, and the day in Addis Ababa on which
+    # the first warning since that confirmation was given.
+    limit_days: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    first_told_on: Mapped[date] = mapped_column(Date, nullable=False)
+    reminder_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("price_reminders.id", ondelete="RESTRICT"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

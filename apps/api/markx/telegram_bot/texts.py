@@ -103,6 +103,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_open": {"en": "Open in MarkX", "am": "በMarkX ክፈት"},
     "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},
     "btn_checkin": {"en": "✔ All still right", "am": "✔ ሁሉም አሁንም ትክክል ነው"},
+    # Under a price reminder (D-139): the same button in full words.
+    "btn_checkin_prices": {
+        "en": "✔ All my prices and stock are still right",
+        "am": "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው",
+    },
+    "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
     # The decline reasons a button can give (PROVISIONAL P-102-2). Stored on the
     # order in the seller's language, as a reason typed on the website is.
     "reason_0": {"en": "Out of stock", "am": "ዕቃው አልቋል"},

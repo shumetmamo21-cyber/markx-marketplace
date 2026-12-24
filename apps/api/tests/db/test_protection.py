@@ -328,6 +328,8 @@ READ_FOR_FIGURES = frozenset(
         "orders",
         "payment_attempts",
         "payment_intents",
+        "price_reminder_offers",
+        "price_reminders",
         "problem_photos",
         "product_aliases",
         "product_images",

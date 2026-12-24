@@ -117,7 +117,8 @@ _SPECS: tuple[SettingSpec, ...] = (
         "offers.stale_after_days",
         14,
         "int",
-        "An offer whose price was not confirmed for this many days is hidden (blueprint D.7).",
+        "An offer whose price was not confirmed for this many days is hidden (blueprint D.7). Its "
+        "shop is told three days and one day before (D-139); with 1 it is not.",
         1,
         90,
     ),

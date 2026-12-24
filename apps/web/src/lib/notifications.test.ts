@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { describeNotification } from "./notifications";
+import { describeNotification, pricesText } from "./notifications";
 
 // Every template the API sends (markx/*/service.py: notifications.notify,
 // including the ones a condition chooses, like order.ready_for_collection).
@@ -26,6 +26,7 @@ const TEMPLATES = [
   "order.decided_delivered_for_seller", "order.decided_not_delivered_for_seller", "account.data_request_answered",
   "auth.telegram_removal_started", "auth.telegram_removal_asked", "auth.telegram_removal_ended", "auth.telegram_removal_called_back", "auth.telegram_removal_refused", "auth.telegram_removed",
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
+  "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
 ];
 
 describe("notifications", () => {
@@ -42,6 +43,20 @@ describe("notifications", () => {
     const shop = describeNotification(en, "am", { template: "order.placed_for_seller", params: { seller_id: "x", seller_order_id: "s-1", order_code: "MX-ABC123" } });
     expect(shop.href).toBe("/am/seller/x/orders/s-1");
     expect(describeNotification(en, "en", { template: "review.seller_replied", params: {} }).href).toBe("/en/reviews");
+  });
+  it("count a shop's hidden products and lead to where one press confirms them (D-139)", () => {
+    const params = { seller_id: "x", reminder_id: "r-1", hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 };
+    const said = describeNotification(en, "en", { template: "seller.prices_hidden_and_ending", params });
+    expect(said.href).toBe("/en/seller/x/offers");
+    expect(said.text).toContain("Buyers cannot see 2 of your products now");
+    expect(said.text).toContain("from 15 Mar 2027 they will not see 3 more");
+    for (const template of ["seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending"]) {
+      for (const [t, lang] of [[en, "en"], [am, "am"]] as const) expect(describeNotification(t, lang, { template, params }).text).not.toContain("{");
+    }
+    // The top of the Seller centre says the same.
+    expect(pricesText(en, "en", { hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toBe(said.text);
+    expect(pricesText(en, "en", { hidden: 0, soon: 3, first_day: "2027-03-15", limit_days: 14 })).toContain("one press keeps them on sale");
+    expect(pricesText(en, "en", { hidden: 2, soon: 0, first_day: null, limit_days: 14 })).toContain("one press brings them back");
   });
   it("lead an answer about somebody's data to the part of the account where it is read (D-134)", () => {
     const answered = { template: "account.data_request_answered", params: { request_id: "r-1" } };

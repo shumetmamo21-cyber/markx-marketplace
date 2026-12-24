@@ -24,6 +24,7 @@ from markx.core.db import session_scope
 from markx.notifications import service as notifications
 from markx.notifications.models import Notification, Outbox
 from markx.notifications.push import read_dev_push_outbox
+from markx.offers import reminders
 from markx.offers.models import Offer
 from markx.sellers.models import SellerPayoutAccount
 from markx.worker import jobs as scheduled
@@ -37,6 +38,7 @@ from tests.factories import (
     make_seller,
     payout_body,
     staff_client,
+    warn_of_prices,
 )
 
 T0 = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
@@ -99,6 +101,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "orders.cancel_overdue_fulfilment": 0,
         "orders.ask_about_the_road": 0,  # nothing on the road (D-134)
         "offers.mark_stale": 0,
+        "offers.price_reminders": 0,  # every price was confirmed just now (D-139)
         "sellers.activate_due_payout_accounts": 0,
         "search.rebuild_all": 1,  # the one approved product
         "sellers.weekly_report": 0,  # the seller did not exist last week (D-069)
@@ -113,6 +116,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
     }
 
     # Fifteen days on, the price is unconfirmed and the cooling-off has passed.
+    assert warn_of_prices(db, now + timedelta(days=13)) == 1  # its shop was told (D-139)
     later = now + timedelta(days=15)
     report = run_once(later)
     outcomes = {o.name: (o.ok, o.result) for o in report.jobs}
@@ -121,6 +125,9 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
     assert pruned_ok
     assert pruned is not None
     assert pruned >= 1
+    # The shop is told that its product was hidden, by day (D-139).
+    told = 1 if reminders.may_send(later) else 0
+    assert outcomes.pop("offers.price_reminders") == (True, told)
     assert outcomes == {
         "orders.expire_unanswered": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),

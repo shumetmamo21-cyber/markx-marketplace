@@ -24,6 +24,7 @@ from markx.accounts import telegram_removal
 from markx.billing import service as billing
 from markx.core.db import session_scope
 from markx.images import copies
+from markx.offers import reminders
 from markx.offers import service as offers
 from markx.ops import retention
 from markx.ops import service as ops
@@ -93,6 +94,9 @@ JOBS: tuple[Job, ...] = (
         timedelta(hours=1),
         lambda db, now: offers.mark_stale_offers(db, now=now),
     ),
+    # Before a product is hidden, and when it was, its shop is told (D-139). Often, so
+    # that it is told soon after eight in the morning; at most once a day.
+    Job("offers.price_reminders", timedelta(minutes=10), reminders.send_price_reminders),
     Job(
         "sellers.activate_due_payout_accounts",
         timedelta(minutes=5),

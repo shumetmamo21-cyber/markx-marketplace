@@ -7,6 +7,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { PricesBox } from "@/components/seller/PricesBox";
 import { CloseShopForm, SubmitApplicationForm } from "@/components/seller/SellerForms";
 import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
 import { accountHref } from "@/lib/account-parts";
@@ -17,6 +18,7 @@ import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
 import { mayChangeApplication, stillMissing } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
@@ -82,6 +84,13 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       )}
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
+
+      {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}
+      {active && shop.capabilities.includes("manage_offers") ? (
+        <PricesBox sellerId={sellerId} words={summary.data?.prices ? pricesText(t, lang, summary.data.prices) : null} hidden={Boolean(summary.data?.prices?.hidden)} title={s.pricesTitle} label={s.checkIn} doneText={s.checkedIn} t={{ apiErrors: t.apiErrors }}>
+          <PageLink href={`${base}/offers`} className={LINK}>{s.pricesChanged}</PageLink>
+        </PricesBox>
+      ) : null}
 
       {shop.missing.length ? (
         <Note tone="ask" as="section" aria-labelledby="missing" className="space-y-2">

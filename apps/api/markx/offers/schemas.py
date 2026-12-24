@@ -388,3 +388,25 @@ class StaffListingOut(ApiModel):
     shown_to_buyers: bool
     open_reports: int
     created_at: datetime
+
+
+class ShopToCallOut(ApiModel):
+    seller_id: uuid.UUID
+    store_name: str
+    # How to reach them: the shop's own number, and who owns it.
+    contact_phone: str
+    owner_name: str | None
+    owner_on_telegram: bool
+    hidden: int
+    soon: int
+    first_day: date | None
+    hidden_from: date | None
+    # The last day on which MarkX wrote to the shop about it.
+    told_on: date | None
+
+
+class ShopsToCallOut(ApiModel):
+    limit_days: int
+    # There are more than these.
+    more: bool
+    shops: list[ShopToCallOut]

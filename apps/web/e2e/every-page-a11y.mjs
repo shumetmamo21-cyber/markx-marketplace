@@ -210,7 +210,7 @@ async function checkColours(page, label) {
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff',
     // D-119: the account recovery tool.
-    '/admin/accounts', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale',
+    '/admin/accounts', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call',
     // D-116: the shops' monthly bills and MarkX's fee.
     '/admin/bills', '/admin/bills?status=draft', '/admin/fees', ...(staffBills.length ? [`/admin/bills/${staffBills[0].id}`] : []),
     ...(staffProducts.length ? [`/admin/products/${staffProducts[0].id}`] : []),

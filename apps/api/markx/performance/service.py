@@ -31,6 +31,7 @@ from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, sel
 from markx.billing import service as billing
 from markx.core import settings_store
 from markx.notifications import service as notifications
+from markx.offers import reminders
 from markx.offers import selectors as offer_selectors
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
@@ -194,7 +195,12 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
         "orders": None,
         "sales": None,
         "fees": None,
+        "prices": None,
     }
+    if seller_can(role, SellerCapability.MANAGE_OFFERS):
+        # D-139: what the messages say, from the first warning on.
+        prices = reminders.where_it_stands(db, seller.id, now)
+        out["prices"] = prices.params() if prices.template is not None else None
     if seller_can(role, SellerCapability.HANDLE_ORDERS):
         waiting = dict(
             db.execute(

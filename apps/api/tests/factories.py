@@ -9,6 +9,7 @@ import os
 import re
 import time
 import uuid
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlencode
 
@@ -18,6 +19,8 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
 from markx.accounts.models import StaffRole
+from markx.offers import reminders
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.sellers.models import SellerMember, SellerRole
 from tests.conftest import ApiClient
 
@@ -654,3 +657,13 @@ def make_listing(
     listing = dict(response.json())
     render_product_pictures(str(listing["product_id"]))
     return listing
+
+
+def warn_of_prices(db: Session, day: datetime) -> int:
+    """The shops are told that their prices run out (D-139), at noon of that day in
+    Addis Ababa: since then a product is hidden only after a warning. Returns how many
+    shops were told."""
+    noon = day.astimezone(ADDIS_ABABA).replace(hour=12, minute=0, second=0, microsecond=0)
+    told = reminders.send_price_reminders(db, noon)
+    db.commit()
+    return told

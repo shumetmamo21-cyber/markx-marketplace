@@ -61,6 +61,14 @@ def record_view(db: Session, actor: Actor, target_type: str, target_id: uuid.UUI
         record_by(db, actor, f"{target_type}.viewed", target_type, target_id)
 
 
+def record_list_view(db: Session, actor: Actor, target_type: str) -> None:
+    """The same for a list of people to call (D-139): one line an hour for each member
+    of staff, however many pages of it they read."""
+    with contextlib.suppress(RateLimited):
+        ratelimit.hit(f"view:{target_type}:{actor.user_id}", 1, timedelta(hours=1))
+        record_by(db, actor, f"{target_type}.viewed", target_type, "list")
+
+
 def record(
     db: Session,
     *,

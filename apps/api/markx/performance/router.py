@@ -111,6 +111,17 @@ class SummaryFeesOut(BaseModel):
     founding_free_until: datetime | None
 
 
+class SummaryPricesOut(BaseModel):
+    """Products hidden, or hidden within three days, because nobody confirmed their
+    prices for `limit_days` days (D-139)."""
+
+    hidden: int
+    soon: int
+    # The first day, in Addis Ababa, on which one of `soon` is hidden.
+    first_day: date | None
+    limit_days: int
+
+
 class SummaryOut(BaseModel):
     """Null for a part this member's role may not see (C.3)."""
 
@@ -122,6 +133,8 @@ class SummaryOut(BaseModel):
     orders: SummaryOrdersOut | None
     sales: SummarySalesOut | None
     fees: SummaryFeesOut | None
+    # Also null while there is nothing to confirm.
+    prices: SummaryPricesOut | None
 
 
 @router.get("/performance", response_model=PerformanceOut)

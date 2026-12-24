@@ -27,6 +27,7 @@ from tests.factories import (
     propose_product,
     render_product_pictures,
     staff_client,
+    warn_of_prices,
 )
 
 ADMIN = "0911000200"
@@ -192,7 +193,9 @@ def test_the_check_in_hides_a_stale_offer_and_brings_it_back(market: Market, db:
     assert mine["needs_confirmation"] is True
     assert market.a.get(f"/seller/{market.a_id}/dashboard").json()["prices_to_confirm"] == 1
 
-    # Fifteen days: the job hides it.
+    # Fifteen days: the job hides it, once its shop was warned on an earlier day (D-139).
+    assert service.mark_stale_offers(db, now=datetime.now(UTC) + timedelta(days=2)) == 0
+    assert warn_of_prices(db, datetime.now(UTC)) == 1
     assert service.mark_stale_offers(db, now=datetime.now(UTC) + timedelta(days=2)) == 1
     db.commit()
     assert [o["store_slug"] for o in market.public()["offers"]] == ["beta"]

@@ -98,6 +98,28 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000 — A shop is told before its products are hidden (24 December 2026, D-139)
+
+Part 3 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part3`, from `main` at `391e9f3`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-139.
+
+**For the founder, in plain words:**
+
+1. **A shop whose prices nobody confirmed is told three days before its products are
+   hidden, one day before, and when it has happened,** with one button that keeps them or
+   brings them back. By day, once a day at most.
+2. **On the first day after you put this version on the server,** every shop that has
+   hidden products already gets one such message.
+3. **"Shops to call"** in the staff's menu shows whom to help by telephone.
+4. **What needs you:** the values P-139-1 to P-139-7.
+
+**For the next engineer:** `reminders.where_it_stands` is the one answer to "how many, and
+when"; ask it, do not count again. Its messages are at-most-once in Telegram
+(`delivery.py`, `once`), unlike all others. A test in which a price grows old needs
+`warn_of_prices` (`tests/factories.py`): nothing is hidden without a warning. `security.py`'s notices and these share
+`EmailPurpose.NOTICE`.
+
 # Part A.000000000000000000000000000000000000000000000000000000 — Backups that prove themselves (23 December 2026, D-138)
 
 Part 2 of the founder's request for the night of 23 December 2026. Branch

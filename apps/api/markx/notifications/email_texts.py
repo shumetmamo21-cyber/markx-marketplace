@@ -11,10 +11,13 @@ is MarkX's support contact (the setting `support.contact`), written by staff.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from html import escape
 
+from markx.core.ethiopian import amharic_date
 from markx.notifications.email import OutgoingEmail
 
 LANGUAGES = ("en", "am")
@@ -526,6 +529,63 @@ def notice_email(
         to=to, language=language, words=_NOTICE_WORDS[template], links=links, contact=contact,
         origin=origin,
     )  # fmt: skip
+
+
+def _price_words(
+    code: str, template: str, hidden: int, soon: int, first_day: date | None, limit_days: int
+) -> _Words:
+    day = first_day.isoformat() if first_day else ""
+    if code == "am":
+        when = f"{amharic_date(first_day)} ({day})" if first_day else ""
+        because = f"ማርክኤክስ ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ይደብቃል።"
+        press = (
+            "ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ከሆኑ፦ ምርቶችዎን ከፍተው «ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው»ን አንድ ጊዜ ይጫኑ። "
+            "ዋጋው የተቀየረ ካለ መጀመሪያ ያስተካክሉት።"
+        )
+        are = f"ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም።"
+        will = f"ከ{when} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማየት ያቆማሉ።"
+        return _Words(
+            subject="ምርቶችዎ ተደብቀዋል" if hidden else "ምርቶችዎ በቅርቡ ይደበቃሉ",
+            before=tuple(
+                part
+                for part in (are if hidden else "", will if soon else "", because, press)
+                if part
+            ),
+            button="ምርቶቼን ክፈት",
+        )
+    because = f"MarkX hides a product when its price has not been confirmed for {limit_days} days."
+    press = (
+        "If your prices and stock are still right: open your products and press “All my prices and "
+        "stock are still right” once. If a price has changed, correct it first."
+    )
+    are = f"Buyers cannot see {hidden} of your products now."
+    will = f"Buyers will stop seeing {soon} of your products from {day}."
+    if hidden and soon:
+        will = f"From {day} they will not see {soon} more."
+    return _Words(
+        subject="Products of your shop are hidden"
+        if hidden
+        else "Your products will soon be hidden",
+        before=tuple(
+            part for part in (are if hidden else "", will if soon else "", because, press) if part
+        ),
+        button="Open my products",
+    )
+
+
+def prices_email(
+    *, to: str, language: str, template: str, hidden: int, soon: int, first_day: date | None,
+    limit_days: int, seller_id: uuid.UUID, contact: str, origin: str,
+) -> OutgoingEmail:  # fmt: skip
+    """A shop's prices that nobody confirmed (D-139), to an owner without Telegram."""
+    words = {
+        code: _price_words(code, template, hidden, soon, first_day, limit_days)
+        for code in LANGUAGES
+    }
+    links = {code: f"{origin}/{code}/seller/{seller_id}/offers" for code in LANGUAGES}
+    return _compose(
+        to=to, language=language, words=words, links=links, contact=contact, origin=origin
+    )
 
 
 def removal_email(

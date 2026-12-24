@@ -854,6 +854,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/offers/shops-to-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shops To Call
+         * @description The shops whose products are hidden or soon will be because nobody confirmed
+         *     their prices (D-139), and how to reach them. Who opened it is written down, once an
+         *     hour. Staff call; only the shop confirms a price.
+         */
+        get: operations["shops_to_call_api_v1_admin_offers_shops_to_call_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/offers/{offer_id}/remove": {
         parameters: {
             query?: never;
@@ -10015,6 +10037,32 @@ export interface components {
             /** Payment Details */
             payment_details: string | null;
         };
+        /** ShopToCallOut */
+        ShopToCallOut: {
+            /** Contact Phone */
+            contact_phone: string;
+            /** First Day */
+            first_day: string | null;
+            /** Hidden */
+            hidden: number;
+            /** Hidden From */
+            hidden_from: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Owner On Telegram */
+            owner_on_telegram: boolean;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Soon */
+            soon: number;
+            /** Store Name */
+            store_name: string;
+            /** Told On */
+            told_on: string | null;
+        };
         /** ShopWithoutSaleOut */
         ShopWithoutSaleOut: {
             /** Accepted */
@@ -10034,6 +10082,15 @@ export interface components {
             trade_name: string;
             /** Without Sale */
             without_sale: number;
+        };
+        /** ShopsToCallOut */
+        ShopsToCallOut: {
+            /** Limit Days */
+            limit_days: number;
+            /** More */
+            more: boolean;
+            /** Shops */
+            shops: components["schemas"]["ShopToCallOut"][];
         };
         /**
          * SignInMethodsOut
@@ -10578,7 +10635,23 @@ export interface components {
             orders: components["schemas"]["SummaryOrdersOut"] | null;
             /** Orders Paused Since */
             orders_paused_since: string | null;
+            prices: components["schemas"]["SummaryPricesOut"] | null;
             sales: components["schemas"]["SummarySalesOut"] | null;
+        };
+        /**
+         * SummaryPricesOut
+         * @description Products hidden, or hidden within three days, because nobody confirmed their
+         *     prices for `limit_days` days (D-139).
+         */
+        SummaryPricesOut: {
+            /** First Day */
+            first_day: string | null;
+            /** Hidden */
+            hidden: number;
+            /** Limit Days */
+            limit_days: number;
+            /** Soon */
+            soon: number;
         };
         /** SummaryProblemOut */
         SummaryProblemOut: {
@@ -12870,6 +12943,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shops_to_call_api_v1_admin_offers_shops_to_call_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopsToCallOut"];
                 };
             };
         };

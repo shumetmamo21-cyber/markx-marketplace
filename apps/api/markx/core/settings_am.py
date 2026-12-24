@@ -34,7 +34,7 @@ DESCRIPTIONS_AM: dict[str, str] = {
     "sellers.document_max_bytes": "ሻጭ ሊሰቅለው የሚችለው ትልቁ የሰነድ ፎቶ መጠን፣ በባይት።",
     "sellers.weekly_report_enabled": "ለእያንዳንዱ የሚነግድ ሱቅ ሳምንታዊ የአፈጻጸም መልዕክቱን (S-26) ከእያንዳንዱ ሳምንት በኋላ ላክ፤ ሳምንቱ ከሰኞ እስከ እሁድ በአዲስ አበባ ሰዓት ነው።",
     "offers.sink_after_days": "ዋጋው ለዚህ ያህል ቀናት ያልተረጋገጠ ቅናሽ በደረጃው ይወርዳል።",
-    "offers.stale_after_days": "ዋጋው ለዚህ ያህል ቀናት ያልተረጋገጠ ቅናሽ ይደበቃል (ብሉፕሪንት D.7)።",
+    "offers.stale_after_days": "ዋጋው ለዚህ ያህል ቀናት ያልተረጋገጠ ቅናሽ ይደበቃል (ብሉፕሪንት D.7)። ሱቁ ከሦስት ቀንና ከአንድ ቀን በፊት ይነገረዋል (D-139)፤ 1 ከሆነ አይነገረውም።",
     "orders.response_window_minutes": "ሻጭ ትዕዛዝን ለመመለስ ያለው ጊዜ፣ በሥራ ሰዓታት (በደቂቃ)።",
     "orders.business_open_hour": "የሥራ ቀን መጀመሪያ፣ በአዲስ አበባ ሰዓት (የ24 ሰዓት አቆጣጠር)።",
     "orders.business_close_hour": "የሥራ ቀን መጨረሻ፣ በአዲስ አበባ ሰዓት (የ24 ሰዓት አቆጣጠር)።",

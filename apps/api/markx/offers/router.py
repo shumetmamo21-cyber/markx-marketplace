@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
+from markx.audit.service import record_list_view
 from markx.catalog import service as catalog
 from markx.catalog.models import ProductStatus, ProductVariant
 from markx.catalog.schemas import ProductIn
@@ -29,7 +30,7 @@ from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
-from markx.offers import digital, listings, selectors, service
+from markx.offers import digital, listings, reminders, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
     CheckInOut,
@@ -49,6 +50,7 @@ from markx.offers.schemas import (
     SellerListingOut,
     SellerOfferDetailOut,
     SellerOfferOut,
+    ShopsToCallOut,
     StaffListingOut,
     StockIn,
 )
@@ -508,6 +510,18 @@ def list_held_offers(
     """Listings under a staff takedown, newest first, with the reason given."""
     rows = selectors.held_offers(db, lang, before=before, limit=limit)
     return [HeldOfferOut.model_validate(row) for row in rows]
+
+
+@admin_router.get("/shops-to-call", response_model=ShopsToCallOut)
+def shops_to_call(
+    staff: Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))],
+    request: Request, db: Db,
+) -> ShopsToCallOut:  # fmt: skip
+    """The shops whose products are hidden or soon will be because nobody confirmed
+    their prices (D-139), and how to reach them. Who opened it is written down, once an
+    hour. Staff call; only the shop confirms a price."""
+    record_list_view(db, staff.actor(request), "shops_to_call")
+    return ShopsToCallOut.model_validate(reminders.shops_to_call(db, datetime.now(UTC)))
 
 
 @admin_router.get("/listings", response_model=list[StaffListingOut])
