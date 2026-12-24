@@ -7,6 +7,7 @@ import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { langOf } from "@/lib/words-lang";
 
 // One product for catalogue staff (AD-02): its photos (D-113: add, order and
 // take down; approved and shown only with one), its text in both languages,
@@ -31,7 +32,7 @@ export default async function StaffProductPage({ params }: PageProps<"/[lang]/ad
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-1">
         <p><Link href={`/${lang}/admin/products?status=${product.status}`} className="font-semibold underline">{a.productsTitle}</Link></p>
-        <h1 className="text-2xl font-extrabold">{product.name}</h1>
+        <h1 lang={langOf(product.name, lang)} className="text-2xl font-extrabold">{product.name}</h1>
         <p className="text-slate">{codeLabel(t, "productStatus", product.status)} · {product.category.name}{product.brand ? ` · ${product.brand.name}` : ""}{product.model ? ` · ${product.model}` : ""}</p>
         <p className="flex flex-wrap gap-4 text-sm">
           <Link href={`/${lang}/admin/pictures?product=${product.slug}`} className="inline-flex min-h-12 items-center font-semibold underline">{a.navPictures}</Link>

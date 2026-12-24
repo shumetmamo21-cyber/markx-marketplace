@@ -42,6 +42,10 @@ describe("the staff's lists", () => {
     answer = { status: 200, data: { waiting: [], goal: null } };
     expect(await page("")).toContain(en.today.nothing);
   });
+  it.each(["products/", "catalog/"])("/admin/%s says which language a product's name is in", async (name) => {
+    answer = { status: 200, data: [{ id: "1", slug: "jebena", name: "ነጭ ጀበና", category: "Home", status: "approved", image_count: 0, photo_count: 0, created_at: "2026-12-01T09:00:00Z", proposed_by_seller_id: null }] };
+    expect(await page(name)).toMatch(/lang="am"[^>]*>ነጭ ጀበና</);
+  });
   it("tell an order that nobody has from one that could not be asked for", async () => {
     await expect(page("orders/", { code: "MX-ACDEFG" })).rejects.toThrow("the API answered 500");
     answer = { status: 404 };

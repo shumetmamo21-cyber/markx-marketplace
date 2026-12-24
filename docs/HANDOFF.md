@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000 — The last check of the four parts together (24 December 2026, D-149)
+
+The last check of the founder's request of 24 December 2026. Branch
+`claude/optimistic-pascal-qubj9i-part5`, from `main` at `abc6b1f`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-149.
+
+**For the founder, in plain words:**
+
+1. **All four parts were read, tested and walked through together.** One thing was wrong for
+   you and is repaired: "Products to approve" opened the wrong list. Three small gaps are
+   closed, too.
+2. **What needs you:** the values of D-145 to D-148 to confirm, eighteen in all (P-145-1 to -5,
+   P-146-1 to -7, P-147-1 to -3, P-148-1 to -3).
+3. **GitHub looks at the live site far less often than every half hour.** A monitor of its own
+   (F-18) would be surer.
+
+**For the next engineer:** a list in `ops/waiting.py` names the page that opens on what waits,
+not only one where it can be found.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000 — The staff area on a phone (24 December 2026, D-148)
 
 Part 4 of the founder's request of 24 December 2026. Branch

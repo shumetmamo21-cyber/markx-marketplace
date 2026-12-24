@@ -8,9 +8,11 @@ import type { components } from "@/lib/api/schema";
 import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } from "@/lib/digital";
 import { apiErrorText, fill } from "@/lib/i18n";
 import { paymentLabel } from "@/lib/labels";
+import type { Locale } from "@/lib/i18n";
 import { readyByBounds } from "@/lib/listing";
 import type { SellerOrderWords } from "@/lib/order-words";
 import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { DoneLine } from "./DoneLine";
 import { Note } from "./Note";
@@ -60,7 +62,7 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
  * `trades`: whether the shop is active; another one may not accept an order,
  * and is told so instead of being refused (it may still decline it, and go on
  * with those it has). The answer to a problem stands with the problem. */
-export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }: { sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: SellerOrderWords }) {
+export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trades, t }: { lang: Locale; sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: SellerOrderWords }) {
   const s = t.seller;
   const d = t.digital;
   // "Mark as packed" comes to stand where "Accept the order" stood.
@@ -272,7 +274,7 @@ export function SellerOrderActions({ sellerId, order, done, movedOn, trades, t }
           </label>
           {order.items.filter((item) => item.digital_delivery === "key").map((item) => (
             <label key={item.id} className="block space-y-1">
-              <span className="text-sm font-semibold">{fill(d.keyFor, { title: item.title })}</span>
+              <span className="text-sm font-semibold">{d.keyFor.split("{title}")[0]}<span lang={langOf(item.title, lang)}>{item.title}</span>{d.keyFor.split("{title}")[1]}</span>
               <input name={keyField(item.id)} required maxLength={DIGITAL_KEY_MAX_CHARS} autoComplete="off" spellCheck={false} className={`${FIELD} font-mono`} />
               <span className="block text-sm text-slate">{d.keyHint}</span>
             </label>
