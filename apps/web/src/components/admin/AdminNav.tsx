@@ -1,0 +1,43 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
+import type { MenuGroup, MenuItem } from "@/app/[lang]/admin/(desk)/menu";
+
+import { BAR, BarLink, SideLink } from "../NavLinks";
+
+const under = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+const current = (path: string, href: string, here: boolean) => (path === href ? "page" : here ? "true" : undefined);
+
+/** At the bottom of a phone (D-148): Today, three groups and "More"; the one of the page
+ * that is open is marked. */
+export function AdminBar({ items, label }: { items: (MenuItem & { under: string[] })[]; label: string }) {
+  const path = usePathname();
+  return (
+    <nav aria-label={label} className={BAR}>
+      <ul>
+        {items.map((item) => {
+          const here = path === item.href || item.under.some((href) => under(path, href));
+          return <li key={item.href}><BarLink item={item} here={here} current={current(path, item.href, here)} /></li>;
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Beside the page on a wide screen: every page the role may open, in its groups. */
+export function AdminSide({ home, groups, label }: { home: MenuItem; groups: MenuGroup[]; label: string }) {
+  const path = usePathname();
+  const link = (item: MenuItem, here: boolean) => <SideLink item={item} here={here} current={current(path, item.href, here)} />;
+  return (
+    <nav aria-label={label}>
+      <ul><li>{link(home, path === home.href)}</li></ul>
+      {groups.map((group) => (
+        <section key={group.key} aria-labelledby={`menu-${group.key}`} className="pt-3">
+          <h2 id={`menu-${group.key}`} className="px-3 text-sm font-semibold text-slate">{group.title}</h2>
+          <ul>{group.items.map((item) => <li key={item.href}>{link(item, under(path, item.href))}</li>)}</ul>
+        </section>
+      ))}
+    </nav>
+  );
+}

@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 
 import { errorCode } from "@/lib/api/browser";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
+import { BUTTON, BUTTON_FINAL, FIELD } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
 
@@ -13,10 +14,10 @@ import { ProblemNotice } from "../Resilience";
 
 export type StaffResult = { error?: unknown };
 
-export const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";
+export const field = FIELD;
 // Green for every positive step, red only for what takes something away (D-113).
-export const button = "min-h-12 rounded-card bg-highland px-5 font-bold text-white disabled:opacity-60";
-export const dangerButton = "min-h-12 rounded-card bg-clay px-5 font-bold text-white disabled:opacity-60";
+export const button = BUTTON;
+export const dangerButton = BUTTON_FINAL;
 
 /** One staff form: runs the call, shows the API's refusal in words, refreshes on success. `clears`: what was
  * written is sent and gone, for a form that stays for the next message. */

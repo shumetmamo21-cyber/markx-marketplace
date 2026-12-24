@@ -4,7 +4,7 @@ import { formatMonth } from "@/lib/bills";
 import { formatDay, formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
-import { LINK } from "@/lib/ui";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 type Shop = components["schemas"]["EarlierShopOut"];
 
@@ -13,8 +13,8 @@ type Shop = components["schemas"]["EarlierShopOut"];
 export function EarlierShops({ shops, lang, t }: { shops: Shop[]; lang: Locale; t: Messages }) {
   const a = t.admin;
   return (
-    <section aria-labelledby="earlier-shops" className="space-y-3 rounded-card border border-line bg-white p-4" data-earlier-shops={shops.length}>
-      <h2 id="earlier-shops" className="text-lg font-bold">{a.earlierTitle}</h2>
+    <section aria-labelledby="earlier-shops" className={`${CARD} space-y-3 p-4`} data-earlier-shops={shops.length}>
+      <h2 id="earlier-shops" className={HEADING}>{a.earlierTitle}</h2>
       {shops.length === 0 ? <p className="text-sm">{a.earlierNone}</p> : (
         <>
           <p className="text-sm text-slate">{a.earlierLead}</p>

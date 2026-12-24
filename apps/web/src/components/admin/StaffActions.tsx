@@ -7,6 +7,7 @@ import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
+import { BUTTON_QUIET } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
 import { button, field, StaffForm } from "./StaffForm";
@@ -104,7 +105,7 @@ export function DocumentReview({ sellerId, documentId, t }: { sellerId: string; 
         type="button"
         disabled={opening}
         onClick={view}
-        className="min-h-12 rounded-card border border-highland px-4 font-semibold disabled:opacity-60"
+        className={BUTTON_QUIET}
       >
         {a.viewDocument}
       </button>

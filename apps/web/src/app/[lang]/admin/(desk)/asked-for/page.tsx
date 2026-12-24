@@ -1,13 +1,16 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AnswerAsked, AskedNumber, ReleaseWish, WithdrawWish } from "@/components/admin/AskedForms";
+import { EmptyState } from "@/components/EmptyState";
+import { Note } from "@/components/Note";
+import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { HEADING, LINK } from "@/lib/ui";
+import { staffTitled } from "@/lib/title";
+import { CARD, CHIP, CHIP_CHOSEN, HEADING, LINK } from "@/lib/ui";
 
 type Asked = components["schemas"]["AskedOut"];
 
@@ -17,12 +20,14 @@ function Answer({ one, words, lang }: { one: Asked; words: string | null; lang: 
     <div>
       <p className="font-semibold">{words}</p>
       {one.answer_note ? <p className="wrap-anywhere">{one.answer_note}</p> : null}
-      {one.product_slug ? <Link href={`/${lang}/p/${one.product_slug}`} className={LINK}>{one.product_slug}</Link> : null}
+      {one.product_slug ? <PageLink href={`/${lang}/p/${one.product_slug}`} className={LINK}>{one.product_slug}</PageLink> : null}
     </div>
   );
 }
 
 const TABS = ["open", "to_call", "answered"] as const;
+
+export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/asked-for">) => staffTitled(params, (t) => t.admin.navAsked);
 
 // What people asked for when a search found nothing (D-140): the same words
 // together, what most people ask for first. No number stands on this page before it is
@@ -55,25 +60,25 @@ export default async function AskedForPage({ params, searchParams }: PageProps<"
       <p className="max-w-3xl text-sm text-slate">{a.askedLead}{data.sees_numbers ? ` ${a.askedLeadNumbers}` : ""}</p>
       <nav aria-label={a.statusFilter} className="flex flex-wrap gap-2">
         {TABS.filter((one) => one !== "to_call" || data.sees_numbers).map((one) => (
-          <Link key={one} href={`/${lang}/admin/asked-for${one === "open" ? "" : `?status=${one}`}`} aria-current={one === status ? "page" : undefined} className={`min-h-12 rounded-full border px-4 py-3 font-semibold ${one === status ? "border-highland bg-highland text-white" : "border-line bg-white"}`}>
+          <PageLink key={one} href={`/${lang}/admin/asked-for${one === "open" ? "" : `?status=${one}`}`} aria-current={one === status ? "page" : undefined} className={one === status ? CHIP_CHOSEN : CHIP}>
             {names[one]}
-          </Link>
+          </PageLink>
         ))}
       </nav>
       {data.released.length ? (
-        <section aria-labelledby="released" data-released="" className="space-y-2 rounded-card border border-line bg-mint p-4">
+        <Note as="section" aria-labelledby="released" data-released="" className="space-y-2">
           <h2 id="released" className={HEADING}>{a.askedReleasedTitle}</h2>
           <ul className="divide-y divide-line">{data.released.map((wish) => <li key={wish.id} className="py-2"><WithdrawWish wish={wish} t={text} /></li>)}</ul>
-        </section>
+        </Note>
       ) : null}
-      {data.groups.length === 0 ? <p className="text-slate">{none[status]}</p> : null}
+      {data.groups.length === 0 ? <EmptyState title={none[status]} /> : null}
       <ul className="space-y-4" data-asked="">
         {data.groups.map((group) => {
           const [first] = group.requests;
           return (
-            <li key={group.id} className="space-y-3 rounded-card border border-line bg-white p-4">
+            <li key={group.id} className={`${CARD} space-y-3 p-4`}>
               <div className="space-y-1">
-                <h2 className="text-lg font-bold wrap-anywhere">{group.words}</h2>
+                <h2 className={`${HEADING} wrap-anywhere`}>{group.words}</h2>
                 <p className="text-sm text-slate">{fill(a.askedCount, { count: group.asked })} · {fill(a.askedWhen, { first: formatDateTime(group.first_at, lang), last: formatDateTime(group.last_at, lang) })}</p>
                 {status === "answered" ? <Answer one={first!} words={said(first!)} lang={lang} /> : null}
               </div>

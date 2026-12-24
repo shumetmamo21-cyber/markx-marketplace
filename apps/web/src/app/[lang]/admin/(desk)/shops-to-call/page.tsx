@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
 
+import { EmptyState } from "@/components/EmptyState";
 import { serverApi } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { LINK } from "@/lib/ui";
+import { staffTitled } from "@/lib/title";
+import { CARD, HEADING, LINK } from "@/lib/ui";
+
+export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/shops-to-call">) => staffTitled(params, (t) => t.admin.navToCall);
 
 // The shops whose products are hidden, or will be within three days, because
 // nobody confirmed their prices, and how to reach them (D-139). Staff call; only
@@ -21,11 +25,11 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.toCallTitle}</h1>
       <p className="max-w-3xl text-sm text-slate">{fill(a.toCallLead, { days: data.limit_days, soon: data.soon_days })}</p>
-      {data.shops.length === 0 ? <p>{fill(a.toCallNone, { soon: data.soon_days })}</p> : (
+      {data.shops.length === 0 ? <EmptyState title={fill(a.toCallNone, { soon: data.soon_days })} /> : (
         <ul className="space-y-3" data-shops-to-call="">
           {data.shops.map((shop) => (
-            <li key={shop.seller_id} className="space-y-1 rounded-card border border-line bg-white p-4">
-              <h2 className="font-bold wrap-anywhere">{shop.store_name}</h2>
+            <li key={shop.seller_id} className={`${CARD} space-y-1 p-4`}>
+              <h2 className={`${HEADING} wrap-anywhere`}>{shop.store_name}</h2>
               {shop.hidden && shop.hidden_from ? <p className="font-semibold text-clay">{fill(a.toCallHidden, { count: shop.hidden, date: formatDate(shop.hidden_from, lang) })}</p> : null}
               {shop.soon && shop.first_day ? <p className="font-semibold">{fill(a.toCallSoon, { count: shop.soon, date: formatDate(shop.first_day, lang) })}</p> : null}
               <p className="flex flex-wrap items-center gap-x-4">

@@ -1,49 +1,93 @@
 import type { Messages } from "@/lib/i18n";
+import { BELL, BOX, CART, CHART, CHECK, CLOCK, GRID, HELP, HOME, LOCK, MONEY, PAPER, PEOPLE, PENCIL, PERSON, PIN, RECEIPT, SEARCH, SHARE, SHIELD, SHOP, SLIDERS, STAR, TAG, TRUCK, WALLET } from "@/lib/icons";
 
-export type MenuItem = { href: string; label: string };
+/** `icon`: one of the site's own (`lib/icons.ts`). */
+export type MenuItem = { href: string; label: string; icon: string };
+export type MenuGroup = { key: GroupKey; title: string; items: MenuItem[] };
+type GroupKey = "orders" | "shops" | "products" | "money" | "people" | "site";
 
-/** The work queues a staff role may open, queues first (blueprint I.4). Each
- * item is shown only to a role that holds its capability, or one of them
- * (C.4); the API checks the same capability again on every call. */
-export function adminMenu(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin">): MenuItem[] {
+/** Every page a staff role may open, in groups with plain names (D-148), the work first.
+ * Each item is shown only to a role that holds its capability, or one of them (C.4); the
+ * API checks the same capability again on every call. */
+export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu">): MenuGroup[] {
   const can = new Set(capabilities);
   const a = t.admin;
-  const items: [string | string[], string, string][] = [
-    ["handle_cases", "problems", a.navProblems],
-    // Account recovery for someone without Telegram (D-119).
-    ["handle_cases", "accounts", a.navAccounts],
-    // People who ask about their data, and orders that ended without a sale (D-134).
-    ["handle_cases", "data-requests", a.navDataRequests],
-    ["find_orders", "orders", a.navOrders],
-    ["handle_cases", "without-sale", a.navWithoutSale],
-    // Shops whose products nobody confirmed the price of (D-139).
-    ["handle_cases", "shops-to-call", a.navToCall],
-    ["intervene_in_orders", "dispatch", a.navDispatch],
-    ["find_orders", "dashboard", a.navDashboard],
-    ["review_sellers", "sellers", a.navSellers],
-    ["review_sellers", "invitations", a.navInvitations],
-    ["curate_catalogue", "catalog", a.navCatalog],
-    ["curate_catalogue", "products", a.navProducts],
-    ["curate_catalogue", "setup", a.navSetup],
-    // What a search did not find, and somebody asked for (D-140).
-    [["handle_cases", "curate_catalogue"], "asked-for", a.navAsked],
-    ["moderate_listings", "listings", a.navListings],
-    ["moderate_listings", "pictures", a.navPictures],
-    ["moderate_reviews", "reviews", a.navReviews],
-    ["moderate_reviews", "reports", a.navReports],
-    ["tune_search", "search", a.navSearch],
-    ["read_audit_log", "audit", a.navAudit],
-    ["export_data", "exports", a.navExports],
-    // MarkX's fee and the shops' monthly bills (D-116).
-    ["approve_money", "bills", a.navBills],
-    ["change_fees", "fees", a.navFees],
-    ["find_orders", "ops", a.navOps],
-    // The super administrator changes any setting; operations the risk limits.
-    ["change_delivery_and_risk", "delivery", a.navDelivery],
-    [["manage_staff_and_settings", "change_delivery_and_risk"], "settings", a.navSettings],
-    ["manage_staff_and_settings", "staff", a.navStaff],
+  const groups: [GroupKey, [string | string[], string, string, string][]][] = [
+    ["orders", [
+      ["handle_cases", "problems", a.navProblems, BELL],
+      ["find_orders", "orders", a.navOrders, RECEIPT],
+      ["intervene_in_orders", "dispatch", a.navDispatch, TRUCK],
+      // Orders that ended without a sale (D-134).
+      ["handle_cases", "without-sale", a.navWithoutSale, CART],
+    ]],
+    ["shops", [
+      ["review_sellers", "sellers", a.navSellers, SHOP],
+      ["review_sellers", "invitations", a.navInvitations, SHARE],
+      // Shops whose products nobody confirmed the price of (D-139).
+      ["handle_cases", "shops-to-call", a.navToCall, CLOCK],
+    ]],
+    ["products", [
+      ["curate_catalogue", "products", a.navProducts, BOX],
+      ["curate_catalogue", "catalog", a.navCatalog, CHECK],
+      ["moderate_listings", "listings", a.navListings, TAG],
+      ["moderate_listings", "pictures", a.navPictures, GRID],
+      // What a search did not find, and somebody asked for (D-140).
+      [["handle_cases", "curate_catalogue"], "asked-for", a.navAsked, HELP],
+      ["moderate_reviews", "reviews", a.navReviews, STAR],
+      ["moderate_reviews", "reports", a.navReports, SHIELD],
+      ["curate_catalogue", "setup", a.navSetup, PENCIL],
+    ]],
+    ["money", [
+      // MarkX's fee and the shops' monthly bills (D-116).
+      ["approve_money", "bills", a.navBills, WALLET],
+      ["change_fees", "fees", a.navFees, MONEY],
+      ["export_data", "exports", a.navExports, SHARE],
+    ]],
+    ["people", [
+      // Account recovery for someone without Telegram (D-119).
+      ["handle_cases", "accounts", a.navAccounts, LOCK],
+      // People who ask about their data (D-134).
+      ["handle_cases", "data-requests", a.navDataRequests, PERSON],
+      ["manage_staff_and_settings", "staff", a.navStaff, PEOPLE],
+    ]],
+    ["site", [
+      ["find_orders", "dashboard", a.navDashboard, CHART],
+      ["find_orders", "ops", a.navOps, BELL],
+      ["tune_search", "search", a.navSearch, SEARCH],
+      // The super administrator changes any setting; operations the risk limits.
+      ["change_delivery_and_risk", "delivery", a.navDelivery, PIN],
+      [["manage_staff_and_settings", "change_delivery_and_risk"], "settings", a.navSettings, SLIDERS],
+      ["read_audit_log", "audit", a.navAudit, PAPER],
+    ]],
   ];
-  return items
-    .filter(([capability]) => (Array.isArray(capability) ? capability : [capability]).some((c) => can.has(c)))
-    .map(([, path, label]) => ({ href: `/${lang}/admin/${path}`, label }));
+  return groups
+    .map(([key, items]) => ({
+      key,
+      title: t.staffMenu[`group_${key}`],
+      items: items
+        .filter(([capability]) => (Array.isArray(capability) ? capability : [capability]).some((c) => can.has(c)))
+        .map(([, path, label, icon]) => ({ href: `/${lang}/admin/${path}`, label, icon })),
+    }))
+    .filter((group) => group.items.length);
+}
+
+/** The page of a group that the phone's bar opens, where the role may open it. */
+const FIRST: Partial<Record<GroupKey, string>> = { orders: "orders", shops: "sellers", products: "products" };
+const BAR = { orders: RECEIPT, shops: SHOP, products: BOX, money: WALLET } as const;
+
+/** What stands at the bottom of a phone, as in the Seller centre: Today, three groups by a
+ * short name, and "More" with all of them. `under`: the pages for which it is marked. */
+export function adminBar(lang: string, groups: MenuGroup[], t: Pick<Messages, "staffMenu">): (MenuItem & { under: string[] })[] {
+  const m = t.staffMenu;
+  const home = `/${lang}/admin`;
+  const shown = groups.filter((group): group is MenuGroup & { key: keyof typeof BAR } => group.key in BAR).slice(0, 3);
+  const rest = groups.filter((group) => !shown.includes(group as (typeof shown)[number])).flatMap((group) => group.items.map((item) => item.href));
+  return [
+    { href: home, label: m.today, icon: HOME, under: [] },
+    ...shown.map((group) => ({
+      href: group.items.find((item) => item.href === `${home}/${FIRST[group.key]}`)?.href ?? group.items[0]!.href,
+      label: m[`bar_${group.key}`], icon: BAR[group.key], under: group.items.map((item) => item.href),
+    })),
+    { href: `${home}/more`, label: m.more, icon: GRID, under: rest },
+  ];
 }

@@ -127,7 +127,7 @@ async function becomesStaff(browser, watch, staff, phoneNumber, name, role, pass
 }
 
 async function menu(page) {
-  return page.locator('aside nav a').allInnerTexts();
+  return page.getByRole('navigation', { name: 'MarkX staff' }).getByRole('link').allInnerTexts();
 }
 
 async function noOverflow(browser, cookies, path) {
@@ -185,16 +185,16 @@ function expect(condition, message) {
     throw new Error(`no demo seller owns ${storeSlug}`);
   }
 
-  // 1. The super administrator signs in and lands on the first queue: problems.
+  // 1. The super administrator signs in and lands on "Today" (D-148).
   const staff = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(staff, 'staff');
-  await staffSignIn(staff, '0911000900', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1', SECRET, /\/en\/admin\/problems$/);
+  await staffSignIn(staff, '0911000900', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1', SECRET, /\/en\/admin$/);
   const items = await menu(staff);
   // D-119: "Account recovery" for the roles that handle cases; D-134: requests
   // about data, and orders that ended without a sale; D-139: shops to call; D-140: what people ask for.
-  expect(items.join('|') === 'Problems|Account recovery|Requests about data|Orders desk|Orders without a sale|Shops to call|Dispatch board|Dashboard|Seller applications|Invitations|Product proposals|Products|Catalogue setup|Asked for|Listing takedowns|Pictures|Reviews|Reports|Search|Audit trail|Exports|Bills|MarkX fee|Operations|Delivery zones|Settings|Staff accounts', `menu: ${items}`);
+  expect(items.join('|') === 'Today|Problems|Orders desk|Dispatch board|Orders without a sale|Seller applications|Invitations|Shops to call|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Bills|MarkX fee|Exports|Account recovery|Requests about data|Staff accounts|Dashboard|Operations|Search|Delivery zones|Settings|Audit trail', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
-  console.log('1 super administrator: lands on problems; menu', items.length, 'queues; role in words');
+  console.log('1 super administrator: lands on "Today"; menu', items.length, 'pages in their groups; role in words');
   const asStaff = caller(staff);
 
   // 2. Invitations: invite a number, then withdraw it.
@@ -407,9 +407,9 @@ function expect(condition, message) {
   expect(/^[A-Z2-7]{16,}$/.test(newSecret), 'the shown secret is not a base-32 secret');
   const helper = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(helper, 'support');
-  await staffSignIn(helper, newPhone, 'demo-only-support-password-1', newSecret, /\/en\/admin\/problems$/);
+  await staffSignIn(helper, newPhone, 'demo-only-support-password-1', newSecret, /\/en\/admin$/);
   const supportMenu = await menu(helper);
-  expect(supportMenu.join('|') === 'Problems|Account recovery|Requests about data|Orders desk|Orders without a sale|Shops to call|Dashboard|Asked for|Reviews|Reports|Operations', `support menu: ${supportMenu}`);
+  expect(supportMenu.join('|') === 'Today|Problems|Orders desk|Orders without a sale|Shops to call|Asked for|Reviews|Reports|Account recovery|Requests about data|Dashboard|Operations', `support menu: ${supportMenu}`);
   const member = staff.locator('main li', { hasText: `Demo Support ${run}` });
   await staff.reload();
   await member.locator('select[name=role]').selectOption('finance');
@@ -420,7 +420,7 @@ function expect(condition, message) {
   await member.locator('input[name=reason]').fill('Left the support team.');
   await member.getByRole('button', { name: 'Switch off' }).click();
   await member.getByText('Switched off').waitFor();
-  console.log('11 somebody joined the staff by a link and was confirmed; the password and authenticator they chose signed them in (support menu: 9 screens);',
+  console.log('11 somebody joined the staff by a link and was confirmed; the password and authenticator they chose signed them in (support menu: 12 pages);',
     'a new role ended its session; switched off');
 
   // 12. Exports: a file for this month downloads; an impossible period is
@@ -480,9 +480,9 @@ function expect(condition, message) {
   const curatorSecret = await becomesStaff(browser, watch, staff, curatorPhone, 'Demo Curator', 'catalogue', password);
   const curator = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(curator, 'curator');
-  await staffSignIn(curator, curatorPhone, password, curatorSecret, /\/en\/admin\/catalog$/);
+  await staffSignIn(curator, curatorPhone, password, curatorSecret, /\/en\/admin$/);
   const own = await menu(curator);
-  expect(own.join('|') === 'Product proposals|Products|Catalogue setup|Asked for|Listing takedowns|Pictures|Reviews|Reports|Search', `curator menu: ${own}`);
+  expect(own.join('|') === 'Today|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Search', `curator menu: ${own}`);
   await curator.getByText('Role: Catalogue curator').waitFor();
   await curator.goto(`${BASE}/en/admin/audit`);
   await curator.getByText('Your role may not open this page.').waitFor();
@@ -492,7 +492,7 @@ function expect(condition, message) {
     await curator.goto(`${BASE}/en/admin/${path}`);
     await curator.getByText('Your role may not open this page.').waitFor();
   }
-  console.log('15 curator: lands on proposals; menu', own.join(', '), '; audit, invitations, settings, staff, exports, dashboard and dispatch refused in words');
+  console.log('15 curator: lands on "Today"; menu', own.join(', '), '; audit, invitations, settings, staff, exports, dashboard and dispatch refused in words');
 
   await browser.close();
   console.log('console errors:', errors.length ? errors.join(' | ') : 'none');

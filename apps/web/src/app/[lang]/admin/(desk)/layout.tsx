@@ -1,58 +1,50 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
 
-import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { AdminBar, AdminSide } from "@/components/admin/AdminNav";
+import { OpeningScreen } from "@/components/OpeningScreen";
+import { SellerHeader } from "@/components/seller/SellerHeader";
 import { SignOutButton } from "@/components/SignOutButton";
-import { Wordmark } from "@/components/Wordmark";
 import { fill, isLocale } from "@/lib/i18n";
+import { HOME } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 
-import { adminMenu } from "./menu";
+import { adminBar, adminGroups } from "./menu";
 
 export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
-// The admin dashboard (blueprint I.4): a side menu on wide screens, queues
-// first. Only a staff session gets in; every API call checks the role's
-// capability again (C.4), so a menu item hidden here is also refused there.
+// The staff area's own frame (blueprint I.4, D-148), as the Seller centre's: the dark green
+// bar, the pages in groups beside the page on a wide screen, and a bar at the bottom of a
+// phone. Only a staff session gets in; every API call checks the role's capability again
+// (C.4), so a page hidden here is also refused there.
 export default async function AdminLayout({ children, params }: LayoutProps<"/[lang]/admin">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const me = await getSignedIn();
   if (!me || me.session_kind !== "staff" || !me.staff) redirect(`/${lang}/admin/sign-in`);
   const t = await getMessages(lang);
-  const items = adminMenu(lang, me.staff.capabilities, t);
+  const groups = adminGroups(lang, me.staff.capabilities, t);
+  const home = `/${lang}/admin`;
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
-      <aside className="border-b border-line bg-pine text-white md:min-h-dvh md:border-b-0">
-        <div className="flex items-center justify-between gap-2 p-4 md:block md:space-y-3">
-          <div>
-            <Wordmark label={t.brand.tagline} onDark />
-            <p className="text-sm opacity-80">{t.admin.title}</p>
+    <div className="flex min-h-dvh flex-col">
+      <SellerHeader lang={lang} name={t.admin.title} home={home} t={t} />
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+        <div className="hidden md:block">
+          <div className="sticky top-20 max-h-[calc(100dvh-5rem)] overflow-y-auto py-4">
+            <AdminSide home={{ href: home, label: t.staffMenu.today, icon: HOME }} groups={groups} label={t.admin.title} />
+            <div className="mt-3 space-y-2 border-t border-line px-3 pt-3 text-sm">
+              <p className="text-slate">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
+              <SignOutButton label={t.admin.signOut} home={`${home}/sign-in`} />
+            </div>
           </div>
-          <Suspense fallback={null}>
-            <LanguageSwitch lang={lang} label={t.nav.language} title={t.nav.languageLabel} />
-          </Suspense>
         </div>
-        <nav aria-label={t.admin.title} className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:px-2">
-          {items.map((item) => (
-            <Link key={item.href} href={item.href} className="shrink-0 rounded-card px-3 py-3 font-semibold hover:bg-white/10">{item.label}</Link>
-          ))}
-        </nav>
-        <div className="hidden space-y-2 p-4 text-sm md:block">
-          <p className="opacity-80">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
-        </div>
-      </aside>
-      <main id="main" className="min-w-0 space-y-4 p-4 md:p-8">
-        <div className="flex justify-end">
-          <SignOutButton label={t.admin.signOut} home={`/${lang}/admin/sign-in`} />
-        </div>
-        {children}
-      </main>
+        <main id="main" className="min-w-0 space-y-4 pt-4 pb-24 md:py-6">{children}</main>
+      </div>
+      <AdminBar items={adminBar(lang, groups, t)} label={t.admin.title} />
+      <OpeningScreen label={t.nav.opening} place="seller" />
     </div>
   );
 }

@@ -1,11 +1,19 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { EmptyState } from "@/components/EmptyState";
+import { Icon } from "@/components/Icon";
+import { PageLink } from "@/components/PageLink";
+import { Mark } from "@/components/StatusBadge";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
+import { NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { staffTitled } from "@/lib/title";
+import { CARD } from "@/lib/ui";
+
+export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/sellers">) => staffTitled(params, (t) => t.admin.navSellers);
 
 // Applications waiting for review (AD-01), oldest first as the API sends them.
 export default async function SellerQueuePage({ params }: PageProps<"/[lang]/admin/sellers">) {
@@ -21,14 +29,22 @@ export default async function SellerQueuePage({ params }: PageProps<"/[lang]/adm
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{t.admin.sellersTitle}</h1>
-      {rows.length === 0 ? <p className="text-slate">{t.admin.noSellers}</p> : null}
+      {rows.length === 0 ? <EmptyState title={t.admin.noSellers} /> : null}
       <ul className="space-y-3">
         {rows.map((row) => (
           <li key={row.id}>
-            <Link href={`/${lang}/admin/sellers/${row.id}`} className="block space-y-1 rounded-card border border-line bg-white p-4 hover:border-highland">
-              <p className="font-bold">{row.trade_name} <span className="font-normal text-slate">· {row.legal_name}</span></p>
-              <p className="text-sm text-slate">{codeLabel(t, "reviewState", row.review_state)}{row.submitted_at ? ` · ${fill(t.admin.submitted, { time: formatDateTime(row.submitted_at, lang) })}` : ""}</p>
-            </Link>
+            <PageLink href={`/${lang}/admin/sellers/${row.id}`} className={`${CARD} group flex items-center gap-3 p-4 hover:border-highland`}>
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 font-bold wrap-anywhere group-hover:underline">{row.trade_name}</span>
+                  {/* What waits for MarkX is the louder one. */}
+                  <Mark tone={row.review_state === "pending" ? "waiting" : "plain"}>{codeLabel(t, "reviewState", row.review_state)}</Mark>
+                </span>
+                <span className="block text-sm text-slate wrap-anywhere">{row.legal_name}</span>
+                {row.submitted_at ? <span className="block text-sm text-slate">{fill(t.admin.submitted, { time: formatDateTime(row.submitted_at, lang) })}</span> : null}
+              </span>
+              <Icon d={NEXT} className="h-4 w-4 text-slate" />
+            </PageLink>
           </li>
         ))}
       </ul>

@@ -5,8 +5,10 @@ Every test here fails on the code before D-148, which had no such page.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,6 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole, User
 from markx.admin import goals
+from markx.notifications import staff_texts
 from markx.ops import waiting
 from markx.orders.models import SellerOrder
 from markx.sellers.models import SellerMember
@@ -85,6 +88,14 @@ def test_each_role_sees_what_waits_for_it_as_the_daily_message_counts_it(
     db.commit()
     own = {w["key"]: w["own"] for w in _today(everybody[StaffRole.OPERATIONS])["waiting"]}
     assert own == {"problems": 0, "applications": 1, "asked_for": 0}
+
+
+def test_the_page_names_each_list_as_the_message_does() -> None:
+    web = Path(__file__).resolve().parents[4] / "apps" / "web"
+    for language in ("en", "am"):
+        words = json.loads((web / "messages" / f"{language}.json").read_text())["today"]
+        named = {key.removeprefix("list_"): text for key, text in words.items() if "list_" in key}
+        assert named == {key: names[language] for key, names in staff_texts.LISTS.items()}
 
 
 def test_only_staff_may_read_it(bazaar: Bazaar) -> None:
