@@ -2292,6 +2292,8 @@
     "auth_recovery_cancelled": "A recovery code for your MarkX account was cancelled. It will never work.",
     "seller_invitation_accepted": "Someone accepted your invitation to your shop's team. Open the team page to see who, and confirm.",
     "staff_invitation_accepted": "Someone accepted your invitation to MarkX's staff. Open the staff page to see who, and confirm.",
+    "staff_news": "New for MarkX staff: {count}. Open the staff area to see it.",
+    "staff_waiting": "What waits for you: lists with something in them: {count}. Open the staff area to see them.",
     "staff_invitation_confirmed": "You are a member of MarkX's staff now. Sign in to the staff area with your password and the code from your authenticator app.",
     "invitation_not_confirmed": "An invitation you accepted has ended. Nothing was added to your account.",
     "auth_telegram_connected": "A Telegram account was connected to your MarkX account. It can sign in to it. If it was not you, change your password, sign out on every device and contact MarkX support at once: disconnecting it is not enough.",

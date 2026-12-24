@@ -101,7 +101,8 @@ def _name_wishes(db: Session) -> None:
 # -- the staff's list ----------------------------------------------------------------------
 
 
-def _waits_for_a_call() -> Any:
+def waits_for_a_call() -> Any:
+    """Whoever only left a number and was not called yet."""
     return and_(
         ProductRequest.contact_phone.is_not(None),
         ProductRequest.user_id.is_(None),
@@ -137,7 +138,7 @@ def groups(db: Session, *, which: str) -> dict[str, Any]:
     if which == OPEN:
         mine: Any = ProductRequest.answer.is_(None)
     elif which == TO_CALL:
-        mine = _waits_for_a_call()
+        mine = waits_for_a_call()
     else:
         mine = ProductRequest.answer.is_not(None)
     people, latest = _people(), func.max(ProductRequest.created_at)
@@ -208,7 +209,7 @@ def how_many(db: Session) -> dict[str, int]:
     row = db.execute(
         select(
             func.count().filter(ProductRequest.answer.is_(None)),
-            func.count().filter(_waits_for_a_call()),
+            func.count().filter(waits_for_a_call()),
         )
     ).one()
     return {"open": row[0], "to_call": row[1]}

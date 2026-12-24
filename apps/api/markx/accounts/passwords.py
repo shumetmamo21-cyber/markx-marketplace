@@ -92,7 +92,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, exists, func, literal, select, update
+from sqlalchemy import ColumnElement, Text, and_, exists, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import aliased
@@ -1163,6 +1163,17 @@ class AwaitingApproval:
     checked_order: str | None
 
 
+def waits_for_approval(now: datetime) -> ColumnElement[bool]:
+    """A code that a second member of staff must approve before it works (P-119-21)."""
+    return and_(
+        AccountRecoveryCode.needs_approval,
+        AccountRecoveryCode.approved_at.is_(None),
+        AccountRecoveryCode.used_at.is_(None),
+        AccountRecoveryCode.revoked_at.is_(None),
+        AccountRecoveryCode.expires_at > now,
+    )
+
+
 def awaiting_approval(db: DbSession, actor: Actor) -> list[AwaitingApproval]:
     now = _now()
     issuer = aliased(User, name="issuer")
@@ -1176,13 +1187,7 @@ def awaiting_approval(db: DbSession, actor: Actor) -> list[AwaitingApproval]:
         .join(User, User.id == AccountRecoveryCode.user_id)
         .join(issuer, issuer.id == AccountRecoveryCode.issued_by_user_id)
         .outerjoin(Order, Order.id == AccountRecoveryCode.checked_order_id)
-        .where(
-            AccountRecoveryCode.needs_approval,
-            AccountRecoveryCode.approved_at.is_(None),
-            AccountRecoveryCode.used_at.is_(None),
-            AccountRecoveryCode.revoked_at.is_(None),
-            AccountRecoveryCode.expires_at > now,
-        )
+        .where(waits_for_approval(now))
         .order_by(AccountRecoveryCode.created_at)
     ).all()
     return [

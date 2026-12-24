@@ -1,13 +1,25 @@
 from __future__ import annotations
 
-from datetime import datetime
+import uuid
+from datetime import date, datetime
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, Text, func, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from markx.core.db import Base, UUIDPrimaryKey, in_check
+from markx.core.db import Base, CreatedAt, UUIDPrimaryKey, in_check
 
 
 class OpsAlert(UUIDPrimaryKey, Base):
@@ -50,3 +62,83 @@ class OpsAlert(UUIDPrimaryKey, Base):
     )
     occurrences: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StaffEventKind(StrEnum):
+    """What MarkX's staff are told at once (D-146)."""
+
+    SHOP_APPLIED = "shop_applied"
+    SHOP_CAME_BACK = "shop_came_back"  # with what was missing
+    PROBLEM_REPORTED = "problem_reported"
+    DIGITAL_HELP = "digital_help"  # the buyer of a digital product asked MarkX
+
+
+class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):
+    """Something that came in for the staff, written with the change itself (D-146). It
+    names the shop, or the order's part, and says nothing about a person."""
+
+    __tablename__ = "staff_events"
+    __table_args__ = (
+        in_check("kind", StaffEventKind),
+        CheckConstraint(
+            "(kind in ('shop_applied', 'shop_came_back')) = (seller_order_id is null)",
+            name="order_for_an_order",
+        ),
+        Index("ix_staff_events_created_at", "created_at"),
+    )
+
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    seller_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT"), nullable=False
+    )
+    seller_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT")
+    )
+
+
+class StaffNoticeKind(StrEnum):
+    AT_ONCE = "at_once"
+    DAILY = "daily"
+
+
+class StaffNotice(UUIDPrimaryKey, CreatedAt, Base):
+    """One message to one member of staff (D-146), or, with `lists` 0, that nothing
+    waited for them that morning. `mailed_at`: when the email in place of Telegram was
+    given to the mail server, so that it never goes out twice."""
+
+    __tablename__ = "staff_notices"
+    __table_args__ = (
+        in_check("kind", StaffNoticeKind),
+        CheckConstraint("lists >= 0", name="lists_not_negative"),
+        Index(
+            "uq_staff_notices_daily", "user_id", "day", unique=True,
+            postgresql_where=text("kind = 'daily'"),
+        ),
+        Index("ix_staff_notices_user_created", "user_id", "created_at"),
+    )  # fmt: skip
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # The day in Addis Ababa.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    lists: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    mailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StaffNoticeEvent(Base):
+    """Which message told a member of staff of which event: each event once."""
+
+    __tablename__ = "staff_notice_events"
+    __table_args__ = (Index("ix_staff_notice_events_notice_id", "notice_id"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("staff_events.id", ondelete="CASCADE"), primary_key=True
+    )
+    notice_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("staff_notices.id", ondelete="CASCADE"), nullable=False
+    )

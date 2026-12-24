@@ -18,6 +18,7 @@ import uuid
 from typing import Any
 
 from markx.core.config import get_config
+from markx.notifications import staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -28,6 +29,8 @@ CALLBACK = re.compile(
     r"|(?P<word>inbox|checkin)"
 )
 MAX_CALLBACK_BYTES = 64
+# The lists that the staff's morning message leads to one by one: the most urgent.
+LIST_BUTTONS = 6
 
 # The tracking link as the API issues it (`orders.issue_tracking_link`).
 _TRACKING_PATH = re.compile(
@@ -48,6 +51,12 @@ def _button(key: str, language: str, data: str) -> dict[str, str]:
 def _link(key: str, language: str, path: str) -> dict[str, str]:
     origin = get_config().public_origin.rstrip("/")
     return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}"}
+
+
+def _list(language: str, key: str, path: str) -> dict[str, str]:
+    """To one list of the staff area, by its name there."""
+    link = _link("btn_staff", language, f"admin/{path}")
+    return {**link, "text": staff_texts.LISTS[key][lang_of(language)]}
 
 
 def markup(rows: list[list[dict[str, str]]]) -> dict[str, Any] | None:
@@ -116,6 +125,24 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             [inbox_button(language), seller_order_link(language, seller_id, seller_order_id)]
         )
         return markup(rows)
+    if template == staff_texts.NEWS:
+        # D-146: to the lists it speaks of, behind the staff's own sign-in. Nothing here
+        # decides anything.
+        about = {str(one.get("kind")) for one in params.get("news") or []}
+        rows = []
+        if about & {"shop_applied", "shop_came_back"}:
+            rows.append([_list(language, "applications", "sellers")])
+        if about - {"shop_applied", "shop_came_back"}:
+            rows.append([_list(language, "problems", "problems")])
+        return markup(rows)
+    if template == staff_texts.WAITING:
+        return markup(
+            [
+                [_list(language, str(one["key"]), str(one["path"]))]
+                for one in (params.get("lists") or [])[:LIST_BUTTONS]
+            ]
+            + [[_link("btn_staff", language, "admin")]]
+        )
     if template == "seller.weekly_report":
         return markup([[checkin_button(language)]])
     if template.startswith("seller.prices_") and seller_id is not None:

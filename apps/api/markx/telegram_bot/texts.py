@@ -108,6 +108,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "✔ All my prices and stock are still right",
         "am": "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው",
     },
+    "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ገጽ ክፈት"},
     "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
     # The decline reasons a button can give (PROVISIONAL P-102-2). Stored on the
     # order in the seller's language, as a reason typed on the website is.

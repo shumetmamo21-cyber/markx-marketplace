@@ -26,7 +26,7 @@ from markx.core.db import session_scope
 from markx.images import copies
 from markx.offers import reminders
 from markx.offers import service as offers
-from markx.ops import retention
+from markx.ops import retention, staff_news
 from markx.ops import service as ops
 from markx.orders import service as orders
 from markx.performance import service as performance
@@ -97,6 +97,9 @@ JOBS: tuple[Job, ...] = (
     # Before a product is hidden, and when it was, its shop is told (D-139). Often, so
     # that it is told soon after eight in the morning; at most once a day.
     Job("offers.price_reminders", timedelta(minutes=10), reminders.send_price_reminders),
+    # What came in for MarkX's staff, at once by day, and each morning what waits (D-146).
+    Job("staff.tell_at_once", timedelta(minutes=1), staff_news.tell_at_once),
+    Job("staff.what_waits", timedelta(minutes=5), staff_news.tell_what_waits),
     Job(
         "sellers.activate_due_payout_accounts",
         timedelta(minutes=5),

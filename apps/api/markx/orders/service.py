@@ -86,6 +86,8 @@ from markx.offers.models import (
     OfferStatus,
     ReservationStatus,
 )
+from markx.ops import staff_events
+from markx.ops.models import StaffEventKind
 from markx.orders import paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
@@ -3253,6 +3255,10 @@ def report_unreleased(
     if paying.report(db, seller_order, words=description, now=now):
         _notify_buyer(db, seller_order, order, "order.problem_reported")
         _notify_seller(db, seller_order, order, "order.digital_problem_for_seller")
+        staff_events.note(
+            db, StaffEventKind.DIGITAL_HELP, seller_id=seller_order.seller_id,
+            seller_order_id=seller_order.id,
+        )  # fmt: skip
     return seller_order
 
 
@@ -3334,6 +3340,10 @@ def open_dispute(
     db.flush()
     _notify_buyer(db, seller_order, order, "order.problem_reported")
     _notify_seller(db, seller_order, order, "order.problem_reported_for_seller")
+    staff_events.note(
+        db, StaffEventKind.PROBLEM_REPORTED, seller_id=seller_order.seller_id,
+        seller_order_id=seller_order.id,
+    )  # fmt: skip
     return seller_order
 
 

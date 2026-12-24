@@ -25,11 +25,12 @@
   the product's photo and name (D-141); a guide for shops, and fourteen answers in Help (D-142);
   GitHub looks at the live site every half hour and opens an issue when it does not answer (D-143);
   the front door runs with the settings of the code after each deployment, and a suspended shop's
-  pictures are out of the public store (D-145).
+  pictures are out of the public store (D-145); MarkX's staff are told what came in, and each
+  morning what waits (D-146).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-145 was deployed by the
+version the founder last put there; **none of D-126 to D-146 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -140,6 +141,16 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## MarkX tells its staff what came in, and each morning what waits (24 December 2026, D-146)
+
+Part 2 of the founder's request of 24 December 2026, branch
+`claude/optimistic-pascal-qubj9i-part2`, from `main` at `f4f806c`. A shop that applies, a
+problem with an order and a digital buyer who asks for help are told in Telegram, by day and at
+most once an hour, to the staff whose role opens that list; at 8:30 each hears what waits, list
+by list, by email when they have no Telegram. One place counts what waits
+(`ops/waiting.py`). One migration (`0047`). **Nothing was deployed.** Seven PROVISIONAL values,
+P-146-1 to P-146-7. Details: `docs/DECISIONS.md`, D-146.
 
 ## The front door, and what the last night left (24 December 2026, D-145)
 
