@@ -276,7 +276,7 @@ class StaffKeySetup(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "staff_key_setups"
     __table_args__ = (
         in_check("kind", ("own", "link")),
-        in_check("ended", ("used", "replaced")),
+        in_check("ended", ("used", "replaced", "expired", "withdrawn")),
         CheckConstraint("(kind = 'link') = (token_hash is not null)", name="token_of_a_link"),
         CheckConstraint("(ended is null) = (ended_at is null)", name="ended_and_when"),
         CheckConstraint(

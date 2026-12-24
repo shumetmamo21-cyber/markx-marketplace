@@ -30,8 +30,10 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import Session, SignInMethod, StaffKeySetup, StaffMember, User
 from markx.accounts.permissions import StaffRole
 from markx.audit.models import AuditLog
+from markx.core.security import decrypt_text
 from markx.notifications import email_texts, texts
 from markx.notifications.models import Notification
+from markx.ops import retention
 from markx.teams import staff_authenticator, staff_keys
 from tests.conftest import ApiClient, error_code
 from tests.factories import STAFF_PASSWORD, make_staff
@@ -197,6 +199,51 @@ def test_wrong_tries_are_limited_as_at_the_staff_sign_in(db: DbSession) -> None:
     db.execute(update(StaffMember).values(locked_until=datetime.now(UTC) - timedelta(seconds=1)))
     db.commit()
     assert _password(here, secret).status_code == 200
+
+
+def test_nothing_is_answered_past_the_limit_the_lost_answer_neither(db: DbSession) -> None:
+    here, secret = _staff(db)
+    assert _password(here, secret).status_code == 200
+    used = {"totp_code": code(secret)}
+    for _ in range(5):
+        wrong = _password(here, secret, **used, new_password="not-that-password-either")
+        assert error_code(wrong) == "staff_credentials_invalid"
+    # The very answer that a lost one would be given again, now that the account is locked.
+    refused = _password(here, secret, **used)
+    assert (refused.status_code, error_code(refused)) == (429, "staff_locked")
+
+
+def test_a_new_password_ends_what_was_begun_with_the_old_one(db: DbSession) -> None:
+    _, _, person, token = _lost(db)
+    begun = person.post(f"{LINK}/begin", json={"token": token, "password": STAFF_PASSWORD})
+    # The authenticator was not lost after all: the owner changes the password with it.
+    secret = decrypt_text(
+        db.scalars(
+            select(StaffMember.totp_secret_encrypted)
+            .join(User)
+            .where(User.phone.like(f"%{PHONE[1:]}"))
+        ).one()
+        or b""
+    )
+    owner = _enter(PHONE, secret)
+    _later(db)
+    assert _password(owner, secret).status_code == 200
+    again = ApiClient()
+    again.sign_in(PHONE)
+    body = {"token": token, "totp_code": code(begun.json()["totp_secret"])}
+    refused = again.post(f"{LINK}/confirm", json=body)
+    assert (refused.status_code, error_code(refused)) == (409, "authenticator_link_ended")
+    assert owner.get("/me").status_code == 200
+    _later(db)
+    # And a new key on its way, on the page itself.
+    begun = _begin(owner, secret, NEW_PASSWORD)
+    _later(db)
+    third = _password(owner, secret, password=NEW_PASSWORD, new_password="a-third-staff-password")
+    assert third.status_code == 200, third.text
+    late = owner.post(
+        f"{MINE}/authenticator/confirm", json={"totp_code": code(begun.json()["totp_secret"])}
+    )
+    assert error_code(late) == "authenticator_setup_ended"
 
 
 # == a new authenticator ===========================================================================
@@ -371,7 +418,8 @@ def test_the_link_gives_a_new_authenticator_once(db: DbSession) -> None:
     assert _told(db, PHONE)[-1] == "auth.staff_authenticator_changed"
     actions = _logged(db)
     assert [action for action, _ in actions] == [
-        "staff.authenticator_link_made", "staff.authenticator_changed"]  # fmt: skip
+        "staff.authenticator_link_made", "staff.authenticator_begun",
+        "staff.authenticator_changed"]  # fmt: skip
     assert actions[0][1]["made"] == "in the staff area"
     assert token not in json.dumps(actions)
     assert boss.get("/me").status_code == 200
@@ -448,10 +496,46 @@ def test_a_link_ends_with_its_time_and_with_the_right_of_whoever_made_it(db: DbS
     body = {"token": token, "totp_code": code(begun["totp_secret"])}
     refused = person.post(f"{LINK}/confirm", json=body)
     assert (refused.status_code, error_code(refused)) == (409, "authenticator_link_ended")
+    # As soon as the right comes back it would stand again, in this test alone: changing a role
+    # in the staff area ends the links for good (below).
     db.scalars(boss_row).one().role = StaffRole.SUPER_ADMIN.value
     db.execute(update(StaffKeySetup).values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
     db.commit()
     assert error_code(person.post(f"{LINK}/confirm", json=body)) == "authenticator_link_ended"
+
+
+def test_a_link_does_not_come_back_with_the_account_or_the_role(db: DbSession) -> None:
+    boss, staff_id, person, token = _lost(db)
+    path = f"/admin/staff/{staff_id}"
+    for active in (False, True):
+        done = boss.post(f"{path}/active", json={"active": active, "reason": "a mistake"})
+        assert done.status_code == 200, done.text
+    gone = person.post(f"{LINK}/view", json={"token": token})
+    assert error_code(gone) == "authenticator_link_ended"
+    # Made by somebody who is a super administrator no more, and then is one again.
+    helper, _ = _staff(db, OTHER, StaffRole.SUPER_ADMIN)
+    token = helper.post(f"{path}/authenticator-link").json()["link"].split("#")[1]
+    assert person.post(f"{LINK}/view", json={"token": token}).status_code == 200
+    helper_id = next(
+        one["id"] for one in boss.get("/admin/staff").json() if one["phone_last4"] == OTHER[-4:]
+    )
+    for role in ("support", "super_admin"):
+        assert boss.post(f"/admin/staff/{helper_id}/role", json={"role": role}).status_code == 200
+    gone = person.post(f"{LINK}/view", json={"token": token})
+    assert error_code(gone) == "authenticator_link_ended"
+
+
+def test_a_key_that_nobody_finished_is_taken_off_by_the_daily_job(db: DbSession) -> None:
+    here, secret = _staff(db)
+    assert _begin(here, secret).status_code == 201
+    now = datetime.now(UTC)
+    db.rollback()
+    retention.prune(db, now)
+    row = db.scalars(select(StaffKeySetup)).one()
+    assert (row.ended, row.totp_secret_encrypted is None) == (None, False)
+    retention.prune(db, now + timedelta(minutes=16))
+    db.commit()
+    assert (row.ended, row.totp_secret_encrypted) == ("expired", None)
 
 
 def test_the_same_code_at_the_same_moment_changes_the_authenticator_once(db: DbSession) -> None:
@@ -522,6 +606,28 @@ def test_the_command_asks_twice_and_shows_the_link_for_the_only_super_administra
     assert person.post(f"{LINK}/confirm", json=body).status_code == 200
     _later(db)
     _enter(PHONE, begun["totp_secret"])
+
+
+def test_the_second_question_is_never_answered_by_nothing(
+    db: DbSession, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    make_staff(db, PHONE, StaffRole.SUPER_ADMIN)
+    # An account that is known by its email address and has no number.
+    db.execute(
+        update(User).values(
+            phone=None,
+            email="almaz@example.com",
+            password_hash="x",
+            password_changed_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+    for typed in (("yes", ""), ("yes", "almaz")):
+        ended, said = _on_the_server(monkeypatch, capsys, *typed)
+        assert (ended, "#" in said) == (1, False)
+        assert "the email address almaz@example.com" in said
+    ended, said = _on_the_server(monkeypatch, capsys, "yes", "almaz@example.com")
+    assert (ended, "#" in said) == (0, True)
 
 
 def test_the_command_makes_none_when_another_super_administrator_can(

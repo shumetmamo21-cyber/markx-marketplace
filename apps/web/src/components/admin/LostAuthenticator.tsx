@@ -53,7 +53,7 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     return (
       <div className="space-y-4" data-finished="">
         <DoneLine words={k.linkDone} />
-        <Link href={`/${lang}/admin/sign-in`} className={BUTTON}>{k.toStaff}</Link>
+        <Link href={`/${lang}/admin/sign-in`} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.toStaff}</Link>
       </div>
     );
   }
@@ -75,7 +75,7 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     return (
       <div className="space-y-4" data-sign-in-first="">
         <p>{k.signInFirst}</p>
-        <Link href={`/${lang}/sign-in?next=${encodeURIComponent(here)}`} className={BUTTON}>{t.signIn}</Link>
+        <Link href={`/${lang}/sign-in?next=${encodeURIComponent(here)}`} className={`${BUTTON} max-w-full wrap-anywhere`}>{t.signIn}</Link>
       </div>
     );
   }

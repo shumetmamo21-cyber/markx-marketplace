@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -87,7 +87,7 @@ export function StaffPasswordForm({ t }: { t: KeyTexts }) {
       </Field>
       <Field label={k.code} hint={k.codeHint}><Code name="code" /></Field>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : null}
-      <button type="submit" disabled={busy} className={BUTTON}>{k.savePassword}</button>
+      <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.savePassword}</button>
       {done ? <DoneLine words={k.passwordDone} /> : null}
     </form>
   );
@@ -98,16 +98,20 @@ export function StaffPasswordForm({ t }: { t: KeyTexts }) {
 function NewKey({ made, lang, t }: { made: Key; lang: Locale; t: KeyTexts }) {
   const k = t.staffKeys;
   const address = safeKeyAddress(made.provisioning_uri);
+  // Read out once, when it comes; never again, or it would take the keyboard away from
+  // whoever types the code.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   return (
     <Note tone="ask" strong as="section" aria-labelledby="new-key" data-new-key="" className="space-y-4">
       <div className="space-y-1">
-        <h3 id="new-key" tabIndex={-1} ref={(heading) => heading?.focus()} className={HEADING}>{k.keyTitle}</h3>
+        <h3 id="new-key" ref={title} tabIndex={-1} className={HEADING}>{k.keyTitle}</h3>
         <p>{k.keyLead}</p>
         <p className="text-sm text-slate">{fill(k.until, { time: formatDateTime(made.expires_at, lang) })}</p>
       </div>
       {address ? (
         <div className="space-y-1">
-          <a href={address} className={BUTTON}>{k.open}</a>
+          <a href={address} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.open}</a>
           <p className="text-sm text-slate">{k.openHint}</p>
         </div>
       ) : null}
@@ -181,7 +185,7 @@ export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over
         </Field>
         {withCode ? <Field label={k.code} hint={k.codeHint}><Code name="code" /></Field> : null}
         {notice}
-        <button type="submit" disabled={busy} className={BUTTON}>{k.begin}</button>
+        <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.begin}</button>
       </form>
     );
   }
@@ -207,8 +211,8 @@ export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over
         <Field label={k.newCode}><Code name="new_code" /></Field>
         {notice}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} className={BUTTON}>{k.finish}</button>
-          <button type="button" disabled={busy} onClick={() => { setMade(null); setProblem(null); }} className={BUTTON_QUIET}>{k.again}</button>
+          <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.finish}</button>
+          <button type="button" disabled={busy} onClick={() => { setMade(null); setProblem(null); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.again}</button>
         </div>
       </form>
     </div>

@@ -27,7 +27,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import pyotp
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts import service
@@ -94,11 +94,17 @@ def _locked(db: DbSession, user: User) -> StaffMember:
     return staff
 
 
+def _count_try(ip: str | None) -> None:
+    """Every try counts, whatever comes of it, on the same counter as the staff sign-in; and
+    before any row is locked, because the count has a connection of its own."""
+    ratelimit.hit(f"staff-login:ip:{ip or 'unknown'}", 30, timedelta(minutes=15))
+
+
 def _prove(
     db: DbSession, staff: StaffMember, user: User, *, password: str, totp_code: str, ip: str | None
 ) -> None:
-    """The staff password and a fresh code from the authenticator that counts now."""
-    ratelimit.hit(f"staff-login:ip:{ip or 'unknown'}", 30, timedelta(minutes=15))
+    """The staff password and a fresh code from the authenticator that counts now. The caller
+    has counted the try."""
     now = _now()
     service.refuse_locked_staff(staff, now)
     step = service._check_staff_credentials(
@@ -119,7 +125,9 @@ def _open_setup(db: DbSession, staff: StaffMember, kind: str) -> StaffKeySetup |
     )
 
 
-def _end(row: StaffKeySetup, how: Literal["used", "replaced"], now: datetime) -> None:
+def _end(
+    row: StaffKeySetup, how: Literal["used", "replaced", "expired", "withdrawn"], now: datetime
+) -> None:
     row.ended, row.ended_at, row.totp_secret_encrypted = how, now, None
 
 
@@ -132,6 +140,39 @@ def _replace_open(db: DbSession, staff: StaffMember, now: datetime) -> None:
     ):
         _end(row, "replaced", now)
     db.flush()
+
+
+def withdraw(db: DbSession, staff: StaffMember) -> None:
+    """Somebody is switched off or gets another role (`admin.service`, which holds the staff
+    table's lock): what was on its way for them ends, and so does every link they made. It
+    does not come back with the role."""
+    now = _now()
+    for row in db.scalars(
+        select(StaffKeySetup)
+        .where(
+            or_(
+                StaffKeySetup.staff_id == staff.id,
+                and_(StaffKeySetup.made_by_user_id == staff.user_id, StaffKeySetup.kind == "link"),
+            ),
+            StaffKeySetup.ended.is_(None),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ):
+        _end(row, "withdrawn", now)
+    db.flush()
+
+
+def note_expired(db: DbSession, now: datetime) -> int:
+    """The daily job (`ops/retention.py`): a key that nobody finished in time is taken off."""
+    rows = db.scalars(
+        select(StaffKeySetup)
+        .where(StaffKeySetup.ended.is_(None), StaffKeySetup.expires_at <= now)
+        .with_for_update(skip_locked=True)
+    ).all()
+    for row in rows:
+        _end(row, "expired", now)
+    return len(rows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +193,16 @@ def _new_key(row: StaffKeySetup, user: User, now: datetime) -> NewKey:
     return NewKey(secret, uri, row.expires_at)
 
 
+def _count_new_code(db: DbSession, user: User) -> None:
+    """As many tries as at the staff sign-in, counted apart: whoever mistypes the new code
+    does not close the sign-in with the old one."""
+    ratelimit.hit(
+        f"staff-new-authenticator:{user.id}",
+        settings.get_int(db, "auth.staff_failures_before_lock"),
+        service._staff_lock_window(db),
+    )
+
+
 def _take(
     db: DbSession, actor: Actor, staff: StaffMember, user: User, session: Session,
     row: StaffKeySetup, totp_code: str,
@@ -159,14 +210,6 @@ def _take(
     """The first code from the new authenticator: from now on it is the one that counts."""
     now = _now()
     assert row.totp_secret_encrypted is not None
-    # As many wrong tries as at the staff sign-in, counted apart: whoever mistypes here does
-    # not close the sign-in with the old one.
-    ratelimit.hit(
-        f"staff-new-authenticator:{staff.id}",
-        settings.get_int(db, "auth.staff_failures_before_lock"),
-        service._staff_lock_window(db),
-        now=now,
-    )
     step = service._matching_totp_step(
         decrypt_text(row.totp_secret_encrypted), totp_code.strip(), now
     )
@@ -243,11 +286,16 @@ def change_password(
         raise ValidationFailed(
             "staff_password_same", "Choose another password than the one you have."
         )
+    _count_try(actor.ip)
     staff = _locked(db, user)
+    # Nothing is answered while the account is locked, the lost answer neither.
+    service.refuse_locked_staff(staff, _now())
     if _changed_before(staff, new_password, totp_code):
         return
     _prove(db, staff, user, password=password, totp_code=totp_code, ip=actor.ip)
     staff.password_hash = new_hash
+    # What was begun with the old password ends with it: a key on its way, and a link.
+    _replace_open(db, staff, _now())
     _changed(db, actor, staff, user, session, "password")
 
 
@@ -256,6 +304,7 @@ def begin(
 ) -> NewKey:  # fmt: skip
     """A new authenticator, to be proven with a code from it. The old one works meanwhile.
     Asking again makes another and ends this one."""
+    _count_try(actor.ip)
     staff = _locked(db, user)
     _prove(db, staff, user, password=password, totp_code=totp_code, ip=actor.ip)
     now = _now()
@@ -272,6 +321,7 @@ def begin(
 
 
 def finish(db: DbSession, actor: Actor, user: User, session: Session, *, totp_code: str) -> None:
+    _count_new_code(db, user)
     staff = _locked(db, user)
     row = _open_setup(db, staff, "own")
     if row is None or row.expires_at <= _now():
@@ -386,23 +436,27 @@ def begin_with_link(
 ) -> NewKey:  # fmt: skip
     """The staff password first, with the limits of the staff sign-in; then the new key.
     Asking again makes another."""
+    _count_try(actor.ip)
     staff, row = _of_the_link(db, user, session, token)
     now = _now()
     if not _still_stands(db, row, now):
         raise link_ended()
-    ratelimit.hit(f"staff-login:ip:{actor.ip or 'unknown'}", 30, timedelta(minutes=15))
     service.refuse_locked_staff(staff, now)
     if not verify_password(staff.password_hash, password):
         raise service.staff_step_failed(db, staff, user, actor.ip, now)
     staff.failed_logins = 0
     key = _new_key(row, user, now)
     db.flush()
+    record_by(
+        db, actor, "staff.authenticator_begun", "staff_member", staff.id, after={"by": "link"}
+    )
     return key
 
 
 def finish_with_link(
     db: DbSession, actor: Actor, user: User, session: Session, token: str, *, totp_code: str
 ) -> None:
+    _count_new_code(db, user)
     staff, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
         if _taken_before(db, staff, row, totp_code):
@@ -428,8 +482,24 @@ def only_super_administrator(db: DbSession) -> StaffMember | None:
     return rows[0] if len(rows) == 1 else None
 
 
-def name_and_end(db: DbSession, staff: StaffMember) -> tuple[str, str]:
-    """Whom a link is for, for whoever confirms it: the name, and the last four digits of the
-    number."""
+@dataclass(frozen=True, slots=True)
+class Known:
+    """Whom a link is for, for whoever makes it on the server."""
+
+    name: str
+    by: str
+    ask: str
+    answer: str
+
+
+def known_by(db: DbSession, staff: StaffMember) -> Known:
+    """The name, and what the second question asks for: the end of the number, or the email
+    address of an account that has no number (every account has one of the two)."""
     user = db.get_one(User, staff.user_id)
-    return user.name or "—", (user.phone or "")[-4:]
+    name = user.name or "—"
+    if user.phone:
+        last4 = user.phone[-4:]
+        return Known(name, f"the number that ends in {last4}",
+                     "the last four digits of that number", last4)  # fmt: skip
+    assert user.email
+    return Known(name, f"the email address {user.email}", "that email address", user.email)

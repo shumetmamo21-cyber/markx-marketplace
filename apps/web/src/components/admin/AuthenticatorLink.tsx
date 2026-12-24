@@ -40,12 +40,12 @@ export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: 
           <Note className="break-all text-sm" data-authenticator-link="">{made.link}</Note>
           <p className="text-sm">{k.linkLead}</p>
           <p className="text-sm text-slate">{fill(k.linkUntil, { time: formatDateTime(made.until, lang) })}</p>
-          <CopyOnce value={made.link} label={k.copyLink} t={k} />
+          <CopyOnce value={made.link} label={k.copyLink} t={{ copied: k.copied, copyFailed: k.copyLinkFailed }} />
         </Note>
       ) : asking ? (
-        <AskFirst ask={fill(k.lostAsk, { name, last4 })} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setAsking(false)} />
+        <AskFirst ask={fill(last4 ? k.lostAsk : k.lostAskName, { name, last4 })} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setAsking(false)} />
       ) : (
-        <button type="button" disabled={busy} autoFocus={asking === false} onClick={() => { setProblem(null); setAsking(true); }} className={BUTTON_QUIET}>{k.lost}</button>
+        <button type="button" disabled={busy} autoFocus={asking === false} onClick={() => { setProblem(null); setAsking(true); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lost}</button>
       )}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : null}
     </div>

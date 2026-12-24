@@ -12,7 +12,7 @@ export function CopyOnce({ value, label, t }: { value: string; label: string; t:
     <div className="space-y-1">
       <button
         type="button"
-        className={BUTTON_QUIET}
+        className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}
         onClick={() => void navigator.clipboard.writeText(value).then(() => setCopy("copied"), () => setCopy("failed")).catch(() => setCopy("failed"))}
       >
         {label}

@@ -82,6 +82,10 @@ try {
     await page.setViewportSize(PHONE.viewport);
     await letters(page, 2);
     await fits(page, `${label}, letters twice as large`);
+    // The phone's own, wider letters stand there until MarkX's have arrived.
+    const own = await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }' });
+    await fits(page, `${label}, the phone's own letters, twice as large`);
+    await own.evaluate((style) => style.remove());
     await letters(page, 1);
   };
 
@@ -149,6 +153,13 @@ try {
   await later();
   await mine.goto(`${BASE}/en/admin/my-sign-in`, { waitUntil: 'networkidle' });
   await begin(mine);
+  // Read out when it comes, and then the keyboard stays where the person is: also while the
+  // page wakes up, and after a wrong code.
+  const at = () => mine.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('name'));
+  expect(await at() === 'new-key', `after the key came the keyboard stands on ${await at()}`);
+  await box(mine).getByLabel(k.newCode).focus();
+  await mine.waitForTimeout(1_500);
+  expect(await at() === 'new_code', `the keyboard was taken from the code to ${await at()}`);
   const made = await box(mine).locator('code').innerText();
   expect(/^[A-Z2-7]{32}$/.test(made), 'the key as text is not a key');
   const address = await box(mine).getByRole('link', { name: k.open }).getAttribute('href');

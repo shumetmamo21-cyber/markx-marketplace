@@ -368,6 +368,7 @@ def change_staff_role(
     _end_staff_sessions(db, staff.user_id)
     if before == StaffRole.SUPER_ADMIN:
         _end_open_staff_links(db, actor, staff.user_id)
+    staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
     return staff
@@ -393,6 +394,7 @@ def set_staff_active(
     if not active:
         _end_staff_sessions(db, staff.user_id)
         _end_open_staff_links(db, actor, staff.user_id)
+        staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.activate" if active else "staff.deactivate", "staff_member",
               staff.id, before={"is_active": not active},
               after={"is_active": active, "reason": reason})  # fmt: skip

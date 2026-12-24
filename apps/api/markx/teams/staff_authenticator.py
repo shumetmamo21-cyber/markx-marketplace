@@ -48,13 +48,13 @@ def main(argv: list[str] | None = None) -> int:
                  "When there are more, another one makes the link in the staff area, on the "
                  "page \"Staff\".")  # fmt: skip
             return 1
-        who, (name, last4) = staff.id, staff_keys.name_and_end(db, staff)
-    _say(f"The only super administrator: {name}, the number that ends in {last4}.")
+        who, known = staff.id, staff_keys.known_by(db, staff)
+    _say(f"The only super administrator: {known.name}, {known.by}.")
     if _ask("Make a link with which this person sets up a new authenticator? Type yes:") != "yes":
         _say("No link was made.")
         return 1
-    if _ask("Asked once more: type the last four digits of that number:") != last4:
-        _say("No link was made: those are not the digits.")
+    if _ask(f"Asked once more: type {known.ask}:") != known.answer:
+        _say("No link was made: that is not what stands there.")
         return 1
     with session_scope() as db:
         staff = staff_keys.only_super_administrator(db)

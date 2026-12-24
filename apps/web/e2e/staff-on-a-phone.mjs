@@ -117,6 +117,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const pages = groups.flatMap(([, paths]) => paths);
   expect(pages.length === 27 && new Set(pages).size === 27, `${pages.length} pages under "More"`);
   await main(staff).getByRole('button', { name: words.en.admin.signOut }).waitFor();
+  await main(staff).getByRole('link', { name: words.en.staffKeys.title }).waitFor();
   for (const lang of LANGS) {
     await staff.goto(`${BASE}/${lang}/admin/more`, { waitUntil: 'networkidle' });
     await accessible(staff, `"More" (${lang})`);
@@ -127,7 +128,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   // 3. On the smallest phone.
   const state = await context.storageState();
   const problems = (await call('GET', '/api/v1/admin/orders/problems')).body;
-  const all = ['', 'more', ...pages, `sellers/${applied.body.id}`, 'products/new', 'listings?product=xiaomi-redmi-13c', 'pictures?product=xiaomi-redmi-13c', 'asked-for?status=to_call', 'bills?status=draft', ...(problems[0] ? [`orders?code=${problems[0].order_code}`] : [])];
+  const all = ['', 'more', 'my-sign-in', ...pages, `sellers/${applied.body.id}`, 'products/new', 'listings?product=xiaomi-redmi-13c', 'pictures?product=xiaomi-redmi-13c', 'asked-for?status=to_call', 'bills?status=draft', ...(problems[0] ? [`orders?code=${problems[0].order_code}`] : [])];
   await Promise.all([0, 1, 2].map(async (from) => {
     const small = await (await browser.newContext({ ...PHONE, viewport: { width: 320, height: 640 }, storageState: state })).newPage();
     watch(small, 'staff on a small phone');
@@ -157,7 +158,9 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   watch(wide, 'staff on a wide screen');
   await wide.goto(`${BASE}/en/admin/bills`, { waitUntil: 'networkidle' });
   const side = wide.getByRole('navigation', { name: words.en.admin.title }).filter({ visible: true });
-  expect(await side.count() === 1 && await side.getByRole('link').count() === 28 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
+  expect(await side.count() === 1 && await side.getByRole('link').count() === 29 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
+  // And their own sign-in, beside "Sign out" (D-151).
+  expect(await side.getByRole('link').last().innerText() === words.en.staffKeys.title, 'the own sign-in is not the last link beside the page');
   expect(await wide.locator('nav.bottom-bar').isVisible() === false, 'a bar at the bottom of a wide screen');
   expect(await side.locator('[aria-current=page]').innerText() === words.en.admin.navBills, 'the open page is not marked');
   const [menuBox, pageBox] = [await side.boundingBox(), await main(wide).boundingBox()];

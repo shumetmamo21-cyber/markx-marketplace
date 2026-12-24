@@ -24,7 +24,8 @@ sudo infra/production/deploy.sh staff-authenticator
 
 1. It names the only super administrator and the last four digits of the number. When that is
    not who asked you, stop.
-2. Type `yes`, and then those four digits.
+2. Type `yes`, and then those four digits (or the email address, when the account has no
+   number).
 3. The link stands on the screen, and nowhere else: not in a log, not in a file. Pass it on in
    a call or in a chat with that person, and clear the screen (`clear`).
 4. The person gets a message in Telegram that a link was made. When they did not ask for it,
@@ -40,6 +41,9 @@ that came with the request.
 
 - A forgotten **staff password** has no way back yet: neither the page nor the command changes
   it without the old one.
+- **Two super administrators who both lost the authenticator** are not helped by the command: it
+  works only while there is one. Keep a third way open: a second person with the role, on
+  another phone.
 - Somebody who lost the Telegram account too cannot use the link.
 
 ## Afterwards

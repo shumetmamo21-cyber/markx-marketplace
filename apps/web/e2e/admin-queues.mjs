@@ -192,9 +192,9 @@ function expect(condition, message) {
   const items = await menu(staff);
   // D-119: "Account recovery" for the roles that handle cases; D-134: requests
   // about data, and orders that ended without a sale; D-139: shops to call; D-140: what people ask for.
-  expect(items.join('|') === 'Today|Problems|Orders desk|Dispatch board|Orders without a sale|Seller applications|Invitations|Shops to call|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Bills|MarkX fee|Exports|Account recovery|Requests about data|Staff accounts|Dashboard|Operations|Search|Delivery zones|Settings|Audit trail', `menu: ${items}`);
+  expect(items.join('|') === 'Today|Problems|Orders desk|Dispatch board|Orders without a sale|Seller applications|Invitations|Shops to call|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Bills|MarkX fee|Exports|Account recovery|Requests about data|Staff accounts|Dashboard|Operations|Search|Delivery zones|Settings|Audit trail|My sign-in', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
-  console.log('1 super administrator: lands on "Today"; menu', items.length, 'pages in their groups; role in words');
+  console.log('1 super administrator: lands on "Today"; menu', items.length, 'links: the pages in their groups, and the own sign-in (D-151); role in words');
   const asStaff = caller(staff);
 
   // 2. Invitations: invite a number, then withdraw it.
@@ -412,7 +412,7 @@ function expect(condition, message) {
   watch(helper, 'support');
   await staffSignIn(helper, newPhone, 'demo-only-support-password-1', newSecret, /\/en\/admin$/);
   const supportMenu = await menu(helper);
-  expect(supportMenu.join('|') === 'Today|Problems|Orders desk|Orders without a sale|Shops to call|Asked for|Reviews|Reports|Account recovery|Requests about data|Dashboard|Operations', `support menu: ${supportMenu}`);
+  expect(supportMenu.join('|') === 'Today|Problems|Orders desk|Orders without a sale|Shops to call|Asked for|Reviews|Reports|Account recovery|Requests about data|Dashboard|Operations|My sign-in', `support menu: ${supportMenu}`);
   const member = staff.locator('main li', { hasText: `Demo Support ${run}` });
   await staff.reload();
   await member.locator('select[name=role]').selectOption('finance');
@@ -486,7 +486,7 @@ function expect(condition, message) {
   watch(curator, 'curator');
   await staffSignIn(curator, curatorPhone, password, curatorSecret, /\/en\/admin$/);
   const own = await menu(curator);
-  expect(own.join('|') === 'Today|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Search', `curator menu: ${own}`);
+  expect(own.join('|') === 'Today|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Reports|Catalogue setup|Search|My sign-in', `curator menu: ${own}`);
   await curator.getByText('Role: Catalogue curator').waitFor();
   await curator.goto(`${BASE}/en/admin/audit`);
   await curator.getByText('Your role may not open this page.').waitFor();

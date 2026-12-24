@@ -40,7 +40,10 @@ def upgrade() -> None:
         sa.Column("id", ID, nullable=False),
         sa.Column("created_at", WHEN, server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint("kind in ('own', 'link')", name=op.f(f"ck_{T}_kind_allowed")),
-        sa.CheckConstraint("ended in ('used', 'replaced')", name=op.f(f"ck_{T}_ended_allowed")),
+        sa.CheckConstraint(
+            "ended in ('used', 'replaced', 'expired', 'withdrawn')",
+            name=op.f(f"ck_{T}_ended_allowed"),
+        ),
         sa.CheckConstraint(
             "(kind = 'link') = (token_hash is not null)", name=op.f(f"ck_{T}_token_of_a_link")
         ),

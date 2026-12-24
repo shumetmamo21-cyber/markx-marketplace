@@ -13917,19 +13917,29 @@ Who may do what, and how staff sign in: Telegram, the password, the code.
 | `test_d130_the_owner_is_told.py` | Three notices more are among those that also go by email |
 | `test_protection.py` | The new table is among those the reading role may not read |
 | `menu.test.ts` (staff) | "My sign-in" belongs to "More", for every role |
+| The journey `admin-queues` | "My sign-in" is the last link of each role's menu |
+| The journey `staff-on-a-phone` | One link more beside the page, "My sign-in", which it names; one page more that has to fit |
 | `every-page-a11y` | Two pages more |
 
 None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d151_staff_change_their_own_keys.py` (25),
+`tests/api/test_d151_staff_change_their_own_keys.py` (30),
 `tests/deployment/test_d151_staff_authenticator.py` (1), `staff-keys.test.ts` (6) and the journey
 `e2e/staff-keys.mjs`. They fail on the code before D-151.
 
+**The independent review** found no way into a staff account without its password. Repaired, each
+with a test: one answer that was given before the limit on wrong tries was asked; a new password
+now also ends a key or a link that was begun with the old one; the page took the keyboard back to
+the heading while the code was typed; the command's second question could be answered with
+nothing for an account without a number. A link does not come back with an account or a role that
+is given back, and the daily job takes the key off one that nobody finished in time.
+
 ### 8. What remains
 
-- **A forgotten staff password** has no way back yet; only the old one changes it.
+- **A forgotten staff password** has no way back yet; only the old one changes it. Two super
+  administrators who both lost the authenticator are not helped by the command either.
 - **UNKNOWN:** which authenticator apps open from the button. Where none does, the page says how
   to paste the key.
 - A native speaker's look at the Amharic.
