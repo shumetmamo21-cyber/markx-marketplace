@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -97,6 +97,41 @@ class FunnelOut(BaseModel):
     zero_result_searches: int
     carts_filled: int
     orders: int
+
+
+class WaitingOut(BaseModel):
+    """One staff list with something in it (D-148), as the daily message says it (D-146)."""
+
+    key: str
+    # Its page under `/admin`.
+    path: str
+    count: int
+    # The day in Addis Ababa since which the oldest waits; null when nobody can say.
+    since: date | None
+    # How many of these are the reader's own: another member of staff decides (D-098).
+    own: int
+
+
+class GoalMarkOut(BaseModel):
+    have: int
+    of: int
+
+
+class FirstGoalOut(BaseModel):
+    """The first goal (the blueprint, 7.1, marks 11 and 12): three numbers."""
+
+    shops: GoalMarkOut
+    products: GoalMarkOut
+    orders: GoalMarkOut
+
+
+class TodayOut(BaseModel):
+    """The staff area's first page (D-148)."""
+
+    # The most urgent first; only lists the reader may open.
+    waiting: list[WaitingOut]
+    # For the super administrator alone; null for every other role.
+    goal: FirstGoalOut | None
 
 
 class BusinessDashboardOut(BaseModel):

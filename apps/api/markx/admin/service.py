@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts import data_requests, invitations
@@ -473,6 +473,25 @@ def _count(db: Session, query: Any) -> int:
     return int(db.scalar(query) or 0)
 
 
+def on_sale(db: Session) -> Select[uuid.UUID, datetime]:
+    """Every offer that a buyer can see and order now (AD-14): of a shop that trades, of a
+    product with a photo (D-113). One shop's product is one of them."""
+    min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
+    return (
+        select(ProductVariant.product_id, Offer.price_confirmed_at)
+        .join(Offer, Offer.variant_id == ProductVariant.id)
+        .join(Seller, Seller.id == Offer.seller_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(
+            Offer.status == OfferStatus.ACTIVE,
+            Seller.status == SellerStatus.ACTIVE,
+            Seller.bill_paused_at.is_(None),
+            Seller.verification_level >= min_level,
+            visibility.shown_to_buyers(),
+        )
+    )
+
+
 def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     """The figures AD-14 names, for the last `days` days. Money in santim.
     Counts only: no buyer or seller is named."""
@@ -560,21 +579,7 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
             select(func.count()).select_from(SellerOrder).where(received.waiting_for_staff()),
         )
     )
-    min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
-    live = (
-        select(ProductVariant.product_id, Offer.price_confirmed_at)
-        .join(Offer, Offer.variant_id == ProductVariant.id)
-        .join(Seller, Seller.id == Offer.seller_id)
-        .join(Product, Product.id == ProductVariant.product_id)
-        .where(
-            Offer.status == OfferStatus.ACTIVE,
-            Seller.status == SellerStatus.ACTIVE,
-            Seller.bill_paused_at.is_(None),
-            Seller.verification_level >= min_level,
-            visibility.shown_to_buyers(),  # D-113: what a buyer can see
-        )
-        .subquery()
-    )
+    live = on_sale(db).subquery()
     live_offers = _count(db, select(func.count()).select_from(live))
     products_with_offers = _count(db, select(func.count(func.distinct(live.c.product_id))))
     sink_after = timedelta(days=settings_store.get_int(db, "offers.sink_after_days"))

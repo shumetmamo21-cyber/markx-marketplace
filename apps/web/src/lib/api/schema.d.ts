@@ -1959,6 +1959,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today
+         * @description What waits for this member of staff (D-148), counted where the daily message of D-146
+         *     counts it; and for the super administrator the first goal.
+         */
+        get: operations["today_api_v1_admin_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email": {
         parameters: {
             query?: never;
@@ -7455,6 +7476,15 @@ export interface components {
             /** Rules */
             rules: components["schemas"]["FeeRuleOut"][];
         };
+        /**
+         * FirstGoalOut
+         * @description The first goal (the blueprint, 7.1, marks 11 and 12): three numbers.
+         */
+        FirstGoalOut: {
+            orders: components["schemas"]["GoalMarkOut"];
+            products: components["schemas"]["GoalMarkOut"];
+            shops: components["schemas"]["GoalMarkOut"];
+        };
         /** FirstStepIn */
         FirstStepIn: {
             /**
@@ -7500,6 +7530,13 @@ export interface components {
              * Format: date-time
              */
             url_expires_at: string;
+        };
+        /** GoalMarkOut */
+        GoalMarkOut: {
+            /** Have */
+            have: number;
+            /** Of */
+            of: number;
         };
         /**
          * GuestCheckoutIn
@@ -11620,6 +11657,15 @@ export interface components {
              */
             wrong_code: boolean;
         };
+        /**
+         * TodayOut
+         * @description The staff area's first page (D-148).
+         */
+        TodayOut: {
+            goal: components["schemas"]["FirstGoalOut"] | null;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingOut"][];
+        };
         /** TrackingEventOut */
         TrackingEventOut: {
             /** Note */
@@ -11685,6 +11731,22 @@ export interface components {
              * @default false
              */
             shop_visited: boolean;
+        };
+        /**
+         * WaitingOut
+         * @description One staff list with something in it (D-148), as the daily message says it (D-146).
+         */
+        WaitingOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Own */
+            own: number;
+            /** Path */
+            path: string;
+            /** Since */
+            since: string | null;
         };
         /** WeeklyReportOut */
         WeeklyReportOut: {
@@ -15347,6 +15409,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    today_api_v1_admin_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
                 };
             };
         };

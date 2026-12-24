@@ -1,0 +1,136 @@
+"""The staff area's first page: what waits, and the first goal (D-148).
+
+Every test here fails on the code before D-148, which had no such page.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from sqlalchemy import select, text, update
+from sqlalchemy.orm import Session as DbSession
+
+from markx.accounts.models import StaffRole, User
+from markx.admin import goals
+from markx.ops import waiting
+from markx.orders.models import SellerOrder
+from markx.sellers.models import SellerMember
+from tests.api.test_disputes import Delivered
+from tests.bazaar import Bazaar
+from tests.conftest import ApiClient, error_code
+from tests.factories import (
+    make_listing,
+    render_product_pictures,
+    staff_client,
+    start_application,
+    submit_application,
+)
+
+PHONES = {
+    StaffRole.OPERATIONS: "0911000301", StaffRole.SUPPORT: "0911000302",
+    StaffRole.CATALOGUE: "0911000303", StaffRole.FINANCE: "0911000304",
+}  # fmt: skip
+
+
+@pytest.fixture
+def bazaar(db: DbSession) -> Bazaar:
+    return Bazaar(db)
+
+
+def _today(client: ApiClient) -> dict[str, Any]:
+    response = client.get("/admin/today")
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def test_each_role_sees_what_waits_for_it_as_the_daily_message_counts_it(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    nothing = {"waiting": []}
+    assert _today(bazaar.staff) | {"goal": None} == nothing | {"goal": None}
+    client, seller_id = start_application(bazaar.staff, "0911000021", trade_name="New shop")
+    submit_application(client, seller_id)
+    delivered = Delivered(bazaar)
+    assert delivered.report().status_code == 200
+    asked = ApiClient().post("/product-requests", json={"query": "Loom", "note": None})
+    assert asked.status_code == 201
+    everybody = {StaffRole.SUPER_ADMIN: bazaar.staff} | {
+        role: staff_client(db, phone, role) for role, phone in PHONES.items()
+    }
+    lists = {
+        role: [(one["key"], one["path"], one["count"]) for one in _today(client)["waiting"]]
+        for role, client in everybody.items()
+    }
+    problems, shops, wish = (
+        ("problems", "problems", 1), ("applications", "sellers", 1), ("asked_for", "asked-for", 1),
+    )  # fmt: skip
+    # The most urgent first; nobody sees a list that their role may not open (C.4, D-070).
+    assert lists == {
+        StaffRole.SUPER_ADMIN: [problems, shops, wish], StaffRole.OPERATIONS: [problems, shops, wish],
+        StaffRole.SUPPORT: [problems, wish], StaffRole.CATALOGUE: [wish], StaffRole.FINANCE: [],
+    }  # fmt: skip
+    # The same numbers and days as the message of D-146.
+    ops = _today(everybody[StaffRole.OPERATIONS])["waiting"]
+    db.rollback()
+    who = db.scalars(select(User.id).where(User.phone == "+251911000301")).one()
+    told = waiting.what_waits(db, datetime.now(UTC), user_id=who, role="operations")
+    assert [(w["key"], w["count"], w["since"], w["own"]) for w in ops] == [
+        (one.key, one.count, one.since.isoformat() if one.since else None, one.own) for one in told
+    ]
+    # A shop of the reader's own: another must decide (D-098).
+    db.add(SellerMember(seller_id=uuid.UUID(seller_id), user_id=who, role="manager"))
+    db.commit()
+    own = {w["key"]: w["own"] for w in _today(everybody[StaffRole.OPERATIONS])["waiting"]}
+    assert own == {"problems": 0, "applications": 1, "asked_for": 0}
+
+
+def test_only_staff_may_read_it(bazaar: Bazaar) -> None:
+    assert ApiClient().get("/admin/today").status_code == 401
+    assert error_code(bazaar.a.get("/admin/today")) == "staff_only"
+
+
+def test_the_first_goal_is_three_numbers_for_the_super_administrator_alone(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    for role, phone in PHONES.items():
+        assert _today(staff_client(db, phone, role))["goal"] is None
+
+    def goal() -> list[tuple[int, int]]:
+        found = _today(bazaar.staff)["goal"]
+        assert set(found) == {"shops", "products", "orders"}
+        return [(found[key]["have"], found[key]["of"]) for key in ("shops", "products", "orders")]
+
+    assert (goals.ACTIVE_SHOPS, goals.PRODUCTS_ON_SALE, goals.ORDERS_DELIVERED_AND_PAID) == (
+        30, 500, 50,
+    )  # fmt: skip
+    render_product_pictures(bazaar.product["id"])
+    # Two shops with three offers of the shared product.
+    assert goal() == [(2, 30), (3, 500), (0, 50)]
+    # A shop's own product; another that is paused, or whose shop is suspended, does not count.
+    make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
+    assert goal()[1] == (4, 500)
+    paused = bazaar.a.post(f"/seller/{bazaar.a_id}/offers/{bazaar.a256['id']}/pause")
+    assert paused.status_code == 200, paused.text
+    suspended = bazaar.staff.post(
+        f"/admin/sellers/{bazaar.b_id}/suspend", json={"reason": "A check (test)."}
+    )
+    assert suspended.status_code == 200, suspended.text
+    assert goal()[:2] == [(1, 30), (2, 500)]
+    # Delivered and not paid is not yet one.
+    delivered = Delivered(bazaar)
+    part = uuid.UUID(delivered.so_id)
+    db.execute(text("update seller_orders set paid_at = null, paid_method = null"))
+    db.commit()
+    assert goal()[2] == (0, 50)
+    db.execute(
+        update(SellerOrder).where(SellerOrder.id == part)
+        .values(paid_at=datetime.now(UTC), paid_method="cash")
+    )  # fmt: skip
+    db.commit()
+    assert goal()[2] == (1, 50)
+    # While its buyer says that something is wrong with it, it does not count.
+    assert delivered.report().status_code == 200
+    assert goal()[2] == (0, 50)

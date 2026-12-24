@@ -4,6 +4,7 @@
 `/admin/settings`                switches and risk limits (AD-06, AD-13)
 `/admin/staff`                   staff accounts and roles (AD-06)    manage_staff_and_settings
 `/admin/dispatch-board`          parts waiting for a rider (AD-05)   intervene_in_orders
+`/admin/today`                   what waits, and the first goal (D-148)  any staff
 `/admin/dashboard`               the business dashboard (AD-14)      find_orders
 `/admin/accounts`                account recovery codes (D-119)      handle_cases
 """
@@ -19,6 +20,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 
 from markx.accounts import data_requests, passwords, telegram_removal
 from markx.accounts.deps import AnyStaff, Principal, require_staff
+from markx.accounts.models import StaffRole
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.accounts.schemas import (
     AccountLookupIn,
@@ -34,21 +36,25 @@ from markx.accounts.schemas import (
     StaffTelegramRemovalOut,
     TelegramRemovalStopIn,
 )
-from markx.admin import service
+from markx.admin import goals, service
 from markx.admin.schemas import (
     AuditEntryOut,
     BusinessDashboardOut,
     DispatchRowOut,
+    FirstGoalOut,
     SettingIn,
     SettingOut,
     StaffAccountOut,
     StaffActiveIn,
     StaffInvitationIn,
     StaffRoleIn,
+    TodayOut,
+    WaitingOut,
 )
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
+from markx.ops import waiting
 from markx.teams.schemas import TeamInvitationMadeOut, TeamInvitationOut
 
 router = APIRouter(prefix="/admin", tags=["admin: operations"])
@@ -232,6 +238,21 @@ def dispatch_board(
         DispatchRowOut.model_validate(row)
         for row in service.dispatch_board(db, now=datetime.now(UTC), limit=limit)
     ]
+
+
+@router.get("/today", response_model=TodayOut)
+def today(staff: AnyStaff, db: Db) -> TodayOut:
+    """What waits for this member of staff (D-148), counted where the daily message of D-146
+    counts it; and for the super administrator the first goal."""
+    assert staff.staff is not None
+    role = staff.staff.role
+    waits = waiting.what_waits(db, datetime.now(UTC), user_id=staff.user.id, role=role)
+    return TodayOut(
+        waiting=[WaitingOut(**asdict(one)) for one in waits],
+        goal=FirstGoalOut.model_validate(asdict(goals.first_goal(db)))
+        if role == StaffRole.SUPER_ADMIN
+        else None,
+    )
 
 
 @router.get("/dashboard", response_model=BusinessDashboardOut)

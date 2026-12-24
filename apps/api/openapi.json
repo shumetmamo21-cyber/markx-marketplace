@@ -5296,6 +5296,27 @@
         "title": "FeeRulesOut",
         "type": "object"
       },
+      "FirstGoalOut": {
+        "description": "The first goal (the blueprint, 7.1, marks 11 and 12): three numbers.",
+        "properties": {
+          "orders": {
+            "$ref": "#/components/schemas/GoalMarkOut"
+          },
+          "products": {
+            "$ref": "#/components/schemas/GoalMarkOut"
+          },
+          "shops": {
+            "$ref": "#/components/schemas/GoalMarkOut"
+          }
+        },
+        "required": [
+          "shops",
+          "products",
+          "orders"
+        ],
+        "title": "FirstGoalOut",
+        "type": "object"
+      },
       "FirstStepIn": {
         "additionalProperties": false,
         "properties": {
@@ -5386,6 +5407,24 @@
           "url_expires_at"
         ],
         "title": "GatePhotoLinkOut",
+        "type": "object"
+      },
+      "GoalMarkOut": {
+        "properties": {
+          "have": {
+            "title": "Have",
+            "type": "integer"
+          },
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "have",
+          "of"
+        ],
+        "title": "GoalMarkOut",
         "type": "object"
       },
       "GuestCheckoutIn": {
@@ -16204,6 +16243,34 @@
         "title": "TelegramWebSignInStateOut",
         "type": "object"
       },
+      "TodayOut": {
+        "description": "The staff area's first page (D-148).",
+        "properties": {
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstGoalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "goal"
+        ],
+        "title": "TodayOut",
+        "type": "object"
+      },
       "TrackingEventOut": {
         "additionalProperties": false,
         "properties": {
@@ -16381,6 +16448,48 @@
           "reason"
         ],
         "title": "VerificationLevelIn",
+        "type": "object"
+      },
+      "WaitingOut": {
+        "description": "One staff list with something in it (D-148), as the daily message says it (D-146).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "key",
+          "path",
+          "count",
+          "since",
+          "own"
+        ],
+        "title": "WaitingOut",
         "type": "object"
       },
       "WeeklyReportOut": {
@@ -22415,6 +22524,28 @@
           }
         },
         "summary": "Stop Telegram Removal",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/today": {
+      "get": {
+        "description": "What waits for this member of staff (D-148), counted where the daily message of D-146\ncounts it; and for the super administrator the first goal.",
+        "operationId": "today_api_v1_admin_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Today",
         "tags": [
           "admin: operations"
         ]
