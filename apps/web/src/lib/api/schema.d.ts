@@ -1176,6 +1176,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/product-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asked For
+         * @description What people asked for when a search found nothing, the same words together.
+         */
+        get: operations["asked_for_api_v1_admin_product_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-requests/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Asked */
+        post: operations["answer_asked_api_v1_admin_product_requests_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-requests/wishes/{wish_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Wish */
+        post: operations["withdraw_wish_api_v1_admin_product_requests_wishes__wish_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-requests/{request_id}/called": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asked Called */
+        post: operations["asked_called_api_v1_admin_product_requests__request_id__called_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-requests/{request_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Asked
+         * @description The number somebody left, and their words as they are. Who opened it is written
+         *     down (D-133).
+         */
+        post: operations["open_asked_api_v1_admin_product_requests__request_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-requests/{request_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Wish
+         * @description Shops read these words, and how many asked. Nothing else.
+         */
+        post: operations["release_wish_api_v1_admin_product_requests__request_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -5189,6 +5301,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/wishes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Buyers Look For
+         * @description The wishes that staff released, as words and a number (D-140).
+         */
+        get: operations["what_buyers_look_for_api_v1_seller__seller_id__wishes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/taken-down-pictures/{image_id}": {
         parameters: {
             query?: never;
@@ -5660,6 +5792,121 @@ export interface components {
              * Format: uuid
              */
             zone_id: string;
+        };
+        /** AskedAnswerIn */
+        AskedAnswerIn: {
+            /**
+             * Answer
+             * @enum {string}
+             */
+            answer: "added" | "not_yet";
+            /** Note */
+            note?: string | null;
+            /** Product */
+            product?: string | null;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Seen Until
+             * Format: date-time
+             */
+            seen_until: string;
+        };
+        /** AskedAnsweredOut */
+        AskedAnsweredOut: {
+            /** Answered */
+            answered: number;
+        };
+        /** AskedGroupOut */
+        AskedGroupOut: {
+            /** Asked */
+            asked: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** More Requests */
+            more_requests: number;
+            /** Requests */
+            requests: components["schemas"]["AskedOut"][];
+            /** Words */
+            words: string;
+        };
+        /** AskedListOut */
+        AskedListOut: {
+            /** Groups */
+            groups: components["schemas"]["AskedGroupOut"][];
+            /** More */
+            more: boolean;
+            /** Open */
+            open: number;
+            /** Released */
+            released: components["schemas"]["ReleasedOut"][];
+            /** Sees Numbers */
+            sees_numbers: boolean;
+            /** To Call */
+            to_call: number;
+        };
+        /** AskedOpenedOut */
+        AskedOpenedOut: {
+            /** Note */
+            note: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Query */
+            query: string;
+        };
+        /**
+         * AskedOut
+         * @description One request. A number or an address in its words is left out ("…").
+         */
+        AskedOut: {
+            /** Answer */
+            answer: string | null;
+            /** Answer Note */
+            answer_note: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Called At */
+            called_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Number */
+            left_number: boolean;
+            /** Note */
+            note: string | null;
+            /** Product Slug */
+            product_slug: string | null;
+            /** Query */
+            query: string;
+            /** Says How To Reach */
+            says_how_to_reach: boolean;
+            /** Signed In */
+            signed_in: boolean;
+            /** To Call */
+            to_call: boolean;
         };
         /** AttributeIn */
         AttributeIn: {
@@ -9141,6 +9388,23 @@ export interface components {
              */
             usable_from: string;
         };
+        /** ReleaseIn */
+        ReleaseIn: {
+            /** Words */
+            words: string;
+        };
+        /** ReleasedOut */
+        ReleasedOut: {
+            /** Asked */
+            asked: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Words */
+            words: string;
+        };
         /** RemoveImageIn */
         RemoveImageIn: {
             /** Reason */
@@ -11189,6 +11453,13 @@ export interface components {
              * Format: date
              */
             week_start: string;
+        };
+        /** WishOut */
+        WishOut: {
+            /** Asked */
+            asked: number;
+            /** Words */
+            words: string;
         };
         /**
          * WithoutSaleListOut
@@ -13445,6 +13716,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asked_for_api_v1_admin_product_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "to_call" | "answered";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskedListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_asked_api_v1_admin_product_requests_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskedAnsweredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_wish_api_v1_admin_product_requests_wishes__wish_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wish_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asked_called_api_v1_admin_product_requests__request_id__called_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_asked_api_v1_admin_product_requests__request_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskedOpenedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_wish_api_v1_admin_product_requests__request_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
@@ -20536,6 +20999,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeeklyReportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    what_buyers_look_for_api_v1_seller__seller_id__wishes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishOut"][];
                 };
             };
             /** @description Validation Error */

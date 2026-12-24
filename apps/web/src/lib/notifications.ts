@@ -10,7 +10,7 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, ...priceFigures(n.params, lang) });
+  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, ...priceFigures(n.params, lang), ...askedWords(n.params) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -24,6 +24,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
+  // What somebody asked for (D-140): the product, when MarkX has it now.
+  if (n.template === "request.added" && typeof p.product_slug === "string") return { text, href: `/${lang}/p/${p.product_slug}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };
   if (n.template === "account.data_request_answered") return { text, href: `${accountHref(lang, "help")}#privacy` };
   // About signing in: the part of the account where it is put right. "Sign out
@@ -42,4 +44,9 @@ function priceFigures(p: Record<string, unknown>, lang: Locale): Record<string, 
 export function pricesText(t: Pick<Messages, "notifications">, lang: Locale, prices: { hidden: number; soon: number; first_day: string | null; limit_days: number }): string {
   const template = prices.hidden ? (prices.soon ? "seller.prices_hidden_and_ending" : "seller.prices_hidden") : "seller.prices_ending";
   return describeNotification(t, lang, { template, params: { ...prices } }).text;
+}
+
+/** The person's own words, and the note staff wrote to them (D-140). */
+function askedWords(p: Record<string, unknown>): Record<string, string> {
+  return { words: typeof p.words === "string" ? p.words : "", note: typeof p.note === "string" && p.note ? ` ${p.note}` : "" };
 }

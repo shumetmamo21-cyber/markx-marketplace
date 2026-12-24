@@ -93,7 +93,7 @@ _UNSEEN_ELSEWHERE = frozenset(
 _UNSEEN_MARK = "\x00"
 
 
-def _is_unseen(char: str) -> bool:
+def is_unseen(char: str) -> bool:
     return ord(char) in _UNSEEN_ELSEWHERE or (
         unicodedata.category(char) in ("Cf", "Cc") and char not in "\t\n\r"
     )
@@ -105,7 +105,7 @@ def mark_unseen(text: str) -> str:
     stays a space."""
     pieces: list[list[str]] = [[]]
     for char in text:
-        if _is_unseen(char):
+        if is_unseen(char):
             pieces.append([])
         else:
             pieces[-1].append(char)

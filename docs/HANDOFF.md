@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000 — Who asks for a product gets an answer (24 December 2026, D-140)
+
+Part 4 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part4`, from `main` at `25d5b30`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-140.
+
+**For the founder, in plain words:**
+
+1. **"Asked for" in the staff's menu** shows what people looked for and did not find, how
+   many asked, and since when. Staff answer them. "To call" is who only left a number.
+2. **"What buyers look for" in the Seller centre** tells shops what to bring: only what
+   your staff released, as words and a number.
+3. **What needs you:** the values P-140-1 to P-140-4. And somebody who looks at the list
+   each day: a person who asks and hears nothing does not ask again.
+
+**For the next engineer:** `requests.wish_of` decides what "the same" is. A new role that
+may reach buyers belongs to `StaffCapability.HANDLE_CASES`, which the list asks. A new
+column of `product_requests` is hidden from the reading role until a migration grants it.
+
 # Part A.0000000000000000000000000000000000000000000000000000000 — A shop is told before its products are hidden (24 December 2026, D-139)
 
 Part 3 of the founder's request for the night of 23 December 2026. Branch

@@ -34,6 +34,8 @@ _TRACKING_PATH = re.compile(
     r"/api/v1/track/([0-9a-f-]{36})(\?expires=[0-9]{1,12}&signature=[A-Za-z0-9_-]{43})"
 )
 
+_SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
 # Seller templates whose message carries Accept and Decline (S-07).
 ANSWER_TEMPLATES = frozenset({"order.placed_for_seller", "order.approaching_response_deadline"})
 
@@ -126,6 +128,11 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         )
     if template == "seller.payment_details_changed" and seller_id is not None:
         return markup([[_link("btn_open", language, f"seller/{seller_id}/buyers-pay")]])
+    if template == "request.added" and _SLUG.fullmatch(str(params.get("product_slug") or "")):
+        # The product somebody asked for (D-140): everybody may see it.
+        return markup([[_link("btn_open", language, f"p/{params['product_slug']}")]])
+    if template == "request.not_yet":
+        return markup([[_link("btn_open", language, "account?show=messages")]])
     if template.startswith("auth."):
         # The person's own sign-in settings, where they can act (D-130). The
         # page asks them to sign in.

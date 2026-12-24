@@ -221,6 +221,17 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ "
         "ጊዜ ሲጫኑ የተደበቁት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
     },
+    # Somebody asked for a product that a search did not find (D-140). Not their words:
+    # they are the person's own, and MarkX shows them.
+    "request.added": {
+        "en": "MarkX: a product you asked for is on MarkX now. Press the button below to see it.",
+        "am": "MarkX፦ የጠየቁት ምርት አሁን በMarkX ላይ አለ። ለማየት ከታች ያለውን ቁልፍ ይጫኑ።",
+    },
+    "request.not_yet": {
+        "en": "MarkX: we looked for a product you asked for. It is not on MarkX yet. Your "
+        "messages on MarkX say more.",
+        "am": "MarkX፦ የጠየቁትን ምርት ፈልገናል። ገና በMarkX ላይ የለም። በMarkX መልዕክቶችዎ ውስጥ ተጨማሪ ያገኛሉ።",
+    },
     # -- to the shop's owner and finance: MarkX's monthly fee bill (D-116) ---------------
     # No amount and no month in the message: the shop opens MarkX to read the bill.
     "bill.sent": {

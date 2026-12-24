@@ -25,6 +25,8 @@ export function adminMenu(lang: string, capabilities: readonly string[], t: Pick
     ["curate_catalogue", "catalog", a.navCatalog],
     ["curate_catalogue", "products", a.navProducts],
     ["curate_catalogue", "setup", a.navSetup],
+    // What a search did not find, and somebody asked for (D-140).
+    [["handle_cases", "curate_catalogue"], "asked-for", a.navAsked],
     ["moderate_listings", "listings", a.navListings],
     ["moderate_listings", "pictures", a.navPictures],
     ["moderate_reviews", "reviews", a.navReviews],

@@ -20,11 +20,12 @@
   the main journeys also in the engines of Safari and Firefox, and on a small, slow
   phone (D-136); a picture that was taken down is gone for everybody (D-137); a rehearsal that
   brings back one of everything, byte for byte, and a weekly check of the backups (D-138); a shop is
-  told before its products are hidden (D-139).
+  told before its products are hidden (D-139); who asks for
+  a product that MarkX does not have gets an answer (D-140).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-139 was deployed by the
+version the founder last put there; **none of D-126 to D-140 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -135,6 +136,21 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Who asks for a product gets an answer (24 December 2026, D-140)
+
+**Part 4 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part4`, from `main` at `25d5b30`. One migration (`0045`,
+only adds); nothing deployed; no account or paid resource. Four PROVISIONAL values,
+P-140-1 to P-140-4. Details: `docs/DECISIONS.md`, D-140; the pages and the bot's words:
+`docs/design/screenshots/asked-for.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The list for staff, the number only for some, written down | "Asked for" in the staff's menu | `test_d140_who_asks_for_a_product_gets_an_answer.py` |
+| 2. An answer, and whoever was signed in is told | "MarkX has it now", "not yet", or a call | The same, the journey `asked-for` |
+| 3. Shops read what staff released | "What buyers look for" | The same |
+| 4. The number goes after 90 days | The daily job `retention.prune` | The same |
 
 ## A shop is told before its products are hidden (24 December 2026, D-139)
 

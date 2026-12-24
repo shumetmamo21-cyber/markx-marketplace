@@ -64,8 +64,8 @@ answer and closes the request; it copies, corrects and deletes nothing.**
 - [ ] Is it the account's own person? The request came from their signed-in
       account. Before anything about somebody is read out or changed, call the
       phone number of the account, or write to its confirmed email address.
-- [ ] **A copy:** open the person's orders, addresses, reviews and messages in
-      the staff area, and read or write to the person what they say. There is no
+- [ ] **A copy:** open the person's orders, addresses, reviews, messages and what
+      they asked for ("Asked for", D-140) in the staff area, and read or write to the person what they say. There is no
       file to send yet. Never send another person's name or number with it.
 - [ ] **A correction:** the person changes name, email and addresses on the
       account page; a phone number by signing in with the new one. Tell them how.

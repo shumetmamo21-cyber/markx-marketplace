@@ -82,6 +82,11 @@ LIVE. They are settings, so changing them needs no code.
   - `notifications`: a person's messages in MarkX, `READ_MESSAGES_KEPT` (12
     months) after they were read. A message nobody has read stays.
 
+* `product_requests.contact_phone`: the number somebody left with a request for a
+  product (D-140) is taken off `retention.request_numbers_days` (90, PROVISIONAL
+  P-140-3) after staff's answer, and so is one they wrote among their words. The
+  request stays, without it.
+
 **Never deleted:** orders, bills and everything about money, reviews, and the
 audit log.
 
@@ -123,6 +128,7 @@ from markx.notifications.models import (
     NotificationDelivery,
     SmsMessage,
 )
+from markx.search import requests as product_requests
 from markx.search.models import SearchQuery
 from markx.teams import service as team_invitations
 
@@ -284,11 +290,15 @@ def prune(db: DbSession, now: datetime) -> int:
             )
         )
     )
+    # D-140: the number somebody left with a request for a product.
+    request_numbers = product_requests.forget_numbers(
+        db, now - timedelta(days=settings_store.get_int(db, "retention.request_numbers_days")), now
+    )
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
-    if total or ended or corrections or codes_given_up:
+    if total or ended or corrections or codes_given_up or request_numbers:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -302,6 +312,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "team_invitations": team_links, "team_invitations_ended": ended,
                 "email_corrections_dropped": corrections,
                 "telegram_codes_given_up": codes_given_up,
+                "request_numbers_taken_off": request_numbers,
                 "otp_challenges": codes, "sessions": sessions, "sms_messages": sms,
                 "notification_deliveries": deliveries, "notifications_read": messages,
             },
