@@ -106,8 +106,9 @@ server, account or paid resource.** Details: `docs/DECISIONS.md`, D-149.
 
 **For the founder, in plain words:**
 
-1. **All four parts were read, tested and walked through together.** One thing was wrong and is
-   repaired: "Products to approve" opened the wrong list.
+1. **All four parts were read, tested and walked through together.** One thing was wrong for
+   you and is repaired: "Products to approve" opened the wrong list. Three small gaps are
+   closed, too.
 2. **What needs you:** the values of D-145 to D-148 to confirm, eighteen in all (P-145-1 to -5,
    P-146-1 to -7, P-147-1 to -3, P-148-1 to -3).
 3. **GitHub looks at the live site far less often than every half hour.** A monitor of its own

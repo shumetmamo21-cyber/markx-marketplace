@@ -13736,8 +13736,9 @@ languages: a new shop in Amharic only, a buyer, a guest, staff on a phone.
   staff decide.
 - **The language of a product's name** (D-147) was not marked in the buyer's list of orders, in
   the shop's field for a licence key, and on the staff's pages for products, proposals, pictures
-  and reviews. It is now, for a screen reader. Checkout and the search suggestions stay without it
-  (D-147).
+  and reviews. It is now, for a screen reader. Still without it: checkout and the search
+  suggestions (D-147), the choices of "duplicate of", a version that has no name of its own, "Order
+  again", the title of "another like this one" and the page for sharing a product.
 - **The list of values still to confirm** (below, "Decisions that need the founder") did not name
   those of D-147 and D-148.
 - **Pictures** of the guide's step, "Add a listing" and "Bills" still showed the pages as they

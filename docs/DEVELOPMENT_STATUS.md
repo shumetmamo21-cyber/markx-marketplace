@@ -151,7 +151,7 @@ The last check of the founder's request of 24 December 2026, branch
 `claude/optimistic-pascal-qubj9i-part5`, from `main` at `abc6b1f`. On a fresh copy of `main`
 somebody new read D-145 to D-148 as one change, and every test and journey ran again. Repaired:
 "Products to approve" leads to the page where they are approved; the language of a product's name
-is marked in more places; three old pictures and the list of values to confirm. No migration, no
+is marked in more places; old pictures of three groups of pages, and the list of values to confirm. No migration, no
 PROVISIONAL value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-149.
 
 ## The staff area on a phone (24 December 2026, D-148)
