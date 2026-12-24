@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AreaSwitch, NewAreaForm, NewZoneForm, RateForm, ZoneForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[lang]/admin/
   const { data, response } = await api.GET("/api/v1/admin/delivery/zones", {});
   const a = t.admin;
   if (response.status === 403) return <p role="alert">{a.notAllowed}</p>;
-  const zones = data ?? [];
+  const zones = found({ data, response });
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
     <div className="space-y-6">

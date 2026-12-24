@@ -4,6 +4,7 @@ import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffAccounts
 import { InvitationLink } from "@/components/InvitationLink";
 import { NotLoaded } from "@/components/NotLoaded";
 import { TeamInvitations } from "@/components/TeamInvitations";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -33,7 +34,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   const apiErrors = teamErrors(t);
   const text = { admin: staffAccountWords(a), apiErrors };
   const roles = t.labels.staffRole;
-  const rows = data ?? [];
+  const rows = found({ data, response });
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.staffTitle}</h1>

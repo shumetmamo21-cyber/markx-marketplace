@@ -8,8 +8,9 @@
 // 2. The bar at the bottom has five places; the one that is open is marked; "More" has every
 //    page of the staff area in its groups.
 // 3. Each of these pages fits a screen of 320 pixels, also with names longer than a line, and
-//    nothing on it has to be pushed sideways. "Today" and "More" also with large letters.
-// 4. On a wide screen the groups stand beside the page, and there is no bar.
+//    nothing on it has to be pushed sideways; on 360 pixels also with letters twice as large.
+// 4. On a wide screen the groups stand beside the page, and there is no bar; the open page
+//    and "Sign out" are in sight there, also on a low laptop.
 // 5. Another role sees its own lists and pages only, and no goal; when nothing waits, the
 //    page says so. The role is given back at the end.
 import { spawnSync } from 'node:child_process';
@@ -133,16 +134,15 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
         expect(sideways.length === 0, `/admin/${path} (${lang}) has something to push sideways: ${sideways}`);
       }
     }
-    if (from === 0) {
-      await letters(small, 2);
-      for (const path of ['', '/more']) {
-        await small.goto(`${BASE}/am/admin${path}`, { waitUntil: 'networkidle' });
-        await fits(small, `/admin${path} with letters twice as large`);
-      }
+    await small.setViewportSize(PHONE.viewport);
+    await letters(small, 2);
+    for (const path of all.filter((_, index) => index % 3 === from)) {
+      await small.goto(`${BASE}/en/admin${path ? `/${path}` : ''}`, { waitUntil: 'networkidle' });
+      await fits(small, `/admin/${path} with letters twice as large`);
     }
     await small.context().close();
   }));
-  console.log(`3 ${all.length} pages fit 320 pixels in both languages, and nothing on them has to be pushed sideways`);
+  console.log(`3 ${all.length} pages fit 320 pixels in both languages, and nothing on them has to be pushed sideways; 360 pixels also with letters twice as large`);
 
   // 4. On a wide screen.
   const wide = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, storageState: state })).newPage();
@@ -155,6 +155,14 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const [menuBox, pageBox] = [await side.boundingBox(), await main(wide).boundingBox()];
   expect(menuBox.x + menuBox.width <= pageBox.x, 'the groups do not stand beside the page');
   await accessible(wide, 'bills on a wide screen (en)');
+  await wide.setViewportSize({ width: 1280, height: 720 });
+  await wide.goto(`${BASE}/en/admin/audit`, { waitUntil: 'networkidle' });
+  for (const [part, what] of [[side.locator('[aria-current=page]'), 'the open page'], [side.getByRole('button', { name: words.en.admin.signOut }), '"Sign out"']]) {
+    await wide.waitForTimeout(100);
+    const box = await part.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= 720, `${what} is out of sight on a low laptop: ${JSON.stringify(box)}`);
+  }
+  await shot(wide, 'menu-wide');
   await wide.context().close();
   console.log('4 on a wide screen the 27 pages stand beside the page in their groups, and there is no bar');
 

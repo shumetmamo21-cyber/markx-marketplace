@@ -11,6 +11,7 @@ import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopWords } from "@/components/ShopWords";
 import { StatusBadge } from "@/components/StatusBadge";
+import { allowed, found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -36,15 +37,17 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
   const code = (typeof raw === "string" ? raw : "").trim().toUpperCase();
   const api = await serverApi();
   const t = { ...messages, admin: staffRules(messages.admin, (await api.GET("/api/v1/help", {})).data) };
-  const found = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
-  const order = found?.data;
+  const asked = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
+  if (asked?.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
+  // "No order has that code" only when MarkX says so.
+  const order = asked && asked.response.status !== 404 ? found(asked) : undefined;
   // Evidence on each reported problem, for staff who handle cases; for other
   // roles the API refuses and nothing is shown.
   const photos = new Map(
     await Promise.all(
       (order?.seller_orders ?? []).filter((part) => part.problem).map(async (part) => {
-        const { data } = await api.GET("/api/v1/admin/orders/seller-orders/{seller_order_id}/problem/photos", { params: { path: { seller_order_id: part.id } } });
-        return [part.id, data ?? []] as const;
+        const evidence = await api.GET("/api/v1/admin/orders/seller-orders/{seller_order_id}/problem/photos", { params: { path: { seller_order_id: part.id } } });
+        return [part.id, allowed(evidence) ?? []] as const;
       }),
     ),
   );

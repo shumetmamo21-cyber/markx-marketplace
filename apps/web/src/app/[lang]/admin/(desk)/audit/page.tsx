@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { isLocale } from "@/lib/i18n";
@@ -45,7 +46,7 @@ export default async function AuditPage({ params, searchParams }: PageProps<"/[l
   });
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
-  const rows = data ?? [];
+  const rows = found({ data, response });
   const last = rows.at(-1);
   const older = new URLSearchParams(
     Object.entries({ ...filters, before: last?.id ?? "" }).filter(([, value]) => value) as [string, string][],

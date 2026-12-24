@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -19,7 +20,7 @@ export default async function DispatchPage({ params }: PageProps<"/[lang]/admin/
   const { data, response } = await api.GET("/api/v1/admin/dispatch-board", { params: { query: { limit: 200 } } });
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
-  const rows = data ?? [];
+  const rows = found({ data, response });
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.dispatchTitle}</h1>

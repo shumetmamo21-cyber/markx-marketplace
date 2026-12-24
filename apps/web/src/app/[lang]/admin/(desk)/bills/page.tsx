@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BillSummary } from "@/components/BillView";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLink } from "@/components/PageLink";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -28,8 +29,8 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
   const raw = (await searchParams).status;
   const status = STATUSES.find((s) => s === raw) as Status | undefined;
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/admin/bills", { params: { query: status ? { status } : {} } });
-  const bills = data?.bills ?? [];
+  const data = found(await api.GET("/api/v1/admin/bills", { params: { query: status ? { status } : {} } }));
+  const { bills } = data;
   const tabs: [Status | undefined, string][] = [
     [undefined, a.billsAll],
     ["draft", t.seller.billStage_draft],
@@ -65,8 +66,8 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
       </ul>
       <section className={`${CARD} space-y-2 p-4 text-sm`}>
         <h2 className={HEADING}>{a.paymentDetailsTitle}</h2>
-        {data?.payment_details ? <p className="whitespace-pre-line break-words font-semibold">{data.payment_details}</p> : <p>{a.paymentDetailsEmpty}</p>}
-        {data ? <p className="text-slate">{fill(t.seller.overdueRule, { days: data.pause_after_days })}</p> : null}
+        {data.payment_details ? <p className="whitespace-pre-line break-words font-semibold">{data.payment_details}</p> : <p>{a.paymentDetailsEmpty}</p>}
+        <p className="text-slate">{fill(t.seller.overdueRule, { days: data.pause_after_days })}</p>
       </section>
     </div>
   );

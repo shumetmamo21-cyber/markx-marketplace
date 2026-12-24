@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { NewFeeRuleForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatRate, lastFreeDay } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
@@ -20,9 +21,9 @@ export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees
   const me = await getMe();
   if (!me?.staff?.capabilities.includes("change_fees")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/admin/fees/rules");
-  const rules = (data?.rules ?? []).filter((rule) => rule.scope !== "founding");
-  const founding = (data?.rules ?? []).filter((rule) => rule.scope === "founding");
+  const data = found(await api.GET("/api/v1/admin/fees/rules"));
+  const rules = data.rules.filter((rule) => rule.scope !== "founding");
+  const founding = data.rules.filter((rule) => rule.scope === "founding");
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
     <div className="max-w-3xl space-y-4">
@@ -57,7 +58,7 @@ export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees
           <ul className="divide-y divide-line rounded-card border border-line bg-white px-4">
             {founding.map((rule) => (
               <li key={rule.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
-                <span>{fill(a.foundingShop, { shop: rule.shop_name ?? "", date: rule.valid_to ? formatDate(lastFreeDay(rule.valid_to), lang) : "" })}</span>
+                <span className="min-w-0 wrap-anywhere">{fill(a.foundingShop, { shop: rule.shop_name ?? "", date: rule.valid_to ? formatDate(lastFreeDay(rule.valid_to), lang) : "" })}</span>
                 <span className="font-semibold">{rule.in_force ? a.foundingInForce : a.foundingEnded}</span>
               </li>
             ))}

@@ -53,7 +53,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
           <h1 className="text-2xl font-extrabold">{a.dashboardTitle}</h1>
           <p className="text-sm text-slate">{fill(a.fromTo, { from: formatDateTime(data.from_time, lang), to: formatDateTime(data.to_time, lang) })}</p>
         </div>
-        <form method="get" className="flex items-end gap-2">
+        <form method="get" className="flex flex-wrap items-end gap-2">
           <label className="space-y-1">
             <span className="block text-sm font-semibold">{a.period}</span>
             <select name="days" defaultValue={String(days)} className="min-h-12 rounded-card border border-line bg-white px-3">

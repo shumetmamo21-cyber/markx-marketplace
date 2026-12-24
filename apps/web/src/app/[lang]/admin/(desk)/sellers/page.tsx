@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
 import { Mark } from "@/components/StatusBadge";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -25,7 +26,9 @@ export default async function SellerQueuePage({ params }: PageProps<"/[lang]/adm
     api.GET("/api/v1/admin/sellers", { params: { query: { review_state: "pending" } } }),
     api.GET("/api/v1/admin/sellers", { params: { query: { review_state: "needs_documents" } } }),
   ]);
-  const rows = [...(pending.data ?? []), ...(missing.data ?? [])];
+  const [sent, asked] = [allowed(pending), allowed(missing)];
+  if (!sent || !asked) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
+  const rows = [...sent, ...asked];
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{t.admin.sellersTitle}</h1>

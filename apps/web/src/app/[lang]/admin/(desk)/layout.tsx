@@ -33,13 +33,10 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
       <SellerHeader lang={lang} name={t.admin.title} home={home} t={t} />
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
         <div className="hidden md:block">
-          <div className="sticky top-20 max-h-[calc(100dvh-5rem)] overflow-y-auto py-4">
-            <AdminSide home={{ href: home, label: t.staffMenu.today, icon: HOME }} groups={groups} label={t.admin.title} />
-            <div className="mt-3 space-y-2 border-t border-line px-3 pt-3 text-sm">
-              <p className="text-slate">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
-              <SignOutButton label={t.admin.signOut} home={`${home}/sign-in`} />
-            </div>
-          </div>
+          <AdminSide home={{ href: home, label: t.staffMenu.today, icon: HOME }} groups={groups} label={t.admin.title}>
+            <p className="text-slate">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
+            <SignOutButton label={t.admin.signOut} home={`${home}/sign-in`} />
+          </AdminSide>
         </div>
         <main id="main" className="min-w-0 space-y-4 pt-4 pb-24 md:py-6">{children}</main>
       </div>

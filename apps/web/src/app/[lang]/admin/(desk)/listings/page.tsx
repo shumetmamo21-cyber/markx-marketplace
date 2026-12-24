@@ -4,6 +4,7 @@ import { LiftHoldForm, TakeDownForm } from "@/components/admin/StaffActions";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopWords } from "@/components/ShopWords";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -35,8 +36,8 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
   if (held.response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
   const condition = (code: string) => (t.condition as Record<string, string>)[code] ?? code;
-  const heldRows = held.data ?? [];
-  const ownRows = shopListings.data ?? [];
+  const heldRows = found(held);
+  const ownRows = found(shopListings);
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-extrabold">{a.listingsTitle}</h1>

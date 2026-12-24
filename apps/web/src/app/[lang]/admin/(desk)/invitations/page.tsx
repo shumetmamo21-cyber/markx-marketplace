@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { InviteForm, RevokeInvitationForm } from "@/components/admin/StaffActions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -17,7 +18,7 @@ export default async function InvitationsPage({ params }: PageProps<"/[lang]/adm
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
-  const rows = data ?? [];
+  const rows = found({ data, response });
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{a.invitationsTitle}</h1>

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { PageLink } from "@/components/PageLink";
+import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -17,13 +18,14 @@ export default async function ProblemsPage({ params }: PageProps<"/[lang]/admin/
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/admin/orders/problems", { params: { query: { limit: 100 } } });
+  const rows = allowed(await api.GET("/api/v1/admin/orders/problems", { params: { query: { limit: 100 } } }));
+  if (!rows) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{t.admin.problemsTitle}</h1>
-      {(data ?? []).length === 0 ? <EmptyState title={t.admin.noProblems} /> : null}
+      {rows.length === 0 ? <EmptyState title={t.admin.noProblems} /> : null}
       <ul className="space-y-3">
-        {(data ?? []).map((item) => {
+        {rows.map((item) => {
           const late = isPast(item.decision_due_at);
           return (
             <li key={item.seller_order_id} className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>

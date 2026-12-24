@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole, User
 from markx.admin import goals
 from markx.notifications import staff_texts
+from markx.offers.models import Inventory
 from markx.ops import waiting
 from markx.orders.models import SellerOrder
 from markx.sellers.models import SellerMember
@@ -118,11 +119,29 @@ def test_the_first_goal_is_three_numbers_for_the_super_administrator_alone(
         30, 500, 50,
     )  # fmt: skip
     render_product_pictures(bazaar.product["id"])
-    # Two shops with three offers of the shared product.
-    assert goal() == [(2, 30), (3, 500), (0, 50)]
+    # The shared product in two shops is two; its versions in one shop are one.
+    assert goal() == [(2, 30), (2, 500), (0, 50)]
     # A shop's own product; another that is paused, or whose shop is suspended, does not count.
     make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
-    assert goal()[1] == (4, 500)
+    assert goal()[1] == (3, 500)
+    # Nobody can order what is sold out; one version left is enough.
+    db.execute(update(Inventory).where(Inventory.offer_id == uuid.UUID(bazaar.a128["id"]))
+               .values(on_hand=0))  # fmt: skip
+    db.commit()
+    assert goal()[1] == (3, 500)
+    db.execute(update(Inventory).where(Inventory.offer_id == uuid.UUID(bazaar.a256["id"]))
+               .values(on_hand=0))  # fmt: skip
+    db.commit()
+    assert goal()[1] == (2, 500)
+    # Made to order has no pieces to count.
+    make_listing(
+        bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="A loom", quantity=0,
+        made_to_order_days=9,
+    )  # fmt: skip
+    assert goal()[1] == (3, 500)
+    db.execute(update(Inventory).where(Inventory.offer_id == uuid.UUID(bazaar.a256["id"]))
+               .values(on_hand=5))  # fmt: skip
+    db.commit()
     paused = bazaar.a.post(f"/seller/{bazaar.a_id}/offers/{bazaar.a256['id']}/pause")
     assert paused.status_code == 200, paused.text
     suspended = bazaar.staff.post(
@@ -130,6 +149,8 @@ def test_the_first_goal_is_three_numbers_for_the_super_administrator_alone(
     )
     assert suspended.status_code == 200, suspended.text
     assert goal()[:2] == [(1, 30), (2, 500)]
+    db.execute(update(Inventory).values(on_hand=5))
+    db.commit()
     # Delivered and not paid is not yet one.
     delivered = Delivered(bazaar)
     part = uuid.UUID(delivered.so_id)

@@ -13649,6 +13649,8 @@ money.** Three PROVISIONAL values, P-148-1 to P-148-3, and no new question.
 - **The first goal,** for the super administrator alone (the blueprint, 7.1, marks 11 and 12):
   active shops, of 30; products on sale with a photo, of 500; orders delivered and paid, of 50.
   Three numbers and nothing else. The goals stand in one place, `apps/api/markx/admin/goals.py`.
+- **A list that could not be read never says that nothing waits:** the staff's lists show the
+  error page with "Try again" then, and a role that may not open one reads that.
 
 ### 2. The menu
 
@@ -13657,14 +13659,16 @@ money.** Three PROVISIONAL values, P-148-1 to P-148-3, and no new question.
 - **On a phone** a bar at the bottom, as in the Seller centre: Today, Orders, Shops, Products,
   More; the one that is open is marked. "More" has every page in its groups, the role and
   "Sign out". A role without one of the three has the next group in its place.
-- **On a wide screen** the groups stand beside the page.
+- **On a wide screen** the groups stand beside the page, the open one in sight, with the role and
+  "Sign out" always below them.
 
 ### 3. The look
 
 "Today", the applications and one of them, problems, the orders desk, listings, "Asked for",
 "Shops to call", bills and one of them have the look of the rest of MarkX (D-124). Every other
-staff page keeps its own. Every page fits 320 pixels in both languages, and nothing has to be
-pushed sideways. No staff page had a table; long names break inside their cards.
+staff page keeps its own. Every page fits 320 pixels in both languages, 360 also with letters twice
+as large, and nothing has to be pushed sideways. No staff page had a table; long names break
+inside their cards.
 
 ### 4. What did not change
 
@@ -13676,7 +13680,7 @@ each role sees its own lists and pages only, the same as before.
 | Id | Value | Why |
 | --- | --- | --- |
 | P-148-1 | The goals: 30 shops, 500 products, 50 orders | Named by the founder |
-| P-148-2 | What counts: a shop that is approved and neither suspended nor closed; a shop's product that buyers see with a photo and can order now (the same product in two shops is two); an order handed over and paid, by what the shop recorded, without an open problem | The marks speak of offers and of real orders |
+| P-148-2 | What counts: a shop that is approved and neither suspended nor closed; also while its orders pause for a bill; a shop's product that buyers see with a photo and can order now, once however many versions it has (the same product in two shops is two); an order handed over and paid, by what the shop recorded, without an open problem | The marks speak of offers and of real orders |
 | P-148-3 | The groups, and what the bar opens: the orders desk, the applications, the products | The founder's own example, with a group for people |
 
 ### 6. The existing tests that were changed
@@ -13692,8 +13696,14 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d148_today.py` (4) and the journey `e2e/staff-on-a-phone.mjs`. They fail on the
-code before D-148.
+`tests/api/test_d148_today.py` (4), `staff-pages.test.ts` (34) and the journey
+`e2e/staff-on-a-phone.mjs`. They fail on the code before D-148.
+
+**The independent review** found nothing wrong in who may see or do what. It found, and this part
+repairs: the goal's products counted versions and what is sold out; lists that could not be read
+said that nothing waits, as before; "Sign out" and the open page out of sight in the long menu of
+a wide screen; two pages too wide with a very long name or very large letters; and landmarks and a
+focus ring in that menu.
 
 ### 8. What remains
 

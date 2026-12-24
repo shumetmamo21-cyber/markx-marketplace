@@ -4,6 +4,7 @@ import { MarkBillPaidForm, SendBillForm } from "@/components/admin/StaffActions"
 import { BillLines, BillSummary } from "@/components/BillView";
 import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -26,8 +27,7 @@ export default async function BillPage({ params }: PageProps<"/[lang]/admin/bill
   const me = await getMe();
   if (!me?.staff?.capabilities.includes("approve_money")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/admin/bills/{bill_id}", { params: { path: { bill_id: id } } });
-  if (!data) notFound();
+  const data = found(await api.GET("/api/v1/admin/bills/{bill_id}", { params: { path: { bill_id: id } } }));
   const bill = data.bill;
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
