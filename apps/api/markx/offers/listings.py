@@ -13,8 +13,10 @@ no order, review or report path needed to change.
 What a listing needs (the founder's list): a title, a category, the
 condition, a description, a price, a stock count **or** "made to order" with
 the days needed, at least one photo, and the ways the buyer can receive it.
-English is enough; Amharic is optional (the English text is shown in both
-languages until the shop adds its own Amharic). The shop confirms it has
+One language is enough, Amharic or English (D-147): the words given are shown in
+both until the shop adds the other. Both rows of `product_translations` are
+always there, and a copy is known by being equal; when the words given are
+corrected, their copy follows (`_both`). The shop confirms it has
 read the list of things never sold, and the restricted-goods check refuses
 an obviously banned listing (`restricted_goods`).
 
@@ -43,6 +45,7 @@ from markx.audit.service import Actor, record_by
 from markx.catalog import service as catalog
 from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
 from markx.core.errors import Conflict, NotFound, ValidationFailed
+from markx.core.ethiopic import written_in
 from markx.images import service as images
 from markx.offers import digital
 from markx.offers import service as offers
@@ -53,13 +56,14 @@ from markx.sellers.models import Seller
 @dataclass(frozen=True, slots=True)
 class ListingInput:
     category_id: uuid.UUID
-    title_en: str
-    description_en: str
     condition: str
     price_santim: int
     quantity: int = 0
     made_to_order_days: int | None = None
+    # Each in one language at least.
+    title_en: str | None = None
     title_am: str | None = None
+    description_en: str | None = None
     description_am: str | None = None
     handmade: bool = False
     warranty_months: int = 0
@@ -74,6 +78,27 @@ class ListingInput:
 
 def _text(value: str | None) -> str:
     return (value or "").strip()
+
+
+def _both(
+    now: tuple[str, str] | None, english: str | None, amharic: str | None, *, missing: tuple[str, str]
+) -> tuple[str, str]:  # fmt: skip
+    """A title or a description in English and in Amharic, from what the shop sent (None:
+    it sent nothing for that language, so what it gave before stays). The language that has
+    no words of its own takes the other's."""
+    had_en, had_am = now or ("", "")
+    if had_en == had_am:
+        # One of them is the copy, and a copy is not what the shop gave.
+        had_en, had_am = ("", had_am) if written_in(had_am) == "am" else (had_en, "")
+    in_english = had_en if english is None else _text(english)
+    in_amharic = had_am if amharic is None else _text(amharic)
+    if not in_english and not in_amharic:
+        raise ValidationFailed(*missing)
+    return in_english or in_amharic, in_amharic or in_english
+
+
+_NO_TITLE = ("title_required", "Give the item a title.")
+_NO_DESCRIPTION = ("description_required", "Say a few words about the item.")
 
 
 def create_listing(
@@ -118,15 +143,15 @@ def create_listing(
             raise ValidationFailed(
                 "stock_or_made_to_order", "Say how many you have, or choose made to order."
             )
-    title_en, description_en = _text(data.title_en), _text(data.description_en)
-    if not title_en:
-        raise ValidationFailed("title_required", "Give the item a title.")
+    title_en, title_am = _both(None, data.title_en, data.title_am, missing=_NO_TITLE)
+    description_en, description_am = _both(
+        None, data.description_en, data.description_am, missing=_NO_DESCRIPTION
+    )
     images.require_proposal_photos(db, photos)
     product = catalog.create_product(
         db, actor, category_id=data.category_id,
-        name_en=title_en, name_am=_text(data.title_am) or title_en,
-        description_en=description_en,
-        description_am=_text(data.description_am) or description_en,
+        name_en=title_en, name_am=title_am,
+        description_en=description_en, description_am=description_am,
         status=ProductStatus.DRAFT, owner_seller_id=seller.id, handmade=data.handmade,
     )  # fmt: skip
     images.add_proposal_photos(db, actor, product, photos)
@@ -249,18 +274,18 @@ def update_listing(
     }
     fields = changes.fields
     if fields & {"title_en", "title_am", "description_en", "description_am"}:
-        title_en = _text(changes.title_en) if "title_en" in fields else texts["en"].name
-        description_en = (
-            _text(changes.description_en) if "description_en" in fields else texts["en"].description
-        )
-        if not title_en:
-            raise ValidationFailed("title_required", "Give the item a title.")
-        title_am = (
-            _text(changes.title_am) if "title_am" in fields else texts["am"].name
-        ) or title_en
-        description_am = (
-            _text(changes.description_am) if "description_am" in fields else texts["am"].description
-        ) or description_en
+
+        def sent(field: str) -> str | None:
+            return _text(getattr(changes, field)) if field in fields else None
+
+        title_en, title_am = _both(
+            (texts["en"].name, texts["am"].name),
+            sent("title_en"), sent("title_am"), missing=_NO_TITLE,
+        )  # fmt: skip
+        description_en, description_am = _both(
+            (texts["en"].description, texts["am"].description),
+            sent("description_en"), sent("description_am"), missing=_NO_DESCRIPTION,
+        )  # fmt: skip
         catalog.update_product_text(
             db, actor, product.id, name_am=title_am, name_en=title_en,
             description_am=description_am, description_en=description_en,

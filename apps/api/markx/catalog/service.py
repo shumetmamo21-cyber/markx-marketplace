@@ -7,6 +7,7 @@ merged, never deleted.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -39,7 +40,7 @@ from markx.catalog.models import (
 )
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, mark_unseen, normalize_text, unseen_pattern
-from markx.core.slugs import slugify
+from markx.core.slugs import made_slug, slugify
 from markx.images import copies
 from markx.offers.models import Offer
 from markx.search import service as search
@@ -471,6 +472,19 @@ def _unique_product_slug(db: Session, wanted: str) -> str:
     raise Conflict("slug_exhausted", "Choose a different link name.")
 
 
+def _listing_slug(db: Session, name: str) -> str:
+    """The address of a shop's own listing: from its name, or a short one that MarkX makes
+    when the name has no Latin letter (D-147). Kept for ever: a new name changes no
+    address."""
+    if re.search("[a-z]", slugify(name)):
+        return _unique_product_slug(db, name)
+    for _ in range(20):
+        candidate = made_slug()
+        if db.scalar(select(Product.id).where(Product.slug == candidate)) is None:
+            return candidate
+    raise Conflict("slug_exhausted", "Choose a different link name.")
+
+
 def _set_product_text(
     db: Session, product_id: uuid.UUID, language: str, name: str, description: str
 ) -> None:
@@ -576,7 +590,11 @@ def create_product(
         rules = attribute_rules(db, category)
         clean_specs = _validate_specs(rules, specs or {})
         clean_variants = _validate_variants(rules, variants)
-    link_name = _unique_product_slug(db, slug or name_en)
+    link_name = (
+        _listing_slug(db, name_en)
+        if owner_seller_id is not None and not slug
+        else _unique_product_slug(db, slug or name_en)
+    )
     if status == ProductStatus.APPROVED:
         # Checked last, so a request with other mistakes hears about those.
         raise _photo_required()

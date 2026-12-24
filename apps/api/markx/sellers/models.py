@@ -355,3 +355,7 @@ class Store(UUIDPrimaryKey, Timestamps, Base):
     # Since when the logo is in the private store only, because staff suspended the
     # shop (D-145, `images/copies.py`); empty while buyers can open it.
     logo_public_copy_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "Your first steps" (D-147): when the shop first took its sign with the QR code, to
+    # print or to send, and when it closed the box.
+    sign_taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_steps_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

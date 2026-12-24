@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import re
+import secrets
 import unicodedata
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 MAX_SLUG_LENGTH = 80
+# Of an address that MarkX makes: no letter or digit that is taken for another, and no
+# vowel, so that it never spells a word.
+_MADE_FROM = "bcdfghjkmnpqrstvwxz23456789"
+_MADE_LENGTH = 7
+
+
+def made_slug() -> str:
+    """A short address for something whose name has no Latin letters (D-147)."""
+    return "p-" + "".join(secrets.choice(_MADE_FROM) for _ in range(_MADE_LENGTH))
 
 
 def slugify(text: str) -> str:

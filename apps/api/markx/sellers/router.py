@@ -42,7 +42,7 @@ from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.performance import service as performance
-from markx.sellers import buyer_payments, history, selectors, service
+from markx.sellers import buyer_payments, first_steps, history, selectors, service
 from markx.sellers.logos import logo_file
 from markx.sellers.models import BuyerPaymentAccount, DocumentType, Seller, Store
 from markx.sellers.schemas import (
@@ -55,6 +55,8 @@ from markx.sellers.schemas import (
     DocumentReviewIn,
     EarlierShopOut,
     EligibilityOut,
+    FirstStepIn,
+    FirstStepOut,
     InvitationIn,
     InvitationOut,
     LegalOut,
@@ -347,6 +349,25 @@ def _store_out(store: Store) -> StoreOut:
         areas_served=list(store.areas_served), telegram_channel=store.telegram_channel,
         logo_url=_own_logo_url(store),
     )  # fmt: skip
+
+
+@router.get("/{seller_id}/first-steps", response_model=list[FirstStepOut])
+def read_first_steps(context: StoreEditor, db: Db) -> list[FirstStepOut]:
+    """What a shop that was just approved still has to do (D-147), each step done or not;
+    empty once all are done or the shop closed the box."""
+    store = service.get_store(db, context.seller.id)
+    return [
+        FirstStepOut(key=step.key, done=step.done)
+        for step in first_steps.left(db, context.seller, store)
+    ]
+
+
+@router.post("/{seller_id}/first-steps", response_model=list[FirstStepOut])
+def note_first_step(body: FirstStepIn, context: StoreEditor, db: Db) -> list[FirstStepOut]:
+    """The shop took its sign with the QR code, or closed the box."""
+    first_steps.note(service.get_store(db, context.seller.id), body.what)
+    db.flush()
+    return read_first_steps(context, db)
 
 
 @router.get("/{seller_id}/store", response_model=StoreOut)
