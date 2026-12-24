@@ -3082,7 +3082,7 @@ export interface paths {
         };
         /**
          * Read Help
-         * @description How to reach MarkX for help, and the time a buyer has to report a problem (D-118).
+         * @description How to reach MarkX for help, and the numbers of its rules (D-118, D-142).
          */
         get: operations["read_help_api_v1_help_get"];
         put?: never;
@@ -7583,19 +7583,103 @@ export interface components {
         };
         /**
          * HelpOut
-         * @description What the Help page shows that staff may change (D-118).
+         * @description What the Help page and the guide for shops show that staff may change (D-118,
+         *     D-142): the numbers of MarkX's rules, each from where the rule itself reads it.
          */
         HelpOut: {
+            /** Bill Due Days */
+            bill_due_days: number;
+            /** Bill Pause After Days */
+            bill_pause_after_days: number;
+            /** Business Close Hour */
+            business_close_hour: number;
+            /** Business Open Hour */
+            business_open_hour: number;
+            /** Cancellation Pause Hours */
+            cancellation_pause_hours: number;
+            /** Cancellations Before Pause */
+            cancellations_before_pause: number;
+            /** Digital Silence Hours */
+            digital_silence_hours: number;
+            /** Emails Are Sent */
+            emails_are_sent: boolean;
+            /** Fee Cap Santim */
+            fee_cap_santim: number | null;
+            /**
+             * Fee Rate Bps
+             * @description Hundredths of one per cent; null: no rule.
+             */
+            fee_rate_bps: number | null;
+            /**
+             * Free Months
+             * @description A shop approved until `free_months_last_day` pays no fee so long; null once that day has passed.
+             */
+            free_months: number | null;
+            /** Free Months Last Day */
+            free_months_last_day: string | null;
+            /**
+             * Fulfilment Days
+             * @description Days after which an accepted order ends by itself.
+             */
+            fulfilment_days: number;
+            /** Guest Open Orders */
+            guest_open_orders: number;
+            /** Guest Order At Most Santim */
+            guest_order_at_most_santim: number;
+            /** Guests May Collect */
+            guests_may_collect: boolean;
+            /** Guests May Order */
+            guests_may_order: boolean;
+            /**
+             * Handover Attempts
+             * @description Wrong codes after which the code is locked.
+             */
+            handover_attempts: number;
+            /** Individuals May Sell */
+            individuals_may_sell: boolean;
+            /** Level To Be Seen */
+            level_to_be_seen: number;
+            /** Photos At Most */
+            photos_at_most: number;
+            /** Price Hidden After Days */
+            price_hidden_after_days: number;
+            /** Price Sinks After Days */
+            price_sinks_after_days: number;
+            /**
+             * Price Warning Days
+             * @description How many days before it is hidden the shop is told; fewer times when a price may stand only for so long.
+             */
+            price_warning_days: number[];
             /**
              * Problem Window Hours
              * @description Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).
              */
             problem_window_hours: number;
             /**
+             * Received Answer Days
+             * @description Days to answer "Did you get this order?".
+             */
+            received_answer_days: number;
+            /** Response Reminder Minutes */
+            response_reminder_minutes: number;
+            /** Response Window Minutes */
+            response_window_minutes: number;
+            /** Sellers By Invitation */
+            sellers_by_invitation: boolean;
+            /**
              * Support Contact
              * @description How people reach MarkX for help (setting `support.contact`), as the founder wrote it. Empty until the founder fills it in.
              */
             support_contact: string;
+            /** Telegram Removal Days */
+            telegram_removal_days: number;
+            /**
+             * Telegram Removal Wait Days
+             * @description Days that a new password or a newly confirmed address has to stand first.
+             */
+            telegram_removal_wait_days: number;
+            /** Telegram Sign In Minutes */
+            telegram_sign_in_minutes: number;
         };
         /**
          * ImageOrderIn

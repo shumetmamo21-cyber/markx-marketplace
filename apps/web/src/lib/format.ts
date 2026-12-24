@@ -100,3 +100,9 @@ export function addisDay(now: Date = new Date()): string {
 export function formatRating(average: number): string {
   return (Math.round(average * 10) / 10).toFixed(1);
 }
+
+/** A whole hour of a rule, "8:00" or "20:00"; in Amharic on the Ethiopian clock, without
+ * the "at" some parts of the day begin with: it stands after "from" and "until". */
+export function formatClock(hour: number, locale: Locale): string {
+  return locale === "am" ? ethiopianClockText(hour % 24, 0).replace(/^በ/, "") : `${hour}:00`;
+}

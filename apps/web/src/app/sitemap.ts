@@ -7,7 +7,7 @@ import { siteAddress } from "@/lib/link-card";
 export const dynamic = "force-dynamic";
 
 /** The public pages that are not a product, a shop or a category. */
-export const PUBLIC_PAGES = ["", "/categories", "/help", "/banned-items"];
+export const PUBLIC_PAGES = ["", "/categories", "/selling", "/help", "/banned-items"];
 
 // Every page that everybody may open, each in both languages (D-141).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

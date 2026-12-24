@@ -14,7 +14,7 @@ import { safeNext } from "@/lib/safe-next";
 import { getGuestCheckoutTerms, getMe, getSignInMethods } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
-import { BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/sign-in">) => titled(params, (t) => t.auth.title);
 
@@ -107,6 +107,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {selling && !me ? null : (
             <PageLink href={`/${lang}/seller`} className={BUTTON_QUIET}>{t.account.becomeSeller}</PageLink>
           )}
+          <p><PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.link}</PageLink></p>
         </section>
       )}
     </div>

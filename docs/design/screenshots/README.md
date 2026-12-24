@@ -28,3 +28,4 @@ The names say what a picture shows:
 - [A shop is told before its products are hidden](prices-confirmed.md): 4 pages and the bot's messages
 - [Who asks for a product gets an answer](asked-for.md): 6 pages and the bot's messages
 - [What a link that is sent shows](link-card.md): the cards of a chat, and the icon
+- [A guide for shops, and Help](selling-guide.md): 3 pages, and the guide on paper

@@ -192,13 +192,17 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def email_goes_out(db: DbSession) -> bool:
+    """Whether this server sends email at all."""
+    return get_config().email_on and settings.get_int(db, "email.daily_total") > 0
+
+
 def email_can_reset(db: DbSession, user: User) -> bool:
     """Whether "Forgot password?" by email works for this account: this server
     sends email, its owner has confirmed the address (P-122-6), and it is no
     staff account, which no link by email ever opens (P-119-10)."""
     return (
-        get_config().email_on
-        and settings.get_int(db, "email.daily_total") > 0
+        email_goes_out(db)
         and user.email_confirmed_at is not None
         and service.active_staff_for(db, user.id) is None
     )
