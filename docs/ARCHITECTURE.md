@@ -405,8 +405,9 @@ serve private files only through a personal link like the two above.
 A shop's logo (S-03, D-106) is one public WebP file,
 `<stores.logo_key>-256.webp` (`markx/sellers/logos.py`), drawn again from the
 upload like a picture. **A new kind of stored file must also be added to
-`markx/backup/references.py` and the copy tool**, or every backup set counts
-it as an unclassified reference and is incomplete.
+`markx/core/files.py` (its kind in `KINDS`), `markx/backup/references.py` (the rows that name it), the
+copy tool and `scripts/one_of_everything.py`**, or the rehearsal of a restore on
+GitHub fails (D-138).
 
 `scripts/copy_files_to_object_storage.py` copies an existing local
 installation's files into the buckets under the same keys: a dry run by
@@ -497,6 +498,9 @@ worker is on every request's path. The two meet through `backup_runs`
   sources are read-only by construction.
 - `restore.py`: verifies a set completely before writing, restores into a
   new database and empty stores, and checks the result.
+- `weekly.py` (D-138): once a week two whole sets are read and checked against what
+  was written down; `place.py`: whether the backups really leave this server;
+  `contents.py`: the rehearsal's comparison with the original, byte for byte.
 - `retention.py`, `drill.py`, `records.py`, `config.py` (staging and
   production refuse anything but an off-server https destination).
 

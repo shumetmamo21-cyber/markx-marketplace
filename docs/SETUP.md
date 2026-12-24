@@ -215,7 +215,8 @@ uv run python -m markx.backup verify --set <id> --deep \
 uv run python -m markx.backup restore --set <id> --target-db markx_restored --confirm-target markx_restored \
   --target-files-dir /tmp/markx-restored-files \
   --recovery-key ~/markx-backup-keys/recovery.key --signer ~/markx-backup-keys/signer-public.key
-uv run python -m markx.backup drill --seed-sample-files \
+uv run python -m scripts.one_of_everything   # after seed_demo: a row in every table, a file of every kind
+uv run python -m markx.backup drill --everything \
   --recovery-key ~/markx-backup-keys/recovery.key --signer ~/markx-backup-keys/signer-public.key
 ```
 

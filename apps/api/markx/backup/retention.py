@@ -154,12 +154,16 @@ def plan_blobs(
             return
         needed |= blobs
     result.needed = needed
-    if not needed and any(s.status == manifest_mod.STATUS_COMPLETE for s in kept):
+    stored = list(destination.list("objects/"))
+    # A list also names blobs that never were (BK-15), so it is never empty: what
+    # counts is whether any blob that is there is named.
+    named = any(obj.key.rsplit("/", 1)[-1] in needed for obj in stored)
+    if not named and any(s.status == manifest_mod.STATUS_COMPLETE for s in kept):
         # A complete set with no files is possible (an empty marketplace), but
         # deleting every blob on that basis is not a risk worth taking.
         result.notes.append("kept sets list no blobs: no blob is deleted")
         return
-    for obj in destination.list("objects/"):
+    for obj in stored:
         blob = obj.key.rsplit("/", 1)[-1]
         if blob not in needed and now - obj.last_modified > grace:
             result.delete_blobs.append(obj.key)

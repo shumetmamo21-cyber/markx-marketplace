@@ -2,7 +2,8 @@
 
     python -m markx.backup keygen --out DIR        make the keys (once, off the server)
     python -m markx.backup run                     one backup set now
-    python -m markx.backup serve                   the service: daily, with retries
+    python -m markx.backup serve                   the service: daily, with retries, and once a
+                                                   week a check of two whole sets (BK-11)
     python -m markx.backup check                   exit 0 if a verified set is fresh enough
     python -m markx.backup list                    the sets at the destination
     python -m markx.backup record-drill --report F enter an off-server drill's result (server)
@@ -24,11 +25,13 @@ Nothing secret is ever printed.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
 import hashlib
 import json
 import logging
 import os
+import re
 import signal
 import sys
 import time
@@ -43,8 +46,16 @@ from markx.backup import crypto, escrow, heartbeat
 from markx.backup.config import BackupConfig
 from markx.backup.database import PgServer
 from markx.backup.destination import DestinationError, make_destination
+from markx.backup.place import HERE, where_it_goes
 from markx.backup.records import Recorder, RunRecord
-from markx.backup.restore import FileTargets, list_sets, read_manifest, restore_set, verify_set
+from markx.backup.restore import (
+    FileTargets,
+    Report,
+    list_sets,
+    read_manifest,
+    restore_set,
+    verify_set,
+)
 from markx.backup.retention import prune
 from markx.backup.runner import (
     BackupContext,
@@ -55,6 +66,7 @@ from markx.backup.runner import (
     seconds_until,
 )
 from markx.backup.sources import make_source
+from markx.backup.weekly import due, run_weekly_check
 
 logger = logging.getLogger("markx.backup")
 EXIT_FAILED, EXIT_USAGE, EXIT_SKIPPED = 1, 2, 3
@@ -226,6 +238,16 @@ def _sleep(seconds: float) -> None:
         time.sleep(min(5.0, max(0.0, end - time.monotonic())))
 
 
+def _refuse_this_server(config: BackupConfig) -> None:
+    """BK-8: the service does not start when its backups would stay on this server."""
+    if where_it_goes(config) == HERE:
+        raise SystemExit(
+            "backup destination refused: its address is this server's own, or in its private "
+            "network. A backup on the server is lost with the server (BK-8) / የምትኬው ቦታ "
+            "አድራሻ የዚሁ ሰርቨር ወይም የውስጥ ኔትወርኩ ነው። በዚያው ሰርቨር ላይ ያለ ምትኬ ከሰርቨሩ ጋር አብሮ ይጠፋል"
+        )
+
+
 def _refuse_an_unsafe_destination(ctx: BackupContext) -> None:
     """The service does not start against a bucket it must not use: one
     without the required object lock (BK-1), a public one, a missing one. A
@@ -244,6 +266,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     """Backups only. It never deletes anything at the destination: retention
     runs elsewhere, with its own key (BK-1; `prune`)."""
     config = _config(service=True)
+    _refuse_this_server(config)
     ctx = _context(config)
     _refuse_an_unsafe_destination(ctx)
     signal.signal(signal.SIGTERM, _on_term)
@@ -252,13 +275,21 @@ def cmd_serve(args: argparse.Namespace) -> int:
           f"{ctx.destination.identity} ({'off-server' if ctx.destination.offsite else 'NOT off-server'})",
           flush=True)  # fmt: skip
     say(_heartbeat_state(config), flush=True)
+    at_night = False
     while not _stop:
         attempts = run_with_retries(
             lambda: run_backup(ctx), attempts=config.retry_attempts,
             delay_seconds=config.retry_delay_seconds, sleep=_sleep,
         )  # fmt: skip
         _report_outcome(attempts.outcomes[-1])
+        # The weekly check of the sets themselves (BK-11): at night, so not after the
+        # first set, which is made whenever the service starts.
+        if at_night and not _stop and due(ctx, datetime.now(UTC)):
+            checked = run_weekly_check(ctx, stop=lambda: _stop)
+            say(f"weekly check of the backups: {checked.status}"
+                + (f" ({checked.error_code})" if checked.error_code else ""), flush=True)  # fmt: skip
         _sleep(seconds_until(config.hour_utc, datetime.now(UTC)))
+        at_night = True
     return 0
 
 
@@ -276,18 +307,31 @@ def cmd_list(args: argparse.Namespace) -> int:
     for backup_id in list_sets(destination):
         try:
             body = read_manifest(destination, backup_id, signers)
-            files = body["files"]
-            say(f"{backup_id}  {body['status']:<10}  release {body['application']['release']}  "
-                  f"{body['database']['rows']} rows  {files['object_count']} files "
-                  f"({files['total_bytes']} bytes)")  # fmt: skip
+            line = f"{backup_id}  {body['status']:<10}  release {body['application']['release']}"
+            if "rows" in body["database"]:  # a set from before D-138 says it in the open
+                line += (f"  {body['database']['rows']} rows  {body['files']['object_count']} "
+                         f"files ({body['files']['total_bytes']} bytes)")  # fmt: skip
+            say(line)
         except Exception as exc:
             say(f"{backup_id}  REFUSED     {getattr(exc, 'reason', type(exc).__name__)}")
     return 0
 
 
-def _write_report(path: str | None, data: dict[str, Any]) -> None:
-    if path:
-        Path(path).write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+def _write_report(path: str | None, data: dict[str, Any]) -> bool:
+    """Beside the one that is there, and then in its place: a disk that is full
+    leaves the earlier report whole (BK-16)."""
+    if not path:
+        return False
+    beside = Path(f"{path}.tmp")
+    try:
+        beside.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+        os.replace(beside, path)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            beside.unlink(missing_ok=True)
+        say(f"the report could not be written to {path}: {type(exc).__name__}", file=sys.stderr)
+        return False
+    return True
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -358,6 +402,13 @@ def _target_files(args: argparse.Namespace, config: BackupConfig) -> FileTargets
 def cmd_restore(args: argparse.Namespace) -> int:
     config = _config(service=False)
     _not_on_a_server(config, "a restore", _RECOVERY_KEY_STAYS_OFF)
+    # BK-16: a report before anything begins, so that even a machine that loses its
+    # power in the middle leaves one that does not say "passed".
+    path = args.report or f"restore-report-{re.sub('[^A-Za-z0-9-]', '_', args.set)}.json"
+    begun = Report(args.set)
+    begun.check("the restore ran to its end", False, "it was begun and has not ended")
+    _write_report(path, begun.as_dict())
+    signal.signal(signal.SIGTERM, _interrupt)
     report = restore_set(
         destination=make_destination(config), backup_id=args.set, signers=_signers(args.signer),
         keys=_keys(args.recovery_key), server=PgServer.from_environment(),
@@ -365,9 +416,16 @@ def cmd_restore(args: argparse.Namespace) -> int:
         bootstrap_script=_default_bootstrap(), psql_command=config.psql_command,
         pg_restore_command=config.pg_restore_command, accept_incomplete=args.accept_incomplete,
     )  # fmt: skip
+    written = _write_report(path, report.as_dict())
     say(report.text())
-    _write_report(args.report, report.as_dict())
+    if written:
+        say(f"the report: {path}")
     return 0 if report.passed else EXIT_FAILED
+
+
+def _interrupt(signum: int, frame: FrameType | None) -> None:
+    """Told to stop: as if somebody had pressed Ctrl-C, so that it is cleaned up."""
+    raise KeyboardInterrupt
 
 
 def cmd_drill(args: argparse.Namespace) -> int:
@@ -377,8 +435,11 @@ def cmd_drill(args: argparse.Namespace) -> int:
     _not_on_a_server(config, "the drill", _RECOVERY_KEY_STAYS_OFF)
     secrets_ = _drill_secrets(args, config)
     if args.from_destination:
-        if args.seed_sample_files:
-            raise SystemExit("--seed-sample-files takes a new backup; not with --from-destination")
+        if args.seed_sample_files or args.everything:
+            raise SystemExit(
+                "--seed-sample-files and --everything take a new backup; not with "
+                "--from-destination"
+            )
         offsite = run_offsite_drill(
             config, make_destination(config), superuser=PgServer.from_environment(),
             keys=_keys(args.recovery_key), signers=_signers(args.signer),
@@ -402,6 +463,7 @@ def cmd_drill(args: argparse.Namespace) -> int:
     result = run_drill(
         ctx, superuser=PgServer.from_environment(), keys=_keys(args.recovery_key),
         signers=_signers(args.signer, config), bootstrap_script=_default_bootstrap(), inject=inject,
+        everything=args.everything,
     )  # fmt: skip
     say(result.text())
     _write_report(args.report, result.as_dict())
@@ -419,7 +481,7 @@ def cmd_record_drill(args: argparse.Namespace) -> int:
     step passed when it ran, and a restore of what the set's signed manifest
     says it holds (`drill.report_problems`). A report that says PASSED but
     does not show it is recorded as a FAILED drill (the watch then alerts)."""
-    from markx.backup.drill import report_problems
+    from markx.backup.drill import manifest_with_details, report_problems
     from markx.backup.restore import SetRefused, read_original_manifest
 
     config = _config(service=False)
@@ -440,7 +502,7 @@ def cmd_record_drill(args: argparse.Namespace) -> int:
         manifest = read_original_manifest(destination, backup_id, _signers(args.signer, config))
     except SetRefused as exc:
         raise SystemExit(f"the report's set {backup_id} is refused: {exc.reason}") from None
-    problems = report_problems(report, manifest)
+    problems = report_problems(report, manifest_with_details(report, manifest))
     passed = not problems
     restore = report.get("restore") if isinstance(report.get("restore"), dict) else {}
     record = RunRecord(kind="drill", environment=config.env, destination=destination.identity,
@@ -667,11 +729,13 @@ def _seed_samples(config: BackupConfig) -> None:
         stores = {"private": get_private_storage(), "public": get_public_storage()}
     # Distinct bytes per file (trailing bytes after the image end), so each has its own blob.
     for n in range(3):
-        stores["private"].put(f"drill-samples/document-{n}.png", _PNG + bytes([n]), "image/png")
-        stores["public"].put(
-            f"drill-samples/picture-{n}-320.webp", _WEBP + bytes([n]), "image/webp"
+        stores["private"].put(
+            f"seller-documents/drill-sample-{n}.png", _PNG + bytes([n]), "image/png"
         )
-    say("seeded 3 private and 3 public sample files under drill-samples/")
+        stores["public"].put(
+            f"products/drill-sample-{n}-320.webp", _WEBP + bytes([n]), "image/webp"
+        )
+    say("seeded 3 private and 3 public sample files, named drill-sample")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -751,6 +815,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--signer", action="append", default=[])
     p.add_argument("--report")
     p.add_argument("--seed-sample-files", action="store_true")
+    p.add_argument(
+        "--everything",
+        action="store_true",
+        help="compare every table and file with the original, byte for byte, and fail when one "
+        "kind has no example (scripts/one_of_everything.py makes them; laptop and CI)",
+    )
     p.add_argument(
         "--from-destination",
         action="store_true",

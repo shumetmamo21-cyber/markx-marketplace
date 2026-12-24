@@ -2,13 +2,18 @@
 
 The manifest is written last; its presence, a valid signature from a
 trusted signer and `status == "complete"` are what make a set a recovery
-point. It holds no secret and no file content or file key: counts, sizes,
-hashes, the release, table names and the destination's identity. The file
-list itself is in the encrypted `files.index.mxb`.
+point. It is not encrypted, because retention and the weekly check read it
+without the recovery key, so it holds nothing that says how large the business
+is (BK-15, D-138): no row or file is counted, no table is named. What counts is in
+`details.mxb`, encrypted like the file list `files.index.mxb`, and named here by
+its hash; `merge` puts it back once it was opened. A set made before D-138 has
+everything in its manifest and no such piece. What remains here: hashes, times, the
+release, key ids and the destination's identity.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import UTC, datetime
@@ -45,6 +50,42 @@ def blob_key(blob_id: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{64}", blob_id):
         raise ValueError("not a blob id")
     return f"objects/{blob_id[:2]}/{blob_id}"
+
+
+# What the manifest does not say in the open (BK-15).
+_COUNTED = {
+    "database": ("tables", "rows", "row_counts", "plaintext_bytes", "ciphertext_bytes"),
+    "files": (
+        "blob_count", "object_count", "total_bytes", "stores", "referenced", "missing_references",
+        "missing_by_kind", "unclassified_references", "new_blobs", "reused_blobs",
+        "verified_blobs", "skipped",
+    ),
+}  # fmt: skip
+
+
+def split(body: dict[str, Any], *, salt: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The manifest as it is written, and the part of it that is encrypted. The
+    salt keeps the hash of a few small numbers from being guessed."""
+    open_part, details = dict(body), {"backup_id": body["backup_id"], "salt": salt}
+    for section, names in _COUNTED.items():
+        open_part[section] = {k: v for k, v in body[section].items() if k not in names}
+        details[section] = {k: body[section][k] for k in names if k in body[section]}
+    return open_part, details
+
+
+def merge(manifest: dict[str, Any], details: bytes) -> dict[str, Any]:
+    """The whole manifest again. `details` is what `details.mxb` holds: refused
+    unless it is exactly what the signed manifest names."""
+    named = manifest["details"]
+    if hashlib.sha256(details).hexdigest() != named["plaintext_sha256"]:
+        raise ManifestRefused("details_do_not_match")
+    found = json.loads(details)
+    if found.get("backup_id") != manifest["backup_id"]:
+        raise ManifestRefused("details_belong_to_another_set")
+    return {
+        **manifest,
+        **{section: {**manifest[section], **found[section]} for section in _COUNTED},
+    }
 
 
 def new_backup_id(now: datetime, token: str) -> str:

@@ -69,6 +69,7 @@ from cryptography.fernet import Fernet
 
 from markx.backup import manifest as manifest_mod
 from markx.backup.config import BackupConfig
+from markx.backup.contents import compare_files, compare_tables
 from markx.backup.copies import Copies, download_matching
 from markx.backup.crypto import RecoveryKey, SignerKey, generate_keys
 from markx.backup.database import PgServer, RestoreFailed, database_exists, drop_database
@@ -138,11 +139,17 @@ class DrillResult:
     # RN-1: files of the set written again since it was made.
     overwritten: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # D-138: the restored copy beside the original, byte for byte (the rehearsal).
+    contents: list[tuple[str, bool, str]] = field(default_factory=list)
 
     def text(self) -> str:
         lines = [f"RECOVERY DRILL of set {self.backup_id}"]
         if self.restore is not None:
             lines.append(self.restore.text())
+        for name, ok, detail in self.contents:
+            lines.append(
+                f"  {'ok  ' if ok else 'FAIL'}  compared: {name}{': ' + detail if detail else ''}"
+            )
         for name, ok, detail in self.secrets:
             lines.append(
                 f"  {'ok  ' if ok else 'FAIL'}  secrets: {name}{': ' + detail if detail else ''}"
@@ -160,6 +167,7 @@ class DrillResult:
         return {"passed": self.passed, "backup_id": self.backup_id,
                 "restore": self.restore.as_dict() if self.restore else None,
                 "injections": [{"name": n, "refused": ok, "detail": d} for n, ok, d in self.injections],
+                "contents": [{"name": n, "ok": ok, "detail": d} for n, ok, d in self.contents],
                 "secrets": [{"name": n, "ok": ok, "detail": d} for n, ok, d in self.secrets],
                 "overwritten": self.overwritten, "warnings": self.warnings,
                 "notes": self.notes, "kind": self.kind, "started_at": self.started_at.isoformat(),
@@ -248,7 +256,12 @@ def inject_failures(
     # overwritten at the destination is still copied as it was verified).
     set_keys = [manifest_mod.manifest_key(backup_id), manifest["database"]["object"],
                 manifest["files"]["index_object"], manifest["files"]["blobs_object"]]  # fmt: skip
-    blob_keys = sorted({manifest_mod.blob_key(b) for b in blob_ids})
+    if "details" in manifest:
+        set_keys.append(manifest["details"]["object"])
+    # The list also names blobs that never were (BK-15); every real one was read
+    # and checked a moment ago.
+    there = {obj.key for obj in destination.list("objects/")} | versions.keys()
+    blob_keys = sorted({manifest_mod.blob_key(b) for b in blob_ids} & there)
     for key in set_keys + blob_keys:
         _copy(destination, pristine, key, scratch, versions.get(key))
     copy = LocalDestination(case_root, prefix="markx")
@@ -290,7 +303,7 @@ def inject_failures(
 
         fresh()
         edited = json.loads(copy.read_bytes(manifest_key, limit=2**24))
-        edited["database"]["rows"] = int(edited["database"]["rows"]) + 1
+        edited["completed_at"] = "2000-01-01T00:00:00+00:00"
         _replace(copy, manifest_key, json.dumps(edited).encode(), scratch)
         expect_refused(INJECTED_EDITED_MANIFEST,
                        verify_set(destination=copy, backup_id=backup_id, signers=signers, keys=keys,
@@ -598,8 +611,11 @@ def run_offsite_drill(
 def run_drill(
     ctx: BackupContext, *, superuser: PgServer, keys: dict[str, RecoveryKey],
     signers: list[SignerKey], bootstrap_script: Path, inject: bool, record: bool = True,
+    everything: bool = False,
 ) -> DrillResult:  # fmt: skip
-    """The rehearsal, on a laptop and in CI: a backup is taken first."""
+    """The rehearsal, on a laptop and in CI: a backup is taken first. With
+    `everything` the restored copy is then compared with the original, byte for
+    byte, and one example of each table and kind of file must be there (D-138)."""
     config = ctx.config
     refuse_on_a_server(config)
     problem = socket_problem(superuser)
@@ -627,6 +643,11 @@ def run_drill(
                    config=config, superuser=superuser, keys=keys, signers=signers,
                    bootstrap_script=bootstrap_script, inject=inject, target_db=target_db,
                    scratch=scratch, targets=disposable)  # fmt: skip
+        if everything and result.passed:
+            result.contents = compare_tables(
+                superuser, config.database, target_db, before=started
+            ) + compare_files(ctx.source, disposable.targets.stores)
+            result.passed = all(ok for _, ok, _ in result.contents)
         return result
     finally:
         _cleanup(result, superuser, target_db, disposable, scratch)
@@ -636,6 +657,7 @@ def run_drill(
         if not result.passed:
             failed = [n for n, ok, _ in (result.restore.checks if result.restore else []) if not ok]
             failed += [f"injected:{n}" for n, ok, _ in result.injections if not ok]
+            failed += [f"compared:{n}" for n, ok, _ in result.contents if not ok]
             run.error_code = "drill_failed"
             run.error_summary = ", ".join(failed)[:500] or "; ".join(result.notes)[:500]
         run.details = {
@@ -676,6 +698,20 @@ def _dict(value: Any) -> dict[str, Any]:
 
 def _rows(items: Any) -> list[dict[str, Any]]:
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+
+def manifest_with_details(report: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
+    """The whole manifest, for a server that holds no recovery key: what the set
+    counts is encrypted since D-138 (BK-15), and the drill, which opened it,
+    brings it in its report. It is believed only when it is exactly what the
+    signed manifest names. Without it nothing in the report can match."""
+    if "details" not in manifest:
+        return manifest
+    brought = _dict(_dict(report.get("restore")).get("facts")).get("set_details")
+    try:
+        return manifest_mod.merge(manifest, str(brought or "").encode("ascii"))
+    except (manifest_mod.ManifestRefused, UnicodeEncodeError):
+        return {**manifest, "files": {**manifest["files"], "object_count": -1, "blob_count": 1}}
 
 
 def report_problems(report: dict[str, Any], manifest: dict[str, Any]) -> list[str]:

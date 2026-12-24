@@ -283,21 +283,23 @@ def test_the_api_keeps_its_files_in_google_with_no_key(on_gcs: GCSStandIn) -> No
     assert isinstance(public, GCSObjectStore)
     assert (private.bucket, public.bucket) == (GCS_PRIVATE, GCS_PUBLIC)
     picture = _png(16)
-    private.put("sellers/1/doc.png", picture, "image/png")
-    assert private.get("sellers/1/doc.png") == picture
-    head = private.head("sellers/1/doc.png")
+    private.put("seller-documents/1/doc.png", picture, "image/png")
+    assert private.get("seller-documents/1/doc.png") == picture
+    head = private.head("seller-documents/1/doc.png")
     assert (head.size, head.content_type) == (len(picture), "image/png")
-    assert private.exists("sellers/1/doc.png")
-    private.delete("sellers/1/doc.png")
-    private.delete("sellers/1/doc.png")  # removing what is not there is no error
-    assert not private.exists("sellers/1/doc.png")
+    assert private.exists("seller-documents/1/doc.png")
+    private.delete("seller-documents/1/doc.png")
+    private.delete("seller-documents/1/doc.png")  # removing what is not there is no error
+    assert not private.exists("seller-documents/1/doc.png")
     with pytest.raises(StoredFileMissing):
-        private.get("sellers/1/doc.png")
+        private.get("seller-documents/1/doc.png")
     stored = on_gcs.buckets[GCS_PUBLIC]
     public.put("products/p/1.png", picture, "image/png")
     assert stored.live("products/p/1.png").cache_control == "public, max-age=86400"
-    private.put("sellers/1/doc2.png", picture, "image/png")
-    assert on_gcs.buckets[GCS_PRIVATE].live("sellers/1/doc2.png").cache_control == "no-store"
+    private.put("seller-documents/1/doc2.png", picture, "image/png")
+    assert (
+        on_gcs.buckets[GCS_PRIVATE].live("seller-documents/1/doc2.png").cache_control == "no-store"
+    )
 
 
 def test_the_store_keeps_every_rule_of_the_other_stores(on_gcs: GCSStandIn) -> None:
@@ -305,14 +307,14 @@ def test_the_store_keeps_every_rule_of_the_other_stores(on_gcs: GCSStandIn) -> N
     with pytest.raises(StoredFileRefused):
         private.put("../escape.png", _png(), "image/png")
     with pytest.raises(StoredFileRefused):
-        private.put("a.png", b"not a picture", "image/png")
+        private.put("seller-documents/a.png", b"not a picture", "image/png")
     with pytest.raises(StoredFileRefused):
-        private.put("a.pdf", b"%PDF-1.7", "application/pdf")
+        private.put("seller-documents/a.pdf", b"%PDF-1.7", "application/pdf")
     # Bytes that changed on the way in do not count as the file.
-    private.put("c.png", _png(), "image/png")
+    private.put("seller-documents/c.png", _png(), "image/png")
     on_gcs.corrupt_downloads = True
     with pytest.raises(StorageUnavailable) as damaged:
-        private.get("c.png")
+        private.get("seller-documents/c.png")
     assert damaged.value.reason == "checksum_mismatch"
     on_gcs.corrupt_downloads = False
     on_gcs.put_object(GCS_PRIVATE, "huge.png", b"\x89PNG\r\n\x1a\n" + b"0" * 30_000_000)
@@ -320,7 +322,7 @@ def test_the_store_keeps_every_rule_of_the_other_stores(on_gcs: GCSStandIn) -> N
         private.get("huge.png")
     assert huge.value.reason == "object_too_large"
     with pytest.raises(StorageUnavailable) as no_link:
-        private.signed_url("c.png", expires_in=60)
+        private.signed_url("seller-documents/c.png", expires_in=60)
     assert no_link.value.reason == "signed_links_need_a_key"
 
 

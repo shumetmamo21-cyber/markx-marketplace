@@ -18,11 +18,12 @@
   this order?", old records that go, and answers about people's data (D-134); a
   Telegram account taken off for good, and staff who can end a digital order (D-135);
   the main journeys also in the engines of Safari and Firefox, and on a small, slow
-  phone (D-136); a picture that was taken down is gone for everybody (D-137).
+  phone (D-136); a picture that was taken down is gone for everybody (D-137); a rehearsal that
+  brings back one of everything, byte for byte, and a weekly check of the backups (D-138).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-137 was deployed by the
+version the founder last put there; **none of D-126 to D-138 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -133,6 +134,21 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Backups that prove themselves (23 December 2026, D-138)
+
+**Part 2 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part2`, from `main` at `37f1238`. No migration; nothing
+deployed; no account or paid resource. Four PROVISIONAL values, P-138-1 to P-138-4. The
+audit's items BK-8, BK-11, BK-13, BK-14, BK-15 and BK-16 are closed. Details:
+`docs/DECISIONS.md`, D-138; what to do with each alert: `docs/runbooks/backup-and-restore.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. The rehearsal brings back one of everything, byte for byte; a new kind of file makes it fail | `drill --everything` and `scripts/one_of_everything.py` | The step "Backup, off-server copy and recovery drill" on GitHub; `test_d138_backups_that_prove_themselves.py` |
+| 2. The six findings | A weekly check, the place, strangers, every page, nothing counted in the open, always a report | The same, `test_d138_backup_place.py`, `test_backup_monitoring.py` |
+| 3. A doubt is an alert and stops nothing | Each doubt has its own | `test_backup_monitoring.py` |
+| 4. The sets that exist already | Read as before | `test_a_set_from_before_is_checked_brought_back_and_kept_as_before` |
 
 ## What the second look left (23 December 2026, D-137)
 

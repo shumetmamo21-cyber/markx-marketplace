@@ -29,9 +29,36 @@ from typing import Any, LiteralString
 
 from psycopg import Connection, sql
 
+from markx.core.files import KINDS
 from markx.core.storage import StoreName
 from markx.images.service import MAIN_SIDE, THUMB_SIDE
 from markx.sellers.logos import logo_file
+
+# Columns named like a file's that name none.
+NOT_FILES = frozenset(
+    {
+        "categories.path",
+        "ops_alerts.key",
+        "product_variants.attribute_key",
+        "products.proposal_key",
+        "rate_limit_counters.bucket",
+        "search_documents.category_path",
+        "settings.key",
+        "order_items.image_key",  # nothing writes it: see `unclassified_references`
+    }
+)
+
+
+def unnamed_columns(conn: Connection[Any]) -> list[str]:
+    """Columns that look like a file's name and that nobody has decided about."""
+    known = {column for kind in KINDS.values() for column in kind.columns} | NOT_FILES
+    rows = conn.execute(
+        "select table_name || '.' || column_name from information_schema.columns "
+        "where table_schema = 'public' and data_type in ('text', 'character varying') "
+        "and column_name ~ '(^|_)(key|file|path|object|blob|bucket|url|image|photo|picture|video|"
+        "document|attachment)$' and column_name !~ '^(idempotency|proposal)_key$' order by 1"
+    ).fetchall()
+    return [str(row[0]) for row in rows if str(row[0]) not in known]
 
 
 @dataclass(frozen=True, slots=True, order=True)

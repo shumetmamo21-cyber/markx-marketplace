@@ -5,6 +5,7 @@ application's role can read it and cannot write it."""
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -200,3 +201,83 @@ def test_the_record_cannot_say_something_impossible(
 ) -> None:
     with pytest.raises(DBAPIError, match=constraint):
         _run(migrator_engine, **fields)
+
+
+# -- the weekly check, strangers and the place (D-138) ----------------------------------------
+
+
+def _quiet(engine: Engine, **details: Any) -> None:
+    """A good backup, a drill and a weekly check: nothing to say."""
+    _run(engine, details=json.dumps(details))
+    for kind in ("drill", "verify"):
+        _run(engine, kind=kind, started_at=NOW - timedelta(days=3, minutes=5),
+             finished_at=NOW - timedelta(days=3))  # fmt: skip
+
+
+def test_a_damaged_set_is_critical_until_a_later_check_reads_it_well(
+    db: DbSession, migrator_engine: Engine, watched: None
+) -> None:
+    _quiet(migrator_engine, readable_by_strangers=False, place="elsewhere")
+    assert _watch(db) == {}
+    _run(migrator_engine, kind="verify", status="failed", verified=False,
+         error_code="a_set_is_damaged", error_summary="20261118T000000Z-0a1b2c3d: blob x: altered",
+         started_at=NOW - timedelta(hours=5), finished_at=NOW - timedelta(hours=4))  # fmt: skip
+    alerts = _watch(db)
+    assert set(alerts) == {"backup.set_damaged"}
+    assert alerts["backup.set_damaged"].severity == "critical"
+    assert "altered" in alerts["backup.set_damaged"].summary
+    # The next night the place does not answer: that says nothing about the set.
+    _run(migrator_engine, kind="verify", status="failed", verified=False,
+         error_code="destination:unreachable", started_at=NOW - timedelta(hours=3),
+         finished_at=NOW - timedelta(hours=3))  # fmt: skip
+    assert set(_watch(db)) == {"backup.set_damaged", "backup.check_failed"}
+    _run(migrator_engine, kind="verify", started_at=NOW - timedelta(minutes=30),
+         finished_at=NOW - timedelta(minutes=20))  # fmt: skip
+    assert _watch(db) == {}
+
+
+def test_a_doubt_and_a_check_that_never_ends_well_are_said(
+    db: DbSession, migrator_engine: Engine, watched: None
+) -> None:
+    _quiet(migrator_engine)
+    _run(migrator_engine, kind="verify", status="incomplete", verified=False,
+         error_code="blobs_not_comparable")  # fmt: skip
+    alerts = _watch(db)
+    assert set(alerts) == {"backup.check_in_doubt"}
+    assert alerts["backup.check_in_doubt"].severity == "warning"
+
+
+def test_no_weekly_check_for_too_long_is_said_but_not_on_the_first_days(
+    db: DbSession, migrator_engine: Engine, watched: None
+) -> None:
+    _run(migrator_engine)
+    _run(migrator_engine, kind="drill")
+    assert _watch(db) == {}  # the first backup is an hour old
+    # Backups from before there was a weekly check are no reason: the first days
+    # after this version comes to the server are quiet.
+    _run(migrator_engine, started_at=NOW - timedelta(days=90), finished_at=NOW - timedelta(days=90))
+    assert _watch(db) == {}
+    _run(migrator_engine, started_at=NOW - timedelta(days=11), finished_at=NOW - timedelta(days=11),
+         details=json.dumps({"place": "elsewhere"}))  # fmt: skip
+    assert set(_watch(db)) == {"backup.check_overdue"}
+    _run(migrator_engine, kind="verify")
+    assert _watch(db) == {}
+
+
+@pytest.mark.parametrize(
+    ("details", "key", "severity"),
+    [
+        ({"readable_by_strangers": True}, "backup.readable_by_strangers", "critical"),
+        ({"readable_by_strangers": "unknown: timeout"}, "backup.privacy_in_doubt", "warning"),
+        ({"place": "unknown: the name does not resolve"}, "backup.place_in_doubt", "warning"),
+    ],
+)
+def test_a_backup_strangers_can_read_and_every_doubt_is_an_alert_and_stops_nothing(
+    db: DbSession, migrator_engine: Engine, watched: None, details: Any, key: str, severity: str
+) -> None:
+    _quiet(migrator_engine, **details)
+    alerts = _watch(db)
+    assert set(alerts) == {key}
+    assert alerts[key].severity == severity
+    # The backup itself counts as good: nothing says that it is missing.
+    assert "backup.stale" not in alerts
