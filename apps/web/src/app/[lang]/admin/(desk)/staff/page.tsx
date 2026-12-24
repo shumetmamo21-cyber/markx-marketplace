@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { AuthenticatorLink } from "@/components/admin/AuthenticatorLink";
 import { StaffActiveForm, StaffRoleForm } from "@/components/admin/StaffAccounts";
 import { InvitationLink } from "@/components/InvitationLink";
 import { NotLoaded } from "@/components/NotLoaded";
@@ -11,6 +12,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { lostWords } from "@/lib/staff-key-words";
 import { STAFF_ROLES } from "@/lib/staff-roles";
 import { staffAccountWords, teamErrors } from "@/lib/team-words";
 
@@ -33,6 +35,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const apiErrors = teamErrors(t);
   const text = { admin: staffAccountWords(a), apiErrors };
+  const keys = lostWords(t);
   const roles = t.labels.staffRole;
   const rows = found({ data, response });
   return (
@@ -69,6 +72,10 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
               <StaffRoleForm staffId={member.id} role={member.role} t={text} roleLabels={roles} />
               <StaffActiveForm staffId={member.id} active={member.is_active} t={text} />
             </div>
+            {/* Somebody who lost the authenticator (D-151); one's own is changed on "My sign-in". */}
+            {member.is_active && member.user_id !== me?.id && !member.can_invite ? (
+              <AuthenticatorLink staffId={member.id} name={member.name ?? "—"} last4={member.phone_last4} lang={lang} t={keys} />
+            ) : null}
           </li>
         ))}
       </ul>

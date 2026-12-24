@@ -46,6 +46,7 @@ from markx.payments.models import FeeCharge
 from markx.search.models import SearchQuery
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.teams import service as team_invitations
+from markx.teams import staff_keys
 from markx.trust.models import CaseStatus, DisputeCase
 
 # -- the audit-log viewer (AD-17) ----------------------------------------------------------
@@ -367,6 +368,7 @@ def change_staff_role(
     _end_staff_sessions(db, staff.user_id)
     if before == StaffRole.SUPER_ADMIN:
         _end_open_staff_links(db, actor, staff.user_id)
+    staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
     return staff
@@ -392,10 +394,25 @@ def set_staff_active(
     if not active:
         _end_staff_sessions(db, staff.user_id)
         _end_open_staff_links(db, actor, staff.user_id)
+        staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.activate" if active else "staff.deactivate", "staff_member",
               staff.id, before={"is_active": not active},
               after={"is_active": active, "reason": reason})  # fmt: skip
     return staff
+
+
+def make_authenticator_link(
+    db: Session, actor: Actor, staff_id: uuid.UUID, *, language: str
+) -> staff_keys.Link:
+    """For somebody of the staff who lost the authenticator (D-151): made by another super
+    administrator, who has seen the name and confirmed it. The person still needs their own
+    Telegram account and their staff password."""
+    _lock_staff_table(db)
+    _still_administers(db, actor)
+    staff = _staff(db, staff_id)
+    if staff.user_id == actor.user_id:
+        raise Conflict("own_account", "Ask another super administrator to do this.")
+    return staff_keys.make_link(db, actor, staff, language=language)
 
 
 def _end_open_staff_links(db: Session, actor: Actor, user_id: uuid.UUID) -> None:

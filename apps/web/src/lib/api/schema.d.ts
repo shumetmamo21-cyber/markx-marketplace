@@ -814,6 +814,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/my-sign-in/authenticator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin My New Authenticator
+         * @description The key of a new authenticator, shown only here. The old one works until a code from
+         *     the new one was sent to `.../confirm`.
+         */
+        post: operations["begin_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/my-sign-in/authenticator/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm My New Authenticator
+         * @description A code from the new authenticator: from now on it counts, and every other sign-in of
+         *     this member of staff ends.
+         */
+        post: operations["confirm_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/my-sign-in/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change My Staff Password
+         * @description A new staff password, with the old one and a code from the authenticator. Every other
+         *     sign-in of this member of staff ends.
+         */
+        post: operations["change_my_staff_password_api_v1_admin_my_sign_in_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/offers/held": {
         parameters: {
             query?: never;
@@ -1826,6 +1889,28 @@ export interface paths {
          * @description Deactivating takes effect on the member's next request.
          */
         post: operations["set_staff_active_api_v1_admin_staff__staff_id__active_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/{staff_id}/authenticator-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Authenticator Link
+         * @description A link that works once, for somebody of the staff who lost the authenticator (D-151).
+         *     It is shown only here. The person signs in with Telegram and gives their staff password,
+         *     then sets up a new one. A newer link ends the one before.
+         */
+        post: operations["make_authenticator_link_api_v1_admin_staff__staff_id__authenticator_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3764,6 +3849,68 @@ export interface paths {
          */
         put: operations["edit_review_api_v1_me_reviews__review_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/staff-authenticator/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin Authenticator With Link
+         * @description The staff password, and then the key of a new authenticator, shown only here.
+         */
+        post: operations["begin_authenticator_with_link_api_v1_me_staff_authenticator_begin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/staff-authenticator/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Authenticator With Link
+         * @description A code from the new authenticator: it counts from now on, the link is used up, and
+         *     every other sign-in of the person ends. They then sign in as staff do.
+         */
+        post: operations["confirm_authenticator_with_link_api_v1_me_staff_authenticator_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/staff-authenticator/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See Authenticator Link
+         * @description Whether the link opens something for the signed-in person, and until when. Every link
+         *     that does not, for whatever reason, gives one answer: `authenticator_link_ended`.
+         */
+        post: operations["see_authenticator_link_api_v1_me_staff_authenticator_view_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6109,6 +6256,58 @@ export interface components {
             /** Target Type */
             target_type: string;
         };
+        /** AuthenticatorLinkCodeIn */
+        AuthenticatorLinkCodeIn: {
+            /**
+             * Token
+             * @description What stands after the # in the link.
+             */
+            token: string;
+            /** Totp Code */
+            totp_code: string;
+        };
+        /** AuthenticatorLinkIn */
+        AuthenticatorLinkIn: {
+            /**
+             * Token
+             * @description What stands after the # in the link.
+             */
+            token: string;
+        };
+        /**
+         * AuthenticatorLinkOut
+         * @description A link for somebody of the staff who lost the authenticator (D-151).
+         */
+        AuthenticatorLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Link */
+            link: string;
+        };
+        /** AuthenticatorLinkPasswordIn */
+        AuthenticatorLinkPasswordIn: {
+            /**
+             * Password
+             * @description The staff password.
+             */
+            password: string;
+            /**
+             * Token
+             * @description What stands after the # in the link.
+             */
+            token: string;
+        };
+        /** AuthenticatorLinkViewOut */
+        AuthenticatorLinkViewOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /**
          * AwaitingApprovalOut
          * @description A recovery code waiting for a second member of staff (P-119-21).
@@ -8277,6 +8476,21 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /**
+         * NewAuthenticatorOut
+         * @description The key of a new authenticator (D-151): given out here, once, and never again.
+         */
+        NewAuthenticatorOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Provisioning Uri */
+            provisioning_uri: string;
+            /** Totp Secret */
+            totp_secret: string;
         };
         /**
          * NotReceivedIn
@@ -10749,6 +10963,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** StaffCodeIn */
+        StaffCodeIn: {
+            /** Totp Code */
+            totp_code: string;
+        };
         /**
          * StaffDataRequestOut
          * @description For staff (D-134): who asks, and how to reach them.
@@ -10858,6 +11077,18 @@ export interface components {
             capabilities: string[];
             /** Role */
             role: string;
+        };
+        /**
+         * StaffPasswordIn
+         * @description A new staff password (D-151).
+         */
+        StaffPasswordIn: {
+            /** New Password */
+            new_password: string;
+            /** Password */
+            password: string;
+            /** Totp Code */
+            totp_code: string;
         };
         /** StaffProductOut */
         StaffProductOut: {
@@ -13490,6 +13721,105 @@ export interface operations {
             };
         };
     };
+    begin_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStepUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewAuthenticatorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_my_staff_password_api_v1_admin_my_sign_in_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_held_offers_api_v1_admin_offers_held_get: {
         parameters: {
             query?: {
@@ -15242,6 +15572,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_authenticator_link_api_v1_admin_staff__staff_id__authenticator_link_post: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorLinkOut"];
                 };
             };
             /** @description Validation Error */
@@ -18291,6 +18654,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    begin_authenticator_with_link_api_v1_me_staff_authenticator_begin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorLinkPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewAuthenticatorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_authenticator_with_link_api_v1_me_staff_authenticator_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorLinkCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    see_authenticator_link_api_v1_me_staff_authenticator_view_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorLinkViewOut"];
                 };
             };
             /** @description Validation Error */

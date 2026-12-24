@@ -13,8 +13,8 @@ export function AskFirst({ ask, yes, no, busy, onYes, onNo }: { ask: string; yes
     <div className="space-y-2 rounded-card border border-clay p-3">
       <p className="font-semibold">{ask}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy || !asked} onClick={onYes} data-cancel-yes="" className={BUTTON_FINAL}>{yes}</button>
-        <button type="button" disabled={busy} onClick={onNo} autoFocus className={BUTTON_QUIET}>{no}</button>
+        <button type="button" disabled={busy || !asked} onClick={onYes} data-cancel-yes="" className={`${BUTTON_FINAL} max-w-full wrap-anywhere`}>{yes}</button>
+        <button type="button" disabled={busy} onClick={onNo} autoFocus className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{no}</button>
       </div>
     </div>
   );

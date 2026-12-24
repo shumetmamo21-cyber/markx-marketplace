@@ -32,3 +32,4 @@ The names say what a picture shows:
 - [A guide for shops, and Help](selling-guide.md): 5 pages, and the guide on paper
 - [A shop puts up its products in one sitting](one-sitting.md): 6 pages
 - [The staff area on a phone](staff-on-a-phone.md): 13 pages
+- [Staff change their own keys](staff-keys.md): 4 pages and the messages

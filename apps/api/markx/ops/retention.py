@@ -51,6 +51,9 @@ LIVE. They are settings, so changing them needs no code.
   of the link's token, never the token; who invited whom, and what came of
   it, stays in the audit log.
 
+* `staff_key_setups`: a new authenticator of a member of staff on its way (D-151). Nothing is
+  deleted; the daily job takes the encrypted key off one that nobody finished in time.
+
 * `email_messages`: the delivery record of each email (D-122), kept
   `EMAIL_MESSAGES_KEPT` (30 days, PROVISIONAL P-122-12): long enough to see
   why an email did not arrive. Never the text, the link or the address.
@@ -131,6 +134,7 @@ from markx.notifications.models import (
 from markx.search import requests as product_requests
 from markx.search.models import SearchQuery
 from markx.teams import service as team_invitations
+from markx.teams import staff_keys
 
 TELEGRAM_UPDATES_KEPT = timedelta(days=7)
 TELEGRAM_LINKS_KEPT = timedelta(days=30)
@@ -242,6 +246,7 @@ def prune(db: DbSession, now: datetime) -> int:
         )
     )
     ended = team_invitations.note_expired(db, now)
+    keys_given_up = staff_keys.note_expired(db, now)
     team_links = _deleted(
         db.execute(
             delete(TeamInvitation).where(
@@ -298,7 +303,7 @@ def prune(db: DbSession, now: datetime) -> int:
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
-    if total or ended or corrections or codes_given_up or request_numbers:
+    if total or ended or keys_given_up or corrections or codes_given_up or request_numbers:
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -310,6 +315,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "known_browsers": known, "account_invitations": invitations,
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,
+                "staff_keys_given_up": keys_given_up,
                 "email_corrections_dropped": corrections,
                 "telegram_codes_given_up": codes_given_up,
                 "request_numbers_taken_off": request_numbers,

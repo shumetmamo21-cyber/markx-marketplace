@@ -14,6 +14,7 @@ rehearsal is possible, and says so.
 | [backup-and-restore.md](backup-and-restore.md) | Backup sets of the database and files, alerts, the recovery machine, the monthly drill, restoring, retention away from the server, and activating off-server backups (D-094, D-096) |
 | [tls-certificates.md](tls-certificates.md) | Getting and renewing the site's certificate |
 | [secret-rotation.md](secret-rotation.md) | Changing a password or key |
+| [staff-authenticator.md](staff-authenticator.md) | Somebody of the staff lost the authenticator, or a staff password or authenticator is to be changed (D-151) |
 | [telegram-linking.md](telegram-linking.md) | Connecting people's Telegram accounts: the protocol, and switching it on once the founder authorises the bot (D-093) |
 
 Rules that hold in every runbook (AGENTS.md):

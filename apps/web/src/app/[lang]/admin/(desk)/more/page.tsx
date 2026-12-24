@@ -8,9 +8,9 @@ import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
-import { CARD, HEADING } from "@/lib/ui";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
-import { adminGroups } from "../menu";
+import { adminGroups, mySignIn } from "../menu";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/more">) => staffTitled(params, (t) => t.staffMenu.more);
 
@@ -47,6 +47,7 @@ export default async function MorePage({ params }: PageProps<"/[lang]/admin/more
       {/* On a wide screen both stand beside the page. */}
       <div className="space-y-2 border-t border-line pt-4 md:hidden">
         <p className="text-sm text-slate">{fill(t.admin.role, { role: codeLabel(t, "staffRole", me.staff.role) })}</p>
+        <PageLink href={mySignIn(lang).href} className={LINK}><Icon d={mySignIn(lang).icon} className="h-5 w-5" />{t.staffKeys.title}</PageLink>
         <SignOutButton label={t.admin.signOut} home={`/${lang}/admin/sign-in`} />
       </div>
     </div>

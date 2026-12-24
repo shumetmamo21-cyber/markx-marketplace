@@ -2,7 +2,8 @@
 // `/{language}/confirm-email#…`, `/{language}/reset-password#…` (D-122) and
 // `/{language}/keep-telegram#…` (D-135), and an
 // invitation to a team (D-127), `/{language}/invitation#…`, which whoever
-// invites gives to the person. What stands after the "#" is never sent to
+// invites gives to the person, and a new authenticator for somebody of the staff who lost
+// theirs (D-151), `/{language}/admin/new-authenticator#…`. What stands after the "#" is never sent to
 // a server with the page. As soon as the page has read it, it takes it out of
 // the address and keeps it in this tab's own storage: so it is not in a
 // picture of the screen or in an address someone passes on, and it is still
@@ -11,7 +12,7 @@
 // list of visited pages may keep the address the link was opened with, until
 // the link is used or runs out.
 
-export type EmailLinkKind = "confirm" | "reset" | "invitation" | "keep_telegram";
+export type EmailLinkKind = "confirm" | "reset" | "invitation" | "keep_telegram" | "authenticator";
 
 /** The browser's own things this needs; the tests give stand-ins. */
 export type Tab = {
@@ -20,7 +21,7 @@ export type Tab = {
   sessionStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 };
 
-const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation", keep_telegram: "markx.keep-telegram" };
+const KEYS: Record<EmailLinkKind, string> = { confirm: "markx.confirm-email", reset: "markx.reset-password", invitation: "markx.invitation", keep_telegram: "markx.keep-telegram", authenticator: "markx.new-authenticator" };
 
 // 64 letters and digits (markx/accounts/email_links.py, `_new_token`, and
 // markx/teams/service.py, `make`). Whatever a mail program added behind them

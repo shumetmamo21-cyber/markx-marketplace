@@ -1496,6 +1496,104 @@
         "title": "AuditEntryOut",
         "type": "object"
       },
+      "AuthenticatorLinkCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "What stands after the # in the link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          },
+          "totp_code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Totp Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "totp_code"
+        ],
+        "title": "AuthenticatorLinkCodeIn",
+        "type": "object"
+      },
+      "AuthenticatorLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "What stands after the # in the link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "AuthenticatorLinkIn",
+        "type": "object"
+      },
+      "AuthenticatorLinkOut": {
+        "additionalProperties": false,
+        "description": "A link for somebody of the staff who lost the authenticator (D-151).",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "expires_at"
+        ],
+        "title": "AuthenticatorLinkOut",
+        "type": "object"
+      },
+      "AuthenticatorLinkPasswordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "description": "The staff password.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "description": "What stands after the # in the link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "AuthenticatorLinkPasswordIn",
+        "type": "object"
+      },
+      "AuthenticatorLinkViewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_at"
+        ],
+        "title": "AuthenticatorLinkViewOut",
+        "type": "object"
+      },
       "AwaitingApprovalOut": {
         "additionalProperties": false,
         "description": "A recovery code waiting for a second member of staff (P-119-21).",
@@ -7343,6 +7441,32 @@
           "has_page"
         ],
         "title": "NamedStoreOut",
+        "type": "object"
+      },
+      "NewAuthenticatorOut": {
+        "additionalProperties": false,
+        "description": "The key of a new authenticator (D-151): given out here, once, and never again.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "provisioning_uri": {
+            "title": "Provisioning Uri",
+            "type": "string"
+          },
+          "totp_secret": {
+            "title": "Totp Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "totp_secret",
+          "provisioning_uri",
+          "expires_at"
+        ],
+        "title": "NewAuthenticatorOut",
         "type": "object"
       },
       "NotReceivedIn": {
@@ -13851,6 +13975,21 @@
         "title": "StaffActiveIn",
         "type": "object"
       },
+      "StaffCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "totp_code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Totp Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "totp_code"
+        ],
+        "title": "StaffCodeIn",
+        "type": "object"
+      },
       "StaffDataRequestOut": {
         "additionalProperties": false,
         "description": "For staff (D-134): who asks, and how to reach them.",
@@ -14131,6 +14270,36 @@
           "capabilities"
         ],
         "title": "StaffOut",
+        "type": "object"
+      },
+      "StaffPasswordIn": {
+        "additionalProperties": false,
+        "description": "A new staff password (D-151).",
+        "properties": {
+          "new_password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "totp_code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Totp Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "totp_code",
+          "new_password"
+        ],
+        "title": "StaffPasswordIn",
         "type": "object"
       },
       "StaffProductOut": {
@@ -19487,6 +19656,132 @@
         ]
       }
     },
+    "/api/v1/admin/my-sign-in/authenticator": {
+      "post": {
+        "description": "The key of a new authenticator, shown only here. The old one works until a code from\nthe new one was sent to `.../confirm`.",
+        "operationId": "begin_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffStepUpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAuthenticatorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Begin My New Authenticator",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/my-sign-in/authenticator/confirm": {
+      "post": {
+        "description": "A code from the new authenticator: from now on it counts, and every other sign-in of\nthis member of staff ends.",
+        "operationId": "confirm_my_new_authenticator_api_v1_admin_my_sign_in_authenticator_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm My New Authenticator",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/my-sign-in/password": {
+      "post": {
+        "description": "A new staff password, with the old one and a code from the authenticator. Every other\nsign-in of this member of staff ends.",
+        "operationId": "change_my_staff_password_api_v1_admin_my_sign_in_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change My Staff Password",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
     "/api/v1/admin/offers/held": {
       "get": {
         "description": "Listings under a staff takedown, newest first, with the reason given.",
@@ -22391,6 +22686,64 @@
           }
         },
         "summary": "Set Staff Active",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/staff/{staff_id}/authenticator-link": {
+      "post": {
+        "description": "A link that works once, for somebody of the staff who lost the authenticator (D-151).\nIt is shown only here. The person signs in with Telegram and gives their staff password,\nthen sets up a new one. A newer link ends the one before.",
+        "operationId": "make_authenticator_link_api_v1_admin_staff__staff_id__authenticator_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "enum": [
+                "am",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Authenticator Link",
         "tags": [
           "admin: operations"
         ]
@@ -27030,6 +27383,132 @@
         "summary": "Edit Review",
         "tags": [
           "reviews"
+        ]
+      }
+    },
+    "/api/v1/me/staff-authenticator/begin": {
+      "post": {
+        "description": "The staff password, and then the key of a new authenticator, shown only here.",
+        "operationId": "begin_authenticator_with_link_api_v1_me_staff_authenticator_begin_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticatorLinkPasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAuthenticatorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Begin Authenticator With Link",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/staff-authenticator/confirm": {
+      "post": {
+        "description": "A code from the new authenticator: it counts from now on, the link is used up, and\nevery other sign-in of the person ends. They then sign in as staff do.",
+        "operationId": "confirm_authenticator_with_link_api_v1_me_staff_authenticator_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticatorLinkCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Authenticator With Link",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/staff-authenticator/view": {
+      "post": {
+        "description": "Whether the link opens something for the signed-in person, and until when. Every link\nthat does not, for whatever reason, gives one answer: `authenticator_link_ended`.",
+        "operationId": "see_authenticator_link_api_v1_me_staff_authenticator_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticatorLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorLinkViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "See Authenticator Link",
+        "tags": [
+          "me"
         ]
       }
     },

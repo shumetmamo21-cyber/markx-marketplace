@@ -98,6 +98,28 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000 — Staff change their own keys (24 December 2026, D-151)
+
+Part 2 of the founder's request for the night of 24 December 2026. Branch
+`claude/compassionate-sagan-mr6ze9-part2`, from `main` at `d29aec5`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-151.
+
+**For the founder, in plain words:**
+
+1. **"My sign-in" in the staff area** (on your phone under "More") changes your staff password
+   and your authenticator. Do both once this version is on the server: yours were seen while we
+   tested.
+2. **You need only your one phone:** a button opens the authenticator app, and the key stands
+   there as text to copy.
+3. **Whoever loses the authenticator** gets a link that works once: from another super
+   administrator, or, while you are the only one, from your architect on the server.
+4. **What needs you:** the values P-151-1 and P-151-2. And a second super administrator would
+   be safer than the way over the server.
+
+**For the next engineer:** a request that has already read a row reads it again under the lock
+only with `populate_existing` (`teams/staff_keys.py`, `_locked`); a test sends two at once. The
+words for these pages come from `lib/staff-key-words.ts`, held to the API's code by a test.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000 — Small things the last report left (24 December 2026, D-150)
 
 Part 1 of the founder's request for the night of 24 December 2026, "the last things between MarkX

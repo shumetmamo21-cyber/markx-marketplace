@@ -64,7 +64,9 @@ describe("the staff menu", () => {
       const bar = adminBar("en", groups, en);
       expect(bar.map((item) => page(item.href))).toEqual(BAR[role]);
       const under = bar.flatMap((item) => item.under);
-      expect(under.map(page).sort()).toEqual(Object.values(EXPECTED[role]!).flat().sort());
+      // And their own sign-in, which every role changes (D-151), under "More".
+      expect(under.map(page).sort()).toEqual([...Object.values(EXPECTED[role]!).flat(), "my-sign-in"].sort());
+      expect(bar.at(-1)!.under.map(page)).toContain("my-sign-in");
       // Each place opens a page of its own group.
       for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
