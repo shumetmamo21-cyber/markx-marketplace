@@ -320,6 +320,68 @@ _NOTICE_WORDS: dict[str, dict[str, _Words]] = {
     },
 }
 
+# A staff member's own keys (D-151).
+_NOT_ME = {
+    "en": "If it was not you: sign out on every device on the page below, and tell another super "
+    "administrator, or whoever runs MarkX's server, at once.",
+    "am": "እርስዎ ካልሆኑ፦ ከታች ባለው ገጽ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር "
+    "ለሚያስተዳድር ሰው ይንገሩ።",
+}
+_OPEN_SECURITY = {"en": "Open sign-in and security", "am": "መግቢያና ደህንነትን ክፈት"}
+_STAFF_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
+    "auth.staff_password_changed": {
+        "en": (
+            "Your staff password was changed",
+            "The password you use for MarkX's staff area was just changed, and every other phone "
+            "and computer was signed out.",
+            "If it was you, there is nothing to do.",
+        ),
+        "am": (
+            "የሰራተኛ የይለፍ ቃልዎ ተቀይሯል",
+            "ለማርክኤክስ የሰራተኞች ክፍል የሚጠቀሙበት የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል።",
+            "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+        ),
+    },
+    "auth.staff_authenticator_changed": {
+        "en": (
+            "Your staff account has a new authenticator",
+            "From now on the codes for MarkX's staff area come from a new entry in an "
+            "authenticator app. The old one no longer works, and every other phone and computer "
+            "was signed out.",
+            "If it was you, there is nothing to do.",
+        ),
+        "am": (
+            "የሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ አለው",
+            "ከአሁን ጀምሮ የማርክኤክስ የሰራተኞች ክፍል ኮዶች የሚመጡት በማረጋገጫ መተግበሪያ ካለ አዲስ ቁልፍ ነው። የድሮው ከእንግዲህ "
+            "አይሠራም፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል።",
+            "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+        ),
+    },
+    "auth.staff_authenticator_link": {
+        "en": (
+            "A link for a new authenticator was made for you",
+            "Somebody made a link with which you can set up a new authenticator for MarkX's staff "
+            "area. Nothing has changed yet, and this email never holds the link.",
+            "If you asked for it, use the link you were given by that person.",
+        ),
+        "am": (
+            "ለአዲስ የማረጋገጫ መተግበሪያ ቁልፍ ሊንክ ተሠርቶልዎታል",
+            "ለማርክኤክስ የሰራተኞች ክፍል አዲስ የማረጋገጫ መተግበሪያ ቁልፍ የሚያዘጋጁበት ሊንክ ተሠርቷል። እስካሁን የተቀየረ ነገር "
+            "የለም፤ ይህ ኢሜይልም ሊንኩን በፍጹም አይይዝም።",
+            "የጠየቁት እርስዎ ከሆኑ ያ ሰው የሰጠዎትን ሊንክ ይጠቀሙ።",
+        ),
+    },
+}
+_NOTICE_WORDS |= {
+    template: {
+        code: _Words(
+            subject=said[0], before=(*said[1:], _NOT_ME[code]), button=_OPEN_SECURITY[code]
+        )
+        for code, said in words.items()
+    }
+    for template, words in _STAFF_KEYS.items()
+}
+
 _NOTICE_WORDS["auth.telegram_removal_called_back"] = {
     "en": _Words(
         subject="Your Telegram account stays",

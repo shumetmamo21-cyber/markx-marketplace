@@ -147,6 +147,9 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
         | {"seller.payment_details_changed"}
         # A Telegram account taken off for good (D-135).
         | {"auth.telegram_removal_called_back", "auth.telegram_removed"}
+        # A staff member's own keys (D-151).
+        | {"auth.staff_password_changed", "auth.staff_authenticator_changed"}
+        | {"auth.staff_authenticator_link"}
     )
     for template in security.EMAILED:
         for language in ("en", "am"):

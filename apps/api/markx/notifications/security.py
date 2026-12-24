@@ -56,6 +56,11 @@ TELEGRAM_REMOVAL_CALLED_BACK = "auth.telegram_removal_called_back"
 TELEGRAM_REMOVAL_REFUSED = "auth.telegram_removal_refused"
 TELEGRAM_REMOVED = "auth.telegram_removed"
 
+# A staff member's own staff password and authenticator (D-151).
+STAFF_PASSWORD_CHANGED = "auth.staff_password_changed"  # noqa: S105 (a template's name)
+STAFF_AUTHENTICATOR_CHANGED = "auth.staff_authenticator_changed"
+STAFF_AUTHENTICATOR_LINK = "auth.staff_authenticator_link"
+
 # What also goes by email, and what it counts as.
 EMAILED: dict[str, EmailPurpose] = {
     TELEGRAM_CONNECTED: EmailPurpose.NOTICE,
@@ -66,6 +71,9 @@ EMAILED: dict[str, EmailPurpose] = {
     PAYMENT_DETAILS_CHANGED: EmailPurpose.NOTICE,
     TELEGRAM_REMOVAL_CALLED_BACK: EmailPurpose.NOTICE,
     TELEGRAM_REMOVED: EmailPurpose.NOTICE,
+    STAFF_PASSWORD_CHANGED: EmailPurpose.NOTICE,
+    STAFF_AUTHENTICATOR_CHANGED: EmailPurpose.NOTICE,
+    STAFF_AUTHENTICATOR_LINK: EmailPurpose.NOTICE,
 }
 # How long the worker keeps trying: a late notice still helps.
 GIVE_UP = timedelta(hours=24)

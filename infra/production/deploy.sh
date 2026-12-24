@@ -30,6 +30,11 @@
 #   infra/production/deploy.sh email-test ADDRESS a test email to ADDRESS, one whose inbox you can
 #                                                 read, with the email settings now in api.env
 #                                                 (D-122; docs/DEPLOYMENT.md, "Email")
+#   infra/production/deploy.sh staff-authenticator [am|en]
+#                                                 a link with which the ONLY super administrator
+#                                                 sets up a new authenticator; it asks twice and
+#                                                 shows the link on this screen only (D-151;
+#                                                 docs/runbooks/staff-authenticator.md)
 #   infra/production/deploy.sh watch              alert when a container stays unhealthy or stopped
 #   infra/production/deploy.sh watch install-timer
 #                                                 the systemd timer that runs "watch" every 5 minutes
@@ -890,6 +895,15 @@ cmd_email_test() {
   say "email-test: PASSED. Confirm in that inbox (or its spam folder) that the email arrived."
 }
 
+# D-151: with the terminal's own questions and answers (no -T), and nothing of it in a file.
+cmd_staff_authenticator() {
+  [[ $# -le 1 && "${1:-am}" =~ ^(am|en)$ ]] || fail "staff-authenticator [am|en]: the language of the page the link opens"
+  export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
+  [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
+  compose run --rm --no-deps api python -m markx.teams.staff_authenticator --lang "${1:-am}" \
+    || fail "staff-authenticator: no link was made. The reason is said above"
+}
+
 # The services that must always be running (migrate is a one-time step).
 watched_services=(postgres api worker web proxy backup)
 
@@ -1059,6 +1073,7 @@ case "$command" in
   certificate) cmd_certificate "$@" ;;
   alert-test) cmd_alert_test "$@" ;;
   email-test) cmd_email_test "$@" ;;
+  staff-authenticator) cmd_staff_authenticator "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;

@@ -388,6 +388,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "seller_payout_accounts",
         "sessions",
         "sms_messages",
+        "staff_key_setups",
         "staff_members",
         "team_invitations",
         "telegram_init_data_uses",

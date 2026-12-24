@@ -843,6 +843,30 @@ def _record_staff_failure(db: DbSession, staff: StaffMember, user: User, ip: str
     )
 
 
+def refuse_locked_staff(staff: StaffMember, now: datetime) -> None:
+    if staff.locked_until is not None and staff.locked_until > now:
+        raise RateLimited(
+            "staff_locked",
+            "Too many failed sign-ins. Try again later.",
+            details={"retry_after_seconds": int((staff.locked_until - now).total_seconds()) + 1},
+        )
+
+
+def staff_step_failed(
+    db: DbSession, staff: StaffMember, user: User, ip: str | None, now: datetime
+) -> AppError:
+    """One more wrong password or code of the person who holds the Telegram account: counted
+    on the staff account itself, written down and committed. Returns what to answer. The
+    caller holds the row's lock."""
+    staff.failed_logins += 1
+    if staff.failed_logins >= settings.get_int(db, "auth.staff_failures_before_lock"):
+        staff.failed_logins = 0
+        staff.locked_until = now + _staff_lock_window(db)
+    _record_staff_failure(db, staff, user, ip)
+    db.commit()
+    return _staff_failure()
+
+
 def _open_staff_session(
     db: DbSession,
     staff: StaffMember,
@@ -988,21 +1012,10 @@ def staff_step_up(
     if staff is None:
         verify_password(_DUMMY_PASSWORD_HASH, password)
         raise _staff_failure()
-    if staff.locked_until is not None and staff.locked_until > now:
-        raise RateLimited(
-            "staff_locked",
-            "Too many failed sign-ins. Try again later.",
-            details={"retry_after_seconds": int((staff.locked_until - now).total_seconds()) + 1},
-        )
+    refuse_locked_staff(staff, now)
     step = _check_staff_credentials(staff, user, password=password, totp_code=totp_code, now=now)
     if step is None:
-        staff.failed_logins += 1
-        if staff.failed_logins >= settings.get_int(db, "auth.staff_failures_before_lock"):
-            staff.failed_logins = 0
-            staff.locked_until = now + _staff_lock_window(db)
-        _record_staff_failure(db, staff, user, ip)
-        db.commit()
-        raise _staff_failure()
+        raise staff_step_failed(db, staff, user, ip, now)
     token = _open_staff_session(
         db, staff, user, step, ip=ip, user_agent=user_agent,
         previous_session_token=session_token, method="telegram",

@@ -267,6 +267,42 @@ class StaffMember(UUIDPrimaryKey, Timestamps, Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class StaffKeySetup(UUIDPrimaryKey, CreatedAt, Base):
+    """A new authenticator of a member of staff on its way (D-151, `staff_keys`): from their
+    own page ("own"), or by a link for somebody who lost the old one ("link"). The old
+    authenticator works until a code from the new one was typed. One is open at a time for
+    each member of staff; the new secret stands here encrypted, and no longer than that."""
+
+    __tablename__ = "staff_key_setups"
+    __table_args__ = (
+        in_check("kind", ("own", "link")),
+        in_check("ended", ("used", "replaced")),
+        CheckConstraint("(kind = 'link') = (token_hash is not null)", name="token_of_a_link"),
+        CheckConstraint("(ended is null) = (ended_at is null)", name="ended_and_when"),
+        CheckConstraint(
+            "ended is null or totp_secret_encrypted is null", name="no_secret_once_ended"
+        ),
+        Index(
+            "uq_staff_key_setups_open", "staff_id", unique=True,
+            postgresql_where=text("ended is null"),
+        ),
+    )  # fmt: skip
+
+    staff_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("staff_members.id", ondelete="RESTRICT"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # Of a link: the super administrator who made it; empty when it was made on the server.
+    made_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    totp_secret_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Address(UUIDPrimaryKey, Timestamps, Base):
     """A buyer's delivery address, built around a landmark (blueprint D.10).
 

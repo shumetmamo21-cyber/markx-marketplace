@@ -8,7 +8,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from markx.accounts.schemas import OtpCode
 from markx.core.schemas import ApiModel
+from markx.teams.staff_keys import NewKey
 
 # A person's own name, for whoever has to recognise them.
 OwnName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -107,3 +109,57 @@ class StaffSetupOut(ApiModel):
 
     totp_secret: str
     provisioning_uri: str
+
+
+# -- staff's own keys (D-151) ---------------------------------------------------------------
+
+
+class StaffPasswordIn(ApiModel):
+    """A new staff password (D-151)."""
+
+    password: str = Field(min_length=1, max_length=256)
+    totp_code: OtpCode
+    new_password: str = Field(min_length=1, max_length=200)
+
+
+class StaffCodeIn(ApiModel):
+    totp_code: OtpCode
+
+
+class NewAuthenticatorOut(ApiModel):
+    """The key of a new authenticator (D-151): given out here, once, and never again."""
+
+    totp_secret: str
+    provisioning_uri: str
+    expires_at: datetime
+
+    @classmethod
+    def of(cls, key: NewKey) -> NewAuthenticatorOut:
+        return cls(
+            totp_secret=key.secret, provisioning_uri=key.provisioning_uri, expires_at=key.expires_at
+        )
+
+
+class AuthenticatorLinkOut(ApiModel):
+    """A link for somebody of the staff who lost the authenticator (D-151)."""
+
+    link: str
+    expires_at: datetime
+
+
+class AuthenticatorLinkIn(ApiModel):
+    token: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9a-f]{64}$")] = (
+        Field(description="What stands after the # in the link.")
+    )
+
+
+class AuthenticatorLinkPasswordIn(AuthenticatorLinkIn):
+    password: str = Field(min_length=1, max_length=256, description="The staff password.")
+
+
+class AuthenticatorLinkCodeIn(AuthenticatorLinkIn):
+    totp_code: OtpCode
+
+
+class AuthenticatorLinkViewOut(ApiModel):
+    expires_at: datetime

@@ -33,6 +33,7 @@ from markx.accounts.schemas import (
     RecoveryCodeOut,
     RecoveryRequestOut,
     StaffDataRequestOut,
+    StaffStepUpIn,
     StaffTelegramRemovalOut,
     TelegramRemovalStopIn,
 )
@@ -55,7 +56,15 @@ from markx.core.errors import PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.ops import waiting
-from markx.teams.schemas import TeamInvitationMadeOut, TeamInvitationOut
+from markx.teams import staff_keys
+from markx.teams.schemas import (
+    AuthenticatorLinkOut,
+    NewAuthenticatorOut,
+    StaffCodeIn,
+    StaffPasswordIn,
+    TeamInvitationMadeOut,
+    TeamInvitationOut,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin: operations"])
 
@@ -210,6 +219,58 @@ def set_staff_active(
     )
     (row,) = [r for r in service.staff_rows(db) if r["id"] == changed.id]
     return StaffAccountOut.model_validate(row)
+
+
+@router.post(
+    "/staff/{staff_id}/authenticator-link", response_model=AuthenticatorLinkOut, status_code=201
+)
+def make_authenticator_link(
+    staff_id: uuid.UUID, staff: StaffManager, request: Request, db: Db,
+    lang: Annotated[Literal["am", "en"], Query()] = "am",
+) -> AuthenticatorLinkOut:  # fmt: skip
+    """A link that works once, for somebody of the staff who lost the authenticator (D-151).
+    It is shown only here. The person signs in with Telegram and gives their staff password,
+    then sets up a new one. A newer link ends the one before."""
+    made = service.make_authenticator_link(db, staff.actor(request), staff_id, language=lang)
+    return AuthenticatorLinkOut(link=made.url, expires_at=made.expires_at)
+
+
+# -- staff's own keys (D-151) ---------------------------------------------------------------
+
+
+@router.post("/my-sign-in/password", response_model=Ok)
+def change_my_staff_password(
+    body: StaffPasswordIn, staff: AnyStaff, request: Request, db: Db
+) -> Ok:
+    """A new staff password, with the old one and a code from the authenticator. Every other
+    sign-in of this member of staff ends."""
+    staff_keys.change_password(
+        db, staff.actor(request), staff.user, staff.session, password=body.password,
+        totp_code=body.totp_code, new_password=body.new_password,
+    )  # fmt: skip
+    return Ok()
+
+
+@router.post("/my-sign-in/authenticator", response_model=NewAuthenticatorOut, status_code=201)
+def begin_my_new_authenticator(
+    body: StaffStepUpIn, staff: AnyStaff, request: Request, db: Db
+) -> NewAuthenticatorOut:
+    """The key of a new authenticator, shown only here. The old one works until a code from
+    the new one was sent to `.../confirm`."""
+    key = staff_keys.begin(
+        db, staff.actor(request), staff.user, password=body.password, totp_code=body.totp_code
+    )
+    return NewAuthenticatorOut.of(key)
+
+
+@router.post("/my-sign-in/authenticator/confirm", response_model=Ok)
+def confirm_my_new_authenticator(
+    body: StaffCodeIn, staff: AnyStaff, request: Request, db: Db
+) -> Ok:
+    """A code from the new authenticator: from now on it counts, and every other sign-in of
+    this member of staff ends."""
+    staff_keys.finish(db, staff.actor(request), staff.user, staff.session, totp_code=body.totp_code)
+    return Ok()
 
 
 @router.post("/staff/{staff_id}/invitation", response_model=InvitationLinkOut, status_code=201)

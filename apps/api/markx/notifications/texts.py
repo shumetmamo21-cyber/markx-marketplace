@@ -357,6 +357,33 @@ ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ ለመለያዎ የተዘጋጀ የማስመለሻ ኮድ ተሰርዟል። በፍጹም አይሠራም።",
     },
 }
+# A staff member's own keys (D-151).
+ACCOUNT_TEXTS |= {
+    "auth.staff_password_changed": {
+        "en": "MarkX: your staff password was changed just now, and every other phone and computer "
+        "was signed out. If it was not you, tell another super administrator, or whoever runs "
+        "MarkX's server, at once.",
+        "am": "ማርክኤክስ፦ የሰራተኛ የይለፍ ቃልዎ አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ ወዲያውኑ ለሌላ "
+        "ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።",
+    },
+    "auth.staff_authenticator_changed": {
+        "en": "MarkX: a new authenticator counts for your staff account from now on, and every "
+        "other phone and computer was signed out. The old one no longer works. If it was not "
+        "you, tell another super administrator, or whoever runs MarkX's server, at once.",
+        "am": "ማርክኤክስ፦ ከአሁን ጀምሮ ለሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ ይሠራል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ "
+        "ወጥተዋል። የድሮው ከእንግዲህ አይሠራም። እርስዎ ካልሆኑ ወዲያውኑ ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው "
+        "ይንገሩ።",
+    },
+    "auth.staff_authenticator_link": {
+        "en": "MarkX: a link was made with which you can set up a new authenticator for your staff "
+        "account. Nothing has changed yet. If you did not ask for it, do not use a link that "
+        "somebody sends you, and tell another super administrator, or whoever runs MarkX's "
+        "server.",
+        "am": "ማርክኤክስ፦ ለሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ የሚያዘጋጁበት ሊንክ ተሠርቷል። እስካሁን የተቀየረ ነገር "
+        "የለም። እርስዎ ካልጠየቁ ማንም የሚልክልዎትን ሊንክ አይጠቀሙ፤ ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው "
+        "ይንገሩ።",
+    },
+}
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
 # An order that the shop says did not reach its buyer (D-134).
 TELEGRAM_TEXTS |= {
