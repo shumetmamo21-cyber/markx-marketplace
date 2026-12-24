@@ -360,6 +360,7 @@ def email_on(
     from markx.accounts import email_links, passwords, telegram_removal
     from markx.core.config import get_config
     from markx.notifications import email, security
+    from markx.offers import reminders
     from markx.ops import checks, email_test, retention
 
     left = 3600 - time.time() % 3600
@@ -376,6 +377,7 @@ def email_on(
     )
     modules = (
         email, email_links, passwords, security, checks, email_test, retention, telegram_removal,
+        reminders,
     )  # fmt: skip
     for module in modules:
         monkeypatch.setattr(module, "get_config", lambda: config)

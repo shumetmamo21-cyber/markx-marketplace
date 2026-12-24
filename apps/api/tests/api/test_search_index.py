@@ -18,7 +18,7 @@ from markx.search import service as search
 from markx.search.models import SearchDocument
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar
-from tests.factories import add_to_cart, checkout
+from tests.factories import add_to_cart, checkout, warn_of_prices
 
 NO_JOBS = ()
 
@@ -124,6 +124,7 @@ def test_the_hourly_job_marks_stale_offers_and_the_document_follows(
     """The stale-offer job changes offers with one bulk statement, which the
     flush listener cannot see; it queues the rebuild itself."""
     assert _doc(db, bazaar) is not None
+    warn_of_prices(db, datetime.now(UTC) + timedelta(days=13))  # D-139
     later = datetime.now(UTC) + timedelta(days=15)
     jobs = {o.name: o.result for o in run_once(later).jobs}
     assert jobs["offers.mark_stale"] == 3

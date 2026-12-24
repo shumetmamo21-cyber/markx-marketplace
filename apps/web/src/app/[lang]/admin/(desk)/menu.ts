@@ -16,6 +16,8 @@ export function adminMenu(lang: string, capabilities: readonly string[], t: Pick
     ["handle_cases", "data-requests", a.navDataRequests],
     ["find_orders", "orders", a.navOrders],
     ["handle_cases", "without-sale", a.navWithoutSale],
+    // Shops whose products nobody confirmed the price of (D-139).
+    ["handle_cases", "shops-to-call", a.navToCall],
     ["intervene_in_orders", "dispatch", a.navDispatch],
     ["find_orders", "dashboard", a.navDashboard],
     ["review_sellers", "sellers", a.navSellers],

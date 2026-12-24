@@ -116,6 +116,14 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         return markup(rows)
     if template == "seller.weekly_report":
         return markup([[checkin_button(language)]])
+    if template.startswith("seller.prices_") and seller_id is not None:
+        # D-139: one press keeps every product, or brings it back.
+        return markup(
+            [
+                [_button("btn_checkin_prices", language, "checkin")],
+                [_link("btn_offers", language, f"seller/{seller_id}/offers")],
+            ]
+        )
     if template == "seller.payment_details_changed" and seller_id is not None:
         return markup([[_link("btn_open", language, f"seller/{seller_id}/buyers-pay")]])
     if template.startswith("auth."):

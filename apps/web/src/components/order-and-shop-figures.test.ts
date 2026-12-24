@@ -33,6 +33,7 @@ const summary = (fees: object = {}): Schemas["SummaryOut"] => ({
   orders: { problems: 0, problem_first: null, new: 3, answer_first: { seller_order_id: "first", order_code: "MX-FIRST", answer_by: "2026-12-22T09:30:00Z" }, to_prepare: 5 },
   sales: { completed: 7, value_santim: 12_345_00 },
   fees: { month_santim: 370_00, bills_to_pay: 1, to_pay_santim: 1_026_00, due_at: "2027-01-05T08:00:00Z", founding_free_until: null, ...fees },
+  prices: null,
 });
 const centre = (of: Schemas["SummaryOut"], lang: "en" | "am" = "en") => draw(createElement(SellerSummary, { summary: of, base: "/shop", lang, t: (lang === "am" ? am : en) as Messages }));
 

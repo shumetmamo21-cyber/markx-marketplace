@@ -69,6 +69,7 @@ ROWS: dict[str, dict[str, Any]] = {
         "grand_total_santim": 125, "is_digital": False,
     },
     "payment_claims": {"method": "telebirr"},
+    "price_reminders": {"hidden": 0, "soon": 2, "first_day": "2026-12-05"},
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
     "seller_bills": {
         "month": "2026-11-01", "fees_santim": 300, "reversals_santim": 100, "credit_santim": 50,

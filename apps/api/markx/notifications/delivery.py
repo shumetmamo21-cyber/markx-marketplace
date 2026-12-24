@@ -36,7 +36,10 @@ knows the earlier one was interrupted and may or may not have gone out:
 A delivery that certainly did not go out and may succeed later
 (a refused connection, a 5xx, a 429) raises `DeliveryRetry`, so the outbox row
 is retried after its growing delay; after `MAX_DELIVERY_ATTEMPTS` the
-delivery is `failed` and the row completes. Nothing personal is ever written
+delivery is `failed` and the row completes. **The price reminders are the
+exception (D-139):** one repeated is a nuisance, and the Seller centre says the
+same all the time, so they are at-most-once like SMS, wait for the hours in which a shop may be
+written to, and say what is true when they are sent. Nothing personal is ever written
 to a log or an error: ids, channels and codes only.
 """
 
@@ -62,6 +65,7 @@ from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
+from markx.notifications import service as notifications
 from markx.notifications import sms, texts
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
@@ -80,6 +84,7 @@ from markx.notifications.push import (
     PushSendError,
     PushStatus,
 )
+from markx.offers import reminders
 from markx.orders import digital
 from markx.orders.models import OrderItem, SellerOrder
 from markx.sellers.models import Seller, SellerMember, SellerStatus
@@ -132,6 +137,7 @@ class Reason:
     INACTIVE = "recipient_inactive"
     NOT_AUTHORIZED = "recipient_not_authorized"
     INTERRUPTED = "interrupted"
+    NO_LONGER_TRUE = "no_longer_true"
     UNSAFE_TEXT = "unsafe_text"
     SEND_ERROR = "send_error"
 
@@ -296,6 +302,21 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
             role, SellerCapability.SEE_PERFORMANCE
         ):
             return Reason.NOT_AUTHORIZED
+    elif notification.template in reminders.TEMPLATES:
+        # D-139: only to a member who may still confirm the shop's prices.
+        try:
+            seller_id = uuid.UUID(str(params["seller_id"]))
+        except (KeyError, ValueError):
+            return Reason.NOT_AUTHORIZED
+        may = db.scalar(
+            select(SellerMember.role).where(
+                SellerMember.seller_id == seller_id,
+                SellerMember.user_id == user.id,
+                SellerMember.is_active,
+            )
+        )
+        if may is None or not seller_can(may, SellerCapability.MANAGE_OFFERS):
+            return Reason.NOT_AUTHORIZED
     return None
 
 
@@ -383,6 +404,21 @@ def _telegram(
         if refused is not None:
             _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=refused)
             return
+    template, params = notification.template, dict(notification.params)
+    # A price reminder goes out once, or perhaps not at all (D-139).
+    once = template in reminders.TEMPLATES
+    if once:
+        if existing is not None and existing.status == DeliveryStatus.SENDING:
+            _record(notification, channel, status=DeliveryStatus.UNKNOWN, reason=Reason.INTERRUPTED)
+            _log(notification, channel, DeliveryStatus.UNKNOWN.value, Reason.INTERRUPTED)
+            return
+        now_true = reminders.to_send(db, notification, _now())
+        if now_true is None:
+            _record(
+                notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE
+            )
+            return
+        template, params = now_true
     sender = senders.push()
     if sender is None:
         _record(
@@ -402,7 +438,6 @@ def _telegram(
         notification, channel, status=DeliveryStatus.SENDING, reason=resumed,
         provider=provider, new_attempt=True,
     )  # fmt: skip
-    params = dict(notification.params)
     names = _product_names(db, notification, user)
     if names:
         # F-26 (D-104): the store's own order messages name the products. Read
@@ -417,21 +452,22 @@ def _telegram(
     try:
         result = sender.send(
             telegram_id=user.telegram_id,
-            template=notification.template,
+            template=template,
             params=params,
             language=user.language,
             idempotency_key=str(row.id),
             # Accept and Decline under a new order, a link to the order page
             # (D-102). Pressed later, each is checked again on the server.
             reply_markup=keyboards.for_notification(
-                notification.template, dict(notification.params), user.language
+                template, dict(notification.params), user.language
             ),
             # The ordered product's photo where one fits (D-113).
             photo_url=_order_photo(db, notification),
         )
     except PushSendError as exc:
         ambiguous = exc.status is PushStatus.UNKNOWN
-        if exc.code in RETRYABLE_PUSH_ERRORS and attempts < MAX_DELIVERY_ATTEMPTS:
+        again = exc.code in RETRYABLE_PUSH_ERRORS and not (once and ambiguous)
+        if again and attempts < MAX_DELIVERY_ATTEMPTS:
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
         final = DeliveryStatus.UNKNOWN if ambiguous else DeliveryStatus.FAILED
@@ -445,7 +481,7 @@ def _telegram(
             "the push adapter raised",
             extra={"notification_id": str(notification.id), "error": type(exc).__name__},
         )
-        if attempts < MAX_DELIVERY_ATTEMPTS:
+        if attempts < MAX_DELIVERY_ATTEMPTS and not once:
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=Reason.SEND_ERROR)
             raise DeliveryRetry(f"telegram:{Reason.SEND_ERROR}") from exc
         _record(notification, channel, status=DeliveryStatus.UNKNOWN, reason=Reason.SEND_ERROR)
@@ -627,6 +663,12 @@ def deliver(db: Session, row: Outbox, senders: Senders) -> None:
         return  # the person's account, and its notifications, were deleted
     user = db.get(User, notification.user_id)
     if user is None:
+        return
+    if notification.template in reminders.TEMPLATES and not reminders.may_send(_now()):
+        # The worker comes to it late in the evening (D-139): in the morning.
+        notifications.enqueue(
+            db, row.topic, dict(row.payload), run_after=reminders.next_opening(_now())
+        )
         return
     retry: list[str] = []
     for channel in (_telegram, _sms):

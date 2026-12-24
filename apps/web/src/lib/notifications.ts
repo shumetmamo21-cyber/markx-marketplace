@@ -1,4 +1,5 @@
 import { accountHref } from "./account-parts";
+import { formatDate } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
 
 type Notification = { template: string; params: Record<string, unknown> };
@@ -9,7 +10,7 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code });
+  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, ...priceFigures(n.params, lang) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -20,6 +21,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "staff.invitation_accepted") return { text, href: `/${lang}/admin/staff` };
   if (n.template === "staff.invitation_confirmed") return { text, href: `/${lang}/admin` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
+  // Prices nobody confirmed (D-139): where one press confirms them.
+  if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };
   if (n.template === "account.data_request_answered") return { text, href: `${accountHref(lang, "help")}#privacy` };
@@ -27,4 +30,16 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   // on every device" is what the warning about a strange sign-in asks for.
   if (n.template.startsWith("auth.")) return { text, href: `${accountHref(lang, "security")}${n.template === "auth.new_sign_in" ? "#security" : ""}` };
   return { text, href: null };
+}
+
+/** What a message about a shop's prices counts (D-139), and its day in words. */
+function priceFigures(p: Record<string, unknown>, lang: Locale): Record<string, string | number> {
+  const whole = (value: unknown) => (typeof value === "number" ? value : 0);
+  return { hidden: whole(p.hidden), soon: whole(p.soon), limit: whole(p.limit_days), day: typeof p.first_day === "string" ? formatDate(p.first_day, lang) : "" };
+}
+
+/** The same words for the top of the Seller centre. */
+export function pricesText(t: Pick<Messages, "notifications">, lang: Locale, prices: { hidden: number; soon: number; first_day: string | null; limit_days: number }): string {
+  const template = prices.hidden ? (prices.soon ? "seller.prices_hidden_and_ending" : "seller.prices_hidden") : "seller.prices_ending";
+  return describeNotification(t, lang, { template, params: { ...prices } }).text;
 }

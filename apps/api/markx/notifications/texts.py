@@ -192,6 +192,35 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "{confirmed} ተቀብለዋል፣ {completed} ተጠናቀዋል። {to_confirm} ዋጋዎችዎ መረጋገጥ አለባቸው፤ "
         "ሁሉም አሁንም ትክክል ከሆኑ /checkin ይላኩ።",
     },
+    # A shop's prices that nobody confirmed (D-139): counts and a day only.
+    "seller.prices_ending": {
+        "en": "MarkX: buyers will stop seeing {soon} of your products from {day}. MarkX hides a "
+        "product when its price has not been confirmed for {limit} days. Are your prices and stock "
+        "still right? One press on the button below keeps all of them on sale. If a price has "
+        "changed, open your products and correct it first.",
+        "am": "MarkX፦ ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማየት ያቆማሉ። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን "
+        "ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ ይቆያሉ። ዋጋው "
+        "የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+    },
+    "seller.prices_hidden": {
+        "en": "MarkX: buyers cannot see {hidden} of your products now. MarkX hides a product when "
+        "its price has not been confirmed for {limit} days. Are your prices and stock still right? "
+        "One press on the button below brings all of them back. If a price has changed, open your "
+        "products and correct it first.",
+        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም። MarkX ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ይደብቃል። "
+        "ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይመለሳሉ። ዋጋው የተቀየረ ካለ "
+        "መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+    },
+    "seller.prices_hidden_and_ending": {
+        "en": "MarkX: buyers cannot see {hidden} of your products now, and from {day} they will not "
+        "see {soon} more. MarkX hides a product when its price has not been confirmed for {limit} "
+        "days. Are your prices and stock still right? One press on the button below brings them "
+        "back and keeps the others. If a price has changed, open your products and correct it "
+        "first.",
+        "am": "MarkX፦ ገዢዎች አሁን {hidden} ምርቶችዎን አያዩም፤ ከ{day} ጀምሮ ደግሞ {soon} ተጨማሪ ምርቶችን አያዩም። MarkX "
+        "ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ይደብቃል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ "
+        "ጊዜ ሲጫኑ የተደበቁት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+    },
     # -- to the shop's owner and finance: MarkX's monthly fee bill (D-116) ---------------
     # No amount and no month in the message: the shop opens MarkX to read the bill.
     "bill.sent": {
@@ -453,6 +482,11 @@ TELEGRAM_PLACEHOLDERS: dict[str, str] = {
     "confirmed": "orders_confirmed",
     "completed": "completed",
     "to_confirm": "prices_to_confirm",
+    # A price reminder's counts and day (D-139).
+    "hidden": "hidden",
+    "soon": "soon",
+    "limit": "limit_days",
+    "day": "first_day",
 }
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MAX_COUNT = 1_000_000
@@ -580,7 +614,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             if not isinstance(value, str) or not is_order_code(value):
                 raise UnsafeText(f"text for {template!r} needs a plain order code")
             filled = value
-        elif name == "week":
+        elif name in ("week", "day"):
             if not isinstance(value, str) or not _ISO_DATE.fullmatch(value):
                 raise UnsafeText(f"text for {template!r} needs a plain date")
             filled = _week_text(value, lang)

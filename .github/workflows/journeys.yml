@@ -462,6 +462,11 @@ jobs:
       - name: The zero character in an address is never a server error
         working-directory: apps/web
         run: node e2e/zero-character.mjs
+      # D-139: a shop whose prices nobody confirmed reads how many products will
+      # be hidden, and when; staff see whom to call; one press keeps them all.
+      - name: A shop is told before its products are hidden
+        working-directory: apps/web
+        run: node e2e/prices-confirmed.mjs "$RUNNER_TEMP/shots"
 
       # D-131: whoever still owes MarkX a bill of a shop that is closed reads
       # which one and how to pay it, in place of an application, and the closed

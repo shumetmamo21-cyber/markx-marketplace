@@ -12710,6 +12710,97 @@
         "title": "ShopBillsOut",
         "type": "object"
       },
+      "ShopToCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_phone": {
+            "title": "Contact Phone",
+            "type": "string"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "integer"
+          },
+          "hidden_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden From"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "owner_on_telegram": {
+            "title": "Owner On Telegram",
+            "type": "boolean"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "soon": {
+            "title": "Soon",
+            "type": "integer"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "told_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Told On"
+          }
+        },
+        "required": [
+          "seller_id",
+          "store_name",
+          "contact_phone",
+          "owner_name",
+          "owner_on_telegram",
+          "hidden",
+          "soon",
+          "first_day",
+          "hidden_from",
+          "told_on"
+        ],
+        "title": "ShopToCallOut",
+        "type": "object"
+      },
       "ShopWithoutSaleOut": {
         "additionalProperties": false,
         "properties": {
@@ -12760,6 +12851,33 @@
           "trade_name"
         ],
         "title": "ShopWithoutSaleOut",
+        "type": "object"
+      },
+      "ShopsToCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "limit_days": {
+            "title": "Limit Days",
+            "type": "integer"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopToCallOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "limit_days",
+          "more",
+          "shops"
+        ],
+        "title": "ShopsToCallOut",
         "type": "object"
       },
       "SignInMethodsOut": {
@@ -14304,6 +14422,16 @@
             ],
             "title": "Orders Paused Since"
           },
+          "prices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryPricesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sales": {
             "anyOf": [
               {
@@ -14320,9 +14448,47 @@
           "orders_paused_since",
           "orders",
           "sales",
-          "fees"
+          "fees",
+          "prices"
         ],
         "title": "SummaryOut",
+        "type": "object"
+      },
+      "SummaryPricesOut": {
+        "description": "Products hidden, or hidden within three days, because nobody confirmed their\nprices for `limit_days` days (D-139).",
+        "properties": {
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "integer"
+          },
+          "limit_days": {
+            "title": "Limit Days",
+            "type": "integer"
+          },
+          "soon": {
+            "title": "Soon",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hidden",
+          "soon",
+          "first_day",
+          "limit_days"
+        ],
+        "title": "SummaryPricesOut",
         "type": "object"
       },
       "SummaryProblemOut": {
@@ -18519,6 +18685,28 @@
           }
         },
         "summary": "List Shop Listings",
+        "tags": [
+          "admin: offers"
+        ]
+      }
+    },
+    "/api/v1/admin/offers/shops-to-call": {
+      "get": {
+        "description": "The shops whose products are hidden or soon will be because nobody confirmed\ntheir prices (D-139), and how to reach them. Who opened it is written down, once an\nhour. Staff call; only the shop confirms a price.",
+        "operationId": "shops_to_call_api_v1_admin_offers_shops_to_call_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopsToCallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shops To Call",
         "tags": [
           "admin: offers"
         ]

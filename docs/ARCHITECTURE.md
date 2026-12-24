@@ -527,7 +527,7 @@ D-034 and D-035 record the guarantees and the one limit. Topics today:
 `notify.push`, `search.rebuild`, `images.render`, `ops.alert`,
 `reviews.recount` and `email.link` (D-122: a link by email). Jobs: order
 expiry, the once-only reminder before a seller's answer is due (D-092), completion after the problem window (each order in its own
-savepoint, D-060), overdue holds, stale offers, payout accounts, the hourly
+savepoint, D-060), overdue holds, stale offers, the warnings before them (D-139), payout accounts, the hourly
 `search.rebuild_all`, the hourly `sellers.weekly_report`, the daily
 `reviews.recount_all` and `ops.reconcile` and, last, `ops.watch`.
 

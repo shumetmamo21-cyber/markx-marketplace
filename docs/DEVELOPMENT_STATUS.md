@@ -19,11 +19,12 @@
   Telegram account taken off for good, and staff who can end a digital order (D-135);
   the main journeys also in the engines of Safari and Firefox, and on a small, slow
   phone (D-136); a picture that was taken down is gone for everybody (D-137); a rehearsal that
-  brings back one of everything, byte for byte, and a weekly check of the backups (D-138).
+  brings back one of everything, byte for byte, and a weekly check of the backups (D-138); a shop is
+  told before its products are hidden (D-139).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-138 was deployed by the
+version the founder last put there; **none of D-126 to D-139 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -134,6 +135,22 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A shop is told before its products are hidden (24 December 2026, D-139)
+
+**Part 3 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part3`, from `main` at `391e9f3`. One migration (`0044`,
+only adds); nothing deployed; no account or paid resource. Seven PROVISIONAL values,
+P-139-1 to P-139-7. Details: `docs/DECISIONS.md`, D-139; the pages and the bot's words:
+`docs/design/screenshots/prices-confirmed.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1, 2. Told three days before, one day before, and when it happened; one message, by day | `offers/reminders.py`, a job every ten minutes | `test_d139_a_shop_is_told_before_its_products_are_hidden.py` |
+| 3. MarkX, Telegram, and email for an owner without Telegram | The button the bot knows already, a link to the products | The same |
+| 4. The Seller centre says the same | The first page, with the same button | The same, the journey `prices-confirmed` |
+| 5. Not to who has confirmed, never twice | Asked again at the moment of sending; one row a day | The same |
+| 6. Staff see whom to call | "Shops to call" | The same |
 
 ## Backups that prove themselves (23 December 2026, D-138)
 

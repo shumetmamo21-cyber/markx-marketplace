@@ -46,6 +46,7 @@ from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
 from markx.notifications.service import TOPIC_PUSH
 from markx.notifications.sms import get_sms_sender
+from markx.offers import reminders
 from markx.ops import service as ops
 from markx.reviews import service as reviews
 from markx.search import service as search
@@ -63,7 +64,12 @@ DEFAULT_BATCH = 100
 # that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
 EMAIL_SECONDS_PER_PASS = 60.0
 # What talks to the mail server: links (D-122) and notices (D-130).
-EMAIL_TOPICS = (email_links.TOPIC_LINK, security.TOPIC_NOTICE, telegram_removal.TOPIC_EMAIL)
+EMAIL_TOPICS = (
+    email_links.TOPIC_LINK,
+    security.TOPIC_NOTICE,
+    telegram_removal.TOPIC_EMAIL,
+    reminders.TOPIC_EMAIL,
+)
 
 Handler = Callable[[Session, Outbox], None]
 
@@ -102,6 +108,7 @@ HANDLERS: dict[str, Handler] = {
     reviews.TOPIC_RECOUNT: reviews.handle_recount,
     email_links.TOPIC_LINK: email_links.handle,
     security.TOPIC_NOTICE: security.handle,
+    reminders.TOPIC_EMAIL: reminders.handle_email,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
     telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
 }

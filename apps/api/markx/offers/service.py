@@ -40,7 +40,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFa
 from markx.core.ids import uuid7
 from markx.images import copies
 from markx.notifications import service as notifications
-from markx.offers import digital
+from markx.offers import digital, reminders
 from markx.offers.models import (
     Condition,
     DigitalDelivery,
@@ -744,16 +744,22 @@ def _notify_owner(db: Session, offer: Offer, template: str) -> None:
 def mark_stale_offers(db: Session, *, now: datetime | None = None) -> int:
     """Scheduled job (`expire_stale`, G.7): an offer whose price was not
     confirmed for `offers.stale_after_days` is hidden until the seller checks
-    in (blueprint D.7). Returns how many offers went stale."""
+    in (blueprint D.7), once its shop was warned on an earlier day (D-139).
+    Returns how many offers went stale."""
     now = now or _now()
-    cutoff = now - timedelta(days=settings_store.get_int(db, "offers.stale_after_days"))
+    limit = settings_store.get_int(db, "offers.stale_after_days")
+    cutoff = now - timedelta(days=limit)
     # Rows are locked in id order (see `confirm_offers`). An offer its seller
     # is editing this instant is skipped: the edit confirms it, and if not,
     # the next run picks it up. The job never waits on a seller.
     stale = list(
         db.scalars(
             select(Offer.id)
-            .where(Offer.status == OfferStatus.ACTIVE, Offer.price_confirmed_at < cutoff)
+            .where(
+                Offer.status == OfferStatus.ACTIVE,
+                Offer.price_confirmed_at < cutoff,
+                reminders.may_be_hidden(now, limit),
+            )
             .order_by(Offer.id)
             .with_for_update(key_share=True, skip_locked=True)
         )
