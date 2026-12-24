@@ -13685,7 +13685,7 @@ each role sees its own lists and pages only, the same as before.
 | --- | --- |
 | `menu.test.ts` (staff) | The same pages for each role, now in their groups; it also checks the bar, and that each page belongs to exactly one place of it |
 | `admin-queues`, `staff-journey` | Staff land on "Today"; the menu's order; "Today" and the list of problems say the same number |
-| Eleven journeys and `phone.mjs` | After signing in, staff stand on `/admin` itself |
+| Ten journeys and `phone.mjs` | After signing in, staff stand on `/admin` itself |
 | `every-page-a11y` | One page more |
 
 None checks less than before.
