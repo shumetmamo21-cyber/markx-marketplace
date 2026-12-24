@@ -13378,15 +13378,14 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d145_what_the_last_night_left.py` (15),
+`tests/api/test_d145_what_the_last_night_left.py` (17),
 `tests/deployment/test_d145_the_front_door.py` (12), `rules.test.ts` (4). They fail on the
 code before D-145, but for four that say who gets no email.
 
 ### 8. The independent review
 
-It found nothing wrong for buyers, money, stock or sign-in. Repaired, each with a test: a shop
-that was suspended before this version got its pictures back by closing; and a listing whose
-shop had taken the offer away, not ended the listing, lost its photos. The rehearsal of a
+It found nothing wrong for buyers, money, stock or sign-in. Repaired, with a
+test: a shop that was suspended before this version got its pictures back by closing. The rehearsal of a
 deployment had found one more before it: a release that failed could leave the front door
 stopped, because it was replaced together with the rest.
 

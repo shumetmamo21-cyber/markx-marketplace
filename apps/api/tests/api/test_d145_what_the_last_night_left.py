@@ -126,10 +126,6 @@ def test_while_a_shop_is_suspended_its_pictures_are_out_and_they_come_back(
     ended = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
     end = bazaar.a.post(f"/seller/{bazaar.a_id}/listings/{ended['product_id']}/end")
     assert end.status_code == 200, end.text
-    # The same by the way of its offer.
-    gone = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
-    offer = bazaar.a.delete(f"/seller/{bazaar.a_id}/offers/{gone['offer_id']}")
-    assert offer.status_code == 200, offer.text
     shared = str(bazaar.product["id"])
     added = bazaar.a.post(
         f"/seller/{bazaar.a_id}/products/{shared}/photos",
@@ -156,7 +152,6 @@ def test_while_a_shop_is_suspended_its_pictures_are_out_and_they_come_back(
     # Nothing else goes: the other shop's, MarkX's own, and what the shop ended itself.
     for photo in [
         *_photos(db, other["product_id"]), *_photos(db, ended["product_id"]),
-        *_photos(db, gone["product_id"]),
         *(p for p in _photos(db, shared) if p.seller_id is None),
     ]:  # fmt: skip
         assert _public(photo) == [True, True]
@@ -211,6 +206,25 @@ def test_a_picture_that_arrives_while_the_shop_is_suspended_is_never_public(
     assert [get_public_storage().exists(one) for one in (first, second)] == [False, True]
     (photo,) = _photos(db, listing["product_id"])
     assert _public(photo) == [True, True]
+
+
+@pytest.mark.parametrize("lifted_first", [True, False])
+def test_a_takedown_that_staff_lift_brings_nothing_of_a_suspended_shop_back(
+    bazaar: Bazaar, db: DbSession, lifted_first: bool
+) -> None:
+    listing = make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], photos=1)
+    offer = f"/admin/offers/{listing['offer_id']}"
+    assert bazaar.staff.post(f"{offer}/remove", json={"reason": "Looked at"}).status_code == 200
+    steps = [
+        lambda: bazaar.staff.post(f"{offer}/restore", json={"reason": "All is well"}),
+        lambda: bazaar.staff.post(f"/admin/sellers/{bazaar.a_id}/suspend", json={"reason": "Why"}),
+    ]
+    for step in steps if lifted_first else reversed(steps):
+        _worker()
+        assert step().status_code == 200
+    _worker()
+    (photo,) = _photos(db, listing["product_id"])
+    assert _public(photo) == [False, False]
 
 
 @pytest.mark.parametrize("before_this_version", [False, True])

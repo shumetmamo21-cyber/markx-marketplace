@@ -56,7 +56,7 @@ from markx.core.storage import (
 )
 from markx.images import service as images
 from markx.notifications.models import Outbox
-from markx.offers.models import Offer, OfferStatus
+from markx.offers.models import Offer
 from markx.sellers.logos import kept_logo_file, logo_file
 from markx.sellers.models import Seller, SellerStatus, Store
 
@@ -87,7 +87,6 @@ def taken_down_with_its_listing() -> ColumnElement[bool]:
     """A condition on `ProductImage`: staff have taken down the listing whose
     photo it is, or have suspended its shop."""
     owner, seller = aliased(Seller), aliased(Seller)
-    version3, offer3 = aliased(ProductVariant), aliased(Offer)
     product, version, offer = aliased(Product), aliased(ProductVariant), aliased(Offer)
     of_listing = and_(
         ProductImage.kind == ImageKind.CATALOGUE.value,
@@ -104,11 +103,6 @@ def taken_down_with_its_listing() -> ColumnElement[bool]:
                 # Not one that the shop had ended itself: buyers see it in their orders.
                 and_(
                     product.status != ProductStatus.ARCHIVED.value,
-                    ~exists().where(
-                        version3.product_id == product.id,
-                        offer3.variant_id == version3.id,
-                        offer3.status == OfferStatus.REMOVED.value,
-                    ),
                     exists().where(owner.id == product.owner_seller_id, _is_suspended(owner)),
                 ),
             ),
