@@ -94,6 +94,12 @@ def _number(value: Any) -> str:
     return str(value)
 
 
+def plain(name: str | None) -> str | None:
+    """A shop's name as one line: a sign that no message may carry becomes a space, so
+    that one shop's name never holds back what else there is to say."""
+    return " ".join(_NOT_PLAIN.sub(" ", name).split()) or "?" if name is not None else None
+
+
 def _name(value: Any) -> str:
     if not isinstance(value, str) or not value.strip() or _NOT_PLAIN.search(value):
         raise Unsafe("a shop's name is one plain line")

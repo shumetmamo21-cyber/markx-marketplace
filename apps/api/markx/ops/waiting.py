@@ -18,23 +18,26 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, exists, func, literal, or_, select, union_all
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.data_requests import OPEN as DATA_REQUEST_OPEN
 from markx.accounts.models import (
     AccountInvitationKind,
+    AccountRecoveryCode,
     DataRequest,
     RemovalStatus,
     TeamInvitation,
     TeamInvitationStatus,
     TelegramRemoval,
 )
+from markx.accounts.passwords import waits_for_approval
 from markx.accounts.permissions import StaffCapability as Can
 from markx.accounts.permissions import staff_can
 from markx.billing.models import BillStatus, SellerBill
 from markx.catalog.models import Product, ProductRequest, ProductStatus
 from markx.delivery.models import DeliveryMode, Shipment, ShipmentStatus
 from markx.offers import reminders
+from markx.offers.models import Offer
 from markx.ops.models import OpsAlert
 from markx.orders import paying, received
 from markx.orders.deadlines import ADDIS_ABABA
@@ -47,16 +50,24 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.search.requests import waits_for_a_call
-from markx.sellers.models import ReviewState, Seller, SellerMember
-from markx.trust.models import CaseStatus, DisputeCase, Report, ReportStatus, Review, ReviewStatus
+from markx.sellers.models import ReviewState, Seller, SellerMember, Store
+from markx.trust.models import (
+    CaseStatus,
+    DisputeCase,
+    Report,
+    ReportStatus,
+    ReportTarget,
+    Review,
+    ReviewStatus,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class Waits:
     count: int
     since: datetime | None  # the oldest; None when nobody can say
-    # Of these, how many concern a shop or an order of the reader's own: another member of
-    # staff decides about them (D-098).
+    # Of these, how many are the reader's own (their shop, order, words or account):
+    # another member of staff decides about them (D-098).
     own: int = 0
 
 
@@ -85,6 +96,19 @@ def _mine(user_id: uuid.UUID, seller: Any, buyer: Any = None) -> ColumnElement[b
         SellerMember.is_active,
     )
     return member if buyer is None else or_(member, buyer == user_id)
+
+
+def _my_account(user_id: uuid.UUID, account: Any) -> ColumnElement[bool]:
+    """The reader's own account, or somebody's who works in the same shop."""
+    colleague = aliased(SellerMember)
+    return or_(
+        account == user_id,
+        exists().where(
+            colleague.user_id == account,
+            colleague.is_active,
+            _mine(user_id, colleague.seller_id),
+        ),
+    )
 
 
 def _simple(since: Any, *where: Any, own: ColumnElement[bool] | None = None) -> Any:
@@ -140,21 +164,50 @@ def _applications(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     )
 
 
-def _removals(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
+def _accounts(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
+    """What waits on the page of accounts: a lost Telegram account to take off, and a
+    recovery code that a second member of staff must approve (P-119-21)."""
+    rows = union_all(
+        select(
+            TelegramRemoval.asked_at.label("since"),
+            _my_account(user_id, TelegramRemoval.user_id).label("own"),
+        ).where(TelegramRemoval.status == RemovalStatus.WAITING_FOR_STAFF),
+        select(
+            AccountRecoveryCode.created_at.label("since"),
+            or_(
+                AccountRecoveryCode.issued_by_user_id == user_id,
+                _my_account(user_id, AccountRecoveryCode.user_id),
+            ).label("own"),
+        ).where(waits_for_approval(now)),
+    ).subquery()
+    return _waits(db, select(func.count(), func.min(rows.c.since), func.count().filter(rows.c.own)))
+
+
+def _data_requests(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     return _waits(
         db,
         _simple(
-            TelegramRemoval.asked_at, TelegramRemoval.status == RemovalStatus.WAITING_FOR_STAFF
+            DataRequest.created_at, DataRequest.status == DATA_REQUEST_OPEN,
+            own=DataRequest.user_id == user_id,
         ),
+    )  # fmt: skip
+
+
+def _reports(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    """One's own: about one's shop, about a review one wrote, or reported by oneself."""
+
+    def about(kind: ReportTarget, table: Any, own: ColumnElement[bool]) -> ColumnElement[bool]:
+        return (Report.target_type == kind) & exists().where(table.id == Report.target_id, own)
+
+    shop = func.coalesce(Product.owner_seller_id, Product.proposed_by_seller_id)
+    own = or_(
+        Report.reporter_user_id == user_id,
+        about(ReportTarget.OFFER, Offer, _mine(user_id, Offer.seller_id)),
+        about(ReportTarget.STORE, Store, _mine(user_id, Store.seller_id)),
+        about(ReportTarget.REVIEW, Review, _mine(user_id, Review.seller_id, Review.buyer_user_id)),
+        about(ReportTarget.PRODUCT, Product, _mine(user_id, shop)),
     )
-
-
-def _data_requests(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
-    return _waits(db, _simple(DataRequest.created_at, DataRequest.status == DATA_REQUEST_OPEN))
-
-
-def _reports(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
-    return _waits(db, _simple(Report.created_at, Report.status == ReportStatus.OPEN))
+    return _waits(db, _simple(Report.created_at, Report.status == ReportStatus.OPEN, own=own))
 
 
 def _to_call(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
@@ -166,15 +219,17 @@ def _shops_to_call(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
     return Waits(count, since)
 
 
-def _dispatch(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
+def _dispatch(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
     """A partner courier's parcels, which staff send, and those that a shop's own rider
     brings late, which staff chase (J.9). The others wait for their shop."""
     since = func.coalesce(SellerOrder.ready_at, SellerOrder.confirmed_at)
     late = since + func.make_interval(0, 0, 0, 0, Shipment.promised_hours) < now
+    own = _mine(user_id, SellerOrder.seller_id, Order.buyer_user_id)
     return _waits(
         db,
-        select(func.count(), func.min(since), literal(0))
+        select(func.count(), func.min(since), func.count().filter(own))
         .select_from(SellerOrder)
+        .join(Order, Order.id == SellerOrder.order_id)
         .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
         .where(
             SellerOrder.status.in_((SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)),
@@ -196,12 +251,27 @@ def _bills(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     )  # fmt: skip
 
 
-def _reviews(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
-    return _waits(db, _simple(Review.created_at, Review.moderation_status == ReviewStatus.HELD))
+def _reviews(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    return _waits(
+        db,
+        _simple(
+            Review.created_at, Review.moderation_status == ReviewStatus.HELD,
+            own=_mine(user_id, Review.seller_id, Review.buyer_user_id),
+        ),
+    )  # fmt: skip
 
 
-def _proposals(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
-    return _waits(db, _simple(Product.created_at, Product.status == ProductStatus.PENDING_REVIEW))
+def _proposals(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    return _waits(
+        db,
+        _simple(
+            Product.created_at, Product.status == ProductStatus.PENDING_REVIEW,
+            own=or_(
+                _mine(user_id, Product.proposed_by_seller_id),
+                _mine(user_id, Product.owner_seller_id),
+            ),
+        ),
+    )  # fmt: skip
 
 
 def _asked_for(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
@@ -229,7 +299,7 @@ LISTS: tuple[StaffList, ...] = (
     StaffList("alerts", "ops", (Can.FIND_ORDERS,), _alerts),
     StaffList("applications", "sellers", (Can.REVIEW_SELLERS,), _applications),
     StaffList("dispatch", "dispatch", (Can.INTERVENE_IN_ORDERS,), _dispatch),
-    StaffList("removals", "accounts", (Can.HANDLE_CASES,), _removals),
+    StaffList("removals", "accounts", (Can.HANDLE_CASES,), _accounts),
     StaffList("data_requests", "data-requests", (Can.HANDLE_CASES,), _data_requests),
     StaffList("reports", "reports", (Can.MODERATE_REVIEWS,), _reports),
     StaffList("shops_to_call", "shops-to-call", (Can.HANDLE_CASES,), _shops_to_call),

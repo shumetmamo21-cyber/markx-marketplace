@@ -16,15 +16,17 @@ import pytest
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import StaffMember, StaffRole, User
+from markx.accounts.models import AccountRecoveryCode, StaffMember, StaffRole, User
 from markx.audit.models import AuditLog
 from markx.core.db import session_scope
 from markx.notifications import delivery, staff_texts, texts
 from markx.notifications.models import EmailRecord, Notification, NotificationDelivery, Outbox
-from markx.notifications.push import PushErrorCode, read_dev_push_outbox
+from markx.notifications.push import PushErrorCode, PushSendError, read_dev_push_outbox
+from markx.offers.models import Offer
 from markx.ops import staff_news, waiting
 from markx.ops.models import StaffEvent, StaffNotice
 from markx.orders.deadlines import ADDIS_ABABA
+from markx.orders.models import Order
 from markx.sellers.models import Seller, SellerMember, Store
 from markx.telegram_bot import keyboards
 from markx.worker.jobs import JOBS
@@ -216,6 +218,32 @@ def test_a_problem_and_a_buyer_who_asks_for_help_are_told_to_who_handles_cases(
         f"• The buyer of a digital product asks MarkX for help: order {codes[1]}"
     )
     assert _said("finance") == []
+    # Decided, or no longer waiting, before the message went out: nothing is said of it.
+    db.rollback()
+    reader = _person(db, "0911000302").id
+    notice = db.scalars(select(StaffNotice).where(StaffNotice.user_id == reader,
+                                                  StaffNotice.kind == "at_once")).one()  # fmt: skip
+
+    def still() -> list[tuple[str, bool]]:
+        db.rollback()
+        return [(n["kind"], n["own"]) for n in staff_news._news(db, notice.id, reader, "support")]
+
+    help_, problem = ("digital_help", False), ("problem_reported", False)
+    assert still() == [problem, help_]
+    # An order that the reader placed is the reader's own (D-098).
+    db.execute(update(Order).where(Order.id == uuid.UUID(bought.order_id))
+               .values(buyer_user_id=reader))  # fmt: skip
+    db.commit()
+    assert still() == [problem, ("digital_help", True)]
+    decided = support.post(
+        f"{delivered.admin}/resolve-problem",
+        json={"decision": "no_action", "reason": "The photos show what was sold."},
+    )
+    assert decided.status_code == 200, decided.text
+    assert still() == [("digital_help", True)]
+    key = bought.pay(digital_keys={bought.item_id: "AAAA-BBBB"})
+    assert key.status_code == 200, key.text
+    assert still() == []
     # A link to the list and nothing that decides.
     (sent,) = [
         m for m in read_dev_push_outbox()
@@ -336,6 +364,199 @@ def test_a_message_that_the_worker_comes_to_at_night_is_not_sent(
     assert "Seller applications: 1" in _said("super")[0]
 
 
+def test_whoever_becomes_staff_after_the_message_begins_tomorrow(
+    db: DbSession, staff: dict[str, Any], clock: Clock
+) -> None:
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(8, 5))
+    db.execute(update(StaffMember).values(created_at=MONDAY - timedelta(days=9)))
+    ops = _person(db, "0911000301")
+    db.execute(
+        update(StaffMember).where(StaffMember.user_id == ops.id)
+        .values(created_at=clock.at(9))
+    )  # fmt: skip
+    db.commit()
+    _work(clock.at(9, 5))
+    assert [len([m for m in _said(who) if "what waits" in m]) for who in ("super", "ops")] == [1, 0]
+    _work(clock.at(8, 30, day=1))
+    assert "Seller applications: 1" in _said("ops")[-1]
+
+
+def test_a_message_of_another_day_is_not_sent(
+    db: DbSession, staff: dict[str, Any], clock: Clock
+) -> None:
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(8, 10))
+    with session_scope() as side:
+        assert staff_news.tell_what_waits(side, clock.at(8, 30)) == 2
+    # The worker stood still for a day: this morning's message goes out, yesterday's not.
+    clock.at(8, 30, day=1)
+    run_once(clock.now, jobs=(), outbox_limit=None)
+    assert _said("super") == []
+    _work(clock.now)
+    assert len(_said("super")) == 1
+
+
+def test_one_who_cannot_be_told_does_not_hold_back_the_others(
+    db: DbSession, staff: dict[str, Any], clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ops = _person(db, "0911000301").id
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(8, 10))
+    with monkeypatch.context() as patch:
+        counts = waiting.what_waits
+
+        def fails(*args: Any, user_id: uuid.UUID, role: str) -> Any:
+            if user_id == ops:
+                raise RuntimeError("not this one")
+            return counts(*args, user_id=user_id, role=role)
+
+        patch.setattr(staff_news.waiting, "what_waits", fails)
+        _work(clock.at(8, 30))
+
+    def mornings() -> list[int]:
+        return [len([m for m in _said(who) if "what waits" in m]) for who in ("super", "ops")]
+
+    assert mornings() == [1, 0]
+    for minute in (35, 40):  # and is told as soon as it goes again, once
+        _work(clock.at(8, minute))
+    assert mornings() == [1, 1]
+
+
+# == Telegram does not answer =================================================================
+
+
+@pytest.fixture
+def telegram(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Telegram, which can be switched off: nothing is taken, and MarkX knows it."""
+    from markx.worker import outbox
+
+    real, state = outbox.get_push_sender, {"off": False, "asked": 0}
+
+    class Off:
+        provider = "stand-in"
+
+        def send(self, **_: Any) -> None:
+            state["asked"] += 1
+            raise PushSendError(PushErrorCode.CONNECTION_FAILED)
+
+    monkeypatch.setattr(outbox, "get_push_sender", lambda: Off() if state["off"] else real())
+    return state
+
+
+def _minutes(clock: Clock, hour: int, minute: int, count: int) -> None:
+    clock.at(hour, minute)
+    for _ in range(count):
+        _work(clock.now)
+        clock.now += timedelta(minutes=1)
+
+
+def test_the_morning_message_outlives_an_outage_of_telegram(
+    db: DbSession, staff: dict[str, Any], clock: Clock, telegram: dict[str, Any]
+) -> None:
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(8, 10))
+    telegram["off"] = True
+    _minutes(clock, 8, 30, 45)
+    # Tried at once, then ever more seldom: never a flood at a Telegram that is down.
+    assert 2 * 6 < telegram["asked"] <= 2 * 12
+    assert _said("super") == []
+    telegram["off"] = False
+    _minutes(clock, 9, 15, 30)
+    assert (len(_said("super")), len(_said("ops"))) == (1, 1)
+    db.rollback()
+    ends = db.scalars(
+        select(NotificationDelivery.status).where(NotificationDelivery.template == "staff.waiting")
+    )
+    assert set(ends) == {"accepted"}
+
+
+def test_an_outage_until_the_evening_ends_with_the_day(
+    db: DbSession, staff: dict[str, Any], clock: Clock, telegram: dict[str, Any]
+) -> None:
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(19, 30))
+    telegram["off"] = True
+    _minutes(clock, 19, 31, 40)
+    assert telegram["asked"] > 2 * 6
+    telegram["off"] = False
+    _work(clock.at(20, 45))
+    assert _said("super") == []
+    db.rollback()
+    assert db.scalars(
+        select(Outbox).where(Outbox.finished_at.is_(None), Outbox.topic == "notify.push")
+    ).all() == []  # fmt: skip
+    _work(clock.at(8, 30, day=1))
+    assert "Seller applications: 1" in _said("super")[0]
+
+
+def test_what_comes_in_during_an_outage_joins_the_message_that_waits(
+    db: DbSession, staff: dict[str, Any], clock: Clock, telegram: dict[str, Any]
+) -> None:
+    _morning(clock)
+    telegram["off"] = True
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(10))
+    _minutes(clock, 10, 0, 30)
+    _applies(staff, "0911000022", "Two")
+    _came_in(db, clock.at(11, 5))
+    _minutes(clock, 11, 5, 5)  # more than an hour after the first was written
+    telegram["off"] = False
+    _minutes(clock, 11, 10, 30)
+    (news,) = _said("super")
+    assert ("One" in news, "Two" in news) == (True, True)
+    db.rollback()
+    counts = [
+        note.params["count"]
+        for note in db.scalars(select(Notification).where(Notification.template == "staff.news"))
+        if note.channel == "in_app"
+    ]
+    assert counts == [2, 2]
+    # The hour begins when it went out, not when it was written.
+    _applies(staff, "0911000023", "Three")
+    _came_in(db, clock.at(11, 45))
+    _minutes(clock, 11, 45, 20)
+    assert len(_said("super")) == 1
+    _work(clock.at(12, 45))
+    assert "Three" in _said("super")[1]
+
+
+def test_nothing_joins_a_message_that_is_on_its_way(
+    db: DbSession, staff: dict[str, Any], clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _morning(clock)
+    _applies(staff, "0911000021", "One")
+    _came_in(db, clock.at(10))
+    with session_scope() as side:
+        assert staff_news.tell_at_once(side, clock.now) == 2
+    from markx.worker import outbox
+
+    real = outbox.get_push_sender()
+    assert real is not None
+    joined: list[int] = []
+
+    class Slow:
+        provider = "stand-in"
+
+        def send(self, **message: Any) -> Any:
+            if not joined:  # another worker's pass, while Telegram has this message
+                _applies(staff, "0911000022", "Two")
+                _came_in(db, clock.now)
+                with session_scope() as side:
+                    joined.append(staff_news.tell_at_once(side, clock.now))
+            return real.send(**message)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(outbox, "get_push_sender", lambda: Slow())
+        run_once(clock.now, jobs=(), outbox_limit=None)
+    # The one whose message had not begun is told of both; the other an hour later.
+    assert joined == [1]
+    assert sorted("Two" in _said(who)[0] for who in ("super", "ops")) == [False, True]
+    _work(clock.at(11, 1))
+    told = [sum("Two" in one for one in _said(who)) for who in ("super", "ops")]
+    assert told == [1, 1]
+
+
 # == nothing twice, nothing to somebody else ===================================================
 
 
@@ -452,7 +673,7 @@ def test_a_message_says_nothing_about_a_person_and_nothing_that_somebody_wrote(
     _morning(clock)
     seller_id = _applies(staff, "0911000021", "Name {code}")
     db.execute(update(Store).where(Store.seller_id == uuid.UUID(seller_id))
-               .values(name="  Two\nlines "))  # fmt: skip
+               .values(name="  Two\nlines\x07\u2028 "))  # fmt: skip
     _came_in(db, clock.at(10))
     _work(clock.at(10, 1))
     assert _said("super")[-1].endswith("• A shop applied: Two lines")
@@ -646,6 +867,149 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     assert waits("nobody") == {}
     # The page "Problems" has as many as are counted.
     assert len(bazaar.staff.get("/admin/orders/problems").json()) == 1
+
+    # D-098: how many are the reader's own, as the rule itself decides it.
+    def own(who: uuid.UUID) -> set[str]:
+        db.rollback()
+        found = waiting.what_waits(db, now, user_id=who, role="super_admin")
+        assert {w.own for w in found} <= {0, 1}
+        return {w.key for w in found if w.own}
+
+    colleague = uuid.UUID(newcomer.get("/me").json()["id"])
+    buyer = uuid.UUID(delivered.buyer.get("/me").json()["id"])
+    assert own(admin) == {"data_requests", "removals", "reviews"}  # as the rows above say
+    assert own(colleague) == set()
+    assert own(buyer) == {"problems", "dispatch"}
+    db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=colleague, role="manager"))
+    db.commit()
+    of_the_shop = {"problems", "dispatch", "reviews", "bills"}
+    assert own(colleague) == of_the_shop
+    for kind, thing in (
+        ("offer", bazaar.a256["id"]),
+        ("store", db.scalar(select(Store.id).where(Store.seller_id == uuid.UUID(bazaar.a_id)))),
+        ("review", db.scalar(text("select id from reviews"))),
+    ):
+        db.execute(
+            text("update reports set target_type = :kind, target_id = :thing"),
+            {"kind": kind, "thing": thing},
+        )
+        db.commit()
+        assert own(colleague) == of_the_shop | {"reports"}, kind
+        assert ("reports" in own(admin)) == (kind == "review")  # the one who wrote it
+        assert "reports" not in own(buyer)
+    db.execute(text("update reports set reporter_user_id = :who"), {"who": buyer})
+    db.execute(
+        text("update products set proposed_by_seller_id = :shop where status = 'pending_review'"),
+        {"shop": bazaar.a_id},
+    )
+    db.commit()
+    assert "reports" in own(buyer)
+    assert own(colleague) == of_the_shop | {"reports", "proposals"}
+    db.execute(
+        text("update reports set target_type = 'product', target_id = "
+             "(select id from products where status = 'pending_review')")
+    )  # fmt: skip
+    db.commit()
+    assert "reports" in own(colleague)
+    # An account of somebody who works in the same shop.
+    db.execute(text("update telegram_removals set user_id = :who"), {"who": colleague})
+    db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=admin, role="manager"))
+    db.commit()
+    assert "removals" in own(admin)
+
+
+def test_what_a_role_may_not_open_or_somebody_else_does_is_not_counted(
+    db: DbSession, clock: Clock
+) -> None:
+    from tests.api.test_d115_digital import Bought, _digital
+    from tests.api.test_d132_paying_for_a_digital_item import (
+        _ask_for_help,
+        _long_ago,
+        _say_paid,
+    )
+    from tests.api.test_d135_staff_and_a_paid_digital_order import _act
+    from tests.factories import add_to_cart, checkout, say_where_buyers_pay
+
+    bazaar = Bazaar(db)
+    admin = _person(db, "0911000200").id
+    other = staff_client(db, "0911000305", StaffRole.SUPER_ADMIN)
+    second = _person(db, "0911000305").id
+    now = datetime.now(UTC)
+
+    def waits(who: uuid.UUID = admin, at: datetime = now) -> dict[str, tuple[int, int]]:
+        db.rollback()
+        found = waiting.what_waits(db, at, user_id=who, role="super_admin")
+        return {w.key: (w.count, w.own) for w in found}
+
+    # Only the reader's own invitation waits for the reader.
+    _, token = make_staff_link(other, StaffRole.SUPPORT)
+    newcomer, _ = bazaar.buyer()
+    assert accept_staff_link(newcomer, token)
+    assert (waits(), waits(second)) == ({}, {"new_staff": (1, 0)})
+    # A digital case that staff looked at waits for the shop again, for a week.
+    say_where_buyers_pay(bazaar.a, bazaar.a_id)
+    bought = Bought(bazaar, _digital(bazaar, "key")["offer_id"])
+    assert _say_paid(bought).status_code == 200
+    _long_ago(db, 25)
+    assert _ask_for_help(bought).status_code == 200
+    assert waits() == {"problems": (1, 0)}
+    looked = _act(bazaar.staff, bought, "look-at-report")
+    assert looked.status_code == 200, looked.text
+    assert waits() == {}
+    assert waits(at=now + timedelta(days=8))["problems"] == (1, 0)
+    # A partner courier's parcel waits for staff from the first moment.
+    rate = {"method": "partner_courier", "fee_santim": 20_000, "promised_hours": 72}
+    rates = f"/admin/delivery/zones/{bazaar.zone['id']}/rates"
+    assert bazaar.staff.put(rates, json=rate).status_code == 200
+    db.execute(
+        update(Offer).where(Offer.id == uuid.UUID(bazaar.a256["id"]))
+        .values(delivers_by_partner_courier=True)
+    )  # fmt: skip
+    db.commit()
+    buyer, address = bazaar.buyer()
+    add_to_cart(buyer, bazaar.a256["id"], 1)
+    placed = checkout(buyer, address, {"alpha": "partner_courier"}).json()
+    part = placed["seller_orders"][0]["id"]
+    assert "dispatch" not in waits()
+    assert bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{part}/confirm", json={}).status_code == 200
+    assert waits()["dispatch"] == (1, 0)
+
+
+def test_a_recovery_code_waits_for_a_second_member_of_staff(db: DbSession, clock: Clock) -> None:
+    bazaar = Bazaar(db)
+    admin = _person(db, "0911000200").id
+    staff_client(db, "0911000302", StaffRole.SUPPORT)
+    support = _person(db, "0911000302").id
+    buyer = uuid.UUID(bazaar.buyer()[0].get("/me").json()["id"])
+    now = datetime.now(UTC)
+
+    def waits(who: uuid.UUID) -> list[tuple[str, int, int]]:
+        db.rollback()
+        found = waiting.what_waits(db, now, user_id=who, role="support")
+        return [(w.path, w.count, w.own) for w in found]
+
+    code = AccountRecoveryCode(
+        user_id=buyer, code_hash=b"0" * 32, issued_by_user_id=support, needs_approval=True,
+        expires_at=now + timedelta(hours=9), usable_from=now,
+    )  # fmt: skip
+    db.add(code)
+    db.commit()
+    # Whoever made it hears that another must approve it.
+    assert waits(admin) == [("accounts", 1, 0)]
+    assert waits(support) == [("accounts", 1, 1)]
+    assert len(bazaar.staff.get("/admin/accounts/recovery-codes").json()) == 1
+    for ends in (
+        {"approved_at": now, "approved_by_user_id": admin},
+        {"revoked_at": now, "revoked_reason": "rejected"},
+        {"used_at": now}, {"created_at": now - timedelta(days=2), "usable_from": now - timedelta(days=1),
+         "expires_at": now - timedelta(minutes=1)},
+        {"needs_approval": False},
+    ):  # fmt: skip
+        with db.begin_nested() as undo:
+            db.execute(update(AccountRecoveryCode).values(**ends))
+            found = waiting.what_waits(db, now, user_id=admin, role="support")
+            assert found == [], ends
+            undo.rollback()
 
 
 def test_each_list_is_opened_by_its_page_and_named_as_in_the_menu() -> None:

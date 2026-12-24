@@ -13,6 +13,9 @@ Telegram, or has blocked the bot. When nothing waits, no message.
 that stops in the middle has done all of it or none. Sent, it is at most once, as the
 reminders about prices (D-139): one that may have gone out is not sent again.
 
+**Nothing lost to an outage.** One that Telegram certainly did not take is tried again until
+the evening, and until it is sent, what comes in meanwhile joins it.
+
 **Nothing late or wrong.** Who the reader is, what they may open and what still waits is asked
 again at the moment of sending. Somebody who is no longer staff gets nothing; somebody with
 another role, what that role opens.
@@ -28,7 +31,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, insert, select, text, update
+from sqlalchemy import exists, insert, select, text, update
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffMember, User, UserStatus
@@ -38,7 +41,16 @@ from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.notifications import email, email_texts, staff_texts
 from markx.notifications import service as notifications
-from markx.notifications.models import EmailPurpose, EmailStatus, Notification, Outbox
+from markx.notifications.models import (
+    FINAL_DELIVERY_STATUSES,
+    DeliveryChannel,
+    DeliveryStatus,
+    EmailPurpose,
+    EmailStatus,
+    Notification,
+    NotificationDelivery,
+    Outbox,
+)
 from markx.offers.reminders import may_send
 from markx.ops import waiting
 from markx.ops.models import (
@@ -65,6 +77,9 @@ DAILY_AT = time(8, 30)
 DAY_BEGINS = time(8)
 # PROVISIONAL (P-146-3): at most one message at once in so long a time.
 AT_MOST_EVERY = timedelta(hours=1)
+# After the first attempts (`delivery.MAX_DELIVERY_ATTEMPTS`), how often one that Telegram
+# certainly did not take is tried again, until `to_send` says that its day is over.
+TRY_AGAIN_EVERY = timedelta(minutes=10)
 _EVENTS_AT_ONCE = 500
 
 # Who hears of what: whoever may open the list it stands on.
@@ -142,12 +157,50 @@ def _write(
     )
     db.add(notice)
     db.flush()
+    _tell_of(db, notice, events)
+    return notice
+
+
+def _tell_of(db: Session, notice: StaffNotice, events: list[uuid.UUID]) -> None:
     if events:
         db.execute(
             insert(StaffNoticeEvent),
-            [{"user_id": user.id, "event_id": one, "notice_id": notice.id} for one in events],
+            [
+                {"user_id": notice.user_id, "event_id": one, "notice_id": notice.id}
+                for one in events
+            ],
         )
-    return notice
+
+
+def _locked(db: Session, notice_id: uuid.UUID) -> StaffNotice | None:
+    """The message, held against the worker that sends it (`to_send`), so that nothing
+    joins one that is on its way. None: it is on its way, or gone."""
+    return db.scalar(
+        select(StaffNotice)
+        .where(StaffNotice.id == notice_id)
+        .with_for_update(key_share=True, skip_locked=True)
+    )
+
+
+def _in_telegram(
+    db: Session, notice: StaffNotice
+) -> tuple[Notification | None, NotificationDelivery | None]:
+    """The message as it was handed on, and what became of it."""
+    row = db.execute(
+        select(Notification, NotificationDelivery)
+        .outerjoin(
+            NotificationDelivery,
+            (NotificationDelivery.notification_id == Notification.id)
+            & (NotificationDelivery.channel == DeliveryChannel.TELEGRAM),
+        )
+        .where(
+            Notification.user_id == notice.user_id,
+            Notification.channel == "in_app",
+            Notification.template == staff_texts.NEWS,
+            Notification.params["notice_id"].astext == str(notice.id),
+        )
+    ).first()
+    return (row[0], row[1]) if row else (None, None)
 
 
 def _each(db: Session, job: str, tell: Any) -> int:
@@ -181,16 +234,35 @@ def tell_at_once(db: Session, now: datetime) -> int:
     def tell(user: User, staff: StaffMember) -> int:
         if user.telegram_id is None:
             return 0
-        last = db.scalar(
-            select(func.max(StaffNotice.created_at)).where(
-                StaffNotice.user_id == user.id, StaffNotice.kind == StaffNoticeKind.AT_ONCE
-            )
-        )
-        if last is not None and last > now - AT_MOST_EVERY:
-            return 0
         events = list(db.scalars(_untold(user.id, _kinds(staff.role)).where(today)))
         if not events:
             return 0
+        last = db.scalar(
+            select(StaffNotice.id)
+            .where(
+                StaffNotice.user_id == user.id, StaffNotice.kind == StaffNoticeKind.AT_ONCE,
+                StaffNotice.day == _today(now),
+            )
+            .order_by(StaffNotice.created_at.desc())
+            .limit(1)
+        )  # fmt: skip
+        if last is not None:
+            before = _locked(db, last)
+            if before is None:
+                return 0  # on its way this moment: on the next run
+            message, sent = _in_telegram(db, before)
+            if message is not None and (sent is None or sent.status == DeliveryStatus.RETRYING):
+                # Not sent yet: one message with everything.
+                _tell_of(db, before, events)
+                message.params = {
+                    **message.params, "count": int(message.params["count"]) + len(events)
+                }  # fmt: skip
+                return 1
+            if sent is not None and sent.status not in FINAL_DELIVERY_STATUSES:
+                return 0  # nobody knows yet whether it went out
+            ended = sent.completed_at if sent is not None else None
+            if max(before.created_at, ended or before.created_at) > now - AT_MOST_EVERY:
+                return 0
         notice = _write(db, user, StaffNoticeKind.AT_ONCE, now, events)
         notifications.notify(
             db, user.id, staff_texts.NEWS, {"notice_id": str(notice.id), "count": len(events)}
@@ -280,7 +352,7 @@ def _news(db: Session, notice_id: uuid.UUID, user_id: uuid.UUID, role: str) -> l
     last = {(row.seller_id, row.seller_order_id): row for row in rows}
     return [
         {
-            "kind": row.kind, "name": " ".join(row.name.split()) if row.name else None,
+            "kind": row.kind, "name": staff_texts.plain(row.name),
             "code": row.code, "own": bool(row.own),
         }
         for row in last.values()
@@ -314,9 +386,11 @@ def to_send(
     the reader is not staff, or the night or another day has begun (what still waits then
     stands in the morning's message)."""
     try:
-        notice = db.get(StaffNotice, uuid.UUID(str(notification.params["notice_id"])))
+        notice_id = uuid.UUID(str(notification.params["notice_id"]))
     except (KeyError, ValueError):
         return None
+    # Held until the outcome is written: see `_locked`.
+    notice = db.get(StaffNotice, notice_id, with_for_update={"key_share": True})
     if notice is None or notice.day != _today(now) or not may_send(now):
         return None
     return _said(db, notice, now)

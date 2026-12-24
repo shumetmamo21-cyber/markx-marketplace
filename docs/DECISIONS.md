@@ -13437,7 +13437,8 @@ Seven PROVISIONAL values, P-146-1 to P-146-7, and no new question.
 - **One place counts** (`apps/api/markx/ops/waiting.py`): fourteen lists, each with its page
   and the capability that opens it. Only what waits for *staff* counts: an application that
   waits for the shop's papers, a report that staff looked at this week, or a parcel that is
-  not late, waits for somebody else.
+  not late, waits for somebody else. The page of accounts counts both a lost Telegram account
+  to take off and a recovery code that a second member of staff must approve (P-119-21).
 
 ### 3. What it never says or does
 
@@ -13445,8 +13446,8 @@ Seven PROVISIONAL values, P-146-1 to P-146-7, and no new question.
   number, an address, or words that somebody wrote. The code that writes the words refuses
   anything else. MarkX's own record of the message holds a number.
 - Its buttons are links to the lists, behind the staff's own sign-in. None decides anything.
-- **About a shop or an order of the reader's own** it says that another member of staff must
-  decide (D-098).
+- **About a shop, an order, words or an account of the reader's own** it says that another
+  member of staff must decide, by the same rule that would refuse it (D-098).
 
 ### 4. Nothing twice, nothing to somebody else
 
@@ -13455,6 +13456,11 @@ Seven PROVISIONAL values, P-146-1 to P-146-7, and no new question.
 - Who the reader is, what the role opens and what still waits is asked again at the moment of
   sending. Whoever is switched off, blocked or has another role gets nothing, or only what
   the new role opens. A message that is not sent by 20:00 is dropped: the morning has it.
+- **An outage of Telegram costs nobody the message.** One that Telegram certainly did not take
+  is tried again, after the first six attempts every ten minutes, until 20:00. What comes in
+  meanwhile joins the message that waits, and the hour of P-146-3 begins when it went out.
+- The three tables keep only which event, which member of staff and when: numbers, no words.
+  They grow by a few rows a day and are not pruned.
 
 ### 5. PROVISIONAL values, seven
 
@@ -13481,7 +13487,13 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d146_markx_tells_its_staff.py` (25). They fail on the code before D-146.
+`tests/api/test_d146_markx_tells_its_staff.py` (34). They fail on the code before D-146.
+
+**The independent review** found no way for a message to say too much or to come twice. It
+found, and this part repairs: an outage of Telegram of a quarter of an hour at 8:30 ended the
+day's message; the recovery codes that wait for a second member of staff were not counted;
+"your own" was missing for dispatch, reports, reviews, products to approve and accounts; an
+unprintable sign in one shop's name held back the whole message; nine rules had no test.
 
 ### 8. What remains
 
@@ -13490,6 +13502,8 @@ None checks less than before.
   not to a group, and say nothing about what is broken; that is the operations watch's.
 - Whoever runs MarkX alone gets both messages only when their own account has Telegram, or a
   confirmed address.
+- Whoever takes Telegram off their account between the writing and the sending of a message, a
+  matter of seconds, reads that one only in MarkX.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/ops/waiting.py`, `ops/staff_news.py`, `ops/staff_events.py` (new),

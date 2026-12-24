@@ -37,10 +37,11 @@ A delivery that certainly did not go out and may succeed later
 (a refused connection, a 5xx, a 429) raises `DeliveryRetry`, so the outbox row
 is retried after its growing delay; after `MAX_DELIVERY_ATTEMPTS` the
 delivery is `failed` and the row completes. **The price reminders (D-139) and what
-MarkX's staff are told (D-146) are the exception:** one repeated is a nuisance, and the Seller centre says the
-same all the time, so they are at-most-once like SMS, wait for the hours in which a shop may be
-written to, and say what is true when they are sent. Nothing personal is ever written
-to a log or an error: ids, channels and codes only.
+MarkX's staff are told (D-146) are the exception:** one repeated is a nuisance, and the
+Seller centre and the staff area say the same all the time, so they are at-most-once like
+SMS, go out by day only, and say what is true when they are sent. Those to staff are also
+tried on until the evening when Telegram certainly did not take them. Nothing personal is
+ever written to a log or an error: ids, channels and codes only.
 """
 
 from __future__ import annotations
@@ -481,6 +482,15 @@ def _telegram(
         if again and attempts < MAX_DELIVERY_ATTEMPTS:
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
+        if again and about is staff_news:
+            # An outage of a few minutes must not cost MarkX's staff their one message of
+            # the day (D-146): on with it in a row of its own, which begins when this one
+            # ends, until `to_send` says that its day is over.
+            _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
+            notifications.enqueue(
+                db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
+            )
+            return
         final = DeliveryStatus.UNKNOWN if ambiguous else DeliveryStatus.FAILED
         with session_scope() as side:
             _write(side, notification, channel, status=final, reason=exc.code.value)
