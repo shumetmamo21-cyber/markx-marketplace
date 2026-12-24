@@ -16,6 +16,8 @@ PGHOST and the like, MARKX_BACKUP_SOURCE_*, MARKX_BACKUP_DATABASE and the three
 MARKX_BACKUP_PG_*_COMMAND.
 """
 
+# ruff: noqa: T201  (a program of its own, which says what it found)
+
 from __future__ import annotations
 
 import os
@@ -101,7 +103,9 @@ def _rehearse(work: Path) -> int:
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True,
                             capture_output=True, text=True).stdout.strip()  # fmt: skip
     code = world.server_root / "opt/markx"
-    subprocess.run(["git", "-C", str(code), "fetch", "-q", "--depth", "1", str(ROOT), commit], check=True)
+    subprocess.run(
+        ["git", "-C", str(code), "fetch", "-q", "--depth", "1", str(ROOT), commit], check=True
+    )
     log = world.server_root / "etc/markx/releases.log"
     log.write_text(f"2026-12-24T10:11:12Z deploy {commit[:12]}\n")
 

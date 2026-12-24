@@ -28,7 +28,7 @@ current is kept: restoring an older backup needs the secrets of its time
 | Email app password (D-122) | `api.env` (`MARKX_EMAIL_SMTP_PASSWORD`) | Make a new app password for the mailbox, change the line (the value stays in single quotes), `deploy.sh email-test ADDRESS`, restart, see that the test email arrived, then take the old app password back at the provider. Changing the mailbox's own password ends every app password: then this is due at once (`docs/DEPLOYMENT.md`, "Email, before the domain exists") | api, worker |
 | SMS API key | `api.env` | The provider's dashboard, then the file | api, worker |
 | Storage access key | `api.env` | Create the new key at the provider scoped to the two buckets, change the file, restart, then delete the old key | api, worker |
-| Telegram bot token | `api.env` | BotFather's `/revoke`, then the file | api, worker |
+| Telegram bot token | `api.env` | BotFather's `/revoke`, then the file. The founder does it from the phone, with the email app password: step 5 of [one-visit-to-google-cloud.md](one-visit-to-google-cloud.md) (D-152) | api, worker |
 | Backup keys (D-094) | `/etc/markx/backup-public.key`, `/etc/markx/backup-signing.key`; the recovery key off the server | `python -m markx.backup keygen` on a trusted machine; install the new public and signing keys; take a set; drill with the NEW recovery key. **Keep the old recovery key and signer public key** as long as any set made with them is kept (`backup-and-restore.md`, "Rotating keys") | backup |
 | Backup destination key | `backup.env` | Create the new key at the provider scoped to the backup bucket only, change the file, restart, take a set, then delete the old key | backup |
 | TLS private key | `/etc/markx/tls` | `tls-certificates.md` | proxy (reload) |

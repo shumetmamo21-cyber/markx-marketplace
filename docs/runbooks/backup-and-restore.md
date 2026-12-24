@@ -160,9 +160,10 @@ signer public key, nothing from the server. The application's
 `MARKX_SECRET_KEY` and `MARKX_ENCRYPTION_KEY` are never used. `deploy.sh
 check` refuses a recovery key found in `/etc/markx`.
 
-Not a cloud key service: the recovery key is a file the founder keeps (a
-password manager with emergency access, an encrypted USB key in a safe, a
-printed copy in a sealed envelope: F-19 chooses). Keeping it in the same
+The two places, as the founder decided on 24 December 2026 (F-19, D-152): Google's
+Secret Manager in the founder's own account, where the server's account cannot
+read it, and paper. From the paper the file is made again with
+`python3 infra/production/google_visit.py paper-to-key FILE`. Keeping it in the same
 place as the server's passwords would not protect against losing both.
 
 **If the recovery key is lost:** every set encrypted to it is unreadable,
@@ -803,9 +804,12 @@ account: no key anywhere (`MARKX_BACKUP_DESTINATION=gcs`,
   retention do that work.
 - **Restoring from Google** reads the bucket with read access as an account
   of the machine it runs on (the metadata server's token): a recovery
-  machine on Google Cloud with read access to the bucket. **A recovery
-  machine outside Google is not supported yet** (no key is used anywhere):
-  NOT BUILT, the founder's choice with F-19.
+  machine on Google Cloud with read access to the bucket. **The founder's own
+  Cloud Shell is one** (D-152): step 4 of the visit
+  ([one-visit-to-google-cloud.md](one-visit-to-google-cloud.md)) runs the
+  monthly drill there with the founder's right to read, and enters the result
+  on the server. A recovery machine outside Google is not supported (no key is
+  used anywhere).
 
 ## Legacy dumps (D-063)
 
