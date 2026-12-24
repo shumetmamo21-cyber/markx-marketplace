@@ -1063,6 +1063,11 @@ def test_each_list_is_opened_by_its_page_and_named_as_in_the_menu() -> None:
         opens = set(re.findall(r'"([a-z_]+)"', entry.group(1)))
         assert {c.value for c in one.capabilities} <= opens, page
         assert set(staff_texts.LISTS[one.key]) == {"en", "am"}
+    # A page that opens on something else shows nothing of what waits (D-149).
+    paths = {one.key: one.path for one in waiting.LISTS}
+    catalog = (desk / paths["proposals"] / "page.tsx").read_text()
+    assert paths["proposals"] == "catalog"
+    assert 'status: "pending_review"' in catalog
     assert set(staff_texts.LISTS) == {one.key for one in waiting.LISTS}
     for language in ("en", "am"):
         words = json.loads((web / "messages" / f"{language}.json").read_text())["admin"]

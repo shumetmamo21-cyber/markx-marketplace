@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ModerateReviewForm } from "@/components/admin/StaffActions";
 import { found } from "@/lib/api/found";
+import { ShopWords } from "@/components/ShopWords";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -46,7 +47,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
       <ul className="space-y-3">
         {rows.map((review) => (
           <li key={review.id} className="space-y-2 rounded-card border border-line bg-white p-4">
-            <p className="font-bold">{review.title} <span className="font-normal text-slate">· {review.variant_label} · {review.store_slug}</span></p>
+            <p className="font-bold"><ShopWords page={lang}>{review.title}</ShopWords> <span className="font-normal text-slate">· {review.variant_label} · {review.store_slug}</span></p>
             <p className="text-sm text-slate">{fill(a.ratings, { product: review.product_rating, seller: review.seller_rating })} · {formatDateTime(review.created_at, lang)}</p>
             {review.body ? <p className="whitespace-pre-line">{review.body}</p> : null}
             {review.held_reason ? <p className="text-sm font-semibold text-clay">{fill(a.heldBecause, { reason: codeLabel(t, "heldReason", review.held_reason) })}</p> : null}

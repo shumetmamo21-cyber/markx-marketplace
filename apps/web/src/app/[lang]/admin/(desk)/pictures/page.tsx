@@ -7,6 +7,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMe } from "@/lib/session";
 import { getMessages } from "@/lib/messages";
+import { langOf } from "@/lib/words-lang";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -43,7 +44,7 @@ export default async function PicturesPage({ params, searchParams }: PageProps<"
       {slug && !product ? <p role="alert" className="font-semibold text-clay">{a.productNotFound}</p> : null}
       {product ? (
         <>
-          <h2 className="text-lg font-bold">{product.name}</h2>
+          <h2 lang={langOf(product.name, lang)} className="text-lg font-bold">{product.name}</h2>
           {mayUpload ? (
             <section className="space-y-2">
               <h3 className="font-bold">{a.uploadPicture}</h3>

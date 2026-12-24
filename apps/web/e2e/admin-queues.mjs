@@ -223,7 +223,10 @@ function expect(condition, message) {
     const made = await proposal(name);
     expect(made.status === 201, `proposal ${made.status} ${JSON.stringify(made.body)}`);
   }
-  await staff.goto(`${BASE}/en/admin/catalog`);
+  // One tap from "Today" to where they are decided (D-149).
+  await staff.goto(`${BASE}/en/admin`, { waitUntil: 'networkidle' });
+  await staff.locator('main').getByRole('link', { name: 'Products to approve' }).click();
+  await staff.waitForURL(`${BASE}/en/admin/catalog`);
   // A card by its title: once one proposal is approved, its name also appears
   // in the other card's "duplicate of" list, so text anywhere in a card is not enough.
   const card = (name) => staff.locator('main li').filter({ has: staff.locator('p.font-bold', { hasText: name }) });

@@ -7,6 +7,7 @@ import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { langOf } from "@/lib/words-lang";
 
 // Products sellers proposed, waiting for a catalogue curator (AD-02, D.5):
 // approve, turn down with a note, or merge into the approved product it
@@ -35,7 +36,7 @@ export default async function ProposalsPage({ params }: PageProps<"/[lang]/admin
         {rows.map((row) => (
           <li key={row.id} className="space-y-3 rounded-card border border-line bg-white p-4">
             <div>
-              <p className="font-bold">{row.name}</p>
+              <p lang={langOf(row.name, lang)} className="font-bold">{row.name}</p>
               <p className="text-sm text-slate">
                 {row.proposed_by_seller_id ? a.proposedBySeller : a.proposedByStaff} · {formatDateTime(row.created_at, lang)} · {row.slug}
               </p>

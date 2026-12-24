@@ -310,7 +310,7 @@ LISTS: tuple[StaffList, ...] = (
     StaffList("to_call", "asked-for?status=to_call", (Can.HANDLE_CASES,), _to_call),
     StaffList("bills", "bills?status=draft", (Can.APPROVE_MONEY,), _bills),
     StaffList("new_staff", "staff", (Can.MANAGE_STAFF_AND_SETTINGS,), _new_staff),
-    StaffList("proposals", "products", (Can.CURATE_CATALOGUE,), _proposals),
+    StaffList("proposals", "catalog", (Can.CURATE_CATALOGUE,), _proposals),
     StaffList("reviews", "reviews", (Can.MODERATE_REVIEWS,), _reviews),
     StaffList("asked_for", "asked-for", (Can.HANDLE_CASES, Can.CURATE_CATALOGUE), _asked_for),
 )

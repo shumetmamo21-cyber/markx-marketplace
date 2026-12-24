@@ -440,6 +440,11 @@ describe("the pages of the account and of a shop", () => {
       answers["/api/v1/me/orders"] = [order(...titles)];
       expect(words(await draw(OrdersPage))).toContain(says);
     }
+    // A name in the other language says which it is, as on the order's own page (D-149).
+    answers["/api/v1/me/orders"] = [order("ነጭ ጀበና")];
+    expect(await draw(OrdersPage)).toContain('2 × <span lang="am">ነጭ ጀበና</span></p>');
+    answers["/api/v1/me/orders"] = [order("Phone")];
+    expect(await draw(OrdersPage)).toContain("2 × Phone</p>");
   });
 
   it("call no order completed while the buyer still has something to do there", async () => {

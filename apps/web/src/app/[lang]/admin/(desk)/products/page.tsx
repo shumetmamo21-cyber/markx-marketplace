@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { langOf } from "@/lib/words-lang";
 
 const STATUSES = ["approved", "draft", "pending_review", "archived", "merged"] as const;
 
@@ -51,7 +52,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
         {rows.map((product) => (
           <li key={product.id}>
             <Link href={`/${lang}/admin/products/${product.id}`} className="flex flex-wrap items-baseline justify-between gap-2 rounded-card border border-line bg-white p-3 hover:border-highland">
-              <span className="min-w-0 font-semibold wrap-anywhere">{product.name} <span className="text-sm font-normal text-slate">({product.slug})</span></span>
+              <span className="min-w-0 font-semibold wrap-anywhere"><span lang={langOf(product.name, lang)}>{product.name}</span> <span className="text-sm font-normal text-slate">({product.slug})</span></span>
               <span className="text-sm text-slate">{product.proposed_by_seller_id ? `${a.proposedByShop} · ` : ""}{fill(a.photoCount, { count: product.photo_count })} · {formatDateTime(product.created_at, lang)}</span>
             </Link>
           </li>
