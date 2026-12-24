@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from markx.catalog import service, visibility
@@ -337,10 +337,22 @@ def staff_products(
     status: str | None,
     limit: int,
     missing_photo: bool = False,
+    shared_only: bool = False,
+    oldest_first: bool = False,
+    after: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
     """The staff product list. `missing_photo` lists the products that are
-    approved but hidden from buyers because no photo is ready (D-113)."""
-    query = select(Product).order_by(Product.created_at.desc(), Product.id.desc()).limit(limit)
+    approved but hidden from buyers because no photo is ready (D-113). `shared_only`: the
+    shared catalogue, without the shops' own listings. `after`: what follows that product
+    in the order that was asked for (D-150)."""
+    place = tuple_(Product.created_at, Product.id)
+    query = select(Product).limit(limit)
+    query = query.order_by(*((c if oldest_first else c.desc()) for c in place.clauses))
+    if after is not None:
+        there = select(Product.created_at, Product.id).where(Product.id == after).scalar_subquery()
+        query = query.where(place > there if oldest_first else place < there)
+    if shared_only:
+        query = query.where(Product.owner_seller_id.is_(None))
     if status is not None:
         query = query.where(Product.status == status)
     if missing_photo:

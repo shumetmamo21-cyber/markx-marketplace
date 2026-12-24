@@ -5,6 +5,7 @@ import { Notices } from "@/components/Notices";
 import { PageLink } from "@/components/PageLink";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { Naming } from "@/components/ShopWords";
 import { Mark } from "@/components/StatusBadge";
 import { WithdrawPhotoButton } from "@/components/WithdrawPhotoButton";
 import { allowed } from "@/lib/api/found";
@@ -43,7 +44,7 @@ export default async function SellerPhotosPage({ params }: PageProps<"/[lang]/se
   return (
     <div className="space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/offers`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.photoBack}</PageLink></p>
-      <h1 className="text-2xl font-extrabold">{fill(s.photosTitle, { product: name })}</h1>
+      <h1 className="text-2xl font-extrabold"><Naming words={s.photosTitle} at="product" page={lang}>{name}</Naming></h1>
       <Notices head={<p className="text-slate">{s.photosLead}</p>}>
         {list.length === 0 ? <p>{s.photosNone}</p> : null}
         <ul className="grid gap-3 sm:grid-cols-2">

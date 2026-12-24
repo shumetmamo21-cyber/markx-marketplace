@@ -37,6 +37,7 @@ from markx.search.models import SearchSynonym
 from markx.search.schemas import (
     AskedAnsweredOut,
     AskedAnswerIn,
+    AskedCalledIn,
     AskedListOut,
     AskedOpenedOut,
     ProductRequestIn,
@@ -262,7 +263,14 @@ def open_asked(request_id: uuid.UUID, staff: Caller, request: Request, db: Db) -
 
 
 @requests_router.post("/{request_id}/called", response_model=Ok)
-def asked_called(request_id: uuid.UUID, staff: Caller, request: Request, db: Db) -> Ok:
+def asked_called(
+    request_id: uuid.UUID, staff: Caller, request: Request, db: Db,
+    body: AskedCalledIn | None = None,
+) -> Ok:  # fmt: skip
+    """`answer`: what the page said that they were to hear. When another answer has come
+    since, the call told them the old one, and they are to be called again (D-150)."""
+    if body is not None:
+        requests.same_answer(db, request_id, body.answer)
     requests.called(db, staff.actor(request), request_id)
     return Ok()
 

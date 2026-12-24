@@ -128,27 +128,27 @@ As text, because no real bot sent it. Amharic first, then English, in one messag
 
 > MarkX: someone just signed in to your account. If it was you, there is nothing to do. If not: open MarkX, go to Account, “Sign-in and security”, press “Sign out on every device”, then sign in again and change your password.
 
-> MarkX፦ አሁን ወደ መለያዎ የገባ ሰው አለ። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ MarkXን ይክፈቱ፣ በመለያዎ «መግቢያና ደህንነት» ውስጥ «በሁሉም መሣሪያዎች ውጣ»ን ይጫኑ፣ ከዚያ እንደገና ገብተው የይለፍ ቃልዎን ይቀይሩ።
+> ማርክኤክስ፦ አሁን ወደ መለያዎ የገባ ሰው አለ። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ ማርክኤክስን ይክፈቱ፣ በመለያዎ «መግቢያና ደህንነት» ውስጥ «በሁሉም መሣሪያዎች ውጣ»ን ይጫኑ፣ ከዚያ እንደገና ገብተው የይለፍ ቃልዎን ይቀይሩ።
 
 > MarkX: this Telegram account is now connected to your MarkX account. You can sign in with it, and your MarkX messages also come here. If you did not connect it yourself on MarkX, contact MarkX support at once; “Disconnect Telegram” alone is not enough.
 
-> MarkX፦ ይህ የቴሌግራም መለያ አሁን ከMarkX መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የMarkX መልዕክቶችዎም ወደዚህ ይመጣሉ። በMarkX ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የMarkX ድጋፍን ያግኙ፤ «ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም።
+> ማርክኤክስ፦ ይህ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የማርክኤክስ መልዕክቶችዎም ወደዚህ ይመጣሉ። በማርክኤክስ ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ፤ «ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም።
 
 > MarkX: an email address and a password were just added to your account, and can sign in to it. If it was not you: sign out on every device on your account page, and contact MarkX support at once.
 
-> MarkX፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ ካልሆኑ፦ በመለያ ገጽዎ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።
+> ማርክኤክስ፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ ካልሆኑ፦ በመለያ ገጽዎ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።
 
 > MarkX: the email address of your account was just corrected. You sign in with the new one now. If it was not you: change your password, sign out on every device, and contact MarkX support at once.
 
-> MarkX፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።
+> ማርክኤክስ፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።
 
 > MarkX: the password of your account was just changed, and every other device was signed out. If it was not you: choose a new one with “Forgot password?” on the sign-in page, and contact MarkX support.
 
-> MarkX፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የMarkX ድጋፍንም ያግኙ።
+> ማርክኤክስ፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የማርክኤክስ ድጋፍንም ያግኙ።
 
 > MarkX: MarkX support made a recovery code for your account. If you did not ask for it, sign in to MarkX now and cancel it on your account page: then it never works.
 
-> MarkX፦ የMarkX ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ MarkX ይግቡና በመለያ ገጽዎ ይሰርዙት፤ ያኔ በፍጹም አይሠራም።
+> ማርክኤክስ፦ የማርክኤክስ ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ ማርክኤክስ ይግቡና በመለያ ገጽዎ ይሰርዙት፤ ያኔ በፍጹም አይሠራም።
 
 ## The same by email
 

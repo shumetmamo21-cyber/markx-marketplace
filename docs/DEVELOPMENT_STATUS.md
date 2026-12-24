@@ -29,11 +29,12 @@
   pictures are out of the public store (D-145); MarkX's staff are told what came in, and each
   morning what waits (D-146); a shop puts up its products in one sitting, in one language (D-147);
   the staff area works on a phone and begins with what waits today (D-148); all four parts were
-  checked together (D-149).
+  checked together (D-149); a message's button leads staff to its list also when they have to sign
+  in first, and other small things (D-150).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-149 was deployed by the
+version the founder last put there; **none of D-126 to D-150 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,

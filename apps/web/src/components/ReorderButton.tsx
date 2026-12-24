@@ -16,6 +16,13 @@ import { ProblemNotice } from "./Resilience";
 
 type Text = Pick<Messages["orders"], "reorder" | "reordering" | "reorderLead" | "reorderDone" | "reorderPriceChanged" | "reorderUnavailable" | "reorderCartFull" | "reorderOtherShops" | "reorderGoToCart" | "reorderFailed">;
 
+/** The product's name in its place, in its own language (D-150). The API says which: this
+ * page has no room to find it out. */
+export const named = (words: string, line: { title: string; title_lang: string | null }) => {
+  const [before, after] = words.split("{title}");
+  return <>{before}<span lang={line.title_lang ?? undefined}>{line.title}</span>{after}</>;
+};
+
 // Order again in one tap (blueprint C-19; D-106). The API puts the order's
 // items back in the cart at today's prices and says what it could not; the
 // cart re-checks everything as always. When every item went in, the buyer
@@ -53,7 +60,7 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
           <ul className="list-disc space-y-1 pl-5">
             {changed.map((line) => (
               <li key={line.offer_id}>
-                {fill(t.reorderPriceChanged, { title: line.title, now: formatPrice(line.unit_price_santim, lang), paid: formatPrice(line.paid_unit_price_santim, lang) })}
+                {named(fill(t.reorderPriceChanged, { now: formatPrice(line.unit_price_santim, lang), paid: formatPrice(line.paid_unit_price_santim, lang) }), line)}
               </li>
             ))}
           </ul>
@@ -62,7 +69,7 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
           <ul className="space-y-1">
             {result.missing.map((line) => (
               <li key={line.offer_id} className="text-clay">
-                {fill(line.reason === "cart_full" ? t.reorderCartFull : t.reorderUnavailable, { title: line.title })}
+                {named(line.reason === "cart_full" ? t.reorderCartFull : t.reorderUnavailable, line)}
                 {line.product_slug ? (
                   <> · <PageLink href={`/${lang}/p/${line.product_slug}`} className="font-semibold underline">{t.reorderOtherShops}</PageLink></>
                 ) : null}

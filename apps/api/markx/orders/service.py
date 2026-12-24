@@ -51,6 +51,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.codes import new_order_code
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
+from markx.core.ethiopic import other_language
 from markx.core.ids import uuid7
 from markx.core.money import Money
 from markx.core.phone import InvalidPhoneNumber, normalize_phone
@@ -417,9 +418,11 @@ def reorder(
     missing: list[dict[str, Any]] = []
     for offer_id, quantity in wanted.items():
         item = lines[offer_id]
+        title = getattr(item, f"title_{language}") or getattr(item, f"title_{other}")
         words = {
             "offer_id": offer_id,
-            "title": getattr(item, f"title_{language}") or getattr(item, f"title_{other}"),
+            "title": title,
+            "title_lang": other_language(title, language),
             "variant_label": getattr(item, f"variant_label_{language}")
             or getattr(item, f"variant_label_{other}"),
         }

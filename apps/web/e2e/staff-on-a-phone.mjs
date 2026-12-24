@@ -68,7 +68,10 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const context = await browser.newContext({ ...PHONE, ...(shots ? { deviceScaleFactor: 2 } : {}) });
   const staff = await context.newPage();
   watch(staff, 'staff');
-  const refused = await signInStaff(staff, process.env.MARKX_DEMO_TOTP_SECRET);
+  // A button of a message leads to its list, also when they have to sign in first (D-150).
+  const refused = await signInStaff(staff, process.env.MARKX_DEMO_TOTP_SECRET, '/en/admin/asked-for?status=to_call');
+  await staff.waitForURL(`${BASE}/en/admin/asked-for?status=to_call`);
+  await staff.getByRole('heading', { name: words.en.admin.askedTitle, level: 1 }).waitFor();
   const call = caller(staff);
   const today = async () => (await call('GET', '/api/v1/admin/today')).body;
 

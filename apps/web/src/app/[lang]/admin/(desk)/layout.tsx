@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { AdminBar, AdminSide } from "@/components/admin/AdminNav";
@@ -11,6 +12,7 @@ import { codeLabel } from "@/lib/labels";
 import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
+import { STAFF_PLACE_HEADER, staffNext, staffSignIn } from "@/lib/staff-next";
 
 import { adminBar, adminGroups } from "./menu";
 
@@ -24,7 +26,7 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const me = await getSignedIn();
-  if (!me || me.session_kind !== "staff" || !me.staff) redirect(`/${lang}/admin/sign-in`);
+  if (!me || me.session_kind !== "staff" || !me.staff) redirect(staffSignIn(staffNext((await headers()).get(STAFF_PLACE_HEADER), lang), lang));
   const t = await getMessages(lang);
   const groups = adminGroups(lang, me.staff.capabilities, t);
   const home = `/${lang}/admin`;

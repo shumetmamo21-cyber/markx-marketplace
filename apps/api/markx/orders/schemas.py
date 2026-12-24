@@ -37,6 +37,8 @@ class ReorderLineOut(ApiModel):
 
     offer_id: uuid.UUID
     title: str
+    # The language of the title, where it is not the one that was asked for (D-150).
+    title_lang: Literal["am", "en"] | None
     variant_label: str
     quantity: int
     unit_price_santim: int
@@ -49,6 +51,7 @@ class ReorderMissingOut(ApiModel):
 
     offer_id: uuid.UUID
     title: str
+    title_lang: Literal["am", "en"] | None
     variant_label: str
     # The product's page, for another shop's offer; null when it is not shown.
     product_slug: str | None

@@ -497,6 +497,24 @@ check_everything() {
   else
     site_note="NOT READY: $ready"; site_am="ዝግጁ አይደለም (መዝገቡን ይመልከቱ)"
   fi
+  # D-150: said as it is, by what Telegram answers now; nobody gets a message, and the chat
+  # is not named.
+  local alerts
+  alerts="$(compose exec -T worker python -m markx.ops.notify check 2>>"$log_file" | sed -n 's/^alerts=//p' | tail -1 || true)"
+  case "$alerts" in
+    on)
+      alerts_note="ON: they reach a Telegram chat (Telegram was asked just now)"
+      alerts_am="በርተዋል፦ ወደ አንድ የቴሌግራም ውይይት ይደርሳሉ (ቴሌግራም አሁን ተጠይቋል)" ;;
+    off)
+      alerts_note="OFF: only to the log until a Telegram chat is set (MARKX_ALERT_TELEGRAM_CHAT_ID)"
+      alerts_am="ጠፍተዋል፦ የቴሌግራም ውይይት እስኪቀመጥ ድረስ ወደ መዝገቡ ብቻ (MARKX_ALERT_TELEGRAM_CHAT_ID)" ;;
+    refused)
+      alerts_note="NOT ARRIVING: a Telegram chat is set, and Telegram does not let the bot write there"
+      alerts_am="አይደርሱም፦ የቴሌግራም ውይይት ተቀምጧል፤ ቴሌግራም ግን ቦቱ እዚያ እንዲጽፍ አይፈቅድም" ;;
+    *)
+      alerts_note="NOT KNOWN: Telegram could not be asked just now (see deploy.sh alert-test)"
+      alerts_am="አልታወቀም፦ ቴሌግራምን አሁን መጠየቅ አልተቻለም (deploy.sh alert-test ይመልከቱ)" ;;
+  esac
   backup_note="no verified set yet (see deploy.sh status)"
   backup_am="እስካሁን የተረጋገጠ ምትኬ የለም (deploy.sh status ይመልከቱ)"
   if compose run --rm --no-deps -T backup python -m markx.backup check >> "$log_file" 2>&1; then
@@ -531,7 +549,7 @@ summary() {
   say "                (documents) and gs://$pictures_bucket (pictures, at $media_origin)"
   say "  backups       $backup_note; nothing is ever deleted by this server"
   say "  telegram      $telegram_note"
-  say "  alerts        only to the log until the staff alert group exists (MARKX_ALERT_TELEGRAM_CHAT_ID)"
+  say "  alerts        $alerts_note"
   if (( ${#created[@]} > 0 )); then
     say "  made now      ${#created[@]} setting(s) and secret(s), in $config_dir (never printed)"
   else
@@ -561,7 +579,7 @@ summary() {
   say "                 (ሰነዶች) እና gs://$pictures_bucket (ሥዕሎች፣ በ$media_origin)"
   say "  ምትኬዎች          $backup_am፤ ይህ ሰርቨር ምንም ምትኬ አያጠፋም"
   say "  ቴሌግራም          $telegram_am"
-  say "  ማንቂያዎች         የሠራተኞች የማንቂያ ቡድን እስኪኖር ድረስ ወደ መዝገቡ ብቻ (MARKX_ALERT_TELEGRAM_CHAT_ID)"
+  say "  ማንቂያዎች         $alerts_am"
   if (( ${#created[@]} > 0 )); then
     say "  አሁን የተሠሩ       ${#created[@]} ቅንብሮችና ሚስጥሮች፣ በ$config_dir (አይታተሙም)"
   else

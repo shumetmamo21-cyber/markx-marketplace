@@ -18,6 +18,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
@@ -42,7 +43,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
   ]);
   if (pending.response.status === 403) return <NotForStaff lang={lang} t={t} />;
   const r = t.reviews;
-  const formText = { reviews: t.reviews, apiErrors: t.apiErrors };
+  const formText = { reviews: t.reviews, apiErrors: reviewErrors(t) };
   const waiting = found(pending);
   const written = found(mine);
 

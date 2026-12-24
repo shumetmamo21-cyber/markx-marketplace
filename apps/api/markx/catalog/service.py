@@ -40,7 +40,7 @@ from markx.catalog.models import (
 )
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, mark_unseen, normalize_text, unseen_pattern
-from markx.core.slugs import made_slug, slugify
+from markx.core.slugs import FEWEST_LETTERS, made_slug, slugify
 from markx.images import copies
 from markx.offers.models import Offer
 from markx.search import service as search
@@ -474,9 +474,9 @@ def _unique_product_slug(db: Session, wanted: str) -> str:
 
 def _listing_slug(db: Session, name: str) -> str:
     """The address of a shop's own listing: from its name, or a short one that MarkX makes
-    when the name has no Latin letter (D-147). Kept for ever: a new name changes no
-    address."""
-    if re.search("[a-z]", slugify(name)):
+    when the name has no Latin letters (D-147) or only one or two, which say nothing of the
+    product: "ሸሚዝ XL" (D-150). Kept for ever: a new name changes no address."""
+    if len(re.findall("[a-z]", slugify(name))) >= FEWEST_LETTERS:
         return _unique_product_slug(db, name)
     for _ in range(20):
         candidate = made_slug()

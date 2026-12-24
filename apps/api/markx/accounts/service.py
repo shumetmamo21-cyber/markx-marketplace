@@ -285,7 +285,7 @@ def _count_otp_failure(
 def _otp_text(code: str, language: str) -> str:
     if language == "en":
         return f"MarkX code: {code}. It expires in 5 minutes. Never share it."
-    return f"የMarkX ኮድ፦ {code}። በ5 ደቂቃ ውስጥ ያበቃል። ለማንም አያጋሩ።"
+    return f"የማርክኤክስ ኮድ፦ {code}። በ5 ደቂቃ ውስጥ ያበቃል። ለማንም አያጋሩ።"
 
 
 # The statuses after which a number waits out the cooldown: everything except

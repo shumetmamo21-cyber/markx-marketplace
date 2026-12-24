@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000 — Small things the last report left (24 December 2026, D-150)
+
+Part 1 of the founder's request for the night of 24 December 2026, "the last things between MarkX
+and its first real customers". Branch `claude/compassionate-sagan-mr6ze9`, from `main` at
+`3a1d974`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-150.
+
+**For the founder, in plain words:**
+
+1. **A button in a message leads you to its list,** also when you have to sign in first.
+2. **"Product proposals" leaves none out,** the one that waits longest first.
+3. **Whoever left only a number and heard "Not yet" is called again** when MarkX has it, once.
+4. **What needs you:** the value P-150-1 (ማርክኤክስ on the Amharic pages).
+
+**For the next engineer:** a new page of the staff area gets its name in `STAFF_PAGES`
+(`lib/staff-next.ts`), or a message cannot lead there. A product's name inside a sentence is
+written with `Naming` (`components/ShopWords.tsx`), not with `fill`. The order page, checkout and
+the account page are within 1 KB of the limit: let the API say what a page would have to work out.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000 — The last check of the four parts together (24 December 2026, D-149)
 
 The last check of the founder's request of 24 December 2026. Branch

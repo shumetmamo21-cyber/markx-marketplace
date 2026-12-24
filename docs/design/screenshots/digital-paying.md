@@ -104,27 +104,27 @@ As text, because no real bot sent it.
 
 > MarkX: the shop confirmed order MX-A3C4D6. Pay the shop as your order page shows; the item is yours as soon as the shop records the payment.
 
-> MarkX፦ ሱቁ ትዕዛዝ MX-A3C4D6ን አረጋግጧል። በትዕዛዝ ገጽዎ እንደሚታየው ለሱቁ ይክፈሉ፤ ክፍያው እንደተመዘገበ ዕቃው ይሰጥዎታል።
+> ማርክኤክስ፦ ሱቁ ትዕዛዝ MX-A3C4D6ን አረጋግጧል። በትዕዛዝ ገጽዎ እንደሚታየው ለሱቁ ይክፈሉ፤ ክፍያው እንደተመዘገበ ዕቃው ይሰጥዎታል።
 
 > MarkX: the buyer of order MX-A3C4D6 says they have paid. Look in your telebirr or bank account first; then record the payment in your Seller centre, or answer that you have not received it.
 
-> MarkX፦ የትዕዛዝ MX-A3C4D6 ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ በሻጭ ማዕከልዎ ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት ይመልሱ።
+> ማርክኤክስ፦ የትዕዛዝ MX-A3C4D6 ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ በሻጭ ማዕከልዎ ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት ይመልሱ።
 
 > MarkX: the shop says it has not received your payment for order MX-A3C4D6. Open your order page to check where you paid and the payment’s reference, to correct it, to cancel, or to ask MarkX for help.
 
-> MarkX፦ ሱቁ የትዕዛዝ MX-A3C4D6 ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን መለያ ቁጥር ለማረጋገጥ፣ ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የMarkXን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።
+> ማርክኤክስ፦ ሱቁ የትዕዛዝ MX-A3C4D6 ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን መለያ ቁጥር ለማረጋገጥ፣ ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የማርክኤክስን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።
 
 > MarkX: the buyer of order MX-A3C4D6 says they have paid and asked MarkX for help. MarkX staff see this order now. Please check your account and answer in your Seller centre.
 
-> MarkX፦ የትዕዛዝ MX-A3C4D6 ገዢ ከፍያለሁ ብለው የMarkXን እርዳታ ጠይቀዋል። የMarkX ሰራተኞች ይህን ትዕዛዝ አሁን ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።
+> ማርክኤክስ፦ የትዕዛዝ MX-A3C4D6 ገዢ ከፍያለሁ ብለው የማርክኤክስን እርዳታ ጠይቀዋል። የማርክኤክስ ሰራተኞች ይህን ትዕዛዝ አሁን ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።
 
 > MarkX: the shop ended order MX-A3C4D6, because it did not receive your payment. If you did pay, contact MarkX support and have the payment’s reference at hand.
 
-> MarkX፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ MX-A3C4D6ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የMarkX ድጋፍን ያግኙ።
+> ማርክኤክስ፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ MX-A3C4D6ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የማርክኤክስ ድጋፍን ያግኙ።
 
 > MarkX: where the buyers of your digital products pay you was just written or changed. If it was you, there is nothing to do. If not: correct it in your Seller centre under “Where buyers pay you”, change your password, sign out on every device, and contact MarkX support at once.
 
-> MarkX፦ የዲጂታል ዕቃዎችዎ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የMarkX ድጋፍን ያግኙ።
+> ማርክኤክስ፦ የዲጂታል ዕቃዎችዎ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።
 
 ## The email about a change of where buyers pay
 

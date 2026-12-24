@@ -12,10 +12,13 @@ MAX_SLUG_LENGTH = 80
 # vowel, so that it never spells a word.
 _MADE_FROM = "bcdfghjkmnpqrstvwxz23456789"
 _MADE_LENGTH = 7
+# So many Latin letters a shop's own words need before an address is made from them.
+FEWEST_LETTERS = 3
 
 
 def made_slug() -> str:
-    """A short address for something whose name has no Latin letters (D-147)."""
+    """A short address for something whose name has no Latin letters to make one
+    from (D-147, D-150)."""
     return "p-" + "".join(secrets.choice(_MADE_FROM) for _ in range(_MADE_LENGTH))
 
 

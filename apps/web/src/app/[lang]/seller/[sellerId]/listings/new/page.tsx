@@ -4,10 +4,11 @@ import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
 import { ListingForm } from "@/components/seller/ListingForm";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { Naming } from "@/components/ShopWords";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
-import { fill, isLocale } from "@/lib/i18n";
+import { isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { startLike } from "@/lib/listing";
 import { getMessages } from "@/lib/messages";
@@ -41,7 +42,7 @@ export default async function NewListingPage({ params, searchParams }: PageProps
     <div className="max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/listings`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{l.new}</h1>
-      <p className="text-slate">{listing ? fill(l.likeLead, { title: listing.title }) : l.newLead}</p>
+      <p className="text-slate">{listing ? <Naming words={l.likeLead} at="title" page={lang}>{listing.title}</Naming> : l.newLead}</p>
       <ListingForm
         key={listing?.product_id ?? "new"}
         lang={lang}

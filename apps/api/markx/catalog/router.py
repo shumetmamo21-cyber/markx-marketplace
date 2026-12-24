@@ -192,13 +192,25 @@ def list_products(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     lang: LangQuery = "en",
     missing_photo: bool = False,
+    shared_only: bool = False,
+    oldest_first: bool = False,
+    after: uuid.UUID | None = None,
 ) -> list[StaffProductRow]:
     """`missing_photo=true`: the approved products buyers cannot see because
-    no photo is ready yet (D-113)."""
+    no photo is ready yet (D-113). `shared_only=true`: without the shops' own listings.
+    The newest first, or with `oldest_first=true` the one that waits longest; `after`: the
+    last product of the page before, for the next page (D-150)."""
     return [
         StaffProductRow.model_validate(r)
         for r in selectors.staff_products(
-            db, lang, status=status, limit=limit, missing_photo=missing_photo
+            db,
+            lang,
+            status=status,
+            limit=limit,
+            missing_photo=missing_photo,
+            shared_only=shared_only,
+            oldest_first=oldest_first,
+            after=after,
         )
     ]
 

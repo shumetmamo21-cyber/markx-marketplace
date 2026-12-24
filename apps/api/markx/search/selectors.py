@@ -49,7 +49,7 @@ from markx.catalog.models import (
 )
 from markx.core import settings_store
 from markx.core.errors import NotFound, ValidationFailed
-from markx.core.ethiopic import detect_script, normalize_text, skeleton_key
+from markx.core.ethiopic import detect_script, normalize_text, other_language, skeleton_key
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
@@ -785,7 +785,10 @@ def suggest(db: Session, query: str, *, language: str, limit: int = 8) -> list[d
     if not normalize_text(query.strip()[:MAX_QUERY_LENGTH]):
         return []
     found = search(db, query, language=language, limit=limit, log=False, names_only=True)
-    return [{"slug": card["slug"], "name": card["name"]} for card in found["results"]]
+    return [
+        {"slug": c["slug"], "name": c["name"], "lang": other_language(c["name"], language)}
+        for c in found["results"]
+    ]
 
 
 def zero_result_queries(db: Session, *, since: Any, limit: int) -> list[dict[str, Any]]:

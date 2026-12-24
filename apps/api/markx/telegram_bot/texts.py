@@ -27,7 +27,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "/stock REF COUNT – how many you have, for example /stock 4F2A9C 3\n"
         "/checkin – all your prices and stock are still right\n"
         "/help – this list",
-        "am": "የMarkX የሻጭ ቦት። ትዕዛዞች፦\n"
+        "am": "የማርክኤክስ የሻጭ ቦት። ትዕዛዞች፦\n"
         "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ በ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች\n"
         "/offers – ምርቶችዎና መለያ ቁጥሮቻቸው\n"
         "/price መለያ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
@@ -38,11 +38,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "not_a_seller": {
         "en": "Your MarkX account does not handle a store's orders or listings, so there is "
         "nothing for you here yet.",
-        "am": "የMarkX መለያዎ የሱቅ ትዕዛዞችን ወይም ምርቶችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
+        "am": "የማርክኤክስ መለያዎ የሱቅ ትዕዛዞችን ወይም ምርቶችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
     },
     "failed": {
         "en": "MarkX could not do that. Open MarkX to see why.",
-        "am": "MarkX ይህን ማድረግ አልቻለም። ምክንያቱን በMarkX ይመልከቱ።",
+        "am": "ማርክኤክስ ይህን ማድረግ አልቻለም። ምክንያቱን በማርክኤክስ ይመልከቱ።",
     },
     # -- the order inbox (S-07) --------------------------------------------------------
     "inbox_title": {
@@ -56,7 +56,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "inbox_more": {
         "en": "…and {more} more. Open MarkX to see them all.",
-        "am": "…እና ሌሎች {more}። ሁሉንም በMarkX ይመልከቱ።",
+        "am": "…እና ሌሎች {more}። ሁሉንም በማርክኤክስ ይመልከቱ።",
     },
     "order_line": {
         "en": "{code}: {state}, {items} item(s)",
@@ -92,7 +92,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "handover_on_web": {
         "en": "Enter the buyer's handover code in MarkX when you hand the order over. "
         "Never type it here.",
-        "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በMarkX ያስገቡ። እዚህ በፍጹም አይጻፉት።",
+        "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በማርክኤክስ ያስገቡ። እዚህ በፍጹም አይጻፉት።",
     },
     # -- buttons -----------------------------------------------------------------------
     "btn_accept": {"en": "✅ Accept", "am": "✅ ተቀበል"},
@@ -100,7 +100,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_ready": {"en": "📦 Packed and ready", "am": "📦 ታሽጓል፣ ዝግጁ ነው"},
     "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
     "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
-    "btn_open": {"en": "Open in MarkX", "am": "በMarkX ክፈት"},
+    "btn_open": {"en": "Open in MarkX", "am": "በማርክኤክስ ክፈት"},
     "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},
     "btn_checkin": {"en": "✔ All still right", "am": "✔ ሁሉም አሁንም ትክክል ነው"},
     # Under a price reminder (D-139): the same button in full words.
@@ -190,7 +190,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "err_where_to_pay_missing": {
         "en": "Order {code} is for a digital product. The shop’s owner must first write where "
         "buyers pay: MarkX, Seller centre, “Where buyers pay you”.",
-        "am": "ትዕዛዝ {code} የዲጂታል ዕቃ ነው። የሱቁ ባለቤት መጀመሪያ ገዢዎች የት እንደሚከፍሉ መጻፍ አለባቸው፦ MarkX፣ "
+        "am": "ትዕዛዝ {code} የዲጂታል ዕቃ ነው። የሱቁ ባለቤት መጀመሪያ ገዢዎች የት እንደሚከፍሉ መጻፍ አለባቸው፦ ማርክኤክስ፣ "
         "የሻጭ ማዕከል፣ «ገዢዎች የሚከፍሉዎት ቦታ»።",
     },
     "err_order_not_awaiting_response": {
@@ -207,7 +207,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "err_collection_order": {
         "en": "The buyer collects order {code} at the shop: enter their handover code in MarkX.",
-        "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በMarkX ያስገቡ።",
+        "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በማርክኤክስ ያስገቡ።",
     },
     "err_price_invalid": {"en": "Enter a price above zero.", "am": "ከዜሮ በላይ ዋጋ ያስገቡ።"},
     "err_stock_invalid": {
@@ -220,7 +220,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "err_offer_removed": {
         "en": "That listing was removed. Create it again in MarkX to relist.",
-        "am": "ያ ምርት ተወግዷል። እንደገና ለመዘርዘር በMarkX ይፍጠሩት።",
+        "am": "ያ ምርት ተወግዷል። እንደገና ለመዘርዘር በማርክኤክስ ይፍጠሩት።",
     },
     "err_offer_not_found": {"en": "That listing was not found.", "am": "ያ ምርት አልተገኘም።"},
 }
