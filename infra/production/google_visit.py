@@ -62,7 +62,7 @@ import urllib.request
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Literal
@@ -156,7 +156,13 @@ class Visit:
         self.step = ""
         self.address = ""  # the email address the founder typed in this visit
         self._facts: dict[str, Any] | None = None
-        self._expiring_key = True
+        # The key of this visit ends by itself after half a day. Google takes no such time
+        # together with OS Login; and where the ordinary way in is closed, its own tunnel
+        # may be open.
+        ends = f"--ssh-key-expiration={datetime.now(UTC) + timedelta(hours=12):%Y-%m-%dT%H:%M:%SZ}"
+        self._ways: list[list[str]] = [[ends], [], [ends, "--tunnel-through-iap"]]
+        self._way: list[str] | None = None
+        self.proven = False
 
     # -- words
 
@@ -290,15 +296,15 @@ class Visit:
                  f"--ssh-key-file={self.work / 'ssh' / 'key'}"]  # fmt: skip
         (self.work / "ssh").mkdir(mode=0o700, exist_ok=True)
         body = json.dumps(given or {})
-        while True:
-            # The key of this visit ends by itself after half a day. Google takes
-            # no such time together with OS Login: then without it.
-            extra = ["--ssh-key-expire-after=12h"] if self._expiring_key else []
-            done = self.gcloud(*words, *extra, f"--command={remote}", given=body, timeout=timeout)
+        said: list[str] = []
+        for way in [self._way] if self._way is not None else self._ways:
+            done = self.gcloud(*words, *way, f"--command={remote}", given=body, timeout=timeout)
             said = [x for x in done.out.splitlines() if x.startswith(ANSWER)]
-            if said or not self._expiring_key or "expir" not in done.err.lower():
+            if said:
+                self._way = way
+            # Only `facts` looks for the way: it changes nothing, and may be asked again.
+            if said or command != "facts":
                 break
-            self._expiring_key = False
         if not said:
             raise Trouble("server_not_reached", done.why())
         try:
@@ -323,13 +329,24 @@ class Visit:
         self.undo.append((what, back))
 
     def put_back(self) -> list[str]:
-        """Everything this step made, the newest first. What could not be put back."""
+        """Everything this step made, the newest first. What could not be put back.
+        A call that fails is tried again, and one trouble never stops the rest."""
         left = []
         while self.undo:
             what, back = self.undo.pop()
-            try:
-                back()
-            except (Trouble, OSError, subprocess.SubprocessError):
+            for attempt in range(4):
+                if attempt:
+                    self.wait(15)
+                try:
+                    back()
+                    break
+                except Trouble as trouble:
+                    gone = trouble.detail.lower().replace("_", " ")
+                    if "not found" in gone or "matched no objects" in gone:
+                        break  # what was to be removed is not there
+                except Exception:  # noqa: S110  the next try, or `left`, says it
+                    pass
+            else:
                 left.append(what)
         return left
 
@@ -400,26 +417,28 @@ def step_pictures(v: Visit) -> None:
            "--content-type=image/png", "--cache-control=no-store")  # fmt: skip
     v.remember(_CHECK, remove_the_check)
 
-    old = [(who, OLD_ROLE) for who in EVERYBODY if OLD_ROLE in roles[who]]
+    old = [who for who in EVERYBODY if OLD_ROLE in roles[who]]
     if NEW_ROLE not in roles["allUsers"]:
-
-        def take_the_new_role_back() -> None:
-            if NEW_ROLE in _public_roles(v)["allUsers"]:
-                _role(v, "take the new role back", "remove", "allUsers", NEW_ROLE)
-
-        # Remembered first, here and below: Google may have done it, and its answer be lost.
-        v.remember("the new role of the pictures store", take_the_new_role_back)
+        # Whatever happens later, this role stays: it allows less than the old one, and to
+        # take it away again could leave the shops' pictures with no role at all.
         _role(v, "give the new role", "add", "allUsers", NEW_ROLE)
         if old:
             v.say("አዲሱ ፈቃድ ተሰጥቷል። ጎግል በሁሉም ቦታ እስኪያውቀው ሁለት ደቂቃ እጠብቃለሁ።",
                   "The new role is given. I wait two minutes, until all of Google knows it.")  # fmt: skip
             v.wait(120)
-    for who, role in old:
-        v.remember(
-            "the old role of the pictures store",
-            lambda who=who, role=role: _role(v, "put the old role back", "add", who, role),  # type: ignore[misc]
-        )
-        _role(v, "take the old role away", "remove", who, role)
+
+    def the_old_role_back() -> None:
+        for who in old:
+            _role(v, "put the old role back", "add", who, OLD_ROLE)
+        now = _public_roles(v)
+        if any(OLD_ROLE not in now[who] for who in old):
+            raise Trouble("the_old_role_is_not_back")
+
+    if old:
+        # Remembered first: Google may have done it, and its answer be lost.
+        v.remember("THE OLD ROLE OF THE PICTURES STORE", the_old_role_back)
+    for who in old:
+        _role(v, "take the old role away", "remove", who, OLD_ROLE)
 
     v.say("አሁን እንደ ማንኛውም እንግዳ ሰው እሞክራለሁ። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
           "Now I try it as a stranger would. This may take up to 10 minutes.")  # fmt: skip
@@ -445,9 +464,14 @@ def step_pictures(v: Visit) -> None:
     found = v.gcloud("storage", "objects", "list", f"gs://{PICTURES}/**", "--limit=20",
                      "--format=value(name)")  # fmt: skip
     real = [n for n in found.out.splitlines() if n and not n.startswith("visit-check/")]
-    if real and stranger(f"{media}/{quote(real[0])}?visit={secrets.token_hex(6)}") != 200:
-        raise Trouble("a_shops_picture_does_not_open")
+    for attempt in range(6 if real else 0):
+        if stranger(f"{media}/{quote(real[0])}?visit={secrets.token_hex(6)}") == 200:
+            break
+        if attempt == 5:
+            raise Trouble("a_shops_picture_does_not_open")
+        v.wait(10)
     v.undo = [u for u in v.undo if u[0] == _CHECK]
+    v.proven = True
     remove_the_check()
     v.undo.clear()
     v.say("ተረጋግጧል፦ ሥዕል በአድራሻው ይከፈታል፤ የሥዕሎቹን ዝርዝር ግን እንግዳ ሰው ማየት አይችልም።",
@@ -634,8 +658,15 @@ def step_monitor(v: Visit) -> None:
             v.remember(f"the alert for {key}", lambda name=name: _delete(v, "policy", name))  # type: ignore[misc]
         policies[key] = name
 
-    # Read back what Google keeps now.
-    there, alerts = _all(v, "check"), _all(v, "policy")
+    # Read back what Google keeps now; its lists may be some moments behind.
+    for attempt in range(6):
+        there, alerts = _all(v, "check"), _all(v, "policy")
+        if set(checks.values()) <= {c["name"] for c in there} and set(policies.values()) <= {
+            p["name"] for p in alerts
+        }:
+            break
+        if attempt < 5:
+            v.wait(10)
     v.at = "read the monitor back"
     for key, path, title in LOOKS:
         check = next((c for c in there if c["name"] == checks[key]), {})
@@ -649,6 +680,7 @@ def step_monitor(v: Visit) -> None:
 
     # Only now, proven, the leavings of an earlier visit: another address, another site.
     v.undo.clear()
+    v.proven = True
     for policy in alerts:
         if _label(policy) == "visit" and policy["name"] not in policies.values():
             _delete(v, "policy", policy["name"])
@@ -662,15 +694,20 @@ def step_monitor(v: Visit) -> None:
           f"Ready: Google looks at {host} every 5 minutes, and sends an email when it fails twice.")  # fmt: skip
 
 
+_CHECK_ID = re.compile(r'check_id\s*=\s*"([^"]+)"')
+
+
 def _same_policy(there: Any, wanted: dict[str, Any]) -> bool:
     try:
         now, then = (p["conditions"][0]["conditionThreshold"] for p in (there, wanted))
         return (
             _label(there) == _label(wanted)
             and there.get("enabled") is not False
-            and list(there["notificationChannels"]) == wanted["notificationChannels"]
+            # The project stands in a name by its word or by its number.
+            and [str(c).rsplit("/", 1)[-1] for c in there["notificationChannels"]]
+            == [str(c).rsplit("/", 1)[-1] for c in wanted["notificationChannels"]]
             and len(there["conditions"]) == 1
-            and now["filter"] == then["filter"]
+            and _CHECK_ID.findall(now["filter"]) == _CHECK_ID.findall(then["filter"])
             and now["duration"] == then["duration"]
         )
     except (KeyError, IndexError, TypeError):
@@ -712,6 +749,11 @@ def key_to_groups(key: str) -> list[str]:
         raise Trouble("key_unreadable")
     text = raw.hex().upper()
     return [text[i : i + 4] for i in range(0, 64, 4)]
+
+
+def check_group(groups: list[str]) -> str:
+    """One group more, made from the others: a wrong sign on the paper shows, also years later."""
+    return hashlib.sha256("".join(groups).encode()).hexdigest()[:4].upper()
 
 
 def groups_to_key(groups: list[str]) -> str:
@@ -758,31 +800,63 @@ def _screen(*, open_: bool) -> None:
             subprocess.run(["tmux", "clear-history"], timeout=5, check=False, capture_output=True)
 
 
+def _nothing_typed_early() -> None:
+    """What was pressed before a group stood there does not count: a quick second Enter
+    must not skip one."""
+    if sys.stdin.isatty():
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
 def _show_once(groups: list[str], name: str) -> None:
     """The one place where a secret is printed, past `Visit.clean`, on purpose."""
-    for number, group in enumerate(groups, 1):
+    shown = [*groups, check_group(groups)]
+    number = 1
+    while True:
+        last = number > len(shown)
         print("\033[2J\033[H", end="")
         print(f"MarkX  {name}\n")
-        print(f"ቡድን {number} ከ{len(groups)}  /  group {number} of {len(groups)}\n")
-        print(large(group))
-        kinds = "   ".join(f"{s} = {'ቁጥር/number' if s.isdigit() else 'ፊደል/letter'}" for s in group)
-        print(f"\n{group}\n\n{kinds}\n")
-        print("ከቁጥሩ ጋር በወረቀት ይጻፉት፤ ከዚያ Enter ይጫኑ።")
-        print("Write it on paper beside its number; then press Enter.")
+        if last:
+            print("ሁሉንም ከወረቀትዎ ጋር ያወዳድሩ፦ / Compare all of them with your paper:\n")
+            for i in range(0, len(shown), 2):
+                print("     ".join(f"{i + k + 1:>2}  {g}" for k, g in enumerate(shown[i : i + 2])))
+            print("\nሁሉም ትክክል ከሆነ Enter ይጫኑ፤ ስክሪኑ ይጠፋል። ወደ ኋላ ለመመለስ b።")
+            print("When all are right press Enter; the screen is wiped. To go back: b.")
+        else:
+            group = shown[number - 1]
+            print(f"ቡድን {number} ከ{len(shown)}  /  group {number} of {len(shown)}\n")
+            print(large(group))
+            kinds = "   ".join(
+                f"{sign} = {'ቁጥር/number' if sign.isdigit() else 'ፊደል/letter'}" for sign in group
+            )
+            print(f"\n{group}\n\n{kinds}\n")
+            print("ከቁጥሩ ጋር በወረቀት ይጻፉት፤ ከዚያ Enter ይጫኑ። ወደ ኋላ ለመመለስ b።")
+            print("Write it on paper beside its number; then press Enter. To go back: b.")
+        _nothing_typed_early()
         print("> ", end="", flush=True)
-        if sys.stdin.readline() == "":
+        typed = sys.stdin.readline()
+        if typed == "":
             raise Leave
+        if typed.strip().lower() == "b":
+            number = max(1, number - 1)
+        elif last:
+            return
+        else:
+            number += 1
+
+
+TYPED_BACK = 8
 
 
 def _typed_back(v: Visit, groups: list[str]) -> bool:
-    """Four groups, chosen now, typed from the paper."""
-    chosen = sorted(secrets.SystemRandom().sample(range(len(groups)), 4))
+    """Half of the groups, chosen now, typed from the paper."""
+    shown = [*groups, check_group(groups)]
+    chosen = sorted(secrets.SystemRandom().sample(range(len(shown)), TYPED_BACK))
     for index in chosen:
         for attempt in range(3):
-            v.say(f"ከወረቀቱ ላይ ቡድን {index + 1} ይጻፉ (4 ምልክቶች)።",
-                  f"Type group {index + 1} from your paper (4 signs).")  # fmt: skip
+            v.say(f"ከወረቀቱ ላይ ቡድን {index + 1} ይጻፉ (4 ምልክቶች፤ አይታዩም)።",
+                  f"Type group {index + 1} from your paper (4 signs; they are not shown).")  # fmt: skip
             typed = re.sub(r"\s", "", v.read(hidden=True)).upper()
-            if hmac.compare_digest(typed.encode(), groups[index].encode()):
+            if hmac.compare_digest(typed.encode(), shown[index].encode()):
                 break
             if attempt < 2:
                 v.say("አይመሳሰልም። ወረቀቱን እንደገና ይመልከቱ።",
@@ -807,9 +881,13 @@ def _versions(v: Visit, secret: str) -> list[str]:
     return sorted((n for n in numbers if n.isdigit()), key=int, reverse=True)
 
 
-def _read_copy(v: Visit, secret: str, version: str) -> str:
-    text = v.must("read the copy back", "secrets", "versions", "access", version,
+def _read(v: Visit, secret: str, version: str) -> str:
+    return v.must("read the copy back", "secrets", "versions", "access", version,
                   f"--secret={secret}").strip()  # fmt: skip
+
+
+def _read_copy(v: Visit, secret: str, version: str) -> str:
+    text = _read(v, secret, version)
     v.keep_secret(text, text.removeprefix(KEY_LABEL))
     return text
 
@@ -824,19 +902,24 @@ def _server_cannot_read(v: Visit, secret: str, version: str) -> None:
     account = str(v.facts().get("account") or "")
     if not re.fullmatch(r"[^\s@]+@[a-z0-9.-]+", account):
         raise Trouble("the_servers_account_is_unknown")
-    answers = []
-    for attempt in range(3):
+    answers: list[str] = []
+    waited = 0
+    while len(answers) < 3 + waited:
         tried = v.server("try-secret", {"project": PROJECT, "secret": secret, "version": version})
         status, reason = tried.get("status"), str(tried.get("reason") or "")
         answers.append(f"{status} {reason}".strip())
         if status == 200:
             raise Trouble("the_server_can_read_the_copy")
+        if reason == "SERVICE_DISABLED" and waited < 12:
+            waited += 1  # the server hears later than we that it is switched on
+            v.wait(20)
+            continue
         if status != 403 or reason not in (
             "IAM_PERMISSION_DENIED",
             "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
         ):
             raise Trouble("not_proven_that_the_server_cannot_read_it", answers[-1])
-        if attempt < 2:
+        if len(answers) < 3 + waited:
             v.wait(20)
     who = f"serviceAccount:{account}"
     roles = set()
@@ -879,13 +962,14 @@ def _store_the_key(v: Visit, key: str, secret: str) -> str:
     raise Trouble("the_copy_is_not_the_same")
 
 
-def _on_paper(v: Visit, key: str, name: str) -> bool:
+def _on_paper(v: Visit, key: str, name: str) -> bool | None:
+    """True: the paper is proven. False: it is wrong. None: the founder left it out."""
     groups = key_to_groups(key)
     v.keep_secret("".join(groups), " ".join(groups))
     if v.yes(
-        "ቁልፉን አሁን አንድ ጊዜ ብቻ ላሳይዎት? በወረቀት ይጽፉታል፦ 16 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች። "
+        "ቁልፉን አሁን አንድ ጊዜ ብቻ ላሳይዎት? በወረቀት ይጽፉታል፦ 17 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች። "
         "ብቻዎን ይሁኑ፤ ፎቶ ወይም ስክሪንሾት አያንሱ።",
-        "Shall I show the key now, once only? You write it on paper: 16 groups of 4 signs. "
+        "Shall I show the key now, once only? You write it on paper: 17 groups of 4 signs. "
         "Be alone; take no photo and no screenshot.",
     ):
         _screen(open_=True)
@@ -897,15 +981,49 @@ def _on_paper(v: Visit, key: str, name: str) -> bool:
         "ቀድሞውኑ በወረቀት ጽፈውታል? ከሆነ ጥቂት ቡድኖችን በመጻፍ እናረጋግጣለን።",
         "Do you have it on paper already? Then we check it: you type some of its groups.",
     ):
-        return False
+        return None
     if _typed_back(v, groups):
-        v.say("ወረቀቱ ትክክል ነው። ከስልክዎ ርቆ በተቆለፈ ቦታ ያስቀምጡት።",
-              "The paper is right. Keep it locked away, not with your phone.")  # fmt: skip
+        v.say(f"የጻፏቸው {TYPED_BACK} ቡድኖች ትክክል ናቸው። ወረቀቱን ከስልክዎ ርቆ በተቆለፈ ቦታ ያስቀምጡት።",
+              f"The {TYPED_BACK} groups you typed are right. Keep the paper locked away, not with "
+              "your phone.")  # fmt: skip
         return True
-    v.say("ወረቀቱ ከቁልፉ ጋር አይመሳሰልም። ቁልፉ ሰርቨሩ ላይ ይቆያል። ይህን እርምጃ እንደገና ያድርጉ።",
-          "The paper is not the same as the key. The key stays on the server. Do this step "
-          "again.")  # fmt: skip
+    v.say("ወረቀቱ ከቁልፉ ጋር አይመሳሰልም። አዲስ ወረቀት ይውሰዱና ይህን እርምጃ እንደገና ያድርጉ።",
+          "The paper is not the same as the key. Take a new sheet and do this step again.")  # fmt: skip
     return False
+
+
+def _keep_the_signers(v: Visit) -> None:
+    """The other half of a restore: with it MarkX sees that a backup is its own. It is not
+    secret, and without it no restore begins; so it, too, must not be on the server alone."""
+    signers = _signers(v)
+    if not signers:
+        raise Trouble("no_signer_on_the_server")
+    for name, text in signers:
+        secret = _secret_name(name)
+        if secret in _secrets_there(v):
+            kept = [_read(v, secret, version) for version in _versions(v, secret)]
+            if text in kept:
+                continue
+            v.must("add the signer to its place", "secrets", "versions", "add", secret,
+                   "--data-file=-", given=text)  # fmt: skip
+        else:
+            v.must("make a place for the signer", "secrets", "create", secret,
+                   "--replication-policy=user-managed", "--locations=europe-west3",
+                   "--labels=markx=visit", "--data-file=-", given=text)  # fmt: skip
+        versions = _versions(v, secret)
+        if not versions or _read(v, secret, versions[0]) != text:
+            raise Trouble("the_copy_is_not_the_same", secret)
+    v.say("ይህ መስመር ሚስጥር አይደለም፤ ግን ምትኬ ለመክፈት ያስፈልጋል። ቀድተው ለአርክቴክትዎ ይላኩት፦",
+          "This line is not secret, but it is needed to open a backup. Copy it to your "
+          "architect:")  # fmt: skip
+    for _, text in signers:
+        v.line(text)
+    v.line()
+
+
+def _signers(v: Visit) -> list[tuple[str, str]]:
+    found = v.facts().get("signers") or []
+    return [(str(x["name"]), str(x["text"])) for x in found if isinstance(x, dict)]
 
 
 def step_key(v: Visit) -> None:
@@ -914,10 +1032,13 @@ def step_key(v: Visit) -> None:
     if len(keys) != len(found.get("keys") or []):
         raise Trouble("a_key_on_the_server_is_unreadable")
     v.switch_on("secretmanager.googleapis.com")
+    if _signers(v) or keys:
+        _keep_the_signers(v)
     if not keys:
         kept = [s for s in _secrets_there(v) if s.startswith("markx-recovery-")]
         if not kept:
             raise Trouble("no_key_anywhere")
+        wrong: list[str] = []
         for secret in kept:
             versions = _versions(v, secret)
             if not versions:
@@ -926,8 +1047,14 @@ def step_key(v: Visit) -> None:
             _server_cannot_read(v, secret, versions[0])
             v.say(f"ቁልፉ ከሰርቨሩ ላይ ቀድሞ ተነስቷል፤ በSecret Manager ውስጥ አለ ({secret})።",
                   f"The key is already away from the server; it is in Secret Manager ({secret}).")  # fmt: skip
-            _on_paper(v, key, secret)
+            if _on_paper(v, key, secret) is False:
+                wrong.append(secret)
+        if wrong:
+            raise Trouble("the_paper_is_wrong_and_no_key_is_on_the_server")
         return
+    if not any(k.get("opens_todays_backups") for k in keys):
+        v.say("ማስጠንቀቂያ፦ እዚህ ካሉት ቁልፎች የዛሬዎቹን ምትኬዎች የሚከፍት የለም። ለአርክቴክትዎ ይንገሩ።",
+              "Mind: none of the keys here opens today's backups. Tell your architect.")  # fmt: skip
     for entry in keys:
         name = str(entry["name"])
         secret = _secret_name(name)
@@ -1115,42 +1242,47 @@ def _uv(v: Visit) -> str:
     return str(into / "bin")
 
 
-def _the_key_for_the_drill(v: Visit) -> tuple[str, str]:
-    """From Secret Manager when it is there, so that the drill proves that copy too."""
+def _the_key_for_the_drill(v: Visit) -> tuple[str, list[str], str]:
+    """The key and the signers: from Secret Manager when both are there, so that the drill
+    proves that the backups open without anything that lies on the server."""
     enabled = v.gcloud("services", "list", "--enabled", "--filter=NAME=secretmanager.googleapis.com",
                        "--format=value(NAME)")  # fmt: skip
     keys = [k for k in v.facts().get("keys") or [] if not k.get("unreadable")]
     if enabled.ok and enabled.out.strip():
-        names = [s for s in _secrets_there(v) if s.startswith("markx-recovery-")]
+        all_there = _secrets_there(v)
+        names = [s for s in all_there if s.startswith("markx-recovery-")]
         todays = [_secret_name(str(k["name"])) for k in keys if k.get("opens_todays_backups")]
         wanted = next((s for s in todays if s in names), "") or max(names, default="")
         if wanted:
             versions = _versions(v, wanted)
-            if versions:
-                return _read_copy(v, wanted, versions[0]), "Secret Manager"
+            kept = [s for s in all_there if s.startswith("markx-signer-public-")]
+            signers = [_read(v, s, version) for s in kept for version in _versions(v, s)[:1]]
+            if versions and signers:
+                return _read_copy(v, wanted, versions[0]), signers, "Secret Manager"
     keys.sort(key=lambda k: (bool(k.get("opens_todays_backups")), str(k["name"])))
     if not keys:
         raise Trouble("no_key_anywhere")
     key = str(v.server("give-key", {"name": keys[-1]["name"]}).get("key") or "")
     v.keep_secret(key, key.removeprefix(KEY_LABEL))
-    return key, SERVER
+    signers = [text for _, text in _signers(v)]
+    if not signers:
+        raise Trouble("no_signer_on_the_server")
+    return key, signers, SERVER
 
 
 def step_drill(v: Visit) -> None:
     found = v.facts()
-    signers = [s for s in found.get("signers") or [] if isinstance(s, str) and s]
-    if not signers:
-        raise Trouble("no_signer_on_the_server")
     if not shutil.which("docker"):
         raise Trouble("no_docker_here")
-    key, where = _the_key_for_the_drill(v)
+    key, signers, where = _the_key_for_the_drill(v)
     key_to_groups(key)
     v.say(f"ቁልፉን ያገኘሁት፦ {where}። አሁን የማርክኤክስ ኮድና የሙከራ ዳታቤዝ አዘጋጃለሁ።",
           f"The key comes from: {where}. Now I get MarkX's code and a throwaway database.")  # fmt: skip
     v.at = "get the code"
     code = _the_code(v, str(found.get("commit") or ""))
     path = f"{_uv(v)}:{os.environ.get('PATH', '')}"
-    memory = Path("/dev/shm")  # noqa: S108  the key lies in memory only, never on the disk
+    # The key lies in memory only, never on the disk.
+    memory = Path(_setting("MEMORY", "/dev/shm"))  # noqa: S108
     folder = Path(tempfile.mkdtemp(prefix="markx-key-", dir=memory if memory.is_dir() else v.work))
     v.remember("the drill's folder", lambda: shutil.rmtree(folder, ignore_errors=True))
     folder.chmod(0o700)
@@ -1326,9 +1458,20 @@ def step_secrets(v: Visit) -> None:
     if answer.get("bot") == "new":
         v.say("የቴሌግራም ቦቱ በአዲሱ ቶከን ይመልሳል።", "The Telegram bot answers with the new token.")
     elif token:
-        v.say("ቴሌግራም አዲሱን ቶከን አልተቀበለም፤ የድሮው ተመልሷል።",
-              "Telegram did not take the new token; the old one is back.")  # fmt: skip
-        troubles.append(f"bot: {answer.get('bot_why')}")
+        v.say("አዲሱ ቶከን አልተረጋገጠም፤ የድሮው ተመልሷል።",
+              "The new token could not be proven; the old one is back.")  # fmt: skip
+        if answer.get("old_bot") == "no":
+            v.say("ነገር ግን ቴሌግራም የድሮውንም ከእንግዲህ አይቀበልም፦ በቴሌግራም መግባት አሁን አይሠራም። "
+                  "ከ@BotFather የዚያኑ ቦት ቶከን ይውሰዱና ይህን እርምጃ አሁኑኑ እንደገና ያድርጉ።",
+                  "But Telegram no longer takes the old one either: signing in with Telegram does "
+                  "not work now. Get the token of that same bot from @BotFather and do this step "
+                  "again at once.")  # fmt: skip
+        troubles.append(f"bot: {answer.get('bot_why')}; the old one: {answer.get('old_bot')}")
+    if answer.get("address_why"):
+        v.say("ቦቱ አዲሱን ቶከን ይዟል፤ ግን መልዕክቶቹ ወደ ጣቢያው መምጣታቸው አልተረጋገጠም። ይህን እርምጃ እንደገና ያድርጉ።",
+              "The bot has the new token, but it is not proven that its messages reach the site. "
+              "Do this step again.")  # fmt: skip
+        troubles.append(f"webhook: {answer['address_why']}")
     if answer.get("email") == "new":
         v.say(f"ኢሜይሉ በአዲሱ የይለፍ ቃል ይሠራል። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",
               f"Email works with the new password. A test email is on its way to {v.address}; "
@@ -1391,7 +1534,7 @@ STEPS = [
 
 def do_step(v: Visit, number: int) -> None:
     step = STEPS[number - 1]
-    v.step, v.at = step.key, "begin"
+    v.step, v.at, v.proven = step.key, "begin", False
     v.undo.clear()
     v.line(f"\n========== {number} / {len(STEPS)} ==========")
     v.say(step.am, step.en)
@@ -1421,13 +1564,17 @@ def _where(exc: BaseException) -> int:
 
 def _failed(v: Visit, trouble: Trouble, number: int) -> None:
     at = v.at
-    left = v.put_back()
+    # Nothing stops what is put back now: neither a phone that is gone nor a second Ctrl-C.
+    names = (signal.SIGHUP, signal.SIGTERM, signal.SIGINT)
+    before = [signal.signal(name, signal.SIG_IGN) for name in names]
     v.results[v.step] = "failed"
+    left = v.put_back()
     detail = EMAIL.sub("<email>", BOT_TOKEN.sub("***", v.clean(trouble.detail)))
     detail = " ".join("".join(c if c.isprintable() else " " for c in detail).split())[:300]
     parts = [
         f"MARKX-VISIT step {number} {v.step}", f"at: {at}", trouble.code, detail,
         f"NOT PUT BACK: {', '.join(left)}" if left else "",
+        "the step itself was proven before" if v.proven else "",
         f"{datetime.now(UTC):%Y-%m-%dT%H:%MZ}",
     ]  # fmt: skip
     line = " | ".join(p for p in parts if p)
@@ -1435,38 +1582,62 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
     # What was begun on the server ends there, whatever became of the phone.
     code = "server_not_reached" if at in _GOES_ON and trouble.code == _CLOSED else trouble.code
     if left:
-        v.say("ይህ እርምጃ አልተሳካም፤ ሁሉንም መመለስ አልተቻለም።",
-              "This step did not succeed, and not everything could be put back.")  # fmt: skip
+        v.say("ይህ እርምጃ አልተሳካም፤ ሁሉንም መመለስም አልተቻለም። አሁኑኑ ለአርክቴክትዎ ይደውሉ።",
+              "This step did not succeed, and not everything could be put back. Call your "
+              "architect now.")  # fmt: skip
     else:
-        v.say("ይህ እርምጃ አልተሳካም።" + _WHAT_STAYED.get(code, _PUT_BACK)[0],
-              "This step did not succeed." + _WHAT_STAYED.get(code, _PUT_BACK)[1])  # fmt: skip
+        am, en = _TIDYING if v.proven else _WHAT_STAYED.get(code, _PUT_BACK)
+        v.say(f"ይህ እርምጃ አልተሳካም። {am}", f"This step did not succeed. {en}")
     v.say("ይህን አንድ መስመር ቀድተው ለአርክቴክትዎ ይላኩ፦", "Copy this one line to your architect:")
     v.line(line)
     v.line()
+    if trouble.code != _CLOSED:
+        for name, handler in zip(names, before, strict=True):
+            signal.signal(name, handler)
 
 
 _CLOSED = "closed_by_the_founder"
 _GOES_ON = ("server new-secrets", "server take-key-away", "server record-drill")
-_PUT_BACK = (
-    " የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።",
-    " Whatever I had changed is put back.",
+_PUT_BACK = ("የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።", "Whatever I had changed is put back.")
+_TIDYING = (
+    "ዋናው ሥራ ግን ተረጋግጧል፤ ያልተሳካው የመጨረሻው ማጽዳት ብቻ ነው። እርምጃውን እንደገና ማድረግ ይችላሉ።",
+    "Its main work is done and proven; only the tidying at the end failed. You can do it again.",
+)
+_NOT_RUNNING = (
+    "ጣቢያው አሁን አይሠራም! የድሮዎቹ ሚስጥሮች ተመልሰዋል፤ ጣቢያው ግን አልተነሳም። አሁኑኑ ለአርክቴክትዎ ይደውሉ።",
+    "THE SITE IS NOT RUNNING. The old secrets are back, but the site did not start. Call your "
+    "architect now.",
 )
 _WHAT_STAYED = {
+    "server_the_site_is_not_running": _NOT_RUNNING,
+    "server_still_busy": (
+        "ሰርቨሩ የቀደመውን ለውጥ ገና እየጨረሰ ነው። ከ10 ደቂቃ በኋላ እንደገና ይሞክሩ።",
+        "The server is still finishing the change before this one. Try again in 10 minutes.",
+    ),
+    "picture_does_not_open": (
+        "የድሮው ፈቃድ ተመልሷል፤ ሥዕሎቹ በጥቂት ደቂቃዎች ውስጥ ይከፈታሉ።",
+        "The old role is back; the pictures open again within some minutes.",
+    ),
     "list_is_still_open": (
-        " ሥዕሎቹ ይከፈታሉ፤ ዝርዝሩ ግን አሁንም ክፍት ነው።",
-        " The pictures open, but the list is still open too.",
+        "ሥዕሎቹ ይከፈታሉ፤ ዝርዝሩ ግን አሁንም ክፍት ነው።",
+        "The pictures open, but the list is still open too.",
+    ),
+    "the_paper_is_wrong_and_no_key_is_on_the_server": (
+        "ቁልፉ አሁን ያለው በSecret Manager ውስጥ ብቻ ነው። አዲስ ወረቀት ይውሰዱና አሁኑኑ እንደገና ይጻፉት።",
+        "The only good copy of the key is in Secret Manager now. Take a new sheet and write it "
+        "again at once.",
     ),
     "new_secrets_not_all_taken": (
-        " ያልሠራው ወደ ድሮው ተመልሷል።",
-        " What did not work is back to the old one.",
+        "የትኛው እንደሠራና የትኛው እንዳልሠራ ከላይ ተጽፏል።",
+        "Above stands which one works and which one does not.",
     ),
     "server_not_reached": (
-        " ከሰርቨሩ ምንም መልስ አልመጣም፤ እንዴት እንደቆመ ለማየት ይህን እርምጃ እንደገና ያድርጉ።",
-        " No answer came from the server; do this step again to see how it stands.",
+        "ከሰርቨሩ ምንም መልስ አልመጣም፤ እንዴት እንደቆመ ለማየት ይህን እርምጃ እንደገና ያድርጉ።",
+        "No answer came from the server; do this step again to see how it stands.",
     ),
     "the_drill_failed": (
-        " ውጤቱ በሰርቨሩ ተመዝግቧል። በምትኬው ላይ ምንም አልተቀየረም።",
-        " The result is entered on the server. Nothing was changed in the backups.",
+        "ውጤቱ በሰርቨሩ ተመዝግቧል። በምትኬው ላይ ምንም አልተቀየረም።",
+        "The result is entered on the server. Nothing was changed in the backups.",
     ),
 }
 
@@ -1537,7 +1708,7 @@ def paper_to_key(target: str) -> int:
         print(f"{path}: አለ / exists already")
         return 1
     groups = []
-    for number in range(1, 17):
+    for number in range(1, 18):
         while True:
             print(f"ቡድን {number} / group {number}\n> ", end="", flush=True)
             typed = sys.stdin.readline()
@@ -1548,6 +1719,10 @@ def paper_to_key(target: str) -> int:
                 groups.append(typed)
                 break
             print("4 ምልክቶች፦ 0-9 እና A-F / 4 signs: 0-9 and A-F")
+    if groups.pop() != check_group(groups):
+        print("አንድ ምልክት ተሳስቷል፤ የመጨረሻው ቡድን ከሌሎቹ ጋር አይስማማም።")
+        print("One sign is wrong: the last group does not fit the others.")
+        return 1
     handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(handle, "w", encoding="ascii") as out:
         out.write(groups_to_key(groups) + "\n")

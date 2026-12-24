@@ -65,7 +65,7 @@ KNOWN: dict[str, tuple[int, set[str]]] = {
     "projects get-iam-policy": (1, {"format"}),
     "services enable": (1, set()),
     "services list": (0, {"enabled", "filter", "format"}),
-    "compute ssh": (1, {"zone", "quiet", "ssh-key-file", "ssh-key-expire-after", "command"}),
+    "compute ssh": (1, {"zone", "quiet", "ssh-key-file", "ssh-key-expiration", "command", "tunnel-through-iap"}),
     "storage cp": (2, {"content-type", "cache-control"}),
     "storage rm": (1, set()),
     "storage objects list": (1, {"limit", "format"}),
@@ -108,6 +108,7 @@ class GoogleAndTheServer:
     # "refused": nothing was done. "lost": it was done, and the answer never came.
     fail_how: str = "refused"
     failed: str = ""  # the call that did
+    refuse: dict[str, int] = field(default_factory=dict)  # words of a call -> how many times
     on_call: Callable[[str], None] = lambda _: None  # what a test does while a call runs
     asked: int = 0  # commands the server is still carrying out
     roles: list[tuple[str, str]] = field(default_factory=lambda: [
@@ -138,6 +139,11 @@ class GoogleAndTheServer:
     app_passwords: set[str] = field(default_factory=lambda: {OLD_PASSWORD, NEW_PASSWORD})
     running: tuple[str, str] = (OLD_TOKEN, OLD_PASSWORD)
     api_starts: bool = True
+    old_starts: bool = True  # whether it starts again with the secrets it had
+    is_running: bool = True
+    telegram_silent: int = 0  # so many questions to Telegram get no answer
+    webhook_fails: bool = False
+    port_22_open: bool = True
     drills: list[dict[str, Any]] = field(default_factory=list)
     images: set[str] = field(default_factory=lambda: {"sha256:there-before"})
     counter: int = 0
@@ -277,6 +283,9 @@ class GoogleAndTheServer:
             fails = index == self.fail_at
             self.failed = what if fails else self.failed
             self.on_call(what)
+            for words in [w for w, times in self.refuse.items() if times and w in " ".join(argv)]:
+                self.refuse[words] -= 1
+                return {"code": 1, "out": "", "err": "ERROR: (gcloud) HTTPError 503\n"}
             if fails and self.fail_how == "refused":
                 return {
                     "code": 1,
@@ -317,7 +326,9 @@ class GoogleAndTheServer:
             self.failed = what if fails else self.failed
         if positional != ["ubuntu@markx-server"] or flags["zone"] != "europe-west3-a":
             return {"code": 1, "out": "", "err": "ERROR: no such server"}
-        if self.os_login and "ssh-key-expire-after" in flags:
+        if not self.port_22_open and "tunnel-through-iap" not in flags:
+            return {"code": 255, "out": "", "err": "ssh: connect to host port 22: timed out\n"}
+        if self.os_login and "ssh-key-expiration" in flags:
             return {
                 "code": 1,
                 "out": "",
@@ -500,16 +511,23 @@ class GoogleAndTheServer:
                 return 0, "SENT: the mail server took the test email\nemail-test: PASSED\n"
             return 1, '{"log": "x"}\nNOT SENT: the mail server does not accept the mailbox\n'
         assert os.environ.get("MARKX_RELEASE") is None
+        if ("whoami" in argv or "webhook" in argv) and self.telegram_silent > 0:
+            self.telegram_silent -= 1
+            return 1, "telegram: FAILED: telegram_unreachable\n"
         if "whoami" in argv:
             if token in self.bots:
                 return 0, f"username={self.bots[token]}\n"
             return 1, "telegram: FAILED: telegram_refused:401 (Unauthorized)\n"
         if "webhook" in argv:
+            if self.webhook_fails:
+                return 1, "telegram: FAILED: telegram_refused:400 (Bad Request)\n"
             return 0, "telegram: webhook set\n"
         if "up" in argv:
-            if not self.api_starts:
+            before = (token, password) == self.running
+            if not (self.old_starts if before else self.api_starts):
+                self.is_running = False
                 return 1, "container api is unhealthy\n"
-            self.running = (token, password)
+            self.running, self.is_running = (token, password), True
             return 0, ""
         assert "record-drill" in argv, line
         mounted = argv[argv.index("-v") + 1].split(":")[0]

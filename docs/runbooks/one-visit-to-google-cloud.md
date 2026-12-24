@@ -30,11 +30,12 @@ cd ~ && rm -rf markx-visit && git clone -q --depth 1 https://github.com/shumetma
 | --- | --- | --- | --- |
 | 1. ሥዕሎች | ማንም ሰው ሥዕልን ይከፍታል፤ ዝርዝሩን ግን እንግዳ ሰው አያይም | `y` ብቻ | ከአንድ የአሜሪካ ሳንቲም በታች |
 | 2. ጠባቂ | ጎግል ጣቢያዎን በየ5 ደቂቃው ያያል፤ ሁለት ጊዜ ካልተሳካ ኢሜይል ይልካል | የኢሜይል አድራሻዎ፤ የሙከራ ኢሜይሉ ደርሶ እንደሆነ | ነጻ |
-| 3. ቁልፍ | የምትኬዎቹ መክፈቻ ቁልፍ ወደ ጎግል Secret Manager ይገባል፤ በወረቀት ይጽፉታል፤ ከዚያ ከሰርቨሩ ላይ ይነሳል | ቁልፉ ይታይ እንደሆነ፤ ከወረቀቱ 4 ቡድኖች፤ ከሰርቨሩ ይጥፋ እንደሆነ | እስከ 6 ሚስጥሮች ነጻ፤ ከዚያ በወር 0.06 ዶላር |
+| 3. ቁልፍ | የምትኬዎቹ መክፈቻ ቁልፍ ወደ ጎግል Secret Manager ይገባል፤ በወረቀት ይጽፉታል፤ ከዚያ ከሰርቨሩ ላይ ይነሳል | ቁልፉ ይታይ እንደሆነ፤ ከወረቀቱ 8 ቡድኖች፤ ከሰርቨሩ ይጥፋ እንደሆነ | እስከ 6 ሚስጥሮች ነጻ፤ ከዚያ በወር 0.06 ዶላር |
 | 4. ሙከራ | የቅርቡ ምትኬ እዚህ ተከፍቶ ይመለሳል፤ ከዚያ ይጠፋል | `y` ብቻ | ለእያንዳንዱ GB እስከ 0.12 ዶላር ሊሆን ይችላል |
 | 5. ሚስጥሮች | አዲስ የቦት ቶከንና አዲስ App password | ሁለቱን ይለጥፉ (አይታዩም)፤ Enter ብቻ = የድሮው ይቆያል | ምንም |
 
-**እርምጃ 3፦** ቁልፉ አንድ ጊዜ ብቻ ይታያል፦ 16 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች (0-9 እና A-F)። ብቻዎን ይሁኑ።
+**እርምጃ 3፦** ቁልፉ አንድ ጊዜ ብቻ ይታያል፦ 17 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች (0-9 እና A-F)። ብቻዎን ይሁኑ።
+ወደ ኋላ ለመመለስ `b` ይጻፉ። `MARKX-BACKUP-SIGNER-1` ብሎ የሚጀምረው መስመር ሚስጥር አይደለም፤ ለአርክቴክትዎ ይላኩት።
 በወረቀት ይጻፉት፤ **ፎቶ ወይም ስክሪንሾት አያንሱ**፤ ለማንም አይላኩት። ወረቀቱን ከስልክዎ ርቆ በተቆለፈ ቦታ ያስቀምጡ።
 ወረቀቱና Secret Manager ሁለቱም ከጠፉ **ማንም ምትኬዎቹን ሊከፍት አይችልም**።
 
@@ -79,11 +80,13 @@ spoiled by doing it twice.
 | --- | --- | --- | --- |
 | 1. Pictures | Everybody may open a picture; a stranger may not list them | only `y` | less than one US cent |
 | 2. Monitor | Google opens your site every 5 minutes and sends an email when it fails twice | your email address; whether the test email has arrived | free |
-| 3. Key | The key that opens the backups goes into Google's Secret Manager, onto your paper, and then off the server | whether to show it; 4 groups from your paper; whether to take it off the server | free up to 6 secrets, then 0.06 US dollars a month |
+| 3. Key | The key that opens the backups goes into Google's Secret Manager, onto your paper, and then off the server | whether to show it; 8 groups from your paper; whether to take it off the server | free up to 6 secrets, then 0.06 US dollars a month |
 | 4. Test | The newest backup is opened and restored here, and then removed | only `y` | may be up to 0.12 US dollars for each GB |
 | 5. Secrets | A new bot token and a new app password | paste both (they are not shown); only Enter = keep the old one | nothing |
 
-**Step 3:** the key is shown once only: 16 groups of 4 signs (0-9 and A-F). Be alone. Write it on
+**Step 3:** the key is shown once only: 17 groups of 4 signs (0-9 and A-F). To go back one group,
+type `b`. The line that begins with `MARKX-BACKUP-SIGNER-1` is not secret: send it to your
+architect. For the key itself be alone. Write it on
 paper; **take no photo and no screenshot**, and send it to nobody. Lock the paper away, not with
 your phone. If the paper and Secret Manager were both lost, **nobody could ever open the backups**.
 
@@ -112,9 +115,9 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
 
 | Step | What it leaves in the project |
 | --- | --- |
-| 1 | On the pictures bucket `allUsers` has `roles/storage.legacyObjectReader`, and no more `objectViewer` |
+| 1 | On the pictures bucket `allUsers` has `roles/storage.legacyObjectReader`, and no more `objectViewer`. When the step fails, the old role is back and the new one stays beside it |
 | 2 | Two uptime checks, two alert policies and one email channel, each with the label `markx=visit`. An alert opens when the newest look failed from more than one of three regions for 10 minutes: the second failed round in a row |
-| 3 | The secret `markx-recovery-<time>` in `europe-west3`: the key file's one line |
+| 3 | Two secrets in `europe-west3`: `markx-recovery-<time>`, the key file's one line, and `markx-signer-public-<time>`, the signer's public key, without which no restore begins (not secret; keep the line the founder sends you, too) |
 | 4 | Nothing. The result is in MarkX's own `backup_runs` |
 | 5 | New lines in `/etc/markx/api.env`, the token's file, and a new secrets copy |
 
@@ -124,15 +127,20 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
   python3 infra/production/google_visit.py paper-to-key ~/markx-recovery/recovery.key
   ```
 
-  It asks for the 16 groups and writes the file that `drill` and `restore` read. The file from
+  It asks for the 17 groups (the last one is made from the others and shows a wrong sign) and
+  writes the file that `drill` and `restore` read. The file from
   Secret Manager needs no such step: `gcloud secrets versions access latest --secret=markx-recovery-<time>`.
 - **Reading only (step 4).** The drill runs with the founder's right to read, but never holds it:
   it speaks to an address on Cloud Shell itself that passes on questions about the backup bucket
   and refuses everything else. The code is the release that runs on the server, so that the drill
   and `record-drill` agree. The staff sign-in of the drill (BK-5) is not part of it.
 - **The connection to the server** is `gcloud compute ssh ubuntu@markx-server` with a key made for
-  this visit that ends after 12 hours. Nothing stays on the server. What it began there it ends,
+  this visit that ends after 12 hours. When the ordinary way is closed, Google's own tunnel (IAP) is
+  tried. **UNKNOWN:** whether port 22 is open to Cloud Shell; when `server_not_reached` comes back
+  for every step, look at the firewall first. Nothing stays on the server. What it began there it ends,
   also when the phone is cut off: new secrets are proven, or the old ones are back.
+- **Why the paper matters beside Secret Manager:** the server's account cannot read the copy
+  there, but a wide role such as `roles/editor` may be able to remove it (NOT VERIFIED).
 - **To take the monitor away:** `gcloud monitoring policies list`, `gcloud monitoring uptime
   list-configs`, and delete what has the label `markx=visit`, the policies first.
 - **When the site gets its own domain,** do step 2 again: it makes the looks at the new address and

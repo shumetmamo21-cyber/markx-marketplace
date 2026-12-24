@@ -13977,11 +13977,12 @@ architect, and the next step is offered.
    monitor is taken away again.
 3. **The key that opens the backups.** Into Secret Manager, read back and compared; the server
    itself tries to read it there and must be refused, and the rights of its account are read too.
-   Then, only after a yes, it is shown once: 16 groups of four, large, one at a time, on a page of
-   the terminal that is wiped and cannot be scrolled back to. Four groups are typed back. Only
-   then, after another yes and one more comparison, it leaves the server.
+   Then, only after a yes, it is shown once: 17 groups of four, large, one at a time, on a page of
+   the terminal that is wiped and cannot be scrolled back to. Eight groups are typed back. Only
+   then, after another yes and one more comparison, it leaves the server. The signer's public key,
+   without which no restore begins, goes to Secret Manager too, and to the architect.
 4. **A test restore in Cloud Shell**, with the newest backup and the code of the release that runs
-   on the server. The drill reaches Google through an address of its own that passes on questions
+   on the server; key and signer come from Secret Manager when they are there. The drill reaches Google through an address of its own that passes on questions
    about the backup bucket and nothing else. The result is entered on the server.
 5. **New secrets.** The bot token and the app password are typed unseen, tried on the server
    before anything is started with them, and put back when Telegram or the mail server refuses.
@@ -14007,7 +14008,7 @@ for each GB; how Google counts Cloud Shell is UNKNOWN.
 | --- | --- | --- |
 | P-152-1 | An alert when the newest look failed from more than one of three regions for 10 minutes | Google's own sample for a look every five minutes; one region alone is often the region's trouble |
 | P-152-2 | The looks come from Europe, the USA and Asia | Three is the least Google allows |
-| P-152-3 | On paper the key is 16 groups of 0-9 and A-F, and 4 of them are typed back | No small and capital letters to mix up |
+| P-152-3 | On paper the key is 16 groups of 0-9 and A-F and one more that is made from them; 8 of the 17 are typed back | No small and capital letters to mix up; the last group shows a wrong sign also years later |
 | P-152-4 | The key's copy lies in `europe-west3`, where the rest of MarkX is | One place to look |
 
 ### 5. Tests
@@ -14018,6 +14019,12 @@ single call of every step fails once,** refused before it did anything and done 
 lost; each time the state after it, the line for the architect, the next step and a second try
 are checked. `tests/standins/a_real_drill_visit.py`, a step of CI, runs step 4 with a real backup,
 the real drill and the real entry in the database. No existing test changed.
+
+**The independent review** found seven things to repair, each with a test now. The important ones:
+what is put back is tried again, one trouble or a lost phone no longer stops the rest, and the
+pictures never stand without a role; the signer's public key was kept on the server alone; a site
+that does not start again is said loudly; and a bot token that Telegram no longer takes is not
+called "as before".
 
 ### 6. What remains
 

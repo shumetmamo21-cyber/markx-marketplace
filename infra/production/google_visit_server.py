@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import fcntl
 import hashlib
 import hmac
 import json
@@ -40,15 +41,18 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 ANSWER = "MARKX-ANSWER:"
 KEY_LABEL = "MARKX-BACKUP-RECOVERY-KEY-1:"
 PUBLIC_LABEL = "MARKX-BACKUP-PUBLIC-KEY-1:"
+SIGNER_LABEL = "MARKX-BACKUP-SIGNER-1:"
+SIGNER_NAME = re.compile(r"signer-public-([0-9]{8}T[0-9]{6}Z)\.key")
 KEY_NAME = re.compile(r"recovery-([0-9]{8}T[0-9]{6}Z)\.key")
 TOKEN = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
 GOOGLE_PASSWORD = re.compile(r"[a-z]{16}", re.IGNORECASE)
@@ -230,7 +234,10 @@ def facts(_given: dict[str, Any]) -> dict[str, Any]:
             keys.append({"name": path.name, "unreadable": True})
     signers = []
     for path in sorted(RECOVERY.glob("signer-public-*.key")) if RECOVERY.is_dir() else []:
-        signers.append(path.read_text(encoding="utf-8", errors="replace").strip())
+        # Not secret: with it a restore sees that a backup is this server's own.
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
+        if SIGNER_NAME.fullmatch(path.name) and _raw(text, SIGNER_LABEL):
+            signers.append({"name": path.name, "text": text})
     account = ""
     with contextlib.suppress(OSError, ValueError):
         account = _metadata("instance/service-accounts/default/email").strip()
@@ -340,6 +347,81 @@ def _without(text: str, hide: list[str]) -> str:
     return "".join(c for c in text if c.isprintable())[:300]
 
 
+def _pause(seconds: float) -> None:
+    time.sleep(0 if os.environ.get("MARKX_VISIT_TEST_ROOT") else seconds)
+
+
+def _telegram(what: list[str], hide: list[str]) -> tuple[str, str]:
+    """Telegram's own answer to a question asked in the API's container: "yes",
+    "no" (it refuses the token), or "unknown" when it did not answer, after some
+    tries. With the words that say why, or the bot's name."""
+    why = ""
+    for attempt in range(4):
+        if attempt:
+            _pause(10)
+        asked = compose(*what)
+        if asked.returncode == 0:
+            name = re.search(r"^username=(\w+)$", asked.stdout, re.MULTILINE)
+            return "yes", name.group(1) if name else ""
+        why = _last_words(asked, hide)
+        if re.search(r"telegram_refused:(401|404)", asked.stdout):
+            return "no", why
+    return "unknown", why
+
+
+WHOAMI = ["run", "--rm", "--no-deps", "-T", "api",
+          "python", "-m", "markx.ops.telegram_setup", "whoami"]  # fmt: skip
+WEBHOOK = ["exec", "-T", "api", "python", "-m", "markx.ops.telegram_setup", "webhook"]
+
+
+class Settings:
+    """The two files the secrets stand in: always what they were, and on top of it
+    only what was proven, each secret on its own."""
+
+    def __init__(self) -> None:
+        self.api, self.token_file = CONFIG / "api.env", CONFIG / "secrets/telegram-bot-token"
+        if not self.api.is_file():
+            raise Refused("markx_is_not_here")
+        self.old_api = self.api.read_bytes()
+        self.old_token_file = self.token_file.read_bytes() if self.token_file.is_file() else None
+        self.new: dict[str, dict[str, str]] = {}
+
+    def write(self) -> None:
+        write_whole(self.api, self.old_api)
+        lines = {k: v for each in self.new.values() for k, v in each.items()}
+        if lines:
+            set_lines(self.api, lines)
+        token = self.new.get("bot", {}).get("MARKX_TELEGRAM_BOT_TOKEN")
+        if token and self.token_file.parent.is_dir():  # launch.sh takes the token from here
+            write_whole(self.token_file, (token + "\n").encode())
+        elif self.old_token_file is not None:
+            write_whole(self.token_file, self.old_token_file)
+        else:
+            self.token_file.unlink(missing_ok=True)
+
+    def take(self, which: str, lines: dict[str, str]) -> None:
+        self.new[which] = lines
+        self.write()
+
+    def put_back(self, *which: str) -> None:
+        for name in which:
+            self.new.pop(name, None)
+        self.write()
+
+
+def _start(tries: int = 1) -> bool:
+    """The parts that use the secrets, with what the files say now."""
+    for attempt in range(tries):
+        if attempt:
+            _pause(20)
+        if (
+            compose("up", "-d", "--no-deps", "--no-build", "--wait", "api", "worker").returncode
+            == 0
+        ):
+            return True
+    return False
+
+
 def new_secrets(given: dict[str, Any]) -> dict[str, Any]:
     """Everything in this one command, so that a lost connection leaves either
     the new secrets, proven, or the old ones: it does not stop when the
@@ -358,83 +440,100 @@ def new_secrets(given: dict[str, Any]) -> dict[str, Any]:
         raise Refused("not_an_email_address")
     if not token and not password:
         raise Refused("nothing_to_change")
-    api, token_file = CONFIG / "api.env", CONFIG / "secrets/telegram-bot-token"
-    if not api.is_file():
-        raise Refused("markx_is_not_here")
-    if password and not (mailbox or get_line(api, "MARKX_EMAIL_ADDRESS")):
-        raise Refused("no_mailbox")
-    old_api = api.read_bytes()
-    old_token_file = token_file.read_bytes() if token_file.is_file() else None
-    hide = [token, password]
-    answer: dict[str, Any] = {"bot": "kept", "email": "kept", "restarted": False}
-
-    def put_back() -> None:
-        write_whole(api, old_api)
-        if old_token_file is not None:
-            write_whole(token_file, old_token_file)
-        elif token_file.is_file():
-            token_file.unlink()
-
-    done = False
-    try:
-        if token:
-            before = api.read_bytes()
-            set_lines(api, {"MARKX_TELEGRAM_BOT_TOKEN": token})
-            asked = compose("run", "--rm", "--no-deps", "-T", "api",
-                            "python", "-m", "markx.ops.telegram_setup", "whoami")  # fmt: skip
-            name = re.search(r"^username=(\w+)$", asked.stdout, re.MULTILINE)
-            ours = get_line(api, "MARKX_TELEGRAM_BOT_USERNAME")
-            if asked.returncode != 0 or not name:
-                write_whole(api, before)
-                answer["bot"], answer["bot_why"] = "put_back", _last_words(asked, hide)
-            elif ours and name.group(1).lower() != ours.lower():
-                write_whole(api, before)
-                answer["bot"] = "put_back"
-                answer["bot_why"] = f"it is the token of @{name.group(1)}, not of @{ours}"
-            else:
-                if token_file.parent.is_dir():  # launch.sh takes the token from here
-                    write_whole(token_file, (token + "\n").encode())
-                answer["bot"] = "new"
-        if password:
-            before = api.read_bytes()
-            lines = {"MARKX_EMAIL_SMTP_PASSWORD": f"'{password}'"}
-            if mailbox:
-                lines["MARKX_EMAIL_ADDRESS"] = f"'{mailbox}'"
-            if not get_line(api, "MARKX_EMAIL_SMTP_SERVER"):
-                lines["MARKX_EMAIL_SMTP_SERVER"] = "'smtp.gmail.com'"
-            if not get_line(api, "MARKX_EMAIL_SMTP_PORT"):
-                lines["MARKX_EMAIL_SMTP_PORT"] = "'587'"
-            set_lines(api, lines)
-            tried = deploy_sh("email-test", send_to)
-            if tried.returncode != 0:
-                write_whole(api, before)
-                answer["email"], answer["email_why"] = "put_back", _last_words(tried, hide)
-            else:
-                answer["email"] = "new"
-        if "new" in (answer["bot"], answer["email"]):
-            _start_and_ask(answer, hide)
-        done = True
-    finally:
-        if not done:
-            put_back()
-            with contextlib.suppress(Refused):
-                compose("up", "-d", "--no-deps", "--no-build", "--wait", "api", "worker")
+    if (CONFIG / "deploy-halted").exists():
+        # D-103: a deployment stopped half way; to start anything now is the architect's work.
+        raise Refused("a_deployment_is_halted")
+    with _only_one():
+        settings = Settings()
+        if password and not (mailbox or get_line(settings.api, "MARKX_EMAIL_ADDRESS")):
+            raise Refused("no_mailbox")
+        done = False
+        try:
+            answer = _try_the_secrets(settings, token, password, mailbox, send_to)
+            done = True
+        finally:
+            if not done:
+                settings.put_back("bot", "email")
+                if not _start(tries=3):
+                    raise Refused("the_site_is_not_running")
     if answer["restarted"]:
         copied = deploy_sh("escrow-secrets")
         answer["secrets_copy"] = "made" if copied.returncode == 0 else "failed"
     return answer
 
 
-def _start_and_ask(answer: dict[str, Any], hide: list[str]) -> None:
-    """The parts that use the secrets, started with them, and asked once more."""
-    started = compose("up", "-d", "--no-deps", "--no-build", "--wait", "api", "worker")
-    if started.returncode != 0:
-        raise Refused("api_did_not_start", _last_words(started, hide))
+@contextlib.contextmanager
+def _only_one() -> Iterator[None]:
+    """One change of the secrets at a time: a phone that lost the connection may ask
+    again while the first change is still being proven."""
+    handle = os.open(CONFIG, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Refused("still_busy") from None
+        yield
+    finally:
+        os.close(handle)
+
+
+def _try_the_secrets(
+    settings: Settings, token: str, password: str, mailbox: str, send_to: str
+) -> dict[str, Any]:
+    old_token = get_line(settings.api, "MARKX_TELEGRAM_BOT_TOKEN")
+    ours = get_line(settings.api, "MARKX_TELEGRAM_BOT_USERNAME")
+    hide = [token, password, old_token]
+    answer: dict[str, Any] = {"bot": "kept", "email": "kept", "restarted": False}
+
+    def the_old_token_is_back(why: str) -> None:
+        settings.put_back("bot")
+        answer["bot"], answer["bot_why"] = "put_back", why
+        # After "/revoke" the old one is dead: then this must be said, not "all is as before".
+        answer["old_bot"] = _telegram(WHOAMI, hide)[0] if old_token else "no"
+
+    if token:
+        settings.take("bot", {"MARKX_TELEGRAM_BOT_TOKEN": token})
+        said, name = _telegram(WHOAMI, hide)
+        if said != "yes":
+            the_old_token_is_back(name)
+        elif ours and name.lower() != ours.lower():
+            the_old_token_is_back(f"it is the token of @{name}, not of @{ours}")
+        else:
+            answer["bot"] = "new"
+    if password:
+        lines = {"MARKX_EMAIL_SMTP_PASSWORD": f"'{password}'"}
+        if mailbox:
+            lines["MARKX_EMAIL_ADDRESS"] = f"'{mailbox}'"
+        if not get_line(settings.api, "MARKX_EMAIL_SMTP_SERVER"):
+            lines["MARKX_EMAIL_SMTP_SERVER"] = "'smtp.gmail.com'"
+        if not get_line(settings.api, "MARKX_EMAIL_SMTP_PORT"):
+            lines["MARKX_EMAIL_SMTP_PORT"] = "'587'"
+        settings.take("email", lines)
+        tried = deploy_sh("email-test", send_to)
+        if tried.returncode == 0:
+            answer["email"] = "new"
+        else:
+            settings.put_back("email")
+            answer["email"], answer["email_why"] = "put_back", _last_words(tried, hide)
+    if "new" not in (answer["bot"], answer["email"]):
+        return answer
+    if not _start():
+        raise Refused("api_did_not_start")  # the old ones come back, and are started
     answer["restarted"] = True
     if answer["bot"] == "new":
-        hook = compose("exec", "-T", "api", "python", "-m", "markx.ops.telegram_setup", "webhook")
-        if hook.returncode != 0:
-            raise Refused("telegram_refused_the_address", _last_words(hook, hide))
+        said, why = _telegram(WEBHOOK, hide)
+        if said != "yes":
+            settings.put_back("bot")
+            if old_token and _telegram(WHOAMI, hide)[0] == "yes":
+                answer["bot"], answer["bot_why"] = "put_back", why
+                answer["old_bot"] = "yes"
+                if not _start(tries=3):
+                    raise Refused("api_did_not_start")
+            else:
+                # The old one is dead: the new one, which Telegram knows, stays.
+                settings.take("bot", {"MARKX_TELEGRAM_BOT_TOKEN": token})
+                answer["address_why"] = why
+    return answer
 
 
 # -- the drill's result -----------------------------------------------------------------------

@@ -15,6 +15,7 @@ ever printed, but for the key, when the founder says yes.
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import json
 import os
 import pty
@@ -52,7 +53,9 @@ EMAIL = "founder.alerts@example.com"
 STEPS = ("pictures", "monitor", "key", "drill", "secrets")
 KEYS = crypto.generate_keys()
 KEY = crypto.encode_recovery(KEYS.recovery).strip()
+SIGNER = crypto.encode_signer(KEYS.signing.signer).strip()
 SECRET = "markx-recovery-20261202T101112Z"
+STORED = {SECRET: [KEY], "markx-signer-public-20261202T101112Z": [SIGNER]}
 
 Answer = str | Callable[[str], str]
 
@@ -86,7 +89,7 @@ class Phone:
             return "y" if STEPS[number - 1] in steps else "n"
 
         def write_down(question: str) -> str:
-            number = int(re.findall(r"group (\d+) of 16", question)[-1])
+            number = int(re.findall(r"group (\d+) of 17", question)[-1])
             paper[number] = re.findall(r"^([0-9A-F]{4})$", question, re.M)[-1]
             return ""
 
@@ -101,6 +104,7 @@ class Phone:
             ("Has the test email arrived", "y"),
             ("Shall I show the key", "y"),
             ("Write it on paper", write_down),
+            ("Compare all of them with your paper", ""),
             ("Type group", read_from_paper),
             ("take the key off the server now", "y"),
             ("new token of the Telegram bot", NEW_TOKEN),
@@ -110,13 +114,14 @@ class Phone:
         env = {
             "PATH": f"{self.world.bin}:/usr/bin:/bin", "HOME": str(self.home), "LANG": "C.UTF-8",
             "TMPDIR": str(self.home / "tmp"), "NO_PROXY": "*", "no_proxy": "*",
-            "MARKX_VISIT_TEST": "1", "MARKX_VISIT_TEST_PICTURES": f"{self.world.url}/media",
+            "MARKX_VISIT_TEST": "1", "MARKX_VISIT_TEST_MEMORY": str(self.home / "memory"), "MARKX_VISIT_TEST_PICTURES": f"{self.world.url}/media",
             "MARKX_VISIT_TEST_STORAGE": f"{self.world.url}/storage",
             "MARKX_VISIT_TEST_SITE": f"{self.world.url}/site",
             "MARKX_VISIT_TEST_REPOSITORY": str(self.world.server_root / "opt/markx"),
             **(environ or {}),
         }  # fmt: skip
-        (self.home / "tmp").mkdir(exist_ok=True)
+        for name in ("tmp", "memory"):
+            (self.home / name).mkdir(exist_ok=True)
         keyboard = None
         if terminal:  # a real terminal, which shows what is typed unless it is told not to
             keyboard, there = pty.openpty()
@@ -172,7 +177,7 @@ def world(tmp_path: Path) -> Iterator[GoogleAndTheServer]:
     made.make_the_server(
         recovery_key=KEY,
         public_key=crypto.encode_recipient(KEYS.recovery.recipient).strip(),
-        signer=crypto.encode_signer(KEYS.signing.signer).strip(),
+        signer=SIGNER,
     )
     yield made
     made.stop()
@@ -189,14 +194,13 @@ def _everybody(world: GoogleAndTheServer) -> set[str]:
     return {role for member, role in world.roles if member == "allUsers"}
 
 
-def _nothing_left_behind(phone: Phone, *, alone: bool = True) -> None:
+def _nothing_left_behind(phone: Phone) -> None:
     assert list((phone.home / "tmp").iterdir()) == []
     # What the drill pulled goes; when Docker did not answer, it stays rather than another.
     assert "sha256:there-before" in phone.world.images
     if not phone.world.failed.startswith("docker-here image"):
         assert phone.world.images == {"sha256:there-before"}
-    if alone:  # the visits that run side by side share this folder
-        assert not list(Path("/dev/shm").glob("markx-key-*"))  # noqa: S108
+    assert list((phone.home / "memory").iterdir()) == []
     assert not [n for n in phone.world.pictures if n.startswith("visit-check/")]
 
 
@@ -224,7 +228,7 @@ def test_the_whole_visit_once_and_once_more(world: GoogleAndTheServer, phone: Ph
     assert len(world.policies) == 2
     assert world.test_mails == [EMAIL]
     # 3. in Secret Manager, on paper, away from the server
-    assert world.secrets == {SECRET: [KEY]}
+    assert world.secrets == STORED
     assert "".join(phone.paper[n] for n in range(1, 17)).lower() == (
         KEYS.recovery.private.private_bytes_raw().hex()
     )
@@ -244,7 +248,7 @@ def test_the_whole_visit_once_and_once_more(world: GoogleAndTheServer, phone: Ph
     second = phone.visit(*STEPS)
     assert second.code == 0, second.text
     assert before == (world.roles, world.checks, world.policies, world.channels)
-    assert world.secrets == {SECRET: [KEY]}
+    assert world.secrets == STORED
     assert "already away from the server" in second.text
     _nothing_left_behind(phone)
     _no_secret_in(second.text)
@@ -372,7 +376,7 @@ def _a_fresh_world(tmp: Path) -> tuple[GoogleAndTheServer, Phone]:
     made.make_the_server(
         recovery_key=KEY,
         public_key=crypto.encode_recipient(KEYS.recovery.recipient).strip(),
-        signer=crypto.encode_signer(KEYS.signing.signer).strip(),
+        signer=SIGNER,
     )
     (tmp / "home").mkdir()
     return made, Phone(made, tmp / "home")
@@ -420,13 +424,16 @@ def _one_call_fails(folder: Path, step: str, how: str, index: int) -> None:
         where = f"{where}\n--- again ---\n{again.text}"
         assert again.code == 0, where
         _finished(world, step, where)
-        _nothing_left_behind(phone, alone=False)
+        _nothing_left_behind(phone)
     finally:
         world.stop()
 
 
 # Calls whose failure stops nothing: which is said, or does not matter.
 _MAY_FAIL_UNSEEN = {
+    "docker compose -f --env-file run --rm --no-deps -T api python -m markx.ops.telegram_setup whoami",
+    "docker compose -f --env-file exec -T api python -m markx.ops.telegram_setup webhook",
+    "server facts",  # asked once more, through the next way in
     "gcloud storage objects list",  # a real picture beside the proven test picture
     "gcloud services list",  # then the drill takes the key from the server
     "docker-here image ls --quiet --no-trunc",
@@ -448,8 +455,8 @@ def _put_back(world: GoogleAndTheServer, before: State, step: str, how: str, whe
     now = _state(world)
     if step == "pictures":
         proven = "remove the test picture" in where
-        assert now.roles == before.roles or proven, where
-        assert _everybody(world), where
+        # The old role is back; the narrower one beside it stays, which takes nothing away.
+        assert _everybody(world) in ({OLD}, {OLD, NEW}) or proven, where
     if step == "monitor":
         # An answer that was lost can leave one thing Google made and nobody knows the
         # name of; it carries MarkX's label, and the next visit uses or removes it.
@@ -458,7 +465,7 @@ def _put_back(world: GoogleAndTheServer, before: State, step: str, how: str, whe
     if step == "key":
         assert now.keys == before.keys or "take-key-away" in where or "server facts" in where, where
         if now.keys != before.keys:
-            assert world.secrets == {SECRET: [KEY]}, where  # never lost
+            assert world.secrets == STORED, where  # never lost
     if step == "secrets":
         old = (OLD_TOKEN, OLD_PASSWORD)
         assert world.running in (old, (NEW_TOKEN, NEW_PASSWORD), (OLD_TOKEN, NEW_PASSWORD),
@@ -476,7 +483,7 @@ def _finished(world: GoogleAndTheServer, step: str, where: str) -> None:
     if step == "monitor":
         assert (len(world.checks), len(world.policies), len(world.channels)) == (2, 2, 1), where
     if step == "key":
-        assert world.secrets.keys() == {SECRET}, where
+        assert world.secrets.keys() == STORED.keys(), where
         assert set(world.secrets[SECRET]) == {KEY}, where
         assert world.keys_on_the_server() == [], where
     if step == "drill":
@@ -508,8 +515,42 @@ def test_a_picture_that_does_not_open_brings_the_old_role_back(
 ) -> None:
     world.picture_status = 403
     done = phone.visit("pictures")
-    assert _everybody(world) == {OLD}
+    assert OLD in _everybody(world)
     assert "picture_does_not_open | picture 403" in done.lines[0]
+    _nothing_left_behind(phone)
+
+
+def test_the_old_role_is_tried_again_until_it_is_back(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.picture_status = 403
+    world.refuse = {f"add-iam-policy-binding gs://{PICTURES} --member=allUsers --role={OLD}": 3}
+    done = phone.visit("pictures")
+    assert OLD in _everybody(world)
+    assert "NOT PUT BACK" not in done.text
+    world.roles = [("allUsers", OLD)]
+    world.refuse = {f"add-iam-policy-binding gs://{PICTURES} --member=allUsers --role={OLD}": 99}
+    done = phone.visit("pictures")
+    assert _everybody(world) == {NEW}  # never without any
+    assert "NOT PUT BACK: THE OLD ROLE OF THE PICTURES STORE" in done.lines[-1]
+    assert "Call your architect now" in done.text
+
+
+def test_a_phone_that_goes_while_things_are_put_back_stops_nothing(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.picture_status = 403
+
+    def gone(call: str) -> None:
+        if call.endswith("add-iam-policy-binding") and world.calls.count(call) == 2:
+            for name in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+                os.kill(phone.pid, name)
+
+    world.on_call = gone
+    done = phone.visit("pictures")
+    assert OLD in _everybody(world)
+    assert "picture_does_not_open" in done.lines[0]
+    assert "1. pictures: አልተሳካም" in done.text
     _nothing_left_behind(phone)
 
 
@@ -595,7 +636,7 @@ def test_the_key_stays_when_the_server_could_read_the_copy(
     world.server_reads = ""
     done = phone.visit("key")
     assert "the_server_can_read_the_copy" in done.lines[0]
-    assert world.secrets == {}
+    assert SECRET not in world.secrets
     assert len(world.keys_on_the_server()) == 1
     assert "Shall I show the key" not in done.text
 
@@ -610,7 +651,7 @@ def test_a_refusal_by_the_machines_settings_alone_proves_nothing_beside_such_a_r
     world.project_roles.append((f"serviceAccount:{ACCOUNT}", role))
     done = phone.visit("key")
     assert "the_servers_account_has_a_role_that_reads_it" in done.lines[0]
-    assert world.secrets == {}
+    assert SECRET not in world.secrets
     assert len(world.keys_on_the_server()) == 1
 
 
@@ -620,17 +661,17 @@ def test_a_wrong_paper_keeps_the_key_on_the_server(world: GoogleAndTheServer, ph
     assert "The key stays on the server" in done.text
     assert "Both places are proven" not in done.text
     assert len(world.keys_on_the_server()) == 1
-    assert world.secrets == {SECRET: [KEY]}
+    assert world.secrets == STORED
 
 
 def test_the_key_is_shown_only_after_a_yes_and_goes_only_after_another(
     world: GoogleAndTheServer, phone: Phone
 ) -> None:
     done = phone.visit("key", rules=[("Shall I show the key", "n"), ("on paper already", "n")])
-    assert "group 1 of 16" not in done.text
+    assert "group 1 of 17" not in done.text
     assert len(world.keys_on_the_server()) == 1
     done = phone.visit("key", rules=[("take the key off the server now", "n")])
-    assert "group 16 of 16" in done.text
+    assert "group 16 of 17" in done.text
     assert len(world.keys_on_the_server()) == 1
     # The page it stood on is wiped, and is not the page that can be scrolled back.
     assert done.text.count("\x1b[?1049h") == done.text.count("\x1b[2J\x1b[3J\x1b[H\x1b[?1049l") == 1
@@ -639,7 +680,7 @@ def test_the_key_is_shown_only_after_a_yes_and_goes_only_after_another(
     done = phone.visit("key", rules=[
         ("Shall I show the key", "n"), ("on paper already", "y"),
         ("Type group", lambda q: paper[int(re.findall(r"Type group (\d+)", q)[-1])].lower())])  # fmt: skip
-    assert "group 1 of 16" not in done.text
+    assert "group 1 of 17" not in done.text
     assert world.keys_on_the_server() == []
 
 
@@ -663,13 +704,65 @@ def test_the_paper_makes_the_key_file_again(
 ) -> None:
     phone.visit("key")
     target = tmp_path / "recovery.key"
-    typed = "\n".join(phone.paper[n].lower() for n in range(1, 17)) + "\n"
+    typed = "\n".join(phone.paper[n].lower() for n in range(1, 18)) + "\n"
     done = subprocess.run([world.python, str(VISIT), "paper-to-key", str(target)],
                           input=typed, capture_output=True, text=True, check=False)  # fmt: skip
     assert done.returncode == 0, done.stderr
     assert target.read_text().strip() == KEY
     assert target.stat().st_mode & 0o777 == 0o600
     assert crypto.load_recovery(target).key_id == KEYS.recovery.key_id
+    # One sign that is wrong on the paper is noticed, also years later.
+    wrong = ("0" if typed[0] != "0" else "1") + typed[1:]
+    again = subprocess.run([world.python, str(VISIT), "paper-to-key", str(tmp_path / "other")],
+                           input=wrong, capture_output=True, text=True, check=False)  # fmt: skip
+    assert again.returncode == 1
+    assert "One sign is wrong" in again.stdout
+    assert not (tmp_path / "other").exists()
+
+
+def test_a_quick_second_enter_skips_no_group_and_b_goes_back(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    once = {5: "b"}  # at the fifth group: back to the fourth, once
+
+    def write_down(question: str) -> str:
+        number = int(re.findall(r"group (\d+) of 17", question)[-1])
+        seen.append(number)
+        phone.paper[number] = re.findall(r"^([0-9A-F]{4})$", question, re.M)[-1]
+        return once.pop(number, "") or "\n"  # Enter, and Enter again
+
+    seen: list[int] = []
+    phone.paper = {}
+    done = phone.visit(
+        "key", terminal=True,
+        rules=[("Write it on paper", write_down),
+               ("Type group", lambda q: phone.paper[int(re.findall(r"Type group (\d+)", q)[-1])])],
+    )  # fmt: skip
+    assert seen == [1, 2, 3, 4, 5, 4, 5, *range(6, 18)]
+    assert done.code == 0
+    assert world.keys_on_the_server() == []
+
+
+def test_a_wrong_paper_when_no_key_is_on_the_server_is_no_success(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    phone.visit("key")
+    done = phone.visit("key", rules=[("Type group", "0000")])
+    assert done.code == 1
+    assert "The only good copy of the key is in Secret Manager now" in done.text
+    assert "stays on the server" not in done.text
+
+
+def test_a_restore_needs_nothing_that_is_only_on_the_server(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    done = phone.visit("key")
+    assert world.secrets == STORED
+    assert f"\n{SIGNER}\n" in done.text  # not secret: for the architect, too
+    for path in (world.server_root / "root/markx-recovery").iterdir():
+        path.unlink()
+    assert "The key comes from: Secret Manager" in (done := phone.visit("drill")).text
+    assert done.code == 0
 
 
 # -- 4. the drill -----------------------------------------------------------------------------
@@ -754,6 +847,65 @@ def test_when_the_site_does_not_start_with_them_both_old_secrets_come_back(
     _no_secret_in(done.text)
 
 
+def test_a_site_that_does_not_start_again_is_said_loudly(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.api_starts = world.old_starts = False
+    done = phone.visit("secrets")
+    assert not world.is_running
+    assert "server_the_site_is_not_running" in done.lines[0]
+    assert "THE SITE IS NOT RUNNING" in done.text
+    assert "ጣቢያው አሁን አይሠራም" in done.text
+    assert "is put back." not in done.text
+
+
+def test_a_telegram_that_is_silent_for_a_moment_is_asked_again(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.telegram_silent = 3
+    assert phone.visit("secrets").code == 0
+    assert world.running == (NEW_TOKEN, NEW_PASSWORD)
+
+
+def test_an_address_telegram_refuses_brings_back_the_old_token_alone(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.webhook_fails = True
+    done = phone.visit("secrets")
+    assert world.running == (OLD_TOKEN, NEW_PASSWORD)
+    assert "the old one: yes" in done.lines[0]
+    # After "/revoke" the old one is dead: the new one stays, and it is said.
+    del world.bots[OLD_TOKEN]
+    done = phone.visit("secrets", rules=[("new app password", "")])
+    assert world.running == (NEW_TOKEN, NEW_PASSWORD)
+    assert "webhook: telegram: FAILED" in done.lines[0]
+    assert "it is not proven that its messages reach the site" in done.text
+
+
+def test_a_dead_old_token_is_not_called_all_right(world: GoogleAndTheServer, phone: Phone) -> None:
+    world.bots.clear()
+    done = phone.visit("secrets", rules=[("new app password", "")])
+    assert "Telegram no longer takes the old one either" in done.text
+    assert "the old one: no" in done.lines[0]
+
+
+def test_two_changes_never_run_at_once_and_none_while_a_deployment_is_halted(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    config = world.server_root / "etc/markx"
+    before = world.env_file()
+    handle = os.open(config, os.O_RDONLY)
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    done = phone.visit("secrets")
+    os.close(handle)
+    assert "server_still_busy" in done.lines[0]
+    (config / "deploy-halted").write_text("x")
+    done = phone.visit("secrets")
+    assert "server_a_deployment_is_halted" in done.lines[0]
+    assert world.env_file() == before
+    assert not [c for c in world.calls if c.startswith("docker compose")]
+
+
 def test_the_rest_of_the_settings_keeps_its_place_and_its_mode(
     world: GoogleAndTheServer, phone: Phone
 ) -> None:
@@ -778,6 +930,13 @@ def test_what_is_typed_wrongly_is_asked_again(world: GoogleAndTheServer, phone: 
 
 
 # -- the way to it ----------------------------------------------------------------------------
+
+
+def test_a_closed_door_is_passed_through_googles_own_tunnel(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.port_22_open = False
+    assert phone.visit("key").code == 0
 
 
 def test_os_login_gets_a_key_without_an_end(world: GoogleAndTheServer, phone: Phone) -> None:
