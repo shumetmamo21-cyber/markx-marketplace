@@ -9,6 +9,9 @@ address. The copies are there only while buyers may see the picture:
   listing is a shop's own listing (its catalogue pictures), or what a shop offers
   of a shared product (the shop's own "real photos" of it). When staff lift the
   takedown the copies are made again from the original;
+* while a shop is suspended (D-145) none of its listings' photos has one, nor its own
+  photos of shared products, nor its logo. They come back when staff reinstate it. A
+  listing that the shop had ended itself keeps its photos: buyers see them in their orders;
 * a logo that its shop replaced or took down is moved to the private store.
 
 **Nothing is lost.** The original and the row stay, and a public copy is removed
@@ -55,7 +58,7 @@ from markx.images import service as images
 from markx.notifications.models import Outbox
 from markx.offers.models import Offer
 from markx.sellers.logos import kept_logo_file, logo_file
-from markx.sellers.models import Store
+from markx.sellers.models import Seller, SellerStatus, Store
 
 TOPIC_COPIES = "images.copies"
 # How many pictures the daily job hands to the worker at a time.
@@ -74,9 +77,16 @@ class OriginalMissing(RuntimeError):
     """The private original is not there, so the public copy is not removed."""
 
 
+def _is_suspended(shop: type[Seller]) -> ColumnElement[bool]:
+    """Suspended now, or closed while it was: a shop does not get its pictures back by
+    closing."""
+    return or_(shop.status == SellerStatus.SUSPENDED.value, shop.suspended_at.is_not(None))
+
+
 def taken_down_with_its_listing() -> ColumnElement[bool]:
     """A condition on `ProductImage`: staff have taken down the listing whose
-    photo it is."""
+    photo it is, or have suspended its shop."""
+    owner, seller = aliased(Seller), aliased(Seller)
     product, version, offer = aliased(Product), aliased(ProductVariant), aliased(Offer)
     of_listing = and_(
         ProductImage.kind == ImageKind.CATALOGUE.value,
@@ -90,17 +100,24 @@ def taken_down_with_its_listing() -> ColumnElement[bool]:
                     offer.variant_id == version.id,
                     offer.removed_by_staff_at.is_not(None),
                 ),
+                and_(
+                    product.status != ProductStatus.ARCHIVED.value,
+                    exists().where(owner.id == product.owner_seller_id, _is_suspended(owner)),
+                ),
             ),
         ),
     )
     version2, offer2 = aliased(ProductVariant), aliased(Offer)
     of_shop = and_(
         ProductImage.kind == ImageKind.SELLER_REAL_PHOTO.value,
-        exists().where(
-            version2.product_id == ProductImage.product_id,
-            offer2.variant_id == version2.id,
-            offer2.seller_id == ProductImage.seller_id,
-            offer2.removed_by_staff_at.is_not(None),
+        or_(
+            exists().where(
+                version2.product_id == ProductImage.product_id,
+                offer2.variant_id == version2.id,
+                offer2.seller_id == ProductImage.seller_id,
+                offer2.removed_by_staff_at.is_not(None),
+            ),
+            exists().where(seller.id == ProductImage.seller_id, _is_suspended(seller)),
         ),
     )
     return or_(of_listing, of_shop)
@@ -146,6 +163,23 @@ def queue_for_offer(db: Session, offer: Offer) -> None:
 def queue_for_listing(db: Session, product_id: uuid.UUID) -> None:
     """Staff archived a shop's own listing."""
     _leave(db, {"product_id": str(product_id)})
+
+
+def queue_for_shop(db: Session, seller_id: uuid.UUID) -> None:
+    """Staff suspended this shop, or reinstated it."""
+    _leave(db, {"seller_id": str(seller_id)})
+
+
+def _photos_of_shop(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
+    """Those of its own listings, and its own of shared products."""
+    return list(
+        db.scalars(
+            select(ProductImage.id)
+            .join(Product, Product.id == ProductImage.product_id)
+            .where(or_(Product.owner_seller_id == seller_id, ProductImage.seller_id == seller_id))
+            .order_by(ProductImage.id)
+        )
+    )
 
 
 def _photos_of_offer(db: Session, offer_id: uuid.UUID) -> list[uuid.UUID]:
@@ -250,12 +284,71 @@ def move_logo(db: Session, logo_key: str) -> None:
     public.delete(logo_file(logo_key))
 
 
+def _held_logo(db: Session, store_id: uuid.UUID) -> tuple[Store, bool] | None:
+    """The store as it is now, held, and whether buyers may see its logo."""
+    store = db.scalar(
+        select(Store)
+        .where(Store.id == store_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if store is None or store.logo_key is None:
+        return None
+    return store, not db.scalar(select(_is_suspended(Seller)).where(Seller.id == store.seller_id))
+
+
+def _say_the_logo_is_out(store_id: uuid.UUID) -> None:
+    """As `_say_they_are_out`: the private copy is made and read back first."""
+    with session_scope() as db:
+        found = _held_logo(db, store_id)
+        if found is None:
+            return
+        store, wanted = found
+        if wanted or store.logo_public_copy_removed_at is not None:
+            return
+        _no_backup_meanwhile(db)
+        assert store.logo_key is not None
+        private, kept = get_private_storage(), kept_logo_file(store.logo_key)
+        data = get_public_storage().get(logo_file(store.logo_key))
+        private.put(kept, data, "image/webp")
+        if private.get(kept) != data:
+            raise OriginalMissing("the private copy of a logo is not what was written")
+        store.logo_public_copy_removed_at = datetime.now(UTC)
+
+
+def sync_logo(db: Session, store_id: uuid.UUID) -> None:
+    """Make the public store hold a shop's logo while it trades, and the private one
+    while it is suspended (D-145)."""
+    _say_the_logo_is_out(store_id)
+    found = _held_logo(db, store_id)
+    if found is None:
+        return
+    store, wanted = found
+    assert store.logo_key is not None
+    public, file = get_public_storage(), logo_file(store.logo_key)
+    if not wanted:
+        if store.logo_public_copy_removed_at is None:
+            raise RuntimeError("suspended a moment ago; the next try says so first")
+        public.delete(file)
+    elif store.logo_public_copy_removed_at is not None:
+        public.put(file, get_private_storage().get(kept_logo_file(store.logo_key)), "image/webp")
+        store.logo_public_copy_removed_at = None
+    db.flush()
+
+
 def handle(db: Session, row: Outbox) -> None:
     """The outbox handler for `images.copies`."""
     payload = {key: str(value) for key, value in row.payload.items()}
     try:
         if "logo_key" in payload:
             move_logo(db, payload["logo_key"])
+        elif "store_id" in payload:
+            sync_logo(db, uuid.UUID(payload["store_id"]))
+        elif "seller_id" in payload:
+            shop = uuid.UUID(payload["seller_id"])
+            queue(db, _photos_of_shop(db, shop), run_after=row.created_at)
+            for store_id in db.scalars(select(Store.id).where(Store.seller_id == shop)):
+                _leave(db, {"store_id": str(store_id)}, row.created_at)
         elif "offer_id" in payload:
             queue(
                 db, _photos_of_offer(db, uuid.UUID(payload["offer_id"])), run_after=row.created_at
@@ -299,7 +392,7 @@ def sweep(db: Session, now: datetime) -> int:
     ).all()
     halfway = [one for one in _given_up(db) if one not in wrong]
     queue(db, [*wrong, *halfway])
-    return len(wrong) + len(halfway) + _sweep_logos(db)
+    return len(wrong) + len(halfway) + _sweep_logos(db) + _sweep_shops_logos(db)
 
 
 def _given_up(db: Session) -> list[uuid.UUID]:
@@ -360,6 +453,28 @@ def _name_what_staff_archived_before(db: Session) -> None:
         .values(archived_by_staff_at=archived)
         .execution_options(synchronize_session=False)
     )
+
+
+def _sweep_shops_logos(db: Session) -> int:
+    """Logos of suspended shops that are public, and of the others that are not (D-145)."""
+    out = Store.logo_public_copy_removed_at
+    suspended = _is_suspended(Seller)
+    public, wrong = get_public_storage(), []
+    try:
+        for store_id, key, is_out, down in db.execute(
+            select(Store.id, Store.logo_key, out.is_not(None), suspended)
+            .join(Seller, Seller.id == Store.seller_id)
+            .where(Store.logo_key.is_not(None), or_(suspended, out.is_not(None)))
+            .order_by(func.random())
+            .limit(SWEEP_LIMIT)
+        ):
+            if is_out != down or (down and public.exists(logo_file(str(key)))):
+                wrong.append(store_id)
+    except StorageUnavailable:
+        return 0  # the watch says that the store does not answer; tomorrow again
+    for store_id in wrong:
+        _leave(db, {"store_id": str(store_id)})
+    return len(wrong)
 
 
 def _sweep_logos(db: Session) -> int:

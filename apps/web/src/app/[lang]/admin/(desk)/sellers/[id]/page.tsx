@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { staffRules } from "@/lib/rules";
 
 // One application: legal details, documents opened through five-minute
 // links (each access logged by the API), and the decision (AD-01).
@@ -17,7 +18,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
   const api = await serverApi();
   const { data: seller } = await api.GET("/api/v1/admin/sellers/{seller_id}", { params: { path: { seller_id: id } } });
   if (!seller) notFound();
-  const a = t.admin;
+  const a = staffRules(t.admin, (await api.GET("/api/v1/help", {})).data);
   const text = { admin: a, apiErrors: t.apiErrors };
   return (
     <div className="space-y-5">

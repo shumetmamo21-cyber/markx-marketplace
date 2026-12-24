@@ -427,6 +427,7 @@ class DigitalPaymentOut(ApiModel):
     ended_by_staff: bool = False
     # ... and both sides can still answer the reason (D-137).
     can_answer_staff: bool = False
+    answer_staff_days: int = 0
     # Why the buyer should not pay to `pay_to` now: MarkX has suspended the
     # shop, or the shop has written another place since.
     hold_back: Literal["shop_suspended", "changed_since"] | None = None

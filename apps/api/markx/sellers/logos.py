@@ -21,5 +21,6 @@ def logo_file(logo_key: str) -> str:
 
 def kept_logo_file(logo_key: str) -> str:
     """Where the file goes in the private store once no shop shows that logo any
-    more (D-137). No row names it; the record of actions keeps its key."""
+    more (D-137): no row names it then; the record of actions keeps its key. And where it
+    lies while its shop is suspended (D-145, `Store.logo_public_copy_removed_at`)."""
     return f"logos-taken-down/{logo_file(logo_key)}"

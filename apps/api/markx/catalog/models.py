@@ -420,6 +420,9 @@ class ProductRequest(UUIDPrimaryKey, CreatedAt, Base):
     answered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
+    # When "not yet" was said, once "MarkX has it now" took its place (D-145): the days
+    # after which the number goes are counted from the first answer.
+    not_yet_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     called_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")

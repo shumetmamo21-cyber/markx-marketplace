@@ -399,7 +399,7 @@ is `StorageUnavailable` (503 `storage_unavailable`), which names no key,
 bucket, endpoint or credential; a missing object is `StoredFileMissing`.
 The only files a feature removes are public copies: of a picture that was taken
 down, and of a listing's photos while staff have it down (`markx/images/copies.py`,
-D-137); the private original stays. To store a new kind of file, generate an
+D-137), and of a suspended shop's pictures (D-145); the private original stays. To store a new kind of file, generate an
 unguessable key with no personal data in it, pass the content type, and
 serve private files only through a personal link like the two above.
 A shop's logo (S-03, D-106) is one public WebP file,

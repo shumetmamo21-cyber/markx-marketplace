@@ -84,12 +84,12 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
 
 /** MarkX staff ended the order (D-135): that they did, whether the reason can still
  * be answered (D-137), and who has the money. */
-export function EndedByStaff({ payment, shop = false, t }: { payment: Pick<components["schemas"]["DigitalPaymentOut"], "ended_by_staff" | "can_answer_staff"> | null | undefined; shop?: boolean; t: Pick<Messages, "digitalPay"> }) {
+export function EndedByStaff({ payment, shop = false, t }: { payment: Pick<components["schemas"]["DigitalPaymentOut"], "ended_by_staff" | "can_answer_staff" | "answer_staff_days"> | null | undefined; shop?: boolean; t: Pick<Messages, "digitalPay"> }) {
   const w = t.digitalPay;
   if (!payment?.ended_by_staff) return null;
   return (
     <Note tone="problem" className="space-y-1 text-sm" data-ended-by-staff="">
-      <p className="font-semibold">{payment.can_answer_staff ? w.staffEnded : w.staffEndedOver}</p>
+      <p className="font-semibold">{payment.can_answer_staff ? fill(w.staffEnded, { days: payment.answer_staff_days }) : w.staffEndedOver}</p>
       <p>{shop ? w.staffEndedShop : w.staffEndedBuyer}</p>
     </Note>
   );

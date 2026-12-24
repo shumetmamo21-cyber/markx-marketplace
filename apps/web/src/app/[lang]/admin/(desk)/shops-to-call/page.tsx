@@ -20,8 +20,8 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.toCallTitle}</h1>
-      <p className="max-w-3xl text-sm text-slate">{fill(a.toCallLead, { days: data.limit_days })}</p>
-      {data.shops.length === 0 ? <p>{a.toCallNone}</p> : (
+      <p className="max-w-3xl text-sm text-slate">{fill(a.toCallLead, { days: data.limit_days, soon: data.soon_days })}</p>
+      {data.shops.length === 0 ? <p>{fill(a.toCallNone, { soon: data.soon_days })}</p> : (
         <ul className="space-y-3" data-shops-to-call="">
           {data.shops.map((shop) => (
             <li key={shop.seller_id} className="space-y-1 rounded-card border border-line bg-white p-4">

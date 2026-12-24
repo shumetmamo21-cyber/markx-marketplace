@@ -10,6 +10,7 @@ import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
+import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
@@ -25,8 +26,8 @@ export default async function NewListingPage({ params }: PageProps<"/[lang]/sell
   const refused = await shopRefuses(sellerId, "manage_offers", true);
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const api = await serverApi();
-  const tree = await api.GET("/api/v1/catalog/categories", { params: { query: { lang } } });
-  const l = t.listings;
+  const [tree, rules] = await Promise.all([api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }), api.GET("/api/v1/help", {})]);
+  const l = listingRules(t.listings, rules.data);
   return (
     <div className="max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/listings`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
@@ -37,7 +38,7 @@ export default async function NewListingPage({ params }: PageProps<"/[lang]/sell
         sellerId={sellerId}
         opened={new Date().toISOString()}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: t.listings, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
+        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
       />
     </div>
   );

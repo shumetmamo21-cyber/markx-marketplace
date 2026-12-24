@@ -9,6 +9,9 @@
 //    and the staff still see them, on their own pages, through links of their own
 //    that open for nobody else.
 // 3. Staff lift it: the same addresses answer again.
+// 4. Staff suspend the shop (D-145): its photos and its own picture have no address any
+//    more, and the shop still sees both on its own pages; when staff reinstate it, the
+//    same addresses answer again.
 //
 // English and Amharic, a phone's and a desktop's screen, axe. The listing is ended
 // at the end.
@@ -99,8 +102,38 @@ try {
   await done(caller(staff)('POST', `/api/v1/admin/offers/${listing.offer_id}/restore`, { reason: 'Demo: it is their own.' }), 'lifting it');
   worker();
   expect((await answers(addresses)).join() === '200,200,404,404', `after it was lifted: ${await answers(addresses)}`);
-  await done(asShop('POST', `${own}/end`), 'ending the listing');
   console.log('3 when staff lift it, the same addresses answer again; the one the shop took down stays away');
+
+  // 4. The shop is suspended, and reinstated.
+  const logo = await shop.evaluate(async (id) => {
+    const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
+    const canvas = Object.assign(document.createElement('canvas'), { width: 200, height: 200 });
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#0b6b3a'; pen.fillRect(0, 0, 200, 200);
+    pen.fillStyle = '#ffffff'; pen.font = 'bold 90px sans-serif'; pen.fillText('BP', 35, 130);
+    const form = new FormData();
+    form.append('file', new File([await new Promise((go) => canvas.toBlob(go, 'image/png'))], 'logo.png', { type: 'image/png' }));
+    const r = await fetch(`/api/v1/seller/${id}/store/logo`, { method: 'POST', body: form, headers: { 'X-MarkX-Client': 'web', 'X-CSRF-Token': csrf } });
+    return (await r.json()).logo_url;
+  }, sellerId);
+  const all = [...addresses.slice(0, 2), logo];
+  expect((await answers(all)).join() === '200,200,200', `before: ${await answers(all)}`);
+  await done(caller(staff)('POST', `/api/v1/admin/sellers/${sellerId}/suspend`, { reason: 'Demo: being looked at.' }), 'suspending the shop');
+  worker();
+  expect((await answers(all)).join() === '404,404,404', `while it is suspended: ${await answers(all)}`);
+  await inBothLanguages(shop, `/seller/${sellerId}/listings/${listing.product_id}`, drawn, 'the suspended shop sees its photo', { shots, name: 'suspended-shop-listing' });
+  await seen(shop);
+  const ownLogo = (page) => main(page).locator('img[src*="/store/logo"]');
+  await inBothLanguages(shop, `/seller/${sellerId}/store`, ownLogo, 'the suspended shop sees its picture', { shots, name: 'suspended-shop-picture' });
+  expect(await ownLogo(shop).evaluate((image) => image.complete && image.naturalWidth) > 0, 'the picture is not drawn');
+  const kept = await ownLogo(shop).getAttribute('src');
+  expect((await answers([kept])).join() === '401' && (await asAnother.evaluate(async (url) => (await fetch(url)).status, kept)) === 404, 'the picture opens for others');
+  await done(caller(staff)('POST', `/api/v1/admin/sellers/${sellerId}/reinstate`, { reason: 'Demo: all is well.' }), 'reinstating the shop');
+  worker();
+  expect((await answers(all)).join() === '200,200,200', `after it was reinstated: ${await answers(all)}`);
+  await done(asShop('DELETE', `/api/v1/seller/${sellerId}/store/logo`), 'taking the picture off');
+  await done(asShop('POST', `${own}/end`), 'ending the listing');
+  console.log('4 while the shop is suspended its photos and its picture have no address; it still sees them itself, and they come back with it');
 
   nothingElseWentWrong([...Array.from({ length: refusals }, () => ['staff', 401]), ['another shop', 403], ['another shop', 403]]);
   console.log('WHAT WAS TAKEN DOWN: ALL PASSED');

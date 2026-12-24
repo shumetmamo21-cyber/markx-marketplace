@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 
 import { AccountRecovery } from "@/components/admin/AccountRecovery";
 import { TelegramRemovals } from "@/components/admin/TelegramRemovals";
+import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { staffRules } from "@/lib/rules";
 import { getMe } from "@/lib/session";
 
 // Account recovery (D-119): someone who forgot their password, has no
@@ -16,7 +18,7 @@ export default async function AccountsPage({ params }: PageProps<"/[lang]/admin/
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const me = await getMe();
-  const a = t.admin;
+  const a = staffRules(t.admin, (await (await serverApi()).GET("/api/v1/help", {})).data);
   if (!me?.staff?.capabilities.includes("handle_cases")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   return (
     <div className="max-w-2xl space-y-4">

@@ -98,6 +98,28 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000 — The front door, and what the last night left (24 December 2026, D-145)
+
+Part 1 of the founder's request of 24 December 2026, "the first real shops, run by one person
+with a phone". Branch `claude/optimistic-pascal-qubj9i`, from `main` at `b357404`. **Nothing
+deployed: no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-145.
+
+**For the founder, in plain words:**
+
+1. **The front door (nginx) now always gets the settings of the version you put on the
+   server,** and wrong ones stop the script before anything changes. `deploy.sh status` says
+   which it runs with.
+2. **When you suspend a shop its pictures go, and they come back with it.**
+3. **"Asked for", under "Answered":** after "Not yet" you can still say "MarkX has it now".
+4. **What needs you:** the values P-145-1 to P-145-5; and once, on the real store of pictures,
+   the role named in `docs/DEPLOYMENT.md`.
+
+**For the next engineer:** settings of nginx are changed in `infra/production/nginx` and
+nowhere else. A new sentence with a number of minutes, days or photos takes it from
+`HelpOut`, through `lib/rules.ts` for the staff's and the shops' pages; `rules.test.ts` finds
+one that does not. Whoever adds a place that shows a shop's logo asks
+`logo_public_copy_removed_at`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000 — The last look at all seven parts together (24 December 2026, D-144)
 
 The end of the founder's request for the night of 23 December 2026. Branch

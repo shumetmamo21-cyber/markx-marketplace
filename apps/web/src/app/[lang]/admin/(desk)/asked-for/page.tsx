@@ -91,6 +91,14 @@ export default async function AskedForPage({ params, searchParams }: PageProps<"
                 ))}
               </ul>
               {group.more_requests ? <p className="text-sm text-slate">{fill(a.askedMoreRequests, { count: group.more_requests })}</p> : null}
+              {/* Those who were told "not yet" hear it when MarkX has it after all (D-145). */}
+              {status === "answered" && first!.answer === "not_yet" ? (
+                <section aria-label={a.askedLater} className="space-y-2 border-t border-line pt-3">
+                  <h3 className="font-bold">{a.askedLater}</h3>
+                  <p className="text-sm text-slate">{a.askedLaterNote}</p>
+                  <AnswerAsked requestId={group.id} seenUntil={group.last_at} later t={text} />
+                </section>
+              ) : null}
               {status === "open" ? (
                 <div className="grid gap-4 border-t border-line pt-3 md:grid-cols-2">
                   <AnswerAsked requestId={group.id} seenUntil={group.last_at} t={text} />

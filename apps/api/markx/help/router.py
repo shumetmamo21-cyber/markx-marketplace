@@ -18,8 +18,12 @@ from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.http import Db
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
+from markx.exports.service import MAX_DAYS as EXPORT_DAYS
 from markx.offers.reminders import warn_days
+from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
+from markx.orders.paying import ANSWER_AFTER_END, LOOK_AGAIN_AFTER
 from markx.orders.received import ANSWER_WITHIN
+from markx.sellers.service import DOCUMENT_LINK_SECONDS
 
 from .schemas import HelpOut
 
@@ -82,4 +86,11 @@ def read_help(db: Db) -> HelpOut:
         fee_cap_santim=fee.cap_santim if fee else None,
         free_months=free[0] if free else None,
         free_months_last_day=free[1] if free else None,
+        digital_answer_days=ANSWER_AFTER_END.days,
+        digital_look_again_days=LOOK_AGAIN_AFTER.days,
+        made_to_order_days_at_most=MADE_TO_ORDER_MAX_DAYS,
+        document_link_minutes=DOCUMENT_LINK_SECONDS // 60,
+        export_days_at_most=EXPORT_DAYS,
+        telegram_proof_minutes=passwords.TELEGRAM_PROOF_MINUTES,
+        wrong_checks_days=passwords.WRONG_CHECKS_SHOWN.days,
     )

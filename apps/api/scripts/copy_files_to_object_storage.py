@@ -58,7 +58,7 @@ from markx.core.storage import (
 )
 from markx.images.service import main_key, thumb_key
 from markx.offers.models import DigitalAsset
-from markx.sellers.logos import logo_file
+from markx.sellers.logos import kept_logo_file, logo_file
 from markx.sellers.models import SellerDocument, Store
 from markx.trust.models import ProblemPhoto
 
@@ -98,8 +98,12 @@ def file_references(db: Session) -> list[FileRef]:
     # A shop's logo (S-03, D-106).
     for store in db.scalars(select(Store).where(Store.logo_key.is_not(None)).order_by(Store.id)):
         assert store.logo_key is not None
-        refs.append(FileRef("store_logo", store.id, "public", logo_file(store.logo_key),
-                            "image/webp"))  # fmt: skip
+        if store.logo_public_copy_removed_at is None:
+            refs.append(FileRef("store_logo", store.id, "public", logo_file(store.logo_key),
+                                "image/webp"))  # fmt: skip
+        else:  # its shop is suspended (D-145)
+            refs.append(FileRef("store_logo", store.id, "private", kept_logo_file(store.logo_key),
+                                "image/webp"))  # fmt: skip
     # A buyer's gate photo (C-08, D-107): private, like the evidence photos.
     for gate in db.scalars(select(GatePhoto).order_by(GatePhoto.id)):
         refs.append(FileRef("gate_photo", gate.id, "private", gate.file_key, "image/webp"))

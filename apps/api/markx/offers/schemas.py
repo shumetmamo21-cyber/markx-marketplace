@@ -407,6 +407,8 @@ class ShopToCallOut(ApiModel):
 
 class ShopsToCallOut(ApiModel):
     limit_days: int
+    # A shop is on the list when some of its products go within so many days.
+    soon_days: int
     # There are more than these.
     more: bool
     shops: list[ShopToCallOut]

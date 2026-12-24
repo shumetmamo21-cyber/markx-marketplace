@@ -38,3 +38,21 @@ The reason stays to be read.
 <img src="digital-ended-later-shop-phone-am.png" width="48%" alt="The same for the shop, phone, Amharic"></p>
 <p><img src="digital-ended-later-shop-desktop-en.png" width="48%" alt="The same for the shop, computer, English">
 <img src="digital-ended-later-shop-desktop-am.png" width="48%" alt="The same for the shop, computer, Amharic"></p>
+## A suspended shop still sees its photos (D-145)
+
+Nobody else does: they have no public address until staff reinstate the shop.
+
+<p><img src="suspended-shop-listing-phone-en.png" width="48%" alt="A suspended shop still sees its photos (D-145), phone, English">
+<img src="suspended-shop-listing-phone-am.png" width="48%" alt="A suspended shop still sees its photos (D-145), phone, Amharic"></p>
+<p><img src="suspended-shop-listing-desktop-en.png" width="48%" alt="A suspended shop still sees its photos (D-145), computer, English">
+<img src="suspended-shop-listing-desktop-am.png" width="48%" alt="A suspended shop still sees its photos (D-145), computer, Amharic"></p>
+
+## A suspended shop still sees its own picture (D-145)
+
+On its settings page, through its own sign-in.
+
+<p><img src="suspended-shop-picture-phone-en.png" width="48%" alt="A suspended shop still sees its own picture (D-145), phone, English">
+<img src="suspended-shop-picture-phone-am.png" width="48%" alt="A suspended shop still sees its own picture (D-145), phone, Amharic"></p>
+<p><img src="suspended-shop-picture-desktop-en.png" width="48%" alt="A suspended shop still sees its own picture (D-145), computer, English">
+<img src="suspended-shop-picture-desktop-am.png" width="48%" alt="A suspended shop still sees its own picture (D-145), computer, Amharic"></p>
+

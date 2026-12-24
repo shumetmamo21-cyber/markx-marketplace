@@ -46,7 +46,7 @@ from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
-from markx.notifications import email, email_texts
+from markx.notifications import email, email_texts, texts
 from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose, EmailStatus, Notification, Outbox
 from markx.offers.models import Inventory, Offer, OfferStatus, PriceReminder, PriceReminderOffer
@@ -508,7 +508,36 @@ def to_send(
     prices = still_true(db, reminder_id, now)
     if prices is None or prices.template is None:
         return None
-    return prices.template, {**params, **prices.params()}
+    # Somebody may have two shops (D-145).
+    name = db.scalar(
+        select(Store.name)
+        .join(PriceReminder, PriceReminder.seller_id == Store.seller_id)
+        .where(PriceReminder.id == reminder_id)
+    )
+    shop = {texts.SHOP_PARAM: " ".join(name.split())[: texts.MAX_SHOP_TEXT]} if name else {}
+    return prices.template, {**params, **prices.params(), **shop}
+
+
+def email_instead(side: Session, notification: Notification, user: User) -> None:
+    """Telegram says that this owner has blocked the bot (D-145): the same reminder goes by
+    email, as to an owner without Telegram. Called in the transaction that writes that
+    down, so it is asked for once; the email itself asks all its own questions again."""
+    params: dict[str, Any] = notification.params or {}
+    if user.email_confirmed_at is None or not get_config().email_on:
+        return
+    owner = side.scalar(
+        select(SellerMember.id).where(
+            SellerMember.seller_id == uuid.UUID(str(params["seller_id"])),
+            SellerMember.user_id == user.id,
+            SellerMember.is_active,
+            SellerMember.role == SellerRole.OWNER,
+        )
+    )
+    if owner is not None:
+        notifications.enqueue(
+            side, TOPIC_EMAIL,
+            {"reminder_id": str(params["reminder_id"]), "user_id": str(user.id), "deferred": 0},
+        )  # fmt: skip
 
 
 # -- the email to an owner without Telegram --------------------------------------------------
@@ -666,7 +695,10 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
                 "told_on": row.told_on,
             }
         )  # fmt: skip
-    return {"limit_days": limit, "more": len(rows) > SHOPS_SHOWN, "shops": shops}
+    return {
+        "limit_days": limit, "soon_days": max(warn_days(limit), default=0),
+        "more": len(rows) > SHOPS_SHOWN, "shops": shops,
+    }  # fmt: skip
 
 
 SHOPS_SHOWN = 100

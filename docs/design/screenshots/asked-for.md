@@ -57,6 +57,15 @@ Among the messages; it leads to the product.
 <p><img src="asked-message-desktop-en.png" width="48%" alt="The buyer is told, computer, English">
 <img src="asked-message-desktop-am.png" width="48%" alt="The buyer is told, computer, Amharic"></p>
 
+## Staff: after “Not yet” (D-145)
+
+Under “Answered” the better answer may still follow. Whoever was signed in and heard “Not yet” is told once.
+
+<p><img src="asked-later-phone-en.png" width="48%" alt="Staff: after “Not yet” (D-145), phone, English">
+<img src="asked-later-phone-am.png" width="48%" alt="Staff: after “Not yet” (D-145), phone, Amharic"></p>
+<p><img src="asked-later-desktop-en.png" width="48%" alt="Staff: after “Not yet” (D-145), computer, English">
+<img src="asked-later-desktop-am.png" width="48%" alt="Staff: after “Not yet” (D-145), computer, Amharic"></p>
+
 ## The bot's messages
 
 Under each stands the button **Open in MarkX** (በMarkX ክፈት): to the product, and to the person's messages.

@@ -72,7 +72,9 @@ What it does, and stops at the first failure:
 0. **Refuses to start while `MARKX_ALLOW_NEWER_SCHEMA` is on** in
    `/etc/markx/api.env` (left from a compatible rollback, `rollback.md`):
    remove the line and run it again. Nothing is changed (D-103).
-1. `check` (as above).
+1. `check` (as above). Then nginx tries the front door's settings of this commit
+   (`infra/production/nginx`), in a container of its own. When it refuses them the
+   script stops here: nothing was built, saved, migrated or started (D-145).
 2. Builds `<prefix>/api`, `<prefix>/web` and `<prefix>/backup:<release>` from the
    commit (`MARKX_IMAGE_PREFIX`, default `markx`).
 3. Runs the new image's configuration check (`python -m markx.ops.preflight
@@ -86,15 +88,25 @@ What it does, and stops at the first failure:
    started by mistake waits for the first and does nothing.
 7. Checks again: the schema must now be exactly this release's.
 8. Starts or replaces every service and waits until each is healthy (the
-   API means ready; the proxy starts after the API and the web app).
+   API means ready). The front door comes last: with other settings than it runs with
+   it is started again, with the same ones it is left alone (D-145).
 9. Verifies readiness, the web server and the proxy from inside, and
    appends the release to `/etc/markx/releases.log`.
 10. Removes the program files (the three images) of all but the last three
     releases that ran here (D-137). Nothing else: no volume, backup, setting or
     code. Those three can be gone back to at once; an older one is built again
     from its commit with `deploy`.
+11. Cuts what the image builder remembers to about 3 GB; the newest part stays, so the
+    next build is not slow (D-145). Nothing else is ever pruned.
 
 Then the post-deployment verification in `checklists.md`, from outside.
+
+**The front door's settings.** `deploy.sh status` says whether it runs with those of the
+code on the server, with others, or that nobody can tell. A rollback, too, gives it those of
+the code that lies there at that moment. What it reads is a copy in
+`/etc/markx/proxy-settings`; change nothing there. Somebody who starts every service by hand
+with `docker compose up` gives it the settings of the code without trying them, and `status`
+then says UNKNOWN: use `deploy.sh`.
 
 If it stops before step 6, nothing after the failing step ran and the old
 release is still running untouched; a failed migration (step 6) changes

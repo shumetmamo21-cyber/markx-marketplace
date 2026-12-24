@@ -80,6 +80,7 @@ from markx.notifications.models import (
 )
 from markx.notifications.push import (
     RETRYABLE_PUSH_ERRORS,
+    PushErrorCode,
     PushSender,
     PushSendError,
     PushStatus,
@@ -471,7 +472,10 @@ def _telegram(
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
         final = DeliveryStatus.UNKNOWN if ambiguous else DeliveryStatus.FAILED
-        _record(notification, channel, status=final, reason=exc.code.value)
+        with session_scope() as side:
+            _write(side, notification, channel, status=final, reason=exc.code.value)
+            if once and exc.code is PushErrorCode.RECIPIENT_BLOCKED:
+                reminders.email_instead(side, notification, user)
         _log(notification, channel, final.value, exc.code.value)
         return
     except Exception as exc:

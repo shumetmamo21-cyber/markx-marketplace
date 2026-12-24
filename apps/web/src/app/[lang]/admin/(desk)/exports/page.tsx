@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { ExportButton } from "@/components/admin/StaffActions";
+import { serverApi } from "@/lib/api/server";
 import { addisDay } from "@/lib/format";
 import { isLocale } from "@/lib/i18n";
 import { getMe } from "@/lib/session";
 import { getMessages } from "@/lib/messages";
+import { staffRules } from "@/lib/rules";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,7 +17,7 @@ export default async function ExportsPage({ params, searchParams }: PageProps<"/
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
-  const a = t.admin;
+  const a = staffRules(t.admin, (await (await serverApi()).GET("/api/v1/help", {})).data);
   const me = await getMe();
   if (!me?.staff?.capabilities.includes("export_data")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const query = await searchParams;

@@ -4228,6 +4228,11 @@
         "additionalProperties": false,
         "description": "How an accepted digital part is being paid (D-132).",
         "properties": {
+          "answer_staff_days": {
+            "default": 0,
+            "title": "Answer Staff Days",
+            "type": "integer"
+          },
           "can_answer": {
             "title": "Can Answer",
             "type": "boolean"
@@ -5698,13 +5703,32 @@
             "title": "Cancellations Before Pause",
             "type": "integer"
           },
+          "digital_answer_days": {
+            "description": "Days in which both sides may answer staff who ended a digital order.",
+            "title": "Digital Answer Days",
+            "type": "integer"
+          },
+          "digital_look_again_days": {
+            "description": "Days after which a report that staff looked at comes back to their list.",
+            "title": "Digital Look Again Days",
+            "type": "integer"
+          },
           "digital_silence_hours": {
             "title": "Digital Silence Hours",
+            "type": "integer"
+          },
+          "document_link_minutes": {
+            "description": "How long a link to a private file opens it.",
+            "title": "Document Link Minutes",
             "type": "integer"
           },
           "emails_are_sent": {
             "title": "Emails Are Sent",
             "type": "boolean"
+          },
+          "export_days_at_most": {
+            "title": "Export Days At Most",
+            "type": "integer"
           },
           "fee_cap_santim": {
             "anyOf": [
@@ -5787,6 +5811,10 @@
             "title": "Level To Be Seen",
             "type": "integer"
           },
+          "made_to_order_days_at_most": {
+            "title": "Made To Order Days At Most",
+            "type": "integer"
+          },
           "photos_at_most": {
             "title": "Photos At Most",
             "type": "integer"
@@ -5834,6 +5862,11 @@
             "title": "Support Contact",
             "type": "string"
           },
+          "telegram_proof_minutes": {
+            "description": "Minutes after a sign-in with Telegram in which a new password may be chosen.",
+            "title": "Telegram Proof Minutes",
+            "type": "integer"
+          },
           "telegram_removal_days": {
             "title": "Telegram Removal Days",
             "type": "integer"
@@ -5845,6 +5878,11 @@
           },
           "telegram_sign_in_minutes": {
             "title": "Telegram Sign In Minutes",
+            "type": "integer"
+          },
+          "wrong_checks_days": {
+            "description": "Days in which staff see checks of an account that did not match.",
+            "title": "Wrong Checks Days",
             "type": "integer"
           }
         },
@@ -5881,7 +5919,14 @@
           "telegram_sign_in_minutes",
           "telegram_removal_days",
           "telegram_removal_wait_days",
-          "emails_are_sent"
+          "emails_are_sent",
+          "digital_answer_days",
+          "digital_look_again_days",
+          "made_to_order_days_at_most",
+          "document_link_minutes",
+          "export_days_at_most",
+          "telegram_proof_minutes",
+          "wrong_checks_days"
         ],
         "title": "HelpOut",
         "type": "object"
@@ -13466,10 +13511,15 @@
             },
             "title": "Shops",
             "type": "array"
+          },
+          "soon_days": {
+            "title": "Soon Days",
+            "type": "integer"
           }
         },
         "required": [
           "limit_days",
+          "soon_days",
           "more",
           "shops"
         ],
@@ -32045,6 +32095,46 @@
           }
         },
         "summary": "Remove Store Logo",
+        "tags": [
+          "seller"
+        ]
+      },
+      "get": {
+        "description": "The logo of a suspended shop, for its own members: it has no public address\nuntil staff reinstate the shop (D-145).",
+        "operationId": "read_suspended_store_logo_api_v1_seller__seller_id__store_logo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Suspended Store Logo",
         "tags": [
           "seller"
         ]

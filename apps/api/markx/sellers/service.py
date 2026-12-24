@@ -56,7 +56,7 @@ from markx.core.storage import StoredFileMissing, get_private_storage, get_publi
 from markx.notifications import service as notifications
 from markx.orders.models import SellerOrder, SellerOrderStatus
 from markx.sellers import names
-from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, logo_file
+from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, kept_logo_file, logo_file
 from markx.sellers.models import (
     DocumentType,
     ReviewState,
@@ -1037,12 +1037,16 @@ def complete_recheck(db: Session, actor: Actor, seller_id: uuid.UUID, *, note: s
 
 
 def suspend_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
+    from markx.images import copies
+
     seller = _staff_seller(db, actor, seller_id, "seller.suspend")
     if seller.status != SellerStatus.ACTIVE:
         raise Conflict("seller_not_active", "Only an active seller can be suspended.")
     before = _seller_snapshot(seller)
     seller.status = SellerStatus.SUSPENDED
+    seller.suspended_at = datetime.now(UTC)
     db.flush()
+    copies.queue_for_shop(db, seller.id)  # its pictures leave the public store (D-145)
     record_by(
         db, actor, "seller.suspend", "seller", seller.id,
         before=before, after={**_seller_snapshot(seller), "reason": reason},
@@ -1052,12 +1056,16 @@ def suspend_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: s
 
 
 def reinstate_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
+    from markx.images import copies
+
     seller = _staff_seller(db, actor, seller_id, "seller.reinstate")
     if seller.status != SellerStatus.SUSPENDED:
         raise Conflict("seller_not_suspended", "Only a suspended seller can be reinstated.")
     before = _seller_snapshot(seller)
     seller.status = SellerStatus.ACTIVE
+    seller.suspended_at = None
     db.flush()
+    copies.queue_for_shop(db, seller.id)
     record_by(
         db, actor, "seller.reinstate", "seller", seller.id,
         before=before, after={**_seller_snapshot(seller), "reason": reason},
@@ -1188,9 +1196,15 @@ def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> St
     store = get_store(db, seller.id)
     # Unguessable, and no personal data in it.
     key = f"stores/{store.id}/logo-{secrets.token_hex(12)}"
-    get_public_storage().put(logo_file(key), rendered.data, "image/webp")
     before = store.logo_key
     store.logo_key = key
+    if seller.suspended_at is not None or seller.status == SellerStatus.SUSPENDED:
+        # Nobody but the shop sees it until staff reinstate the shop (D-145).
+        get_private_storage().put(kept_logo_file(key), rendered.data, "image/webp")
+        store.logo_public_copy_removed_at = datetime.now(UTC)
+    else:
+        get_public_storage().put(logo_file(key), rendered.data, "image/webp")
+        store.logo_public_copy_removed_at = None
     db.flush()
     if before is not None:
         copies.queue_logo(db, before)
@@ -1210,7 +1224,7 @@ def remove_store_logo(db: Session, actor: Actor, seller: Seller) -> Store:
     store = get_store(db, seller.id)
     if store.logo_key is not None:
         before = store.logo_key
-        store.logo_key = None
+        store.logo_key = store.logo_public_copy_removed_at = None
         db.flush()
         copies.queue_logo(db, before)
         record_by(
@@ -1218,6 +1232,17 @@ def remove_store_logo(db: Session, actor: Actor, seller: Seller) -> Store:
             after={"logo_key": None},
         )  # fmt: skip
     return store
+
+
+def suspended_logo(db: Session, seller_id: uuid.UUID) -> bytes:
+    """The logo of a suspended shop for its own members (D-145): nobody else sees it."""
+    store = get_store(db, seller_id)
+    if store.logo_key is None or store.logo_public_copy_removed_at is None:
+        raise NotFound("logo_not_found", "There is no picture here.")
+    try:
+        return get_private_storage().get(kept_logo_file(store.logo_key))
+    except StoredFileMissing as exc:
+        raise NotFound("logo_not_found", "There is no picture here.") from exc
 
 
 # -- members ---------------------------------------------------------------------

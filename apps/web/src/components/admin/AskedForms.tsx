@@ -15,25 +15,25 @@ type T = Pick<Messages, "admin" | "apiErrors">;
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
 /** `seenUntil`: the newest request on the page. Whoever asked after that waits for an
- * answer of their own. */
-export function AnswerAsked({ requestId, seenUntil, t }: { requestId: string; seenUntil: string; t: T }) {
+ * answer of their own. `later`: after "not yet" one answer is left (D-145). */
+export function AnswerAsked({ requestId, seenUntil, later = false, t }: { requestId: string; seenUntil: string; later?: boolean; t: T }) {
   const a = t.admin;
-  const [kind, setKind] = useState<"added" | "not_yet" | null>(null);
+  const [kind, setKind] = useState<"added" | "not_yet" | null>(later ? "added" : null);
   return (
     <StaffForm
       t={t}
-      label={a.askedSend}
+      label={later ? a.askedHave : a.askedSend}
       onSubmit={(form) =>
         browserApi.POST("/api/v1/admin/product-requests/answer", {
-          body: { request_id: requestId, seen_until: seenUntil, answer: form.get("answer") === "added" ? "added" : "not_yet", product: text(form, "product") || null, note: text(form, "note") || null },
+          body: { request_id: requestId, seen_until: seenUntil, answer: later || form.get("answer") === "added" ? "added" : "not_yet", product: text(form, "product") || null, note: text(form, "note") || null },
         })
       }
     >
-      <fieldset>
+      {later ? null : <fieldset>
         <legend className="font-bold">{a.askedAnswerTitle}</legend>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="answer" value="added" required onChange={() => setKind("added")} className="h-5 w-5" />{a.askedHave}</label>
         <label className="flex min-h-12 items-center gap-3"><input type="radio" name="answer" value="not_yet" required onChange={() => setKind("not_yet")} className="h-5 w-5" />{a.askedNotYet}</label>
-      </fieldset>
+      </fieldset>}
       {kind === "added" ? <label className="block space-y-1"><span className="text-sm font-semibold">{a.askedProduct}</span><input name="product" required maxLength={300} inputMode="url" className={FIELD} /></label> : null}
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.askedNote}</span><input name="note" maxLength={300} className={FIELD} /></label>
     </StaffForm>
