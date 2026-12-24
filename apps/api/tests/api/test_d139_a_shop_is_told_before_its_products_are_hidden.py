@@ -273,15 +273,26 @@ def test_a_product_is_hidden_only_after_a_warning_on_an_earlier_day(
 def test_nobody_waits_for_ever_and_nobody_waits_for_what_is_not_on_sale(
     bazaar: Bazaar, db: DbSession, clock: Clock
 ) -> None:
-    def hidden(day: int) -> int:
+    def hidden(day: int, *, keep: bool = False) -> int:
         with session_scope() as side:
             count = offers.mark_stale_offers(side, now=clock.day(day))
-            side.rollback()
+            if not keep:
+                side.rollback()
         return count
 
     everything = int(db.scalar(select(func.count()).select_from(Offer)) or 0)
-    assert hidden(20) == 0
-    assert hidden(22) == everything  # a week over its time, and nobody was ever told
+    # The worker comes back after a month, and the messages do not go out: a week from
+    # the day on which it found the products due, not from the age of their prices.
+    assert hidden(40, keep=True) == 0
+    assert hidden(43, keep=True) == 0
+    assert hidden(46) == 0
+    assert hidden(48) == everything
+    # A price that was confirmed since then has a week of its own.
+    db.execute(update(Offer).values(price_confirmed_at=START + timedelta(days=41)))
+    db.commit()
+    assert hidden(56) == 0
+    db.execute(update(Offer).values(price_confirmed_at=START, due_unwarned_at=None))
+    db.commit()
     db.execute(update(Seller).where(Seller.id == uuid.UUID(bazaar.b_id))
                .values(bill_paused_at=START))  # fmt: skip
     db.commit()
@@ -290,6 +301,61 @@ def test_nobody_waits_for_ever_and_nobody_waits_for_what_is_not_on_sale(
     settings_store.set_setting(db, "offers.stale_after_days", 1)
     db.commit()
     assert hidden(2) == everything
+
+
+def test_a_much_shorter_time_hides_nothing_unannounced_either(
+    bazaar: Bazaar, db: DbSession, clock: Clock
+) -> None:
+    """From 14 days to 3, when the prices are 10 days old; and on a day whose message has
+    gone already the Seller centre names the day after the next one's warning."""
+    alpha = uuid.UUID(bazaar.a_id)
+    _hourly(clock.day(10, 7))
+    settings_store.set_setting(db, "offers.stale_after_days", 3)
+    db.commit()
+    _hourly(clock.day(10, 9))
+    assert _notes(db, bazaar.a_id)[-1][0::3] == ("seller.prices_ending", "2027-03-12")
+    settings_store.set_setting(db, "offers.stale_after_days", 4)
+    db.commit()
+    assert reminders.where_it_stands(db, alpha, clock.day(10, 10)).first_day == date(2027, 3, 13)
+    said = []
+    for day in range(11, 14):
+        for hour in (0, 9):
+            _hourly(clock.day(day, hour))
+            db.rollback()
+            left = db.scalar(select(func.count()).select_from(Offer).where(
+                Offer.seller_id == alpha, Offer.status == "active"))  # fmt: skip
+            said.append((day, hour, left, _notes(db, bazaar.a_id)[-1][0]))
+    mine = _count(db, bazaar.a_id)
+    ending, gone = "seller.prices_ending", "seller.prices_hidden"
+    assert said == [
+        (11, 0, mine, ending), (11, 9, mine, ending),
+        (12, 0, 0, ending), (12, 9, 0, gone), (13, 0, 0, gone), (13, 9, 0, gone),
+    ]  # fmt: skip
+
+
+def test_since_when_it_is_hidden_stays_when_the_shop_touches_the_product(
+    bazaar: Bazaar, db: DbSession, clock: Clock
+) -> None:
+    now = datetime.now(UTC)
+    db.execute(update(Offer).values(price_confirmed_at=now - timedelta(days=60)))
+    db.commit()
+    with session_scope() as side:
+        assert offers.mark_stale_offers(side, now=now - timedelta(days=21)) == 0
+        noon = (now - timedelta(days=21)).astimezone(ADDIS_ABABA).replace(hour=12)
+        assert reminders.send_price_reminders(side, noon) == 2
+    with session_scope() as side:
+        assert offers.mark_stale_offers(side, now=now - timedelta(days=20)) == 3
+    since = (now - timedelta(days=20)).astimezone(ADDIS_ABABA).date()
+    assert reminders.where_it_stands(db, uuid.UUID(bazaar.a_id), now).hidden_from == since
+    offer = db.scalars(select(Offer.id).where(Offer.seller_id == uuid.UUID(bazaar.a_id))
+                       .order_by(Offer.id)).all()  # fmt: skip
+    for one in offer:
+        path = f"/seller/{bazaar.a_id}/offers/{one}"
+        assert bazaar.a.put(f"{path}/stock", json={"on_hand": 4}).status_code == 200
+        assert bazaar.a.patch(path, json={"warranty_months": 3}).status_code == 200
+    db.rollback()
+    prices = reminders.where_it_stands(db, uuid.UUID(bazaar.a_id), now)
+    assert (prices.hidden, prices.hidden_from) == (len(offer), since)
 
 
 def test_when_staff_let_a_price_stand_longer_the_warnings_begin_anew(

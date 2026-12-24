@@ -12807,7 +12807,7 @@ filled as well was followed (section 1).
 seven. Branch `claude/focused-heisenberg-kkv4kz-part3`, from `main` at `391e9f3`.
 **Builds on** D-029 (a price nobody confirmed for `offers.stale_after_days` hides the
 product), D-092, D-102, D-122, D-124 and D-130. One migration (`0044`: two new, empty
-tables; no row changes). **Nothing deployed; no account, no paid resource, no money.**
+tables and two empty columns; no row changes). **Nothing deployed; no account, no paid resource, no money.**
 Seven PROVISIONAL values, P-139-1 to P-139-7, and no new question.
 
 ### 1. What the shop is told
@@ -12870,7 +12870,7 @@ word.**
 | P-139-3 | A shop paused for an unpaid bill is not told until it sells again | It has nothing on sale |
 | P-139-4 | A shop whose products were hidden before this version is told once, on the first day of it | Otherwise it would never hear why |
 | P-139-5 | The list "Shops to call" is for the roles that handle cases | They already call shops and buyers |
-| P-139-6 | A product that nobody was warned about stays at most seven days longer | Should the messages ever fail, an old price does not stay for good |
+| P-139-6 | A product whose shop was not warned stays at most seven days longer than the job first found it due | Should the messages ever fail, an old price does not stay for good |
 | P-139-7 | At most half of the day's notices by email are about prices | What changed about a sign-in goes first |
 
 ### 6. The existing tests that were changed
@@ -12887,7 +12887,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d139_a_shop_is_told_before_its_products_are_hidden.py` (29), two in
+`tests/api/test_d139_a_shop_is_told_before_its_products_are_hidden.py` (31), two in
 `notifications.test.ts`, and the journey `prices-confirmed`. They fail on the code before
 D-139.
 
@@ -12899,7 +12899,9 @@ time brought no new warning; the staff's list could name a day in the future; pr
 were hidden unannounced after the worker had stood still; emails about prices could take
 the room of notices about a sign-in; three texts promised a next message that does not
 come; a shop with more than 13,000 products could not be told; and what the press did
-vanished with the box.
+vanished with the box. The check of these repairs found two that were half done: a
+strongly shortened time still hid at once, and "hidden since" moved when a shop touched a
+hidden product. Both have a time of their own now, which only the job writes.
 
 ### 9. What remains
 

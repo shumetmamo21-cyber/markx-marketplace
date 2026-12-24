@@ -4,7 +4,11 @@
 * `price_reminder_offers`: what a shop was last told about one product, for the
   confirmation of its price that it names.
 
-Two new, empty tables. Nothing is deleted and no existing row changes.
+* `offers.hidden_at`, `offers.due_unwarned_at`: when the job hid a product, and when it
+  first found one due whose shop had not been warned. Empty for every row that exists.
+
+Two new, empty tables and two empty columns. Nothing is deleted and no existing row
+changes.
 
 Revision ID: 0044
 Revises: 0043
@@ -24,6 +28,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    op.add_column("offers", sa.Column("hidden_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("offers", sa.Column("due_unwarned_at", sa.DateTime(timezone=True), nullable=True))
     op.create_table(
         "price_reminders",
         sa.Column("seller_id", postgresql.UUID(as_uuid=True), nullable=False),

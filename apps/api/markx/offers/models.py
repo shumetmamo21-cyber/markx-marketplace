@@ -142,6 +142,11 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     stock_confirmed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # Written by the job that hides products and by nothing else (D-139): when it hid this
+    # one, and when it first found it due although its shop had not been warned. Each
+    # counts only for a price that was confirmed before it.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due_unwarned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set when staff take the listing down (AD-03). While it is set the seller
     # cannot list this variant and condition again.
     removed_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

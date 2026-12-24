@@ -768,7 +768,7 @@ def mark_stale_offers(db: Session, *, now: datetime | None = None) -> int:
         db.execute(
             update(Offer)
             .where(Offer.id.in_(stale))
-            .values(status=OfferStatus.STALE, updated_at=now)
+            .values(status=OfferStatus.STALE, updated_at=now, hidden_at=now)
         )
         search.queue_for_offers(db, stale)
     if stale:
@@ -776,4 +776,5 @@ def mark_stale_offers(db: Session, *, now: datetime | None = None) -> int:
             db, Actor.system(), "offer.mark_stale", "offers", "batch",
             after={"offers": len(stale), "cutoff": cutoff.isoformat()},
         )  # fmt: skip
+    reminders.note_unwarned(db, now, cutoff)
     return len(stale)

@@ -187,7 +187,8 @@ def _warned(now: datetime, limit: int) -> Any:
 
 def may_be_hidden(now: datetime, limit: int) -> Any:
     """For the job that hides products (`service.mark_stale_offers`), on `Offer`: its
-    shop was warned before today, or nobody has to be, or it has waited long enough."""
+    shop was warned before today, or nobody has to be, or it has waited long enough
+    since the job first found it due (`note_unwarned`)."""
     if not _warn_days(limit):
         return true()
     sells = (
@@ -202,21 +203,56 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
         )
         .correlate(Offer)
     )
-    return or_(
-        Offer.price_confirmed_at < now - timedelta(days=limit) - WAIT, _warned(now, limit), ~sells
+    waited = and_(
+        Offer.due_unwarned_at >= Offer.price_confirmed_at, Offer.due_unwarned_at < now - WAIT
     )
+    return or_(waited, _warned(now, limit), ~sells)
+
+
+def note_unwarned(db: Session, now: datetime, cutoff: datetime) -> None:
+    """After the job has hidden what it may: what is due and stays, because its shop was
+    not warned, waits from now on. Somebody's hand on the product (a row that is locked)
+    is not waited for; the next run notes it."""
+    due = list(
+        db.scalars(
+            select(Offer.id)
+            .where(
+                Offer.status == OfferStatus.ACTIVE, Offer.price_confirmed_at < cutoff,
+                or_(
+                    Offer.due_unwarned_at.is_(None),
+                    Offer.due_unwarned_at < Offer.price_confirmed_at,
+                ),
+            )
+            .order_by(Offer.id)
+            .with_for_update(key_share=True, skip_locked=True)
+        )
+    )  # fmt: skip
+    for start in range(0, len(due), _AT_ONCE):
+        db.execute(
+            update(Offer)
+            .where(Offer.id.in_(due[start : start + _AT_ONCE]))
+            .values(due_unwarned_at=now, updated_at=Offer.updated_at)
+            .execution_options(synchronize_session=False)
+        )
 
 
 def _figures(now: datetime, limit: int) -> Any:
     """One line for each shop that has something to be told."""
     soon, hidden = _soon(now, limit), Offer.status == OfferStatus.STALE
     # The day it goes: when its time is over, but the day after the first warning at the
-    # earliest (`may_be_hidden`).
+    # earliest (`may_be_hidden`); and that comes tomorrow where today's message has gone
+    # without it.
     length = timedelta(days=limit)
+    _, untold = _untold(now, limit)
+    too_late_today = and_(
+        untold,
+        exists().where(PriceReminder.seller_id == Offer.seller_id, PriceReminder.day == today(now)),
+    )
     goes = func.greatest(
         Offer.price_confirmed_at,
         case(
             (_warned(now, limit), _day_begins(now, 0) - length),
+            (too_late_today, _day_begins(now, 2) - length),
             else_=_day_begins(now, 1) - length,
         ),
     )
@@ -226,8 +262,10 @@ def _figures(now: datetime, limit: int) -> Any:
             func.count().filter(hidden).label("hidden"),
             func.count().filter(soon).label("soon"),
             func.min(goes).filter(soon).label("first"),
-            # When the job hid it: nothing else changes a hidden offer and leaves it so.
-            func.min(Offer.updated_at).filter(hidden).label("since"),
+            # Before `hidden_at` was written, the last change was the nearest to it.
+            func.min(func.coalesce(Offer.hidden_at, Offer.updated_at))
+            .filter(hidden)
+            .label("since"),
         )
         .join(Inventory, Inventory.offer_id == Offer.id)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
