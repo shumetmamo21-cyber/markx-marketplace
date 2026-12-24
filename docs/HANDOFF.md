@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000 — Somebody looks from outside (24 December 2026, D-143)
+
+Part 7 of the founder's request for the night of 23 December 2026. Branch
+`claude/focused-heisenberg-kkv4kz-part7`, from `main` at `e9d95bb`. **Nothing deployed: no
+server, account or paid resource.** Details: `docs/DECISIONS.md`, D-143.
+
+**For the founder, in plain words:**
+
+1. **Every half hour GitHub looks whether MarkX answers.** If not, you find an issue
+   "MarkX does not answer" in the repository, with what to do first. It closes by itself.
+2. **What needs you, once:** on the repository's page press "Watch" and choose at least
+   "Issues", so that GitHub sends you an email.
+3. **When MarkX gets a domain,** change one line: `MARKX_SITE` in
+   `.github/workflows/outside-check.yml`.
+
+**For the next engineer:** a new action is written as `name@<the 40 letters of the commit>
+# v1.2.3`; `git ls-remote --tags https://github.com/<name>` shows them. To see the check
+at work without the site: the tests of D-143.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000 — A guide for shops, and help that helps (24 December 2026, D-142)
 
 Part 6 of the founder's request for the night of 23 December 2026. Branch

@@ -62,13 +62,13 @@ jobs:
       MARKX_PUBLIC_ORIGIN: http://localhost:3000
       COMPOSE: docker compose -f infra/compose/compose.yaml -f infra/compose/compose.ci.yaml
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -576,7 +576,7 @@ jobs:
 
       - name: Keep the screenshots and server logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: journeys
           path: |
@@ -637,13 +637,13 @@ jobs:
       MARKX_BROWSER: ${{ matrix.browser }}
       MARKX_PHONE: ${{ matrix.phone }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -717,7 +717,7 @@ jobs:
       # The demo data's own pictures and made-up people only.
       - name: The pictures, when something failed
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: main-journeys-${{ matrix.browser }}-${{ matrix.phone }}
           path: ${{ runner.temp }}/shots
