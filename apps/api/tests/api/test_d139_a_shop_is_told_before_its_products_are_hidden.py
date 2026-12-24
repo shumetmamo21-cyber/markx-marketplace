@@ -333,6 +333,27 @@ def test_a_much_shorter_time_hides_nothing_unannounced_either(
     ]  # fmt: skip
 
 
+def test_a_time_set_by_mistake_and_set_back_leaves_nothing_behind(
+    bazaar: Bazaar, db: DbSession, clock: Clock
+) -> None:
+    """The waiting that began under the short time is no waiting under the next one."""
+
+    def limit(days: int) -> None:
+        settings_store.set_setting(db, "offers.stale_after_days", days)
+        db.commit()
+
+    limit(3)
+    _hourly(clock.day(4, 21))  # due, and found so in the evening
+    limit(14)
+    for day in range(5, 13):
+        _hourly(clock.day(day, 21))
+    limit(7)
+    with session_scope() as side:
+        assert offers.mark_stale_offers(side, now=clock.day(12, 22)) == 0
+    _hourly(clock.day(13, 9))
+    assert _notes(db, bazaar.a_id)[-1][0::3] == ("seller.prices_ending", "2027-03-15")
+
+
 def test_since_when_it_is_hidden_stays_when_the_shop_touches_the_product(
     bazaar: Bazaar, db: DbSession, clock: Clock
 ) -> None:

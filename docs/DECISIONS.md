@@ -12881,13 +12881,13 @@ word.**
 | `tests/api/test_offers.py`, `tests/api/test_search_index.py` | A product is hidden only after a warning on an earlier day: the first now also checks that it is not hidden without one |
 | `tests/db/test_protection.py` | The two new tables are among those the reading role may read: numbers and days, nothing about a person |
 | `tests/conftest.py` (`email_on`) | Switches email on for the new module too |
-| `notifications.test.ts`, `menu.test.ts`, `order-and-shop-figures.test.ts` | The new messages, the new page in the menu, the summary's new part |
+| `notifications.test.ts`, `menu.test.ts`, `order-and-shop-figures.test.ts`, the journey `admin-queues` | The new messages, the new page in the menu, the summary's new part |
 
 None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d139_a_shop_is_told_before_its_products_are_hidden.py` (31), two in
+`tests/api/test_d139_a_shop_is_told_before_its_products_are_hidden.py` (32), two in
 `notifications.test.ts`, and the journey `prices-confirmed`. They fail on the code before
 D-139.
 

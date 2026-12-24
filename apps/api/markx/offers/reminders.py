@@ -211,29 +211,30 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
 
 def note_unwarned(db: Session, now: datetime, cutoff: datetime) -> None:
     """After the job has hidden what it may: what is due and stays, because its shop was
-    not warned, waits from now on. Somebody's hand on the product (a row that is locked)
-    is not waited for; the next run notes it."""
-    due = list(
-        db.scalars(
-            select(Offer.id)
-            .where(
-                Offer.status == OfferStatus.ACTIVE, Offer.price_confirmed_at < cutoff,
-                or_(
-                    Offer.due_unwarned_at.is_(None),
-                    Offer.due_unwarned_at < Offer.price_confirmed_at,
-                ),
+    not warned, waits from now on. What is not due any more, because staff let a price
+    stand longer again, waits no more. Somebody's hand on the product (a row that is
+    locked) is not waited for; the next run notes it."""
+    begins = and_(
+        Offer.price_confirmed_at < cutoff,
+        or_(Offer.due_unwarned_at.is_(None), Offer.due_unwarned_at < Offer.price_confirmed_at),
+    )
+    ends = and_(Offer.price_confirmed_at >= cutoff, Offer.due_unwarned_at.is_not(None))
+    for change, since in ((begins, now), (ends, None)):
+        ids = list(
+            db.scalars(
+                select(Offer.id)
+                .where(Offer.status == OfferStatus.ACTIVE, change)
+                .order_by(Offer.id)
+                .with_for_update(key_share=True, skip_locked=True)
             )
-            .order_by(Offer.id)
-            .with_for_update(key_share=True, skip_locked=True)
         )
-    )  # fmt: skip
-    for start in range(0, len(due), _AT_ONCE):
-        db.execute(
-            update(Offer)
-            .where(Offer.id.in_(due[start : start + _AT_ONCE]))
-            .values(due_unwarned_at=now, updated_at=Offer.updated_at)
-            .execution_options(synchronize_session=False)
-        )
+        for start in range(0, len(ids), _AT_ONCE):
+            db.execute(
+                update(Offer)
+                .where(Offer.id.in_(ids[start : start + _AT_ONCE]))
+                .values(due_unwarned_at=since, updated_at=Offer.updated_at)
+                .execution_options(synchronize_session=False)
+            )
 
 
 def _figures(now: datetime, limit: int) -> Any:
