@@ -339,6 +339,13 @@ jobs:
         working-directory: apps/web
         run: node e2e/staff-on-a-phone.mjs "$RUNNER_TEMP/shots"
 
+      # D-151: a new member of staff changes the password and the authenticator on a
+      # phone, and gets a new authenticator by a link after losing the old one. It
+      # makes a member of staff of its own; the demo administrator keeps their keys.
+      - name: Staff change their own password and authenticator
+        working-directory: apps/web
+        run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
+
       - name: A new shop puts up its products in one sitting, in Amharic only
         working-directory: apps/web
         run: node e2e/one-sitting.mjs "$RUNNER_TEMP/shots"

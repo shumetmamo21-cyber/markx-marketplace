@@ -64,6 +64,10 @@ try {
   };
   const shot = async (page, picture, lang) => {
     if (!shots) return;
+    // The whole page on one picture, without the bar at the bottom across its middle, and
+    // once the buttons take a tap again.
+    await page.addStyleTag({ content: '.bottom-bar { position: static !important; }' });
+    await page.waitForTimeout(1_100);
     for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
       await page.setViewportSize(size);
       await page.waitForTimeout(150);
