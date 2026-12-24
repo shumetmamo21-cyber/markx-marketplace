@@ -58,6 +58,17 @@ export function dropDraft(seller: string, now = Date.now()): void {
   write(kept);
 }
 
+/** The product that was sent from the form with this number (`was`) had arrived, and the shop
+ * goes to it: its words leave the phone. Other words, written over them by now, are the
+ * next product's and stay, under a number of their own; and where the form has another
+ * number already, that product may be on its way, so nothing of it is touched. */
+export function dropArrived(seller: string, was: { key: string; values: ListingValues }, nextKey: string, now = Date.now()): void {
+  const draft = read(now)[seller];
+  if (!draft || draft.key !== was.key) return;
+  if (KEPT_FIELDS.every((name) => (draft.values[name] ?? "") === (was.values[name] ?? ""))) dropDraft(seller, now);
+  else keepDraft(seller, { ...draft, key: nextKey, sent: false }, now);
+}
+
 /** Takes away what is older than a day, on any page of the Seller centre. */
 export function dropOldDrafts(now = Date.now()): void {
   write(read(now));

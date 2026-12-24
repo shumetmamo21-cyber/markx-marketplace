@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
-import { draftOf, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
+import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { DigitalSteps } from "../DigitalSteps";
@@ -78,11 +78,7 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
     };
   }, [sellerId, like, lang]);
   /** To the product that arrived: its words go; the next one's, written over them by now, stay. */
-  const leave = () => {
-    const now = draftOf(sellerId, like);
-    if (now && JSON.stringify(now.values) !== JSON.stringify(from.values)) keepDraft(sellerId, { ...now, key: newKey(), sent: false });
-    else dropDraft(sellerId);
-  };
+  const leave = () => dropArrived(sellerId, from, newKey());
   // The browser goes back to where the page stood, further down: these words come first.
   const words = useRef<HTMLDivElement>(null);
   useEffect(() => {

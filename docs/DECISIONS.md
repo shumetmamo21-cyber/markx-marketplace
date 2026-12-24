@@ -13606,7 +13606,7 @@ None checks less than before.
 
 ### 9. New tests
 
-`tests/api/test_d147_one_sitting.py` (10), `src/lib/one-sitting.test.ts` (15) and the journey
+`tests/api/test_d147_one_sitting.py` (10), `src/lib/one-sitting.test.ts` (16) and the journey
 `e2e/one-sitting.mjs`: a new shop, in Amharic only, on a 360-pixel phone, puts up three products,
 the second and third made from the one before. They fail on the code before D-147.
 

@@ -6,7 +6,7 @@ import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { DRAFT_KEY, forgetDrafts } from "./api/browser";
 import { listingRequest, startLike } from "./listing";
-import { draftOf, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
+import { draftOf, dropArrived, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
 import { corrected, given, langOf, writtenIn } from "./words-lang";
 
 // A shop puts up its products in one sitting (D-147).
@@ -95,6 +95,22 @@ describe("what was typed for a new product", () => {
     const form = readFileSync(new URL("../components/seller/ListingForm.tsx", import.meta.url), "utf8");
     // Written down before the product goes, and sent with it.
     expect(form).toMatch(/upload\.set\("idempotency_key", key\.current\);[\s\S]*?sent\.current = true;\n\s+keep\(element\);\n\s+const answer = await sendForm\(/);
+  });
+
+  it("lets go of what arrived, and of nothing else, when the shop opens it", () => {
+    const [FIRST, NEXT, FRESH] = ["form-0123456789abcdef", "form-1111111111111111", "form-2222222222222222"];
+    const was = { key: FIRST, values: { title_am: "ጋቢ", price: "450" } };
+    keepDraft("a", { ...draft("ጋቢ"), sent: true }, NOW);
+    dropArrived("a", was, FRESH, NOW);
+    expect(draftOf("a", null, NOW)).toBeNull();
+    // The next product stands in the form by now: it stays, with a number of its own.
+    keepDraft("a", { ...draft("ነጠላ"), sent: true }, NOW);
+    dropArrived("a", was, FRESH, NOW);
+    expect(draftOf("a", null, NOW)).toMatchObject({ key: FRESH, sent: false, values: { title_am: "ነጠላ" } });
+    // It has been sent already, and its answer was lost as well: its number must not change.
+    keepDraft("a", { ...draft("ነጠላ"), key: NEXT, sent: true }, NOW);
+    dropArrived("a", was, FRESH, NOW);
+    expect(draftOf("a", null, NOW)).toMatchObject({ key: NEXT, sent: true });
   });
 
   it("does not take the place of a copy that is asked for", () => {
