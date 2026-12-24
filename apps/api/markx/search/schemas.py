@@ -219,6 +219,12 @@ class AskedAnswerIn(ApiModel):
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
 
 
+class AskedCalledIn(ApiModel):
+    """What the page said when somebody was called (D-150)."""
+
+    answer: Literal["added", "not_yet", "called"] | None
+
+
 class AskedAnsweredOut(ApiModel):
     answered: int
 

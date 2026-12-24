@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
 import { AREA, BUTTON } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
@@ -16,7 +16,7 @@ type Props = {
   target:
     | { kind: "write"; orderId: string; itemId: string }
     | { kind: "edit"; reviewId: string; productRating: number; sellerRating: number; body: string };
-  t: Pick<Messages, "reviews" | "apiErrors">;
+  t: Pick<Messages, "reviews"> & ErrorTexts;
 };
 
 function StarChoice({ name, legend, initial, t }: { name: string; legend: string; initial?: number; t: Props["t"] }) {

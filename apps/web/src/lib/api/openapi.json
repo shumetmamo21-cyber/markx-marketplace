@@ -993,6 +993,33 @@
         "title": "AskedAnsweredOut",
         "type": "object"
       },
+      "AskedCalledIn": {
+        "additionalProperties": false,
+        "description": "What the page said when somebody was called (D-150).",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "added",
+                  "not_yet",
+                  "called"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AskedCalledIn",
+        "type": "object"
+      },
       "AskedGroupOut": {
         "additionalProperties": false,
         "properties": {
@@ -20570,6 +20597,7 @@
     },
     "/api/v1/admin/product-requests/{request_id}/called": {
       "post": {
+        "description": "`answer`: what the page said that they were to hear. When another answer has come\nsince, the call told them the old one, and they are to be called again (D-150).",
         "operationId": "asked_called_api_v1_admin_product_requests__request_id__called_post",
         "parameters": [
           {
@@ -20583,6 +20611,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AskedCalledIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

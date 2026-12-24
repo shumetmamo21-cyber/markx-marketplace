@@ -1,5 +1,7 @@
 """A stand-in for the Telegram Bot API methods the launch uses (D-111, D-150):
-getMe, setWebhook, getWebhookInfo and sendChatAction (in the chats of `chats`), for one bot whose token it knows. Any
+getMe, setWebhook, getWebhookInfo and, for the chats of `chats` and the channels of
+`channels` (each with whether the bot may post), getChat, getChatMember and
+sendChatAction, for one bot whose token it knows. Any
 other token is refused as Telegram does (401 Unauthorized). Standard library
 only, so the rehearsal runs it inside the API image:
 
@@ -27,6 +29,7 @@ class TelegramStandIn:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.last_error_message: str | None = None
         self.chats: set[str] = set()
+        self.channels: dict[str, bool] = {}
         self._server: ThreadingHTTPServer | None = None
         self.base_url = ""
 
@@ -69,8 +72,15 @@ class TelegramStandIn:
                 info["last_error_date"] = 1767225600
                 info["last_error_message"] = self.last_error_message
             return 200, {"ok": True, "result": info}
-        if method == "sendChatAction":
-            if str(params.get("chat_id")) not in self.chats:
+        chat = str(params.get("chat_id"))
+        if method == "getChat" and (chat in self.chats or chat in self.channels):
+            kind = "channel" if chat in self.channels else "supergroup"
+            return 200, {"ok": True, "result": {"id": int(chat), "type": kind}}
+        if method == "getChatMember" and chat in self.channels:
+            place = {"status": "administrator", "can_post_messages": self.channels[chat]}
+            return 200, {"ok": True, "result": place}
+        if method in ("getChat", "getChatMember", "sendChatAction"):
+            if chat not in self.chats:
                 return 400, {"ok": False, "error_code": 400,
                              "description": "Bad Request: chat not found"}  # fmt: skip
             return 200, {"ok": True, "result": True}

@@ -66,15 +66,21 @@ def _deliver(*, text: str, severity: str, state: str, key: str) -> int:
 
 def whether_they_arrive() -> str:
     """`on`, `off`, `refused` or `unknown`. "Typing" is the one thing Telegram lets a bot do
-    in a chat that nobody is told of, and only a bot that may write there can do it
-    (https://core.telegram.org/bots/api#sendchataction)."""
+    in a chat that nobody is told of, and only a bot that may write there can do it. Not in a
+    channel, where Telegram says instead whether the bot may post
+    (https://core.telegram.org/bots/api, sendChatAction, getChat and getChatMember)."""
     config = get_config()
     if not (config.telegram_bot_token and config.alert_telegram_chat_id):
         return "off"
+    chat = {"chat_id": config.alert_telegram_chat_id}
     try:
-        BotApi(config.telegram_bot_token, base=api_base()).call(
-            "sendChatAction", {"chat_id": config.alert_telegram_chat_id, "action": "typing"}
-        )
+        bot = BotApi(config.telegram_bot_token, base=api_base())
+        if (bot.call("getChat", chat) or {}).get("type") == "channel":
+            # The bot's own id is the part of its token that is no secret.
+            me = {**chat, "user_id": int(config.telegram_bot_token.split(":")[0])}
+            place = bot.call("getChatMember", me) or {}
+            return "on" if place.get("can_post_messages") is True else "refused"
+        bot.call("sendChatAction", {**chat, "action": "typing"})
     except SetupFailed as failed:
         # The reason may name the chat (a group that became a supergroup): only the kind.
         refused = ("telegram_refused:400", "telegram_refused:401", "telegram_refused:403")

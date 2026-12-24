@@ -13830,8 +13830,23 @@ None checks less than before.
 
 ### 4. New tests
 
-`tests/api/test_d150_small_things.py` (10), `staff-next.test.ts` (26) and
-`small-things.test.ts` (9). They fail on the code before D-150.
+`tests/api/test_d150_small_things.py` (12), `staff-next.test.ts` (26) and
+`small-things.test.ts` (9) and `review-words.test.ts` (3). They fail on the code before D-150,
+but for one that says who is not called again.
+
+**The independent review** found nothing wrong for buyers, shops, money, privacy or sign-in.
+Repaired: a call that was made from a page with the old answer used up the second call; a
+Telegram channel would have been called "not arriving"; one message in Amharic had grown from
+one SMS to two. To keep the order's page within its weight, the form for a review gets the 23
+refusals it can meet and no longer all 344.
+
+### 5. What remains
+
+- "It is a duplicate of" writes the whole shared catalogue into each proposal: heavy on a phone
+  once there are a thousand shared products.
+- Whoever changes the language on the staff's sign-in page still lands on the list in the
+  language of the button.
+- A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/search/requests.py`, `catalog/selectors.py`, `catalog/service.py`,
 `core/ethiopic.py`, `ops/notify.py`, `orders/service.py`; `apps/web/src/lib/staff-next.ts` (new),

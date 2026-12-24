@@ -1241,7 +1241,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asked Called */
+        /**
+         * Asked Called
+         * @description `answer`: what the page said that they were to hear. When another answer has come
+         *     since, the call told them the old one, and they are to be called again (D-150).
+         */
         post: operations["asked_called_api_v1_admin_product_requests__request_id__called_post"];
         delete?: never;
         options?: never;
@@ -5935,6 +5939,14 @@ export interface components {
         AskedAnsweredOut: {
             /** Answered */
             answered: number;
+        };
+        /**
+         * AskedCalledIn
+         * @description What the page said when somebody was called (D-150).
+         */
+        AskedCalledIn: {
+            /** Answer */
+            answer: ("added" | "not_yet" | "called") | null;
         };
         /** AskedGroupOut */
         AskedGroupOut: {
@@ -14159,7 +14171,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskedCalledIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

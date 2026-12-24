@@ -600,6 +600,7 @@
     "request_not_found": "ያ ጥያቄ አልተገኘም።",
     "request_without_number": "በዚህ ጥያቄ ላይ ስልክ ቁጥር የለም።",
     "request_already_answered": "ሌላ ሰው አስቀድሞ መልሷል። ገጹን እንደገና ይክፈቱ።",
+    "request_answer_changed": "ካነበቡት የበለጠ አዲስ መልስ አለ። ገጹን እንደገና ይክፈቱና ያንን ይንገሯቸው።",
     "request_product_unknown": "ገዢዎች በዚያ አድራሻ የሚያዩት ምርት የለም። ከምርቱ ገጽ ይቅዱት።",
     "request_product_not_on_sale": "ያንን ምርት አሁን የሚሸጥ ሱቅ የለም፦ ገዢዎች ሊያዙት አይችሉም። ሊያዙት የሚችሉትን ይጥቀሱ ወይም «ገና የለም» ብለው ይመልሱ።",
     "request_words_personal": "እዚህ ምርቱን ብቻ ይጻፉ፦ ስልክ ቁጥርና አድራሻ አይጻፉ።",

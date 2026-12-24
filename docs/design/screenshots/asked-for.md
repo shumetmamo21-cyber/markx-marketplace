@@ -66,6 +66,15 @@ Under “Answered” the better answer may still follow. Whoever was signed in a
 <p><img src="asked-later-desktop-en.png" width="48%" alt="Staff: after “Not yet” (D-145), computer, English">
 <img src="asked-later-desktop-am.png" width="48%" alt="Staff: after “Not yet” (D-145), computer, Amharic"></p>
 
+## Staff: called again (D-150)
+
+Whoever only left a number and was called about “Not yet” stands under “To call” again when MarkX has it, once. The page says when they were called before.
+
+<p><img src="asked-again-phone-en.png" width="48%" alt="Staff: called again (D-150), phone, English">
+<img src="asked-again-phone-am.png" width="48%" alt="Staff: called again (D-150), phone, Amharic"></p>
+<p><img src="asked-again-desktop-en.png" width="48%" alt="Staff: called again (D-150), computer, English">
+<img src="asked-again-desktop-am.png" width="48%" alt="Staff: called again (D-150), computer, Amharic"></p>
+
 ## The bot's messages
 
 Under each stands the button **Open in MarkX** (በማርክኤክስ ክፈት): to the product, and to the person's messages.

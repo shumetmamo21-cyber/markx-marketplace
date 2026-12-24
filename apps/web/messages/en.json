@@ -600,6 +600,7 @@
     "request_not_found": "That request was not found.",
     "request_without_number": "There is no phone number on this request.",
     "request_already_answered": "Somebody has already answered this. Load the page again.",
+    "request_answer_changed": "There is a newer answer than the one you read. Load the page again and tell them that one.",
     "request_product_unknown": "Buyers see no product with that address. Copy it from the product’s page.",
     "request_product_not_on_sale": "No shop sells that product now: buyers could not order it. Name one that they can, or answer “Not yet”.",
     "request_words_personal": "Write only the product here: no phone number and no address.",

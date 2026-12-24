@@ -35,6 +35,7 @@ import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
 import { buyerOrderWords } from "@/lib/order-words";
+import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
@@ -71,7 +72,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const pressed = buyerOrderWords(o);
   // Items the API says are waiting for a review (completed, window open).
   const toRate = new Set((pending.data ?? []).filter((item) => item.order_id === order.id).map((item) => item.order_item_id));
-  const reviewText = { reviews: t.reviews, apiErrors: t.apiErrors };
+  const reviewText = { reviews: t.reviews, apiErrors: reviewErrors(t) };
   // The next-best offer for each line of a part the shop declined or let
   // expire (C-26, D-049); the API returns none for any other part.
   const alternatives = new Map(

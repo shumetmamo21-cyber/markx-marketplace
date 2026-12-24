@@ -320,6 +320,13 @@ def answer(
     return len(rows)
 
 
+def same_answer(db: Session, request_id: uuid.UUID, seen: str | None) -> None:
+    """Refuses a call that was made by a page that is not true any more."""
+    row = _get(db, request_id, lock=True)
+    if row.called_at is None and row.answer != seen:
+        raise Conflict("request_answer_changed", "Another answer has come since.")
+
+
 def called(db: Session, actor: Actor, request_id: uuid.UUID) -> None:
     """Somebody called the number: that is this request's answer, unless it had one."""
     row = _get(db, request_id, lock=True)

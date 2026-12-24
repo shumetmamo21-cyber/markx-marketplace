@@ -8,7 +8,8 @@
 * The closing words of the launch script say what Telegram answers about the alarms.
 * The Amharic texts write MarkX's name in one way.
 
-Every test here fails on the code before D-150.
+Every test here fails on the code before D-150, but for the one that says who is not called
+again.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ from tests.api.test_d140_who_asks_for_a_product_gets_an_answer import (
 )
 from tests.api.test_d147_one_sitting import amharic
 from tests.bazaar import Bazaar
-from tests.conftest import ApiClient
+from tests.conftest import ApiClient, error_code
 from tests.factories import create_listing, make_listing, propose_product
 from tests.standins.telegram import TelegramStandIn
 
@@ -109,6 +110,21 @@ def test_nobody_is_called_again_who_was_told_or_who_heard_that_markx_has_it(
     assert bazaar.staff.post(f"/admin/product-requests/{called}/called").status_code == 200
     assert _answer(bazaar.staff, told, answer="added", product=_slug(db)).status_code == 200
     assert _answer(bazaar.staff, called, answer="added", product=_slug(db)).status_code == 409
+    assert _groups(bazaar.staff, "to_call") == []
+
+
+def test_a_call_made_from_an_old_page_does_not_use_up_the_second_one(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    asked = _ask(ApiClient(), "Loom", phone=LEFT)
+    path = f"/admin/product-requests/{asked}/called"
+    assert _answer(bazaar.staff, asked, answer="not_yet").status_code == 200
+    # This page says "Not yet"; meanwhile somebody else answers.
+    assert _answer(bazaar.staff, asked, answer="added", product=_slug(db)).status_code == 200
+    old = bazaar.staff.post(path, json={"answer": "not_yet"})
+    assert (old.status_code, error_code(old)) == (409, "request_answer_changed")
+    assert len(_groups(bazaar.staff, "to_call")) == 1
+    assert bazaar.staff.post(path, json={"answer": "added"}).status_code == 200
     assert _groups(bazaar.staff, "to_call") == []
 
 
@@ -241,13 +257,21 @@ def test_whether_alarms_arrive_is_asked_of_telegram_and_no_chat_is_named(
         assert notify.main(["check"]) == 1
         telegram.chats.add(CHAT)
         assert notify.main(["check"]) == 0
-        # Nobody got a message: "typing" is not one.
-        assert {method for method, _ in telegram.calls} == {"sendChatAction"}
+        # A channel takes no "typing": Telegram says whether the bot may post there.
+        telegram.chats.clear()
+        for may_post, code in ((False, 1), (True, 0)):
+            telegram.channels[CHAT] = may_post
+            assert notify.main(["check"]) == code
+        # Nobody got a message: none of these is one.
+        assert {method for method, _ in telegram.calls} == {
+            "getChat", "getChatMember", "sendChatAction"}  # fmt: skip
     finally:
         telegram.stop()
     assert notify.main(["check"]) == 1  # nobody answers
     said = capsys.readouterr().out
-    assert said.split() == ["alerts=off", "alerts=refused", "alerts=on", "alerts=unknown"]
+    assert said.split() == [
+        f"alerts={one}" for one in ("off", "refused", "on", "refused", "on", "unknown")
+    ]
     assert CHAT not in said
 
 

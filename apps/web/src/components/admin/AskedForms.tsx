@@ -42,7 +42,8 @@ export function AnswerAsked({ requestId, seenUntil, later = false, t }: { reques
 
 /** A number is opened one by one; the API writes down who did. `of`: the words of the
  * request, which tell one such button from the next for whoever hears them. */
-export function AskedNumber({ requestId, toCall, of, t }: { requestId: string; toCall: boolean; of: string; t: T }) {
+/** `answer`: what this page says they are to hear. */
+export function AskedNumber({ requestId, toCall, answer, of, t }: { requestId: string; toCall: boolean; answer: "added" | "not_yet" | "called" | null; of: string; t: T }) {
   const a = t.admin;
   const [opened, setOpened] = useState<{ phone: string | null; query: string; note: string | null } | null>(null);
   const shown = useRef<HTMLDivElement>(null);
@@ -71,7 +72,7 @@ export function AskedNumber({ requestId, toCall, of, t }: { requestId: string; t
     <div ref={shown} tabIndex={-1} role="group" aria-label={of} className="space-y-1">
       {opened.phone ? <a href={`tel:${opened.phone}`} className={LINK}>{opened.phone}</a> : null}
       <p className="whitespace-pre-line wrap-anywhere">{fill(a.askedOpened, { words: [opened.query, opened.note].filter(Boolean).join(" · ") })}</p>
-      {toCall ? <StaffForm t={t} label={a.askedCalled} onSubmit={() => browserApi.POST("/api/v1/admin/product-requests/{request_id}/called", path)}>{null}</StaffForm> : null}
+      {toCall ? <StaffForm t={t} label={a.askedCalled} onSubmit={() => browserApi.POST("/api/v1/admin/product-requests/{request_id}/called", { ...path, body: { answer } })}>{null}</StaffForm> : null}
     </div>
   );
 }

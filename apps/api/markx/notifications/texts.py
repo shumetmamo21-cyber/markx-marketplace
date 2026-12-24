@@ -130,7 +130,7 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.digital_released": {
         "en": "MarkX: your digital item for order {code} is ready. Open your order page on "
         "MarkX to get it.",
-        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ዲጂታል ዕቃዎ ዝግጁ ነው። ለመውሰድ የትዕዛዝ ገጽዎን በማርክኤክስ ይክፈቱ።",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ዲጂታል ዕቃዎ ዝግጁ ነው። ለመውሰድ የትዕዛዝ ገጽዎን ይክፈቱ።",
     },
     "order.completed": {
         "en": "MarkX: order {code} is completed. You can rate your purchase in MarkX.",

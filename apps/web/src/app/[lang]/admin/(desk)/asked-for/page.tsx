@@ -91,7 +91,7 @@ export default async function AskedForPage({ params, searchParams }: PageProps<"
                     <p className="text-sm text-slate">{[formatDateTime(one.created_at, lang), way(one), one.called_before_at ? fill(a.askedCalledBefore, { date: formatDateTime(one.called_before_at, lang) }) : null, one.called_at ? fill(a.askedCalledOn, { date: formatDateTime(one.called_at, lang) }) : null].filter(Boolean).join(" · ")}</p>
                     {/* Who is called hears what everybody was told: each may have another answer. */}
                     {status === "to_call" ? <Answer one={one} words={said(one)} lang={lang} /> : null}
-                    {one.says_how_to_reach && data.sees_numbers ? <AskedNumber requestId={one.id} toCall={one.to_call || (one.left_number && one.answer === null)} of={`${one.query}, ${formatDateTime(one.created_at, lang)}`} t={text} /> : null}
+                    {one.says_how_to_reach && data.sees_numbers ? <AskedNumber requestId={one.id} toCall={one.to_call || (one.left_number && one.answer === null)} answer={one.answer as "added" | "not_yet" | "called" | null} of={`${one.query}, ${formatDateTime(one.created_at, lang)}`} t={text} /> : null}
                   </li>
                 ))}
               </ul>

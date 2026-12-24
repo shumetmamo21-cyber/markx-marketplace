@@ -101,3 +101,20 @@ Checked, then sent to the shop.
 <p><img src="staff-bill-desktop-en.png" width="48%" alt="One bill, computer, English">
 <img src="staff-bill-desktop-am.png" width="48%" alt="One bill, computer, Amharic"></p>
 
+## Product proposals (D-150)
+
+The one that waits longest stands first.
+
+<p><img src="staff-proposals-phone-en.png" width="48%" alt="Product proposals (D-150), phone, English">
+<img src="staff-proposals-phone-am.png" width="48%" alt="Product proposals (D-150), phone, Amharic"></p>
+<p><img src="staff-proposals-desktop-en.png" width="48%" alt="Product proposals (D-150), computer, English">
+<img src="staff-proposals-desktop-am.png" width="48%" alt="Product proposals (D-150), computer, Amharic"></p>
+
+## Product proposals: the next ones (D-150)
+
+Twenty stand on a page, and the others follow.
+
+<p><img src="staff-proposals-next-phone-en.png" width="48%" alt="Product proposals: the next ones (D-150), phone, English">
+<img src="staff-proposals-next-phone-am.png" width="48%" alt="Product proposals: the next ones (D-150), phone, Amharic"></p>
+<p><img src="staff-proposals-next-desktop-en.png" width="48%" alt="Product proposals: the next ones (D-150), computer, English">
+<img src="staff-proposals-next-desktop-am.png" width="48%" alt="Product proposals: the next ones (D-150), computer, Amharic"></p>
