@@ -6,8 +6,8 @@ import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { DRAFT_KEY, forgetDrafts } from "./draft-key";
 import { listingRequest, startLike } from "./listing";
-import { draftOf, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
-import { given, langOf, writtenIn } from "./words-lang";
+import { draftOf, dropDraft, dropOldDrafts, isStill, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
+import { corrected, given, langOf, writtenIn } from "./words-lang";
 
 // A shop puts up its products in one sitting (D-147).
 
@@ -28,6 +28,18 @@ describe("the language of a shop's words", () => {
       expect(given(words, words, "en")).toEqual({ en: words, am: "" });
     }
     for (const page of ["am", "en"] as const) expect(given("Gabi", NAME, page)).toEqual({ en: "Gabi", am: NAME });
+  });
+});
+
+describe("correcting a product", () => {
+  const one = (words: string) => ({ en: words, am: words });
+  it("sends the page's own field alone while there is one text for both languages: MarkX sees whether it is a translation", () => {
+    expect(corrected(one(NAME), { en: "White gabi", am: "" }, "en")).toEqual({ en: "White gabi" });
+    expect(corrected(one("Samsung A15"), { en: "", am: "Samsung A25" }, "am")).toEqual({ am: "Samsung A25" });
+  });
+  it("sends both when both have words, or had words of their own: an empty one is taken away", () => {
+    expect(corrected(one(NAME), { en: "White gabi", am: "ነጭ ጋቢ" }, "en")).toEqual({ en: "White gabi", am: "ነጭ ጋቢ" });
+    expect(corrected({ en: "Gabi", am: NAME }, { en: "", am: NAME }, "am")).toEqual({ en: "", am: NAME });
   });
 });
 
@@ -75,6 +87,15 @@ describe("what was typed for a new product", () => {
       .filter((code) => code.includes('"/api/v1/auth/sign-out'));
     expect(signOut).toHaveLength(3);
     for (const code of signOut) expect(code).toMatch(/\n\s+forgetKey\(\);\n\s+forgetDrafts\(\);\n/);
+  });
+
+  it("knows whether the form still holds what was sent, or the next product already", () => {
+    const sent = { title: "ጋቢ", price_santim: 45000, opened: "2026-12-24T08:00:00Z" };
+    const now = (values: object, was: object | undefined = sent) => ({ at: NOW, like: null, values, sent: was }) as never;
+    expect(isStill(now({ title_am: " ጋቢ ", title_en: "", price: "450" }), sent)).toBe(true);
+    expect(isStill(now({ title_am: "ነጠላ", price: "450" }), sent)).toBe(false);
+    expect(isStill(now({ title_am: "ጋቢ", price: "451" }), sent)).toBe(false);
+    expect(isStill({ at: NOW, like: null, values: { title_am: "ጋቢ", price: "450" } }, sent)).toBe(false);
   });
 
   it("does not take the place of a copy that is asked for", () => {

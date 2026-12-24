@@ -7,7 +7,7 @@ import { browserApi, errorCode, isConnectionProblem, NETWORK_FAILED, sendForm, s
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { alreadyMade, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS, titleSent } from "@/lib/listing";
-import { draftOf, dropDraft, keepDraft, type ListingValues, type Sent, typedIn } from "@/lib/listing-draft";
+import { draftOf, dropDraft, isStill, keepDraft, type ListingValues, type Sent, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { DigitalSteps } from "../DigitalSteps";
@@ -60,6 +60,8 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
   const router = useRouter();
   // What the form begins with; a number of its own, so that it is drawn anew.
   const [from, setFrom] = useState<{ round: number; values: ListingValues; sent?: Sent; again: boolean }>({ round: 0, values: start, again: false });
+  // One that had arrived, found while the next one was being typed.
+  const [arrived, setArrived] = useState<{ id: string; title: string } | null>(null);
   useEffect(() => {
     const draft = draftOf(sellerId, like);
     if (!draft) return;
@@ -71,8 +73,16 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
       // meanwhile and knows it too, so that nothing typed in it can make MarkX forget.
       void findSent(sellerId, draft.sent).then((found) => {
         if (gone || !("id" in found) || !found.id) return;
-        dropDraft(sellerId);
-        router.replace(`/${lang}/seller/${sellerId}/listings/${found.id}?created=before`);
+        const now = draftOf(sellerId, like);
+        if (now && isStill(now, draft.sent!)) {
+          dropDraft(sellerId);
+          router.replace(`/${lang}/seller/${sellerId}/listings/${found.id}?created=before`);
+          return;
+        }
+        // The next product stands in the form by now: it stays, and that one is only named.
+        if (now?.sent) keepDraft(sellerId, { like: now.like, values: now.values });
+        published.add(found.id);
+        setArrived({ id: found.id, title: draft.sent!.title });
       });
     }
     return () => {
@@ -103,7 +113,13 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
           </Note>
         ) : null}
       </div>
-      <Form key={from.round} {...props} start={from.values} sent={from.sent} />
+      {arrived ? (
+        <Note tone="good" role="status" className="flex flex-wrap items-center gap-x-3">
+          <span className="font-semibold">{fill(l.arrivedOther, { title: arrived.title })}</span>
+          <PageLink href={`/${lang}/seller/${sellerId}/listings/${arrived.id}`} className={LINK}>{l.arrivedOpen}</PageLink>
+        </Note>
+      ) : null}
+      <Form key={from.round} {...props} start={from.values} sent={from.sent} settled={arrived !== null} />
     </div>
   );
 }
@@ -115,7 +131,7 @@ async function findSent(sellerId: string, sent: Sent) {
   return data ? { id: alreadyMade(data, sent) } : { error };
 }
 
-function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, sent, t }: Props & { start: ListingValues; sent?: Sent }) {
+function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, sent, settled, t }: Props & { start: ListingValues; sent?: Sent; settled: boolean }) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
@@ -127,6 +143,10 @@ function Form({ lang, sellerId, opened, like, categories, photosAtMost, start, s
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
   const lost = useRef<Sent | undefined>(sent);
+  // What was sent has been found, and this is the next product.
+  useEffect(() => {
+    if (settled) lost.current = undefined;
+  }, [settled]);
   const typed = useRef<ListingValues>(start);
   const over = useRef(false);
   const session = useRef<string | undefined>(undefined);

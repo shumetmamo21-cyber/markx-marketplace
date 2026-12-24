@@ -52,6 +52,12 @@ export function draftOf(seller: string, like: string | null, now = Date.now()): 
   return draft && (like === null || draft.like === like) ? draft : null;
 }
 
+/** Whether the form still holds the product that was sent: its title and its price. */
+export function isStill(draft: Draft, sent: Sent): boolean {
+  const title = draft.values.title_en?.trim() || draft.values.title_am?.trim();
+  return draft.sent?.opened === sent.opened && title === sent.title && Math.round(Number(draft.values.price) * 100) === sent.price_santim;
+}
+
 export function dropDraft(seller: string, now = Date.now()): void {
   const kept = read(now);
   delete kept[seller];

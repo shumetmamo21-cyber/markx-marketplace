@@ -2458,7 +2458,9 @@
     "another": "Make another like this one",
     "addNext": "Add another product",
     "likeLead": "Copied from “{title}”: the category, condition, words, price, delivery and warranty. Choose its own photos, and say how many you have.",
-    "photosChoose": "Choose photos"
+    "photosChoose": "Choose photos",
+    "arrivedOther": "“{title}” had already arrived. What stands here is a new product.",
+    "arrivedOpen": "Open it"
   },
   "firstSteps": {
     "title": "Your first steps",

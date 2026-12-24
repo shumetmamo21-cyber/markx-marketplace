@@ -28,3 +28,12 @@ export function given(en: string, am: string, page: Locale): { en: string; am: s
   if (en !== am) return { en, am };
   return page === "am" ? { en: "", am } : { en, am: "" };
 }
+
+/** What a corrected title or description sends. `was` is one text for both languages and
+ * only the page's own field has words: that field alone is sent, and MarkX tells a
+ * correction (the same letters: both follow) from a translation (the other's letters: what
+ * was there stays for its own readers). Else both are sent, and an empty one is taken away. */
+export function corrected(was: { en: string; am: string }, now: { en: string; am: string }, page: Locale): { en?: string; am?: string } {
+  const other = page === "am" ? "en" : "am";
+  return was.en === was.am && !now[other] ? { [page]: now[page] } : now;
+}

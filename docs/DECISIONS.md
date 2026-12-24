@@ -13526,12 +13526,13 @@ values, P-147-1 to P-147-3, and no new question.
 - **Both rows of `product_translations` are always there,** as before: a missing language holds a
   copy of the other one, and a copy is known by being equal. So every list, search and order goes
   on as it was, also after a return to an older version. Words that are the same in both are one
-  text: a form shows it in the page's own field, whatever its letters, and when it is corrected
-  both follow, so that no old name is left for whoever reads the other language.
+  text: a form shows it in the page's own field, whatever its letters. New words in the same
+  letters are a correction, and both follow, so that no old name is left for whoever reads the
+  other language; words in the other's letters are the translation, and what was there stays.
 - Which language words are in is decided by the letters most of them have (`written_in` in
   `core/ethiopic.py`, `lib/words-lang.ts`). Where it is not the page's, the page says so to a
   screen reader (`lang`), for a product's name and description on the pages that show them; not in the
-  checkout, which is full.
+  checkout and the search box's suggestions, which stand on the pages that are full.
 - **The address:** from the name when it has Latin letters; else a short one that MarkX makes,
   `p-` and seven letters and digits. No address changes with the name.
 - What may never be sold is refused in whichever language is given; search finds the product on
@@ -13552,7 +13553,8 @@ The words and numbers are kept on that phone, for that shop, with each letter
 photo, a file, the private link of a digital product and the yes to the list of things never sold
 are not among them. Nothing is kept once the product is published, or once somebody has signed out
 in any tab. A product that was sent and not answered is written down too: after the page has come
-back, MarkX looks for it before anything is sent again (D-124). An answer that says "done" and
+back, MarkX looks for it before anything is sent again (D-124); found while the next one is being
+typed already, it is named and nothing is taken away. An answer that says "done" and
 then breaks off counts as lost.
 
 ### 4. The next one from the one before
@@ -13597,12 +13599,13 @@ None checks less than before.
 
 ### 9. New tests
 
-`tests/api/test_d147_one_sitting.py` (8), `src/lib/one-sitting.test.ts` (12) and the journey
+`tests/api/test_d147_one_sitting.py` (8), `src/lib/one-sitting.test.ts` (15) and the journey
 `e2e/one-sitting.mjs`: a new shop, in Amharic only, on a 360-pixel phone, puts up three products,
 the second and third made from the one before. They fail on the code before D-147.
 
 **The independent review** found eight faults, repaired here: an old name in the other language
-after a copy or a correction of a name in Latin letters; two ways in which a phone that goes away,
+after a copy or a correction of a name in Latin letters (and, in the first repair of it, a name
+lost when its translation was added); two ways in which a phone that goes away,
 or an answer that breaks off, could publish a product twice; "Try again" while photos were still
 being read; a product taken for a lost one after the phone's "back"; words kept after publishing or
 after signing out in another tab; and the sign ticked by a link. The journey goes through all but

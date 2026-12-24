@@ -253,15 +253,43 @@ with session_scope() as db:
   await shop.route(asks, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue().catch(() => {}); }, { times: 1 });
   await shop.goto(`${base}/listings/new?like=${latin}`);
   await shop.getByText(l.draftBack).waitFor();
-  await title.pressSequentially('x');
+  await shop.locator('input[name=quantity]').fill('2');
   expect((await kept()).includes('"sent"'), 'typing made it forget what was sent');
   const second = await isLive();
   await shop.getByText(l.arrivedBefore).waitFor();
   expect(await count() === 5, 'the fifth product was sent twice');
   const both = (await call('GET', `/api/v1/seller/${id}/listings/${second}?lang=en`)).body;
   expect(both.title_en === `Samsung Galaxy A25 ${RUN}` && both.title_am === both.title_en && both.slug === `samsung-galaxy-a25-${RUN}`, `its names: ${both.title_en}, ${both.title_am}, ${both.slug}`);
-  // The two leave again, so that the shop has the three it came for.
-  for (const one of [latin, second]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
+  // The next one is lost in the same way; but the shop has begun another by the time MarkX
+  // answers: that stays, and the one that arrived is only named.
+  await ready(`new?like=${second}`);
+  await fill(`Samsung Galaxy A35 ${RUN}`, null, '1');
+  await shop.setInputFiles('input[name=photos]', grey);
+  await chosen(1);
+  const third = new Promise((done) => { reached = done; });
+  await shop.route(lists, async (route) => { await route.fetch(); reached(); }, { times: 1 });
+  await publish();
+  await third;
+  await shop.route(asks, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue().catch(() => {}); }, { times: 1 });
+  await shop.goto(`${base}/listings/new`);
+  await shop.getByRole('button', { name: l.draftDrop }).tap();
+  await title.fill('ሌላ ምርት');
+  await shop.getByText(say(l.arrivedOther, { title: `Samsung Galaxy A35 ${RUN}` })).waitFor();
+  expect((await inForm()).title_am === 'ሌላ ምርት' && (await kept()).includes('ሌላ ምርት') && !(await kept()).includes('"sent"'), 'the next product was pushed away');
+  await accessible(shop, 'one that had arrived is named (am)');
+  await shop.evaluate(() => localStorage.clear());
+
+  // English is added to a product in Amharic only, on the English page: both names stay.
+  await shop.goto(`${BASE}/en/seller/${id}/listings/${made[1]}`, { waitUntil: 'networkidle' });
+  expect(await shop.locator('input[name=title_en]').inputValue() === NAMES[1], 'the one name does not stand in the first field');
+  await shop.locator('input[name=title_en]').fill('Brown leather bag');
+  await shop.locator('form', { has: shop.locator('input[name=title_en]') }).getByRole('button', { name: words.en.listings.save, exact: true }).tap();
+  await shop.getByText(words.en.listings.saved, { exact: true }).waitFor();
+  const named = (await call('GET', `/api/v1/seller/${id}/listings/${made[1]}?lang=en`)).body;
+  expect(named.title_en === 'Brown leather bag' && named.title_am === NAMES[1] && named.description_am === WORDS && named.description_en === WORDS, `adding English: ${named.title_en}, ${named.title_am}`);
+
+  // The three leave again, so that the shop has the three it came for.
+  for (const one of [latin, second, ...(await listings()).filter((row) => row.title.includes('A35')).map((row) => row.product_id)]) expect((await call('POST', `/api/v1/seller/${id}/listings/${one}/end`)).status === 200, 'ending a product');
 
   console.log('4 three products, the second and the third made from the one before; one whose answer was lost was found, not sent twice');
 

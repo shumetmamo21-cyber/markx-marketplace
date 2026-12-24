@@ -9,7 +9,7 @@ import { DIGITAL_FILE_ACCEPT, digitalFileProblem, fileSize } from "@/lib/digital
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
-import { given } from "@/lib/words-lang";
+import { corrected, given } from "@/lib/words-lang";
 import { BUTTON, BUTTON_DANGER, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { AskFirst } from "../AskFirst";
@@ -222,14 +222,17 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
             label={l.save}
             run={async (form) => {
               const text = (name: string) => String(form.get(name) ?? "").trim();
+              const sent = {
+                title: corrected({ en: listing.title_en, am: listing.title_am }, { en: text("title_en"), am: text("title_am") }, lang),
+                words: corrected({ en: listing.description_en, am: listing.description_am }, { en: text("description_en"), am: text("description_am") }, lang),
+              };
               const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/listings/{product_id}", {
                 params: { path, query: { lang } },
                 body: {
-                  // Empty: buyers read the other language's (D-147).
-                  title_en: text("title_en"),
-                  title_am: text("title_am"),
-                  description_en: text("description_en"),
-                  description_am: text("description_am"),
+                  ...(sent.title.en === undefined ? {} : { title_en: sent.title.en }),
+                  ...(sent.title.am === undefined ? {} : { title_am: sent.title.am }),
+                  ...(sent.words.en === undefined ? {} : { description_en: sent.words.en }),
+                  ...(sent.words.am === undefined ? {} : { description_am: sent.words.am }),
                   handmade: form.get("handmade") === "on",
                   made_to_order_days: madeToOrder ? Number(text("days")) : null,
                 },
