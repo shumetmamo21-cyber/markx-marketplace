@@ -1,0 +1,26 @@
+import type { Locale } from "./i18n";
+
+// A shop writes in Amharic or in English; one is enough (D-147). Where a language is
+// missing, buyers read the other's words, and a screen reader is told which it is.
+
+/** The language of a shop's words, by the letters that most of them have, as the API
+ * decides it (`core/ethiopic.py`, `written_in`): Amharic with a brand's name in Latin
+ * letters is Amharic. Null for words without letters. */
+export function writtenIn(words: string): Locale | null {
+  const ethiopic = words.match(/[\u1200-\u135a\u1380-\u138f]/g)?.length ?? 0;
+  const latin = words.match(/[a-z]/gi)?.length ?? 0;
+  if (!ethiopic && !latin) return null;
+  return ethiopic >= latin ? "am" : "en";
+}
+
+/** The `lang` of a shop's words on a page in `page`; undefined where it is the page's own. */
+export function langOf(words: string, page: Locale): Locale | undefined {
+  const written = writtenIn(words);
+  return written && written !== page ? written : undefined;
+}
+
+/** What the shop itself wrote: MarkX keeps a missing language as a copy of the other one. */
+export function given(en: string, am: string): { en: string; am: string } {
+  if (en !== am) return { en, am };
+  return writtenIn(am) === "am" ? { en: "", am } : { en, am: "" };
+}

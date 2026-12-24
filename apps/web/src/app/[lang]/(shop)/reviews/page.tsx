@@ -21,6 +21,7 @@ import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/reviews">) => titled(params, (t) => t.reviews.mine);
 
@@ -65,7 +66,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
                   <div className="flex flex-wrap items-start gap-3">
                     <ProductThumb url={item.thumb_url} lite={lite} size={64} />
                     <div className="min-w-0 flex-1 basis-40">
-                      <p className="font-bold">{item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</p>
+                      <p className="font-bold"><span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}</p>
                       <p className="text-sm text-slate">{fill(r.rateBy, { date: formatDateTime(item.review_until, lang) })}</p>
                       <PageLink href={`/${lang}/orders/${item.order_id}`} className={`${LINK} text-sm`}>{fill(r.order, { code: item.order_code })}</PageLink>
                     </div>

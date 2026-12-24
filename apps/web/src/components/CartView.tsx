@@ -14,6 +14,7 @@ import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { SHOP } from "@/lib/icons";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
 import { AREA, BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { DigitalBuyerSteps } from "./DigitalSteps";
 import { DoneLine } from "./DoneLine";
@@ -144,7 +145,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
     <li key={item.offer_id} className="flex flex-wrap gap-3 border-t border-line py-4 first:border-t-0">
       <ProductThumb url={item.thumb_url} lite={lite} size={80} />
       <div className="min-w-0 flex-1 basis-36 space-y-1">
-        <PageLink id={`item-${item.offer_id}`} href={productAddress(lang, item.product_slug, item.variant_id)} className="inline-flex min-h-12 items-center font-semibold wrap-anywhere hover:underline">{item.product_name}</PageLink>
+        <PageLink id={`item-${item.offer_id}`} lang={langOf(item.product_name, lang)} href={productAddress(lang, item.product_slug, item.variant_id)} className="inline-flex min-h-12 items-center font-semibold wrap-anywhere hover:underline">{item.product_name}</PageLink>
         <p className="text-sm text-slate">
           {[item.variant_label, item.condition in conditions ? conditions[item.condition as keyof typeof conditions] : item.condition].filter(Boolean).join(" · ")}
         </p>

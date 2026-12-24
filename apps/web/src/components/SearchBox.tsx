@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { PageLink } from "./PageLink";
+import { langOf } from "@/lib/words-lang";
 
 type Suggestion = { name: string; slug: string };
 
@@ -99,7 +100,7 @@ export function SearchBox({ lang, labels }: { lang: string; labels: { label: str
           {items.map((item) => (
             <li key={item.slug}>
               {/* Fetched when pressed, not one page for every suggestion shown (D-084). */}
-              <PageLink href={`/${lang}/p/${item.slug}`} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</PageLink>
+              <PageLink href={`/${lang}/p/${item.slug}`} lang={langOf(item.name, lang === "en" ? "en" : "am")} className="flex min-h-12 items-center px-4 hover:bg-mint focus:bg-mint">{item.name}</PageLink>
             </li>
           ))}
         </ul>

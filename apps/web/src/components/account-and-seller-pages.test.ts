@@ -80,7 +80,7 @@ import { tellNextPage } from "../lib/next-page";
 import { whyNot } from "../lib/shops";
 import * as ui from "../lib/ui";
 import { fill, type Messages } from "../lib/i18n";
-import { alreadyMade } from "../lib/listing";
+import { alreadyMade, titleSent } from "../lib/listing";
 import { SellerDecision } from "./admin/StaffActions";
 import { BottomNav } from "./BottomNav";
 import { SellerNav } from "./seller/SellerNav";
@@ -1002,12 +1002,16 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(await says({ created: "before" })).toEqual([false, true]);
     // Which one it is: same title, same price, made since the form was opened.
     const made = (over: object) => ({ product_id: "new", title: "Blue vase", price_santim: 500_00, created_at: "2026-12-22T09:05:00Z", ...over });
-    const sent = { title_en: "Blue vase", price_santim: 500_00 };
-    const found = (...rows: object[]) => alreadyMade(rows as never, sent, "2026-12-22T09:00:00.000Z");
+    const sent = { title: titleSent({ title_en: "Blue vase", title_am: "ሰማያዊ ማስቀመጫ" }), price_santim: 500_00, opened: "2026-12-22T09:00:00.000Z" };
+    const found = (...rows: object[]) => alreadyMade(rows as never, sent);
     expect(found(made({ product_id: "other", title: "Red vase" }), made({}), made({ product_id: "older" }))).toBe("new");
     expect(found()).toBeNull();
     expect(found(made({ created_at: "2026-12-22T08:59:00Z" }))).toBeNull();
     expect(found(made({ price_santim: 400_00 }))).toBeNull();
+    // Of one in Amharic only, the shop's list in English gives the Amharic title (D-147).
+    expect(alreadyMade([made({ title: "ማስቀመጫ" })] as never, { ...sent, title: titleSent({ title_en: null, title_am: "ማስቀመጫ" }) })).toBe("new");
+    // One whose answer did come is not the lost one, though a copy may look the same.
+    expect(alreadyMade([made({}), made({ product_id: "lost" })] as never, sent, new Set(["new"]))).toBe("lost");
   });
 
   it("let a shop that is not active decline an order, not accept it, and say why", async () => {

@@ -69,6 +69,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
         {list.map((offer) => (
           <SellerOfferRow
             key={offer.id}
+            lang={lang}
             sellerId={sellerId}
             offer={offer}
             hidden={trades ? null : t.listings.hidden}

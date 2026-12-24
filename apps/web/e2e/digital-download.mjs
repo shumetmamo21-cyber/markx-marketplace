@@ -141,9 +141,9 @@ try {
     expect(await shop.locator(field).count() === 0, `a digital item still asks for ${field}`);
   }
   await shop.setInputFiles('input[name=photos]', { name: 'cover.png', mimeType: 'image/png', buffer: COVER });
-  await shop.getByLabel('Title (English)').fill(TITLE);
+  await shop.getByLabel('Title', { exact: true }).fill(TITLE);
   await shop.locator('select[name=category_id]').selectOption({ label: '— Photos and art' });
-  await shop.getByLabel('Description (English)').fill('A sunrise over Addis Ababa from Entoto, 640 by 427 pixels, for your wall or your phone.');
+  await shop.getByLabel('Description', { exact: true }).fill('A sunrise over Addis Ababa from Entoto, 640 by 427 pixels, for your wall or your phone.');
   await shop.getByLabel('Price in birr').fill(String(PRICE));
   await shop.getByLabel('A file MarkX keeps').check();
   await shop.setInputFiles('input[name=digital_file]', { name: 'entoto-sunrise.png', mimeType: 'image/png', buffer: PHOTO });

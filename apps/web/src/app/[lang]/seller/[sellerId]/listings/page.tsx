@@ -11,14 +11,15 @@ import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { NEXT } from "@/lib/icons";
+import { NEXT, PLUS } from "@/lib/icons";
 import { listingState } from "@/lib/listing";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
-import { BUTTON, CARD } from "@/lib/ui";
+import { BUTTON, CARD, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/listings">) => shopTitled(params, (t) => t.listings.title);
 
@@ -51,11 +52,11 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
         {rows.map((row) => {
           const state = listingState(row);
           return (
-            <li key={row.product_id}>
-              <PageLink href={`/${lang}/seller/${sellerId}/listings/${row.product_id}`} className={`${CARD} group flex flex-wrap items-center gap-3 p-4 hover:border-highland`}>
+            <li key={row.product_id} className={`${CARD} hover:border-highland`}>
+              <PageLink href={`/${lang}/seller/${sellerId}/listings/${row.product_id}`} className="group flex flex-wrap items-center gap-3 p-4">
                 <ProductThumb url={row.thumb_url} lite={lite} />
                 <div className="min-w-0 flex-1 basis-28 space-y-1">
-                  <p className="font-semibold wrap-anywhere group-hover:underline">{row.title}</p>
+                  <p lang={langOf(row.title, lang)} className="font-semibold wrap-anywhere group-hover:underline">{row.title}</p>
                   <p className="text-sm text-slate">
                     {[
                       formatPrice(row.price_santim, lang),
@@ -69,6 +70,10 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
                 </div>
                 <Icon d={NEXT} className="h-4 w-4 text-slate" />
               </PageLink>
+              {/* Not after one that MarkX took down. */}
+              {trades && state !== "takenDown" ? (
+                <PageLink href={`${newest}/new?like=${row.product_id}`} className={`${LINK} mx-4 mb-1`}><Icon d={PLUS} className="h-4 w-4" />{l.another}<span className="sr-only" lang={langOf(row.title, lang)}>: {row.title}</span></PageLink>
+              ) : null}
             </li>
           );
         })}

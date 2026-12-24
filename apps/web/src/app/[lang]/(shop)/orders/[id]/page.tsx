@@ -37,6 +37,7 @@ import { buyerOrderWords } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 // Read once, for the page and for its title.
 const readOrder = cache(async (lang: Locale, id: string) =>
@@ -172,7 +173,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                   if (item.digital_key || item.can_download) {
                     return (
                       <div key={item.id} className="space-y-1">
-                        <p className="text-sm font-semibold">{item.title}</p>
+                        <p lang={langOf(item.title, lang)} className="text-sm font-semibold">{item.title}</p>
                         <DigitalItem orderId={order.id} item={item} t={{ digital: t.digital, apiErrors: t.apiErrors }} />
                       </div>
                     );

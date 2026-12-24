@@ -15,7 +15,8 @@ import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
-import { LINK } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/listings/[productId]">) => shopTitled(params, (t) => t.listings.title);
 
@@ -37,6 +38,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const api = await serverApi();
   const listing = allowed(await api.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: productId }, query: { lang } } }));
   if (!listing) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const all = `/${lang}/seller/${sellerId}/listings`;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
   const state = listingState(listing);
   const stateText = { live: l.live, hidden: l.hidden, ended: l.ended, takenDown: l.takenDown };
@@ -45,12 +47,19 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const preparing = trades && state === "hidden" && listing.photos.some((photo) => photo.status === "processing") && !listing.photos.some((photo) => photo.status === "ready");
   return (
     <div className="max-w-2xl space-y-4">
-      <p><PageLink href={`/${lang}/seller/${sellerId}/listings`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
-      <h1 className="text-2xl font-extrabold">{listing.title}</h1>
+      <p><PageLink href={all} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
+      <h1 lang={langOf(listing.title, lang)} className="text-2xl font-extrabold">{listing.title}</h1>
       {fileRefused ? (
         <Note tone="problem" role="alert" className="font-semibold text-clay">{fill(t.digital.fileProblem, { reason: apiErrorText(t, fileRefused) })}</Note>
       ) : created ? (
         <Note tone="good" role="status" className="font-semibold text-pine">{preparing ? `${created} ${l.publishedSoon}` : created}</Note>
+      ) : null}
+      {created && trades ? (
+        // The next one, at once (D-147).
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <PageLink href={`${all}/new?like=${listing.product_id}`} className={BUTTON}>{l.another}</PageLink>
+          <PageLink href={`${all}/new`} className={BUTTON_QUIET}>{l.addNext}</PageLink>
+        </div>
       ) : null}
       {trades ? null : <Note>{t.seller.offersHidden}</Note>}
       <p className="text-slate">

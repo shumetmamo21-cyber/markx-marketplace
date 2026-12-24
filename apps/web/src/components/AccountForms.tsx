@@ -7,6 +7,7 @@ import type { AccountFormTexts } from "@/lib/account-words";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { forgetDrafts } from "@/lib/draft-key";
 import { forgetKey } from "@/lib/guest-order";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
@@ -183,6 +184,7 @@ export function SignOutEverywhere({ home, t }: { home: string; t: T }) {
       return false;
     }
     forgetKey();
+    forgetDrafts();
     tellNextPage("signed-out-everywhere");
     router.push(home);
     return true;

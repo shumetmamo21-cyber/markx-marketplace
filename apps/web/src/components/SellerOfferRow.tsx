@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
@@ -20,7 +21,8 @@ type Offer = components["schemas"]["SellerOfferOut"];
 // digital item (D-115) keeps no stock: only its price is edited here.
 // `hidden`: the shop is not active, and these are the words for it: buyers do
 // not see the offer and the API takes no change, so it is only read (D-124).
-export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confirmedText, photosHref }: {
+export function SellerOfferRow({ lang, sellerId, offer, hidden, price, lite, t, confirmedText, photosHref }: {
+  lang: Locale;
   sellerId: string;
   offer: Offer;
   hidden: string | null;
@@ -77,7 +79,7 @@ export function SellerOfferRow({ sellerId, offer, hidden, price, lite, t, confir
       <div className="flex flex-wrap items-start gap-3">
         <ProductThumb url={offer.thumb_url} lite={lite} size={48} />
         <div className="min-w-0 flex-1 basis-40">
-          <p className="font-semibold wrap-anywhere">{offer.product_name}</p>
+          <p lang={langOf(offer.product_name, lang)} className="font-semibold wrap-anywhere">{offer.product_name}</p>
           <p className="text-sm text-slate">
             {[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
           </p>

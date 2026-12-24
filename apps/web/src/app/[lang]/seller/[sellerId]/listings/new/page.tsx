@@ -7,8 +7,9 @@ import { NotAllowed } from "@/components/seller/NotAllowed";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
-import { isLocale } from "@/lib/i18n";
+import { fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
+import { startLike } from "@/lib/listing";
 import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
@@ -19,24 +20,36 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 
 // List anything legal from a phone (D-114): the list of things never sold
 // is part of the form, before the button.
-export default async function NewListingPage({ params }: PageProps<"/[lang]/seller/[sellerId]/listings/new">) {
+export default async function NewListingPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/listings/new">) {
   const { lang, sellerId } = await params;
+  const asked = (await searchParams).like;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const refused = await shopRefuses(sellerId, "manage_offers", true);
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const api = await serverApi();
-  const [tree, rules] = await Promise.all([api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }), api.GET("/api/v1/help", {})]);
+  // Another like one of the shop's own (D-147); without it when that one is not there.
+  const like = typeof asked === "string" && /^[0-9a-f-]{36}$/.test(asked) ? asked : null;
+  const [tree, rules, model] = await Promise.all([
+    api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
+    api.GET("/api/v1/help", {}),
+    like ? api.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: like }, query: { lang } } }) : null,
+  ]);
+  const listing = model?.data;
   const l = listingRules(t.listings, rules.data);
   return (
     <div className="max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/listings`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{l.new}</h1>
-      <p className="text-slate">{l.newLead}</p>
+      <p className="text-slate">{listing ? fill(l.likeLead, { title: listing.title }) : l.newLead}</p>
       <ListingForm
+        key={listing?.product_id ?? "new"}
         lang={lang}
         sellerId={sellerId}
         opened={new Date().toISOString()}
+        like={listing?.product_id ?? null}
+        start={listing ? startLike(listing) : undefined}
+        photosAtMost={rules.data?.photos_at_most ?? 1}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
         t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
       />

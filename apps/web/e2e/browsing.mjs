@@ -508,10 +508,10 @@ try {
     return canvas.toDataURL('image/png').split(',')[1];
   }));
   await shop.setInputFiles('input[name=photos]', photos.map((photo, i) => ({ name: `photo-${i + 1}.png`, mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })));
-  await shop.getByLabel('Title (English)').fill(TITLE);
+  await shop.getByLabel('Title', { exact: true }).fill(TITLE);
   await shop.locator('select[name=category_id]').selectOption({ label: 'Handmade and crafts' });
   await shop.getByLabel('Handmade', { exact: true }).check();
-  await shop.getByLabel('Description (English)').fill('Three photos, listed by the browsing journey (DEMO).');
+  await shop.getByLabel('Description', { exact: true }).fill('Three photos, listed by the browsing journey (DEMO).');
   await shop.getByLabel('Price in birr').fill('640');
   await shop.getByLabel('How many do you have?').fill('5');
   await shop.getByLabel('My own rider delivers it').check();

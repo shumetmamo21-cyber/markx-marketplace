@@ -9,6 +9,7 @@ import { isLost, orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { orderTotals } from "@/lib/order-total";
 import { CARD, HEADING } from "@/lib/ui";
+import { langOf } from "@/lib/words-lang";
 
 import { AmountLine, WithAmount } from "./AmountLine";
 import { FoldTitle } from "./Fold";
@@ -112,7 +113,7 @@ export function OrderItems({ part, digital, lang, t, lite }: { part: Part; digit
           <li key={item.id} className="flex flex-wrap items-start gap-3">
             <ProductThumb url={item.thumb_url} lite={lite} />
             <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
-              {item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}
+              {item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}
               <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: o.madeToOrder, note: o.buyerNote }} />
               {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
             </WithAmount>

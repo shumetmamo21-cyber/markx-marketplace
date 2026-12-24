@@ -1,0 +1,134 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+import { DRAFT_KEY, forgetDrafts } from "./draft-key";
+import { listingRequest, startLike } from "./listing";
+import { draftOf, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
+import { given, langOf, writtenIn } from "./words-lang";
+
+// A shop puts up its products in one sitting (D-147).
+
+const NAME = "በእጅ የተሸመነ ጋቢ";
+
+describe("the language of a shop's words", () => {
+  it("is that of most of their letters, as the API decides it", () => {
+    for (const [words, language] of [[NAME, "am"], ["Cotton gabi", "en"], ["ስልክ Samsung A15", "en"], ["አዲስ ሳምሰንግ ስልክ Galaxy A15", "am"], ["Habesha kemis (ሐበሻ ቀሚስ)", "en"], ["38", null], ["", null]] as const) {
+      expect(writtenIn(words), words).toBe(language);
+    }
+  });
+  it("is told only where it is not the page's", () => {
+    expect([langOf(NAME, "am"), langOf(NAME, "en"), langOf("Gabi", "am"), langOf("Gabi", "en"), langOf("38", "am")]).toEqual([undefined, "am", "en", undefined, undefined]);
+  });
+  it("tells what the shop wrote from the copy that stands in for the other language", () => {
+    expect(given(NAME, NAME)).toEqual({ en: "", am: NAME });
+    expect(given("Gabi", "Gabi")).toEqual({ en: "Gabi", am: "" });
+    expect(given("Gabi", NAME)).toEqual({ en: "Gabi", am: NAME });
+  });
+});
+
+describe("what was typed for a new product", () => {
+  const NOW = Date.parse("2026-12-24T09:00:00Z");
+  const HOUR = 3_600_000;
+  let store: Map<string, string>;
+  beforeEach(() => {
+    store = new Map();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const draft = (title: string, like: string | null = null) => ({ like, values: { title_am: title, price: "450" } });
+
+  it("stands there again for that shop, for a day and no longer", () => {
+    keepDraft("a", draft("ጋቢ"), NOW);
+    keepDraft("b", draft("ነጠላ"), NOW + HOUR);
+    expect(draftOf("a", null, NOW + 23 * HOUR)?.values).toEqual({ title_am: "ጋቢ", price: "450" });
+    expect(draftOf("b", null, NOW + 23 * HOUR)?.values.title_am).toBe("ነጠላ");
+    expect(draftOf("c", null, NOW + HOUR)).toBeNull();
+    expect(KEPT_HOURS).toBe(24);
+    expect(draftOf("a", null, NOW + 24 * HOUR)).toBeNull();
+    // Not only unseen: off the phone.
+    dropOldDrafts(NOW + 24 * HOUR);
+    expect(store.get(DRAFT_KEY)).not.toContain("ጋቢ");
+    dropOldDrafts(NOW + 25 * HOUR);
+    expect(store.size).toBe(0);
+  });
+
+  it("goes when the product is published, for that shop alone, and all of it when somebody signs out", () => {
+    keepDraft("a", draft("ጋቢ"), NOW);
+    keepDraft("b", draft("ነጠላ"), NOW);
+    dropDraft("a", NOW);
+    expect([draftOf("a", null, NOW), draftOf("b", null, NOW)?.values.title_am]).toEqual([null, "ነጠላ"]);
+    forgetDrafts();
+    expect(store.size).toBe(0);
+    const components = new URL("../components/", import.meta.url);
+    const signOut = readdirSync(components, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => readFileSync(new URL(file, components), "utf8"))
+      .filter((code) => code.includes('"/api/v1/auth/sign-out'));
+    expect(signOut).toHaveLength(3);
+    for (const code of signOut) expect(code).toMatch(/\n\s+forgetKey\(\);\n\s+forgetDrafts\(\);\n/);
+  });
+
+  it("does not take the place of a copy that is asked for", () => {
+    keepDraft("a", draft("ጋቢ", "one"), NOW);
+    expect(draftOf("a", "two", NOW)).toBeNull();
+    expect(draftOf("a", "one", NOW)?.like).toBe("one");
+    expect(draftOf("a", null, NOW)?.like).toBe("one");
+  });
+
+  it("is never the private link, a file, a photo or the yes to the list of things never sold", () => {
+    const form = readFileSync(new URL("../components/seller/ListingForm.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/PhotoPicker.tsx", import.meta.url), "utf8");
+    const named = new Set([...form.matchAll(/ name="([a-z_]+)"/g)].map(([, name]) => name!));
+    const left = [...named].filter((name) => !(KEPT_FIELDS as readonly string[]).includes(name));
+    expect(left.sort()).toEqual(["banned", "digital_file", "digital_link", "photos"]);
+  });
+
+  it("does no harm on a phone that keeps nothing, or something that is not ours", () => {
+    store.set(DRAFT_KEY, "[1,{");
+    expect(draftOf("a", null, NOW)).toBeNull();
+    store.set(DRAFT_KEY, JSON.stringify({ a: { at: NOW }, b: null, c: 4 }));
+    expect(draftOf("a", null, NOW)).toBeNull();
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("no"); } });
+    expect(() => { keepDraft("a", draft("x"), NOW); dropDraft("a", NOW); forgetDrafts(); }).not.toThrow();
+  });
+});
+
+describe("another product like this one", () => {
+  const LISTING = {
+    title_en: NAME, title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used", handmade: true, price_santim: 45050,
+    made_to_order_days: null, digital_delivery: null, digital_link: "https://private.example/x", on_hand: 7, available: 7,
+    delivers_by_seller_rider: true, delivers_by_partner_courier: false, offers_shop_collection: false, warranty_months: 6,
+  } as const;
+  it("begins with its category, condition, words, price, delivery and warranty, and not with its pieces", () => {
+    expect(startLike(LISTING)).toEqual({
+      selling: "carried", title_en: "", title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used",
+      handmade: "on", price: "450.5", sold: "stock", collection: "", rider: "on", courier: "", warranty_months: "6",
+    });
+  });
+  it("keeps the days of one made to order, and never takes the private link of a digital one", () => {
+    expect(startLike({ ...LISTING, made_to_order_days: 5 })).toMatchObject({ sold: "made_to_order", days: "5" });
+    const digital = startLike({ ...LISTING, digital_delivery: "link" });
+    expect(digital).toMatchObject({ selling: "digital", digital_kind: "link" });
+    expect(JSON.stringify(digital)).not.toContain("private");
+  });
+  it("is sent in the one language it has", () => {
+    const values: Record<string, string> = { ...startLike(LISTING), description_en: "", quantity: "2", banned: "on" };
+    expect(listingRequest({ get: (name) => values[name] ?? null })).toMatchObject({ title_en: null, title_am: NAME, description_en: null, description_am: "ሞቅ ያለ።", quantity: 2 });
+  });
+});
+
+describe("the words of the form", () => {
+  it("name no language as the one that is needed", () => {
+    for (const t of [en, am]) {
+      expect(t.listings.titleHere).not.toMatch(/English|Amharic|እንግሊዝኛ|አማርኛ/);
+      expect(Object.keys(t.firstSteps)).toEqual(Object.keys(en.firstSteps));
+    }
+    expect([en.listings.titleOther, am.listings.titleOther]).toEqual(["Title in Amharic", "ርዕስ በእንግሊዝኛ"]);
+  });
+});

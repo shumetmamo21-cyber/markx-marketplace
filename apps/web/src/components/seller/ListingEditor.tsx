@@ -9,13 +9,15 @@ import { DIGITAL_FILE_ACCEPT, digitalFileProblem, fileSize } from "@/lib/digital
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
-import { AREA, BUTTON, BUTTON_DANGER, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
+import { given } from "@/lib/words-lang";
+import { BUTTON, BUTTON_DANGER, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 
 import { AskFirst } from "../AskFirst";
 import { DigitalSteps } from "../DigitalSteps";
 import { DoneLine } from "../DoneLine";
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
+import { ListingWords } from "./ListingWords";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
 type T = Pick<Messages, "listings" | "apiErrors" | "digital">;
@@ -69,6 +71,8 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
   const ended = listing.status !== "approved" || listing.offer_status === "removed";
   const open = trades && !ended;
   const photos = listing.photos;
+  const title = given(listing.title_en, listing.title_am);
+  const words = given(listing.description_en, listing.description_am);
   const { busy, act } = useActing();
   // The photo that is asked about before it is taken away for good; null
   // until the first question, "" after a "no": the button that asked comes
@@ -221,10 +225,11 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
               const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/listings/{product_id}", {
                 params: { path, query: { lang } },
                 body: {
+                  // Empty: buyers read the other language's (D-147).
                   title_en: text("title_en"),
-                  title_am: text("title_am") || null,
+                  title_am: text("title_am"),
                   description_en: text("description_en"),
-                  description_am: text("description_am") || null,
+                  description_am: text("description_am"),
                   handmade: form.get("handmade") === "on",
                   made_to_order_days: madeToOrder ? Number(text("days")) : null,
                 },
@@ -232,10 +237,7 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
               return { ok: !error, body: error };
             }}
           >
-            <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleEn}</span><input name="title_en" lang="en" required minLength={2} maxLength={200} defaultValue={listing.title_en} className={FIELD} /></label>
-            <label className="block space-y-1"><span className="text-sm font-semibold">{l.titleAm}</span><input name="title_am" lang="am" maxLength={200} defaultValue={listing.title_am === listing.title_en ? "" : listing.title_am} className={FIELD} /></label>
-            <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionEn}</span><textarea name="description_en" lang="en" required maxLength={5000} rows={4} defaultValue={listing.description_en} className={AREA} /></label>
-            <label className="block space-y-1"><span className="text-sm font-semibold">{l.descriptionAm}</span><textarea name="description_am" lang="am" maxLength={5000} rows={3} defaultValue={listing.description_am === listing.description_en ? "" : listing.description_am} className={AREA} /></label>
+            <ListingWords lang={lang} start={{ title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am }} t={t} />
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="handmade" defaultChecked={listing.handmade} className="h-5 w-5" />{l.handmade}</label>
             {digital ? null : (
               // A digital item is never made to order (D-115).

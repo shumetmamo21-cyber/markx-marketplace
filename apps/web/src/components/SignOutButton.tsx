@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { browserApi, errorCode, hasSignedOut } from "@/lib/api/browser";
+import { forgetDrafts } from "@/lib/draft-key";
 import { forgetKey } from "@/lib/guest-order";
 import { LEAVE } from "@/lib/icons";
 import { BUTTON_QUIET } from "@/lib/ui";
@@ -29,6 +30,7 @@ export function SignOutButton({ label, home }: { label: string; home: string }) 
     setBusy(false);
     if (!hasSignedOut(error)) return setFailed(errorCode(error));
     forgetKey();
+    forgetDrafts();
     start(() => {
       router.replace(home);
       router.refresh();

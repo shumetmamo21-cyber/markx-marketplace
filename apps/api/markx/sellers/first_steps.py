@@ -20,6 +20,7 @@ from markx.accounts.permissions import SellerCapability, seller_can
 from markx.accounts.telegram_link import linking_available
 from markx.catalog.models import ImageKind, ImageStatus, ProductImage, ProductVariant
 from markx.offers.models import Offer
+from markx.sellers import selectors
 from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
 
 StepKey = Literal["product", "shop", "telegram", "sign"]
@@ -85,7 +86,9 @@ def left(db: Session, seller: Seller, store: Store) -> list[Step]:
     ]
     if linking_available():
         steps.append(Step("telegram", _hears_of_orders(db, seller)))
-    steps.append(Step("sign", store.sign_taken_at is not None))
+    if selectors.public_store(db, store.slug) is not None:
+        # Its page can be opened by now, so a printed code leads somewhere (S-10).
+        steps.append(Step("sign", store.sign_taken_at is not None))
     return [] if all(step.done for step in steps) else steps
 
 

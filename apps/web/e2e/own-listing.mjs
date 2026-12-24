@@ -104,12 +104,12 @@ try {
   // 2. A few steps: photo, what it is, price and "made to order", delivery,
   // and the list of things never sold, confirmed before the button.
   await shop.setInputFiles('input[name=photos]', { name: 'wallet.png', mimeType: 'image/png', buffer: PNG });
-  await shop.getByLabel('Title (English)').fill(TITLE);
+  await shop.getByLabel('Title', { exact: true }).fill(TITLE);
   // A wrapped dropdown's name includes its chosen option, so it is found by
   // its field name, as in the other journeys.
   await shop.locator('select[name=category_id]').selectOption({ label: 'Handmade and crafts' });
   await shop.getByLabel('Handmade', { exact: true }).check();
-  await shop.getByLabel('Description (English)').fill('A slim wallet, cut and stitched by hand. Tell us the colour and the letters you want.');
+  await shop.getByLabel('Description', { exact: true }).fill('A slim wallet, cut and stitched by hand. Tell us the colour and the letters you want.');
   await shop.getByLabel('Price in birr').fill('850');
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill(String(DAYS));
