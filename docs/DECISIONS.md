@@ -13840,6 +13840,12 @@ Telegram channel would have been called "not arriving"; one message in Amharic h
 one SMS to two. To keep the order's page within its weight, the form for a review gets the 23
 refusals it can meet and no longer all 344.
 
+**After the merge** the check "Security" failed once on `main`: GitHub's machine lost its
+connection while it fetched the secret scanner, before anything was scanned. The download is
+tried again now, up to five times; the scanner is still taken only when its checksum is right.
+`tests/deployment/test_d150_a_download_is_tried_again.py` runs the step's own commands against
+a server that breaks the first connections.
+
 ### 5. What remains
 
 - "It is a duplicate of" writes the whole shared catalogue into each proposal: heavy on a phone

@@ -460,8 +460,9 @@ jobs:
           name="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
           cd "$RUNNER_TEMP"
-          curl -sSfLO "$base/$name"
-          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          # D-150: a connection that breaks is tried again; what came is checked below.
+          curl -sSfLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$name"
+          curl -sSfLO --retry 5 --retry-all-errors --retry-delay 3 "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep " $name\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum --check --strict -
           tar -xzf "$name" gitleaks
           cd "$GITHUB_WORKSPACE"
