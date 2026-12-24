@@ -55,7 +55,7 @@ COPY . .
 # nobody but root (the build's own output is group-writable otherwise).
 RUN npm run build \
     && test -f .next/standalone/server.js \
-    && chmod -R u=rwX,go=rX .next/standalone .next/static deploy
+    && chmod -R u=rwX,go=rX .next/standalone .next/static public deploy
 
 FROM ${NODE_IMAGE} AS runtime
 ARG MARKX_WEB_UID
@@ -68,6 +68,8 @@ WORKDIR /app
 # Root-owned and read-only to the server; only Next's cache folder is its own.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# MarkX's icon and its own picture for a link that is sent (D-141).
+COPY --from=build /app/public ./public
 COPY --from=build /app/deploy/check-env.mjs /app/deploy/start.mjs ./deploy/
 RUN test "$(id -u node):$(id -g node)" = "${MARKX_WEB_UID}:${MARKX_WEB_GID}" \
     && mkdir -p .next/cache && chown node:node .next/cache

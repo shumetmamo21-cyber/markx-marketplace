@@ -92,9 +92,14 @@ def first_thumbnails(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUI
     return {image.product_id: public_url(thumb_key(image)) for image in _first(db, product_ids)}
 
 
+def first_main_keys(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The same first picture at its main size: its name in the public store."""
+    return {image.product_id: main_key(image) for image in _first(db, product_ids)}
+
+
 def first_main_pictures(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """The same first picture at its main size (a Telegram photo, D-113)."""
-    return {image.product_id: public_url(main_key(image)) for image in _first(db, product_ids)}
+    """Its address (a Telegram photo, D-113)."""
+    return {key: public_url(name) for key, name in first_main_keys(db, product_ids).items()}
 
 
 def taken_down_thumbnails(

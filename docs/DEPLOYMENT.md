@@ -536,6 +536,7 @@ The web container refuses to start on staging or production without these
 | `MARKX_MEDIA_ORIGIN` | Compose, also a build argument | `https://` origin on another host |
 | `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key; not needed while `MARKX_BOT_CHECK_PROVIDER=off` (D-111), when the pages show no widget |
 | `MARKX_BOT_CHECK_PROVIDER` | Compose (from `compose.env`) | `off`: no site key needed, and the web server says at every start that the check is off |
+| `MARKX_SEARCH_ENGINES` | `compose.env` | empty (as now), or `allow`: `allow` lets search engines list the site; anything else asks them on every page not to (D-141, PROVISIONAL P-141-3). Change it when MarkX has a domain of its own |
 | `MARKX_HSTS_MAX_AGE` | — | must NOT be set at run time; the proxy sends HSTS |
 
 ### Database (`postgres.env`)

@@ -21,11 +21,12 @@
   phone (D-136); a picture that was taken down is gone for everybody (D-137); a rehearsal that
   brings back one of everything, byte for byte, and a weekly check of the backups (D-138); a shop is
   told before its products are hidden (D-139); who asks for
-  a product that MarkX does not have gets an answer (D-140).
+  a product that MarkX does not have gets an answer (D-140); a link that is sent shows
+  the product's photo and name (D-141).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-140 was deployed by the
+version the founder last put there; **none of D-126 to D-141 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -136,6 +137,20 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A shared link shows the product (24 December 2026, D-141)
+
+**Part 5 of the founder's request for the night of 23 December 2026.** Branch
+`claude/focused-heisenberg-kkv4kz-part5`, from `main` at `1894430`. No migration; nothing
+deployed; no account or paid resource. Four PROVISIONAL values, P-141-1 to P-141-4.
+Details: `docs/DECISIONS.md`, D-141; the cards: `docs/design/screenshots/link-card.md`.
+
+| The founder asked | What was built | Proof |
+| --- | --- | --- |
+| 1. A card with photo and name, in the language of the link, no price | The head of every public page; the picture drawn on request | `link-card.test.ts`, `test_d141_a_shared_link_shows_the_product.py`, the journey `link-card` |
+| 2. Nothing about a person or an order | Those pages say only "MarkX" | The same |
+| 3. An icon | The X of the name, white on green | `link-card.test.ts` |
+| 4. Facts and a list for search engines, who are asked to stay away for now | schema.org, `/sitemap.xml`, one setting | The same, `product-facts.test.ts` |
 
 ## Who asks for a product gets an answer (24 December 2026, D-140)
 

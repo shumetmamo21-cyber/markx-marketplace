@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!-- MarkX's own picture for a link that somebody sends (D-141): the name as the site writes it. -->
+  <rect width="1200" height="630" fill="#0b4f3a"/>
+  <rect y="606" width="1200" height="24" fill="#11694e"/>
+  <text x="258" y="368" fill="#ffffff" font-family="Inter, 'Liberation Sans', Arial, sans-serif" font-size="180" font-weight="800" letter-spacing="-6">Mark</text>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" transform="translate(726 196) scale(9.4)">
+    <path d="M4 13l5 5L20 6" stroke-width="3.5"/>
+    <path d="M6 6l12 12" stroke-width="2.5"/>
+  </g>
+</svg>

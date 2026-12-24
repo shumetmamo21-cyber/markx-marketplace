@@ -424,6 +424,16 @@ grep -qi '^content-security-policy:' "$work/page.h" && pass "a page has its secu
 grep -qi '^x-powered-by' "$work/page.h" && fail "a page says X-Powered-By" || pass "a page does not name its framework"
 grep -qi '^server: nginx$' "$work/page.h" && pass "the Server header has no version" || fail "server header: $(grep -i '^server' "$work/page.h")"
 
+# D-141: MarkX's own picture and its icon are in the image; search engines are asked to
+# stay away while `MARKX_SEARCH_ENGINES` is empty, and nothing is closed to a chat.
+grep -qi '^x-robots-tag: noindex, nofollow$' "$work/page.h" && pass "search engines are asked not to list the site" || fail "X-Robots-Tag"
+for file in /markx-card.png /icon-192.png /icon.svg /favicon.ico /apple-touch-icon.png /manifest.webmanifest /robots.txt /sitemap.xml; do
+  [[ "$(code "$url$file")" == 200 ]] && pass "$file is served" || fail "$file is missing in the image"
+done
+https -o "$work/robots.txt" "$url/robots.txt"; https -o "$work/home.html" "$url/en"
+grep -qi '^disallow: /' "$work/robots.txt" && fail "robots.txt closes pages to the chats too" || pass "robots.txt closes nothing"
+grep -q "property=\"og:image\" content=\"https://$host/markx-card.png\"" "$work/home.html" && pass "the card of a link names the site's own address" || fail "the card's picture address"
+
 https -D - -o "$work/ready.json" "$url/api/v1/healthz/ready" | tr -d '\r' > "$work/ready.h"
 grep -q '"status":"ready"' "$work/ready.json" && pass "the API is ready through the proxy" || fail "readiness: $(cat "$work/ready.json")"
 [[ "$(grep -ci '^strict-transport-security' "$work/ready.h")" == 1 ]] && pass "an API answer has HSTS exactly once" || fail "API HSTS"

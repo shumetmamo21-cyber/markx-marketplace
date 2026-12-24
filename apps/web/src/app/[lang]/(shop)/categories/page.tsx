@@ -8,13 +8,15 @@ import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
+import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { CARD } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/categories">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
-  return { title: (await getMessages(lang)).home.allCategories };
+  const t = await getMessages(lang);
+  return publicPage({ lang, t, path: "/categories", title: t.home.allCategories });
 }
 
 // Every category with its picture and what is inside it (D-123): where the

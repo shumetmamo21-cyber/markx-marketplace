@@ -13,6 +13,7 @@ import { address, chosen, pageCount, readFilters, searchQuery, withoutGone } fro
 import { formatCount } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
+import { publicPage } from "@/lib/link-card";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { ifAnswered } from "@/lib/title";
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/c/[slug]">
   const { lang, slug } = await params;
   if (!isLocale(lang)) return {};
   const category = await ifAnswered(() => load(lang, slug));
-  return category ? { title: category.name } : {};
+  return category ? publicPage({ lang, t: await getMessages(lang), path: `/c/${category.slug}`, title: category.name }) : {};
 }
 
 // A category on its own page (blueprint I.5, D-123): where it sits, its

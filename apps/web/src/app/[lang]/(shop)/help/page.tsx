@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
+import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/help">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
-  return { title: (await getMessages(lang)).help.title };
+  const t = await getMessages(lang);
+  return publicPage({ lang, t, path: "/help", title: t.help.title });
 }
 
 // Help, from the side menu (D-118): short answers, and how to reach MarkX.

@@ -17,6 +17,7 @@ import { statusLabel } from "@/lib/labels";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { awaitsGoods, orderStatus, orderWay } from "@/lib/order-progress";
+import { ONLY_MARKX_AND_PICTURE } from "@/lib/link-card";
 import { titled } from "@/lib/title";
 
 type Link = { expires: number; signature: string };
@@ -40,7 +41,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
     return data ? fill(t.orders.code, { code: data.code }) : undefined;
   });
   // Whoever has the address has the order: it is given to nobody (D-048).
-  return { ...named, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { ...named, openGraph: ONLY_MARKX_AND_PICTURE, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 // The order page from a secure link, without signing in (blueprint D.14,

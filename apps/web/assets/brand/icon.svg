@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MarkX">
+  <!-- The X of the name (components/Wordmark.tsx): a tick crossed by a short stroke, "checked", in white on the founder's green (D-113, D-141). -->
+  <rect width="64" height="64" rx="14" fill="#11694e"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(5 5) scale(2.25)">
+    <path d="M4 13l5 5L20 6" stroke="#ffffff" stroke-width="3.5"/>
+    <path d="M6 6l12 12" stroke="#ffffff" stroke-width="2.5"/>
+  </g>
+</svg>

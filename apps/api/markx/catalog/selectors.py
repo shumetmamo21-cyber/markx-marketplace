@@ -29,7 +29,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.core.errors import NotFound
-from markx.sellers.models import Store
+from markx.sellers.models import Seller, SellerStatus, Store
 
 OTHER_LANGUAGE = {"am": "en", "en": "am"}
 MAX_MERGE_HOPS = 10
@@ -389,3 +389,30 @@ def _ready_photo_counts(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.
         .group_by(ProductImage.product_id)
     )
     return {product_id: int(count) for product_id, count in rows}
+
+
+# -- every public page (D-141) -----------------------------------------------------------
+
+# A list for search engines may name 50,000 addresses, and each of these has two.
+PRODUCTS_AT_MOST = 16_000
+STORES_AT_MOST = 8_000
+
+
+def public_pages(db: Session) -> dict[str, list[str]]:
+    """The short names of everything that has a page of its own which everybody may
+    open: products that buyers see, shops that trade, categories in use."""
+    products = db.scalars(
+        select(Product.slug)
+        .where(visibility.shown_to_buyers())
+        .order_by(Product.created_at.desc(), Product.id.desc())
+        .limit(PRODUCTS_AT_MOST)
+    )
+    stores = db.scalars(
+        select(Store.slug)
+        .join(Seller, Seller.id == Store.seller_id)
+        .where(Seller.status == SellerStatus.ACTIVE)
+        .order_by(Store.slug)
+        .limit(STORES_AT_MOST)
+    )
+    categories = db.scalars(select(Category.slug).where(Category.is_active).order_by(Category.slug))
+    return {"products": list(products), "stores": list(stores), "categories": list(categories)}

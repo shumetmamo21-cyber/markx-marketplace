@@ -7,6 +7,7 @@
 `/seller/{seller_id}/products/{id}/photos`                 a store's real photos
 `/me/orders/.../problem/photos`, `/seller/.../problem/photos`,
 `/admin/orders/seller-orders/{id}/problem/photos`          evidence for a problem
+`/cards/products/{slug}.jpg`, `/cards/stores/{slug}.jpg`    the picture of a link that is sent (D-141)
 `/problem-photos/{id}/content`                             one evidence photo, by signed link
 `/me/addresses/{id}/gate-photo`                            the buyer's gate photo (C-08)
 `/seller/{seller_id}/orders/{id}/gate-photo`               its link, while the shop delivers
@@ -34,10 +35,10 @@ from markx.accounts.router import _address_out
 from markx.accounts.schemas import AddressOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound
-from markx.core.http import Db
+from markx.core.http import Db, client_ip
 from markx.core.schemas import IdempotencyKey
 from markx.core.storage import PUBLIC_FILE_CACHE, StoredFileMissing, get_public_storage
-from markx.images import gate_photos, selectors, service
+from markx.images import cards, gate_photos, selectors, service
 from markx.images.schemas import (
     GatePhotoLinkOut,
     ImageOrderIn,
@@ -49,6 +50,9 @@ from markx.images.schemas import (
 from markx.orders.router import Buyer
 
 public_router = APIRouter(tags=["catalog"])
+# PROVISIONAL (P-141-2): a chat asks once for each link, and everybody's from a few
+# addresses; drawing one costs a little work.
+CARDS_PER_MINUTE = 240
 admin_router = APIRouter(prefix="/admin", tags=["admin: pictures"])
 seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: pictures"])
 buyer_router = APIRouter(tags=["orders"])
@@ -411,3 +415,38 @@ def media(key: str) -> Response:
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )
+
+
+# -- the picture of a link that somebody sends (D-141) --------------------------------------
+
+
+def _card(picture: bytes) -> Response:
+    return Response(
+        picture, media_type="image/jpeg",
+        # Made for a chat, and nothing for a search engine's list of pictures.
+        headers={"Cache-Control": PUBLIC_FILE_CACHE, "X-Content-Type-Options": "nosniff",
+                 "X-Robots-Tag": "noindex"},
+    )  # fmt: skip
+
+
+def _throttle_cards(request: Request) -> None:
+    ratelimit.hit(
+        f"cards:ip:{client_ip(request) or 'unknown'}", CARDS_PER_MINUTE, timedelta(minutes=1)
+    )
+
+
+CardSlug = Annotated[str, Path(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=120)]
+
+
+@public_router.get("/cards/products/{slug}.jpg", response_class=Response)
+def product_card(slug: CardSlug, request: Request, db: Db) -> Response:
+    """A product's photo for a chat; none for a product that buyers do not see."""
+    _throttle_cards(request)
+    return _card(cards.product_card(db, slug))
+
+
+@public_router.get("/cards/stores/{slug}.jpg", response_class=Response)
+def store_card(slug: CardSlug, request: Request, db: Db) -> Response:
+    """A shop's own picture for a chat, while the shop trades and has one."""
+    _throttle_cards(request)
+    return _card(cards.store_card(db, slug))
