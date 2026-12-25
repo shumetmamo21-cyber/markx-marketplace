@@ -29,7 +29,7 @@ const ALL = {
   products: ["products", "catalog", "listings", "pictures", "asked-for", "reviews", "reports", "setup"],
   money: ["bills", "fees", "exports"],
   people: ["accounts", "data-requests", "staff"],
-  site: ["dashboard", "ops", "search", "delivery", "settings", "audit", "rules", "amharic"],
+  site: ["before-customers", "dashboard", "ops", "search", "delivery", "settings", "audit", "rules", "amharic"],
 };
 const EXPECTED: Record<string, Record<string, string[]>> = {
   super_admin: ALL,
@@ -71,9 +71,9 @@ describe("the staff menu", () => {
       for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
   }
-  it("has 29 pages, each once", () => {
-    expect(new Set(Object.values(ALL).flat()).size).toBe(29);
-    expect(Object.values(ALL).flat()).toHaveLength(29);
+  it("has 30 pages, each once", () => {
+    expect(new Set(Object.values(ALL).flat()).size).toBe(30);
+    expect(Object.values(ALL).flat()).toHaveLength(30);
   });
   it("shows nothing to a role with no capability", () => {
     expect(adminGroups("en", [], en)).toEqual([]);

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from markx.notifications.models import Outbox
 from markx.ops import checks
-from markx.ops.alerts import get_alert_sender
+from markx.ops.alerts import TelegramAlertSender, get_alert_sender
 from markx.ops.models import OpsAlert
 
 TOPIC_ALERT = "ops.alert"
@@ -105,7 +105,10 @@ def handle_alert(db: Session, row: Outbox) -> None:
         return
     state = str(payload.get("state", "opened"))
     text = alert.summary if state == "opened" else f"Resolved: {alert.summary}"
-    get_alert_sender().send(text=text, severity=alert.severity, state=state, key=alert.key)
+    sender = get_alert_sender()
+    sender.send(text=text, severity=alert.severity, state=state, key=alert.key)
+    if isinstance(sender, TelegramAlertSender):
+        alert.telegram_took_it_at = datetime.now(UTC)
 
 
 def open_alerts(db: Session) -> list[OpsAlert]:
