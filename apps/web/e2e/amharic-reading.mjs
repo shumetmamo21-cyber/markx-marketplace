@@ -93,7 +93,6 @@ try {
     expect(await main(boss).locator('[data-reader-link]').count() === 0, 'the link is shown again');
     await accessible(boss, `Amharic to read (${lang})`);
     await shot(boss, 'staff', lang);
-    await shot(boss, 'links', lang, main(boss).locator('[data-reader-links]'));
     await boss.setViewportSize({ width: 1280, height: 900 });
   }
   console.log('1 the super administrator finds "Amharic to read" in the menu and makes a link for a reader: copied, and shown once');

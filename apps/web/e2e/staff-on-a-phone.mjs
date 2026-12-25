@@ -158,7 +158,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   watch(wide, 'staff on a wide screen');
   await wide.goto(`${BASE}/en/admin/bills`, { waitUntil: 'networkidle' });
   const side = wide.getByRole('navigation', { name: words.en.admin.title }).filter({ visible: true });
-  expect(await side.count() === 1 && await side.getByRole('link').count() === 30 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
+  expect(await side.count() === 1 && await side.getByRole('link').count() === 31 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
   // And their own sign-in, beside "Sign out" (D-151).
   expect(await side.getByRole('link').last().innerText() === words.en.staffKeys.title, 'the own sign-in is not the last link beside the page');
   expect(await wide.locator('nav.bottom-bar').isVisible() === false, 'a bar at the bottom of a wide screen');
