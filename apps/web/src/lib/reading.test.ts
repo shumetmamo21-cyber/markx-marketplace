@@ -17,6 +17,7 @@ test("what stands in curly brackets must still be there, and nothing new", () =>
 
 test("a better text is another one, in Amharic letters", () => {
   expect(wrongWith("ጋሪ", " ጋሪ ")).toEqual({ kind: "same" });
+  expect(wrongWith("ጋሪ", "ጋሪ\u200e")).toEqual({ kind: "same" });
   expect(wrongWith("ጋሪ", "cart")).toEqual({ kind: "notAmharic" });
   expect(wrongWith("ጋሪ", "")).toEqual({ kind: "notAmharic" });
   expect(wrongWith("ጋሪ", "ጋሪዎ")).toBeNull();

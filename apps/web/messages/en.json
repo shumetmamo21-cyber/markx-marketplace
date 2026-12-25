@@ -3374,6 +3374,7 @@
     "unsent": "Answers that have not arrived yet: {count}. They are kept here.",
     "sendAgain": "Send them again",
     "staffToo": "What you mark here counts as read for everybody who reads.",
-    "linkEndedFor": "The link of {name} is ended."
+    "linkEndedFor": "The link of {name} is ended.",
+    "notArrivedStaff": "This has not arrived yet. Keep this page open until it has."
   }
 }

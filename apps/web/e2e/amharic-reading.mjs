@@ -157,6 +157,10 @@ try {
   await button(card(reader, third), en.right).tap();
   await card(reader, third).getByRole('alert').waitFor();
   expect(await card(reader, third).getAttribute('data-said') === 'no', 'a text that did not arrive counts as read');
+  await card(reader, third).getByText(en.notArrived, { exact: false }).waitFor();
+  // A change of it that is given up takes nothing away.
+  await button(card(reader, third), en.change).tap();
+  await button(card(reader, third), en.cancel).tap();
   connection.back();
   await card(reader, third).getByRole('button', { name: words.en.errors.tryAgain }).tap();
   await card(reader, third).getByText(en.saidRight).waitFor();

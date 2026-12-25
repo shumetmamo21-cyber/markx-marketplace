@@ -2229,6 +2229,7 @@
   "reading.nextChapter": ["/admin/amharic","/reading"],
   "reading.notAmharic": ["/admin/amharic","/admin/amharic/corrections","/reading"],
   "reading.notArrived": ["/admin/amharic","/reading"],
+  "reading.notArrivedStaff": ["/admin/amharic","/reading"],
   "reading.now": ["/admin/amharic/corrections"],
   "reading.openAgain": ["/admin/amharic","/reading"],
   "reading.part1": ["/admin/amharic","/reading"],

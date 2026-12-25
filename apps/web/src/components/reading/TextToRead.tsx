@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, around, fill, type Locale } from "@/lib/i18n";
-import { bracketsIn, type ReadingWords, wrongWith } from "@/lib/reading";
+import { bracketsIn, type ReadingWords, seen, wrongWith } from "@/lib/reading";
 import { AREA, BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { type Answer, keepTyped, sendAnswer, useAnswers } from "@/lib/unsent-answers";
 
@@ -58,7 +58,7 @@ export function TextToRead({ text, lang, t, staff, done, again }: { text: Text; 
       <p className="whitespace-pre-line wrap-anywhere text-sm text-slate">{before}<span lang="en">{text.en}</span>{after}</p>
       <p className="text-sm text-slate">{fill(r.where, { place: lang === "am" ? text.where_am : text.where_en })}</p>
       {writing ? (
-        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!wrong) say({ verdict: "better", better: better.trim() }); }}>
+        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!wrong) say({ verdict: "better", better: seen(better) }); }}>
           <label htmlFor={`${id}-better`} className="block text-sm font-semibold">{r.better}</label>
           <textarea ref={area} id={`${id}-better`} lang="am" rows={Math.min(8, 2 + Math.floor(better.length / 40))} maxLength={2000} value={better} onChange={(event) => keepTyped(text.hash, event.target.value)} aria-describedby={`${id}-wrong`} aria-invalid={wrong !== null && wrong.kind !== "same"} className={AREA} />
           {names.length ? <p className="text-sm">{fill(r.brackets, { names: names.join(" ") })}</p> : null}
@@ -86,7 +86,7 @@ export function TextToRead({ text, lang, t, staff, done, again }: { text: Text; 
       {/* Not scrolled to: the reader is at another text by now, and may be writing there. */}
       {failed !== undefined && !writing ? (
         <div className="space-y-2">
-          <p role={sent ? "alert" : undefined} className="font-semibold text-clay">{failed === "reading_text_changed" ? r.changed : <>{apiErrorText(t, failed)} {r.notArrived}</>}</p>
+          <p role={sent ? "alert" : undefined} className="font-semibold text-clay">{failed === "reading_text_changed" ? r.changed : <>{apiErrorText(t, failed)} {staff ? r.notArrivedStaff : r.notArrived}</>}</p>
           {failed === "reading_text_changed"
             ? <button type="button" onClick={again} className={`${BUTTON_QUIET} ${WIDE}`}>{r.openAgain}</button>
             : pending ? <button type="button" data-retry="" onClick={() => say({ verdict: pending.verdict, better: pending.better })} className={`${BUTTON_QUIET} ${WIDE}`}>{words.tryAgain}</button> : null}

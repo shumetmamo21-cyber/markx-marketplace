@@ -25,10 +25,14 @@ export const bracketsIn = (text: string): string[] => [...new Set(text.match(/\{
 
 export type Wrong = { kind: "missing" | "new"; names: string[] } | { kind: "same" | "notAmharic" } | null;
 
+/** Without the signs that nobody sees, as the API keeps it (`_UNSEEN` in
+ * `markx/amharic/service.py`). */
+export const seen = (better: string): string => better.replace(/\r\n/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\ufeff]/g, " ").trim();
+
 /** What is wrong with a better text, said while it is written; the API checks the same
  * (`markx/amharic/service.py`). */
 export function wrongWith(text: string, better: string): Wrong {
-  const now = better.trim();
+  const now = seen(better);
   const [had, has] = [bracketsIn(text), bracketsIn(now)];
   const missing = had.filter((name) => !has.includes(name));
   if (missing.length) return { kind: "missing", names: missing };

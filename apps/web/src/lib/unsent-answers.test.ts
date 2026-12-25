@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // What a reader said and MarkX does not have yet (D-157).
 const PUT = vi.fn();
-vi.mock("./api/browser", () => ({ browserApi: { PUT }, errorCode: (error: { error: { code: string } }) => error.error.code }));
+vi.mock("./api/browser", () => ({ browserApi: { PUT }, NETWORK_FAILED: "network_unavailable", isConnectionProblem: (code: string) => code.endsWith("_unavailable"), errorCode: (error: { error: { code: string } }) => error.error.code }));
 let seen: { kept: Record<string, unknown>; onWay: Record<string, true>; failed: Record<string, string>; arrived: Record<string, unknown> };
 vi.mock("react", () => ({ useSyncExternalStore: (_: unknown, now: () => typeof seen) => now() }));
 
@@ -57,6 +57,37 @@ describe("an answer that is on its way", () => {
     expect(PUT).not.toHaveBeenCalled();
     one.keepTyped(B, null);
     expect(phone.size).toBe(0);
+  });
+
+  it("comes back when a change of it is given up, also after the page was closed", async () => {
+    let one = await fresh();
+    one.beginAnswers(false);
+    PUT.mockResolvedValueOnce(broken);
+    await one.sendAnswer(false, A, { verdict: "better", better: "ጋሪ" });
+    one.keepTyped(A, "ጋሪ");
+    one.keepTyped(A, "ጋሪዎ");
+    expect(one.leftBehind(one.useAnswers(), [])).toEqual([]);
+    one = await fresh();
+    one.beginAnswers(false);
+    one.keepTyped(A, null);
+    seen = one.useAnswers();
+    expect(seen.kept[A]).toEqual({ verdict: "better", better: "ጋሪ" });
+    expect(one.leftBehind(seen as never, [])).toEqual([A]);
+  });
+
+  it("keeps no other one waiting when MarkX refuses it; without a network the rest is not tried", async () => {
+    const one = await fresh();
+    one.beginAnswers(false);
+    PUT.mockResolvedValue(broken);
+    await one.sendAnswer(false, A, { verdict: "right", better: null });
+    await one.sendAnswer(false, B, { verdict: "right", better: null });
+    PUT.mockClear();
+    await one.sendAll(false, [A, B]);
+    expect(PUT).toHaveBeenCalledTimes(1);
+    PUT.mockResolvedValueOnce({ error: { error: { code: "reading_same" } } }).mockResolvedValueOnce({ data: { verdict: "right", better: null } });
+    await one.sendAll(false, [A, B]);
+    seen = one.useAnswers();
+    expect([Object.keys(seen.kept), Object.keys(seen.arrived), seen.failed[A]]).toEqual([[A], [B], "reading_same"]);
   });
 
   it("of staff stays off the computer, which others use too", async () => {

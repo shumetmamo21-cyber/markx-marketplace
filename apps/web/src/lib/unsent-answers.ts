@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { browserApi, errorCode } from "./api/browser";
+import { browserApi, errorCode, isConnectionProblem, NETWORK_FAILED } from "./api/browser";
 
 // What a reader of the Amharic said and MarkX does not have yet (D-157). It stands here and
 // not in the text's own card, so that nothing is lost when the reader goes on to the next
@@ -11,9 +11,11 @@ import { browserApi, errorCode } from "./api/browser";
 // because other people use their computer too.
 
 export type Answer = { verdict: "right" | "better"; better: string | null };
+/** Said and not arrived, or (`typing`) written and not sent; `before`: what had not arrived
+ * when its writer began to change it. */
+type Kept = Answer & { typing?: true; before?: Answer };
 type State = {
-  /** Said and not arrived, or (`typing`) written and not sent. */
-  readonly kept: Readonly<Record<string, Answer & { typing?: true }>>;
+  readonly kept: Readonly<Record<string, Kept>>;
   readonly onWay: Readonly<Record<string, true>>;
   /** Why it did not arrive. */
   readonly failed: Readonly<Record<string, string>>;
@@ -41,13 +43,14 @@ function change(next: Partial<State>): void {
   for (const tell of listeners) tell();
 }
 
+const isAnswer = (one: Answer | null | undefined): boolean => (one?.verdict === "right" ? one.better === null : one?.verdict === "better" && typeof one.better === "string");
+
 /** What the phone kept, and nothing that is no answer. */
 export function keptOn(raw: string | null): State["kept"] {
   try {
     const all: unknown = JSON.parse(raw ?? "{}");
     if (typeof all !== "object" || all === null) return {};
-    return Object.fromEntries(Object.entries(all as Record<string, Answer & { typing?: true }>).filter(([hash, one]) =>
-      /^[0-9a-f]{32}$/.test(hash) && (one?.verdict === "right" ? one.better === null : one?.verdict === "better" && typeof one.better === "string")));
+    return Object.fromEntries(Object.entries(all as Record<string, Kept>).filter(([hash, one]) => /^[0-9a-f]{32}$/.test(hash) && isAnswer(one) && (one.before === undefined || isAnswer(one.before))));
   } catch {
     return {};
   }
@@ -62,7 +65,7 @@ export function beginAnswers(staff: boolean): void {
   if (staff) return;
   try {
     const kept = keptOn(localStorage.getItem(KEY));
-    state = { ...NOTHING, kept, failed: Object.fromEntries(Object.entries(kept).filter(([, one]) => !one.typing).map(([hash]) => [hash, "network_unavailable"])) };
+    state = { ...NOTHING, kept, failed: Object.fromEntries(Object.entries(kept).filter(([, one]) => !one.typing).map(([hash]) => [hash, NETWORK_FAILED])) };
   } catch {
     // no storage, so nothing was kept
   }
@@ -75,10 +78,14 @@ const subscribe = (tell: () => void) => {
 };
 export const useAnswers = (): State => useSyncExternalStore(subscribe, () => state, () => NOTHING);
 
-/** What stands in the box while it is written; null when it is given up. */
+/** What stands in the box while it is written; null when it is given up. What had not arrived
+ * before comes back then: giving up a change deletes no answer. */
 export function keepTyped(hash: string, better: string | null): void {
-  if (better === null) change({ kept: without(state.kept, hash), failed: without(state.failed, hash) });
-  else change({ kept: { ...state.kept, [hash]: { verdict: "better", better, typing: true } }, failed: without(state.failed, hash) });
+  const now = state.kept[hash];
+  const before = now?.typing ? now.before : now && { verdict: now.verdict, better: now.better };
+  if (better !== null) change({ kept: { ...state.kept, [hash]: { verdict: "better", better, typing: true, ...(before ? { before } : {}) } }, failed: without(state.failed, hash) });
+  else if (before) change({ kept: { ...state.kept, [hash]: before }, failed: { ...state.failed, [hash]: NETWORK_FAILED } });
+  else change({ kept: without(state.kept, hash), failed: without(state.failed, hash) });
 }
 
 /** Sends one answer; it stays here until MarkX has it. A text that MarkX no longer has takes
@@ -104,6 +111,11 @@ export const leftBehind = (all: State, shown: readonly string[]): string[] =>
 export async function sendAll(staff: boolean, hashes: readonly string[]): Promise<void> {
   for (const hash of hashes) {
     const answer = state.kept[hash];
-    if (answer && !answer.typing && !(await sendAnswer(staff, hash, { verdict: answer.verdict, better: answer.better }))) return;
+    if (!answer || answer.typing) continue;
+    if (await sendAnswer(staff, hash, { verdict: answer.verdict, better: answer.better })) continue;
+    // Without a connection, or past a limit, the others would not arrive either; one that
+    // MarkX refuses keeps nobody waiting.
+    const why = state.failed[hash] ?? "";
+    if (isConnectionProblem(why) || why === "rate_limited" || why === "reading_link_ended") return;
   }
 }
