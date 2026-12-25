@@ -14487,15 +14487,18 @@ value, no new question. **Nothing deployed.**
   holds the list to the API's code did not see the function in which the refusal is worded now; it looks at
   every such function, and at every list.
 - **`docs/DEPLOYMENT.md`** says how large a file nginx lets through since D-156.
-- The guide for shops says that the answer to an application also comes to Telegram, as the page of the
-  application does.
+- **What MarkX decided about an application** comes to Telegram in words of its own, with a button to the
+  shop's page: approved, not approved, something is not right yet. The page of D-156 promises that MarkX
+  tells the shop there; the message said only that there is a new one. The reason stays on MarkX. The guide
+  for shops says it too.
 - `rollback.md` says what an older release does on the database of D-155 to D-158.
 - `ARCHITECTURE.md`, `SETUP.md`, the list of what is never deleted, and two changed checks in the lists of
   D-156 and D-158.
 
 ### 2. What was changed among the existing tests
 
-`account-words.test.ts` reads one function more, and has one test more. None checks less.
+`account-words.test.ts` reads one function more, and has one test more. None checks less. New:
+`tests/api/test_d159_the_last_check.py`.
 
 ## Decisions that need the founder
 

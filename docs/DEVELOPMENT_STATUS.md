@@ -159,7 +159,8 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 Somebody with fresh eyes read the four parts as one change, and every test and journey ran on a fresh copy.
 One refusal had no words on the account page (a photo of a gate with too many pixels); it has them now, and
-the test that missed it is wider. Documents were put right. **Nothing was deployed.** Details:
+the test that missed it is wider. What MarkX decided about an application comes to Telegram in words of its
+own, with a button. Documents were put right. **Nothing was deployed.** Details:
 `docs/DECISIONS.md`, D-159.
 
 ## A forgotten staff password (25 December 2026, D-158)

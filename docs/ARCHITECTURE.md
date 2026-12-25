@@ -423,8 +423,8 @@ credentials.
 ## Pictures
 
 Blueprint F.6, D.5, D.26; D-062. `markx/images/`. An upload is decoded and
-re-encoded at once (`core/images.sanitize_image`, which also makes the photos of
-a shop's papers clean, D-156), so the camera's metadata
+re-encoded at once (`core/images.sanitize_photo`; the photos of a shop's papers go
+through `sanitize_image`, D-156), so the camera's metadata
 never reaches storage, and kept privately as the picture's source. The
 worker (`images.render`) renders WebP in two fixed sizes into
 `PublicStorage` and marks the picture `ready`; only ready pictures are

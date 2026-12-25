@@ -65,3 +65,25 @@ It reads which paper is not right, and why.
 <img src="apply-not-right-yet-phone-am.png" width="48%" alt="The shop sends one again, phone, Amharic"></p>
 <p><img src="apply-not-right-yet-desktop-en.png" width="48%" alt="The shop sends one again, computer, English">
 <img src="apply-not-right-yet-desktop-am.png" width="48%" alt="The shop sends one again, computer, Amharic"></p>
+
+## The answer in Telegram (D-159)
+
+Each with one button, “Open MarkX”, which leads to the shop's page.
+
+### Approved
+
+> MarkX: your shop is approved. Press the button below, and put up your first product.
+>
+> ማርክኤክስ፦ ሱቅዎ ጸድቋል። ከታች ያለውን ቁልፍ ይጫኑና የመጀመሪያ ምርትዎን ያስገቡ።
+
+### Not approved
+
+> MarkX: your shop's application was not approved. Press the button below to read more.
+>
+> ማርክኤክስ፦ የሱቅዎ ማመልከቻ አልጸደቀም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።
+
+### Something is not right yet
+
+> MarkX: something in your shop's application is not right yet. Press the button below: the page says what, and you send only that again.
+>
+> ማርክኤክስ፦ በሱቅዎ ማመልከቻ ውስጥ ገና ትክክል ያልሆነ ነገር አለ። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል፤ እሱን ብቻ እንደገና ይልካሉ።

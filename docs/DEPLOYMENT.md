@@ -620,7 +620,7 @@ certificate; **Real world** with a real certificate):
   (the largest that MarkX stores, 20 MB, plus the form's own bytes).
   `tests/deployment/test_proxy_upload_routes.py` fails when an upload
   route of the API is in neither, and the rehearsal sends 5 and 25 MB to
-  them, and 60 and 70 MB to the papers' own.
+  some of them, and also 60 and 70 MB to the papers' own.
 - Edge limits per address: 20 requests a second (burst 80) everywhere, 60
   a minute (burst 30) under `/api/v1/auth/`, 64 connections. Generous on
   purpose: many Ethiopian mobile users share one carrier address; the API's
