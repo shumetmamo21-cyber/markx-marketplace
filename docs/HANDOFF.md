@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000 — Small things before the first thirty shops (25 December 2026, D-155)
+
+Part 1 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c`, from
+`main` at `3c2779d`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-155.
+
+**For the founder, in plain words:**
+
+1. **A shop that was closed while its application waited** is no longer counted and no longer on the
+   list. You find it under "Seller applications", "Closed shops".
+2. **When you publish** the terms for buyers or the privacy notice, everybody who has an account is
+   told once in MarkX's own messages.
+3. **What needs you:** the value P-155-1.
+
+**For the next engineer:** what waits for a decision asks the rule that the decision itself asks
+(`sellers.selectors.waits_for_review`). A form that accepts MarkX's rules calls `router.refresh()`
+when `rulesChanged(code)`. Text for everybody goes through a job that keeps how far it came
+(`rules/telling.py`), never in one request.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000 — The last check of the four parts (25 December 2026, D-154)
 
 The end of the founder's request for the night of 24 December 2026. Branch

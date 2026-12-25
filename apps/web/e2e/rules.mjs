@@ -14,9 +14,13 @@
 // 4. A second version waits for its day, and the first one stays readable.
 // 5. The draft on A4 for the lawyer, without the bars of the page.
 // 6. What the fullest pages weigh once all four are published: linked at the foot, or a shop asked (D-154).
+// 7. The rules change while somebody fills in the form for an account, and for a shop: the page
+//    says so, shows the new version, and keeps what was typed (D-155).
+// 8. Everybody with an account is told of it once, in MarkX's own messages (D-155).
 //
 // It publishes, and what is published stays: it runs after the journeys that make accounts
 // and shops. The texts in it are examples.
+import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -294,7 +298,84 @@ try {
   expect(over.length === 0, `over the page-weight budget with the rules published:\n  ${over.map(weightOf).join('\n  ')}`);
   console.log(`6 ${heavy.length} pages with all four texts published, each within 210 KB before pictures and 170 KB of script; the heaviest: ${heavy.slice(0, 3).map(weightOf).join('; ')}`);
 
-  nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
+  // 7. Another version holds from one moment to the next, while the form stands open.
+  const newer = async (kind) => {
+    const { body: old } = await staff('GET', `/api/v1/admin/rules/${kind}`);
+    const more = await staff('PUT', `/api/v1/admin/rules/${kind}`, { body_en: `${old.body_en}\n\nOne line more.`, body_am: `${old.body_am}\n\nአንድ መስመር ተጨምሯል።`, revision: old.revision });
+    const done = await staff('POST', `/api/v1/admin/rules/${kind}/publish`, { revision: more.body.revision, holds_from: addis() });
+    expect(done.status === 200, `a newer ${kind}: ${JSON.stringify(done.body)}`);
+    return done.body.versions[0].version;
+  };
+  let told = 0;
+  for (const lang of ['am', 'en']) {
+    const w = words[lang];
+    const late = await opened('somebody whose form stands open');
+    await go(late, lang, '/register');
+    const typed = { name: 'Demo Late', email: `demo-late-${randomInt(1e9)}@example.com`, password: 'demo-only-long-password-2' };
+    for (const [field, value] of Object.entries(typed)) await late.fill(`input[name=${field}]`, value);
+    told = await newer('buyers');
+    const send = main(late).locator('form button[type=submit]');
+    await send.tap();
+    await main(late).getByRole('alert').filter({ hasText: w.apiErrors.markx_rules_changed }).waitFor();
+    for (const [field, value] of Object.entries(typed)) expect((await late.locator(`input[name=${field}]`).inputValue()) === value, `${field} is lost when the rules change (${lang})`);
+    await main(late).locator('form a[href$="/rules/buyers"]').waitFor();
+    await checked(late, `the rules changed while an account was made (${lang})`);
+    await shot(late, 'changed-account', lang);
+    await late.setViewportSize(PHONE.viewport);
+    await send.tap();
+    await late.waitForURL(`${BASE}/${lang}/account`);
+    // The same with a shop: a yes is for one version, so the box is empty again.
+    await go(late, lang, '/seller');
+    const shop = { ...application, legal_name: 'Demo Late PLC', trade_name: 'Demo Late', tin: String(randomInt(1e9, 9e9)), contact_phone: `0918${String(randomInt(1e6)).padStart(6, '0')}` };
+    for (const [field, value] of Object.entries(shop)) if (field !== 'kind') await main(late).locator(`[name=${field}]`).fill(value);
+    const yes = main(late).locator('input[name=rules]');
+    await yes.tap();
+    await newer('shops');
+    await main(late).getByRole('button', { name: w.seller.applySend }).tap();
+    await main(late).getByRole('alert').filter({ hasText: w.apiErrors.markx_rules_changed }).waitFor();
+    await late.waitForFunction(() => !document.querySelector('input[name=rules]').checked);
+    for (const [field, value] of Object.entries(shop)) if (field !== 'kind') expect((await main(late).locator(`[name=${field}]`).inputValue()) === value, `${field} is lost when the terms for shops change (${lang})`);
+    await checked(late, `the terms changed while a shop applied (${lang})`);
+    await shot(late, 'changed-shop', lang);
+    await late.setViewportSize(PHONE.viewport);
+    await main(late).getByRole('button', { name: w.seller.applySend }).tap();
+    expect(!/\/seller\/[0-9a-f-]{36}/.test(late.url()), 'the application went out without a yes to the new version');
+    await yes.tap();
+    await main(late).getByRole('button', { name: w.seller.applySend }).tap();
+    await late.waitForURL(/\/seller\/[0-9a-f-]{36}$/);
+    await late.close();
+  }
+  console.log('7 the rules changed while a form stood open: said, the new version is there to read and accept, and everything typed is kept; English and Amharic');
+
+  // 8. A pass of the worker, and everybody has it once. An account is told two minutes after it
+  // was made at the earliest, and right after the demo data came they are younger than that.
+  const works = () => {
+    const done = spawnSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api', import.meta.url), encoding: 'utf8' });
+    expect(done.status === 0, `the worker: ${done.stderr}`);
+  };
+  works();
+  for (let tries = 0; tries < 4; tries += 1) {
+    await go(owner, 'en', '/account?show=messages');
+    if (await main(owner).locator('a[href^="/en/rules/buyers"]').count()) break;
+    await owner.waitForTimeout(61_000);
+    works();
+  }
+  for (const lang of ['am', 'en']) {
+    await go(owner, lang, '/account?show=messages');
+    const message = main(owner).locator(`a[href="/${lang}/rules/buyers?version=${told}"]`);
+    await message.waitFor();
+    expect((await message.count()) === 1, `told ${await message.count()} times (${lang})`);
+    await checked(owner, `told of new rules (${lang})`);
+    await shot(owner, 'told', lang);
+    await owner.setViewportSize(PHONE.viewport);
+  }
+  await main(owner).locator(`a[href="/en/rules/buyers?version=${told}"]`).tap();
+  await owner.getByRole('heading', { level: 1, name: r.names.buyers }).waitFor();
+  await go(boss, 'en', '/admin/rules/buyers');
+  await main(boss).getByText(r.toldLead).waitFor();
+  console.log('8 everybody with an account finds one message about it, which leads to that version');
+
+  nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: 4 }, () => ['somebody whose form stands open', 409]), ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
   console.log('the rules of MarkX: PASSED');
 } finally {
   await browser.close();

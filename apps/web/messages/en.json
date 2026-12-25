@@ -945,8 +945,8 @@
     "number_does_not_sign_in": "This number does not sign in to this account now. Sign in with the account's email address and password.",
     "payment_not_reported": "The buyer has not asked MarkX for help with this order.",
     "description_required": "Say a few words about the item.",
-    "markx_rules_changed": "The rules of MarkX changed while this page was open. Load the page again and read them.",
-    "rules_not_accepted": "Read the terms for shops and accept them first."
+    "markx_rules_changed": "MarkX's rules changed while this page was open. What you typed is kept. Open the new version on this page and read it, then press the button again.",
+    "rules_not_accepted": "Read the terms for shops and accept them first. What you typed is kept."
   },
   "seller": {
     "title": "Seller centre",
@@ -1912,7 +1912,15 @@
     "removalPhone": "Phone number ends in {end}",
     "removalStopFor": "Keep the Telegram account of {name}",
     "removalPasswordNew": "A new password was chosen after this was asked, with nothing but a sign-in with Telegram. It may be the other person’s: speak with the owner, and make a recovery code for them afterwards.",
-    "navRules": "Rules of MarkX"
+    "navRules": "Rules of MarkX",
+    "sellersWaiting": "Waiting",
+    "sellersClosed": "Closed shops",
+    "noClosedSellers": "No shop is closed.",
+    "closedUndecided": "Closed before MarkX decided",
+    "closedPages": {
+      "newest": "Back to the newest",
+      "older": "Older ones"
+    }
   },
   "labels": {
     "staffRole": {
@@ -2333,7 +2341,9 @@
     "auth_telegram_removal_refused": "MarkX staff did not agree to take the Telegram account off your account. Nothing has changed.",
     "auth_telegram_removed": "The Telegram account, and the phone number that came with it, no longer belong to your MarkX account. You can connect another one.",
     "order_ended_by_staff": "MarkX staff ended order {code}. Read the reason; you can answer it for {days} days.",
-    "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days."
+    "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days.",
+    "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
+    "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3214,6 +3224,7 @@
       "rules_day_too_far": "Choose a day within a year. Is the year right?",
       "rules_not_found": "MarkX has not published this text."
     },
-    "shopThanks": "You accepted the terms for shops, version {version}."
+    "shopThanks": "You accepted the terms for shops, version {version}.",
+    "toldLead": "Everybody who has an account by then is told once, in MarkX's own messages, from which day it holds."
   }
 }

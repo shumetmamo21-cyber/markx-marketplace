@@ -15320,6 +15320,7 @@ export interface operations {
                 status?: ("applied" | "active" | "suspended" | "closed") | null;
                 review_state?: ("pending" | "needs_documents" | "approved" | "rejected") | null;
                 recheck_due?: boolean;
+                newest_first?: boolean;
                 after?: string | null;
                 limit?: number;
             };

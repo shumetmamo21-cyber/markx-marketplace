@@ -78,3 +78,19 @@ Also for an address nobody confirmed, while nothing was done with the account ye
 >
 > ማርክኤክስ የይለፍ ቃልዎን በኢሜይል በፍጹም አይጠይቅም።
 > የማርክኤክስ ድጋፍ፦ MarkX support
+
+## The closed shops, for staff (D-155)
+
+A shop that was closed while its application waited stands here and not among those that wait.
+
+<p><img src="fair-bills-closed-shops-phone-en.png" width="48%" alt="The closed shops, phone, English">
+<img src="fair-bills-closed-shops-phone-am.png" width="48%" alt="The closed shops, phone, Amharic"></p>
+<p><img src="fair-bills-closed-shops-desktop-en.png" width="48%" alt="The closed shops, computer, English">
+<img src="fair-bills-closed-shops-desktop-am.png" width="48%" alt="The closed shops, computer, Amharic"></p>
+
+Its page offers no decision, and still shows the earlier shops:
+
+<p><img src="fair-bills-closed-shop-phone-en.png" width="48%" alt="A shop closed before MarkX decided, phone, English">
+<img src="fair-bills-closed-shop-phone-am.png" width="48%" alt="A shop closed before MarkX decided, phone, Amharic"></p>
+<p><img src="fair-bills-closed-shop-desktop-en.png" width="48%" alt="A shop closed before MarkX decided, computer, English">
+<img src="fair-bills-closed-shop-desktop-am.png" width="48%" alt="A shop closed before MarkX decided, computer, Amharic"></p>

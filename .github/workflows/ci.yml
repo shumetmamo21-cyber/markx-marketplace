@@ -353,7 +353,7 @@ jobs:
       # A part that fails never stops the others: every test still runs.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     services: *api-services
     env: *api-settings
     defaults:

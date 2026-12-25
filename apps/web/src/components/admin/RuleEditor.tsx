@@ -172,6 +172,7 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
         <section aria-labelledby="publish" className={`${CARD} space-y-3 p-4`}>
           <h2 id="publish" className={HEADING}>{r.publish}</h2>
           <p className="text-sm text-slate">{r.publishLead}</p>
+          {kind === "buyers" || kind === "privacy" ? <p className="text-sm text-slate">{r.toldLead}</p> : null}
           {gaps.en + gaps.am > 0 ? <p className="font-semibold">{fill(r.publishGaps, { am: gaps.am, en: gaps.en })}</p> : null}
           {changed ? <p className="font-semibold">{r.publishSaveFirst}</p> : null}
           <label className="block space-y-1">

@@ -93,3 +93,28 @@ The published texts, before the way to reach MarkX.
 <img src="rules-help-phone-am.png" width="48%" alt="Help, phone, Amharic"></p>
 <p><img src="rules-help-desktop-en.png" width="48%" alt="Help, computer, English">
 <img src="rules-help-desktop-am.png" width="48%" alt="Help, computer, Amharic"></p>
+
+## The rules change while a form stands open (D-155)
+
+What was typed stays, and the new version is there to read. For an account:
+
+<p><img src="rules-changed-account-phone-en.png" width="48%" alt="The rules changed while an account was made, phone, English">
+<img src="rules-changed-account-phone-am.png" width="48%" alt="The rules changed while an account was made, phone, Amharic"></p>
+<p><img src="rules-changed-account-desktop-en.png" width="48%" alt="The rules changed while an account was made, computer, English">
+<img src="rules-changed-account-desktop-am.png" width="48%" alt="The rules changed while an account was made, computer, Amharic"></p>
+
+And for a shop, where the box is empty again:
+
+<p><img src="rules-changed-shop-phone-en.png" width="48%" alt="The terms changed while a shop applied, phone, English">
+<img src="rules-changed-shop-phone-am.png" width="48%" alt="The terms changed while a shop applied, phone, Amharic"></p>
+<p><img src="rules-changed-shop-desktop-en.png" width="48%" alt="The terms changed while a shop applied, computer, English">
+<img src="rules-changed-shop-desktop-am.png" width="48%" alt="The terms changed while a shop applied, computer, Amharic"></p>
+
+## Everybody with an account is told once (D-155)
+
+In MarkX's own messages, with the way to that version.
+
+<p><img src="rules-told-phone-en.png" width="48%" alt="The messages about new rules, phone, English">
+<img src="rules-told-phone-am.png" width="48%" alt="The messages about new rules, phone, Amharic"></p>
+<p><img src="rules-told-desktop-en.png" width="48%" alt="The messages about new rules, computer, English">
+<img src="rules-told-desktop-am.png" width="48%" alt="The messages about new rules, computer, Amharic"></p>

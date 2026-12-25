@@ -34,3 +34,10 @@ export function codeLabel<Group extends LabelGroup>(t: { labels: Pick<Messages["
   const labels: Record<string, string> = t.labels[group];
   return labels[code] ?? code;
 }
+
+/** How a closed shop ended, for staff: refused; closed before MarkX had decided, so that its
+ * "waiting for review" is over (D-155); or closed after it had been approved. */
+export function closedAs(t: { admin: Pick<Messages["admin"], "closedUndecided">; labels: Pick<Messages["labels"], "reviewState" | "sellerStatus"> }, reviewState: string): string {
+  if (reviewState === "rejected") return codeLabel(t, "reviewState", reviewState);
+  return reviewState === "approved" ? codeLabel(t, "sellerStatus", "closed") : t.admin.closedUndecided;
+}

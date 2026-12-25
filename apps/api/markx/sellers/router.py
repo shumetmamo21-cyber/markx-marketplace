@@ -701,12 +701,13 @@ def list_sellers(
     status: Literal["applied", "active", "suspended", "closed"] | None = None,
     review_state: Literal["pending", "needs_documents", "approved", "rejected"] | None = None,
     recheck_due: bool = False,
+    newest_first: bool = False,
     after: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[SellerListItemOut]:
     rows = selectors.staff_seller_list(
-        db, status=status, review_state=review_state, recheck_due=recheck_due, after=after,
-        limit=limit,
+        db, status=status, review_state=review_state, recheck_due=recheck_due,
+        newest_first=newest_first, after=after, limit=limit,
     )  # fmt: skip
     return [SellerListItemOut(**row) for row in rows]
 

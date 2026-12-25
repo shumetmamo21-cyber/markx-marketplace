@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (24 December 2026)
+## The state in short (25 December 2026)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -34,11 +34,12 @@
   get a new one by a link when it is lost (D-151); one line in Google's Cloud Shell leads the
   founder through what needs the founder's own Google account (D-152, never run on the real one);
   the founder writes and publishes the terms, the privacy notice and the text about returns
-  (D-153, none is published).
+  (D-153, none is published); a shop that was closed while its application waited waits no more,
+  and everybody with an account is told once of new terms or a new privacy notice (D-155).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-154 was deployed by the
+version the founder last put there; **none of D-126 to D-155 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -149,6 +150,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Small things before the first thirty shops (25 December 2026, D-155)
+
+Part 1 of the founder's request of 25 December 2026, branch `claude/zen-faraday-pw4a2c`, from `main`
+at `3c2779d`. Closed shops leave the lists of what waits; a form keeps what was typed when MarkX's
+rules change; everybody with an account is told once of new terms for buyers or a new privacy
+notice; the API tests run in five parts. One migration (`0052`), one PROVISIONAL value. **Nothing
+was deployed.** Details: `docs/DECISIONS.md`, D-155.
 
 ## The last check of the four parts together (24 December 2026, D-149)
 

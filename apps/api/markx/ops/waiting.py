@@ -26,6 +26,7 @@ from markx.accounts.models import (
     AccountRecoveryCode,
     DataRequest,
     RemovalStatus,
+    StaffMember,
     TeamInvitation,
     TeamInvitationStatus,
     TelegramRemoval,
@@ -50,7 +51,9 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.search.requests import waits_for_a_call
-from markx.sellers.models import ReviewState, Seller, SellerMember, Store
+from markx.sellers.models import Seller, SellerMember, Store
+from markx.sellers.selectors import waits_for_review
+from markx.teams.service import of_someone_who_can_join
 from markx.trust.models import (
     CaseStatus,
     DisputeCase,
@@ -158,7 +161,7 @@ def _applications(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
         db,
         _simple(
             Seller.submitted_at,
-            Seller.review_state == ReviewState.PENDING,
+            waits_for_review(),
             own=_mine(user_id, Seller.id),
         ),
     )
@@ -283,7 +286,9 @@ def _asked_for(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
 
 
 def _new_staff(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
-    """Somebody accepted the reader's own invitation to the staff: only they confirm it."""
+    """Somebody accepted the reader's own invitation to the staff: only they confirm it.
+    Not one whose account was blocked since, or who joined the staff through another
+    invitation: nobody can confirm those (D-155)."""
     return _waits(
         db,
         _simple(
@@ -292,6 +297,8 @@ def _new_staff(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
             TeamInvitation.status == TeamInvitationStatus.ACCEPTED,
             TeamInvitation.created_by_user_id == user_id,
             TeamInvitation.expires_at > now,
+            of_someone_who_can_join(),
+            ~exists().where(StaffMember.user_id == TeamInvitation.accepted_by_user_id),
         ),
     )
 

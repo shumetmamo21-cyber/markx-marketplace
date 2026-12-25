@@ -10,7 +10,7 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params) });
+  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -28,6 +28,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}` };
   // What somebody asked for (D-140): the product, when MarkX has it now.
   if (n.template === "request.added" && typeof p.product_slug === "string") return { text, href: `/${lang}/p/${p.product_slug}` };
+  // MarkX's terms for buyers or its privacy notice (D-155): that very version, also before its day.
+  if (n.template.startsWith("rules.")) return { text, href: `/${lang}/rules/${n.template === "rules.privacy" ? "privacy" : "buyers"}${typeof p.version === "number" ? `?version=${p.version}` : ""}` };
   if (n.template.startsWith("review.")) return { text, href: `/${lang}/reviews` };
   if (n.template === "account.data_request_answered") return { text, href: `${accountHref(lang, "help")}#privacy` };
   // About signing in: the part of the account where it is put right. "Sign out
@@ -55,4 +57,9 @@ export function pricesText(t: Pick<Messages, "notifications">, lang: Locale, pri
 /** The person's own words, and the note staff wrote to them (D-140). */
 function askedWords(p: Record<string, unknown>): Record<string, string> {
   return { words: typeof p.words === "string" ? p.words : "", note: typeof p.note === "string" && p.note ? ` ${p.note}` : "" };
+}
+
+/** A version of MarkX's rules and the day from which it holds (D-155). */
+function rulesDay(p: Record<string, unknown>, lang: Locale): Record<string, string> {
+  return typeof p.holds_from === "string" ? { day: formatDate(p.holds_from, lang), version: typeof p.version === "number" ? String(p.version) : "" } : {};
 }

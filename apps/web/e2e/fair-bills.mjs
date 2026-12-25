@@ -14,6 +14,9 @@
 // 3. Somebody else applies with the same TIN. They are told nothing about it.
 //    Staff see on the application the earlier shop, how it ended and what it
 //    did not pay. English and Amharic.
+// 4. They close the shop while the application waits (D-155): staff can neither approve nor
+//    refuse it, so it is counted nowhere and stands on no list of those that wait, but among
+//    the closed shops, still with the earlier one. English and Amharic.
 //
 // Each run makes two new people and two shops, and leaves them in the demo data.
 import { spawnSync } from 'node:child_process';
@@ -27,11 +30,21 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
-const am = JSON.parse(readFileSync(new URL('../messages/am.json', import.meta.url), 'utf8'));
+const [am, en] = ['am', 'en'].map((lang) => JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8')));
 const digits = (count) => Array.from({ length: count }, () => randomInt(10)).join('');
 const TIN = `9${digits(9)}`;
 const NAME = `Selam Phones ${digits(4)} (DEMO)`;
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/fair-bills-${name}.png`, fullPage: true }) : null);
+/** On a phone and on a computer. */
+const both = async (page, name, lang) => {
+  if (!shots) return;
+  await page.addStyleTag({ content: '.bottom-bar { position: static !important; }' });
+  for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    await shot(page, `${name}-${device}-${lang}`);
+  }
+};
 
 /** What no page does in a minute: a shop that was approved, sold, was billed
  * and closed; and, for staff, an application that was sent. */
@@ -147,6 +160,32 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 11, 1), status="sent", sal
     await shot(staff, `staff-${lang}`);
   }
   console.log('3 somebody else with the same TIN is told nothing; staff see the earlier shop, how it ended and its unpaid bill; English and Amharic');
+
+  // 4. Closed while it waited.
+  const waiting = async () => (await caller(staff)('GET', '/api/v1/admin/today')).body.waiting.find((one) => one.key === 'applications')?.count ?? 0;
+  const before = await waiting();
+  const [name] = (await staff.locator('h1').innerText()).split('\n');
+  expect((await caller(other)('POST', `/api/v1/seller/${secondId}/close`)).status === 200, 'closing a shop whose application waits');
+  expect(before >= 1 && await waiting() === before - 1, `counted ${before} before and ${await waiting()} after it was closed`);
+  for (const [lang, words] of [['am', am], ['en', en]]) {
+    const a = words.admin;
+    await staff.goto(`${BASE}/${lang}/admin/sellers`, { waitUntil: 'networkidle' });
+    expect(await main(staff).getByText(name).count() === 0, `a closed shop stands among those that wait (${lang})`);
+    await main(staff).getByRole('link', { name: a.sellersClosed }).click();
+    await staff.waitForURL(`${BASE}/${lang}/admin/sellers?show=closed`);
+    const row = main(staff).getByRole('listitem').filter({ hasText: name });
+    await row.getByText(a.closedUndecided).waitFor();
+    await accessible(staff, `the closed shops (${lang})`);
+    await fits(staff, `the closed shops (${lang})`);
+    await both(staff, 'closed-shops', lang);
+    await row.getByRole('link').click();
+    await staff.waitForURL(`${BASE}/${lang}/admin/sellers/${secondId}`);
+    await staff.locator('[data-earlier-shops="1"]').waitFor();
+    expect(await main(staff).getByRole('button', { name: a.rejectApplication }).count() === 0, `a decision is offered that MarkX refuses (${lang})`);
+    await accessible(staff, `a shop that was closed before MarkX decided (${lang})`);
+    await both(staff, 'closed-shop', lang);
+  }
+  console.log('4 closed while its application waited: no longer counted or on the list, found among the closed shops with the earlier one; English and Amharic');
   nothingElseWentWrong(Array.from({ length: refusals }, () => ['staff', 401]));
   console.log('fair bills: all steps passed');
 } finally {

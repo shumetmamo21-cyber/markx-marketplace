@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { safeTelegramSignInLink, signInStep, type TelegramSignInState } from "@/lib/telegram-sign-in";
 
@@ -160,6 +161,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rul
     setProblem(null);
     const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/create", { body: { rules_seen: rulesSeen } });
     setChoosing(false);
+    if (error && rulesChanged(errorCode(error))) router.refresh(); // the question stays, with the new version (D-155)
     if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     show(data);
   }

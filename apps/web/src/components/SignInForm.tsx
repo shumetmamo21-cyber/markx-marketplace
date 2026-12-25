@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { signInProblem } from "@/lib/sign-in-problem";
 
@@ -20,8 +21,9 @@ type Step = { kind: "phone" } | { kind: "code"; masked: string; minutes: number 
 // API's development check answers instead.
 //
 // `rulesSeen`: the versions of MarkX's rules the page shows to whoever has no account yet
-// (D-153); `rulesChanged` is said when they are others by now.
-export function SignInForm({ lang, t, next, dev, siteKey, rulesSeen, rulesChanged }: { lang: Locale; t: Messages["auth"]; next: string; dev: boolean; siteKey?: string; rulesSeen: Record<string, number>; rulesChanged: string }) {
+// (D-153); `changedText` is said when they are others by now, and the page
+// behind the form is read again (D-155).
+export function SignInForm({ lang, t, next, dev, siteKey, rulesSeen, changedText }: { lang: Locale; t: Messages["auth"]; next: string; dev: boolean; siteKey?: string; rulesSeen: Record<string, number>; changedText: string }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "phone" });
   const [phone, setPhone] = useState("");
@@ -30,7 +32,11 @@ export function SignInForm({ lang, t, next, dev, siteKey, rulesSeen, rulesChange
   const [botToken, setBotToken] = useState<string | null>(null);
   const [botReset, setBotReset] = useState(0);
 
-  const fail = (error: unknown) => setProblem({ code: errorCode(error), text: errorCode(error) === "markx_rules_changed" ? rulesChanged : signInProblem(t, error) });
+  const fail = (error: unknown) => {
+    const code = errorCode(error);
+    if (rulesChanged(code)) router.refresh();
+    setProblem({ code, text: rulesChanged(code) ? changedText : signInProblem(t, error) });
+  };
 
   if (step.kind === "phone") {
     return (

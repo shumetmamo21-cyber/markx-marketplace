@@ -28,6 +28,7 @@ const TEMPLATES = [
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
   "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
   "request.added", "request.not_yet",
+  "rules.buyers", "rules.privacy",
 ];
 
 describe("notifications", () => {
@@ -63,6 +64,14 @@ describe("notifications", () => {
     const params = { request_id: "r-1", words: "Kenwood mixer", note: "The red one." };
     expect(describeNotification(en, "en", { template: "request.added", params: { ...params, product_slug: "kenwood-mixer" } })).toEqual({ text: "MarkX has what you asked for: “Kenwood mixer”. Open it here. The red one.", href: "/en/p/kenwood-mixer" });
     expect(describeNotification(am, "am", { template: "request.not_yet", params: { ...params, note: null } })).toEqual({ text: "«Kenwood mixer» ጠይቀው ነበር። ማርክኤክስ ላይ ገና የለም።", href: null });
+  });
+  it("say from which day MarkX's rules hold, and lead to that version (D-155)", () => {
+    const params = { version: 3, holds_from: "2027-03-15" };
+    const said = describeNotification(en, "en", { template: "rules.buyers", params });
+    expect(said).toEqual({ text: "MarkX has published version 3 of its terms for buyers. It holds from 15 Mar 2027. Tap to read it. There is nothing you need to do.", href: "/en/rules/buyers?version=3" });
+    const other = describeNotification(am, "am", { template: "rules.privacy", params });
+    expect(other.href).toBe("/am/rules/privacy?version=3");
+    expect(other.text).not.toMatch(/[{}]/);
   });
   it("lead an answer about somebody's data to the part of the account where it is read (D-134)", () => {
     const answered = { template: "account.data_request_answered", params: { request_id: "r-1" } };
