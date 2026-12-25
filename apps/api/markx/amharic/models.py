@@ -38,14 +38,21 @@ class AmharicReading(UUIDPrimaryKey, CreatedAt, Base):
     decision; a reader's newer word about the same text stands in a newer row.
 
     `text_hash` is made of the Amharic and the English: when a later version of MarkX has
-    another text, no row is about it, and it counts as unread again.
+    another text, no row is about it, and it counts as unread again. `better_hash` is the same
+    of the better text. Once MarkX has that one the correction is finished for good
+    (`live_since`), also when a later version goes back to the older words.
     """
 
     __tablename__ = "amharic_readings"
     __table_args__ = (
         in_check("verdict", ("right", "better")),
         in_check("decision", ("taken", "left")),
-        CheckConstraint("(verdict = 'better') = (better is not null)", name="better_has_a_text"),
+        CheckConstraint(
+            "(verdict = 'better') = (better is not null) and "
+            "(verdict = 'better') = (better_hash is not null)",
+            name="better_has_a_text",
+        ),
+        CheckConstraint("live_since is null or decision = 'taken'", name="only_taken_is_live"),
         CheckConstraint("(link_id is null) <> (user_id is null)", name="one_reader"),
         CheckConstraint("decision is null or verdict = 'better'", name="only_better_is_decided"),
         CheckConstraint(
@@ -56,13 +63,14 @@ class AmharicReading(UUIDPrimaryKey, CreatedAt, Base):
         Index("ix_amharic_readings_text", "text_hash", "created_at"),
         Index(
             "uq_amharic_readings_one_taken", "text_hash", unique=True,
-            postgresql_where=text("decision = 'taken'"),
+            postgresql_where=text("decision = 'taken' and live_since is null"),
         ),
     )  # fmt: skip
 
     text_hash: Mapped[str] = mapped_column(Text, nullable=False)
     verdict: Mapped[str] = mapped_column(Text, nullable=False)
     better: Mapped[str | None] = mapped_column(Text)
+    better_hash: Mapped[str | None] = mapped_column(Text)
     link_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("amharic_reader_links.id", ondelete="RESTRICT")
     )
@@ -74,3 +82,4 @@ class AmharicReading(UUIDPrimaryKey, CreatedAt, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

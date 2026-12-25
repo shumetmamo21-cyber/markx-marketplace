@@ -26,7 +26,9 @@ export function ReaderLinks({ links, lang, t }: { links: ReaderLink[]; lang: Loc
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ at: string; code: string } | null>(null);
+  const [ended, setEnded] = useState<string | null>(null);
   const box = useRef<HTMLParagraphElement>(null);
+  const over = useRef<HTMLParagraphElement>(null);
 
   async function make() {
     setBusy(true);
@@ -50,8 +52,12 @@ export function ReaderLinks({ links, lang, t }: { links: ReaderLink[]; lang: Loc
     const { error } = await browserApi.DELETE("/api/v1/admin/amharic/links/{link_id}", { params: { path: { link_id: one.id } } });
     setBusy(false);
     if (error) return setProblem({ at: one.id, code: errorCode(error) });
-    setMade(null);
-    setShown((before) => before.map((other) => (other.id === one.id ? { ...other, works: false } : other)));
+    flushSync(() => {
+      setMade(null);
+      setEnded(one.name);
+      setShown((before) => before.map((other) => (other.id === one.id ? { ...other, works: false } : other)));
+    });
+    over.current?.focus();
   }
 
   return (
@@ -73,6 +79,7 @@ export function ReaderLinks({ links, lang, t }: { links: ReaderLink[]; lang: Loc
           <CopyOnce value={made.link} label={r.linkCopy} t={{ copied: r.linkCopied, copyFailed: r.copyFailed }} />
         </Note>
       ) : null}
+      {ended ? <p ref={over} tabIndex={-1} className="font-semibold">{fill(r.linkEndedFor, { name: ended })}</p> : null}
       {shown.length ? (
         <ul className="divide-y divide-line">
           {shown.map((one) => (

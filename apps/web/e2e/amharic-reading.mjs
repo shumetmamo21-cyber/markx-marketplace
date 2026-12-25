@@ -9,7 +9,9 @@
 // 2. The reader has only a phone and no account. They open the link: it is out of the address
 //    at once. They read: "Right" goes on to the next text; a better text that lost what stands
 //    in curly brackets is told so while it is written, and cannot be sent.
-// 3. The network breaks: the text says so where it stands, and "Try again" sends it.
+// 3. The network breaks: the text says so where it stands, and "Try again" sends it. One breaks
+//    off when the reader is on another page already: it is kept there, also when the page is
+//    closed, and sent again. What is only written survives a change of the language.
 // 4. On another day, without the link in the address: the same place, in both languages.
 // 5. Nothing else of MarkX opens with the link.
 // 6. The super administrator sees the old and the new text one above the other, takes one and
@@ -159,14 +161,47 @@ try {
   await card(reader, third).getByRole('button', { name: words.en.errors.tryAgain }).tap();
   await card(reader, third).getByText(en.saidRight).waitFor();
   await until(reader, (hash) => document.querySelector(`[data-text="${hash}"]`)?.getAttribute('aria-busy') === 'false', third, 'the text is still on its way');
-  console.log('3 the network broke: the text says so where it stands, and "Try again" sends it');
+  console.log('3 the network broke: the text says so where it stands, and "Try again" sends it; an answer that breaks off after the reader went on is not lost, nor what is only written');
+
+  // And while the reader is already in the next chapter; and what is only written.
+  const fourth = await unread(reader).first().getAttribute('data-text');
+  const now = reader.url();
+  const lost = `${await card(reader, fourth).locator('[data-amharic]').innerText()} ቀርፋፋ`;
+  let cutOff;
+  const gone = new Promise((done) => { cutOff = done; });
+  await reader.route('**/api/v1/reading/texts/*', async (route) => { await gone; connection.drop(); await route.abort('connectionfailed'); }, { times: 1 });
+  await button(card(reader, fourth), en.write).tap();
+  await card(reader, fourth).getByLabel(en.better, { exact: true }).fill(lost);
+  await button(card(reader, fourth), en.save).tap();
+  await card(reader, fourth).getByText(en.sending).waitFor();
+  await main(reader).getByRole('link', { name: en.toChapters }).first().tap();
+  await main(reader).getByRole('heading', { name: en.chapters }).waitFor();
+  cutOff();
+  const behind = main(reader).locator('[data-left-behind]');
+  await behind.getByText(said(en.unsent, { count: 1 })).waitFor();
+  await accessible(reader, 'an answer that did not arrive, on another page (en)');
+  connection.back();
+  await reader.reload(); // the phone was put away meanwhile
+  await button(behind, en.sendAgain).tap();
+  await behind.waitFor({ state: 'detached' });
+  await until(reader, (wanted) => document.querySelector('[data-progress]')?.getAttribute('data-progress').startsWith(`${wanted}/`), before + 4, 'the answer that was sent again is not counted');
+  await reader.goto(now);
+  await card(reader, fourth).locator('[data-better]').getByText(lost).waitFor();
+  const fifth = await unread(reader).first().getAttribute('data-text');
+  await button(card(reader, fifth), en.write).tap();
+  await card(reader, fifth).getByLabel(en.better, { exact: true }).fill('ግማሽ');
+  await reader.goto(now.replace('/en/', '/am/'));
+  expect(await card(reader, fifth).getByLabel(am.better, { exact: true }).inputValue() === 'ግማሽ', 'what was written is lost with the language');
+  await button(card(reader, fifth), am.cancel).tap();
+  await reader.goto(now);
+  await unread(reader).first().waitFor();
 
   // 4. Another day.
   const place = reader.url();
   const next = await unread(reader).first().getAttribute('data-text');
   await reader.goto(`${BASE}/am/reading`);
   await main(reader).getByRole('heading', { name: am.chapters }).waitFor();
-  expect(await progress(reader) === before + 3, `read: ${await progress(reader)}, before ${before}`);
+  expect(await progress(reader) === before + 4, `read: ${await progress(reader)}, before ${before}`);
   await reader.goto(place.replace('/en/', '/am/'));
   await until(reader, (hash) => document.activeElement?.closest('[data-text]')?.getAttribute('data-text') === hash, next, 'the reader does not go on at the same place');
   await accessible(reader, 'a chapter (am)');
@@ -206,7 +241,7 @@ try {
 
   // 6. The founder decides.
   await boss.goto(`${BASE}/en/admin/amharic`);
-  await main(boss).getByRole('link', { name: /corrections wait for you$/ }).click();
+  await main(boss).getByRole('link', { name: new RegExp(`^${en.correctionsWait.split('{')[0]}`) }).click();
   await boss.waitForURL(`${BASE}/en/admin/amharic/corrections`);
   const mine = (text) => main(boss).locator('[data-correction]').filter({ hasText: NAME }).filter({ hasText: text });
   for (const lang of ['am', 'en']) {
@@ -247,7 +282,7 @@ try {
   await unread(reader).first().waitFor();
   await boss.goto(`${BASE}/en/admin/amharic`);
   await main(boss).getByRole('button', { name: `${en.linkEnd}: ${NAME}` }).click();
-  await main(boss).locator('[data-reader=over]').filter({ hasText: NAME }).waitFor();
+  await main(boss).locator('[data-reader=over]').filter({ hasText: NAME }).first().waitFor();
   await button(unread(reader).first(), en.right).tap();
   await main(reader).getByRole('alert').filter({ hasText: en.linkEnded }).waitFor();
   for (const lang of ['am', 'en']) {
@@ -258,7 +293,17 @@ try {
     await shot(reader, 'ended', lang);
     await reader.setViewportSize(DEVICE.viewport);
   }
-  console.log('7 the link is ended: the open page says so, and so does the link');
+  // A new one, opened in the same tab.
+  await boss.bringToFront();
+  await main(boss).locator('[data-reader-links]').getByLabel(en.linkName).fill(NAME);
+  await button(main(boss).locator('[data-reader-links]'), en.linkMake).click();
+  const newer = (await main(boss).locator('[data-reader-link]').innerText()).trim();
+  await reader.goto(newer);
+  await main(reader).getByRole('heading', { name: am.chapters }).waitFor();
+  expect(!reader.url().includes('#'), `the new link stays in the address: ${reader.url()}`);
+  await main(boss).getByRole('button', { name: `${en.linkEnd}: ${NAME}` }).click();
+  await until(boss, (text) => document.activeElement?.textContent === text, said(en.linkEndedFor, { name: NAME }), 'after ending a link the keyboard is not at its words');
+  console.log('7 the link is ended: the open page says so, and so does the link; a new one opens in the same tab');
 
   const refused = Array.from({ length: 20 }, () => ['reader', 401]);
   nothingElseWentWrong([...refused, ['staff', 401], ['staff', 401]]);

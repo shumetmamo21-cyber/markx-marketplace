@@ -13,6 +13,7 @@ super administrator: "Take it" or "Leave it". What was taken is printed on the s
 
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from collections.abc import Sequence
@@ -43,6 +44,8 @@ LINK_WORKS = timedelta(days=60)
 # A person reads some hundred texts in an hour.
 SAID_IN_AN_HOUR = 1500
 LANGUAGES = ("am", "en")
+
+_UNSEEN = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\u200e\u200f\u202a-\u202e\ufeff]")
 
 Decision = Literal["taken", "left"]
 State = Literal["waiting", "taken", "left"]
@@ -147,8 +150,40 @@ def progress(db: Session) -> Progress:
             AmharicReading.text_hash, AmharicReading.created_at.desc(), AmharicReading.id.desc()
         )
     )
-    said = {one.text_hash: one for one in newest}
+    over = _finished(db)
+    said = {one.text_hash: one for one in newest if not _is_over(one, over)}
     return Progress(texts.chapters(texts.every_text(db)), said)
+
+
+def _finished(db: Session) -> dict[str, datetime]:
+    """Since when a taken correction of a text is on MarkX: what was said of that text before
+    is over, and counts no more should the older words ever come back."""
+    rows = db.execute(
+        select(AmharicReading.text_hash, func.max(AmharicReading.live_since))
+        .where(AmharicReading.live_since.is_not(None))
+        .group_by(AmharicReading.text_hash)
+    )
+    return {text_hash: since for text_hash, since in rows if since is not None}
+
+
+def _is_over(one: AmharicReading, finished: dict[str, datetime]) -> bool:
+    return one.text_hash in finished and one.created_at <= finished[one.text_hash]
+
+
+def note_live(db: Session, now: datetime) -> int:
+    """The daily job (`ops/retention.py`), and before the list is printed or decided upon: a
+    taken correction whose text MarkX has now is finished."""
+    current = {one.hash for one in texts.every_text(db)}
+    rows = db.scalars(
+        select(AmharicReading)
+        .where(AmharicReading.decision == "taken", AmharicReading.live_since.is_(None))
+        .with_for_update()
+    ).all()
+    live = [one for one in rows if one.better_hash in current and one.text_hash not in current]
+    for one in live:
+        one.live_since = now
+    db.flush()
+    return len(live)
 
 
 def _text(db: Session, text_hash: str) -> AmharicText:
@@ -160,7 +195,8 @@ def _text(db: Session, text_hash: str) -> AmharicText:
 
 
 def _checked(text: AmharicText, better: str) -> str:
-    better = better.replace("\r\n", "\n").strip()
+    # A sign that nobody sees, such as a tab, is a space.
+    better = _UNSEEN.sub(" ", better.replace("\r\n", "\n")).strip()
     if not texts.LETTER.search(better):
         raise ValidationFailed("reading_not_amharic", "Write the better text in Amharic letters.")
     if better == text.am:
@@ -196,10 +232,15 @@ def say(
         if not works(reader.link):
             raise link_ended()
     before = db.scalar(_of_reader(reader).where(AmharicReading.text_hash == text_hash).limit(1))
-    if before is not None and (before.verdict, before.better) == (verdict, words):
+    if (
+        before is not None
+        and (before.verdict, before.better) == (verdict, words)
+        and not _is_over(before, _finished(db))
+    ):
         return before  # sent once more, because the answer was lost
     said = AmharicReading(
         id=uuid7(), text_hash=text_hash, verdict=verdict, better=words, created_at=_now(),
+        better_hash=texts.text_hash(words, text.en) if words is not None else None,
         link_id=reader.link.id if reader.link else None,
         user_id=reader.user.id if reader.user else None,
     )  # fmt: skip
@@ -251,7 +292,12 @@ def corrections(db: Session, state: State) -> list[Correction]:
         )  # fmt: skip
     else:
         query = query.where(AmharicReading.decision == state)
-    rows = [one for one in db.scalars(query) if one.text_hash in current]
+    over = _finished(db)
+    rows = [
+        one
+        for one in db.scalars(query)
+        if one.text_hash in current and one.live_since is None and not _is_over(one, over)
+    ]
     names = _names(db, rows)
     rows.sort(key=lambda one: (current[one.text_hash][0], one.created_at, one.id))
     return [Correction(current[one.text_hash][1], one, names[one.id]) for one in rows]
@@ -284,9 +330,10 @@ def decide(db: Session, actor: Actor, reading_id: uuid.UUID, decision: Decision)
     # Everybody who decides about this text waits here for the one before.
     db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"amharic:{reading.text_hash}"))))
     db.refresh(reading)
+    over = _is_over(reading, _finished(db))
     text = next((one for one in texts.every_text(db) if one.hash == reading.text_hash), None)
     waiting = {one.reading.id for one in corrections(db, "waiting")}
-    if text is None or (reading.decision is None and reading.id not in waiting):
+    if text is None or over or (reading.decision is None and reading.id not in waiting):
         raise Conflict(
             "reading_correction_gone", "Another correction came in, or the text changed."
         )
@@ -297,7 +344,9 @@ def decide(db: Session, actor: Actor, reading_id: uuid.UUID, decision: Decision)
         db.execute(
             update(AmharicReading)
             .where(
-                AmharicReading.text_hash == reading.text_hash, AmharicReading.decision == "taken"
+                AmharicReading.text_hash == reading.text_hash,
+                AmharicReading.decision == "taken",
+                AmharicReading.live_since.is_(None),
             )
             .values(decision="left", decided_at=now, decided_by_user_id=actor.user_id)
         )

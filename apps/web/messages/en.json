@@ -3321,7 +3321,7 @@
     "linkUnused": "Not opened yet",
     "linkEnd": "End this link",
     "corrections": "Corrections",
-    "correctionsWait": "{count} corrections wait for you",
+    "correctionsWait": "Corrections that wait for you: {count}",
     "correctionsLead": "“Take it” changes nothing on MarkX yet: the texts that you take are put in with a later version.",
     "correctionsNone": "No correction here.",
     "waiting": "To decide",
@@ -3362,10 +3362,18 @@
       "language": "the switch between the languages",
       "categories": "the names of the categories",
       "andMore": "{places}, and other pages",
-      "reading": "the pages for reading the Amharic"
+      "reading": "the pages for reading the Amharic",
+      "zones": "the names of the delivery zones and areas",
+      "details": "the names of a product's details, such as its colour"
     },
     "save": "Send",
     "cancel": "Cancel",
-    "copyFailed": "Copying did not work here. Press and hold the link to copy it."
+    "copyFailed": "Copying did not work here. Press and hold the link to copy it.",
+    "sending": "On its way…",
+    "notArrived": "This has not arrived yet. It is kept on this phone.",
+    "unsent": "Answers that have not arrived yet: {count}. They are kept here.",
+    "sendAgain": "Send them again",
+    "staffToo": "What you mark here counts as read for everybody who reads.",
+    "linkEndedFor": "The link of {name} is ended."
   }
 }

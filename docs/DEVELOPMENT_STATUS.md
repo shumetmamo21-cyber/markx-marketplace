@@ -156,7 +156,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 ## Somebody reads all the Amharic (25 December 2026, D-157)
 
-A page in the staff area with all 3,348 Amharic texts of MarkX in 43 chapters, each with its English and
+A page in the staff area with all Amharic texts of MarkX, some 3,350, in 43 chapters, each with its English and
 where it is met; the same for a reader with only a link; "Take it" or "Leave it" for the founder; a command
 that prints the taken corrections, and a tool that puts them into the files. One migration (`0054`), three
 PROVISIONAL values. **Nothing was deployed, and nobody has read a text yet.** Details: `docs/DECISIONS.md`, D-157.

@@ -9,14 +9,28 @@ import { apiErrorText, around, fill, type Locale } from "@/lib/i18n";
 import type { ReadingWords } from "@/lib/reading";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 
+import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 
 type Correction = components["schemas"]["CorrectionOut"];
 type Decision = "taken" | "left";
 
+/** Some of the corrections, and the way to the next ones. Those that were decided leave the
+ * list that waits, so the next page begins that much earlier. */
+export function Corrections({ some, from, more, next, waits, lang, t }: { some: Correction[]; from: number; more: boolean; next: { href: string; label: string }; waits: boolean; lang: Locale; t: ReadingWords }) {
+  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  const start = from + some.length - (waits ? decided.size : 0);
+  return (
+    <>
+      <ul className="space-y-4">{some.map((one) => <CorrectionCard key={one.id} correction={one} lang={lang} t={t} decided={() => setDecided((before) => new Set([...before, one.id]))} />)}</ul>
+      {more ? <PageLink href={`${next.href}&from=${start}`} className={BUTTON_QUIET}>{next.label}</PageLink> : null}
+    </>
+  );
+}
+
 /** The text as it is and the better one, one above the other (D-157): "Take it" or "Leave
  * it". The card stays where it is, so that a slip of the finger can be put right. */
-export function CorrectionCard({ correction: c, lang, t }: { correction: Correction; lang: Locale; t: ReadingWords }) {
+function CorrectionCard({ correction: c, lang, t, decided }: { correction: Correction; lang: Locale; t: ReadingWords; decided: () => void }) {
   const r = t.reading;
   const [before, after] = around(r.english, "text");
   const [decision, setDecision] = useState<Decision | null>(c.decision);
@@ -28,7 +42,10 @@ export function CorrectionCard({ correction: c, lang, t }: { correction: Correct
     const { error } = await browserApi.POST("/api/v1/admin/amharic/corrections/{reading_id}", { params: { path: { reading_id: c.id } }, body: { decision: what } });
     setBusy(null);
     if (error) setProblem({ code: errorCode(error), of: what });
-    else setDecision(what);
+    else {
+      setDecision(what);
+      decided();
+    }
   }
   return (
     <li className={`${CARD} space-y-3 p-4`} data-correction={decision ?? "waiting"}>

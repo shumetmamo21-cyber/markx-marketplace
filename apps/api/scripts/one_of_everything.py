@@ -58,8 +58,9 @@ ROWS: dict[str, dict[str, Any]] = {
     "account_invitations": {"kind": "seller_member", "seller_id": A_PARENT},
     # One reader, by a link; and a correction that was taken.
     "amharic_readings": {
-        "verdict": "better", "better": "{count} ዕቃዎች", "link_id": A_PARENT, "decision": "taken",
-        "decided_by_user_id": A_PARENT, "decided_at": LATER,
+        "verdict": "better", "better": "{count} ዕቃዎች", "better_hash": "0" * 32,
+        "link_id": A_PARENT, "decision": "taken",
+        "decided_by_user_id": A_PARENT, "decided_at": LATER, "live_since": LATER,
     },
     "carts": {"user_id": A_PARENT},
     "digital_assets": {

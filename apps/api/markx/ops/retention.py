@@ -120,6 +120,7 @@ from markx.accounts.models import (
     TelegramUpdate,
     User,
 )
+from markx.amharic import service as amharic
 from markx.audit.service import Actor, record_by
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
@@ -247,6 +248,7 @@ def prune(db: DbSession, now: datetime) -> int:
     )
     ended = team_invitations.note_expired(db, now)
     keys_given_up = staff_keys.note_expired(db, now)
+    amharic.note_live(db, now)  # D-157: corrections that a new version has
     team_links = _deleted(
         db.execute(
             delete(TeamInvitation).where(

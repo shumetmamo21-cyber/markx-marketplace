@@ -56,16 +56,23 @@ def upgrade() -> None:
         sa.Column("text_hash", sa.Text(), nullable=False),
         sa.Column("verdict", sa.Text(), nullable=False),
         sa.Column("better", sa.Text(), nullable=True),
+        sa.Column("better_hash", sa.Text(), nullable=True),
         sa.Column("link_id", ID, nullable=True),
         sa.Column("user_id", ID, nullable=True),
         sa.Column("decision", sa.Text(), nullable=True),
         sa.Column("decided_by_user_id", ID, nullable=True),
         sa.Column("decided_at", WHEN, nullable=True),
+        sa.Column("live_since", WHEN, nullable=True),
         sa.Column("created_at", WHEN, server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint("verdict in ('right', 'better')", name=op.f(f"ck_{r}_verdict_allowed")),
         sa.CheckConstraint("decision in ('taken', 'left')", name=op.f(f"ck_{r}_decision_allowed")),
         sa.CheckConstraint(
-            "(verdict = 'better') = (better is not null)", name=op.f(f"ck_{r}_better_has_a_text")
+            "(verdict = 'better') = (better is not null) and "
+            "(verdict = 'better') = (better_hash is not null)",
+            name=op.f(f"ck_{r}_better_has_a_text"),
+        ),
+        sa.CheckConstraint(
+            "live_since is null or decision = 'taken'", name=op.f(f"ck_{r}_only_taken_is_live")
         ),
         sa.CheckConstraint(
             "(link_id is null) <> (user_id is null)", name=op.f(f"ck_{r}_one_reader")
@@ -93,7 +100,7 @@ def upgrade() -> None:
     op.create_index("ix_amharic_readings_text", r, ["text_hash", "created_at"])
     op.create_index(
         "uq_amharic_readings_one_taken", r, ["text_hash"], unique=True,
-        postgresql_where=sa.text("decision = 'taken'"),
+        postgresql_where=sa.text("decision = 'taken' and live_since is null"),
     )  # fmt: skip
     # Names of readers, and what they wrote: nothing of it is for figures.
     op.execute(f"revoke all on {t}, {r} from markx_readonly")

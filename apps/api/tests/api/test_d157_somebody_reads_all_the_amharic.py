@@ -3,6 +3,7 @@ that opens nothing else, or in the staff area; the founder decides about each co
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import Iterator
@@ -14,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
-from markx.amharic import taken, texts
+from markx.amharic import service, taken, texts
 from markx.amharic.models import AmharicReaderLink, AmharicReading
 from markx.audit.models import AuditLog
 from markx.main import app
@@ -120,6 +121,35 @@ def test_the_names_of_the_categories_are_read_as_they_stand_in_the_database(
     assert (found["am"], found["verdict"]) == ("ፋኖሶች", None)
 
 
+def test_the_other_names_that_staff_give_are_read_too(founder: ApiClient) -> None:
+    zone = founder.post(
+        "/admin/delivery/zones",
+        json={"code": "far_157", "name_en": "Far (DEMO)", "name_am": "ሩቅ", "position": 1},
+    )
+    assert zone.status_code == 201, zone.text
+    area = founder.post(
+        f"/admin/delivery/zones/{zone.json()['id']}/areas",
+        json={"name_en": "Hill (DEMO)", "name_am": "ኮረብታ", "position": 1},
+    )
+    assert area.status_code == 201, area.text
+    attribute = founder.post(
+        "/admin/catalog/attributes",
+        json={"code": "shade_157", "data_type": "option", "name_en": "Shade (DEMO)",
+              "name_am": "ጥላ",
+              "options": [{"code": "dark", "label_en": "Dark (DEMO)", "label_am": "ጥቁር"}]},
+    )  # fmt: skip
+    assert attribute.status_code == 201, attribute.text
+    zones = "the names of the delivery zones and areas"
+    details = "the names of a product's details, such as its colour"
+    for english, amharic, where in (
+        ("Far (DEMO)", "ሩቅ", zones), ("Hill (DEMO)", "ኮረብታ", zones),
+        ("Shade (DEMO)", "ጥላ", details), ("Dark (DEMO)", "ጥቁር", details),
+    ):  # fmt: skip
+        found = _with(founder, english, "/admin/amharic")
+        assert (found["am"], found["where_en"]) == (amharic, where)
+        assert found["where_am"]
+
+
 def test_the_texts_of_the_rules_are_not_part_of_it(founder: ApiClient, db: DbSession) -> None:
     from markx.rules import service as rules
 
@@ -208,6 +238,16 @@ def test_brackets_may_stand_elsewhere_in_the_better_text(founder: ApiClient) -> 
         f"/reading/texts/{one['hash']}", json={"verdict": "better", "better": "ዕቃዎች፦ {count}"}
     )
     assert kept.status_code == 200
+
+
+def test_a_sign_that_nobody_sees_does_not_stay_in_a_better_text(founder: ApiClient) -> None:
+    reader = _reader(founder)
+    one = _with(reader, CART_ITEMS)
+    kept = reader.put(
+        f"/reading/texts/{one['hash']}",
+        json={"verdict": "better", "better": "{count}\tዕቃ\u200fዎች\x07"},
+    )
+    assert kept.json()["better"] == "{count} ዕቃ ዎች"
 
 
 def test_only_a_text_that_was_changed_counts_as_unread_again(
@@ -441,3 +481,44 @@ def test_a_taken_correction_of_a_text_that_changed_is_not_printed(
         texts, "_of_the_program", lambda: tuple(t for t in program if t.en != CART_ITEMS)
     )
     assert _printed(capsys) == []
+
+
+def test_a_correction_that_was_on_markx_never_comes_back(
+    founder: ApiClient, db: DbSession, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    """A text is corrected, and the correction itself is corrected back later."""
+    reader = _reader(founder)
+    program = texts._of_the_program()
+    old = next(one for one in program if one.en == CART_ITEMS)
+    new = dataclasses.replace(old, am="{count} ሌላ", hash=texts.text_hash("{count} ሌላ", old.en))
+
+    def deploy(now: texts.AmharicText) -> None:
+        version = tuple(now if one.en == CART_ITEMS else one for one in program)
+        monkeypatch.setattr(texts, "_of_the_program", lambda: version)
+
+    def correct(better: str) -> None:
+        one = _with(reader, CART_ITEMS)
+        assert one["verdict"] is None
+        said = {"verdict": "better", "better": better}
+        assert reader.put(f"/reading/texts/{one['hash']}", json=said).status_code == 200
+        [item] = founder.get("/admin/amharic/corrections").json()["items"]
+        path = f"/admin/amharic/corrections/{item['id']}"
+        assert founder.post(path, json={"decision": "taken"}).status_code == 200
+        assert [entry["better"] for entry in _printed(capsys)] == [better]
+
+    correct(new.am)
+    deploy(new)
+    # The daily job sees that MarkX has it.
+    assert service.note_live(db, datetime.now(UTC)) == 1
+    db.commit()
+    assert _printed(capsys) == []
+    correct(old.am)
+    deploy(old)
+    assert _printed(capsys) == []
+    # What was said of the older words before is over: they are unread, and can be corrected.
+    assert _with(reader, CART_ITEMS)["verdict"] is None
+    for state in ("waiting", "taken", "left"):
+        shown = founder.get(f"/admin/amharic/corrections?state={state}").json()
+        assert shown["items"] == [], state
+    correct(new.am)

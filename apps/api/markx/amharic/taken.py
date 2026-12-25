@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import UTC, datetime
 
 from markx.amharic import service
 from markx.core.db import session_scope
@@ -18,6 +19,7 @@ from markx.core.db import session_scope
 
 def main() -> int:
     with session_scope() as db:
+        service.note_live(db, datetime.now(UTC))
         taken = [
             {
                 "am": one.text.am, "en": one.text.en, "better": one.reading.better,

@@ -10,7 +10,7 @@ write to Telegram, by email and by SMS, and in the few words of the web app's ow
 
 A correction that does not fit is refused, said with its reason, and nothing of it is written:
 the text is not there any more, something in curly brackets is missing or new, there is no
-Amharic in it, or it is a category's name, which staff change under "Catalogue setup".
+Amharic in it, or it is a name that stands in the database (`IN_THE_DATABASE`).
 The others are put in all the same. Afterwards the list of the texts is written anew; run the
 tests, and look at the difference before it is committed (docs/runbooks/amharic-corrections.md).
 
@@ -32,6 +32,14 @@ from scripts.amharic_sources import API, Found, every_text
 
 LINE = 84  # characters of one piece of a long text in Python, before what stands around it
 LONGEST = 2000
+# Names that staff gave: where to give them another one.
+IN_THE_DATABASE = {
+    "category": "change it in the staff area, under “Catalogue setup”",
+    "zone": "change it in the staff area, under “Delivery zones”",
+    "area": "make a new one in the staff area, under “Delivery zones”, and switch this one off",
+    "attribute": "no page changes it yet; ask an engineer",
+    "option": "no page changes it yet; ask an engineer",
+}
 
 
 def _say(line: str) -> None:
@@ -149,12 +157,9 @@ def take(entries: list[dict[str, str]]) -> tuple[dict[Path, str], list[str], lis
         am, en, better = one["am"], one["en"], one["better"]
         name = f"{am[:60]}{'…' if len(am) > 60 else ''} ({en[:60]}{'…' if len(en) > 60 else ''})"
         try:
-            if one["where"].startswith("category:"):
-                slug = one["where"].removeprefix("category:")
-                raise DoesNotFit(
-                    f"a category's name ({slug}): change it in the staff area, "
-                    "under “Catalogue setup”"
-                )
+            kind = one["where"].partition(":")[0]
+            if kind in IN_THE_DATABASE and one["where"] != kind:
+                raise DoesNotFit(f"{one['where']} stands in the database: {IN_THE_DATABASE[kind]}")
             if (am, en) in seen:
                 raise DoesNotFit("two corrections for one text")
             _check(am, better)

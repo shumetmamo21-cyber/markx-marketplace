@@ -14358,9 +14358,10 @@ paid resource, no money.** Three PROVISIONAL values, P-157-1 to P-157-3, and no 
 ### 1. The list of the texts
 
 - **`apps/api/markx/amharic/texts.json` holds every Amharic text** that a buyer, a shop or staff can
-  meet, each with its English and where it is met: 3,348, about 23,000 words. The pages have most of
+  meet, each with its English and where it is met: some 3,350, about 23,000 words. The pages have most of
   them; the rest are the messages by Telegram, email and SMS, the bot's words, the notice at checkout and
-  the descriptions of the settings. The names of the categories stand in the database and are read there.
+  the descriptions of the settings. The names that staff give stand in the database and are read there: the
+  categories, the delivery zones and areas, and a product's details, such as its colour.
 - **Two tools write it, nobody by hand.** One asks the TypeScript compiler which page reads which text
   (`apps/web/scripts/where-texts.mjs`), the other reads the messages and the API's own code
   (`apps/api/scripts/amharic_texts.py`). A test fails when a text was changed and the list was not, and
@@ -14376,11 +14377,13 @@ paid resource, no money.** Three PROVISIONAL values, P-157-1 to P-157-3, and no 
   account, with a link. Chapters of about 15 minutes, in the order in which people meet the texts: what
   a visitor and a buyer reads, the messages, the pages of a shop, what MarkX says when something is not
   possible, the staff area.
-- **"Right", or a better text below it.** The next unread text comes at once. A text that did not arrive
-  says so where it stands. What stands in curly brackets must still be there: the page says so while it
+- **"Right", or a better text below it.** The next unread text comes at once. An answer that did not arrive
+  says so where it stands, or at the top of the page when the reader has gone on; it stays on the reader's
+  phone until MarkX has it, and so does what is only written. What stands in curly brackets must still be there: the page says so while it
   is written, and the API checks it again.
 - **What was read belongs to the text itself,** by its Amharic and English: a pair that stands in several
-  places is read once, and when a later version changes a text only that one is unread again.
+  places is read once, and when a later version changes a text only that one is unread again. A taken
+  correction is finished for good once MarkX has it: should the older words ever come back, they are read anew.
 - **The link** is made by the super administrator, shown once, and works until it is ended, at most 60
   days. Its token becomes a cookie that goes to `/api/v1/reading` alone, and no other route looks at it.
 

@@ -144,12 +144,14 @@ def test_a_text_that_is_not_there_and_a_category_are_refused() -> None:
             _entry("ስልኮች", "Phones", "ስልክ", "category:phones"),
             _entry(cart.am, cart.en, "ጋሪ"),
             _entry(cart.am, cart.en, "ሌላ ጋሪ"),
+            _entry("ሩቅ", "Far", "በጣም ሩቅ", "zone:far"),
         ]
     )
     assert (len(files), len(took)) == (1, 1)
     assert "no such text" in refused[0]
     assert "Catalogue setup" in refused[1]
     assert "two corrections" in refused[2]
+    assert "Delivery zones" in refused[3]
 
 
 def test_the_command_changes_nothing_when_it_only_looks(

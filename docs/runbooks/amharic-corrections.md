@@ -10,10 +10,11 @@ changes nothing on MarkX: this runbook brings the taken ones into the next versi
 
 ```bash
 cd /opt/markx
-sudo infra/production/deploy.sh amharic-corrections > corrections.json
+sudo infra/production/deploy.sh amharic-corrections > ~/corrections.json
 ```
 
-It needs no terminal, changes nothing, and can be run again at any time. The file holds texts of
+It needs no terminal, changes no text, and can be run again at any time. The file lies in the home folder of
+whoever runs it, outside the server's copy of the repository. The file holds texts of
 MarkX only: the Amharic as it is, the English, the better text, and where it is met. No reader is
 named. How many they are is said beside the file. A correction of a text that this version does
 not have any more is left out: whoever reads finds the new text unread.
@@ -43,7 +44,7 @@ anew (`apps/api/markx/amharic/texts.json`).
 | --- | --- |
 | no such text stands in this version, or it was changed | Nothing: the new text is read anew |
 | in curly brackets it must have … | Ask the founder; the page does not let this through |
-| a category's name | Change it in the staff area, "Catalogue setup" |
+| … stands in the database | A name that staff gave. It says where to change it: a category under "Catalogue setup", a delivery zone under "Delivery zones" |
 | put it in by hand | A sign in it means something in that file: write it there yourself |
 | two corrections for one text | Print the list again |
 

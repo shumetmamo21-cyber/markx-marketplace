@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { readerToken, type ReadingWords } from "@/lib/reading";
 import { BUTTON, BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
+import { beginAnswers, leftBehind, sendAll, useAnswers } from "@/lib/unsent-answers";
 
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
@@ -36,16 +37,25 @@ export function ReadAmharic({ lang, t, staff, home, chapter, waits }: { lang: Lo
   const [problem, setProblem] = useState<string | null>(null);
   const [asks, setAsks] = useState(0);
 
+  // Another link opened in the same tab changes only what stands after the "#".
   useEffect(() => {
+    if (staff) return;
+    const opened = () => { if (readerToken(window.location.hash)) { setProblem(null); setOverview(null); setAsks((n) => n + 1); } };
+    window.addEventListener("hashchange", opened);
+    return () => window.removeEventListener("hashchange", opened);
+  }, [staff]);
+  useEffect(() => {
+    beginAnswers(staff);
     let wanted = true;
     void (async () => {
       const token = staff ? null : readerToken(window.location.hash);
       if (token) {
         const { error } = await browserApi.POST("/api/v1/reading/open", { body: { token } });
         if (!wanted) return;
-        if (error) return setProblem(errorCode(error));
+        if (error && errorCode(error) !== "reading_link_ended") return setProblem(errorCode(error));
         // Not in a picture of the screen, nor in an address that is passed on.
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+        if (error) return setProblem(errorCode(error));
       }
       const from = staff ? asStaff : byLink;
       const [all, one] = await Promise.all([from.overview(), chapter === null ? null : from.chapter(chapter)]);
@@ -64,9 +74,27 @@ export function ReadAmharic({ lang, t, staff, home, chapter, waits }: { lang: Lo
   if (problem === "reading_link_ended") return <p data-link-ended="" role="alert" className="text-lg font-semibold">{t.reading.linkEnded}</p>;
   if (problem) return <div className="space-y-3"><ProblemNotice code={problem} text={apiErrorText(t, problem)} always retry={() => setAsks((n) => n + 1)} /></div>;
   if (!overview || (chapter !== null && open?.number !== chapter)) return <p role="status">{waits}</p>;
-  return open && chapter !== null
-    ? <OneChapter key={`${open.number}-${asks}`} chapter={open} overview={overview} lang={lang} t={t} staff={staff} home={home} again={() => { setOpen(null); setAsks((n) => n + 1); }} />
-    : <Chapters overview={overview} lang={lang} t={t} home={home} />;
+  return (
+    <>
+      <LeftBehind shown={open?.items.map((one) => one.hash) ?? []} t={t} staff={staff} sent={() => { if (chapter === null) setAsks((n) => n + 1); }} />
+      {open && chapter !== null
+        ? <OneChapter key={`${open.number}-${asks}`} chapter={open} overview={overview} lang={lang} t={t} staff={staff} home={home} again={() => { setOpen(null); setAsks((n) => n + 1); }} />
+        : <Chapters overview={overview} lang={lang} t={t} staff={staff} home={home} />}
+    </>
+  );
+}
+
+/** Answers from another chapter that did not arrive: nothing that was said is lost. */
+function LeftBehind({ shown, t, staff, sent }: { shown: string[]; t: ReadingWords; staff: boolean; sent: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const left = leftBehind(useAnswers(), shown);
+  if (!left.length && !busy) return null;
+  return (
+    <Note tone="problem" className="max-w-3xl space-y-3" data-left-behind="">
+      <p role="alert" className="font-semibold">{busy ? t.reading.sending : fill(t.reading.unsent, { count: left.length })}</p>
+      <button type="button" disabled={busy} onClick={async () => { setBusy(true); await sendAll(staff, left); setBusy(false); sent(); }} className={BUTTON_QUIET}>{t.reading.sendAgain}</button>
+    </Note>
+  );
 }
 
 function Progress({ read, texts, t }: { read: number; texts: number; t: ReadingWords }) {
@@ -79,7 +107,7 @@ function Progress({ read, texts, t }: { read: number; texts: number; t: ReadingW
   );
 }
 
-function Chapters({ overview, lang, t, home }: { overview: Overview; lang: Locale; t: ReadingWords; home: string }) {
+function Chapters({ overview, lang, t, staff, home }: { overview: Overview; lang: Locale; t: ReadingWords; staff: boolean; home: string }) {
   const r = t.reading;
   const next = overview.chapters.find((one) => one.read < one.texts);
   const parts = [...new Set(overview.chapters.map((one) => one.part))];
@@ -89,6 +117,7 @@ function Chapters({ overview, lang, t, home }: { overview: Overview; lang: Local
         <p>{r.lead}</p>
         <p className="text-slate">{r.leadStop}</p>
         <p className="text-slate">{r.leadChanges}</p>
+        {staff ? <p className="text-slate">{r.staffToo}</p> : null}
         {overview.name && overview.expires_at ? <p className="text-sm text-slate">{fill(r.linkFor, { name: overview.name, date: formatDay(overview.expires_at, lang) })}</p> : null}
       </div>
       <section className={`${CARD} max-w-3xl space-y-3 p-4`}>
@@ -121,9 +150,9 @@ function Chapters({ overview, lang, t, home }: { overview: Overview; lang: Local
 
 function OneChapter({ chapter, overview, lang, t, staff, home, again }: { chapter: Chapter; overview: Overview; lang: Locale; t: ReadingWords; staff: boolean; home: string; again: () => void }) {
   const r = t.reading;
-  const [said, setSaid] = useState<Record<string, boolean>>(() => Object.fromEntries(chapter.items.filter((one) => one.verdict).map((one) => [one.hash, true])));
+  const { arrived } = useAnswers();
   const list = useRef<HTMLOListElement>(null);
-  const read = Object.keys(said).length;
+  const read = chapter.items.filter((one) => one.verdict || arrived[one.hash]).length;
   const over = overview.chapters.find((one) => one.number > chapter.number && one.read < one.texts) ?? overview.chapters.find((one) => one.number !== chapter.number && one.read < one.texts);
 
   /** To the first text after `after` that nobody has read. */
@@ -157,7 +186,6 @@ function OneChapter({ chapter, overview, lang, t, staff, home, again }: { chapte
             t={t}
             staff={staff}
             done={() => on(number + 1)}
-            kept={() => setSaid((before) => ({ ...before, [one.hash]: true }))}
             again={again}
           />
         ))}

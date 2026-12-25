@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { CorrectionCard } from "@/components/admin/CorrectionCard";
+import { Corrections } from "@/components/admin/CorrectionCard";
 import { PageLink } from "@/components/PageLink";
 import { Tabs } from "@/components/Tabs";
 import { found } from "@/lib/api/found";
@@ -23,17 +23,15 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
   if (!isLocale(lang)) notFound();
   const asked = await searchParams;
   const state = STATES.find((one) => one === asked.state) ?? "waiting";
-  const page = chapterIn(asked.page) ?? 1;
+  const from = chapterIn(asked.from) ?? 0;
   const t = await getMessages(lang);
   const r = t.reading;
   const { data, response } = await (await serverApi()).GET("/api/v1/admin/amharic/corrections", { params: { query: { state } } });
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   const { items, waiting } = found({ data, response });
   const home = `/${lang}/admin/amharic`;
-  const shown = items.slice((page - 1) * AT_ONCE, page * AT_ONCE);
-  // Those that were decided are gone from the list that waits: it is read again from its top.
-  const next = state === "waiting" ? 1 : page + 1;
-  const at = (number: number) => `${home}/corrections?state=${state}${number > 1 ? `&page=${number}` : ""}`;
+  const here = `${home}/corrections?state=${state}`;
+  const shown = items.slice(from, from + AT_ONCE);
   return (
     <div className="max-w-3xl space-y-4">
       <PageLink href={home} className={LINK}>{r.title}</PageLink>
@@ -41,12 +39,9 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
       <p className="text-slate">{r.correctionsLead}</p>
       <Tabs label={r.corrections} tabs={STATES.map((one) => ({ href: `${home}/corrections?state=${one}`, text: r[one], here: one === state, count: one === "waiting" ? waiting : undefined }))} />
       {shown.length ? (
-        <ul key={`${state}-${page}`} className="space-y-4">{shown.map((one) => <CorrectionCard key={one.id} correction={one} lang={lang} t={readingWords(t)} />)}</ul>
+        <Corrections key={`${state}-${shown[0]!.id}`} some={shown} from={from} more={items.length > from + AT_ONCE} next={{ href: here, label: t.search.next }} waits={state === "waiting"} lang={lang} t={readingWords(t)} />
       ) : <p>{r.correctionsNone}</p>}
-      <div className="flex flex-wrap gap-2">
-        {page > 1 ? <PageLink href={at(page - 1)} className={BUTTON_QUIET}>{t.search.previous}</PageLink> : null}
-        {items.length > page * AT_ONCE ? <PageLink href={at(next)} className={BUTTON_QUIET}>{t.search.next}</PageLink> : null}
-      </div>
+      {from ? <PageLink href={here} className={BUTTON_QUIET}>{t.search.previous}</PageLink> : null}
     </div>
   );
 }
