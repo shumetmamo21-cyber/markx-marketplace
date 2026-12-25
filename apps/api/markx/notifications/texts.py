@@ -375,16 +375,28 @@ ACCOUNT_TEXTS |= {
         "ይንገሩ።",
     },
     "auth.staff_authenticator_link": {
-        "en": "MarkX: a link was made with which you can set up a new authenticator for your staff "
-        "account. Nothing has changed yet. If you did not ask for it, do not use a link that "
-        "somebody sends you, and tell another super administrator, or whoever runs MarkX's "
-        "server.",
-        "am": "ማርክኤክስ፦ ለሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ የሚያዘጋጁበት ሊንክ ተሠርቷል። እስካሁን የተቀየረ ነገር "
-        "የለም። እርስዎ ካልጠየቁ ማንም የሚልክልዎትን ሊንክ አይጠቀሙ፤ ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው "
-        "ይንገሩ።",
+        "en": "MarkX: a link was made with which you can come back into your staff account: with a "
+        "new password, a new authenticator, or both. Nothing has changed yet. If you did not ask "
+        "for it, do not use a link that somebody sends you, and tell another super administrator, "
+        "or whoever runs MarkX's server.",
+        "am": "ማርክኤክስ፦ ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ ወይም "
+        "በሁለቱም። እስካሁን የተቀየረ ነገር የለም። እርስዎ ካልጠየቁ ማንም የሚልክልዎትን ሊንክ አይጠቀሙ፤ ለሌላ ዋና አስተዳዳሪ ወይም "
+        "የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።",
     },
 }
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
+# The link itself, for the only super administrator (D-158): sent by the command on the
+# server and by nothing else. The address stands behind the button, never in the words.
+STAFF_LINK_BUTTON = {"en": "Open the link", "am": "ሊንኩን ክፈት"}
+TELEGRAM_TEXTS |= {
+    "auth.staff_link_here": {
+        "en": "MarkX: this is your link back into your staff account, from whoever runs MarkX's "
+        "server. It works once, for 24 hours, and only for you: do not pass it on. If you did not "
+        "ask for it, do not press it, and tell them at once.",
+        "am": "ማርክኤክስ፦ ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ይህ ነው፤ የላከልዎት የማርክኤክስን ሰርቨር የሚያስተዳድረው ሰው ነው። የሚሠራው "
+        "አንድ ጊዜ ብቻ፣ ለ24 ሰዓት፣ ለእርስዎ ብቻ ነው፤ ለማንም አያስተላልፉት። እርስዎ ካልጠየቁ አይጫኑት፤ ወዲያውኑም ለዚያ ሰው ይንገሩ።",
+    },
+}
 # An order that the shop says did not reach its buyer (D-134).
 TELEGRAM_TEXTS |= {
     "order.did_you_get_it": {

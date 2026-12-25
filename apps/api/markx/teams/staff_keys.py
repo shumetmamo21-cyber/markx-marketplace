@@ -1,17 +1,23 @@
-"""Staff change their own password and authenticator (D-151).
+"""Staff change their own password and authenticator (D-151), and come back when they have
+lost one of them, or both (D-158).
 
 **From their own page**, in a staff session (`change_password`, `begin`, `finish`). Each
 change needs the staff password and a code from the authenticator: the same check, with the
 same limit on wrong tries, as the staff step of signing in (`service.staff_step_up`). A new
 authenticator counts only once a code from it was typed; until then the old one works.
 
-**By a link that works once**, for somebody who lost the authenticator (`make_link`): made by
+**By a link that works once**, for somebody who lost something (`make_link`): made by
 another super administrator, or, for the only one there is, on the server
-(`python -m markx.teams.staff_authenticator`). The link alone opens nothing. The person
-signs in as staff do, with their own Telegram account, and gives their staff password; then
-they set up the new authenticator, and sign in with it as ever. The link ends when it was
-used, when its time is over, when a newer one is made, and when whoever made it is no super
-administrator any more.
+(`python -m markx.teams.staff_authenticator`). Whoever makes it says what was lost. The link
+alone opens nothing. The person signs in as staff do, with their own Telegram account; then
+
+* who lost the **authenticator** gives their staff password and sets up a new one;
+* who forgot the **password** gives a code from the authenticator, and a new password;
+* who lost **both** sets up both at once: neither counts before the other. For that whoever
+  makes the link has to say that they have spoken with the person.
+
+Afterwards they sign in as ever. The link ends when it was used, when its time is over, when a
+newer one is made, and when whoever made it is no super administrator any more.
 
 The new secret is given out once, in the answer that makes it, and stands encrypted in
 `staff_key_setups` until it is used or replaced. After each change every other sign-in of
@@ -46,6 +52,7 @@ from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.security import (
+    MIN_STAFF_PASSWORD_LENGTH,
     decrypt_text,
     encrypt_text,
     hash_password,
@@ -55,6 +62,8 @@ from markx.core.security import (
 from markx.notifications import security
 
 PAGE = "admin/new-authenticator"
+Lost = Literal["authenticator", "password", "both"]
+LOST: tuple[Lost, ...] = ("authenticator", "password", "both")
 # PROVISIONAL (P-151-1): how long the new key waits for its first code.
 SETUP_WORKS = timedelta(minutes=15)
 # PROVISIONAL (P-151-2): how long a link for somebody who lost the authenticator works.
@@ -278,10 +287,7 @@ def change_password(
     new_password: str,
 ) -> None:  # fmt: skip
     # What is wrong with the new one is said before a code is used up.
-    try:
-        new_hash = hash_password(new_password)
-    except ValueError as exc:
-        raise ValidationFailed("password_too_short", str(exc)) from exc
+    new_hash = _hashed(new_password)
     if new_password == password:
         raise ValidationFailed(
             "staff_password_same", "Choose another password than the one you have."
@@ -340,7 +346,7 @@ def _latest(db: DbSession, staff: StaffMember, kind: str) -> StaffKeySetup | Non
     )
 
 
-# -- by a link, for somebody who lost the authenticator ------------------------------------
+# -- by a link, for somebody who lost something ---------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,24 +359,34 @@ def _hash(token: str) -> bytes:
     return keyed_hash("staff-authenticator-link", token)
 
 
-def make_link(db: DbSession, actor: Actor, staff: StaffMember, *, language: str) -> Link:
+def make_link(
+    db: DbSession, actor: Actor, staff: StaffMember, *, language: str,
+    lost: Lost = "authenticator", spoken: bool = False,
+    given: Literal["screen", "telegram"] = "screen",
+) -> Link:  # fmt: skip
     """The caller has checked who may make it and for whom (`admin.service`, or the command on
     the server) and holds the staff row's lock. A newer link ends the one before."""
     if not staff.is_active:
         raise Conflict("staff_switched_off", "This staff account is switched off.")
+    if lost == "both" and not spoken:
+        # PROVISIONAL (P-158-1): neither the password nor a code will show who it is.
+        raise ValidationFailed(
+            "staff_speak_first", "Speak with this person first, on the number you know."
+        )
     now = _now()
     _replace_open(db, staff, now)
     token = secrets.token_hex(32)
     row = StaffKeySetup(
         id=uuid7(), staff_id=staff.id, kind="link", made_by_user_id=actor.user_id,
-        token_hash=_hash(token), created_at=now, expires_at=now + LINK_WORKS,
+        token_hash=_hash(token), created_at=now, expires_at=now + LINK_WORKS, lost=lost,
     )  # fmt: skip
     db.add(row)
     db.flush()
     record_by(
         db, actor, "staff.authenticator_link_made", "staff_member", staff.id,
         after={"expires_at": row.expires_at.isoformat(),
-               "made": "in the staff area" if actor.user_id else "on the server"},
+               "made": "in the staff area" if actor.user_id else "on the server",
+               "lost": lost, "given": given, **({"spoken": True} if lost == "both" else {})},
     )  # fmt: skip
     security.tell(db, db.get_one(User, staff.user_id), security.STAFF_AUTHENTICATOR_LINK)
     language = language if language in LANGUAGES else "am"
@@ -425,26 +441,40 @@ def _of_the_link(
     return staff, row
 
 
-def look(db: DbSession, user: User, session: Session, token: str) -> datetime:
-    """Whether the link opens something for this person, and until when. Uses nothing up."""
+def withdraw_link(db: DbSession, link: Link) -> None:
+    """It did not reach the person: it opens nothing any more."""
+    row = db.scalar(
+        select(StaffKeySetup)
+        .where(StaffKeySetup.token_hash == _hash(link.url.rpartition("#")[2]))
+        .with_for_update()
+    )
+    if row is not None and row.ended is None:
+        _end(row, "withdrawn", _now())
+
+
+def look(db: DbSession, user: User, session: Session, token: str) -> tuple[datetime, str]:
+    """Whether the link opens something for this person, until when, and what for. Uses
+    nothing up."""
     _, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
         raise link_ended()
-    return row.expires_at
+    return row.expires_at, row.lost
 
 
 def begin_with_link(
-    db: DbSession, actor: Actor, user: User, session: Session, token: str, *, password: str
+    db: DbSession, actor: Actor, user: User, session: Session, token: str, *,
+    password: str | None,
 ) -> NewKey:  # fmt: skip
     """The staff password first, with the limits of the staff sign-in; then the new key.
-    Asking again makes another."""
+    Asking again makes another. Who lost both has none to give: it is set with the first code
+    from the new key (`finish_with_link`)."""
     _count_try(actor.ip)
     staff, row = _of_the_link(db, user, session, token)
     now = _now()
-    if not _still_stands(db, row, now):
+    if not _still_stands(db, row, now) or row.lost == "password":
         raise link_ended()
     service.refuse_locked_staff(staff, now)
-    if not verify_password(staff.password_hash, password):
+    if row.lost == "authenticator" and not verify_password(staff.password_hash, password or ""):
         raise service.staff_step_failed(db, staff, user, actor.ip, now)
     staff.failed_logins = 0
     key = _new_key(row, user, now)
@@ -455,18 +485,88 @@ def begin_with_link(
     return key
 
 
+def check_password_length(new_password: str) -> None:
+    if len(new_password) < MIN_STAFF_PASSWORD_LENGTH:
+        raise ValidationFailed(
+            "password_too_short",
+            f"password must have at least {MIN_STAFF_PASSWORD_LENGTH} characters",
+        )
+
+
+def _hashed(new_password: str) -> str:
+    try:
+        return hash_password(new_password)
+    except ValueError as exc:
+        raise ValidationFailed("password_too_short", str(exc)) from exc
+
+
 def finish_with_link(
-    db: DbSession, actor: Actor, user: User, session: Session, token: str, *, totp_code: str
-) -> None:
+    db: DbSession, actor: Actor, user: User, session: Session, token: str, *, totp_code: str,
+    new_password: str | None = None,
+) -> None:  # fmt: skip
+    """The first code from the new authenticator; from somebody who lost both, the new
+    password with it."""
+    # What is wrong with the new password is said before a code is used up. It is made into
+    # what MarkX keeps only once the code is right: that is work, and nobody gets it for asking.
+    if new_password is not None:
+        check_password_length(new_password)
     _count_new_code(db, user, "link")
     staff, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
-        if _taken_before(db, staff, row, totp_code):
+        if _taken_before(db, staff, row, totp_code) and (
+            row.lost != "both" or verify_password(staff.password_hash, new_password or "")
+        ):
             return
         raise link_ended()
+    if row.lost == "both" and new_password is None:
+        raise ValidationFailed("password_too_short", "Choose a new password as well.")
     if row.totp_secret_encrypted is None:
         raise Conflict("staff_setup_missing", "Set up your authenticator app first, then accept.")
+    if row.lost == "both" and new_password is not None:
+        # Both in one transaction: a wrong code leaves the old password as it was.
+        _take(db, actor, staff, user, session, row, totp_code)
+        staff.password_hash = _hashed(new_password)
+        _changed(db, actor, staff, user, session, "password", {"by": "link"})
+        return
     _take(db, actor, staff, user, session, row, totp_code)
+
+
+def change_password_with_link(
+    db: DbSession, actor: Actor, user: User, session: Session, token: str, *, totp_code: str,
+    new_password: str,
+) -> None:  # fmt: skip
+    """A new password for somebody who forgot the old one: a fresh code from the authenticator
+    stands for it, with the limits of the staff sign-in."""
+    check_password_length(new_password)
+    _count_try(actor.ip)
+    staff, row = _of_the_link(db, user, session, token)
+    now = _now()
+    # Nothing is answered while the account is locked, the lost answer neither.
+    service.refuse_locked_staff(staff, now)
+    if row.lost != "password" or not _still_stands(db, row, now):
+        if (
+            row.lost == "password"
+            and row.ended == "used"
+            and row.ended_at is not None
+            and row.ended_at > now - SETUP_WORKS
+            and _changed_before(staff, new_password, totp_code)
+        ):
+            return
+        raise link_ended()
+    step = (
+        service._matching_totp_step(
+            decrypt_text(staff.totp_secret_encrypted), totp_code.strip(), now
+        )
+        if staff.totp_secret_encrypted is not None
+        else None
+    )
+    if step is None or (staff.totp_last_step is not None and step <= staff.totp_last_step):
+        raise service.staff_step_failed(db, staff, user, actor.ip, now)
+    staff.failed_logins, staff.locked_until, staff.totp_last_step = 0, None, step
+    staff.password_hash = _hashed(new_password)
+    _end(row, "used", now)
+    db.flush()
+    _changed(db, actor, staff, user, session, "password", {"by": "link"})
 
 
 def only_super_administrator(db: DbSession) -> StaffMember | None:

@@ -32,9 +32,11 @@
 #                                                 (D-122; docs/DEPLOYMENT.md, "Email")
 #   infra/production/deploy.sh staff-authenticator [am|en]
 #                                                 a link with which the ONLY super administrator
-#                                                 sets up a new authenticator; it asks twice and
-#                                                 shows the link on this screen only (D-151;
-#                                                 docs/runbooks/staff-authenticator.md)
+#                                                 sets up a new authenticator, a new password or
+#                                                 both; it asks what was lost, asks twice, and sends
+#                                                 the link to that person's own Telegram or shows it
+#                                                 on this screen only; also through a pipe (D-151,
+#                                                 D-158; docs/runbooks/staff-authenticator.md)
 #   infra/production/deploy.sh amharic-corrections
 #                                                 the corrections of the Amharic that the founder
 #                                                 took, as JSON on the output (D-157;
@@ -904,7 +906,9 @@ cmd_staff_authenticator() {
   [[ $# -le 1 && "${1:-am}" =~ ^(am|en)$ ]] || fail "staff-authenticator [am|en]: the language of the page the link opens"
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
-  compose run --rm --no-deps api python -m markx.teams.staff_authenticator --lang "${1:-am}" \
+  # D-158: questions and answers may come through a pipe, where there is no terminal.
+  local plain=(); [[ -t 0 && -t 1 ]] || plain=(-T)
+  compose run --rm --no-deps "${plain[@]}" api python -m markx.teams.staff_authenticator --lang "${1:-am}" \
     || fail "staff-authenticator: no link was made. The reason is said above"
 }
 

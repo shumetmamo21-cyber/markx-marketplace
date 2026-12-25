@@ -359,15 +359,16 @@ _STAFF_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "auth.staff_authenticator_link": {
         "en": (
-            "A link for a new authenticator was made for you",
-            "Somebody made a link with which you can set up a new authenticator for MarkX's staff "
-            "area. Nothing has changed yet, and this email never holds the link.",
+            "A link back into your staff account was made for you",
+            "Somebody made a link with which you can come back into MarkX's staff area: with a new "
+            "password, a new authenticator, or both. Nothing has changed yet, and this email never "
+            "holds the link.",
             "If you asked for it, use the link you were given by that person.",
         ),
         "am": (
-            "ለአዲስ የማረጋገጫ መተግበሪያ ቁልፍ ሊንክ ተሠርቶልዎታል",
-            "ለማርክኤክስ የሰራተኞች ክፍል አዲስ የማረጋገጫ መተግበሪያ ቁልፍ የሚያዘጋጁበት ሊንክ ተሠርቷል። እስካሁን የተቀየረ ነገር "
-            "የለም፤ ይህ ኢሜይልም ሊንኩን በፍጹም አይይዝም።",
+            "ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ተሠርቶልዎታል",
+            "ወደ ማርክኤክስ የሰራተኞች ክፍል የሚመለሱበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ ወይም በሁለቱም። "
+            "እስካሁን የተቀየረ ነገር የለም፤ ይህ ኢሜይልም ሊንኩን በፍጹም አይይዝም።",
             "የጠየቁት እርስዎ ከሆኑ ያ ሰው የሰጠዎትን ሊንክ ይጠቀሙ።",
         ),
     },

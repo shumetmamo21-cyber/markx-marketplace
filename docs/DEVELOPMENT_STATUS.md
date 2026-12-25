@@ -38,11 +38,12 @@
   and everybody with an account is told once of new terms or a new privacy notice (D-155); a shop
   applies on one page, with photos as its phone's camera writes them, and staff check it on one (D-156);
   somebody whose mother tongue is Amharic can read every text and correct it, also with a link and
-  without an account (D-157, nobody has read yet).
+  without an account (D-157, nobody has read yet); staff who forgot the staff password, or lost both keys,
+  come back with a link too (D-158).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-157 was deployed by the
+version the founder last put there; **none of D-126 to D-158 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -153,6 +154,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A forgotten staff password (25 December 2026, D-158)
+
+The link for somebody of the staff who lost the authenticator also helps who forgot the password, or lost
+both. The command for the only super administrator asks what was lost, works through a pipe, and can send
+the link straight to that person's own Telegram. One migration (`0055`), two PROVISIONAL values. **Nothing
+was deployed.** Details: `docs/DECISIONS.md`, D-158.
 
 ## Somebody reads all the Amharic (25 December 2026, D-157)
 

@@ -61,6 +61,7 @@ from markx.teams.schemas import (
     AuthenticatorLinkOut,
     NewAuthenticatorOut,
     StaffCodeIn,
+    StaffLostIn,
     StaffPasswordIn,
     TeamInvitationMadeOut,
     TeamInvitationOut,
@@ -227,11 +228,15 @@ def set_staff_active(
 def make_authenticator_link(
     staff_id: uuid.UUID, staff: StaffManager, request: Request, db: Db,
     lang: Annotated[Literal["am", "en"], Query()] = "am",
+    body: StaffLostIn | None = None,
 ) -> AuthenticatorLinkOut:  # fmt: skip
-    """A link that works once, for somebody of the staff who lost the authenticator (D-151).
-    It is shown only here. The person signs in with Telegram and gives their staff password,
-    then sets up a new one. A newer link ends the one before."""
-    made = service.make_authenticator_link(db, staff.actor(request), staff_id, language=lang)
+    """A link that works once, for somebody of the staff who lost the authenticator (D-151),
+    the password, or both (D-158). It is shown only here. The person signs in with Telegram
+    and gives what they still have. A newer link ends the one before."""
+    asked = body or StaffLostIn()
+    made = service.make_authenticator_link(
+        db, staff.actor(request), staff_id, language=lang, lost=asked.lost, spoken=asked.spoken
+    )
     return AuthenticatorLinkOut(link=made.url, expires_at=made.expires_at)
 
 

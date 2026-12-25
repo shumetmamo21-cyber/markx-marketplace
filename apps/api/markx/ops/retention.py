@@ -51,7 +51,7 @@ LIVE. They are settings, so changing them needs no code.
   of the link's token, never the token; who invited whom, and what came of
   it, stays in the audit log.
 
-* `staff_key_setups`: a new authenticator of a member of staff on its way (D-151). Nothing is
+* `staff_key_setups`: a new authenticator or staff password on its way (D-151, D-158). Nothing is
   deleted; the daily job takes the encrypted key off one that nobody finished in time.
 
 * `email_messages`: the delivery record of each email (D-122), kept

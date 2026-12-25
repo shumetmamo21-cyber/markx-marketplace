@@ -2093,9 +2093,9 @@ export interface paths {
         put?: never;
         /**
          * Make Authenticator Link
-         * @description A link that works once, for somebody of the staff who lost the authenticator (D-151).
-         *     It is shown only here. The person signs in with Telegram and gives their staff password,
-         *     then sets up a new one. A newer link ends the one before.
+         * @description A link that works once, for somebody of the staff who lost the authenticator (D-151),
+         *     the password, or both (D-158). It is shown only here. The person signs in with Telegram
+         *     and gives what they still have. A newer link ends the one before.
          */
         post: operations["make_authenticator_link_api_v1_admin_staff__staff_id__authenticator_link_post"];
         delete?: never;
@@ -4053,7 +4053,8 @@ export interface paths {
         put?: never;
         /**
          * Begin Authenticator With Link
-         * @description The staff password, and then the key of a new authenticator, shown only here.
+         * @description The staff password, and then the key of a new authenticator, shown only here. Who lost
+         *     both gives none: the new one comes with the first code (`confirm`).
          */
         post: operations["begin_authenticator_with_link_api_v1_me_staff_authenticator_begin_post"];
         delete?: never;
@@ -4077,6 +4078,27 @@ export interface paths {
          *     every other sign-in of the person ends. They then sign in as staff do.
          */
         post: operations["confirm_authenticator_with_link_api_v1_me_staff_authenticator_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/staff-authenticator/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password With Link
+         * @description For somebody who forgot the staff password (D-158): a code from their authenticator and
+         *     a new password. The link is used up, and every other sign-in of the person ends.
+         */
+        post: operations["change_password_with_link_api_v1_me_staff_authenticator_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6623,6 +6645,11 @@ export interface components {
         /** AuthenticatorLinkCodeIn */
         AuthenticatorLinkCodeIn: {
             /**
+             * New Password
+             * @description From somebody who lost both.
+             */
+            new_password?: string | null;
+            /**
              * Token
              * @description What stands after the # in the link.
              */
@@ -6640,7 +6667,7 @@ export interface components {
         };
         /**
          * AuthenticatorLinkOut
-         * @description A link for somebody of the staff who lost the authenticator (D-151).
+         * @description A link for somebody of the staff who lost the authenticator, the password or both.
          */
         AuthenticatorLinkOut: {
             /**
@@ -6655,9 +6682,9 @@ export interface components {
         AuthenticatorLinkPasswordIn: {
             /**
              * Password
-             * @description The staff password.
+             * @description The staff password; nothing from somebody who lost both.
              */
-            password: string;
+            password?: string | null;
             /**
              * Token
              * @description What stands after the # in the link.
@@ -6671,6 +6698,12 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Lost
+             * @description What the link is for.
+             * @enum {string}
+             */
+            lost: "authenticator" | "password" | "both";
         };
         /**
          * AwaitingApprovalOut
@@ -8912,6 +8945,18 @@ export interface components {
             provisioning_uri: string;
             /** Totp Secret */
             totp_secret: string;
+        };
+        /** NewPasswordWithLinkIn */
+        NewPasswordWithLinkIn: {
+            /** New Password */
+            new_password: string;
+            /**
+             * Token
+             * @description What stands after the # in the link.
+             */
+            token: string;
+            /** Totp Code */
+            totp_code: string;
         };
         /**
          * NotReceivedIn
@@ -11776,6 +11821,24 @@ export interface components {
             thumb_url: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * StaffLostIn
+         * @description What somebody of the staff lost, as the super administrator was told (D-158).
+         */
+        StaffLostIn: {
+            /**
+             * Lost
+             * @default authenticator
+             * @enum {string}
+             */
+            lost: "authenticator" | "password" | "both";
+            /**
+             * Spoken
+             * @description For `both`: whoever makes the link says that they have spoken with the person.
+             * @default false
+             */
+            spoken: boolean;
         };
         /** StaffOut */
         StaffOut: {
@@ -16670,7 +16733,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffLostIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -19797,6 +19864,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AuthenticatorLinkCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_with_link_api_v1_me_staff_authenticator_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasswordWithLinkIn"];
             };
         };
         responses: {

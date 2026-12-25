@@ -49,6 +49,7 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
         <>
           <p className="text-slate">{fill(t.admin.stepLead, { phone: shownAs(me) })}</p>
           <StaffStepForm next={next} t={forms} />
+          <p className="text-sm text-slate">{t.staffKeys.signInHelp}</p>
         </>
       ) : (
         <>
@@ -63,6 +64,7 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
               <h2 id="staff-phone-password" className={methods.telegram ? "pt-2 text-lg font-bold" : "sr-only"}>{t.admin.orPhonePassword}</h2>
               <p className="text-slate">{t.admin.signInLead}</p>
               <StaffSignInForm next={next} t={forms} />
+              <p className="text-sm text-slate">{t.staffKeys.signInHelp}</p>
             </section>
           ) : null}
           {!methods?.telegram && !methods?.staff_phone_password ? <p role="alert" className="font-semibold">{t.auth.unavailable}</p> : null}

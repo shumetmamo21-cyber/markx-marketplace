@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
 import { forgetLink } from "@/lib/email-link";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
@@ -13,46 +14,49 @@ import { DoneLine } from "../DoneLine";
 import { useEmailLink } from "../EmailLinks";
 import { ProblemNotice } from "../Resilience";
 import { SignOutButton } from "../SignOutButton";
-import { type KeyTexts, NewAuthenticator } from "./StaffKeys";
+import { ForgottenPassword, type KeyTexts, NewAuthenticator } from "./StaffKeys";
 
 // Where the link leads that somebody of the staff was given because they lost the
-// authenticator (D-151). They sign in with their own Telegram account, type their staff
-// password, and set up a new one. The link stays in this tab through signing in, and is sent
+// authenticator (D-151), forgot the staff password, or both (D-158). They sign in with their
+// own Telegram account, give what they have not lost, and set up the rest. The link stays in this tab through signing in, and is sent
 // to the API only in the body of a call.
 
+type View = components["schemas"]["AuthenticatorLinkViewOut"];
+type Lost = View["lost"];
 type T = KeyTexts & { signIn: string; signOut: string; staffNeedTelegram: string; oneMoment: string };
 
 export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; signedIn: boolean }) {
   const k = t.staffKeys;
   const token = useEmailLink("authenticator");
-  const [until, setUntil] = useState<{ of: string; time: string } | null>(null);
-  const [problem, setProblem] = useState<{ of: string; code: string; text: string } | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [until, setUntil] = useState<{ of: string; time: string; lost: Lost } | null>(null);
+  const [problem, setProblem] = useState<{ of: string; code: string; text: string; sent?: boolean } | null>(null);
+  const [done, setDone] = useState<{ of: string; lost: Lost } | null>(null);
   const [asks, setAsks] = useState(0);
   const here = `/${lang}/admin/new-authenticator`;
-  const refused = (of: string, code: string) => {
+  /** `sent`: after a last step, whose answer before may have been lost on the way. */
+  const refused = (of: string, code: string, sent = false) => {
     if (code === "authenticator_link_ended") forgetLink(window, "authenticator");
-    setProblem({ of, code, text: apiErrorText(t, code) });
+    setProblem({ of, code, text: apiErrorText(t, code), sent });
   };
-  const answered = useEffectEvent((of: string, time: string | undefined, error: unknown) => {
-    if (time) setUntil({ of, time });
+  const answered = useEffectEvent((of: string, view: View | undefined, error: unknown) => {
+    if (view) setUntil({ of, time: view.expires_at, lost: view.lost });
     else refused(of, errorCode(error));
   });
   useEffect(() => {
     if (!token || !signedIn) return;
     let wanted = true;
     void browserApi.POST("/api/v1/me/staff-authenticator/view", { body: { token } }).then(({ data, error }) => {
-      if (wanted) answered(token, data?.expires_at, error);
+      if (wanted) answered(token, data, error);
     });
     return () => {
       wanted = false;
     };
   }, [token, signedIn, asks]);
 
-  if (done && (!token || token === done)) {
+  if (done && (!token || token === done.of)) {
     return (
       <div className="space-y-4" data-finished="">
-        <DoneLine words={k.linkDone} />
+        <DoneLine words={{ authenticator: k.linkDone, password: k.linkDonePassword, both: k.linkDoneBoth }[done.lost]} />
         <Link href={`/${lang}/admin/sign-in`} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.toStaff}</Link>
       </div>
     );
@@ -68,7 +72,17 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
   }
   if (problem && (!token || token === problem.of)) {
     const again = problem.code === "authenticator_link_ended" ? undefined : () => { setProblem(null); setAsks((n) => n + 1); };
-    return <ProblemNotice code={problem.code} text={problem.text} retry={again} />;
+    return (
+      <div className="space-y-4">
+        <ProblemNotice code={problem.code} text={problem.text} retry={again} />
+        {problem.sent ? (
+          <>
+            <p>{k.perhapsDone}</p>
+            <Link href={`/${lang}/admin/sign-in`} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.toStaff}</Link>
+          </>
+        ) : null}
+      </div>
+    );
   }
   if (token === null) return <p data-no-link="">{k.noLink}</p>;
   if (!signedIn) {
@@ -80,27 +94,34 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     );
   }
   if (until?.of !== token) return <p>{t.oneMoment}</p>;
+  const { lost } = until;
+  /** The link is used up: it goes, and the page says how to go on. */
+  const over = <A extends { error?: unknown }>(answer: A): A => {
+    if (!answer.error) {
+      forgetLink(window, "authenticator");
+      setDone({ of: token, lost });
+    } else if (errorCode(answer.error) === "authenticator_link_ended") refused(token, "authenticator_link_ended", true);
+    return answer;
+  };
   return (
-    <div className="space-y-4">
-      <p>{k.pageLead}</p>
+    <div className="space-y-4" data-link-for={lost}>
+      <p>{{ authenticator: k.pageLead, password: k.pageLeadPassword, both: k.pageLeadBoth }[lost]}</p>
       <p className="text-sm text-slate">{fill(k.linkUntil, { time: formatDateTime(until.time, lang) })}</p>
-      <NewAuthenticator
-        key={token}
-        lang={lang}
-        t={t}
-        withCode={false}
-        begin={(password) => browserApi.POST("/api/v1/me/staff-authenticator/begin", { body: { token, password } })}
-        confirm={async (totp_code) => {
-          const answer = await browserApi.POST("/api/v1/me/staff-authenticator/confirm", { body: { token, totp_code } });
-          if (!answer.error) {
-            forgetLink(window, "authenticator");
-            setDone(token);
-          }
-          return answer;
-        }}
-        done={null}
-        over={(code) => { if (code === "authenticator_link_ended") refused(token, code); }}
-      />
+      {lost === "password" ? (
+        <ForgottenPassword key={token} t={t} change={async (totp_code, new_password) => over(await browserApi.POST("/api/v1/me/staff-authenticator/password", { body: { token, totp_code, new_password } }))} />
+      ) : (
+        <NewAuthenticator
+          key={token}
+          lang={lang}
+          t={t}
+          withCode={false}
+          both={lost === "both"}
+          begin={(password) => browserApi.POST("/api/v1/me/staff-authenticator/begin", { body: { token, ...(lost === "both" ? {} : { password }) } })}
+          confirm={async (totp_code, new_password) => over(await browserApi.POST("/api/v1/me/staff-authenticator/confirm", { body: { token, totp_code, ...(lost === "both" ? { new_password } : {}) } }))}
+          done={null}
+          over={(code) => { if (code === "authenticator_link_ended") setProblem((now) => now ?? { of: token, code, text: apiErrorText(t, code) }); }}
+        />
+      )}
     </div>
   );
 }

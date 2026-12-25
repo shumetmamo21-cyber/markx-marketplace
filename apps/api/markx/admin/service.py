@@ -402,17 +402,18 @@ def set_staff_active(
 
 
 def make_authenticator_link(
-    db: Session, actor: Actor, staff_id: uuid.UUID, *, language: str
-) -> staff_keys.Link:
-    """For somebody of the staff who lost the authenticator (D-151): made by another super
-    administrator, who has seen the name and confirmed it. The person still needs their own
-    Telegram account and their staff password."""
+    db: Session, actor: Actor, staff_id: uuid.UUID, *, language: str,
+    lost: staff_keys.Lost = "authenticator", spoken: bool = False,
+) -> staff_keys.Link:  # fmt: skip
+    """For somebody of the staff who lost the authenticator, the password or both (D-151,
+    D-158): made by another super administrator, who has seen the name and confirmed it. The
+    person still needs their own Telegram account, and whatever they have not lost."""
     _lock_staff_table(db)
     _still_administers(db, actor)
     staff = _staff(db, staff_id)
     if staff.user_id == actor.user_id:
         raise Conflict("own_account", "Ask another super administrator to do this.")
-    return staff_keys.make_link(db, actor, staff, language=language)
+    return staff_keys.make_link(db, actor, staff, language=language, lost=lost, spoken=spoken)
 
 
 def _end_open_staff_links(db: Session, actor: Actor, user_id: uuid.UUID) -> None:

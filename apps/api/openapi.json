@@ -1512,6 +1512,20 @@
       "AuthenticatorLinkCodeIn": {
         "additionalProperties": false,
         "properties": {
+          "new_password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From somebody who lost both.",
+            "title": "New Password"
+          },
           "token": {
             "description": "What stands after the # in the link.",
             "pattern": "^[0-9a-f]{64}$",
@@ -1549,7 +1563,7 @@
       },
       "AuthenticatorLinkOut": {
         "additionalProperties": false,
-        "description": "A link for somebody of the staff who lost the authenticator (D-151).",
+        "description": "A link for somebody of the staff who lost the authenticator, the password or both.",
         "properties": {
           "expires_at": {
             "format": "date-time",
@@ -1572,11 +1586,18 @@
         "additionalProperties": false,
         "properties": {
           "password": {
-            "description": "The staff password.",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staff password; nothing from somebody who lost both.",
+            "title": "Password"
           },
           "token": {
             "description": "What stands after the # in the link.",
@@ -1586,8 +1607,7 @@
           }
         },
         "required": [
-          "token",
-          "password"
+          "token"
         ],
         "title": "AuthenticatorLinkPasswordIn",
         "type": "object"
@@ -1599,10 +1619,21 @@
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "lost": {
+            "description": "What the link is for.",
+            "enum": [
+              "authenticator",
+              "password",
+              "both"
+            ],
+            "title": "Lost",
+            "type": "string"
           }
         },
         "required": [
-          "expires_at"
+          "expires_at",
+          "lost"
         ],
         "title": "AuthenticatorLinkViewOut",
         "type": "object"
@@ -7628,6 +7659,35 @@
           "expires_at"
         ],
         "title": "NewAuthenticatorOut",
+        "type": "object"
+      },
+      "NewPasswordWithLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "new_password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "description": "What stands after the # in the link.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          },
+          "totp_code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Totp Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "totp_code",
+          "new_password"
+        ],
+        "title": "NewPasswordWithLinkIn",
         "type": "object"
       },
       "NotReceivedIn": {
@@ -15084,6 +15144,30 @@
           "created_at"
         ],
         "title": "StaffListingOut",
+        "type": "object"
+      },
+      "StaffLostIn": {
+        "additionalProperties": false,
+        "description": "What somebody of the staff lost, as the super administrator was told (D-158).",
+        "properties": {
+          "lost": {
+            "default": "authenticator",
+            "enum": [
+              "authenticator",
+              "password",
+              "both"
+            ],
+            "title": "Lost",
+            "type": "string"
+          },
+          "spoken": {
+            "default": false,
+            "description": "For `both`: whoever makes the link says that they have spoken with the person.",
+            "title": "Spoken",
+            "type": "boolean"
+          }
+        },
+        "title": "StaffLostIn",
         "type": "object"
       },
       "StaffOut": {
@@ -24059,7 +24143,7 @@
     },
     "/api/v1/admin/staff/{staff_id}/authenticator-link": {
       "post": {
-        "description": "A link that works once, for somebody of the staff who lost the authenticator (D-151).\nIt is shown only here. The person signs in with Telegram and gives their staff password,\nthen sets up a new one. A newer link ends the one before.",
+        "description": "A link that works once, for somebody of the staff who lost the authenticator (D-151),\nthe password, or both (D-158). It is shown only here. The person signs in with Telegram\nand gives what they still have. A newer link ends the one before.",
         "operationId": "make_authenticator_link_api_v1_admin_staff__staff_id__authenticator_link_post",
         "parameters": [
           {
@@ -24087,6 +24171,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StaffLostIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -28781,7 +28882,7 @@
     },
     "/api/v1/me/staff-authenticator/begin": {
       "post": {
-        "description": "The staff password, and then the key of a new authenticator, shown only here.",
+        "description": "The staff password, and then the key of a new authenticator, shown only here. Who lost\nboth gives none: the new one comes with the first code (`confirm`).",
         "operationId": "begin_authenticator_with_link_api_v1_me_staff_authenticator_begin_post",
         "requestBody": {
           "content": {
@@ -28858,6 +28959,48 @@
           }
         },
         "summary": "Confirm Authenticator With Link",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/staff-authenticator/password": {
+      "post": {
+        "description": "For somebody who forgot the staff password (D-158): a code from their authenticator and\na new password. The link is used up, and every other sign-in of the person ends.",
+        "operationId": "change_password_with_link_api_v1_me_staff_authenticator_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasswordWithLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password With Link",
         "tags": [
           "me"
         ]
