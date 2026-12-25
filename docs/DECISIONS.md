@@ -14488,7 +14488,7 @@ value, no new question. **Nothing deployed.**
   every such function, and at every list.
 - **`docs/DEPLOYMENT.md`** says how large a file nginx lets through since D-156.
 - **What MarkX decided about an application** comes to Telegram in words of its own, with a button to the
-  shop's page: approved, not approved, something is not right yet. The page of D-156 promises that MarkX
+  shop's page: approved, not approved, something more is needed. The page of D-156 promises that MarkX
   tells the shop there; the message said only that there is a new one. The reason stays on MarkX. The guide
   for shops says it too.
 - `rollback.md` says what an older release does on the database of D-155 to D-158.

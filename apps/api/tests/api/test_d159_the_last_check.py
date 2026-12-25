@@ -45,7 +45,7 @@ def test_what_was_decided_about_an_application_is_told_with_a_button(
         reason = {"reason": "A reason that stays on MarkX"}
         done = staff.post(f"/admin/sellers/{seller_id}/request-documents", json=reason)
         assert done.status_code == 200, done.text
-        said = {"en": "is not right yet", "am": "ትክክል ያልሆነ"}
+        said = {"en": "needs something more", "am": "ተጨማሪ ነገር ያስፈልጋል"}
     db.rollback()
     message = db.scalars(
         select(Notification)

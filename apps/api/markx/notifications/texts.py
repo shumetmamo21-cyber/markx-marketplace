@@ -204,11 +204,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: your shop's application was not approved. Press the button below to read more.",
         "am": "ማርክኤክስ፦ የሱቅዎ ማመልከቻ አልጸደቀም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
     },
+    # Said of a paper that is not right, and of one more that staff ask for.
     "seller.documents_requested": {
-        "en": "MarkX: something in your shop's application is not right yet. Press the button below: "
-        "the page says what, and you send only that again.",
-        "am": "ማርክኤክስ፦ በሱቅዎ ማመልከቻ ውስጥ ገና ትክክል ያልሆነ ነገር አለ። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል፤ እሱን ብቻ "
-        "እንደገና ይልካሉ።",
+        "en": "MarkX: your shop's application needs something more. Press the button below: the page says what.",
+        "am": "ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።",
     },
     # A shop's prices that nobody confirmed (D-139): counts and a day only.
     "seller.prices_ending": {

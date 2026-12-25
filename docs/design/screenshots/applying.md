@@ -82,8 +82,8 @@ Each with one button, “Open in MarkX”, which leads to the shop's page.
 >
 > ማርክኤክስ፦ የሱቅዎ ማመልከቻ አልጸደቀም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።
 
-### Something is not right yet
+### Something more is needed
 
-> MarkX: something in your shop's application is not right yet. Press the button below: the page says what, and you send only that again.
+> MarkX: your shop's application needs something more. Press the button below: the page says what.
 >
-> ማርክኤክስ፦ በሱቅዎ ማመልከቻ ውስጥ ገና ትክክል ያልሆነ ነገር አለ። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል፤ እሱን ብቻ እንደገና ይልካሉ።
+> ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።
