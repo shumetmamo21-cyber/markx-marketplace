@@ -20,7 +20,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, expect, fits, letters, main, nothingElseWentWrong, PHONE, signIn, signInStaff, totp, watch } from './phone.mjs';
+import { accessible, BASE, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, signIn, signInStaff, totp, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -29,6 +29,7 @@ const k = words.en.staffKeys;
 const phone = `0916${String(randomInt(1e6)).padStart(6, '0')}`;
 const name = `Demo Keys ${randomInt(1e4)}`;
 const [first, second] = ['demo-only-first-password', 'demo-only-second-password'];
+const said = (text, values) => Object.entries(values).reduce((all, [name, value]) => all.replace(`{${name}}`, value), text);
 const MADE_UP = 'EXAMPLEKEYNOTREALEXAMPLEKEYNOTRE';
 
 function python(script, ...args) {
@@ -236,6 +237,7 @@ try {
     }
     await row().getByRole('button', { name: w.goOn }).tap();
     await row().getByText(name, { exact: false }).nth(1).waitFor();
+    expect((await row().innerText()).includes(said(w.wasLost, { what: w[`lost${lost ?? 'Authenticator'}`] })), 'the question does not say what was lost');
     expect((await row().innerText()).includes(phone.slice(-4)), 'the question does not say whose number it is');
   };
   for (const lang of ['am', 'en']) {
@@ -332,16 +334,27 @@ try {
   await main(person).getByText(k.newDiffers).waitFor();
   await person.waitForTimeout(1_100);
   await renew(third, '000000');
-  await main(person).getByText(k.wrong).waitFor();
+  await main(person).getByText(k.wrongCode).waitFor();
   await person.waitForTimeout(1_100);
   await later();
+  // The answer is lost on the way, and by the next try the code is another one.
+  await person.route('**/api/v1/me/staff-authenticator/password', async (route) => {
+    connection.drop();
+    await route.fetch();
+    await route.abort('connectionfailed');
+  }, { times: 1 });
   await renew(third, totp(another));
-  await main(person).getByText(k.linkDonePassword).waitFor();
+  await main(person).getByRole('alert').waitFor();
+  connection.back();
+  await person.waitForTimeout(1_100);
+  await renew(third, totp(another, 1));
+  await main(person).getByText(k.perhapsDone).waitFor();
+  await checked(person, 'the change may be made already (en)');
   await later();
   expect(!(await enter(elsewhere, second, another)), 'the forgotten password still signs in');
   expect(await enter(elsewhere, third, another), 'the new password does not sign in');
   await later();
-  console.log('4 a forgotten password: the sign-in says who can help; the link asks for a code and a new password twice, and the old one no longer counts');
+  console.log('4 a forgotten password: the sign-in says who can help; the link asks for a code and a new password twice, also when an answer is lost, and the old one no longer counts');
 
   // 5. Both are lost.
   await person.goto(await linkFor('Both'));
@@ -381,7 +394,7 @@ try {
   console.log('5 both lost: only after the super administrator has said that they spoke with the person; both count together, after the last step');
 
   nothingElseWentWrong([
-    ['who lost it', 401], ['who lost it', 422], ['the same elsewhere', 401], ['the same elsewhere', 401],
+    ['who lost it', 401], ['who lost it', 409], ['who lost it', 422], ['the same elsewhere', 401], ['the same elsewhere', 401],
     ['the member of staff', 401], ['the member of staff', 422], ['the same elsewhere', 401], ['the same elsewhere', 401],
     ['who lost it', 409], ...Array.from({ length: refusals }, () => ['the super administrator', 401]),
   ]);

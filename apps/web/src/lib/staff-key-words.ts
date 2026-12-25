@@ -47,7 +47,7 @@ export function safeKeyAddress(uri: string): string | null {
   return /^otpauth:\/\/totp\/[^?#]+\?[^#]+$/.test(uri) ? uri : null;
 }
 
-const LOST = ["lost", "whatLost", "lostAuthenticator", "lostPassword", "lostBoth", "spoken", "goOn", "lostAsk", "lostAskName", "lostYes", "lostNo", "linkFor", "linkLead", "linkUntil", "copyLink", "copied", "copyLinkFailed"] as const satisfies readonly (keyof Messages["staffKeys"])[];
+const LOST = ["lost", "whatLost", "lostAuthenticator", "lostPassword", "lostBoth", "spoken", "goOn", "wasLost", "lostAsk", "lostAskName", "lostYes", "lostNo", "linkFor", "linkLead", "linkUntil", "copyLink", "copied", "copyLinkFailed"] as const satisfies readonly (keyof Messages["staffKeys"])[];
 export type LostTexts = ErrorTexts & { staffKeys: Pick<Messages["staffKeys"], (typeof LOST)[number]> };
 
 /** What stands beside each member of staff. */

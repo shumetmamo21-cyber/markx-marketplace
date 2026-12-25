@@ -39,12 +39,14 @@ export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: 
     else setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     return Boolean(link);
   });
+  const was = lost ? fill(k.wasLost, { what: { authenticator: k.lostAuthenticator, password: k.lostPassword, both: k.lostBoth }[lost] }) : "";
   return (
     <div className="space-y-3" data-lost="">
       {made ? (
         <Note tone="ask" strong as="section" role="status" aria-atomic="false" className="space-y-2">
           <h3 className="font-bold wrap-anywhere">{fill(k.linkFor, { name })}</h3>
           <Note className="break-all text-sm" data-authenticator-link="">{made.link}</Note>
+          <p className="text-sm font-semibold">{was}</p>
           <p className="text-sm">{k.linkLead}</p>
           <p className="text-sm text-slate">{fill(k.linkUntil, { time: formatDateTime(made.until, lang) })}</p>
           <CopyOnce value={made.link} label={k.copyLink} t={{ copied: k.copied, copyFailed: k.copyLinkFailed }} />
@@ -72,7 +74,7 @@ export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: 
           </div>
         </form>
       ) : step === "ask" ? (
-        <AskFirst ask={fill(last4 ? k.lostAsk : k.lostAskName, { name, last4 })} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setStep("no")} />
+        <AskFirst ask={`${was} ${fill(last4 ? k.lostAsk : k.lostAskName, { name, last4 })}`} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setStep("no")} />
       ) : (
         <button type="button" disabled={busy} autoFocus={step === "no"} onClick={() => { setProblem(null); setLost(null); setSpoken(false); setStep("choose"); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lost}</button>
       )}

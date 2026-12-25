@@ -3159,7 +3159,10 @@
     "finishBoth": "Use both from now on",
     "linkDonePassword": "Your new password counts from now on, and the link is used up. Sign in to the staff area with it and the next code from your authenticator.",
     "linkDoneBoth": "The new password and the new authenticator count from now on, and the link is used up. Sign in to the staff area with the password and the next code.",
-    "signInHelp": "Forgot the staff password, or lost the authenticator? Another super administrator makes a link for you, on the page “Staff accounts”."
+    "signInHelp": "Forgot the staff password, or lost the authenticator? Another super administrator makes a link for you, on the page “Staff accounts”. Are you the only one? Ask whoever runs MarkX's server.",
+    "wasLost": "Lost: {what}.",
+    "wrongCode": "That code did not work. Each code works once: if you have just used one, wait for the next.",
+    "perhapsDone": "If you have pressed the button before, the change may be made already. Try to sign in to the staff area with what you have just set."
   },
   "rules": {
     "names": {

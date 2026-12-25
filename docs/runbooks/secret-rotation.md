@@ -23,7 +23,7 @@ current is kept: restoring an older backup needs the secrets of its time
 | `POSTGRES_PASSWORD` | `postgres.env` | `alter role postgres password '<new>'`, then the file | nothing running |
 | `MARKX_SECRET_KEY` | `api.env` | Change it and restart. Links already sent (tracking links, document links, links by email) stop working; sessions and anti-forgery tokens are reissued at the next sign-in | api, worker |
 | `MARKX_ENCRYPTION_KEY` | `api.env` | **Not by replacing it**: staff authenticator secrets and payout account numbers encrypted with it become unreadable. Re-encryption needs a small tool that does not exist yet; build it before the first rotation | — |
-| A staff member's password or authenticator (D-151) | the database | The person changes both on "My sign-in" in the staff area. Who lost the authenticator: [staff-authenticator.md](staff-authenticator.md) | nobody |
+| A staff member's password or authenticator (D-151, D-158) | the database | The person changes both on "My sign-in" in the staff area. Who forgot the password or lost the authenticator: [staff-authenticator.md](staff-authenticator.md) | nobody |
 | Turnstile secret | `api.env` | Rotate in Cloudflare's dashboard, then the file (`docs/SETUP.md`) | api |
 | Email app password (D-122) | `api.env` (`MARKX_EMAIL_SMTP_PASSWORD`) | Make a new app password for the mailbox, change the line (the value stays in single quotes), `deploy.sh email-test ADDRESS`, restart, see that the test email arrived, then take the old app password back at the provider. Changing the mailbox's own password ends every app password: then this is due at once (`docs/DEPLOYMENT.md`, "Email, before the domain exists") | api, worker |
 | SMS API key | `api.env` | The provider's dashboard, then the file | api, worker |

@@ -39,15 +39,16 @@ It asks, each question on a line of its own:
    this screen and nowhere else; pass it on in a call or in a chat with that person, and clear the
    screen (`clear`). When the bot cannot write to the person, only `screen` is offered.
 
-A wrong or missing answer makes no link. When Telegram does not take the message, the link that was made
-opens nothing any more: begin again. The person gets a message that a link was made. When they did
+A wrong or missing answer makes no link. When Telegram does not take the message, or does not say so, the
+link that was made opens nothing any more, also if a message arrived all the same: begin again. The person gets a message that a link was made. When they did
 not ask for it, make another one at once and throw it away: a newer link ends the one before.
 
 **Without a terminal** (another program runs the command for you) it works the same way: read a line,
 write the answer with a line end. Choose `telegram` there: what is shown on a screen may be kept by
 whatever carries it.
 
-`staff-authenticator en` makes a link to the English page. The command refuses when there is more than
+`staff-authenticator en` makes a link to the English page, when it is shown on the screen; what goes to
+Telegram is in the person's own language. The command refuses when there is more than
 one super administrator: then another one makes the link in the staff area.
 
 ## What the person does

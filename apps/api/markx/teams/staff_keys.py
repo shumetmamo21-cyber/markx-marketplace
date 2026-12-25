@@ -52,6 +52,7 @@ from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.security import (
+    MIN_STAFF_PASSWORD_LENGTH,
     decrypt_text,
     encrypt_text,
     hash_password,
@@ -484,6 +485,14 @@ def begin_with_link(
     return key
 
 
+def check_password_length(new_password: str) -> None:
+    if len(new_password) < MIN_STAFF_PASSWORD_LENGTH:
+        raise ValidationFailed(
+            "password_too_short",
+            f"password must have at least {MIN_STAFF_PASSWORD_LENGTH} characters",
+        )
+
+
 def _hashed(new_password: str) -> str:
     try:
         return hash_password(new_password)
@@ -497,8 +506,10 @@ def finish_with_link(
 ) -> None:  # fmt: skip
     """The first code from the new authenticator; from somebody who lost both, the new
     password with it."""
-    # What is wrong with the new password is said before a code is used up.
-    new_hash = _hashed(new_password) if new_password is not None else None
+    # What is wrong with the new password is said before a code is used up. It is made into
+    # what MarkX keeps only once the code is right: that is work, and nobody gets it for asking.
+    if new_password is not None:
+        check_password_length(new_password)
     _count_new_code(db, user, "link")
     staff, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
@@ -507,14 +518,14 @@ def finish_with_link(
         ):
             return
         raise link_ended()
-    if row.lost == "both" and new_hash is None:
+    if row.lost == "both" and new_password is None:
         raise ValidationFailed("password_too_short", "Choose a new password as well.")
     if row.totp_secret_encrypted is None:
         raise Conflict("staff_setup_missing", "Set up your authenticator app first, then accept.")
-    if row.lost == "both" and new_hash is not None:
+    if row.lost == "both" and new_password is not None:
         # Both in one transaction: a wrong code leaves the old password as it was.
         _take(db, actor, staff, user, session, row, totp_code)
-        staff.password_hash = new_hash
+        staff.password_hash = _hashed(new_password)
         _changed(db, actor, staff, user, session, "password", {"by": "link"})
         return
     _take(db, actor, staff, user, session, row, totp_code)
@@ -526,7 +537,7 @@ def change_password_with_link(
 ) -> None:  # fmt: skip
     """A new password for somebody who forgot the old one: a fresh code from the authenticator
     stands for it, with the limits of the staff sign-in."""
-    new_hash = _hashed(new_password)
+    check_password_length(new_password)
     _count_try(actor.ip)
     staff, row = _of_the_link(db, user, session, token)
     now = _now()
@@ -552,7 +563,7 @@ def change_password_with_link(
     if step is None or (staff.totp_last_step is not None and step <= staff.totp_last_step):
         raise service.staff_step_failed(db, staff, user, actor.ip, now)
     staff.failed_logins, staff.locked_until, staff.totp_last_step = 0, None, step
-    staff.password_hash = new_hash
+    staff.password_hash = _hashed(new_password)
     _end(row, "used", now)
     db.flush()
     _changed(db, actor, staff, user, session, "password", {"by": "link"})

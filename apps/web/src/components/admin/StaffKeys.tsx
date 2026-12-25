@@ -161,7 +161,8 @@ export function ForgottenPassword({ t, change }: { t: KeyTexts; change: (code: s
             return false;
           }
           const { error } = await change(text(form, "code").trim(), text(form, "new_password"));
-          if (error) setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+          // Nobody asks for the old password here.
+          if (error) setProblem({ code: errorCode(error), text: errorCode(error) === "staff_credentials_invalid" ? k.wrongCode : apiErrorText(t, errorCode(error)) });
           return !error;
         });
       }}

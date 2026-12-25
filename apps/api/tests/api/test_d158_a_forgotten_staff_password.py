@@ -145,6 +145,26 @@ def test_wrong_codes_for_a_new_password_are_limited_as_at_the_staff_sign_in(db: 
     assert verify_password(_row(db).password_hash, STAFF_PASSWORD)
 
 
+def test_a_call_that_is_refused_makes_no_password(
+    db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Making one is work on purpose: it is done for a right code, and for nothing else."""
+    _, _, secret, person, token = _lost(db, "password")
+    buyer = ApiClient()
+    buyer.sign_in("0911990199")
+    made: list[str] = []
+    real = staff_keys.hash_password
+    monkeypatch.setattr(staff_keys, "hash_password", lambda new: made.append(new) or real(new))
+    body = {"totp_code": "000000", "new_password": NEW_PASSWORD}
+    for path in ("password", "confirm"):
+        assert _said(buyer.post(f"{LINK}/{path}", json={"token": "0" * 64, **body})) == ENDED
+        assert _said(buyer.post(f"{LINK}/{path}", json={"token": token, **body})) == ENDED
+    assert _said(_password(person, token, "000000")) == WRONG
+    assert made == []
+    assert _password(person, token, code(secret)).status_code == 200
+    assert made == [NEW_PASSWORD]
+
+
 # == both ==========================================================================================
 
 
@@ -388,13 +408,34 @@ def test_a_link_that_telegram_did_not_take_opens_nothing(
 
     monkeypatch.setattr(staff_authenticator, "get_push_sender", Broken)
     ended, said = _on_the_server(monkeypatch, capsys, "password", "yes", PHONE[-4:], "telegram")
-    assert (ended, "was not sent" in said, "#" in said) == (1, True, False)
+    assert (ended, "opens nothing any more" in said, "#" in said) == (1, True, False)
     person = ApiClient()
     person.sign_in(PHONE)
     token = _token_in(seen[0])
     assert _said(person.post(f"{LINK}/view", json={"token": token})) == ENDED
     assert [action for action, _ in _logged(db)] == [
         "staff.authenticator_link_made", "staff.authenticator_link_not_sent"]  # fmt: skip
+
+
+def test_the_link_is_withdrawn_before_anything_is_said_of_it(
+    db: DbSession, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Whoever read the pipe has gone when Telegram's refusal comes."""
+    make_staff(db, PHONE, StaffRole.SUPER_ADMIN)
+    _with_telegram(db)
+
+    class Broken:
+        def send(self, **_: Any) -> None:
+            monkeypatch.setattr(staff_authenticator, "_say", self.gone)
+            raise PushSendError(PushErrorCode.TIMEOUT)
+
+        def gone(self, _: str) -> None:
+            raise BrokenPipeError
+
+    monkeypatch.setattr(staff_authenticator, "get_push_sender", Broken)
+    with pytest.raises(BrokenPipeError):
+        _on_the_server(monkeypatch, capsys, "password", "yes", PHONE[-4:], "telegram")
+    assert db.scalars(select(StaffKeySetup.ended)).all() == ["withdrawn"]
 
 
 def test_the_command_works_through_a_pipe_question_by_question(db: DbSession) -> None:

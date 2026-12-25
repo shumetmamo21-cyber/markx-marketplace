@@ -19,6 +19,7 @@ account and gives what they have not lost. Exit 0 when a link was made, 1 when n
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import uuid
 
@@ -49,12 +50,12 @@ def _ask(words: str) -> str:
     return sys.stdin.readline().strip()
 
 
-def _send(telegram_id: int, language: str, link: staff_keys.Link) -> bool:
+def _send(telegram_id: int, language: str, link: staff_keys.Link) -> str | None:
     """The link behind a button, straight to Telegram: not through the outbox, which would
-    keep it in the database."""
+    keep it in the database. None when Telegram took it, or why not."""
     sender = get_push_sender()
     if sender is None:
-        return False
+        return "there is no bot here"
     words = texts.STAFF_LINK_BUTTON["en" if language == "en" else "am"]
     try:
         sender.send(
@@ -63,9 +64,8 @@ def _send(telegram_id: int, language: str, link: staff_keys.Link) -> bool:
             reply_markup={"inline_keyboard": [[{"text": words, "url": link.url}]]},
         )  # fmt: skip
     except PushSendError as problem:
-        _say(f"Telegram did not take it: {problem.code}.")
-        return False
-    return True
+        return str(problem.code)
+    return None
 
 
 def _give_up(who: uuid.UUID, link: staff_keys.Link) -> None:
@@ -126,20 +126,28 @@ def main(argv: list[str] | None = None) -> int:
         if staff is None or staff.id != who:
             _say("No link was made: the super administrators changed meanwhile.")
             return 1
-        link = staff_keys.make_link(
-            db, Actor.system(), staff, language=args.lang, lost=lost, spoken=lost == "both",
-            given="telegram" if way == "telegram" else "screen",
-        )  # fmt: skip
         user = db.get_one(User, staff.user_id)
         telegram_id, language = user.telegram_id, user.language
+        link = staff_keys.make_link(
+            db, Actor.system(), staff, lost=lost, spoken=lost == "both",
+            given="telegram" if way == "telegram" else "screen",
+            # The page in the language of the message that leads there.
+            language=language if way == "telegram" else args.lang,
+        )  # fmt: skip
     until = f"The link works once, until {link.expires_at:%Y-%m-%d %H:%M} UTC."
     if way == "telegram":
-        if telegram_id is None or not _send(telegram_id, language, link):
+        why = _send(telegram_id, language, link) if telegram_id is not None else "no account"
+        if why is not None:
+            # First of all: whatever arrived there opens nothing.
             _give_up(who, link)
-            _say("The link was not sent, and it opens nothing any more. Begin again, and choose "
-                 "screen if Telegram still does not take it.")  # fmt: skip
+            _say(f"Telegram did not take it, or did not say so ({why}). The link opens nothing any "
+                 "more; if a message arrived all the same, its button is dead. Begin again, and "
+                 "choose screen if Telegram still does not take it.")  # fmt: skip
             return 1
-        _say(f"Sent to this person's own Telegram account. {until} It is shown nowhere else.")
+        try:
+            _say(f"Sent to this person's own Telegram account. {until} It is shown nowhere else.")
+        except BrokenPipeError:  # nobody reads any more, and the link was sent
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
     _say(f"{until} Give it to this person only, and say it is from you. They were told in "
          "Telegram that it was made.")  # fmt: skip
