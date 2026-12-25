@@ -14578,7 +14578,7 @@ None checks less than before.
 ## D-161 The rider gets a link (the founder's request of 25 December 2026, evening, part 2)
 
 **Asked for by the founder on 25 December 2026** as part 2 of three: when a shop sends an order with its
-rider, the rider himself got nothing from MarkX. **Follows** the blueprint's S-15. Branch
+rider, the rider got nothing from MarkX. **Follows** the blueprint's S-15. Branch
 `claude/inspiring-meitner-ct7ure-part2`, from `main` at `242028c`. **Builds on** D-044, D-048, D-099,
 D-102, D-107, D-108 and D-134. One migration (`0056`: one new, empty table). **Nothing deployed; no
 account, no paid resource, no money.** Four PROVISIONAL values, P-161-1 to P-161-4, and no new question.
@@ -14652,7 +14652,7 @@ the engines of Safari and Firefox and on the small, slow phone. They fail on the
 - **UNKNOWN:** how each phone's own window for sharing looks, and whether every phone opens Telegram, WhatsApp and
   SMS by their own addresses: no real phone was tried. "Copy" is there for the others.
 - The question to a buyer after a failed delivery still says "the shop says", also when it was the rider.
-- The draft of the privacy notice says who the rider is and what he sees. A text that the founder has saved or
+- The draft of the privacy notice says that the rider sees it, and for how long. A text that the founder has saved or
   published already does not change by itself.
 - A native speaker's look at the Amharic.
 
