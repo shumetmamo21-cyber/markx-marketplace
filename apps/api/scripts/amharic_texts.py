@@ -56,6 +56,7 @@ SHOP_FRONT = {
     "/reading": "reading.title",
 }
 SELLER_CENTRE = {
+    "/rider": "rider.title",
     "/selling": "guide.title",
     "/banned-items": "banned.title",
     "/seller": "seller.applyTitle",

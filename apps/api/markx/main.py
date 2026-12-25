@@ -53,6 +53,9 @@ from markx.reviews.router import admin_router as reviews_admin_router
 from markx.reviews.router import buyer_router as reviews_buyer_router
 from markx.reviews.router import public_router as reviews_public_router
 from markx.reviews.router import seller_router as reviews_seller_router
+from markx.rider.router import admin_router as rider_admin_router
+from markx.rider.router import router as rider_router
+from markx.rider.router import seller_router as rider_seller_router
 from markx.rules.router import admin_router as rules_admin_router
 from markx.rules.router import router as rules_router
 from markx.rules.router import seller_router as rules_seller_router
@@ -148,6 +151,9 @@ def create_app() -> FastAPI:
     api.include_router(orders_router)
     api.include_router(orders_seller_router)
     api.include_router(orders_admin_router)
+    api.include_router(rider_router)
+    api.include_router(rider_seller_router)
+    api.include_router(rider_admin_router)
     api.include_router(search_router)
     api.include_router(product_requests_router)
     api.include_router(wishes_router)

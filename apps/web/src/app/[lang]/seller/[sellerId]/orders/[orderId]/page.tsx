@@ -21,6 +21,7 @@ import { getMessages } from "@/lib/messages";
 import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { sellerOrderWords } from "@/lib/order-words";
+import { passOnWords } from "@/lib/rider-words";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPayPart";
@@ -31,6 +32,7 @@ import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { RiderLink } from "@/components/seller/RiderLink";
 import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
 import { shopRefuses } from "@/lib/session";
@@ -66,6 +68,13 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const gate = order.has_gate_photo
     ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
     : undefined;
+  // The link for the rider of a parcel that is on its way (D-161), for the roles that have it.
+  const riderLink = order.status === "out_for_delivery"
+    ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
+    : undefined;
+  const rider = riderLink ? <RiderLink lang={lang} sellerId={sellerId} partId={order.id} link={riderLink} phone={order.shipment.rider_phone} t={passOnWords(t)} /> : null;
+  // Nobody has opened it yet: to send it is what the shop has to do now.
+  const riderFirst = riderLink?.state === "open" && !riderLink.opened_at;
   const method = t.checkout[`method_${order.delivery_method}` as "method_seller_rider"] ?? order.delivery_method;
   // A digital order (D-115): no address, nothing carried; the shop's recorded
   // payment releases the item to the buyer.
@@ -95,7 +104,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const decision = { ...t.decision, seller_refunded: s.decisionRefunded };
   const ended = steps ? null : reasonText({ ...t, decision }, order.closed_reason);
   // Why it did not reach the buyer: the shop decides by it whether to send it again.
-  const failed = order.status === "delivery_failed" ? order.shipment.failure_reason : null;
+  const failed = order.status === "delivery_failed" ? reasonText({ ...t, decision }, order.shipment.failure_reason) : null;
 
   // The buyer's words with the shop's answer right under them (D-124).
   const answers = order.problem !== null && order.problem.status !== "resolved";
@@ -185,7 +194,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           </Note>
         ) : null}
         {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
+        {riderFirst ? rider : null}
         <SellerOrderActions lang={lang} sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={sellerOrderWords(t)} />
+        {riderFirst ? null : rider}
         {/* The fee of this order stands above the button; what is the same for every order, below it. */}
         {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (
           <p className="px-4 text-sm text-slate">
@@ -273,7 +284,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               return (
                 <li key={index}>
                   <span className="font-semibold">{statusLabel(t, event.to_status, order.delivery_method)}</span>
-                  <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}</span>
+                  <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}{event.actor_type === "rider" ? ` · ${t.orders.byRider}` : null}</span>
                   {reason ? <span className="block break-words text-slate">{reason}</span> : null}
                 </li>
               );

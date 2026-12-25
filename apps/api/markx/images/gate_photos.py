@@ -19,6 +19,9 @@ problem photos (C-16):
   over (`DELIVERING`), by the shop's rider or the partner courier, never for
   collection at the shop. Staff never see it: they do not deliver, and the
   dispatch board shows no address. Every view by a shop is audited.
+- **And by its rider,** with the link of that one delivery and only while the
+  parcel is on its way (S-15, D-161): the file itself comes, no link to it, and
+  that is written down too.
 
 Each order keeps the photo's id in its address snapshot, so changing the
 address's photo later never changes what an order shows.
@@ -193,6 +196,29 @@ def shop_link(
     return link(photo_id, member.user_id, seller_order_id=seller_order.id)
 
 
+def _file(photo: GatePhoto) -> bytes:
+    try:
+        return get_private_storage().get(photo.file_key)
+    except StoredFileMissing as exc:
+        raise NotFound("photo_file_missing", "The file for this photo is missing.") from exc
+
+
+def for_the_rider(
+    db: Session, seller_order: SellerOrder, order: Order, shipment: Shipment, link_id: uuid.UUID
+) -> bytes:
+    """The photo for whoever brings this parcel now. The caller has checked the rider's link."""
+    photo_id = _snapshot_photo(order)
+    photo = db.get(GatePhoto, photo_id) if photo_id is not None else None
+    if photo is None or not visible_to_shop(seller_order, order, shipment):
+        raise NotFound("gate_photo_not_available", "There is no gate photo to show.")
+    data = _file(photo)
+    record_by(
+        db, Actor.system(), "gate_photo.viewed", "gate_photo", photo.id,
+        after={"seller_order_id": str(seller_order.id), "rider_link_id": str(link_id)},
+    )  # fmt: skip
+    return data
+
+
 def open_gate_photo(
     db: Session,
     actor: Actor,
@@ -240,10 +266,7 @@ def open_gate_photo(
             )
     if not allowed:
         raise invalid
-    try:
-        data = get_private_storage().get(photo.file_key)
-    except StoredFileMissing as exc:
-        raise NotFound("photo_file_missing", "The file for this photo is missing.") from exc
+    data = _file(photo)
     if seller_order_id is not None:
         record_by(
             db, actor, "gate_photo.viewed", "gate_photo", photo.id,

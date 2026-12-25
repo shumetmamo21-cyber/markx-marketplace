@@ -388,6 +388,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "otp_locks",
         "outbox",
         "payment_claims",
+        "rider_links",
         "rule_acceptances",
         "rule_drafts",
         "rule_tellings",

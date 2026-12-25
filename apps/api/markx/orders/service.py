@@ -64,6 +64,7 @@ from markx.core.security import (
     new_token,
     sign,
 )
+from markx.delivery import rider_links
 from markx.delivery.models import (
     MAX_HANDOVER_ATTEMPTS,
     DeliveryArea,
@@ -2398,8 +2399,11 @@ def _track(
     actor_user_id: uuid.UUID | None,
     note: str | None = None,
 ) -> None:
-    """Every change to a shipment writes its tracking event (J.10)."""
+    """Every change to a shipment writes its tracking event (J.10). A link that the rider has
+    works while the parcel is on its way, and ends here with it (D-161)."""
     shipment.status = status.value
+    if status != ShipmentStatus.OUT_FOR_DELIVERY:
+        rider_links.end(db, shipment.id, "over", now=_now())
     db.add(
         TrackingEvent(
             shipment_id=shipment.id,
@@ -2458,7 +2462,8 @@ def _dispatch(
     rider_phone: str | None,
     now: datetime,
 ) -> SellerOrder:
-    """`ready -> out_for_delivery`, or a retry after a failed handover."""
+    """`ready -> out_for_delivery`, or a retry after a failed handover. The rider's link for
+    this way is made with it (S-15, D-161)."""
     shipment = _shipment(db, seller_order)
     if shipment.mode == DeliveryMode.SHOP_COLLECTION:
         raise Conflict(
@@ -2480,6 +2485,10 @@ def _dispatch(
             raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
     shipment.failure_reason = None
     _track(db, shipment, ShipmentStatus.OUT_FOR_DELIVERY, actor_type=actor_type, actor_user_id=actor_user_id)  # fmt: skip
+    rider_links.make(
+        db, shipment, made_by="staff" if actor_type == ActorType.STAFF else "seller",
+        made_by_user_id=actor_user_id, now=now,
+    )  # fmt: skip
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.out_for_delivery")
     return seller_order
 
@@ -2615,17 +2624,33 @@ def report_delivery_failed(
 ) -> SellerOrder:
     """The handover did not happen (`out_for_delivery -> delivery_failed`).
     The reason is recorded; a retry dispatches again."""
-    now = now or _now()
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
+    return delivery_failed(
+        db, seller_order, reason=reason, actor_type=ActorType.SELLER,
+        actor_user_id=member.user_id, now=now or _now(),
+    )  # fmt: skip
+
+
+def delivery_failed(
+    db: Session,
+    seller_order: SellerOrder,
+    *,
+    reason: str,
+    actor_type: ActorType,
+    actor_user_id: uuid.UUID | None,
+    now: datetime,
+) -> SellerOrder:
+    """The same whether the shop says it or the rider (D-161). The caller holds the seller
+    order's lock."""
     _move(
-        db, seller_order, SellerOrderStatus.DELIVERY_FAILED, actor_type=ActorType.SELLER,
-        actor_user_id=member.user_id, reason=reason, now=now,
+        db, seller_order, SellerOrderStatus.DELIVERY_FAILED, actor_type=actor_type,
+        actor_user_id=actor_user_id, reason=reason, now=now,
     )  # fmt: skip
     shipment = _shipment(db, seller_order)
     shipment.failure_reason = reason
     _track(
-        db, shipment, ShipmentStatus.DELIVERY_FAILED, actor_type=ActorType.SELLER,
-        actor_user_id=member.user_id, note=reason,
+        db, shipment, ShipmentStatus.DELIVERY_FAILED, actor_type=actor_type,
+        actor_user_id=actor_user_id, note=reason,
     )  # fmt: skip
     # The message also asks whether they got it after all (D-134).
     received.ask(db, seller_order, ReceivedCause.FAILED, now=now)

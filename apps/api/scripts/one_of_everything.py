@@ -69,6 +69,10 @@ ROWS: dict[str, dict[str, Any]] = {
     },
     "email_messages": {"purpose": "confirm", "user_id": A_PARENT},
     "gate_photos": {"file_key": "gate-photos/example-1"},
+    "rider_links": {
+        "shipment_id": A_PARENT, "made_by": "seller", "created_at": WHEN, "expires_at": LATER,
+        "opened_at": LATER, "ended_at": LATER, "ended": "handed_over",
+    },
     "orders": {
         "code": "MX-34679A", "buyer_user_id": A_PARENT, "delivery_zone_id": A_PARENT,
         "currency": "ETB", "items_total_santim": 100, "delivery_total_santim": 25,

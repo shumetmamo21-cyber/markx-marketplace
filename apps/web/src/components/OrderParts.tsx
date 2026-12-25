@@ -36,7 +36,7 @@ type Order = Pick<components["schemas"]["OrderOut"], "items_total_santim" | "del
 export function OrderPart({ part, reasons, lang, t, first, children }: { part: Part; reasons: boolean; lang: Locale; t: Messages; first?: ReactNode; children: ReactNode }) {
   const steps = orderSteps(part);
   const failed = part.status === "delivery_failed";
-  const reason = !reasons ? null : failed ? part.shipment.failure_reason : steps ? null : reasonText(t, part.closed_reason);
+  const reason = !reasons ? null : failed ? reasonText(t, part.shipment.failure_reason) : steps ? null : reasonText(t, part.closed_reason);
   return (
     <section aria-label={part.store_name} className={`${CARD} space-y-4 p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -167,7 +167,7 @@ export function OrderHistory({ part, reasons, lang, t }: { part: Part; reasons: 
           return (
             <li key={`${event.to_status}-${index}`}>
               <span className="font-semibold">{statusLabel(t, event.to_status, part.delivery_method)}</span>
-              <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}</span>
+              <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}{event.actor_type === "rider" ? ` · ${t.orders.byRider}` : null}</span>
               {reason ? <span className="block break-words text-slate">{reason}</span> : null}
             </li>
           );

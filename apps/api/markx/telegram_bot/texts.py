@@ -89,6 +89,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "✅ Order {code} is marked on its way.",
         "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል።",
     },
+    # Only when the message for the rider really follows (D-161).
+    "done_sent_with_link": {
+        "en": "✅ Order {code} is marked on its way. The next message is for the rider: forward it. "
+        "Its link shows where the parcel goes, so send it to nobody else.",
+        "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል። የሚቀጥለው መልዕክት ለሞተረኛው ነው፤ ያስተላልፉለት። ሊንኩ ዕቃው የት እንደሚደርስ "
+        "ያሳያል፤ ስለዚህ ለሌላ ሰው አይላኩት።",
+    },
     "handover_on_web": {
         "en": "Enter the buyer's handover code in MarkX when you hand the order over. "
         "Never type it here.",
