@@ -374,6 +374,8 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "account_invitations",
         "account_recovery_codes",
         "addresses",
+        "amharic_reader_links",
+        "amharic_readings",
         "data_request_answers",
         "data_requests",
         "digital_assets",

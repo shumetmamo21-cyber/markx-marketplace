@@ -15,6 +15,7 @@ const PAGES = new Set([
   "lite",
   "orders",
   "p",
+  "reading",
   "register",
   "reset-password",
   "reviews",

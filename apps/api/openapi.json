@@ -3892,6 +3892,114 @@
         "title": "ConversationOut",
         "type": "object"
       },
+      "CorrectionDecideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "taken",
+              "left"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "CorrectionDecideIn",
+        "type": "object"
+      },
+      "CorrectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "am": {
+            "title": "Am",
+            "type": "string"
+          },
+          "better": {
+            "title": "Better",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "taken",
+                  "left"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "where_am": {
+            "title": "Where Am",
+            "type": "string"
+          },
+          "where_en": {
+            "title": "Where En",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "am",
+          "en",
+          "where_am",
+          "where_en",
+          "better",
+          "who",
+          "created_at",
+          "decision"
+        ],
+        "title": "CorrectionOut",
+        "type": "object"
+      },
+      "CorrectionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "waiting": {
+            "description": "How many wait for a decision, whichever were asked for.",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "items"
+        ],
+        "title": "CorrectionsOut",
+        "type": "object"
+      },
       "CustomerOrderOut": {
         "additionalProperties": false,
         "properties": {
@@ -10839,6 +10947,339 @@
         "title": "RatingSummaryOut",
         "type": "object"
       },
+      "ReaderLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ReaderLinkIn",
+        "type": "object"
+      },
+      "ReaderLinkMadeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "Said only in this answer.",
+            "title": "Link",
+            "type": "string"
+          },
+          "made": {
+            "$ref": "#/components/schemas/ReaderLinkOut"
+          }
+        },
+        "required": [
+          "made",
+          "link"
+        ],
+        "title": "ReaderLinkMadeOut",
+        "type": "object"
+      },
+      "ReaderLinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Opened At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "works": {
+            "title": "Works",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "expires_at",
+          "last_opened_at",
+          "works"
+        ],
+        "title": "ReaderLinkOut",
+        "type": "object"
+      },
+      "ReadingChapterOut": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "description": "About how long it takes to read.",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "part": {
+            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.",
+            "title": "Part",
+            "type": "integer"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "texts": {
+            "title": "Texts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "part",
+          "minutes",
+          "texts",
+          "read"
+        ],
+        "title": "ReadingChapterOut",
+        "type": "object"
+      },
+      "ReadingChapterTextsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingTextOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "minutes": {
+            "description": "About how long it takes to read.",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "part": {
+            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.",
+            "title": "Part",
+            "type": "integer"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "texts": {
+            "title": "Texts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "part",
+          "minutes",
+          "texts",
+          "read",
+          "items"
+        ],
+        "title": "ReadingChapterTextsOut",
+        "type": "object"
+      },
+      "ReadingOpenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ReadingOpenIn",
+        "type": "object"
+      },
+      "ReadingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingChapterOut"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a link: when it ends by itself.",
+            "title": "Expires At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a link: for whom it was made.",
+            "title": "Name"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "texts": {
+            "title": "Texts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "texts",
+          "read",
+          "chapters",
+          "name",
+          "expires_at"
+        ],
+        "title": "ReadingOut",
+        "type": "object"
+      },
+      "ReadingSayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "better": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better"
+          },
+          "verdict": {
+            "enum": [
+              "right",
+              "better"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "title": "ReadingSayIn",
+        "type": "object"
+      },
+      "ReadingTextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "am": {
+            "title": "Am",
+            "type": "string"
+          },
+          "better": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "right",
+                  "better"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "where_am": {
+            "title": "Where Am",
+            "type": "string"
+          },
+          "where_en": {
+            "title": "Where En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "am",
+          "en",
+          "where_am",
+          "where_en",
+          "verdict",
+          "better"
+        ],
+        "title": "ReadingTextOut",
+        "type": "object"
+      },
       "RealPhotoOut": {
         "properties": {
           "height": {
@@ -17719,6 +18160,332 @@
         "summary": "Make Recovery Code",
         "tags": [
           "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic": {
+      "get": {
+        "operationId": "read_as_staff_api_v1_admin_amharic_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read As Staff",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/chapters/{number}": {
+      "get": {
+        "operationId": "read_chapter_as_staff_api_v1_admin_amharic_chapters__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingChapterTextsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chapter As Staff",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/corrections": {
+      "get": {
+        "operationId": "read_corrections_api_v1_admin_amharic_corrections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "waiting",
+              "enum": [
+                "waiting",
+                "taken",
+                "left"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Corrections",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/corrections/{reading_id}": {
+      "post": {
+        "description": "Nothing on MarkX changes by it: what is taken comes with a later version.",
+        "operationId": "decide_api_v1_admin_amharic_corrections__reading_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reading Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionDecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/links": {
+      "get": {
+        "operationId": "read_links_api_v1_admin_amharic_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReaderLinkOut"
+                  },
+                  "title": "Response Read Links Api V1 Admin Amharic Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Links",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "make_link_api_v1_admin_amharic_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderLinkMadeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Link",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/links/{link_id}": {
+      "delete": {
+        "description": "It opens nothing from now on. What was said with it stays.",
+        "operationId": "end_link_api_v1_admin_amharic_links__link_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Link",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/amharic/texts/{text_hash}": {
+      "put": {
+        "operationId": "say_as_staff_api_v1_admin_amharic_texts__text_hash__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "text_hash",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Text Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingSayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingSayIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say As Staff",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -28724,6 +29491,165 @@
         "summary": "Request A Product",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/v1/reading": {
+      "get": {
+        "operationId": "read_with_link_api_v1_reading_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read With Link",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/reading/chapters/{number}": {
+      "get": {
+        "operationId": "read_chapter_with_link_api_v1_reading_chapters__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingChapterTextsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chapter With Link",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/reading/open": {
+      "post": {
+        "description": "From here on this browser reads with the link; nothing else of MarkX opens with it.",
+        "operationId": "open_link_api_v1_reading_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingOpenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Link",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/reading/texts/{text_hash}": {
+      "put": {
+        "description": "What was kept: a correction without the spaces around it.",
+        "operationId": "say_with_link_api_v1_reading_texts__text_hash__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "text_hash",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Text Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingSayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingSayIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say With Link",
+        "tags": [
+          "reading"
         ]
       }
     },
