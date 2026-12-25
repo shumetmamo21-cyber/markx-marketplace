@@ -31,16 +31,17 @@
   the staff area works on a phone and begins with what waits today (D-148); all four parts were
   checked together (D-149); a message's button leads staff to its list also when they have to sign
   in first, and other small things (D-150); staff change their own password and authenticator, and
-  get a new one by a link when it is lost (D-151).
+  get a new one by a link when it is lost (D-151); one line in Google's Cloud Shell leads the
+  founder through what needs the founder's own Google account (D-152, never run on the real one).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-151 was deployed by the
+version the founder last put there; **none of D-126 to D-152 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
-MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143); a restore of a
-backup on a separate machine; a way to delete an account. A native speaker's review of the Amharic, and a try of the bot's
+MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143) and a restore of a
+backup on a separate machine (both are steps of the visit of D-152, which the founder has not made yet); a way to delete an account. A native speaker's review of the Amharic, and a try of the bot's
 newest messages on a real phone, are open.
 
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the

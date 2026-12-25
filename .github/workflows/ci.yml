@@ -172,11 +172,20 @@ jobs:
       - name: Least-privilege MinIO users for the backup (development values only)
         run: MC="docker exec -i ${{ job.services.minio.id }} mc" ../../infra/backup/minio-least-privilege.sh
       - name: Lint
-        run: uv run ruff check .
+        run: |
+          uv run ruff check .
+          # D-152: the two programs outside this folder that Python runs.
+          uv run ruff check --config pyproject.toml ../../infra/production
       - name: Formatting
-        run: uv run ruff format --check .
+        run: |
+          uv run ruff format --check .
+          uv run ruff format --config pyproject.toml --check ../../infra/production
       - name: Strict type checks
-        run: uv run mypy markx
+        run: |
+          uv run mypy markx
+          # Cloud Shell and the server have Python 3.12.
+          uv run mypy --python-version 3.12 ../../infra/production/google_visit.py
+          uv run mypy --python-version 3.12 ../../infra/production/google_visit_server.py
       - name: Migrations apply and match the models
         run: |
           uv run alembic upgrade head
@@ -196,7 +205,7 @@ jobs:
       # the server's kind of key (no delete) and a read-only key for the
       # files; the drill's own buckets are made with a key for just that.
       - name: Backup, off-server copy and recovery drill (MinIO stand-in)
-        env:
+        env: &drill-settings
           MARKX_FILE_STORAGE_PROVIDER: minio
           MARKX_STORAGE_ENDPOINT_URL: http://127.0.0.1:9000
           MARKX_STORAGE_ACCESS_KEY_ID: markx-dev-only
@@ -303,6 +312,13 @@ jobs:
           uv run python -m markx.backup record-drill --report "$RUNNER_TEMP/offsite-drill-report.json" \
             --signer "$RUNNER_TEMP/backup-keys/signer-public.key" | tee "$RUNNER_TEMP/record-drill.txt"
           grep -q "recorded: PASSED" "$RUNNER_TEMP/record-drill.txt"
+      # D-152: the founder's visit to Google Cloud, step 4, with everything
+      # real but Google: a real set goes to the stand-in for Google's store, the
+      # visit fetches this commit and drills it there through an address that
+      # only reads, and the real record-drill enters the result.
+      - name: The visit to Google Cloud drills a real backup (Google's stand-in)
+        env: *drill-settings
+        run: uv run python -m tests.standins.a_real_drill_visit
       - name: Remove the run's backup keys
         if: always()
         run: rm -rf "$RUNNER_TEMP/backup-keys" "$RUNNER_TEMP/demo-staff-totp"

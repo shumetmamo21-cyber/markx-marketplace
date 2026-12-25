@@ -133,9 +133,12 @@ key** in `/root/markx-recovery/` (below).
 
 - **The backup recovery key** is in `/root/markx-recovery/recovery-<time>.key`.
   Without it no backup can ever be opened; while it is on the server, whoever
-  takes the server can open them. Copy it to the founder's safe place
-  (F-19), then delete it from the server (`shred -u`). Every summary reminds
-  you while it is there.
+  takes the server can open them. The founder takes it away in one visit to
+  Google Cloud, step 3 (`docs/runbooks/one-visit-to-google-cloud.md`, D-152):
+  into Secret Manager, onto paper, and only then off the server. Every summary
+  reminds you while it is there.
+- **The rest that needs the founder's own Google account** is in the same
+  visit: the pictures store, a monitor, a test restore, new secrets.
 - **The first staff account** is made by hand, once: there is no command for
   it on a real server yet. **First sign in with Telegram on the website**
   ("Continue with Telegram", type the code the bot shows (D-130), then "Create

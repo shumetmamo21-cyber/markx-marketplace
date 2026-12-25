@@ -98,6 +98,27 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000 — One visit to Google Cloud (24 December 2026, D-152)
+
+Part 3 of the founder's request for the night of 24 December 2026. Branch
+`claude/compassionate-sagan-mr6ze9-part3`, from `main` at `b02f244`. **Nothing deployed: no
+server, account or paid resource; the real Google was never asked.** Details:
+`docs/DECISIONS.md`, D-152.
+
+**For the founder, in plain words:**
+
+1. **One line to paste** in Google's Cloud Shell, on your phone. The page
+   `docs/runbooks/one-visit-to-google-cloud.md` says how, in Amharic and English.
+2. **Five steps, and you are asked before each one:** the pictures store, a monitor that sends you
+   an email, the key that opens the backups, a test restore, and new secrets.
+3. **Have paper and a pen ready** for the key, and be alone while it is shown.
+4. **What needs you:** the visit itself, and the values P-152-1 to P-152-4.
+
+**For the next engineer:** the script has only met stand-ins. When a line `MARKX-VISIT …` comes
+back from the founder, `at:` names the call, and the word after it the reason, as in
+`google_visit.py`. Teach the stand-in (`tests/standins/google_visit.py`) what the real answer was
+before you repair the script.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000 — Staff change their own keys (24 December 2026, D-151)
 
 Part 2 of the founder's request for the night of 24 December 2026. Branch
