@@ -756,6 +756,7 @@
     "category_not_found": "That category was not found.",
     "category_slug_taken": "That link name is taken.",
     "option_code_taken": "That option code is taken.",
+    "option_not_found": "That choice was not found.",
     "options_not_allowed": "Only a choice-from-a-list attribute has options.",
     "options_required": "A choice-from-a-list attribute needs its options.",
     "product_already_merged": "That product was already merged.",
@@ -1630,6 +1631,9 @@
     "optionCode": "Option code",
     "labelAm": "Label in Amharic",
     "labelEn": "Label in English",
+    "namesCorrect": "Correct the names",
+    "namesSave": "Save the names",
+    "namesChoices": "The choices of this detail",
     "linkTitle": "Use an attribute in a category",
     "linkCategory": "Category",
     "linkAttribute": "Attribute",
@@ -1665,7 +1669,7 @@
     "descriptionEn": "Description in English",
     "signInLeadTelegram": "Sign in with Telegram first, then add your password and the six-digit code from your authenticator app.",
     "stepTitle": "Your staff step",
-    "stepLead": "You are signed in with Telegram as {phone}. Add your password and the six-digit code from your authenticator app.",
+    "stepLead": "Is this the right one? Then add your password and the six-digit code from your authenticator app.",
     "orPhonePassword": "Or with phone, password and code (backup sign-in)",
     "photosTitle": "Photos",
     "photosLead": "A buyer always sees a photo: a product is approved and shown only with at least one. The first photo is the one on cards, in the cart and in orders.",
@@ -3162,7 +3166,15 @@
     "signInHelp": "Forgot the staff password, or lost the authenticator? Another super administrator makes a link for you, on the page “Staff accounts”. Are you the only one? Ask whoever runs MarkX's server.",
     "wasLost": "Lost: {what}.",
     "wrongCode": "That code did not work. Each code works once: if you have just used one, wait for the next.",
-    "perhapsDone": "If you have pressed the button before, the change may be made already. Try to sign in to the staff area with what you have just set."
+    "perhapsDone": "If you have pressed the button before, the change may be made already. Try to sign in to the staff area with what you have just set.",
+    "openAccount": "You are signed in to MarkX as {who}.",
+    "mustBeStaff": "For the staff area it must be the Telegram account of your staff account. If it is another one, neither your password nor your code works here.",
+    "linkOther": "The account that is open is {who}. The link may belong to another account of yours.",
+    "twoNumbers": "Do you have two numbers in Telegram? Open the Telegram app first and change to the number of your staff account.",
+    "another": "Sign out and use another Telegram account",
+    "withTelegram": "Sign out and sign in with Telegram",
+    "stepWrong": "That did not work. Check the password and the code, and whether {who} is the Telegram account of your staff account.",
+    "unknownTelegram": "This Telegram account has no account on MarkX, so nobody is signed in. Change to your other number in the Telegram app, then start again. Is this your only one? Then first connect Telegram to your MarkX account, on its account page."
   },
   "rules": {
     "names": {

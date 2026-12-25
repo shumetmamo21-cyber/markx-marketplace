@@ -37,8 +37,8 @@ IN_THE_DATABASE = {
     "category": "change it in the staff area, under “Catalogue setup”",
     "zone": "change it in the staff area, under “Delivery zones”",
     "area": "make a new one in the staff area, under “Delivery zones”, and switch this one off",
-    "attribute": "no page changes it yet; ask an engineer",
-    "option": "no page changes it yet; ask an engineer",
+    "attribute": "change it in the staff area, under “Catalogue setup”",
+    "option": "change it in the staff area, under “Catalogue setup”, beside its detail",
 }
 
 

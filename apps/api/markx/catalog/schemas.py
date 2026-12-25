@@ -40,6 +40,16 @@ class OptionIn(ApiModel):
     label_en: Name
 
 
+class AttributeNamesIn(ApiModel):
+    """The names of a detail, or of one of its choices; what is left out stays as it is."""
+
+    option: OptionCode | None = Field(
+        default=None, description="The code of the choice; without it the detail itself is named."
+    )
+    am: Name | None = None
+    en: Name | None = None
+
+
 class AttributeIn(ApiModel):
     code: Code
     data_type: Literal["text", "number", "option"]

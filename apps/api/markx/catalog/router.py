@@ -15,6 +15,7 @@ from markx.catalog.schemas import (
     AliasOut,
     ArchiveIn,
     AttributeIn,
+    AttributeNamesIn,
     AttributeOut,
     BrandIn,
     BrandOut,
@@ -148,6 +149,18 @@ def add_option(attribute_id: uuid.UUID, body: OptionIn, _: Curator, db: Db) -> O
         raise NotFound("attribute_not_found", "That attribute was not found.")
     service.add_attribute_option(
         db, attribute, service.OptionInput(body.code, body.label_am, body.label_en)
+    )
+    return Ok()
+
+
+@admin_router.patch("/attributes/{attribute_id}/names", response_model=Ok)
+def correct_attribute_names(
+    attribute_id: uuid.UUID, body: AttributeNamesIn, staff: Curator, request: Request, db: Db
+) -> Ok:
+    """Correct the Amharic or the English name of a product's detail, or of one of its
+    choices (D-160)."""
+    service.correct_names(
+        db, staff.actor(request), attribute_id, option=body.option, am=body.am, en=body.en
     )
     return Ok()
 

@@ -298,6 +298,16 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/invitation-link.mjs "$RUNNER_TEMP/shots"
+      # D-160: somebody of the staff has two numbers in Telegram: the staff sign-in and the
+      # page of a link say which account is open, and one press leads to another one and back,
+      # with Telegram alone. Then staff correct the names of a product's detail. It leaves a
+      # member of staff who is switched off, and two accounts.
+      - name: Two Telegram numbers on one phone, and the names of a detail (Telegram played by the journey)
+        env:
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: cd apps/web && node e2e/two-numbers.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always()
         run: $COMPOSE up -d --wait api

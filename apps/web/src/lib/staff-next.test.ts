@@ -90,10 +90,12 @@ describe("on the way there", () => {
     // Telegram comes back to this page for the second step; phone and password go on at once.
     expect(to(await signIn(LIST))).toEqual([staffSignIn(LIST, "am"), LIST]);
     me = { session_kind: "user", sign_in_method: "telegram", phone: "+251911000900" };
-    expect(to(await signIn(LIST))).toEqual([LIST]);
+    // With another Telegram account, back to the very same place (D-160).
+    const another = `${staffSignIn(LIST, "am")}&way=telegram`;
+    expect(to(await signIn(LIST))).toEqual([another, LIST]);
     // Signed in with an email address: out, and back to the same.
     me = { session_kind: "user", sign_in_method: "password", email: "a@example.com" };
-    expect(to(await signIn(LIST))).toEqual([staffSignIn(LIST, "am")]);
+    expect(to(await signIn(LIST))).toEqual([another]);
     me = { session_kind: "staff", staff: { role: "support" } };
     await expect(signIn(LIST)).rejects.toThrow(`redirect ${LIST}`);
   });

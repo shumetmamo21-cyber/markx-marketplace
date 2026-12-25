@@ -98,6 +98,24 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (25 December 2026, D-160)
+
+Part 1 of the founder's request of the evening of 25 December 2026. Branch `claude/inspiring-meitner-ct7ure`,
+from `main` at `9718a5f`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-160.
+
+**For the founder, in plain words:**
+
+1. **The visit to Google Cloud has a new line** (`docs/runbooks/one-visit-to-google-cloud.md`). It speaks at
+   once. Use the new one, not the one you had copied.
+2. **Two Telegram numbers:** the staff sign-in says which one is signed in. In the Telegram app change to the
+   number of your staff account, then press "Sign out and use another Telegram account".
+3. **The name of a detail,** such as "Colour": "Products", "Catalogue setup", "Correct the names".
+
+**For the next engineer:** whoever changes `google_visit_server.py` writes its new SHA-256 into `SERVER_FILE`
+of `google_visit.py`; a test says so. A page that only staff can use gives `TelegramSignIn` the words
+`unknown`, so that no account is made there.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-155 to D-158 (25 December 2026, D-159)
 
 The end of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part5`, from

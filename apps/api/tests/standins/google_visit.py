@@ -121,6 +121,8 @@ class GoogleAndTheServer:
     picture_status: int | None = None
     list_status: int | None = None
     site_status: int = 200
+    account: str = "founder@example.com"  # the Google account that is open; "": none
+    sees_the_project: bool = True
     enabled: set[str] = field(default_factory=set)
     not_yet: int = 0  # calls refused after an API was switched on
     checks: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -239,10 +241,14 @@ class GoogleAndTheServer:
         host.chmod(0o755)
         (code / "apps/api").mkdir(parents=True, exist_ok=True)
         (code / "apps/api/README").write_text("the stand-in of apps/api\n")
+        # What the drill has no use for, and the most of it all in the real repository.
+        (code / "docs/design").mkdir(parents=True, exist_ok=True)
+        (code / "docs/design/picture.png").write_bytes(b"a large picture")
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com",
                "-c", "commit.gpgsign=false", "-C", str(code)]  # fmt: skip
         subprocess.run([*git, "init", "-q", "."], check=True)
         subprocess.run([*git, "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
+        subprocess.run([*git, "config", "uploadpack.allowFilter", "true"], check=True)
         subprocess.run([*git, "add", "-A"], check=True)
         subprocess.run([*git, "commit", "-qm", "a release"], check=True)
         self.commit = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True,
@@ -370,9 +376,14 @@ class GoogleAndTheServer:
 
     def _gcloud(self, name: str, words: list[str], flags: dict[str, str], stdin: str) -> str:
         if name == "auth list":
-            return "founder@example.com\n"
+            return self.account + "\n"
         if name == "auth print-access-token":
             return "ya29.the-founders-own-token\n"
+        if name == "projects describe" and not self.sees_the_project:
+            raise Refusal(
+                f"[{self.account}] does not have permission to access projects instance [{PROJECT}]"
+                " (or it may not exist): The caller does not have permission"
+            )
         if name == "projects describe":
             return NUMBER + "\n"
         if name == "projects get-iam-policy":

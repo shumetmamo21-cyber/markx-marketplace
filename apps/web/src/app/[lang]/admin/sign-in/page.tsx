@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AFTER, AnotherAccount, anotherWords } from "@/components/admin/AnotherAccount";
 import { StaffSignInForm } from "@/components/admin/StaffSignInForm";
 import { StaffStepForm } from "@/components/admin/StaffStepForm";
-import { SignOutButton } from "@/components/SignOutButton";
 import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { Wordmark } from "@/components/Wordmark";
@@ -23,17 +23,25 @@ export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follo
 // email and password come for everyone (D-119): the API refuses the staff
 // step on a session signed in with a password, and this page says why.
 //
+// Whoever is signed in reads with which account, and that it must be the Telegram account of
+// the staff account; one press leads to another one and back to this place (D-160). It says
+// the same to everybody, staff or not.
+//
 // Whoever came by a button in Telegram or an email goes on to the page it names (D-150).
 export default async function StaffSignInPage({ params, searchParams }: PageProps<"/[lang]/admin/sign-in">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const next = staffNext((await searchParams).next, lang);
+  const asked = await searchParams;
+  const next = staffNext(asked.next, lang);
   const here = staffSignIn(next, lang);
   const t = await getMessages(lang);
   const rules = await rulesShown(lang, t);
   const me = await getMe();
   if (me?.session_kind === "staff" && me.staff) redirect(next);
   const methods = me ? null : await getSignInMethods();
+  const k = t.staffKeys;
+  const onlyTelegram = methods?.telegram === true && AFTER === `way=${asked.way}`;
+  const who = me ? shownAs(me) : "";
   const forms = { admin: t.admin, apiErrors: t.apiErrors };
   const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code" || me?.sign_in_method === "email_link";
   return (
@@ -43,12 +51,13 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
       {me && emailSession ? (
         <>
           <p className="font-semibold">{t.email.staffNeedTelegram}</p>
-          <SignOutButton label={t.auth.signOut} home={here} />
+          <AnotherAccount who={who} home={here} t={anotherWords(k)} email />
         </>
       ) : me ? (
         <>
-          <p className="text-slate">{fill(t.admin.stepLead, { phone: shownAs(me) })}</p>
-          <StaffStepForm next={next} t={forms} />
+          <AnotherAccount who={who} home={here} t={anotherWords(k)} />
+          <p className="text-slate">{t.admin.stepLead}</p>
+          <StaffStepForm next={next} t={{ ...forms, apiErrors: { ...t.apiErrors, staff_credentials_invalid: fill(k.stepWrong, { who }) } }} />
           <p className="text-sm text-slate">{t.staffKeys.signInHelp}</p>
         </>
       ) : (
@@ -56,10 +65,11 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
           {methods?.telegram ? (
             <>
               <p className="text-slate">{t.admin.signInLeadTelegram}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={here} {...rules} />
+              <p className="text-sm text-slate">{k.twoNumbers}</p>
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={here} unknown={k.unknownTelegram} focused={onlyTelegram} {...rules} />
             </>
           ) : null}
-          {methods?.staff_phone_password ? (
+          {methods?.staff_phone_password && !onlyTelegram ? (
             <section aria-labelledby="staff-phone-password" className="space-y-3">
               <h2 id="staff-phone-password" className={methods.telegram ? "pt-2 text-lg font-bold" : "sr-only"}>{t.admin.orPhonePassword}</h2>
               <p className="text-slate">{t.admin.signInLead}</p>

@@ -44,7 +44,7 @@ anew (`apps/api/markx/amharic/texts.json`).
 | --- | --- |
 | no such text stands in this version, or it was changed | Nothing: the new text is read anew |
 | in curly brackets it must have … | Ask the founder; the page does not let this through |
-| … stands in the database | A name that staff gave. It says where to change it: a category under "Catalogue setup", a delivery zone under "Delivery zones" |
+| … stands in the database | A name that staff gave. It says where to change it: a category, a product's detail and its choices ("Colour", "Black") under "Catalogue setup", a delivery zone under "Delivery zones". As soon as the taken words stand there, the correction counts as taken in |
 | put it in by hand | A sign in it means something in that file: write it there yourself |
 | two corrections for one text | Print the list again |
 

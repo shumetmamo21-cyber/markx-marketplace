@@ -763,6 +763,9 @@ MARKX_DEMO_TOTP_SECRET=SECRET node e2e/apply-in-one-sitting.mjs  # a shop applie
                                # photos as a camera writes them; staff check it (D-156)
 MARKX_DEMO_TOTP_SECRET=SECRET node e2e/amharic-reading.mjs  # a reader with only a link,
                                # and the founder's decisions (D-157)
+MARKX_DEMO_TOTP_SECRET=SECRET node e2e/two-numbers.mjs  # another Telegram account in one
+                               # press, and the names of details (D-160); needs the
+                               # test-only Telegram values named at its top
 node e2e/main-journeys.mjs     # the main journeys in one file; needs the test-only
                                # Telegram values named at its top, MARKX_BROWSER for
                                # the engine, MARKX_PHONE=small-and-slow for that phone
