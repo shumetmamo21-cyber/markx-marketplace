@@ -14058,17 +14058,22 @@ every version before it. **Until a text is published there is no page, no link a
   Lines with "# " are headings, "- " points of a list, "**" makes bold; two buttons put the signs
   there. The preview is drawn by the same code as the page.
 - **"Publish"** takes only what was saved, asks once more, and needs both languages, each in its
-  own letters, a day that is not over and not before the last version's, and **no gap for the
+  own letters, a day that is not over and at most a year ahead, and **no gap for the
   lawyer**. The audit log keeps who published which version, and when.
 - **A published version never changes.** The database itself refuses to change or remove one, or a
   line that says who accepted it, as it does for the audit log.
+- **A correction before its day:** a newer version may hold from the same day or an earlier one.
+  The one it replaces then never holds: its page says so, and no link leads to it.
 - **Two people at once:** whoever saves second is told, and nothing is written over.
+- **Nothing written is lost:** what is not saved stays on the phone until it is saved or the person
+  signs out (`lib/rule-draft.ts`), whatever happens to the page or the session. While something is
+  not saved, nothing can be published.
 
 ### 3. Where it is linked, and who is asked
 
 - **Links:** at the foot of every page, in Help, on "Selling on MarkX", where somebody applies.
 - **Whoever makes an account** reads one sentence with the terms and the privacy notice: with an
-  email address, with Telegram on the page and in the bot, by SMS. The versions are written down.
+  email address, with Telegram on the page and in the bot, by SMS. The versions that were shown are written down, and nothing where nothing was shown.
   When a version changed while the page was open, the account is not made and the page says so.
 - **A shop that applies** accepts the terms for shops. **A shop that is there already** is asked on
   every screen of the Seller centre until its owner accepts, and goes on selling (P-153-1). Staff
@@ -14093,7 +14098,7 @@ about 6 KB lighter than before and the account page as heavy as before.
 | --- | --- | --- |
 | P-153-1 | A shop that is there already goes on selling while it is asked | The founder's own; no shop loses a sale over a page it has not read yet |
 | P-153-2 | Each new version for shops asks every shop again; an account is not asked again | A buyer's account has no such question yet; the lawyer may want one |
-| P-153-3 | A version can hold from the same day on which it is published | The first one may; whether a change needs days before it is for the lawyer |
+| P-153-3 | A version can hold from the day on which it is published, and at most a year ahead | The first one may; whether a change needs days before it is for the lawyer. A slip in the year must not wait for ten years |
 | P-153-4 | Only the owner of a shop accepts, not a manager | It binds the business |
 
 ### 7. The existing tests that were changed
@@ -14110,7 +14115,7 @@ None checks less than before.
 
 ### 8. New tests
 
-`tests/api/test_d153_the_rules_of_markx.py`, `rule-text.test.ts`, `checkout-errors.test.ts` and the
+`tests/api/test_d153_the_rules_of_markx.py`, `rule-text.test.ts`, `rule-draft.test.ts`, `checkout-errors.test.ts` and the
 journey `e2e/rules.mjs`. They fail on the code before D-153.
 
 ### 9. What remains
