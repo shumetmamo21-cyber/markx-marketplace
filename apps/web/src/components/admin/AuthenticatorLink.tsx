@@ -4,29 +4,36 @@ import { useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { type LostTexts, safeAuthenticatorLink } from "@/lib/staff-key-words";
-import { BUTTON_QUIET } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CHOICE } from "@/lib/ui";
 
 import { AskFirst } from "../AskFirst";
 import { CopyOnce } from "../CopyOnce";
 import { Note } from "../Note";
 import { ProblemNotice } from "../Resilience";
 
-/** Beside another member of staff (D-151): a link with which they set up a new authenticator,
- * because they lost theirs. Whoever makes it reads whom it is for and confirms; it is shown
- * here once and kept nowhere. */
+type Lost = components["schemas"]["StaffLostIn"]["lost"];
+
+/** Beside another member of staff (D-151, D-158): a link with which they come back, because
+ * they lost the authenticator, the password or both. Whoever makes it says what was lost,
+ * reads whom it is for and confirms; it is shown here once and kept nowhere. */
 export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: string; name: string; last4: string; lang: Locale; t: LostTexts }) {
   const k = t.staffKeys;
   const { busy, act } = useActing({ reads: false });
-  const [asking, setAsking] = useState<boolean | null>(null);
+  /** null: nothing was asked yet; "no": the button has the keyboard again. */
+  const [step, setStep] = useState<null | "choose" | "ask" | "no">(null);
+  const [lost, setLost] = useState<Lost | null>(null);
+  const [spoken, setSpoken] = useState(false);
   const [made, setMade] = useState<{ link: string; until: string } | null>(null);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const make = () => act(async () => {
+    if (!lost) return false;
     setProblem(null);
-    const { data, error } = await browserApi.POST("/api/v1/admin/staff/{staff_id}/authenticator-link", { params: { path: { staff_id: staffId }, query: { lang } } });
-    setAsking(null);
+    const { data, error } = await browserApi.POST("/api/v1/admin/staff/{staff_id}/authenticator-link", { params: { path: { staff_id: staffId }, query: { lang } }, body: { lost, spoken: lost === "both" && spoken } });
+    setStep(null);
     const link = safeAuthenticatorLink(data?.link, window.location.origin);
     if (data && link) setMade({ link, until: data.expires_at });
     else setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
@@ -42,10 +49,32 @@ export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: 
           <p className="text-sm text-slate">{fill(k.linkUntil, { time: formatDateTime(made.until, lang) })}</p>
           <CopyOnce value={made.link} label={k.copyLink} t={{ copied: k.copied, copyFailed: k.copyLinkFailed }} />
         </Note>
-      ) : asking ? (
-        <AskFirst ask={fill(last4 ? k.lostAsk : k.lostAskName, { name, last4 })} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setAsking(false)} />
+      ) : step === "choose" ? (
+        <form className="space-y-3 rounded-card border border-line p-3" onSubmit={(event) => { event.preventDefault(); setStep("ask"); }}>
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="pb-1 font-semibold wrap-anywhere">{fill(k.whatLost, { name })}</legend>
+            {([["authenticator", k.lostAuthenticator], ["password", k.lostPassword], ["both", k.lostBoth]] as const).map(([value, label], at) => (
+              <label key={value} className={CHOICE}>
+                <input type="radio" name={`lost-${staffId}`} value={value} required autoFocus={at === 0} checked={lost === value} onChange={() => { setLost(value); setSpoken(false); }} className="h-5 w-5 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          {lost === "both" ? (
+            <label className={CHOICE}>
+              <input type="checkbox" name="spoken" required checked={spoken} onChange={(event) => setSpoken(event.target.checked)} className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{fill(k.spoken, { name })}</span>
+            </label>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={!lost || (lost === "both" && !spoken)} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.goOn}</button>
+            <button type="button" onClick={() => setStep("no")} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lostNo}</button>
+          </div>
+        </form>
+      ) : step === "ask" ? (
+        <AskFirst ask={fill(last4 ? k.lostAsk : k.lostAskName, { name, last4 })} yes={k.lostYes} no={k.lostNo} busy={busy} onYes={() => void make()} onNo={() => setStep("no")} />
       ) : (
-        <button type="button" disabled={busy} autoFocus={asking === false} onClick={() => { setProblem(null); setAsking(true); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lost}</button>
+        <button type="button" disabled={busy} autoFocus={step === "no"} onClick={() => { setProblem(null); setLost(null); setSpoken(false); setStep("choose"); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lost}</button>
       )}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : null}
     </div>

@@ -10,7 +10,7 @@ from pydantic import Field, StringConstraints
 
 from markx.accounts.schemas import OtpCode
 from markx.core.schemas import ApiModel
-from markx.teams.staff_keys import NewKey
+from markx.teams.staff_keys import Lost, NewKey
 
 # A person's own name, for whoever has to recognise them.
 OwnName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -140,8 +140,19 @@ class NewAuthenticatorOut(ApiModel):
         )
 
 
+class StaffLostIn(ApiModel):
+    """What somebody of the staff lost, as the super administrator was told (D-158)."""
+
+    lost: Lost = "authenticator"
+    spoken: bool = Field(
+        default=False,
+        description="For `both`: whoever makes the link says that they have spoken with the "
+        "person.",
+    )
+
+
 class AuthenticatorLinkOut(ApiModel):
-    """A link for somebody of the staff who lost the authenticator (D-151)."""
+    """A link for somebody of the staff who lost the authenticator, the password or both."""
 
     link: str
     expires_at: datetime
@@ -154,12 +165,24 @@ class AuthenticatorLinkIn(ApiModel):
 
 
 class AuthenticatorLinkPasswordIn(AuthenticatorLinkIn):
-    password: str = Field(min_length=1, max_length=256, description="The staff password.")
+    password: str | None = Field(
+        default=None, min_length=1, max_length=256,
+        description="The staff password; nothing from somebody who lost both.",
+    )  # fmt: skip
 
 
 class AuthenticatorLinkCodeIn(AuthenticatorLinkIn):
     totp_code: OtpCode
+    new_password: str | None = Field(
+        default=None, min_length=1, max_length=200, description="From somebody who lost both."
+    )
+
+
+class NewPasswordWithLinkIn(AuthenticatorLinkIn):
+    totp_code: OtpCode
+    new_password: str = Field(min_length=1, max_length=200)
 
 
 class AuthenticatorLinkViewOut(ApiModel):
     expires_at: datetime
+    lost: Lost = Field(description="What the link is for.")

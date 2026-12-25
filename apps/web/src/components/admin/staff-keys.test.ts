@@ -16,7 +16,7 @@ import { lostWords, safeAuthenticatorLink, safeKeyAddress, STAFF_KEY_ERRORS, sta
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en/admin/my-sign-in", useSearchParams: () => new URLSearchParams() }));
 let me: { id: string; staff: object | null; phone?: string } | null = null;
-vi.mock("@/lib/session", () => ({ getMe: async () => me, getSignedIn: async () => me }));
+vi.mock("@/lib/session", () => ({ getMe: async () => me, getSignedIn: async () => me, getSignInMethods: async () => ({ telegram: true, staff_phone_password: true }) }));
 vi.mock("@/lib/messages", () => ({ getMessages: async (lang: string) => (lang === "am" ? am : en) }));
 const member = (over: object) => ({ id: "1", user_id: "u1", name: "Almaz", phone_last4: "0151", role: "support", is_active: true, locked_until: null, created_at: "2026-12-01T09:00:00Z", can_invite: false, ...over });
 let staff: object[] = [];
@@ -90,6 +90,13 @@ describe("the pages", () => {
   it("“Staff” offers a link for each other member who is in use, and for nobody else", async () => {
     staff = [member({ id: "1" }), member({ id: "2", user_id: "me", name: "Myself" }), member({ id: "3", is_active: false }), member({ id: "4", can_invite: true })];
     expect((await page("(desk)/staff")).match(/data-lost=""/g)).toHaveLength(1);
+  });
+
+  it("the staff sign-in says who can help, to whoever has Telegram already and whoever has not", async () => {
+    for (const who of [null, { id: "u1", staff: null, phone: "+251911990151", session_kind: "user" }]) {
+      me = who;
+      expect(await page("sign-in", "am")).toContain(am.staffKeys.signInHelp);
+    }
   });
 
   it("the link's page asks nobody for a password before it knows the link", async () => {

@@ -98,6 +98,23 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000 — A forgotten staff password (25 December 2026, D-158)
+
+Part 4 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part4`, from
+`main` at `a2ed470`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-158.
+
+**For the founder, in plain words:**
+
+1. **Somebody of your staff forgot the password:** staff area, "Staff accounts", "Lost the password or the
+   authenticator?" beside the name. Say what was lost, and send that person the link.
+2. **You forgot yours, and nobody else is super administrator:** call whoever runs the server. They follow
+   `docs/runbooks/staff-authenticator.md`, and MarkX's bot sends the link to your own Telegram.
+3. **What needs you:** the values P-158-1 and P-158-2.
+
+**For the next engineer:** `staff_keys.LOST` names what can be lost, and `staff_key_setups.lost` keeps it. A
+question of the command stays one line, answered by one line: somebody answers it through a pipe.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000 — Somebody reads all the Amharic (25 December 2026, D-157)
 
 Part 3 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part3`, from

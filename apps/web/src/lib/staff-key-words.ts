@@ -21,6 +21,7 @@ export const STAFF_KEY_ERRORS = [
   "staff_not_found",
   "staff_password_same",
   "staff_setup_missing",
+  "staff_speak_first",
   "staff_switched_off",
   "staff_telegram_required",
   "unknown",
@@ -46,7 +47,7 @@ export function safeKeyAddress(uri: string): string | null {
   return /^otpauth:\/\/totp\/[^?#]+\?[^#]+$/.test(uri) ? uri : null;
 }
 
-const LOST = ["lost", "lostAsk", "lostAskName", "lostYes", "lostNo", "linkFor", "linkLead", "linkUntil", "copyLink", "copied", "copyLinkFailed"] as const satisfies readonly (keyof Messages["staffKeys"])[];
+const LOST = ["lost", "whatLost", "lostAuthenticator", "lostPassword", "lostBoth", "spoken", "goOn", "lostAsk", "lostAskName", "lostYes", "lostNo", "linkFor", "linkLead", "linkUntil", "copyLink", "copied", "copyLinkFailed"] as const satisfies readonly (keyof Messages["staffKeys"])[];
 export type LostTexts = ErrorTexts & { staffKeys: Pick<Messages["staffKeys"], (typeof LOST)[number]> };
 
 /** What stands beside each member of staff. */

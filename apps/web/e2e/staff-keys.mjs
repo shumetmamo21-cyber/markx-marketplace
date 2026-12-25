@@ -10,6 +10,10 @@
 //    and as a picture; a wrong code; then the new one counts and the old one does not.
 // 3. The phone is lost: the super administrator reads whose link it is and confirms; the
 //    person opens it, signs in, gives the staff password and sets up another one, once.
+// 4. The staff password is forgotten (D-158): the sign-in says who can help; a link for the
+//    password asks for a code from the authenticator and a new password twice.
+// 5. Both are lost: the super administrator first says that they have spoken with the person,
+//    who then sets up both; nothing counts before the last step.
 // The pictures show a made-up key and a made-up link, never the ones that work here.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
@@ -68,6 +72,11 @@ try {
     // once the buttons take a tap again.
     await page.addStyleTag({ content: '.bottom-bar { position: static !important; }' });
     await page.waitForTimeout(1_100);
+    // Nor a number that somebody could have.
+    await page.evaluate((number) => {
+      const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (all.nextNode()) all.currentNode.data = all.currentNode.data.replaceAll(number, '+251900000000');
+    }, `+251${phone.slice(1)}`);
     for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
       await page.setViewportSize(size);
       await page.waitForTimeout(150);
@@ -192,15 +201,40 @@ try {
   const boss = await opened('the super administrator');
   const refusals = await signInStaff(boss, process.env.MARKX_DEMO_TOTP_SECRET);
   const LINK = '/authenticator-link?lang=';
+  /** What stands beside the member of staff, in the middle of the screen. */
+  const shotOf = async (page, picture, lang) => {
+    if (!shots) return;
+    for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+      await page.setViewportSize(size);
+      await row().locator('[data-lost]').evaluate((part) => part.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${shots}/staff-keys-${picture}-${device}-${lang}.png` });
+    }
+    await page.setViewportSize(PHONE.viewport);
+  };
   const row = () => main(boss).locator('li').filter({ hasText: name });
   await boss.route(`**${LINK}*`, (route) => route.fulfill({
     status: 201, contentType: 'application/json',
     body: JSON.stringify({ link: `${BASE}/en/admin/new-authenticator#${'0123456789abcdef'.repeat(4)}`, expires_at: new Date(Date.now() + 864e5).toISOString() }),
   }));
-  const ask = async (lang) => {
+  const choose = async (lang, lost = 'Authenticator') => {
+    const w = words[lang].staffKeys;
+    await row().getByRole('button', { name: w.lost }).tap();
+    await row().getByRole('radio').first().waitFor();
+    expect(await row().getByRole('radio', { checked: true }).count() === 0 && await row().getByRole('button', { name: w.goOn }).isDisabled(), 'something is chosen before anybody has said what was lost');
+    await row().getByLabel(w[`lost${lost}`], { exact: true }).check();
+  };
+  const ask = async (lang, lost) => {
     const w = words[lang].staffKeys;
     await boss.goto(`${BASE}/${lang}/admin/staff`, { waitUntil: 'networkidle' });
-    await row().getByRole('button', { name: w.lost }).tap();
+    await choose(lang, lost);
+    if (lost === 'Both') {
+      expect(await row().getByRole('button', { name: w.goOn }).isDisabled(), 'a link for both without having spoken with the person');
+      await row().getByRole('checkbox').check();
+      await checked(boss, `what was lost (${lang})`);
+      await shotOf(boss, 'what-was-lost', lang);
+    }
+    await row().getByRole('button', { name: w.goOn }).tap();
     await row().getByText(name, { exact: false }).nth(1).waitFor();
     expect((await row().innerText()).includes(phone.slice(-4)), 'the question does not say whose number it is');
   };
@@ -211,22 +245,15 @@ try {
     await row().locator('[data-authenticator-link]').first().waitFor();
     await checked(boss, `the link (${lang})`);
     await row().scrollIntoViewIfNeeded();
-    if (shots) {
-      for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
-        await boss.setViewportSize(size);
-        await row().locator('[data-lost]').evaluate((part) => part.scrollIntoView({ block: 'center' }));
-        await boss.waitForTimeout(150);
-        await boss.screenshot({ path: `${shots}/staff-keys-link-${device}-${lang}.png` });
-      }
-      await boss.setViewportSize(PHONE.viewport);
-    }
+    await shotOf(boss, 'link', lang);
   }
   await boss.unroute(`**${LINK}*`);
   await ask('en');
   await row().getByRole('button', { name: k.lostNo }).tap();
   expect(await row().locator('[data-authenticator-link]').count() === 0, 'a link was made although the answer was no');
   await boss.waitForTimeout(1_100);
-  await row().getByRole('button', { name: k.lost }).tap();
+  await choose('en');
+  await row().getByRole('button', { name: k.goOn }).tap();
   await boss.waitForTimeout(1_100);
   await row().getByRole('button', { name: k.lostYes }).tap();
   const link = await row().locator('[data-authenticator-link]').first().innerText();
@@ -270,7 +297,91 @@ try {
   expect(await enter(elsewhere, second, another), 'the authenticator set up with the link does not sign in');
   console.log('3 a lost authenticator: the super administrator reads whose link it is and says yes; it leads through the own sign-in and the staff password to a new one, once');
 
+  // 4. The password is forgotten.
+  const [third, fourth] = ['demo-only-third-password', 'demo-only-fourth-password'];
+  for (const lang of ['am', 'en']) {
+    await elsewhere.context().clearCookies();
+    await elsewhere.goto(`${BASE}/${lang}/admin/sign-in`, { waitUntil: 'networkidle' });
+    await main(elsewhere).getByText(words[lang].staffKeys.signInHelp).waitFor();
+    await checked(elsewhere, `the staff sign-in, and who can help (${lang})`);
+    await shot(elsewhere, 'sign-in-help', lang);
+    await elsewhere.setViewportSize(PHONE.viewport);
+  }
+  const linkFor = async (lost) => {
+    for (const lang of lost === 'Both' ? ['am', 'en'] : ['en']) await ask(lang, lost);
+    await boss.waitForTimeout(1_100);
+    await row().getByRole('button', { name: k.lostYes }).tap();
+    return row().locator('[data-authenticator-link]').first().innerText();
+  };
+  await person.goto(await linkFor('Password'));
+  for (const lang of ['am', 'en']) {
+    await person.goto(`${BASE}/${lang}/admin/new-authenticator`, { waitUntil: 'networkidle' });
+    await main(person).getByText(words[lang].staffKeys.pageLeadPassword).waitFor();
+    await checked(person, `the link for a forgotten password (${lang})`);
+    await shot(person, 'forgotten', lang);
+    await person.setViewportSize(PHONE.viewport);
+  }
+  expect(await person.getByLabel(k.current).count() === 0, 'somebody who forgot the password is asked for it');
+  const renew = async (again, code) => {
+    await main(person).getByLabel(k.code).fill(code);
+    await main(person).getByLabel(k.newPassword, { exact: false }).first().fill(third);
+    await main(person).getByLabel(k.newAgain).fill(again);
+    await main(person).getByRole('button', { name: k.savePassword }).tap();
+  };
+  await renew(`${third}x`, totp(another));
+  await main(person).getByText(k.newDiffers).waitFor();
+  await person.waitForTimeout(1_100);
+  await renew(third, '000000');
+  await main(person).getByText(k.wrong).waitFor();
+  await person.waitForTimeout(1_100);
+  await later();
+  await renew(third, totp(another));
+  await main(person).getByText(k.linkDonePassword).waitFor();
+  await later();
+  expect(!(await enter(elsewhere, second, another)), 'the forgotten password still signs in');
+  expect(await enter(elsewhere, third, another), 'the new password does not sign in');
+  await later();
+  console.log('4 a forgotten password: the sign-in says who can help; the link asks for a code and a new password twice, and the old one no longer counts');
+
+  // 5. Both are lost.
+  await person.goto(await linkFor('Both'));
+  await main(person).getByText(k.pageLeadBoth).waitFor();
+  await pretend(person, WITH_LINK);
+  for (const lang of ['am', 'en']) {
+    const w = words[lang].staffKeys;
+    await person.goto(`${BASE}/${lang}/admin/new-authenticator`, { waitUntil: 'networkidle' });
+    await main(person).getByText(w.pageLeadBoth).waitFor();
+    await main(person).getByRole('button', { name: w.begin }).tap();
+    await main(person).locator('[data-new-key]').waitFor();
+    await checked(person, `both by a link (${lang})`);
+    await shot(person, 'both', lang);
+    await person.setViewportSize(PHONE.viewport);
+  }
+  await person.unroute(`**${WITH_LINK}`);
+  await person.reload();
+  await main(person).getByRole('button', { name: k.begin }).tap();
+  const last = await main(person).locator('code').innerText();
+  const both = async (again, code) => {
+    await main(person).getByLabel(k.newPassword, { exact: false }).first().fill(fourth);
+    await main(person).getByLabel(k.newAgain).fill(again);
+    await main(person).getByLabel(k.newCode).fill(code);
+    await main(person).getByRole('button', { name: k.finishBoth }).tap();
+  };
+  await both(`${fourth}x`, totp(last));
+  await main(person).getByText(k.newDiffers).waitFor();
+  await person.waitForTimeout(1_100);
+  await both(fourth, '000000');
+  await main(person).getByText(words.en.apiErrors.staff_code_invalid).waitFor();
+  await person.waitForTimeout(1_100);
+  await both(fourth, totp(last));
+  await main(person).getByText(k.linkDoneBoth).waitFor();
+  await later();
+  expect(!(await enter(elsewhere, third, another)), 'the lost password and authenticator still sign in');
+  expect(await enter(elsewhere, fourth, last), 'the new password and authenticator do not sign in');
+  console.log('5 both lost: only after the super administrator has said that they spoke with the person; both count together, after the last step');
+
   nothingElseWentWrong([
+    ['who lost it', 401], ['who lost it', 422], ['the same elsewhere', 401], ['the same elsewhere', 401],
     ['the member of staff', 401], ['the member of staff', 422], ['the same elsewhere', 401], ['the same elsewhere', 401],
     ['who lost it', 409], ...Array.from({ length: refusals }, () => ['the super administrator', 401]),
   ]);

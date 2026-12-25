@@ -618,13 +618,18 @@ def test_the_command_asks_twice_and_shows_the_link_for_the_only_super_administra
 ) -> None:
     make_staff(db, PHONE, StaffRole.SUPER_ADMIN)
     make_staff(db, OTHER, StaffRole.OPERATIONS)  # no super administrator: nobody can help
-    for typed in ((), ("no",), ("yes",), ("yes", "0000"), ("y", PHONE[-4:])):
+    lost = "authenticator"
+    for typed in (
+        (), ("no",), (lost,), (lost, "no"), (lost, "yes"), (lost, "yes", "0000"),
+        (lost, "y", PHONE[-4:]), (lost, "yes", PHONE[-4:]), (lost, "yes", PHONE[-4:], "here"),
+        ("yes", PHONE[-4:], "screen"),
+    ):  # fmt: skip
         ended, said = _on_the_server(monkeypatch, capsys, *typed)
         assert (ended, "#" in said) == (1, False), typed
         assert f"Staff Person, the number that ends in {PHONE[-4:]}" in said
     assert _logged(db) == []
 
-    ended, said = _on_the_server(monkeypatch, capsys, "yes", PHONE[-4:])
+    ended, said = _on_the_server(monkeypatch, capsys, lost, "yes", PHONE[-4:], "screen")
     assert ended == 0
     link = said.strip().splitlines()[-1]
     assert re.fullmatch(r"http://testserver/en/admin/new-authenticator#[0-9a-f]{64}", link)
@@ -657,11 +662,13 @@ def test_the_second_question_is_never_answered_by_nothing(
         )
     )
     db.commit()
-    for typed in (("yes", ""), ("yes", "almaz")):
+    for typed in (("authenticator", "yes", ""), ("authenticator", "yes", "almaz", "screen")):
         ended, said = _on_the_server(monkeypatch, capsys, *typed)
         assert (ended, "#" in said) == (1, False)
         assert "the email address almaz@example.com" in said
-    ended, said = _on_the_server(monkeypatch, capsys, "yes", "almaz@example.com")
+    ended, said = _on_the_server(
+        monkeypatch, capsys, "authenticator", "yes", "almaz@example.com", "screen"
+    )
     assert (ended, "#" in said) == (0, True)
 
 
@@ -670,7 +677,7 @@ def test_the_command_makes_none_when_another_super_administrator_can(
 ) -> None:
     for phone in (PHONE, OTHER):
         make_staff(db, phone, StaffRole.SUPER_ADMIN)
-    ended, said = _on_the_server(monkeypatch, capsys, "yes", PHONE[-4:])
+    ended, said = _on_the_server(monkeypatch, capsys, "authenticator", "yes", PHONE[-4:], "screen")
     assert (ended, "Staff Person" in said) == (1, False)
     assert "another one makes the link in the staff area" in said
 

@@ -58,7 +58,6 @@ export function StaffPasswordForm({ t }: { t: KeyTexts }) {
         void act(async () => {
           setProblem(null);
           setDone(false);
-          // A slip in a password nobody can see would shut them out.
           if (text(form, "new_password") !== text(form, "new_again")) {
             setProblem({ code: "validation_failed", text: k.newDiffers });
             return false;
@@ -76,12 +75,7 @@ export function StaffPasswordForm({ t }: { t: KeyTexts }) {
         });
       }}
     >
-      <Field label={k.newPassword} hint={fill(k.newHint, { min: PASSWORD_MIN })}>
-        <input name="new_password" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={200} className={FIELD} />
-      </Field>
-      <Field label={k.newAgain}>
-        <input name="new_again" type="password" autoComplete="new-password" required maxLength={200} className={FIELD} />
-      </Field>
+      <NewPassword k={k} />
       <Field label={k.current}>
         <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
       </Field>
@@ -135,14 +129,62 @@ function NewKey({ made, lang, t }: { made: Key; lang: Locale; t: KeyTexts }) {
   );
 }
 
+/** A new password typed twice, because nobody can see it: a slip would shut them out. */
+const NewPassword = ({ k }: { k: KeyTexts["staffKeys"] }) => (
+  <>
+    <Field label={k.newPassword} hint={fill(k.newHint, { min: PASSWORD_MIN })}>
+      <input name="new_password" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={200} className={FIELD} />
+    </Field>
+    <Field label={k.newAgain}>
+      <input name="new_again" type="password" autoComplete="new-password" required maxLength={200} className={FIELD} />
+    </Field>
+  </>
+);
+
+/** For somebody who forgot the staff password (D-158): a code from the authenticator, and the
+ * new password twice. */
+export function ForgottenPassword({ t, change }: { t: KeyTexts; change: (code: string, password: string) => Promise<{ error?: unknown }> }) {
+  const k = t.staffKeys;
+  const { busy, act } = useActing({ reads: false });
+  const [problem, setProblem] = useState<Problem | null>(null);
+  return (
+    <form
+      method="post"
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void act(async () => {
+          setProblem(null);
+          if (text(form, "new_password") !== text(form, "new_again")) {
+            setProblem({ code: "validation_failed", text: k.newDiffers });
+            return false;
+          }
+          const { error } = await change(text(form, "code").trim(), text(form, "new_password"));
+          if (error) setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+          return !error;
+        });
+      }}
+    >
+      <Field label={k.code} hint={k.codeHint}><Code name="code" /></Field>
+      <NewPassword k={k} />
+      {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : null}
+      <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.savePassword}</button>
+    </form>
+  );
+}
+
 /** A new authenticator, in two steps: `begin` proves who asks and gives the key, `confirm`
- * takes the first code from it. `withCode`: the old one is still there and has to give one. */
-export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over }: {
+ * takes the first code from it. `withCode`: the old one is still there and has to give one.
+ * `both`: the password was lost too, so there is none to prove; a new one comes with the
+ * first code (D-158). */
+export function NewAuthenticator({ lang, t, withCode, both = false, begin, confirm, done, over }: {
   lang: Locale;
   t: KeyTexts;
   withCode: boolean;
+  both?: boolean;
   begin: (password: string, code: string) => Promise<{ data?: Key; error?: unknown }>;
-  confirm: (code: string) => Promise<{ error?: unknown }>;
+  confirm: (code: string, password: string) => Promise<{ error?: unknown }>;
   done: ReactNode;
   /** The refusals after which nothing more can be done here. */
   over?: (code: string) => void;
@@ -180,9 +222,11 @@ export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over
           });
         }}
       >
-        <Field label={k.current}>
-          <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
-        </Field>
+        {both ? null : (
+          <Field label={k.current}>
+            <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
+          </Field>
+        )}
         {withCode ? <Field label={k.code} hint={k.codeHint}><Code name="code" /></Field> : null}
         {notice}
         <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.begin}</button>
@@ -200,7 +244,11 @@ export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over
           const form = new FormData(event.currentTarget);
           void act(async () => {
             setProblem(null);
-            const { error } = await confirm(text(form, "new_code").trim());
+            if (both && text(form, "new_password") !== text(form, "new_again")) {
+              setProblem({ code: "validation_failed", text: k.newDiffers });
+              return false;
+            }
+            const { error } = await confirm(text(form, "new_code").trim(), text(form, "new_password"));
             if (error) return refused(error);
             setMade(null);
             setFinished(true);
@@ -208,10 +256,11 @@ export function NewAuthenticator({ lang, t, withCode, begin, confirm, done, over
           });
         }}
       >
+        {both ? <NewPassword k={k} /> : null}
         <Field label={k.newCode}><Code name="new_code" /></Field>
         {notice}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{k.finish}</button>
+          <button type="submit" disabled={busy} className={`${BUTTON} max-w-full wrap-anywhere`}>{both ? k.finishBoth : k.finish}</button>
           <button type="button" disabled={busy} onClick={() => { setMade(null); setProblem(null); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.again}</button>
         </div>
       </form>
