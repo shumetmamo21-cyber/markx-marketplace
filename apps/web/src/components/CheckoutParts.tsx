@@ -6,10 +6,10 @@ import { useStill } from "@/lib/acting";
 import type { components } from "@/lib/api/schema";
 import { type CartWords, itemNeeds } from "@/lib/cart-words";
 import { checkoutSteps, totalsSoFar, wayOut } from "@/lib/checkout-steps";
-import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { deliveryLabel } from "@/lib/labels";
 import { noticeReady } from "@/lib/order-notice";
+import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, CARD, CHOICE, HEADING } from "@/lib/ui";
 
 import { AmountLine, WithAmount } from "./AmountLine";

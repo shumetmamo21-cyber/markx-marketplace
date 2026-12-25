@@ -10,6 +10,9 @@ at the end.
 **ምን ያስፈልግዎታል፦** ስልክዎ፤ የጎግል መለያዎ (ማርክኤክስ ያለበት)፤ ወረቀትና እስክሪብቶ፤ 1 ሰዓት ያህል። አዲስ
 የቴሌግራም ቶከንና አዲስ App password ካለዎት፣ እነሱም (ከታች «እርምጃ 5»)።
 
+**መጀመሪያ አርክቴክትዎ አዲሱን የማርክኤክስ ስሪት ሰርቨሩ ላይ ያድርግ፦** እርምጃ 5 የድሮ ስሪት የሌለውን ትዕዛዝ
+ይጠቀማል።
+
 ### እንዴት ይጀመራል
 
 1. በስልክዎ አሳሽ **https://shell.cloud.google.com** ይክፈቱ፤ በጎግል መለያዎ ይግቡ።
@@ -57,6 +60,9 @@ cd ~ && rm -rf markx-visit && git clone -q --depth 1 https://github.com/shumetma
 
 **What you need:** your phone; your Google account (the one MarkX is in); paper and a pen; about
 one hour. If you have them, a new Telegram token and a new app password (see "Step 5" below).
+
+**First let your architect put the newest version of MarkX on the server:** step 5 uses a
+command that an older version does not have.
 
 ### How to start
 
@@ -139,8 +145,8 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
   tried. **UNKNOWN:** whether port 22 is open to Cloud Shell; when `server_not_reached` comes back
   for every step, look at the firewall first. Nothing stays on the server. What it began there it ends,
   also when the phone is cut off: new secrets are proven, or the old ones are back.
-- **Why the paper matters beside Secret Manager:** the server's account cannot read the copy
-  there, but a wide role such as `roles/editor` may be able to remove it (NOT VERIFIED).
+- **Why the paper matters beside Secret Manager:** it is the one copy that no account at Google
+  can change.
 - **To take the monitor away:** `gcloud monitoring policies list`, `gcloud monitoring uptime
   list-configs`, and delete what has the label `markx=visit`, the policies first.
 - **When the site gets its own domain,** do step 2 again: it makes the looks at the new address and

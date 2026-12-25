@@ -14,12 +14,14 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
 - **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, mostly with the network address. It is there to protect your account and to stop misuse.
 - **Messages:** the messages that MarkX sent you, and whether they went out.
+- **The rules you were shown:** which version of the terms and of this notice stood there when you made your account, and when. It is there to prove what was agreed.
 
 # What MarkX keeps about a shop
 
 - The legal name, trade name, tax number, licence number, phone number and address.
 - Photos of the owner's identity card, the business licence and the TIN certificate, and a photo of the shop.
 - The account into which the shop is paid. Its number is kept locked; only the last four digits can be read without the key.
+- Which version of the terms for shops was accepted, by whom and when.
 - The people who work in the shop, with their names and phone numbers, its products, prices, orders and bills.
 
 # Who sees it
@@ -35,16 +37,16 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 # Where it lies
 
 - MarkX runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store, apart from the server.
-- Each night a backup is made. It is locked before it leaves the server, and the server itself cannot open it.
+- Each night a backup is made. It is locked before it leaves the server.
 
-[FOR THE LAWYER: MarkX still has to write here in which country Google's store lies; and what the law asks when data about people in Ethiopia lies in another country.]
+[FOR THE LAWYER: MarkX still has to write here in which country Google's store lies, and where the key that opens the backups is kept. MarkX also tries out now and then whether a backup opens; for some minutes a full copy then lies on a machine of Google's. And what the law asks when data about people in Ethiopia lies in another country.]
 
 # Who else gets something
 
 - **Telegram,** when you connect it: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place.
 - **Google's mail service,** when MarkX sends you an email: your address and what the email says.
 
-[FOR THE LAWYER: which contracts MarkX needs with these companies.]
+[FOR THE LAWYER: which contracts MarkX needs with these companies. Two more must be named here on the day MarkX switches them on: a service that sends SMS, and one that checks that a person is typing.]
 
 # How long MarkX keeps it
 
@@ -60,6 +62,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - The server's own list of the pages that were asked for, with network addresses: until it is full, and then the oldest goes. No number of days is set.
 - Accounts, places of delivery, carts, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: MarkX has no end for these yet.
 - The record of important steps, by buyers, shops and staff, among them each sign-in with a password, mostly with the network address: MarkX never deletes it.
+- Which rules you were shown or accepted: MarkX never deletes this either.
 
 [FOR THE LAWYER: how long the law asks MarkX to keep orders, bills and the documents of a shop, and after which time the rest must go. MarkX must then build that end.]
 

@@ -215,3 +215,28 @@ export async function inBothLanguages(page, path, part, label, { shots, name } =
     }
   }
 }
+
+/** What a page sends to a phone that has never been here, before pictures, in
+ * KB: counted as in e2e/page-weight.mjs. */
+export async function weigh(browser, state, path) {
+  const context = await browser.newContext({ viewport: PHONE.viewport, deviceScaleFactor: 1, storageState: state });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  const kinds = new Map();
+  const sent = { path, all: 0, script: 0 };
+  cdp.on('Network.responseReceived', ({ requestId, type }) => kinds.set(requestId, type));
+  cdp.on('Network.loadingFinished', ({ requestId, encodedDataLength }) => {
+    const kind = kinds.get(requestId);
+    if (kind === 'Image') return;
+    sent.all += encodedDataLength / 1024;
+    if (kind === 'Script') sent.script += encodedDataLength / 1024;
+  });
+  const answer = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
+  expect(answer?.ok() && page.url() === `${BASE}${path}`, `${path} answered ${answer?.status()} and led to ${page.url()}: not the page to weigh`);
+  await context.close();
+  return sent;
+}
+/** "/am/account 209.8 KB, script 169.1 KB". */
+export const weightOf = ({ path, all, script }) => `${path.replace(/[0-9a-f-]{36}/g, '…')} ${all.toFixed(1)} KB, script ${script.toFixed(1)} KB`;

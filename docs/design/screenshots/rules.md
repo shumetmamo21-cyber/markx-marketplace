@@ -1,6 +1,7 @@
 # The rules of MarkX, written and published by the founder (25 December 2026, D-153)
 
-Taken by the journey `apps/web/e2e/rules.mjs`. **The published texts in them are examples, no real
+Taken by the journey `apps/web/e2e/rules.mjs`, and beside it: Help, the sheet of paper, the print
+page and the question before publishing in Amharic. **The published texts in them are examples, no real
 rules.** The first drafts are the ones that stand in the staff area. [All groups](README.md)
 
 ## Staff area: the four texts
@@ -24,7 +25,9 @@ Written only from what MarkX does. Each gap for the lawyer is marked, and counte
 ## The question before publishing
 
 <p><img src="rules-publish-phone-en.png" width="48%" alt="The question before publishing, phone, English">
-<img src="rules-publish-desktop-en.png" width="48%" alt="The question before publishing, computer, English"></p>
+<img src="rules-publish-phone-am.png" width="48%" alt="The question before publishing, phone, Amharic"></p>
+<p><img src="rules-publish-desktop-en.png" width="48%" alt="The question before publishing, computer, English">
+<img src="rules-publish-desktop-am.png" width="48%" alt="The question before publishing, computer, Amharic"></p>
 
 ## The draft for the lawyer
 
