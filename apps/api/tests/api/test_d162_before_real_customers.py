@@ -28,6 +28,7 @@ from markx.ops import notify
 from markx.ops import service as ops
 from markx.ops.alerts import TelegramAlertSender
 from markx.ops.models import OpsAlert
+from markx.worker.outbox import DIED
 from tests.api.test_d153_the_rules_of_markx import _publish
 from tests.api.test_d157_somebody_reads_all_the_amharic import _better, _with
 from tests.bazaar import Bazaar
@@ -188,7 +189,8 @@ def test_whether_alarms_reach_telegram(
     assert (alarms["yes"], alarms["day"] is not None) == (True, True)
 
     # The next one is on its way: that says nothing yet.
-    late = Outbox(topic=ops.TOPIC_ALERT, payload={"alert_id": str(alert.id)}, attempts=1)
+    late = Outbox(topic=ops.TOPIC_ALERT, payload={"alert_id": str(alert.id)}, attempts=1,
+                  last_error=DIED)  # fmt: skip
     db.add(late)
     db.commit()
     assert _fact(_marks(founder)[6], "alarms")["yes"] is True
@@ -373,7 +375,7 @@ def test_every_word_belongs_to_a_mark_and_makes_it_known(founder: ApiClient) -> 
     "note",
     ["", "   ", "x" * 301, "The key is 7000000001:AAbbCCddEEffGGhhIIjjKK", "token ABCDEF0123456789abcdef",
      "group -1001234567890", "Call the buyer 0911223344", "0911 22 33 44", "+251 911 223 344",
-     "(0911) 223-344", "+44 20 7946 0958", "251.711.22.33.44", "group -100 1234 5678 90", "\u200b"],
+     "(0911) 223-344", "+44 20 7946 0958", "251.711.22.33.44", "00251 911 22 33 44", "group -100 1234 5678 90", "\u200b"],
 )  # fmt: skip
 def test_a_note_is_short_and_no_secret_or_number(founder: ApiClient, note: str) -> None:
     assert founder.put(f"{PAGE}/secrets", json={"note": note}).status_code == 422
@@ -382,7 +384,8 @@ def test_a_note_is_short_and_no_secret_or_number(founder: ApiClient, note: str) 
 
 @pytest.mark.parametrize(
     "note",
-    ["On 25.12.2026 at 14:30", "2026-12-25, letter 12/2019", "17 ታኅሣሥ 2019", "It cost ETB 12 500.00",
+    ["On 25.12.2026 at 14:30", "2026-12-25, letter 12/2019", "17 ታኅሣሥ 2019", "07.01.2027 10:30",
+     "09.12.2026 14 pages", "30.09.2026 25.12.2026", "01.09.2026-25.12.2026", "It cost ETB 12 500.00",
      "30 shops and 500 products, 2 lawyers", "Two copies: one at home, one at the bank"],
 )  # fmt: skip
 def test_a_day_a_price_and_a_count_are_no_secret(founder: ApiClient, note: str) -> None:

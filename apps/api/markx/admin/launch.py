@@ -41,6 +41,7 @@ from markx.ops.models import OpsAlert
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.rules import service as rules
 from markx.rules.models import KINDS
+from markx.worker.outbox import DIED
 
 State = Literal["done", "not_done", "not_known"]
 # What only the founder can say, by its key, and the mark it belongs to.
@@ -62,9 +63,11 @@ _GAP = r"[\s.()/-]*"
 _LOOKS_SECRET = re.compile(
     r"(?=\S*[0-9])(?=\S*[A-Za-z])\S{20,}|[0-9]{7,}"
     rf"|\+{_GAP}[0-9](?:{_GAP}[0-9]){{7,}}"  # a number with its country
-    rf"|(?<![0-9])(?:251|0){_GAP}[79](?:{_GAP}[0-9]){{8}}(?![0-9])"  # one of Ethiopia
+    rf"|(?<![0-9])(?:00{_GAP}251|251|0){_GAP}[79](?:{_GAP}[0-9]){{8}}(?![0-9])"  # one of Ethiopia
     rf"|-\s?100(?:{_GAP}[0-9]){{8,}}"  # a group in Telegram
 )
+# A day is no number of anybody: it is taken out before the note is looked at.
+_DAY = re.compile(r"(?<![0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-][0-9]{4}(?![0-9])")
 # What a person does not see: control characters, the ends of lines, letters without a width.
 _UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u2060\ufeff]")
 # Names that only stand for a number: the site has no name of its own there.
@@ -169,7 +172,9 @@ def _watch(db: Session) -> list[Fact]:
             select(func.max(Outbox.created_at)).where(
                 Outbox.topic == ops.TOPIC_ALERT,
                 (Outbox.status == "failed")
-                | ((Outbox.status == "pending") & Outbox.last_error.is_not(None)),
+                # One that is being sent at this moment says nothing yet: the worker writes
+                # `DIED` when it takes a row, and what went wrong afterwards.
+                | ((Outbox.status == "pending") & (Outbox.last_error != DIED)),
             )
         )
         if stuck is not None and (took is None or took < stuck):
@@ -271,7 +276,7 @@ def _note(note: str) -> str:
     note = " ".join(_UNSEEN.sub(" ", note).split())
     if not note:
         raise ValidationFailed("launch_note_missing", "Write a short note.")
-    if _LOOKS_SECRET.search(note):
+    if _LOOKS_SECRET.search(_DAY.sub("day", note)):
         raise ValidationFailed(
             "launch_note_secret", "This looks like a password, a key or a number of somebody."
         )
