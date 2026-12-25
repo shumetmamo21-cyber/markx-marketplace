@@ -728,8 +728,8 @@ export function CorrectNamesForm({ attributeId, option, names, t }: { attributeI
       }}
     >
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="block space-y-1"><span className="text-sm font-semibold">{labelAm}</span><input name="am" lang="am" required maxLength={160} defaultValue={names.am} className={field} /></label>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{labelEn}</span><input name="en" lang="en" required maxLength={160} defaultValue={names.en} className={field} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{labelAm}</span><input name="am" lang="am" required maxLength={160} defaultValue={known.am} className={field} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{labelEn}</span><input name="en" lang="en" required maxLength={160} defaultValue={known.en} className={field} /></label>
       </div>
     </StaffForm>
   );
