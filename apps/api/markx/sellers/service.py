@@ -597,7 +597,7 @@ def upload_document(
     it lies: a phone's largest photo is never in memory as a whole (D-156).
 
     Until the application goes out a new photo takes the place of the one before it, unless
-    staff accepted that one. The older one is kept (blueprint G.1) and shown to nobody.
+    staff accepted that one. The older one is kept (blueprint G.1) and stands on no list.
     """
     from markx.images.service import too_many_pixels
 

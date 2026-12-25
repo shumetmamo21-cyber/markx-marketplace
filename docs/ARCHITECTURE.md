@@ -36,6 +36,10 @@ apps/
       teams/                invitations to a shop's team and to MarkX's staff: the
                             link, the acceptance, what waits meanwhile (D-127)
       audit/                the append-only audit log
+      amharic/              every Amharic text, to be read by somebody whose mother
+                            tongue it is, and what they would write better (D-157)
+      rules/                the rules of MarkX: drafts, published versions, who
+                            accepted which, telling everybody (D-153, D-155)
       notifications/        outbox, in-app notifications, SMS and Telegram adapters,
                             delivery to outside channels, their texts (D-092)
       telegram_bot/         the seller bot: order inbox, buttons, commands (D-102)
@@ -419,7 +423,8 @@ credentials.
 ## Pictures
 
 Blueprint F.6, D.5, D.26; D-062. `markx/images/`. An upload is decoded and
-re-encoded at once (`core/images.sanitize_image`), so the camera's metadata
+re-encoded at once (`core/images.sanitize_photo`; the photos of a shop's papers go
+through `sanitize_image`, D-156), so the camera's metadata
 never reaches storage, and kept privately as the picture's source. The
 worker (`images.render`) renders WebP in two fixed sizes into
 `PublicStorage` and marks the picture `ready`; only ready pictures are

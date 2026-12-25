@@ -194,6 +194,21 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "{confirmed} ተቀብለዋል፣ {completed} ተጠናቀዋል። {to_confirm} ዋጋዎችዎ መረጋገጥ አለባቸው፤ "
         "ሁሉም አሁንም ትክክል ከሆኑ /checkin ይላኩ።",
     },
+    # What MarkX decided about an application, as its page promises (D-156, D-159): never why,
+    # which stands on that page.
+    "seller.application_approved": {
+        "en": "MarkX: your shop is approved. Press the button below, and put up your first product.",
+        "am": "ማርክኤክስ፦ ሱቅዎ ጸድቋል። ከታች ያለውን ቁልፍ ይጫኑና የመጀመሪያ ምርትዎን ያስገቡ።",
+    },
+    "seller.application_rejected": {
+        "en": "MarkX: your shop's application was not approved. Press the button below to read more.",
+        "am": "ማርክኤክስ፦ የሱቅዎ ማመልከቻ አልጸደቀም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+    },
+    # Said of a paper that is not right, and of one more that staff ask for.
+    "seller.documents_requested": {
+        "en": "MarkX: your shop's application needs something more. Press the button below: the page says what.",
+        "am": "ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።",
+    },
     # A shop's prices that nobody confirmed (D-139): counts and a day only.
     "seller.prices_ending": {
         "en": "MarkX: from {day} buyers can no longer order {soon} of your products. MarkX takes "

@@ -42,6 +42,11 @@ _SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # Seller templates whose message carries Accept and Decline (S-07).
 ANSWER_TEMPLATES = frozenset({"order.placed_for_seller", "order.approaching_response_deadline"})
 
+# What MarkX decided about a shop's application (D-156).
+APPLICATION_TEMPLATES = frozenset(
+    {"seller.application_approved", "seller.application_rejected", "seller.documents_requested"}
+)
+
 
 def _button(key: str, language: str, data: str) -> dict[str, str]:
     assert len(data.encode()) <= MAX_CALLBACK_BYTES
@@ -153,6 +158,9 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
                 [_link("btn_offers", language, f"seller/{seller_id}/offers")],
             ]
         )
+    if template in APPLICATION_TEMPLATES and seller_id is not None:
+        # The shop's own page, which says what was decided and what to do (D-159).
+        return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
     if template == "seller.payment_details_changed" and seller_id is not None:
         return markup([[_link("btn_open", language, f"seller/{seller_id}/buyers-pay")]])
     if template == "request.added" and _SLUG.fullmatch(str(params.get("product_slug") or "")):
