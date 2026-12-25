@@ -7,6 +7,7 @@ import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { emailProblem, hintFor, type RecoverWords, recoveryCodeDigits, type RegisterWords, type SignInWords } from "@/lib/email-sign-in";
 import type { ErrorTexts, Locale } from "@/lib/i18n";
+import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 
 import { PageLink } from "./PageLink";
@@ -129,6 +130,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emai
         if (siteKey) setBotReset((n) => n + 1);
         if (error) {
           setBusy(false);
+          if (rulesChanged(errorCode(error))) router.refresh(); // what was typed stays (D-155)
           return setProblem({ code: errorCode(error), text: emailProblem(t, error) });
         }
         router.replace(safeNext(next, `/${lang}/account`));

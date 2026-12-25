@@ -8,6 +8,7 @@ import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
+import { rulesChanged } from "@/lib/rules-changed";
 import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE, LINK } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
@@ -101,6 +102,7 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { 
           },
         });
         if (data) router.push(`/${lang}/seller/${data.id}`);
+        if (error && rulesChanged(errorCode(error))) router.refresh(); // what was typed stays (D-155)
         return { error };
       }}
     >
@@ -126,7 +128,8 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { 
         <div>
           <a href={`/${lang}/rules/shops`} target="_blank" rel="noopener" className={LINK}>{rules.read}</a>
           <label className="flex min-h-12 items-center gap-3">
-            <input type="checkbox" name="rules" required className="h-5 w-5 shrink-0" />
+            {/* A yes is for one version: with a new one the box is empty again. */}
+            <input key={rules.version} type="checkbox" name="rules" required className="h-5 w-5 shrink-0" />
             <span>{rules.accept}</span>
           </label>
         </div>

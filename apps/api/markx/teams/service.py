@@ -226,7 +226,7 @@ def _give_a_name(user: User, name: str | None) -> None:
         user.name = passwords._clean_name(name or "")
 
 
-def _of_someone_who_can_join() -> ColumnElement[bool]:
+def of_someone_who_can_join() -> ColumnElement[bool]:
     """Nobody accepted yet, or an account that is in use. One that was blocked
     or deleted meanwhile joins no team (`accepted_person`), so its invitation
     is over: it holds no place and is not offered for confirmation."""
@@ -248,7 +248,7 @@ def open_count(db: DbSession, seller_id: uuid.UUID, now: datetime) -> int:
                 TeamInvitation.seller_id == seller_id,
                 TeamInvitation.status.in_(OPEN),
                 TeamInvitation.expires_at > now,
-                _of_someone_who_can_join(),
+                of_someone_who_can_join(),
             )
         )
         or 0
@@ -266,7 +266,7 @@ def open_rows(
         TeamInvitation.kind == kind.value,
         TeamInvitation.status.in_(OPEN),
         TeamInvitation.expires_at > now,
-        _of_someone_who_can_join(),
+        of_someone_who_can_join(),
     ]
     where.append(
         TeamInvitation.seller_id == seller_id

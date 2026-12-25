@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
+import { rulesChanged } from "@/lib/rules-changed";
 import { BUTTON } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
@@ -34,6 +35,7 @@ export function AcceptRules({ sellerId, ask, children }: { sellerId: string; ask
     setProblem(null);
     const { error } = await browserApi.POST("/api/v1/seller/{seller_id}/rules/accept", { params: { path: { seller_id: sellerId } }, body: { version } });
     setBusy(false);
+    if (error && rulesChanged(errorCode(error))) router.refresh(); // the question then asks about the new version (D-155)
     if (error) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     setDone({ version, words: t.rules.shopThanks, on: here });
     // The question leaves every page that this phone has kept, for the back button too.

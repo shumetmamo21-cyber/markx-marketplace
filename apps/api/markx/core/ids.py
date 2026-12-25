@@ -16,6 +16,7 @@ import os
 import threading
 import time
 import uuid
+from datetime import datetime
 
 _lock = threading.Lock()
 _last = 0  # the time part of the newest key: milliseconds, then 1/4096ths of one
@@ -36,3 +37,10 @@ def uuid7() -> uuid.UUID:
     value |= 0b10 << 62  # RFC 4122 variant
     value |= int.from_bytes(os.urandom(8), "big") & 0x3FFF_FFFF_FFFF_FFFF  # 62 random bits
     return uuid.UUID(int=value)
+
+
+def first_uuid7_of(moment: datetime) -> uuid.UUID:
+    """The smallest key of that millisecond: every key made before it is smaller, every
+    later one is not (D-155)."""
+    value = (int(moment.timestamp() * 1000) & 0xFFFF_FFFF_FFFF) << 80
+    return uuid.UUID(int=value | 0x7 << 76 | 0b10 << 62)

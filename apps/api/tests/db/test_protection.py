@@ -388,6 +388,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "payment_claims",
         "rule_acceptances",
         "rule_drafts",
+        "rule_tellings",
         "rule_texts",
         "seller_buyer_payment_accounts",
         "seller_invitations",

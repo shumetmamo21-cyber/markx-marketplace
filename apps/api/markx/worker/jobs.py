@@ -31,6 +31,7 @@ from markx.ops import service as ops
 from markx.orders import service as orders
 from markx.performance import service as performance
 from markx.reviews import service as reviews
+from markx.rules import telling
 from markx.search import service as search
 from markx.sellers import service as sellers
 from markx.worker.models import ScheduledJob
@@ -123,6 +124,8 @@ JOBS: tuple[Job, ...] = (
     # The Telegram accounts that owners take off for good, seven days after they
     # were told how to call it back (D-135).
     Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),
+    # A new version of the terms for buyers or of the privacy notice (D-155).
+    Job("rules.tell_everybody", timedelta(minutes=1), telling.tell_everybody),
     # Deleting old search logs and rate-limit counters (H.2). PROVISIONAL
     # periods (F-08, D-083): the founder must confirm them before going live.
     Job("retention.prune", timedelta(days=1), retention.prune),

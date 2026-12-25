@@ -92,6 +92,22 @@ class RuleText(UUIDPrimaryKey, CreatedAt, Base):
     )
 
 
+class RuleTelling(Base):
+    """How far everybody with an account has been told of one published version (D-155):
+    who has it stands in their own messages. No row: nobody yet."""
+
+    __tablename__ = "rule_tellings"
+    __table_args__ = (CheckConstraint("told >= 0", name="told_non_negative"),)
+
+    rule_text_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("rule_texts.id", ondelete="RESTRICT"), primary_key=True
+    )
+    # The last account that was looked at: accounts have ids in the order they were made.
+    up_to_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    told: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class RuleAcceptance(UUIDPrimaryKey, CreatedAt, Base):
     """Which version somebody was shown and went on with, and when (`created_at`): a new
     account, or a shop through its owner."""

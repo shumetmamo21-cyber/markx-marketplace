@@ -63,7 +63,8 @@ from markx.ops.models import (
 from markx.orders import paying
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
-from markx.sellers.models import ReviewState, Seller, SellerMember, Store
+from markx.sellers.models import Seller, SellerMember, Store
+from markx.sellers.selectors import waits_for_review
 from markx.trust.models import CaseStatus, DisputeCase
 
 logger = logging.getLogger("markx.ops.staff_news")
@@ -335,7 +336,7 @@ def _news(db: Session, notice_id: uuid.UUID, user_id: uuid.UUID, role: str) -> l
             StaffEvent.kind.in_(_kinds(role)),
             (
                 StaffEvent.seller_order_id.is_(None)
-                & (Seller.review_state == ReviewState.PENDING)
+                & waits_for_review()
             )
             | (
                 (StaffEvent.kind == StaffEventKind.PROBLEM_REPORTED)

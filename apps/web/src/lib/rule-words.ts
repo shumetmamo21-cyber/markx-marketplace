@@ -13,7 +13,7 @@ export const acceptErrors = (t: ErrorTexts): ErrorTexts["apiErrors"] => picked(t
 
 const EDITOR = [
   "write", "writeHow", "language", "language_am", "language_en", "heading", "point", "field", "notSaved", "allSaved", "firstDraft", "save", "preview",
-  "publish", "publishLead", "publishGaps", "publishSaveFirst", "publishSure", "publishYes", "publishNo", "holdsFrom",
+  "publish", "publishLead", "toldLead", "publishGaps", "publishSaveFirst", "publishSure", "publishYes", "publishNo", "holdsFrom",
   "restored", "restoredOver", "dropMine", "published",
 ] as const satisfies readonly (keyof Messages["rules"])[];
 

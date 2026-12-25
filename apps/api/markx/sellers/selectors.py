@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts import invitations as account_invitations
@@ -100,27 +100,43 @@ def payout_accounts_of(db: Session, seller_id: uuid.UUID) -> list[SellerPayoutAc
     )
 
 
+def waits_for_review() -> ColumnElement[bool]:
+    """An application that staff can decide now. One whose owner closed the shop while it
+    waited can be neither approved nor refused, and waits no more (D-155)."""
+    return and_(Seller.status == SellerStatus.APPLIED, Seller.review_state == ReviewState.PENDING)
+
+
+# What an application still waits for; both end when its shop is closed.
+_OPEN_REVIEWS = (ReviewState.PENDING, ReviewState.NEEDS_DOCUMENTS)
+
+
 def staff_seller_list(
     db: Session,
     *,
     status: str | None,
     review_state: str | None,
     recheck_due: bool,
+    newest_first: bool,
     after: uuid.UUID | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """The staff queue, oldest first. Keys are time-ordered, so the last id of
-    one page is the cursor for the next (blueprint F.5)."""
+    """The staff queue, oldest first unless asked otherwise. Keys are time-ordered, so
+    the last id of one page is the cursor for the next (blueprint F.5).
+
+    Asked for applications that wait, it leaves out those whose shop is closed; with
+    `status` closed it still finds them (D-155)."""
     query = (
         select(Seller, Store.slug)
         .outerjoin(Store, Store.seller_id == Seller.id)
-        .order_by(Seller.id)
+        .order_by(Seller.id.desc() if newest_first else Seller.id)
         .limit(limit)
     )
     if status is not None:
         query = query.where(Seller.status == status)
     if review_state is not None:
         query = query.where(Seller.review_state == review_state)
+        if status is None and review_state in _OPEN_REVIEWS:
+            query = query.where(Seller.status == SellerStatus.APPLIED)
     else:
         # A draft is the applicant's private work until it is submitted.
         query = query.where(Seller.review_state != ReviewState.DRAFT)
@@ -129,7 +145,7 @@ def staff_seller_list(
             Seller.recheck_due_on <= func.current_date(), Seller.status != SellerStatus.CLOSED
         )
     if after is not None:
-        query = query.where(Seller.id > after)
+        query = query.where(Seller.id < after if newest_first else Seller.id > after)
     return [
         {
             "id": seller.id,

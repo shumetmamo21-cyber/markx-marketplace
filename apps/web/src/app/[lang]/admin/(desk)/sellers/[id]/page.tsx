@@ -10,7 +10,7 @@ import { serverApi } from "@/lib/api/server";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
-import { codeLabel } from "@/lib/labels";
+import { closedAs, codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { staffRules } from "@/lib/rules";
 import { staffTitled } from "@/lib/title";
@@ -34,7 +34,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
       <header className="space-y-1">
         <p><PageLink href={`/${lang}/admin/sellers`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{a.navSellers}</PageLink></p>
         <h1 className="text-2xl font-extrabold wrap-anywhere">{seller.legal.trade_name}</h1>
-        <p className="text-slate">{codeLabel(t, "sellerStatus", seller.status)} · {codeLabel(t, "reviewState", seller.review_state)}{seller.submitted_at ? ` · ${fill(a.submitted, { time: formatDateTime(seller.submitted_at, lang) })}` : ""}</p>
+        <p className="text-slate">{seller.status === "closed" ? closedAs(t, seller.review_state) : `${codeLabel(t, "sellerStatus", seller.status)} · ${codeLabel(t, "reviewState", seller.review_state)}`}{seller.submitted_at ? ` · ${fill(a.submitted, { time: formatDateTime(seller.submitted_at, lang) })}` : ""}</p>
       </header>
       <section className={`${CARD} space-y-1 p-4 text-sm wrap-anywhere`}>
         <h2 className={HEADING}>{a.legal}</h2>
@@ -76,7 +76,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         </div>
         <SellerStanding sellerId={seller.id} status={seller.status} approved={seller.review_state === "approved"} level={seller.verification_level} t={text} />
       </section>
-      {seller.review_state === "pending" || seller.review_state === "needs_documents" ? (
+      {seller.status === "applied" ? (
         <Note as="section" tone="ask">
           <SellerDecision sellerId={seller.id} t={text} />
         </Note>
