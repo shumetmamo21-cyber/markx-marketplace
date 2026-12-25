@@ -41,7 +41,9 @@ const secondary = "inline-flex min-h-12 w-full items-center justify-center round
 // button reads "Continue with Telegram" and is the second, outlined choice.
 // `rules` and `rulesSeen`: as for the form with an email address (D-153), beside "Create a
 // new account".
-export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rulesSeen }: { lang: Locale; t: T; next: string; label?: string; quiet?: boolean; rules?: ReactNode; rulesSeen?: Record<string, number> }) {
+// `unknown`: what is said in place of that question where an account must be there already
+// (staff, D-160). `focused`: the button has the keyboard, after one press led here.
+export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rulesSeen, unknown, focused }: { lang: Locale; t: T; next: string; label?: string; quiet?: boolean; rules?: ReactNode; rulesSeen?: Record<string, number>; unknown?: string; focused?: boolean }) {
   const g = t.auth.telegram;
   const startLabel = label ?? g.start;
   const router = useRouter();
@@ -187,7 +189,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rul
     <section ref={box} aria-labelledby="telegram-sign-in" className="space-y-4 rounded-card border border-line bg-white p-5" data-telegram-sign-in={step.status}>
       <h2 id="telegram-sign-in" className="sr-only">{startLabel}</h2>
       {step.status === "start" ? (
-        <button type="button" onClick={start} disabled={starting} className={quiet ? secondary : primary}>
+        <button type="button" autoFocus={focused} onClick={start} disabled={starting} className={quiet ? secondary : primary}>
           {starting ? g.starting : startLabel}
         </button>
       ) : null}
@@ -222,7 +224,12 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rul
         </div>
       ) : null}
 
-      {step.status === "choosing" && notConnected === null ? (
+      {step.status === "choosing" && unknown ? (
+        <div className="space-y-3">
+          <p tabIndex={-1} data-next="" className="font-semibold">{unknown}</p>
+          <button type="button" onClick={start} disabled={starting} className={primary}>{g.startAgain}</button>
+        </div>
+      ) : step.status === "choosing" && notConnected === null ? (
         <div className="space-y-3">
           <p tabIndex={-1} data-next="" className="font-semibold">{g.choose_title}</p>
           <p className="text-sm text-slate">{g.choose_lead}</p>

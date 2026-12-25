@@ -1359,6 +1359,53 @@
         "title": "AttributeIn",
         "type": "object"
       },
+      "AttributeNamesIn": {
+        "additionalProperties": false,
+        "description": "The names of a detail, or of one of its choices; what is left out stays as it is.",
+        "properties": {
+          "am": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Am"
+          },
+          "en": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En"
+          },
+          "option": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The code of the choice; without it the detail itself is named.",
+            "title": "Option"
+          }
+        },
+        "title": "AttributeNamesIn",
+        "type": "object"
+      },
       "AttributeOut": {
         "additionalProperties": false,
         "properties": {
@@ -19042,6 +19089,60 @@
           }
         },
         "summary": "Create Attribute",
+        "tags": [
+          "admin: catalog"
+        ]
+      }
+    },
+    "/api/v1/admin/catalog/attributes/{attribute_id}/names": {
+      "patch": {
+        "description": "Correct the Amharic or the English name of a product's detail, or of one of its\nchoices (D-160).",
+        "operationId": "correct_attribute_names_api_v1_admin_catalog_attributes__attribute_id__names_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attribute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attribute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeNamesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Attribute Names",
         "tags": [
           "admin: catalog"
         ]

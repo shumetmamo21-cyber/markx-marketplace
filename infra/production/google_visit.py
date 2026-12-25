@@ -1,11 +1,13 @@
 """One visit to Google Cloud (D-152): the steps that need the founder's own account.
 
 The founder opens Google Cloud Shell on a phone and pastes one line
-(docs/runbooks/one-visit-to-google-cloud.md):
+(docs/runbooks/one-visit-to-google-cloud.md). It says a word at once and loads the two
+files that the visit needs, this one and `google_visit_server.py`, and nothing else (D-160):
 
-    cd ~ && rm -rf markx-visit && git clone -q --depth 1 \\
-      https://github.com/shumetmamo21-cyber/markx-marketplace.git markx-visit \\
-      && python3 markx-visit/infra/production/google_visit.py
+    cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit \\
+      && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all \\
+      https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py \\
+      && python3 markx-visit/google_visit.py
 
 It then asks before each of five steps, in Amharic and English:
 
@@ -26,6 +28,7 @@ What holds for all of it:
   founder says yes. Every line that is printed or passed on goes through
   `Visit.clean`, which knows the secrets of this visit.
 - The price stands before every step.
+- Whatever takes longer than ten seconds says that it is still working.
 - Google is spoken to through `gcloud` alone, with the arguments Google's own
   pages give; the server through `gcloud compute ssh`, which carries
   `google_visit_server.py` and leaves nothing behind there.
@@ -60,7 +63,7 @@ import time
 import urllib.error
 import urllib.request
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -95,12 +98,24 @@ BOT_TOKEN = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
 GOOGLE_PASSWORD = re.compile(r"[a-z]{16}", re.IGNORECASE)
 ANSWER = "MARKX-ANSWER:"
 
+# The other file of the visit, as it was when this one was written. They are loaded one after
+# the other: when a new version came in between, or one of them did not arrive whole, the
+# visit does not begin. A test holds the two together.
+SERVER_FILE = "8c3091b3938356b5e9cd7983372cb8a0e350b0e3aad068f19b9246d5faaa3c20"
+# Google's own page for choosing an account, which leads back to Cloud Shell.
+CHOOSE_ACCOUNT = (
+    "https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com"
+)
+
 # Only the tests set this: their stand-ins for Google and for the server.
 TEST = os.environ.get("MARKX_VISIT_TEST") == "1"
 
 
 def _setting(name: str, real: str) -> str:
     return (os.environ.get(f"MARKX_VISIT_TEST_{name}") or real) if TEST else real
+
+
+PATIENCE = float(_setting("PATIENCE", "10"))
 
 
 class Trouble(Exception):
@@ -166,8 +181,50 @@ class Visit:
         ]  # fmt: skip
         self._way: list[str] | None = None
         self.proven = False
+        # Since when nothing was said, and after how many seconds the next sign of life is due.
+        self._voice = threading.RLock()
+        self._since, self._due, self._asking = time.monotonic(), PATIENCE, False
+        self._over = threading.Event()
+        self.hint = ("", "")  # what may be waited for
+        threading.Thread(target=self._keep_talking, daemon=True).start()
 
     # -- words
+
+    def _keep_talking(self) -> None:
+        """Whatever takes longer than ten seconds says that it is still working: also one
+        call that does not come back, and many short ones in a row."""
+        while not self._over.wait(PATIENCE / 20):
+            with self._voice:
+                quiet = time.monotonic() - self._since
+                if self._asking or quiet < self._due:
+                    continue
+                self._due = quiet + PATIENCE * (3 if quiet < 12 * PATIENCE else 6)
+                long = quiet >= 60
+                time_ = int(quiet / 60) if long else int(quiet)
+                am = f"… አሁንም እየሠራሁ ነው፤ {time_} {'ደቂቃ' if long else 'ሰከንድ'}። {self.hint[0]}"
+                en = f"… still working, {time_} {'min' if long else 's'}. {self.hint[1]}"
+                try:
+                    print(f"{am.strip()}\n{en.strip()}\n", flush=True)
+                except OSError:  # the phone is gone
+                    return
+
+    def _spoken(self) -> None:
+        self._since, self._due = time.monotonic(), PATIENCE
+
+    @contextlib.contextmanager
+    def listening(self) -> Iterator[None]:
+        """While the founder is asked, nothing else appears on the screen."""
+        with self._voice:
+            self._asking = True
+        try:
+            yield
+        finally:
+            with self._voice:
+                self._asking = False
+                self._spoken()
+
+    def close(self) -> None:
+        self._over.set()
 
     def keep_secret(self, *words: str) -> None:
         self.secret_words += [w for w in words if len(w) >= 4]
@@ -178,13 +235,21 @@ class Visit:
         return text
 
     def say(self, am: str, en: str) -> None:
-        print(f"{self.clean(am)}\n{self.clean(en)}\n", flush=True)
+        with self._voice:
+            print(f"{self.clean(am)}\n{self.clean(en)}\n", flush=True)
+            self._spoken()
 
     def line(self, text: str = "") -> None:
-        print(self.clean(text), flush=True)
+        with self._voice:
+            print(self.clean(text), flush=True)
+            self._spoken()
 
     def read(self, *, hidden: bool = False) -> str:
         """One answer. Hidden: nothing appears while it is typed or pasted."""
+        with self.listening():
+            return self._read(hidden=hidden)
+
+    def _read(self, *, hidden: bool) -> str:
         if hidden and sys.stdin.isatty():
             before = termios.tcgetattr(sys.stdin)
             quiet = termios.tcgetattr(sys.stdin)
@@ -986,7 +1051,8 @@ def _on_paper(v: Visit, key: str, name: str) -> bool | None:
     ):
         _screen(open_=True)
         try:
-            _show_once(groups, name)
+            with v.listening():
+                _show_once(groups, name)
         finally:
             _screen(open_=False)
     elif not v.yes(
@@ -1219,23 +1285,34 @@ eval "$host"
 def _the_code(v: Visit, commit: str) -> Path:
     """MarkX as it runs on the server: the drill and the server that enters its
     result must speak of the same things. When GitHub does not have that
-    version, the one this script came with."""
-    here = Path(__file__).resolve().parents[2]
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        return here
+    version, the newest one. Only the parts that the drill needs are loaded
+    (`--filter`, `sparse-checkout`): not the pictures of the documents."""
     code = v.work / "code"
-    code.mkdir()
-    for words in (
-        ["git", "init", "--quiet", "."],
-        ["git", "fetch", "--quiet", "--depth", "1", _setting("REPOSITORY", REPOSITORY), commit],
-        ["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
-    ):
-        done = subprocess.run(words, cwd=code, capture_output=True, timeout=600, check=False,
-                              stdin=subprocess.DEVNULL)  # fmt: skip
-        if done.returncode != 0:
-            shutil.rmtree(code, ignore_errors=True)
-            return here
-    return code
+    known = [commit] if re.fullmatch(r"[0-9a-f]{40}", commit) else []
+    why = ""
+    for wanted in (*known, "HEAD"):
+        shutil.rmtree(code, ignore_errors=True)
+        code.mkdir()
+        for words in (
+            ["git", "init", "--quiet", "."],
+            ["git", "remote", "add", "origin", _setting("REPOSITORY", REPOSITORY)],
+            ["git", "sparse-checkout", "set", "--cone", "apps/api", "infra"],
+            ["git", "fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", wanted],
+            ["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
+        ):
+            try:
+                done = subprocess.run(words, cwd=code, capture_output=True, timeout=600,
+                                      text=True, errors="replace", check=False,
+                                      stdin=subprocess.DEVNULL)  # fmt: skip
+            except subprocess.TimeoutExpired:
+                why = f"git {words[1]}: it took too long"
+                break
+            if done.returncode != 0:
+                why = f"git {words[1]}: {(done.stderr.strip().splitlines() or [''])[-1]}"
+                break
+        else:
+            return code
+    raise Trouble("code_not_fetched", why)
 
 
 def _uv(v: Visit) -> str:
@@ -1342,11 +1419,8 @@ def step_drill(v: Visit) -> None:
                 while process.poll() is None:
                     with contextlib.suppress(subprocess.TimeoutExpired):
                         process.wait(60)
-                    if process.poll() is None:
-                        minutes = int((time.monotonic() - started) / 60)
-                        v.line(f"… {minutes} ደቂቃ / min")
-                        if minutes >= 120:
-                            raise Trouble("the_drill_took_too_long")
+                    if process.poll() is None and time.monotonic() - started >= 7200:
+                        raise Trouble("the_drill_took_too_long")
             finally:
                 if process.poll() is None:
                     # Its own end removes the throwaway database.
@@ -1626,6 +1700,25 @@ _NOT_RUNNING = (
     "architect now.",
 )
 _WHAT_STAYED = {
+    "the_two_files_do_not_fit": (
+        "ምንም አልተቀየረም። አዲስ ስሪት በመምጣት ላይ ነው፣ ወይም ኔትወርኩ ተቋርጦ ነበር፦ ከ5 ደቂቃ በኋላ ያንኑ መስመር እንደገና ይለጥፉ።",
+        "Nothing was changed. A new version is just arriving, or the network broke: paste the same "
+        "line again in 5 minutes.",
+    ),
+    "nobody_is_signed_in": (
+        "ምንም አልተቀየረም። እዚህ የተከፈተ የጎግል መለያ የለም፦ ያንኑ መስመር እንደገና ይለጥፉ፣ ጎግል ሲጠይቅ «Authorize» ይጫኑ።",
+        "Nothing was changed. No Google account is open here: paste the same line again, and press "
+        '"Authorize" when Google asks.',
+    ),
+    "the_project_is_not_shown": (
+        "ምንም አልተቀየረም። ምን ማድረግ እንዳለብዎ ከላይ ተጽፏል።",
+        "Nothing was changed. What to do stands above.",
+    ),
+    "code_not_fetched": (
+        "የማርክኤክስን ኮድ ከGitHub ማምጣት አልተቻለም። በምትኬውና በሰርቨሩ ላይ ምንም አልተቀየረም።",
+        "MarkX's code could not be fetched from GitHub. Nothing was changed in the backups or on "
+        "the server.",
+    ),
     "server_the_site_is_not_running": _NOT_RUNNING,
     "server_the_files_are_not_put_back": (
         "የድሮዎቹን ሚስጥሮች ወደ ሰርቨሩ መመለስ አልተቻለም። አሁኑኑ ለአርክቴክትዎ ይደውሉ።",
@@ -1669,20 +1762,53 @@ _WHAT_STAYED = {
 }
 
 
+def _the_two_files_fit() -> bool:
+    try:
+        other = (Path(__file__).resolve().parent / "google_visit_server.py").read_bytes()
+    except OSError:
+        return False
+    return hashlib.sha256(other).hexdigest() == SERVER_FILE
+
+
 def begin(v: Visit) -> None:
     v.say("ሰላም! ይህ የማርክኤክስ የጎግል ክላውድ ጉብኝት ነው። አምስት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
           "Hello! This is MarkX's visit to Google Cloud. There are five steps, and I ask before "
           "each one.")  # fmt: skip
+    v.at = "look at the two files"
+    if not _the_two_files_fit():
+        raise Trouble("the_two_files_do_not_fit")
+    v.say("አሁን ጎግልን እጠይቃለሁ። ጎግል በራሱ መስኮት ፈቃድ ሊጠይቅዎት ይችላል፦ «Authorize» የሚለውን ይጫኑ። "
+          "በኋላም እንደገና ከጠየቀ ያንኑ ይጫኑ።",
+          "Now I ask Google. Google may ask for your permission in a window of its own: press "
+          '"Authorize". Should it ask again later, press the same.')  # fmt: skip
+    v.hint = ("ጎግል ፈቃድ እየጠየቀ ከሆነ «Authorize» ይጫኑ።",
+              'If Google is asking for permission, press "Authorize".')  # fmt: skip
     v.at = "who is here"
     account = v.gcloud(
         "auth", "list", "--filter=status:ACTIVE", "--format=value(account)", bare=True
     )
     if not account.ok or not account.out.strip():
         raise Trouble("nobody_is_signed_in", account.why() if not account.ok else "")
-    v.line(f"Google: {account.out.strip().splitlines()[0]}")
+    who = account.out.strip().splitlines()[0]
+    v.line(f"የተከፈተው የጎግል መለያ / the Google account that is open: {who}")
     v.at = "open the project"
-    number = v.must("open the project", "projects", "describe", PROJECT,
-                    "--format=value(projectNumber)").strip()  # fmt: skip
+    project = v.gcloud("projects", "describe", PROJECT, "--format=value(projectNumber)")
+    if not project.ok:
+        v.say(f"አሁን የተከፈተው የጎግል መለያ {who} ነው፤ የማርክኤክስን ፕሮጀክት አያሳየኝም።\n"
+              "1. ማርክኤክስ ያለበት መለያ ሌላ ነው? ይህን አድራሻ በዚሁ አሳሽ ይክፈቱ፣ ትክክለኛውን መለያ ይምረጡ፣ "
+              f"እዚያ በሚከፈተው ጥቁር ሰሌዳ ላይ ያንኑ መስመር እንደገና ይለጥፉ፦\n   {CHOOSE_ACCOUNT}\n"
+              "2. መለያው ትክክለኛው ነው? እንግዲያው ጎግል ፈቃድዎን አላገኘ ይሆናል፦ ያንኑ መስመር እንደገና ይለጥፉ፣ "
+              "ጎግል ሲጠይቅ «Authorize» ይጫኑ።",
+              f"The Google account that is open now is {who}. It does not show me MarkX's "
+              "project.\n"
+              "1. Is MarkX in another account? Open this address in the same browser, choose the "
+              "right account, and paste the same line again on the black board that opens "
+              f"there:\n   {CHOOSE_ACCOUNT}\n"
+              "2. Is it the right account? Then Google may not have your permission: paste the "
+              'same line again, and press "Authorize" when Google asks.')  # fmt: skip
+        raise Trouble("the_project_is_not_shown", project.why())
+    v.hint = ("", "")
+    number = project.out.strip()
     if number != PROJECT_NUMBER:
         raise Trouble("another_project", number[:40])
 
@@ -1721,11 +1847,16 @@ def finish(v: Visit) -> None:
 
 def tidy(v: Visit) -> None:
     """Nothing of the visit stays in Cloud Shell: neither the folder it worked in,
-    nor the copy of the code the pasted line fetched."""
+    nor what the pasted line fetched: the two files, or the copy of the code as the line
+    before D-160 did it."""
+    v.close()
     shutil.rmtree(v.work, ignore_errors=True)
-    clone = Path.home() / "markx-visit"
-    if Path(__file__).resolve().parents[2] == clone.resolve() and (clone / ".git").is_dir():
-        shutil.rmtree(clone, ignore_errors=True)
+    fetched, me = (Path.home() / "markx-visit").resolve(), Path(__file__).resolve()
+    ours = {"google_visit.py", "google_visit_server.py", "__pycache__"}
+    if (me.parent == fetched and {x.name for x in fetched.iterdir()} <= ours) or (
+        fetched in me.parents and (fetched / ".git").is_dir()
+    ):
+        shutil.rmtree(fetched, ignore_errors=True)
 
 
 def paper_to_key(target: str) -> int:

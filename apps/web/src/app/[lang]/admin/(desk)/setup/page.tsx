@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { CategoryAttributeForm, CategoryForm, NewAttributeForm, NewBrandForm, NewCategoryForm, NewOptionForm, RemoveTermButton, RestrictedTermForm } from "@/components/admin/StaffActions";
+import { CategoryAttributeForm, CategoryForm, CorrectNamesForm, NewAttributeForm, NewBrandForm, NewCategoryForm, NewOptionForm, RemoveTermButton, RestrictedTermForm } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
@@ -15,9 +15,11 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const [categories, attributes, brands, terms] = await Promise.all([
+  const details = (language: "am" | "en") => api.GET("/api/v1/admin/catalog/attributes", { params: { query: { lang: language } } });
+  const [categories, inAmharic, inEnglish, brands, terms] = await Promise.all([
     api.GET("/api/v1/admin/catalog/categories", { params: { query: { lang } } }),
-    api.GET("/api/v1/admin/catalog/attributes", { params: { query: { lang } } }),
+    details("am"),
+    details("en"),
     api.GET("/api/v1/catalog/brands", {}),
     api.GET("/api/v1/admin/catalog/restricted-terms", {}),
   ]);
@@ -26,6 +28,8 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
   const text = { admin: a, apiErrors: t.apiErrors };
   const flat = flattenCategories(categories.data ?? []);
   const choices = flat.map((c) => ({ id: c.id, label: c.label }));
+  const attributes = lang === "am" ? inAmharic : inEnglish;
+  const english = new Map((inEnglish.data ?? []).map((x) => [x.id, x]));
   const attributeChoices = (attributes.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})` }));
   return (
     <div className="space-y-8">
@@ -52,15 +56,41 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
       <section aria-labelledby="attributes" className="space-y-3">
         <h2 id="attributes" className="text-lg font-bold">{a.attributesTitle}</h2>
         <ul className="grid gap-2 md:grid-cols-2">
-          {(attributes.data ?? []).map((attribute) => (
-            <li key={attribute.id} className="space-y-2 rounded-card border border-line bg-white p-3">
-              <p className="font-semibold">{attribute.name} <span className="text-sm font-normal text-slate">({attribute.code} · {codeLabel(t, "attributeType", attribute.data_type)}{attribute.unit ? ` · ${attribute.unit}` : ""})</span></p>
-              {attribute.options.length ? <p className="text-sm">{attribute.options.map((o) => o.label).join(", ")}</p> : null}
+          {(inAmharic.data ?? []).map((am) => {
+            const en = english.get(am.id) ?? am;
+            const attribute = lang === "am" ? am : en;
+            const labels = new Map(en.options.map((o) => [o.code, o.label]));
+            return (
+            <li key={attribute.id} className="min-w-0 space-y-2 rounded-card border border-line bg-white p-3">
+              <p className="font-semibold wrap-anywhere">{attribute.name} <span className="text-sm font-normal text-slate">({attribute.code} · {codeLabel(t, "attributeType", attribute.data_type)}{attribute.unit ? ` · ${attribute.unit}` : ""})</span></p>
+              {attribute.options.length ? <p className="text-sm wrap-anywhere">{attribute.options.map((o) => o.label).join(", ")}</p> : null}
+              <details data-names={attribute.code}>
+                <summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-semibold underline">{a.namesCorrect}</summary>
+                <div className="space-y-3">
+                  <CorrectNamesForm attributeId={am.id} names={{ am: am.name, en: en.name }} t={text} />
+                  {am.options.length ? (
+                    <ul className="space-y-1" aria-label={a.namesChoices}>
+                      {am.options.map((o) => {
+                        const names = { am: o.label, en: labels.get(o.code) ?? o.label };
+                        return (
+                          <li key={o.code}>
+                            <details data-choice={o.code}>
+                              <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold"><span className="min-w-0 wrap-anywhere"><span lang="am">{names.am}</span> · <span lang="en">{names.en}</span></span></summary>
+                              <CorrectNamesForm attributeId={am.id} option={o.code} names={names} t={text} />
+                            </details>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                </div>
+              </details>
               {attribute.data_type === "option" ? (
                 <details><summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-semibold underline">{a.optionNew}</summary><NewOptionForm attributeId={attribute.id} t={text} /></details>
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
         <div className="rounded-card border border-highland bg-white p-4"><NewAttributeForm t={text} types={t.labels.attributeType} /></div>
         {choices.length && attributeChoices.length ? (

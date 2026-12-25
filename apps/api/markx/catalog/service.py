@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from markx.amharic import service as amharic
 from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
 from markx.catalog.models import (
@@ -214,6 +215,56 @@ def add_attribute_option(
         ]
     )
     return row
+
+
+def correct_names(
+    db: Session, actor: Actor, attribute_id: uuid.UUID, *, option: str | None = None,
+    am: str | None = None, en: str | None = None,
+) -> None:  # fmt: skip
+    """Another name for a detail, or for one of its choices (`option`, its code), in one
+    language or in both (D-160). What a product has is kept by the code, so every product,
+    filter and cart reads the new name at once; an order keeps the words it was placed with.
+    A correction of the Amharic that the founder took and that stands here now is finished."""
+    # Whoever corrects names of the same detail waits here for the one before.
+    attribute = db.scalar(
+        select(Attribute).where(Attribute.id == attribute_id).with_for_update(key_share=True)
+    )
+    if attribute is None:
+        raise NotFound("attribute_not_found", "That attribute was not found.")
+    model: type[AttributeTranslation | AttributeOptionTranslation]
+    if option is None:
+        model, key, word = AttributeTranslation, {"attribute_id": attribute.id}, "name"
+    else:
+        choice = db.scalar(
+            select(AttributeOption.id).where(
+                AttributeOption.attribute_id == attribute.id, AttributeOption.code == option
+            )
+        )
+        if choice is None:
+            raise NotFound("option_not_found", "That choice was not found.")
+        model, key, word = AttributeOptionTranslation, {"option_id": choice}, "label"
+    before: dict[str, str | None] = {}
+    after: dict[str, str] = {}
+    for language, name in (("am", am), ("en", en)):
+        if name is None:
+            continue
+        row = db.get(model, {**key, "language": language}, populate_existing=True)
+        was = getattr(row, word) if row is not None else None
+        if was == name:
+            continue
+        if row is None:
+            db.add(model(**key, language=language, **{word: name}))
+        else:
+            setattr(row, word, name)
+        before[language], after[language] = was, name
+    if not after:
+        return  # sent once more, or nothing was changed
+    db.flush()
+    record_by(
+        db, actor, "attribute.names_corrected", "attribute", attribute.id, before=before,
+        after={"code": attribute.code, **({"option": option} if option else {}), **after},
+    )  # fmt: skip
+    amharic.note_live(db, datetime.now(UTC))
 
 
 def attach_attribute(

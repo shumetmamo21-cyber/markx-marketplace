@@ -20,12 +20,22 @@ at the end.
 3. ይህን አንድ መስመር ይቅዱ፣ ይለጥፉ፣ Enter ይጫኑ፦
 
 ```bash
-cd ~ && rm -rf markx-visit && git clone -q --depth 1 https://github.com/shumetmamo21-cyber/markx-marketplace.git markx-visit && python3 markx-visit/infra/production/google_visit.py
+cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py && python3 markx-visit/google_visit.py
 ```
 
-4. ከእያንዳንዱ እርምጃ በፊት ይጠየቃሉ፦ `y` = አዎ፣ `n` = አይ (ይለፈው)፣ `x` = ዝጋ። ከዚያ Enter።
+   ወዲያውኑ «አንድ አፍታ» ይላል፤ በጥቂት ሰከንዶች ውስጥ «ሰላም!» ይላል። `curl` ብሎ የሚጀምር መስመር ከታየ ኔትወርኩ
+   ተቋርጧል፤ ያንኑ መስመር እንደገና ይለጥፉ።
+4. ጉብኝቱ ጎግልን ከመጠየቁ በፊት ይነግርዎታል። ጎግል በራሱ መስኮት ፈቃድ ከጠየቀ **Authorize** ይጫኑ፤ በኋላም እንደገና
+   ከጠየቀ ያንኑ ይጫኑ።
+5. ከእያንዳንዱ እርምጃ በፊት ይጠየቃሉ፦ `y` = አዎ፣ `n` = አይ (ይለፈው)፣ `x` = ዝጋ። ከዚያ Enter።
 
-ስልኩ እንዳይተኛ ያድርጉ። ከተቋረጠ ያንኑ መስመር እንደገና ይለጥፉ፤ የተሠራው አይበላሽም።
+ከ10 ሰከንድ በላይ የሚወስድ ነገር ሁሉ «አሁንም እየሠራሁ ነው» ይላል፤ ሰሌዳውን አይዝጉት። ስልኩ እንዳይተኛ ያድርጉ። ከተቋረጠ ያንኑ መስመር እንደገና ይለጥፉ፤ የተሠራው አይበላሽም።
+
+### ሌላ የጎግል መለያ ከተከፈተ
+
+ጉብኝቱ የትኛው መለያ እንደተከፈተ ይናገራል። ማርክኤክስ በሌላ መለያ ውስጥ ከሆነ ይህን አድራሻ በዚያው አሳሽ ይክፈቱ፣ ትክክለኛውን
+መለያ ይምረጡ፣ እዚያ በሚከፈተው ጥቁር ሰሌዳ ላይ ያንኑ መስመር እንደገና ይለጥፉ፦
+**https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com**
 
 ### ምን ይጠየቃሉ
 
@@ -72,13 +82,24 @@ command that an older version does not have.
 3. Copy this one line, paste it, and press Enter:
 
 ```bash
-cd ~ && rm -rf markx-visit && git clone -q --depth 1 https://github.com/shumetmamo21-cyber/markx-marketplace.git markx-visit && python3 markx-visit/infra/production/google_visit.py
+cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py && python3 markx-visit/google_visit.py
 ```
 
-4. You are asked before every step: `y` = yes, `n` = no (leave it out), `x` = close. Then Enter.
+   At once it says "one moment", and within a few seconds "Hello!". When a line that begins
+   with `curl` appears, the network broke: paste the same line again.
+4. The visit tells you before it asks Google. If Google asks for your permission in a window of
+   its own, press **Authorize**; should it ask again later, press the same.
+5. You are asked before every step: `y` = yes, `n` = no (leave it out), `x` = close. Then Enter.
 
-Keep the phone awake. If it is cut off, paste the same line again; nothing that was done is
+Whatever takes longer than ten seconds says "still working": do not close the board. Keep the
+phone awake. If it is cut off, paste the same line again; nothing that was done is
 spoiled by doing it twice.
+
+### When another Google account is open
+
+The visit says which account is open. If MarkX is in another one, open this address in the same
+browser, choose the right account, and paste the same line again on the black board that opens
+there: **https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com**
 
 ### What you will be asked
 
@@ -127,6 +148,10 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
 | 4 | Nothing. The result is in MarkX's own `backup_runs` |
 | 5 | New lines in `/etc/markx/api.env`, the token's file, and a new secrets copy |
 
+- **What the line loads (D-160):** `google_visit.py` and `google_visit_server.py`, about 110 KB,
+  from `main` on GitHub. The first one knows the other by its SHA-256 and does not begin when they
+  do not fit. The test restore fetches the code of the server's release for itself, only
+  `apps/api` and `infra`. At the end the folder `markx-visit` is gone.
 - **The key from the paper.** On the recovery machine, in the repository:
 
   ```bash
@@ -155,5 +180,6 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
   copies stay in Secret Manager as long as any backup needs them.
 
 **UNKNOWN until it is tried:** whether Cloud Shell works well in a phone's browser; whether
-Google's "Authorize" question comes more than once; how fast each change is known everywhere
+Google's "Authorize" question comes more than once; whether Google's page for choosing an account
+leads back to Cloud Shell in every phone's browser; how fast each change is known everywhere
 (the script waits, and proves); how Google counts Cloud Shell's reading of the backup bucket.

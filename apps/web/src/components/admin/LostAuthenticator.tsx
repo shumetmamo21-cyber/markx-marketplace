@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -13,7 +13,7 @@ import { BUTTON } from "@/lib/ui";
 import { DoneLine } from "../DoneLine";
 import { useEmailLink } from "../EmailLinks";
 import { ProblemNotice } from "../Resilience";
-import { SignOutButton } from "../SignOutButton";
+import { AnotherAccount, type AnotherWords } from "./AnotherAccount";
 import { ForgottenPassword, type KeyTexts, NewAuthenticator } from "./StaffKeys";
 
 // Where the link leads that somebody of the staff was given because they lost the
@@ -23,20 +23,29 @@ import { ForgottenPassword, type KeyTexts, NewAuthenticator } from "./StaffKeys"
 
 type View = components["schemas"]["AuthenticatorLinkViewOut"];
 type Lost = View["lost"];
-type T = KeyTexts & { signIn: string; signOut: string; staffNeedTelegram: string; oneMoment: string };
+type T = KeyTexts & { another: AnotherWords; signIn: string; staffNeedTelegram: string; oneMoment: string };
 
-export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; signedIn: boolean }) {
+//
+// When the link does not work for the account that is open, it may belong to another one: the
+// page says which account is open, and the link stays, so that it works after the change
+// without being opened again (D-160). Why it does not work MarkX says to nobody.
+
+/** `who`: the account that is open, or null. `telegram`: the sign-in with Telegram, where this
+ * server has it. */
+export function LostAuthenticator({ lang, t, who, telegram }: { lang: Locale; t: T; who: string | null; telegram: ReactNode }) {
   const k = t.staffKeys;
+  const signedIn = who !== null;
   const token = useEmailLink("authenticator");
   const [until, setUntil] = useState<{ of: string; time: string; lost: Lost } | null>(null);
-  const [problem, setProblem] = useState<{ of: string; code: string; text: string; sent?: boolean } | null>(null);
+  /** `mine`: it had opened for this account before, so it is of no other one. */
+  const [problem, setProblem] = useState<{ of: string; code: string; text: string; sent?: boolean; mine?: boolean } | null>(null);
   const [done, setDone] = useState<{ of: string; lost: Lost } | null>(null);
   const [asks, setAsks] = useState(0);
   const here = `/${lang}/admin/new-authenticator`;
   /** `sent`: after a last step, whose answer before may have been lost on the way. */
   const refused = (of: string, code: string, sent = false) => {
-    if (code === "authenticator_link_ended") forgetLink(window, "authenticator");
-    setProblem({ of, code, text: apiErrorText(t, code), sent });
+    if (sent && code === "authenticator_link_ended") forgetLink(window, "authenticator");
+    setProblem({ of, code, text: apiErrorText(t, code), sent, mine: sent });
   };
   const answered = useEffectEvent((of: string, view: View | undefined, error: unknown) => {
     if (view) setUntil({ of, time: view.expires_at, lost: view.lost });
@@ -66,7 +75,7 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     return (
       <div className="space-y-4">
         <p className="font-semibold">{t.staffNeedTelegram}</p>
-        <SignOutButton label={t.signOut} home={here} />
+        <AnotherAccount who={who ?? ""} home={here} t={t.another} email />
       </div>
     );
   }
@@ -75,6 +84,7 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     return (
       <div className="space-y-4">
         <ProblemNotice code={problem.code} text={problem.text} retry={again} />
+        {problem.code === "authenticator_link_ended" && who !== null && !problem.mine ? <AnotherAccount who={who} home={here} t={t.another} link /> : null}
         {problem.sent ? (
           <>
             <p>{k.perhapsDone}</p>
@@ -89,7 +99,14 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
     return (
       <div className="space-y-4" data-sign-in-first="">
         <p>{k.signInFirst}</p>
-        <Link href={`/${lang}/sign-in?next=${encodeURIComponent(here)}`} className={`${BUTTON} max-w-full wrap-anywhere`}>{t.signIn}</Link>
+        {telegram ? (
+          <>
+            <p className="text-sm text-slate">{t.another.twoNumbers}</p>
+            {telegram}
+          </>
+        ) : (
+          <Link href={`/${lang}/sign-in?next=${encodeURIComponent(here)}`} className={`${BUTTON} max-w-full wrap-anywhere`}>{t.signIn}</Link>
+        )}
       </div>
     );
   }
@@ -119,7 +136,7 @@ export function LostAuthenticator({ lang, t, signedIn }: { lang: Locale; t: T; s
           begin={(password) => browserApi.POST("/api/v1/me/staff-authenticator/begin", { body: { token, ...(lost === "both" ? {} : { password }) } })}
           confirm={async (totp_code, new_password) => over(await browserApi.POST("/api/v1/me/staff-authenticator/confirm", { body: { token, totp_code, ...(lost === "both" ? { new_password } : {}) } }))}
           done={null}
-          over={(code) => { if (code === "authenticator_link_ended") setProblem((now) => now ?? { of: token, code, text: apiErrorText(t, code) }); }}
+          over={(code) => { if (code === "authenticator_link_ended") setProblem((now) => now ?? { of: token, code, text: apiErrorText(t, code), mine: true }); }}
         />
       )}
     </div>

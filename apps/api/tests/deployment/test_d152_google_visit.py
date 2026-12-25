@@ -994,15 +994,20 @@ def test_the_copy_of_the_code_goes_when_the_visit_ends(
     assert not clone.exists()
 
 
+LINE = (
+    'cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit '
+    "&& curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all "
+    "https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/"
+    "google_visit{,_server}.py && python3 markx-visit/google_visit.py"
+)
+
+
 def test_the_pasted_line_is_the_same_in_the_runbook_and_in_the_script() -> None:
-    line = (
-        "cd ~ && rm -rf markx-visit && git clone -q --depth 1 "
-        "https://github.com/shumetmamo21-cyber/markx-marketplace.git markx-visit && "
-        "python3 markx-visit/infra/production/google_visit.py"
-    )
-    assert f"\n{line}\n" in RUNBOOK.read_text(encoding="utf-8")
+    runbook = RUNBOOK.read_text(encoding="utf-8")
+    assert runbook.count(f"\n{LINE}\n") == 2  # in Amharic and in English
+    assert "git clone" not in runbook
     told = VISIT.read_text(encoding="utf-8").split('"""')[1].replace("\\\\\n", " ")
-    assert line in " ".join(told.split())
+    assert LINE in " ".join(told.split())
 
 
 def test_it_names_the_places_the_launch_made() -> None:

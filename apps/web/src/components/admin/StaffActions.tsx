@@ -703,6 +703,34 @@ export function NewOptionForm({ attributeId, t }: { attributeId: string; t: T })
   );
 }
 
+type Names = { am: string; en: string };
+
+/** The names of a product's detail, or of one of its choices (`option`), as they are, to be
+ * corrected (D-160). Only what was changed is sent: what somebody else corrected meanwhile in
+ * the other language stays. */
+export function CorrectNamesForm({ attributeId, option, names, t }: { attributeId: string; option?: string; names: Names; t: T }) {
+  const a = t.admin;
+  const [labelAm, labelEn] = option ? [a.labelAm, a.labelEn] : [a.nameAm, a.nameEn];
+  return (
+    <StaffForm
+      t={t}
+      label={a.namesSave}
+      onSubmit={(form) => {
+        const changed = Object.fromEntries((["am", "en"] as const).map((lang) => [lang, text(form, lang)] as const).filter(([lang, name]) => name !== names[lang]));
+        return browserApi.PATCH("/api/v1/admin/catalog/attributes/{attribute_id}/names", {
+          params: { path: { attribute_id: attributeId } },
+          body: { ...(option ? { option } : {}), ...changed },
+        });
+      }}
+    >
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="block space-y-1"><span className="text-sm font-semibold">{labelAm}</span><input name="am" lang="am" required maxLength={160} defaultValue={names.am} className={field} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{labelEn}</span><input name="en" lang="en" required maxLength={160} defaultValue={names.en} className={field} /></label>
+      </div>
+    </StaffForm>
+  );
+}
+
 export function CategoryAttributeForm({ categories, attributes, t }: { categories: { id: string; label: string }[]; attributes: { id: string; label: string }[]; t: T }) {
   const a = t.admin;
   return (

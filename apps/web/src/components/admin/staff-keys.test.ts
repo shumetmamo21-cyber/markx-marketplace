@@ -15,7 +15,7 @@ import { lostWords, safeAuthenticatorLink, safeKeyAddress, STAFF_KEY_ERRORS, sta
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en/admin/my-sign-in", useSearchParams: () => new URLSearchParams() }));
-let me: { id: string; staff: object | null; phone?: string } | null = null;
+let me: { id: string; staff: object | null; phone?: string | null; email?: string; sign_in_method?: string } | null = null;
 vi.mock("@/lib/session", () => ({ getMe: async () => me, getSignedIn: async () => me, getSignInMethods: async () => ({ telegram: true, staff_phone_password: true }) }));
 vi.mock("@/lib/messages", () => ({ getMessages: async (lang: string) => (lang === "am" ? am : en) }));
 const member = (over: object) => ({ id: "1", user_id: "u1", name: "Almaz", phone_last4: "0151", role: "support", is_active: true, locked_until: null, created_at: "2026-12-01T09:00:00Z", can_invite: false, ...over });
@@ -24,9 +24,9 @@ vi.mock("@/lib/api/server", () => ({
   serverApi: async () => ({ GET: async (path: string) => ({ data: path === "/api/v1/admin/staff" ? staff : [], response: { status: 200 } }) }),
 }));
 
-const page = async (file: string, lang = "en") => {
+const page = async (file: string, lang = "en", asked: Record<string, string> = {}) => {
   const Page = ((await import(/* @vite-ignore */ `../../app/[lang]/admin/${file}/page.tsx`)) as { default: (props: object) => Promise<ReactElement> }).default;
-  return renderToStaticMarkup(createElement("div", null, await Page({ params: Promise.resolve({ lang }), searchParams: Promise.resolve({}) })));
+  return renderToStaticMarkup(createElement("div", null, await Page({ params: Promise.resolve({ lang }), searchParams: Promise.resolve(asked) })));
 };
 const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../../../api/markx/${path}`, import.meta.url)), "utf8");
 const part = (source: string, from: string, to: string) => {
@@ -97,6 +97,38 @@ describe("the pages", () => {
       me = who;
       expect(await page("sign-in", "am")).toContain(am.staffKeys.signInHelp);
     }
+  });
+
+  it("the staff sign-in says which account is open and leads to another one, to everybody the same (D-160)", async () => {
+    for (const [lang, t] of [["en", en], ["am", am]] as const) {
+      const pages = [];
+      // Somebody of the staff before the second step, and somebody else: MarkX says no difference.
+      for (const more of [{}, { is_staff: true }, { name: "Almaz" }]) {
+        me = { id: "u1", staff: null, phone: "+251911990151", ...more };
+        pages.push(await page("sign-in", lang));
+      }
+      expect(new Set(pages).size).toBe(1);
+      expect(pages[0]).toContain(t.staffKeys.openAccount.replace("{who}", "+251911990151"));
+      expect(pages[0]).toContain(t.staffKeys.mustBeStaff);
+      expect(pages[0]).toContain(t.staffKeys.another);
+      expect(pages[0]!.indexOf(t.staffKeys.another)).toBeLessThan(pages[0]!.indexOf('name="password"'));
+      // With an email address: no password is asked for, and the way is Telegram.
+      me = { id: "u2", staff: null, phone: null, email: "somebody@example.com", sign_in_method: "password" };
+      const html = await page("sign-in", lang);
+      expect(html).toContain(t.staffKeys.openAccount.replace("{who}", "somebody@example.com"));
+      expect(html).toContain(t.staffKeys.withTelegram);
+      expect(html).not.toContain("<input");
+    }
+  });
+
+  it("whoever comes from there signs in with Telegram and with nothing else", async () => {
+    me = null;
+    expect(await page("sign-in")).toContain('name="phone"'); // the backup of the staff, as before
+    const html = await page("sign-in", "en", { way: "telegram" });
+    expect(html).toContain("data-telegram-sign-in");
+    expect(html).toContain(en.staffKeys.twoNumbers);
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("/en/sign-in?");
   });
 
   it("the link's page asks nobody for a password before it knows the link", async () => {

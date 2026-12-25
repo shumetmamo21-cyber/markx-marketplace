@@ -359,6 +359,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/catalog/attributes/{attribute_id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Attribute Names
+         * @description Correct the Amharic or the English name of a product's detail, or of one of its
+         *     choices (D-160).
+         */
+        patch: operations["correct_attribute_names_api_v1_admin_catalog_attributes__attribute_id__names_patch"];
+        trace?: never;
+    };
     "/api/v1/admin/catalog/attributes/{attribute_id}/options": {
         parameters: {
             query?: never;
@@ -6588,6 +6609,21 @@ export interface components {
             options?: components["schemas"]["OptionIn"][];
             /** Unit */
             unit?: string | null;
+        };
+        /**
+         * AttributeNamesIn
+         * @description The names of a detail, or of one of its choices; what is left out stays as it is.
+         */
+        AttributeNamesIn: {
+            /** Am */
+            am?: string | null;
+            /** En */
+            en?: string | null;
+            /**
+             * Option
+             * @description The code of the choice; without it the detail itself is named.
+             */
+            option?: string | null;
         };
         /** AttributeOut */
         AttributeOut: {
@@ -13515,6 +13551,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttributeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_attribute_names_api_v1_admin_catalog_attributes__attribute_id__names_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attribute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttributeNamesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
