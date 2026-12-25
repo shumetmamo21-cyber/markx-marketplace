@@ -25,6 +25,7 @@ from typing import Any, Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.accounts.deps import Principal
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
 from markx.core import ratelimit
@@ -138,11 +139,25 @@ def _view(
 
 
 def look(
-    db: Session, token: str, *, ip: str | None, language: str, now: datetime | None = None
-) -> dict[str, Any]:
+    db: Session, token: str, *, ip: str | None, language: str, viewer: Principal | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """`viewer`: whoever is signed in on this phone. The shop reads whether its rider has opened
+    the link; that it looked itself, or MarkX's staff did, says nothing about that."""
     now = now or _now()
     link, seller_order, shipment = _open(db, token, ip, now)
-    if link.opened_at is None and link.ended_at is None:
+    ours = viewer is not None and (
+        viewer.is_staff_session
+        or db.scalar(
+            select(SellerMember.id).where(
+                SellerMember.seller_id == seller_order.seller_id,
+                SellerMember.user_id == viewer.user.id,
+                SellerMember.is_active,
+            )
+        )
+        is not None
+    )
+    if link.opened_at is None and link.ended_at is None and not ours:
         link.opened_at = now
         db.flush()
     return _view(db, link, seller_order, shipment, language)

@@ -14629,7 +14629,7 @@ It gives out nothing that the shop does not see, and not the handover code.
 | --- | --- | --- |
 | P-161-1 | A link works for at most 72 hours | The founder's own number |
 | P-161-2 | The rider writes down no payment | The founder's own; the money belongs to the shop |
-| P-161-3 | Staff who may send a parcel can see its link and pass it on, which is written down; only the shop ends it and makes another | A rider whom MarkX's staff found is told by them |
+| P-161-3 | Staff who may send a parcel can see its link and pass it on, which is written down; only the shop ends it and makes another | A rider whom MarkX's staff found is told by them. Behind the link stands the photo of the gate too, which staff do not see otherwise (D-107) |
 | P-161-4 | The rider sees both numbers that the buyer gave, and not the point on the map | The second number is there for the delivery; the map was not asked for |
 
 ### 6. The existing tests that were changed
@@ -14651,7 +14651,6 @@ the engines of Safari and Firefox and on the small, slow phone. They fail on the
 
 - **UNKNOWN:** how each phone's own window for sharing looks, and whether every phone opens Telegram, WhatsApp and
   SMS by their own addresses: no real phone was tried. "Copy" is there for the others.
-- The question to a buyer after a failed delivery still says "the shop says", also when it was the rider.
 - The draft of the privacy notice says that the rider sees it, and for how long. A text that the founder has saved or
   published already does not change by itself.
 - A native speaker's look at the Amharic.

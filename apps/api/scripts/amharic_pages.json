@@ -2367,6 +2367,7 @@
   "rider.handedOver": ["/rider"],
   "rider.landmark": ["/rider"],
   "rider.locked": ["/rider"],
+  "rider.newCode": ["/rider"],
   "rider.noLink": ["/rider"],
   "rider.notes": ["/rider"],
   "rider.overLead": ["/rider"],

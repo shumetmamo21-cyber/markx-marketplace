@@ -21,7 +21,8 @@ problem photos (C-16):
   dispatch board shows no address. Every view by a shop is audited.
 - **And by its rider,** with the link of that one delivery and only while the
   parcel is on its way (S-15, D-161): the file itself comes, no link to it, and
-  that is written down too.
+  that is written down too. Staff who pass that link on (P-161-3) could open it
+  as well; who saw the link is written down.
 
 Each order keeps the photo's id in its address snapshot, so changing the
 address's photo later never changes what an order shows.

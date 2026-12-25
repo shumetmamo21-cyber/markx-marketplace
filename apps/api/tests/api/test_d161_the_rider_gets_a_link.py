@@ -622,3 +622,54 @@ def test_the_shop_hears_in_telegram_what_the_rider_said(bazaar: Bazaar, db: DbSe
     text_ = said["order.rider_did_not_deliver_for_seller"]["text"]
     assert failed.order["code"] in text_
     assert "could not hand over" in text_
+
+
+# -- with the shop at the same moment ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("shop_does", ["handover", "failed", "new link", "end link"])
+def test_the_rider_and_the_shop_at_the_same_moment(
+    road: Road, db: DbSession, shop_does: str
+) -> None:
+    """Both press at once, again and again: one of them does it, nobody waits for ever, and it
+    is done once."""
+
+    def shop(_: int) -> int:
+        a, base = road.bazaar.a, road.base
+        return int({
+            "handover": lambda: a.post(f"{base}/handover", json={"code": road.code}),
+            "failed": lambda: a.post(f"{base}/delivery-failed", json={"reason": "Nobody"}),
+            "new link": lambda: a.post(f"{base}/rider-link"),
+            "end link": lambda: a.delete(f"{base}/rider-link"),
+        }[shop_does]().status_code)  # fmt: skip
+
+    def rider(_: int) -> int:
+        body = {"token": road.token, "code": road.code, "press": str(uuid.uuid4())}
+        return int(ApiClient().post("/rider/handed-over", json=body).status_code)
+
+    with ThreadPoolExecutor(max_workers=8) as side_by_side:
+        asked = [side_by_side.submit(who, n) for n in range(4) for who in (shop, rider)]
+        codes = {one.result(timeout=60) for one in asked}
+    assert codes <= {200, 201, 404, 409}
+    db.rollback()
+    moves = Counter(
+        db.scalars(
+            select(OrderStatusEvent.to_status).where(
+                OrderStatusEvent.seller_order_id == uuid.UUID(road.part)
+            )
+        )
+    )
+    assert moves["delivered"] + moves["delivery_failed"] <= 1
+    assert db.scalars(select(RiderLink).where(RiderLink.ended_at.is_(None))).all() == [] or (
+        shop_does == "new link" and moves["delivered"] == 0
+    )
+
+
+def test_the_shop_reads_whether_its_rider_has_opened_it_and_not_that_it_looked_itself(
+    road: Road,
+) -> None:
+    for own in (road.bazaar.a, road.bazaar.staff):
+        assert own.post("/rider/look", json={"token": road.token}).status_code == 200
+    assert road.bazaar.a.get(f"{road.base}/rider-link").json()["opened_at"] is None
+    assert road.look().status_code == 200
+    assert road.bazaar.a.get(f"{road.base}/rider-link").json()["opened_at"] is not None

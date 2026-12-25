@@ -289,10 +289,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} ታሽጎ ዝግጁ ነው። በቅርቡ ይላካል።",
     },
     "order.delivery_failed": {
-        "en": "MarkX: the shop says that the delivery of order {code} did not succeed. Did you get "
+        "en": "MarkX: the shop, or its rider, says that the delivery of order {code} did not succeed. Did you get "
         "this order? Please say yes or no on your order page, within {answer_days} days. It also shows what "
         "happens next.",
-        "am": "ማርክኤክስ፦ ሱቁ የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
+        "am": "ማርክኤክስ፦ ሱቁ ወይም ሞተረኛው የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
         "ወይም «አይ» ይበሉ። ቀጥሎ የሚሆነውንም እዚያ ያያሉ።",
     },
     "order.returned": {

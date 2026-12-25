@@ -19,7 +19,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
+from markx.accounts.deps import (
+    OptionalPrincipal,
+    Principal,
+    SellerContext,
+    require_seller,
+    require_staff,
+)
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.core.http import Db, client_ip
 from markx.rider import service as rider
@@ -44,10 +50,12 @@ ContactHandler = Annotated[
 
 
 @router.post("/look", response_model=RiderViewOut)
-def look(body: RiderIn, request: Request, db: Db, lang: LangQuery = "am") -> RiderViewOut:
+def look(
+    body: RiderIn, request: Request, db: Db, viewer: OptionalPrincipal, lang: LangQuery = "am"
+) -> RiderViewOut:
     """The delivery, while the parcel is on its way; afterwards only what came of it."""
     return RiderViewOut.model_validate(
-        rider.look(db, body.token, ip=client_ip(request), language=lang)
+        rider.look(db, body.token, ip=client_ip(request), language=lang, viewer=viewer)
     )
 
 

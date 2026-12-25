@@ -60,13 +60,13 @@ export function RiderLink({ lang, sellerId, partId, link, phone, t }: { lang: Lo
   const r = t.riderLink;
   const { busy, act } = useActing();
   const [ask, setAsk] = useState<"new" | "end" | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ code: string; of: "new" | "end" } | null>(null);
   const path = { params: { path: { seller_id: sellerId, seller_order_id: partId } } } as const;
   const does = (what: "new" | "end") => act(async () => {
     setProblem(null);
     const { error } = await (what === "new" ? browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link", path) : browserApi.DELETE("/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link", path));
     setAsk(null);
-    if (error) setProblem(errorCode(error));
+    if (error) setProblem({ code: errorCode(error), of: what });
     return !error;
   });
   const works = link.state === "open";
@@ -92,7 +92,7 @@ export function RiderLink({ lang, sellerId, partId, link, phone, t }: { lang: Lo
           <button type="button" disabled={busy} onClick={() => void does("new")} className={BUTTON}>{r.make}</button>
         </>
       )}
-      {problem ? <ProblemNotice code={problem} text={apiErrorText(t, problem)} retry={() => void does(works && ask !== "new" ? "end" : "new")} busy={busy} /> : null}
+      {problem ? <ProblemNotice code={problem.code} text={apiErrorText(t, problem.code)} retry={() => void does(problem.of)} busy={busy} /> : null}
     </Note>
   );
 }

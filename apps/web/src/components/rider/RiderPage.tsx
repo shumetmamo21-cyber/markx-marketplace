@@ -41,12 +41,18 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
   const [problem, setProblem] = useState<(Problem & { of: string }) | null>(null);
   const [asks, setAsks] = useState(0);
   const read = useRef(0);
+  // Another link may have been opened in this tab while an answer was on its way: what is said
+  // of the one before is nothing for this page any more.
+  const current = useRef(token);
+  useEffect(() => { current.current = token; }, [token]);
   const show = (of: string, is: View) => {
+    if (of !== current.current) return;
     read.current = Date.now();
     setProblem(null);
     setView({ of, is });
   };
   const refused = (of: string, error: unknown) => {
+    if (of !== current.current) return;
     const code = errorCode(error);
     if (code === "rider_link_ended") {
       // Nothing about the buyer stays on the page, nor the link in the tab.
@@ -57,8 +63,9 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
   };
   const answered = useEffectEvent((of: string, data: View | undefined, error: unknown) => {
     if (data) show(of, data);
-    // What stands there stays when only the network is gone.
+    // What stands there stays when only the network is gone, but not longer than the link works.
     else if (view?.of !== of || errorCode(error) === "rider_link_ended") refused(of, error);
+    else if (Date.parse(view.is.expires_at) <= Date.now()) refused(of, { error: { code: "rider_link_ended" } });
   });
   useEffect(() => {
     if (!token) return;
@@ -70,6 +77,12 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
       wanted = false;
     };
   }, [token, lang, asks]);
+  const expires = view?.is.expires_at;
+  useEffect(() => {
+    if (!expires) return;
+    const over = setTimeout(() => setAsks((n) => n + 1), Math.max(0, Date.parse(expires) - Date.now()) + 1_000);
+    return () => clearTimeout(over);
+  }, [expires]);
   // The shop may have ended the link, or another phone the delivery, while this one was away.
   useEffect(() => {
     const back = () => {
@@ -120,7 +133,7 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
           </>
         )}
       </section>
-      <AtTheDoor token={token} lang={lang} t={t} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} />
+      <AtTheDoor token={token} lang={lang} t={t} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} again={() => setAsks((n) => n + 1)} />
     </div>
   );
 }
@@ -173,11 +186,14 @@ function Gate({ token, t }: { token: string; t: RiderWords }) {
 
 /** The two answers. The number of a press is kept until an answer to it has come: the same
  * press sent again is not a second try. */
-function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; lang: Locale; t: RiderWords; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void }) {
+function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: string; lang: Locale; t: RiderWords; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void; again: () => void }) {
   const r = t.rider;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-  const [left, setLeft] = useState(delivery.attempts_left);
+  // What MarkX said of the last wrong code, until the page has been read again: staff may have
+  // given the buyer a new code meanwhile.
+  const [tries, setTries] = useState<{ page: Delivery; left: number } | null>(null);
+  const left = tries?.page === delivery ? tries.left : delivery.attempts_left;
   const [problem, setProblem] = useState<(Problem & { of: "code" | "reason" }) | null>(null);
   const [press] = useState(() => sendOnce());
   const answer = async (of: "code" | "reason", call: () => Promise<{ data?: View; error?: unknown }>) => {
@@ -188,11 +204,10 @@ function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; l
     setBusy(false);
     if (data) return done(data);
     const code = errorCode(error);
-    if (code !== "network_unavailable" && code !== "server_unavailable") press.arrived();
+    if (code !== "network_unavailable" && code !== "server_unavailable" && code !== "rate_limited") press.arrived();
     if (code === "rider_link_ended") return ended(error);
     const more = (error as { error?: { details?: { attempts_left?: number } } }).error?.details?.attempts_left;
-    if (more !== undefined) setLeft(more);
-    if (code === "handover_code_locked") setLeft(0);
+    if (more !== undefined || code === "handover_code_locked") setTries({ page: delivery, left: more ?? 0 });
     setProblem({ of, code, text: code === "handover_code_wrong" ? fill(r.wrong, { left: more ?? 0 }) : code === "handover_code_locked" ? r.locked : apiErrorText(t, code) });
   };
   const handOver = (event: FormEvent<HTMLFormElement>) => {
@@ -220,7 +235,7 @@ function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; l
           {said("code")}
           <button type="submit" disabled={busy} className={GREEN}>{r.handedOver}</button>
         </form>
-      ) : <p role="alert" className="text-lg font-bold text-clay">{r.locked}</p>}
+      ) : <><p role="alert" className="text-lg font-bold text-clay">{r.locked}</p><button type="button" onClick={again} className={WHITE}>{r.newCode}</button></>}
       {open ? (
         <form method="post" className="space-y-3 border-t-2 border-line pt-3" onSubmit={didNotWork}>
           <fieldset className="min-w-0 space-y-2">

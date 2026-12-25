@@ -306,8 +306,47 @@ try {
   await panel.getByRole('button', { name: k.make }).tap();
   await panel.getByText(k.newAsk).waitFor();
   await shop.waitForTimeout(1_100);
+  // The network breaks: "Try again" makes the new link, and does not end the old one.
+  const again = [];
+  await shop.route('**/rider-link', async (route) => {
+    again.push(route.request().method());
+    if (again.length > 1) return route.fallback();
+    connection.drop();
+    return route.abort('connectionfailed');
+  });
   await panel.getByRole('button', { name: k.make }).tap();
+  await panel.locator('[data-retry]').waitFor();
+  connection.back();
+  await shop.waitForTimeout(1_100);
+  await panel.locator('[data-retry]').tap();
   await panel.getByText(k.notOpened).waitFor();
+  expect(JSON.stringify(again) === '["POST","POST"]', `“Try again” did something else: ${again}`);
+  await shop.unroute('**/rider-link');
+  // An answer about the link before comes late, when another one stands in the same tab.
+  await road.goto('about:blank');
+  let late;
+  await road.route('**/api/v1/rider/look*', async (route) => { await new Promise((go) => { late = go; }); await route.fallback(); }, { times: 1 });
+  await road.goto(second);
+  await ride.getByText(words.am.email.askingLink).waitFor();
+  for (const end = Date.now() + 10_000; !late && Date.now() < end;) await road.waitForTimeout(50);
+  await road.evaluate((hash) => { location.hash = hash; }, (await now()).split('#')[1]);
+  await ride.locator('[data-rider=open]').waitFor();
+  late();
+  await road.waitForTimeout(1_500);
+  expect(await ride.locator('[data-rider=open]').count() === 1, 'a late answer about another link took this one away');
+  // Five wrong codes, and the way out: staff give the buyer a new one, and the field comes back.
+  for (let left = 4; left >= 0; left -= 1) {
+    await ride.locator('input[name=code]').fill(String(100000 + left));
+    await ride.getByRole('button', { name: words.am.rider.handedOver }).tap();
+    await ride.getByText(left ? said(words.am.rider.wrong, { left }) : words.am.rider.locked).waitFor();
+  }
+  expect(await ride.locator('input[name=code]').count() === 0, 'after five wrong codes more can be typed');
+  await checked(road, 'after five wrong codes', true);
+  await done(caller(staff)('POST', `/api/v1/admin/orders/seller-orders/${theirs}/reissue-code`, { reason: 'Demo: the buyer rang.' }), 'a new code');
+  await ride.getByRole('button', { name: words.am.rider.newCode }).tap();
+  await ride.locator('input[name=code]').waitFor();
+  // Yet another link, for what comes next.
+  await done(asShop('POST', `/api/v1/seller/${sellerId}/orders/${theirs}/rider-link`), 'another link');
   await road.goto(`${BASE}/en/rider`, { waitUntil: 'networkidle' });
   await ride.getByText(words.en.apiErrors.rider_link_ended).waitFor();
   await over(road, 'a link that was replaced');
@@ -345,7 +384,7 @@ try {
     expect(weight.all <= 210 && weight.script <= 170, 'the rider\'s page is too heavy');
   }
   nothingElseWentWrong([
-    ...Array(4).fill(['the rider', 409]),
+    ...Array(10).fill(['the rider', 409]),
     ...Array(refusals).fill(['staff', 401]),
   ]);
 } finally {
