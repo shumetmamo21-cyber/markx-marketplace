@@ -118,12 +118,14 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
+from markx.core.config import get_config
 from markx.core.errors import AppError, RateLimited
 from markx.core.ids import uuid7
 from markx.core.phone import InvalidPhoneNumber, mask_phone, normalize_phone
 from markx.core.security import keyed_hash, new_token
 from markx.notifications import security
 from markx.notifications import service as notifications
+from markx.rules import service as rules
 
 logger = logging.getLogger("markx.accounts.telegram_sign_in")
 
@@ -589,8 +591,25 @@ def _show_code(db: DbSession, row: TelegramSignIn) -> dict[str, Any]:
         text = REPLIES[_AFTER_CODE[TelegramSignInChoice(row.choice)]]
         return telegram_codes.message(row.telegram_id, code, text)
     if _will_be_asked(db, row.telegram_id, row.phone):
-        return telegram_codes.message(row.telegram_id, code, REPLIES["choose"], _CHOICE_ROWS)
+        text = REPLIES["choose"] + _rules_of_a_new_account(db)
+        return telegram_codes.message(row.telegram_id, code, text, _CHOICE_ROWS)
     return telegram_codes.message(row.telegram_id, code, REPLIES["code"])
+
+
+def _rules_of_a_new_account(db: DbSession) -> str:
+    """What the page says beside "Create a new account" (D-153): the terms that somebody
+    accepts and the privacy notice, with their addresses. Nothing while neither holds."""
+    origin = get_config().public_origin.rstrip("/")
+    names = {
+        "buyers": ("አዲስ መለያ ሲፈጥሩ የገዢዎችን ደንብ ይቀበላሉ፦", "By making a new account you accept the terms for buyers:"),
+        "privacy": ("ማርክኤክስ የትኛውን መረጃ እንደሚይዝ፦", "Which data MarkX keeps:"),
+    }  # fmt: skip
+    held = [kind for kind in names if rules.in_force(db, kind) is not None]
+    return "".join(
+        "\n\n" + "\n".join(f"{names[kind][i]} {origin}/{lang}/rules/{kind}" for kind in held)
+        for i, lang in enumerate(("am", "en"))
+        if held
+    )
 
 
 def _will_be_asked(db: DbSession, telegram_id: int, phone: str) -> bool:
@@ -720,6 +739,7 @@ def _settle_account(
     now: datetime,
     *,
     create: bool,
+    rules_seen: dict[str, int] | None = None,
 ) -> TelegramSignInFailure | None:
     """Choose, connect or create the account (the rules in the module's
     docstring), and mark the sign-in confirmed. Where a new account would be
@@ -822,6 +842,7 @@ def _settle_account(
             db, Actor(type="user", user_id=user.id), "account.created", "user", user.id,
             after={"method": "telegram_sign_in"},
         )  # fmt: skip
+        rules.registered(db, user, rules_seen)
 
     if user.status != UserStatus.ACTIVE:
         return TelegramSignInFailure.ACCOUNT_INACTIVE
@@ -929,24 +950,29 @@ def waiting_choice(db: DbSession, browser_secret: str | None) -> TelegramSignIn:
 
 
 def _create_chosen(
-    db: DbSession, row: TelegramSignIn, now: datetime
+    db: DbSession, row: TelegramSignIn, now: datetime, rules_seen: dict[str, int] | None = None
 ) -> TelegramSignInFailure | None:
     """ "Create a new account": settled under the usual rules, checked again
     now, so whatever changed while the person chose is respected."""
     assert row.telegram_id is not None
     assert row.phone is not None
-    failure = _settle_account(db, row, row.telegram_id, row.phone, now, create=True)
+    failure = _settle_account(
+        db, row, row.telegram_id, row.phone, now, create=True, rules_seen=rules_seen
+    )
     if failure is not None:
         _refuse(db, row, failure, now)
     return failure
 
 
-def create_chosen(db: DbSession, browser_secret: str | None) -> None:
+def create_chosen(
+    db: DbSession, browser_secret: str | None, rules_seen: dict[str, int] | None = None
+) -> None:
     """The page's "Create a new account". The browser then collects its
-    session with `check`, as after any Telegram sign-in."""
+    session with `check`, as after any Telegram sign-in. `rules_seen`: the
+    versions of MarkX's rules that the page showed (D-153)."""
     row = waiting_choice(db, browser_secret)
     try:
-        _create_chosen(db, row, _now())
+        _create_chosen(db, row, _now(), rules_seen)
     except _Changed:
         raise _busy() from None
 

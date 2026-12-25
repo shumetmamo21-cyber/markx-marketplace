@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { RecoverForm } from "@/components/EmailForms";
 import { ForgotForm } from "@/components/EmailLinks";
 import { PageLink } from "@/components/PageLink";
+import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { serverApi } from "@/lib/api/server";
@@ -35,6 +36,7 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
+  const rules = await rulesShown(lang, t);
   const [me, methods, contact, offer] = await Promise.all([getMe(), getSignInMethods(), supportContact(), getEmailOffer()]);
   const e = t.email;
   const byEmail = offer.on && methods.email;
@@ -64,7 +66,7 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         {me ? (
           <PageLink href={account} className={BUTTON}>{t.account.title}</PageLink>
         ) : methods.telegram ? (
-          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={account} label={e.continueTelegram} quiet />
+          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={account} label={e.continueTelegram} quiet {...rules} />
         ) : (
           <p className="font-semibold text-slate">{byEmail ? e.telegramUnavailableOther : e.telegramUnavailable}</p>
         )}

@@ -1,0 +1,91 @@
+# Who keeps your data
+
+MarkX keeps the data that this text speaks of. The shop from which you order gets a part of it.
+
+[FOR THE LAWYER: MarkX's full legal name and address, and who answers questions about data.]
+
+# What MarkX keeps, and why
+
+- **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders.
+- **Your places of delivery:** names, up to two phone numbers, the area, landmarks, a place on the map, a note for the rider, and a photo of your gate if you add one. It is there so that your goods find you.
+- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it. For an order as a guest the same, with the name and phone number you gave.
+- **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
+- **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.
+- **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
+- **Signing in:** when, from which network address, and with which kind of browser. It is there to protect your account and to stop misuse.
+- **Messages:** the messages that MarkX sent you, and whether they went out.
+
+# What MarkX keeps about a shop
+
+- The legal name, trade name, tax number, licence number, phone number and address.
+- Photos of the owner's identity card, the business licence and the TIN certificate, and a photo of the shop.
+- The account into which the shop is paid. Its number is kept locked; only the last four digits can be read without the key.
+- The people who work in the shop, its products, prices, orders and bills.
+
+# Who sees it
+
+- **The shop you order from** first sees only the area and what you ordered. After it accepts the order it sees your name, your phone numbers and the place. It goes on seeing them in that order later.
+- **You** see the shop's phone number and address after it accepts.
+- **Everybody** can read your review. Your name does not stand there.
+- **MarkX's staff** see what their work needs. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
+- **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order: keep it to yourself.
+
+MarkX does not sell your data, shows no advertising of others, and uses no service that follows people from site to site.
+
+# Where it lies
+
+- MarkX runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store.
+- Each night a backup is made. It is locked before it leaves the server, and the server itself cannot open it.
+
+[FOR THE LAWYER: what the law asks when data about people in Ethiopia lies in another country.]
+
+# Who else gets something
+
+- **Telegram,** when you connect it: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place.
+- **Google's mail service,** when MarkX sends you an email: your address and what the email says.
+
+[FOR THE LAWYER: which contracts MarkX needs with these companies.]
+
+# How long MarkX keeps it
+
+- Sign-in codes: 24 hours after they end.
+- Counters that stop misuse: about two days.
+- A corrected email address that nobody confirmed: 7 days.
+- Steps of signing in with Telegram, and records of emails: 30 days.
+- Records of signing in, 90 days after they end. Records of sent Telegram messages: 90 days.
+- The phone number you left when you asked for a product: 90 days after the answer.
+- What was searched for: 180 days.
+- Messages in MarkX: one year after you read them.
+- Backups: at least 44 days.
+- Accounts, places of delivery, orders, problems, reviews, bills, the documents of a shop, and the record of what staff did: MarkX has no end for these yet.
+
+[FOR THE LAWYER: how long the law asks MarkX to keep orders, bills and the documents of a shop, and after which time the rest must go. MarkX must then build that end.]
+
+# What your browser keeps
+
+- That you are signed in: for 90 days, or until you have not used MarkX for 30 days.
+- That this browser is known to you: one year.
+- Your cart as a visitor: 30 days.
+- Your language, and the light version of the pages: one year.
+- For some minutes: the steps of signing in with Telegram.
+- On the page where a shop writes a product: what is not saved yet, for one day.
+
+MarkX uses nothing of this for advertising.
+
+# What you can ask for
+
+- On your account, under "Your data", you can ask for a copy, for a correction, or that your account is deleted. MarkX's staff answer you there in writing.
+- You can change your name, language, places, password and Telegram account yourself, and end every sign-in at once.
+- There is no button that deletes an account by itself. MarkX keeps what the law asks for.
+
+[FOR THE LAWYER: which rights the law gives, within how many days MarkX must answer, how a guest asks, and to which office one can complain.]
+
+# Children
+
+[FOR THE LAWYER: whether MarkX may keep data about somebody under a certain age. MarkX does not ask for an age.]
+
+# This text
+
+Every version has a number and the day from which it holds. Older versions stay readable.
+
+[FOR THE LAWYER: how people are told about a change.]

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { StaffSignInForm } from "@/components/admin/StaffSignInForm";
 import { StaffStepForm } from "@/components/admin/StaffStepForm";
 import { SignOutButton } from "@/components/SignOutButton";
+import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { Wordmark } from "@/components/Wordmark";
 import { shownAs } from "@/lib/email-sign-in";
@@ -29,6 +30,7 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
   const next = staffNext((await searchParams).next, lang);
   const here = staffSignIn(next, lang);
   const t = await getMessages(lang);
+  const rules = await rulesShown(lang, t);
   const me = await getMe();
   if (me?.session_kind === "staff" && me.staff) redirect(next);
   const methods = me ? null : await getSignInMethods();
@@ -53,7 +55,7 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
           {methods?.telegram ? (
             <>
               <p className="text-slate">{t.admin.signInLeadTelegram}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={here} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={here} {...rules} />
             </>
           ) : null}
           {methods?.staff_phone_password ? (

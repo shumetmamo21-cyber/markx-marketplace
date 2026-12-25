@@ -7,6 +7,8 @@ import { helpAnswers } from "@/lib/guide";
 import { isLocale } from "@/lib/i18n";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { publishedRules } from "@/lib/published-rules";
+import { isRuleKind } from "@/lib/rule-text";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/help">): Promise<Metadata> {
@@ -24,7 +26,7 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data } = await api.GET("/api/v1/help", {});
+  const [{ data }, rules] = await Promise.all([api.GET("/api/v1/help", {}), publishedRules()]);
   const h = t.help;
   const answers = helpAnswers(t, lang, data);
   return (
@@ -52,6 +54,15 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
           </li>
         ))}
       </ul>
+      {rules.length ? (
+        <section aria-labelledby="help-rules" className={`${CARD} space-y-1 p-4`}>
+          <h2 id="help-rules" className={HEADING}>{t.rules.helpTitle}</h2>
+          <p className="text-slate">{t.rules.helpLead}</p>
+          <ul>
+            {rules.map(({ kind }) => (isRuleKind(kind) ? <li key={kind}><PageLink href={`/${lang}/rules/${kind}`} className={LINK}>{t.rules.names[kind]}</PageLink></li> : null))}
+          </ul>
+        </section>
+      ) : null}
       <section aria-labelledby="help-contact" className="space-y-1 rounded-card border border-line bg-mint p-4">
         <h2 id="help-contact" className={`${HEADING} scroll-mt-28`}>{h.contactTitle}</h2>
         {data?.support_contact ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDateTime } from "@/lib/format";
@@ -38,7 +38,9 @@ const secondary = "inline-flex min-h-12 w-full items-center justify-center round
 
 // `label` and `quiet`: where email and password come first (D-119), the
 // button reads "Continue with Telegram" and is the second, outlined choice.
-export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: Locale; t: T; next: string; label?: string; quiet?: boolean }) {
+// `rules` and `rulesSeen`: as for the form with an email address (D-153), beside "Create a
+// new account".
+export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rulesSeen }: { lang: Locale; t: T; next: string; label?: string; quiet?: boolean; rules?: ReactNode; rulesSeen?: Record<string, number> }) {
   const g = t.auth.telegram;
   const startLabel = label ?? g.start;
   const router = useRouter();
@@ -156,7 +158,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
   async function createAccount() {
     setChoosing(true);
     setProblem(null);
-    const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/create", {});
+    const { data, error } = await browserApi.POST("/api/v1/auth/telegram/sign-in/create", { body: { rules_seen: rulesSeen } });
     setChoosing(false);
     if (error || !data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
     show(data);
@@ -224,6 +226,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false }: { lang: 
           <p className="text-sm text-slate">{g.choose_lead}</p>
           {choice !== "email" ? (
             <>
+              {rules}
               <button type="button" onClick={createAccount} disabled={choosing} className={primary}>{g.choose_create}</button>
               <button type="button" onClick={() => setChoice("email")} disabled={choosing} className={secondary}>{g.choose_email}</button>
             </>

@@ -8,7 +8,7 @@ import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
-import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE } from "@/lib/ui";
+import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE, LINK } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
@@ -77,7 +77,9 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 
 // -- applying ------------------------------------------------------------------------
 
-export function ApplicationForm({ lang, individualEnabled, t, kinds }: { lang: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"] }) {
+/** `rules`: the terms for shops that hold today (D-153), read and accepted here; none until
+ * the founder has published them. */
+export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { lang: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
   return (
@@ -95,6 +97,7 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds }: { lang: s
             contact_phone: text(form, "contact_phone"),
             shop_address: text(form, "shop_address"),
             store_slug: optional(form, "store_slug"),
+            rules_version: rules && form.get("rules") ? rules.version : undefined,
           },
         });
         if (data) router.push(`/${lang}/seller/${data.id}`);
@@ -119,6 +122,15 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds }: { lang: s
       <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
       <Field label={s.storeSlug} hint={s.storeSlugHint}><input name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" className={FIELD} /></Field>
+      {rules ? (
+        <div>
+          <a href={`/${lang}/rules/shops`} target="_blank" rel="noopener" className={LINK}>{rules.read}</a>
+          <label className="flex min-h-12 items-center gap-3">
+            <input type="checkbox" name="rules" required className="h-5 w-5 shrink-0" />
+            <span>{rules.accept}</span>
+          </label>
+        </div>
+      ) : null}
     </SellerForm>
   );
 }

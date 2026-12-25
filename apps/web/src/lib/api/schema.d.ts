@@ -1439,6 +1439,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Drafts
+         * @description The four texts as they are being written, each with its published versions.
+         */
+        get: operations["read_drafts_api_v1_admin_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rules/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Draft */
+        get: operations["read_draft_api_v1_admin_rules__kind__get"];
+        /**
+         * Save Draft
+         * @description Saves the text. Nobody but staff sees anything of it.
+         */
+        put: operations["save_draft_api_v1_admin_rules__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rules/{kind}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publishes the text as it was saved, in both languages, from the given day on.
+         */
+        post: operations["publish_api_v1_admin_rules__kind__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/search/synonyms": {
         parameters: {
             query?: never;
@@ -4205,6 +4266,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Published
+         * @description Which texts are published, for the links to them. Empty until the first one is.
+         */
+        get: operations["read_published_api_v1_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Text
+         * @description The version that holds, or the one asked for: older ones stay readable.
+         */
+        get: operations["read_text_api_v1_rules__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -5462,6 +5563,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Asked */
+        get: operations["read_asked_api_v1_seller__seller_id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/rules/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description The owner accepts the terms for shops that hold today. Sent twice, it counts once.
+         */
+        post: operations["accept_api_v1_seller__seller_id__rules_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/store": {
         parameters: {
             query?: never;
@@ -5991,6 +6129,11 @@ export interface components {
             legal_name: string;
             /** Licence Number */
             licence_number?: string | null;
+            /**
+             * Rules Version
+             * @description The version of the terms for shops that the applicant read and accepts (D-153). Needed as soon as one holds: `GET /rules`.
+             */
+            rules_version?: number | null;
             /** Shop Address */
             shop_address: string;
             /** Shop Latitude */
@@ -7576,6 +7719,10 @@ export interface components {
             name: string;
             /** Password */
             password: string;
+            /** Rules Seen */
+            rules_seen?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * EmailResetCheckIn
@@ -10136,6 +10283,134 @@ export interface components {
             /** Variant Label */
             variant_label: string;
         };
+        /** RuleAcceptIn */
+        RuleAcceptIn: {
+            /** Version */
+            version: number;
+        };
+        /**
+         * RuleAskOut
+         * @description The terms for shops that a shop has not accepted yet.
+         */
+        RuleAskOut: {
+            /** Holds From */
+            holds_from: string | null;
+            /**
+             * Version
+             * @description null: nothing is asked.
+             */
+            version: number | null;
+        };
+        /** RuleDraftIn */
+        RuleDraftIn: {
+            /** Body Am */
+            body_am: string;
+            /** Body En */
+            body_en: string;
+            /**
+             * Revision
+             * @description The one that was changed.
+             */
+            revision: number;
+        };
+        /** RuleDraftOut */
+        RuleDraftOut: {
+            /** Body Am */
+            body_am: string;
+            /** Body En */
+            body_en: string;
+            /** Gaps Am */
+            gaps_am: number;
+            /**
+             * Gaps En
+             * @description Gaps for the lawyer that are still in the text.
+             */
+            gaps_en: number;
+            /** Kind */
+            kind: string;
+            /**
+             * Revision
+             * @description 0: MarkX's first draft, which nobody has saved yet.
+             */
+            revision: number;
+            /** Updated At */
+            updated_at: string | null;
+            /** Updated By */
+            updated_by: string | null;
+            /** Versions */
+            versions: components["schemas"]["RuleVersionOut"][];
+        };
+        /**
+         * RuleKind
+         * @enum {string}
+         */
+        RuleKind: "buyers" | "shops" | "privacy" | "returns";
+        /** RulePublishIn */
+        RulePublishIn: {
+            /**
+             * Holds From
+             * Format: date
+             */
+            holds_from: string;
+            /** Revision */
+            revision: number;
+        };
+        /** RuleTextOut */
+        RuleTextOut: {
+            /**
+             * Body
+             * @description In the language that was asked for. Lines that begin with '# ' are headings, those with '- ' the points of a list, an empty line ends a paragraph, '**' makes bold.
+             */
+            body: string;
+            /**
+             * Holds
+             * @description Whether it is the version that holds today.
+             */
+            holds: boolean;
+            /**
+             * Holds From
+             * Format: date
+             * @description The day in Addis Ababa from which it holds.
+             */
+            holds_from: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Version */
+            version: number;
+            /**
+             * Versions
+             * @description Every published version, newest first.
+             */
+            versions: components["schemas"]["RuleVersionOut"][];
+        };
+        /** RuleVersionOut */
+        RuleVersionOut: {
+            /**
+             * Holds
+             * @description Whether it is the version that holds today.
+             */
+            holds: boolean;
+            /**
+             * Holds From
+             * Format: date
+             * @description The day in Addis Ababa from which it holds.
+             */
+            holds_from: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Version */
+            version: number;
+        };
         /** SearchOut */
         SearchOut: {
             /** Delivered */
@@ -10190,6 +10465,13 @@ export interface components {
             review_state: string;
             /** Reviewed At */
             reviewed_at: string | null;
+            /** Rules Accepted At */
+            rules_accepted_at: string | null;
+            /**
+             * Rules Version
+             * @description The newest version of the terms for shops this shop accepted; null: none.
+             */
+            rules_version: number | null;
             /** Shop Visited At */
             shop_visited_at: string | null;
             /** Status */
@@ -11759,6 +12041,16 @@ export interface components {
              * @default false
              */
             wrong_codes: boolean;
+        };
+        /**
+         * TelegramCreateIn
+         * @description "Create a new account", chosen on the page (F-35), with what it showed (D-153).
+         */
+        TelegramCreateIn: {
+            /** Rules Seen */
+            rules_seen?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * TelegramEmailConnectOut
@@ -14733,6 +15025,127 @@ export interface operations {
             };
         };
     };
+    read_drafts_api_v1_admin_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDraftOut"][];
+                };
+            };
+        };
+    };
+    read_draft_api_v1_admin_rules__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["RuleKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_v1_admin_rules__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["RuleKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_admin_rules__kind__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["RuleKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulePublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_synonyms_api_v1_admin_search_synonyms_get: {
         parameters: {
             query?: never;
@@ -16427,7 +16840,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TelegramCreateIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -16436,6 +16853,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -19254,6 +19680,60 @@ export interface operations {
             };
         };
     };
+    read_published_api_v1_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleVersionOut"][];
+                };
+            };
+        };
+    };
+    read_text_api_v1_rules__kind__get: {
+        parameters: {
+            query?: {
+                lang?: "am" | "en";
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                kind: components["schemas"]["RuleKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_products_api_v1_search_get: {
         parameters: {
             query?: {
@@ -21741,6 +22221,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_asked_api_v1_seller__seller_id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleAskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_v1_seller__seller_id__rules_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

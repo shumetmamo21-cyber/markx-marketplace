@@ -6,6 +6,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
 import { RecoveryWarning } from "@/components/RecoveryWarning";
+import { AskForRules } from "@/components/seller/AskForRules";
 import { OldDrafts } from "@/components/seller/OldDrafts";
 import { SellerHeader } from "@/components/seller/SellerHeader";
 import { SellerNav } from "@/components/seller/SellerNav";
@@ -71,13 +72,17 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
     );
   }
   const items = sellerMenu(lang, sellerId, membership, t);
+  const asked = membership.role === "owner" ? await AskForRules({ sellerId, lang, t }) : null;
   return (
     <div className="flex min-h-dvh flex-col">
       <SellerHeader lang={lang} name={membership.trade_name} home={`/${lang}/seller/${sellerId}`} t={t} />
       <RecoveryWarning pending={me.recovery_pending} lang={lang} t={t.account} />
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
         <SellerNav items={items} label={t.seller.title} more={t.seller.navMore} place="side" />
-        <main id="main" className="min-w-0 pt-4 pb-24 md:py-6">{children}</main>
+        <main id="main" className="min-w-0 pt-4 pb-24 md:py-6">
+          {asked}
+          {children}
+        </main>
       </div>
       <SellerNav items={items} label={t.seller.title} more={t.seller.navMore} place="bar" />
       <OpeningScreen label={t.nav.opening} place="seller" />

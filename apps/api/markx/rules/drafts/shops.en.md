@@ -1,0 +1,120 @@
+# What MarkX does for your shop
+
+MarkX shows your products to buyers and passes their orders to you. You sell, you deliver, and the buyer pays you directly. MarkX is not the seller and never holds the buyer's money.
+
+[FOR THE LAWYER: MarkX's full legal name, registration, tax number and address, and what kind of contract this is.]
+
+# Who can open a shop
+
+- Anybody who is signed in can apply. At present a shop must be a registered business.
+- MarkX asks for the legal name, the trade name, the tax number (TIN), the business licence, a phone number and the address of the shop.
+- MarkX asks for photos of the owner's identity card, the business licence and the TIN certificate, and for a photo of the shop.
+- The account into which you are paid must be in the name of the shop.
+- MarkX's staff look at all this and may visit the shop. They approve the shop, or refuse it and say why. You may apply again.
+- The check is repeated each year.
+
+[FOR THE LAWYER: which of these documents MarkX may ask for and keep, and for how long.]
+
+# Your products and your prices
+
+- You set your prices and say what you have. What you write and show must be true.
+- When you have not confirmed a price for 14 days, MarkX takes the product out of sale. You are told before. It comes back when you confirm.
+- For each product of your own you confirm that it is not on the list of things never sold on MarkX.
+
+[FOR THE LAWYER: what a shop must say about its goods by law, for example the final price with tax.]
+
+# What is never sold on MarkX
+
+- Weapons, ammunition and explosives.
+- Illegal drugs.
+- Counterfeit goods and fake documents.
+- Stolen goods.
+- Pirated software and media.
+- Adult content.
+- Protected wildlife.
+- Anything else that the law forbids to sell.
+
+MarkX refuses a product that names such a thing. Staff take down what slips through.
+
+[FOR THE LAWYER: goods that need a permit, such as medicine or alcohol. MarkX has no rule for them yet.]
+
+# Orders
+
+- You have 30 minutes to answer an order. Only the time between 8 in the morning and 8 in the evening counts, on all days of the week.
+- When you accept, you see the buyer's name, phone number and place, and the buyer sees yours. When you decline, say why. Without an answer the order ends.
+- An order that you accepted and did not send or hand over within 14 days ends by itself. For goods made to order the days count from the day you named.
+- MarkX sets the delivery fee for each area. The buyer pays it to you, with the goods.
+- Let the buyer look at the goods first. Then you are paid and get the code of six digits. The code says that the buyer received the goods.
+- You record how the buyer paid.
+- You cannot order from your own shop.
+
+[FOR THE LAWYER: for what a shop may use a buyer's name, phone number and address, and for how long it may keep them.]
+
+# Digital products
+
+- You can sell a file, a key or code, or a link of your own.
+- The buyer pays your own account after you accepted. When you record the payment, MarkX gives the product to the buyer at once.
+- Answer within 24 hours when a buyer says that they paid. After that the buyer can ask MarkX for help.
+
+[FOR THE LAWYER: that a shop may sell a digital product only when it holds the rights to it.]
+
+# MarkX's fee
+
+- MarkX's fee is 3% of the price of the goods, and at most 1,500 birr for one order. Nothing is taken from the delivery fee.
+- You see the fee before you accept an order.
+- Only a completed sale costs anything. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
+- When the fee changes, the new one holds only for orders placed after the change.
+
+[FOR THE LAWYER: how long before a change of the fee shops must be told, and whether tax is added to the fee.]
+
+# The free months
+
+- A shop that MarkX approves on or before 31 March 2027 pays no fee for the sales that are completed in its first 3 months. The months count from the day of approval.
+- Each owner and each business gets this once.
+
+# The bill
+
+- MarkX sends one bill a month for the sales that were completed. You have 14 days to pay it, by telebirr or bank transfer.
+- An unpaid bill is reminded on the last day. 7 days later new orders for the shop stop until the bill is paid. Orders that are already there go on.
+- A bill stays due when a shop closes.
+
+[FOR THE LAWYER: what the bill must hold as a tax invoice, and what follows when a bill stays unpaid.]
+
+# When a buyer reports a problem
+
+- A buyer can report a problem within 72 hours after receiving the goods. You are told at once. Answer on the page of the order; you can add photos.
+- MarkX's staff read both sides, decide, and write down why. Either the sale stands, or you give the buyer the money back.
+- For a sale that was refunded MarkX takes no fee.
+- What you promise about returns and warranty is shown to buyers, and you stand by it.
+
+[FOR THE LAWYER: what follows when a shop does not follow a decision, and how a shop can ask for a second look.]
+
+# What buyers see about your shop
+
+- Its name, address and place on the map, what MarkX checked, and before an order its legal name.
+- How many orders it accepted, how fast it answers, how many deliveries succeeded, and its reviews. You can answer a review once; you cannot remove one.
+- Never your tax number and never your licence number.
+
+# Your team
+
+One more person can work in the shop with you. You invite them, and you confirm them. What they do counts as done by the shop.
+
+[FOR THE LAWYER: whether the last sentence holds as it stands.]
+
+# When MarkX stops a shop, and when you close it
+
+- MarkX's staff can stop a shop. They write down why. Then its products are no longer shown, and it cannot accept new orders. Orders that it accepted before are to be finished.
+- You can close your shop yourself when no order is open. It cannot be opened again.
+
+[FOR THE LAWYER: for which reasons a shop may be stopped, how it is told, and what it can do against it.]
+
+# What each side answers for
+
+[FOR THE LAWYER: what the shop answers for, what MarkX answers for, and what neither can exclude.]
+
+# This text
+
+- Every version has a number and the day from which it holds. Older versions stay readable.
+- When a new version holds, MarkX asks you in the Seller centre to accept it.
+
+[FOR THE LAWYER: what follows when a shop does not accept a new version, which law holds, and which court decides.]

@@ -10,6 +10,7 @@ import { guideSteps } from "@/lib/guide";
 import { fill, isLocale } from "@/lib/i18n";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { publishedRules } from "@/lib/published-rules";
 import { publicOrigin } from "@/lib/share";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
@@ -42,6 +43,7 @@ export default async function SellingPage({ params }: PageProps<"/[lang]/selling
   const t = await getMessages(lang);
   const g = t.guide;
   const rules = found(await (await serverApi()).GET("/api/v1/help", {}));
+  const terms = (await publishedRules()).some((rule) => rule.kind === "shops");
   const steps = guideSteps(t, lang, rules);
   const origin = publicOrigin(process.env);
   return (
@@ -76,6 +78,7 @@ export default async function SellingPage({ params }: PageProps<"/[lang]/selling
         <p>{g.more}</p>
         <div className="flex flex-wrap gap-x-6">
           <PageLink href={`/${lang}/seller`} className={LINK}>{t.menu.becomeSeller}</PageLink>
+          {terms ? <PageLink href={`/${lang}/rules/shops`} className={LINK}>{t.rules.names.shops}</PageLink> : null}
           <PageLink href={`/${lang}/help`} className={LINK}>{t.menu.help}</PageLink>
         </div>
       </section>

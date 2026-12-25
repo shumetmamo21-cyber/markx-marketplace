@@ -61,6 +61,7 @@ from markx.accounts.schemas import (
     TelegramCodeIn,
     TelegramConnectIn,
     TelegramConnectionOut,
+    TelegramCreateIn,
     TelegramEmailConnectOut,
     TelegramLinkIn,
     TelegramRecallIn,
@@ -347,13 +348,15 @@ def enter_telegram_sign_in_code(
     "/auth/telegram/sign-in/create", response_model=TelegramWebSignInStateOut, tags=["auth"]
 )
 def create_account_from_telegram_sign_in(
-    request: Request, response: Response, db: Db
+    request: Request, response: Response, db: Db, body: TelegramCreateIn | None = None
 ) -> TelegramWebSignInStateOut:
     """F-35 (D-120): "Create a new account", chosen on the page while this
     browser's Telegram sign-in waits for the person's choice. The account is
     made under the usual rules, checked again now, and this answer signs the
     browser in, as the check does."""
-    web_sign_in.create_chosen(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE))
+    web_sign_in.create_chosen(
+        db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE), body.rules_seen if body else None
+    )
     return _collect_telegram_sign_in(request, response, db)
 
 
@@ -526,6 +529,7 @@ def register_with_email(
         bot_token=body.bot_token,
         signed_in=principal is not None,
         browser_token=browser,
+        rules_seen=body.rules_seen,
     )
     email_links.send_first_confirmation(db, user, language=body.language, ip=client_ip(request))
     _set_session_cookies(response, token, SessionKind.CUSTOMER)

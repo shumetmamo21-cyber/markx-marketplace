@@ -32,6 +32,11 @@ class ApplicationIn(ApiModel):
     shop_latitude: Latitude | None = None
     shop_longitude: Longitude | None = None
     store_slug: StoreSlug | None = None
+    rules_version: int | None = Field(
+        default=None, ge=1,
+        description="The version of the terms for shops that the applicant read and accepts "
+        "(D-153). Needed as soon as one holds: `GET /rules`.",
+    )  # fmt: skip
 
 
 class LegalUpdateIn(ApiModel):
@@ -360,6 +365,10 @@ class SellerAdminOut(ApiModel):
     documents: list[DocumentOut]
     payout_accounts: list[PayoutAccountOut]
     earlier_shops: list[EarlierShopOut]
+    rules_version: int | None = Field(
+        description="The newest version of the terms for shops this shop accepted; null: none."
+    )
+    rules_accepted_at: datetime | None
 
 
 class DocumentReviewIn(ApiModel):

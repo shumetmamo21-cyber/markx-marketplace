@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { RegisterForm } from "@/components/EmailForms";
 import { PageLink } from "@/components/PageLink";
+import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
@@ -28,6 +29,8 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
   const [methods, offer] = me ? [null, null] : await Promise.all([getSignInMethods(), getEmailOffer()]);
   const keep = next === `/${lang}/account` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;
+  // One sentence for whoever makes an account, once the founder has published it (D-153).
+  const rules = await rulesShown(lang, t);
   return (
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{e.registerTitle}</h1>
@@ -55,12 +58,13 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
               siteKey={turnstileSiteKey()}
               telegram={methods.telegram}
               emailOn={offer.on}
+              {...rules}
             />
           </section>
           {methods.telegram ? (
             <>
               <p className="text-center font-semibold text-slate">{e.or}</p>
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet {...rules} />
             </>
           ) : null}
           <p className="flex flex-wrap items-center gap-x-2">

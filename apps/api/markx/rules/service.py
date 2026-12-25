@@ -1,0 +1,325 @@
+"""Writing, publishing, reading and accepting the rules of MarkX (D-153).
+
+**Nothing is published by itself.** Until the super administrator presses
+"Publish" there is no page, no link and no question anywhere: `in_force` and
+`published` are empty, and every place that asks them does nothing.
+
+**A version** has a number and the day from which it holds (Addis Ababa). The one
+that holds is the newest whose day has come. A version is never changed.
+
+**The first drafts** lie in `drafts/`, one file for each text and language, written
+only from what MarkX does. They are shown to staff until somebody saves a draft. Where
+a law or a choice of the founder's is missing they have a gap, "[FOR THE LAWYER: …]"
+(Amharic "[ለጠበቃው፦ …]"), and a text with a gap in it cannot be published.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from markx.accounts.models import User
+from markx.audit.service import Actor, record_by
+from markx.core.errors import Conflict, NotFound, ValidationFailed
+from markx.core.ethiopic import written_in
+from markx.core.ids import uuid7
+from markx.rules.models import (
+    KINDS,
+    AcceptedHow,
+    RuleAcceptance,
+    RuleDraft,
+    RuleKind,
+    RuleText,
+)
+
+ADDIS_ABABA = ZoneInfo("Africa/Addis_Ababa")
+FIRST_DRAFTS = Path(__file__).parent / "drafts"
+# A gap for the lawyer, in either language, however it is written.
+GAP = re.compile(r"\[\s*(?:for\s+the\s+lawyer|ለጠበቃው)", re.IGNORECASE)
+# What a person who registers reads, and what a shop accepts.
+FOR_A_PERSON = (RuleKind.BUYERS, RuleKind.PRIVACY)
+FOR_A_SHOP = RuleKind.SHOPS
+
+
+def today() -> date:
+    return datetime.now(UTC).astimezone(ADDIS_ABABA).date()
+
+
+# -- what is published ---------------------------------------------------------------------
+
+
+def versions(db: Session, kind: str) -> list[RuleText]:
+    """Every published version, the newest first."""
+    return list(
+        db.scalars(select(RuleText).where(RuleText.kind == kind).order_by(RuleText.version.desc()))
+    )
+
+
+def in_force(db: Session, kind: str) -> RuleText | None:
+    """The version that holds today; None while none does."""
+    return db.scalar(
+        select(RuleText)
+        .where(RuleText.kind == kind, RuleText.holds_from <= today())
+        .order_by(RuleText.version.desc())
+        .limit(1)
+    )
+
+
+def published(db: Session) -> list[RuleText]:
+    """For the links: of each published text the version that holds, or, while its day has
+    not come, the first that will."""
+    rows = db.scalars(select(RuleText).order_by(RuleText.kind, RuleText.version.desc()))
+    found: dict[str, RuleText] = {}
+    now = today()
+    for row in rows:
+        current = found.get(row.kind)
+        if current is None or current.holds_from > now:
+            found[row.kind] = row
+    return [found[kind] for kind in KINDS if kind in found]
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    text: RuleText
+    all_versions: list[RuleText]
+    holding: RuleText | None  # the one that holds today
+
+
+def read(db: Session, kind: str, version: int | None) -> Reading:
+    every = versions(db, kind)
+    now = today()
+    holding = next((row for row in every if row.holds_from <= now), None)
+    if version is None:
+        chosen = holding or (every[-1] if every else None)
+    else:
+        chosen = next((row for row in every if row.version == version), None)
+    if chosen is None:
+        raise NotFound("rules_not_found", "MarkX has not published this text.")
+    return Reading(chosen, every, holding)
+
+
+# -- writing -------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Draft:
+    kind: str
+    body_en: str
+    body_am: str
+    revision: int  # 0: the first draft, which nobody has saved yet
+    updated_at: datetime | None
+    updated_by: str | None
+
+
+def first_draft(kind: str, language: str) -> str:
+    return (FIRST_DRAFTS / f"{kind}.{language}.md").read_text(encoding="utf-8").strip()
+
+
+def draft(db: Session, kind: str) -> Draft:
+    row = db.get(RuleDraft, kind)
+    if row is None:
+        return Draft(kind, first_draft(kind, "en"), first_draft(kind, "am"), 0, None, None)
+    name = db.scalar(select(User.name).where(User.id == row.updated_by_user_id))
+    return Draft(kind, row.body_en, row.body_am, row.revision, row.updated_at, name)
+
+
+def gaps(body: str) -> int:
+    return len(GAP.findall(body))
+
+
+def _clean(body: str) -> str:
+    """One kind of line end, no blanks at the ends of lines, no more than one empty line."""
+    lines = [line.rstrip() for line in body.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def _changed_meanwhile() -> Conflict:
+    return Conflict(
+        "rules_draft_changed",
+        "Somebody else saved this text meanwhile. Load the page again; keep a copy of yours.",
+    )
+
+
+def save_draft(
+    db: Session, actor: Actor, kind: str, *, body_en: str, body_am: str, revision: int
+) -> Draft:
+    """`revision`: the one that was being changed. The same press sent again after a lost
+    answer changes nothing."""
+    assert actor.user_id is not None
+    body_en, body_am = _clean(body_en), _clean(body_am)
+    row = db.scalar(select(RuleDraft).where(RuleDraft.kind == kind).with_for_update())
+    if row is not None and (row.body_en, row.body_am) == (body_en, body_am):
+        return draft(db, kind)
+    if (row.revision if row is not None else 0) != revision:
+        raise _changed_meanwhile()
+    if row is None:
+        row = RuleDraft(
+            kind=kind, body_en=body_en, body_am=body_am, revision=1,
+            updated_by_user_id=actor.user_id, updated_at=datetime.now(UTC),
+        )  # fmt: skip
+        try:
+            with db.begin_nested():
+                db.add(row)
+                db.flush()
+        except IntegrityError:
+            raise _changed_meanwhile() from None
+    else:
+        row.body_en, row.body_am = body_en, body_am
+        row.revision += 1
+        row.updated_by_user_id, row.updated_at = actor.user_id, datetime.now(UTC)
+        db.flush()
+    # The words themselves stand in the draft and, once published, in the version.
+    record_by(db, actor, "rules.draft_saved", "rules", kind, after={"revision": row.revision})
+    return draft(db, kind)
+
+
+def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: date) -> RuleText:
+    """The saved draft becomes the next version. Needs both languages, each in its own
+    letters, no gap for the lawyer, and a day that is not over."""
+    assert actor.user_id is not None
+    row = db.scalar(
+        select(RuleDraft)
+        .where(RuleDraft.kind == kind)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise Conflict("rules_not_saved", "Save the text first.")
+    every = versions(db, kind)
+    newest = every[0] if every else None
+    if row.revision != revision:
+        raise _changed_meanwhile()
+    if newest is not None and (newest.body_en, newest.body_am, newest.holds_from) == (
+        row.body_en, row.body_am, holds_from,
+    ):  # fmt: skip
+        return newest  # the same press again
+    if not row.body_en or not row.body_am:
+        raise ValidationFailed("rules_language_missing", "Both languages are needed.")
+    if written_in(row.body_en) != "en" or written_in(row.body_am) != "am":
+        raise ValidationFailed(
+            "rules_language_swapped", "The English and the Amharic text are not in their places."
+        )
+    if gaps(row.body_en) or gaps(row.body_am):
+        raise ValidationFailed(
+            "rules_gap_left",
+            "The text still has a gap for the lawyer.",
+            details={"en": gaps(row.body_en), "am": gaps(row.body_am)},
+        )
+    if holds_from < today():
+        raise ValidationFailed("rules_day_is_over", "Choose today or a later day.")
+    if newest is not None and holds_from < newest.holds_from:
+        raise ValidationFailed(
+            "rules_day_before_the_last",
+            "The version before it holds from a later day. Choose that day or a later one.",
+            details={"holds_from": newest.holds_from.isoformat()},
+        )
+    made = RuleText(
+        id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=row.body_en,
+        body_am=row.body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
+    )  # fmt: skip
+    db.add(made)
+    db.flush()
+    db.refresh(made)
+    record_by(
+        db, actor, "rules.published", "rules", kind,
+        after={"version": made.version, "holds_from": holds_from.isoformat()},
+    )  # fmt: skip
+    return made
+
+
+# -- accepting -----------------------------------------------------------------------------
+
+
+def _changed_while_open() -> Conflict:
+    return Conflict(
+        "markx_rules_changed", "The rules changed while the page was open. Load it again and read them."
+    )
+
+
+def _accept(
+    db: Session, text: RuleText, user_id: uuid.UUID, seller_id: uuid.UUID | None, how: AcceptedHow
+) -> None:
+    db.add(
+        RuleAcceptance(
+            id=uuid7(), user_id=user_id, seller_id=seller_id, kind=text.kind,
+            version=text.version, how=how.value,
+        )
+    )  # fmt: skip
+    db.flush()
+
+
+def registered(db: Session, user: User, seen: dict[str, int] | None) -> None:
+    """A new account was made: which terms and which privacy notice hold for it is written
+    down. `seen`: what the page showed, when a page did; another version is refused, so that
+    nobody accepts what they could not read. Nothing published, nothing written."""
+    for kind in FOR_A_PERSON:
+        text = in_force(db, kind)
+        if seen is not None and seen.get(kind) != (text.version if text else None):
+            raise _changed_while_open()
+        if text is not None:
+            _accept(db, text, user.id, None, AcceptedHow.REGISTERED)
+
+
+def applied(db: Session, user_id: uuid.UUID, seller_id: uuid.UUID, version: int | None) -> None:
+    """Whoever applies with a shop accepts the terms for shops, once there are any."""
+    text = in_force(db, FOR_A_SHOP)
+    if text is None:
+        return
+    if version is None:
+        raise ValidationFailed("rules_not_accepted", "Accept the terms for shops first.")
+    if version != text.version:
+        raise _changed_while_open()
+    _accept(db, text, user_id, seller_id, AcceptedHow.APPLIED)
+
+
+def asked_of_shop(db: Session, seller_id: uuid.UUID) -> RuleText | None:
+    """The terms for shops that this shop has not accepted yet. It goes on selling
+    meanwhile (PROVISIONAL P-153-1)."""
+    text = in_force(db, FOR_A_SHOP)
+    if text is None:
+        return None
+    done = db.scalar(
+        select(RuleAcceptance.id).where(
+            RuleAcceptance.seller_id == seller_id,
+            RuleAcceptance.kind == text.kind,
+            RuleAcceptance.version == text.version,
+        )
+    )
+    return None if done is not None else text
+
+
+def accept_for_shop(
+    db: Session, actor: Actor, user_id: uuid.UUID, seller_id: uuid.UUID, version: int
+) -> None:
+    text = in_force(db, FOR_A_SHOP)
+    if text is None or text.version != version:
+        raise _changed_while_open()
+    if asked_of_shop(db, seller_id) is None:
+        return  # the same press again, or the owner did it on another phone
+    try:
+        with db.begin_nested():
+            _accept(db, text, user_id, seller_id, AcceptedHow.SELLER_CENTRE)
+    except IntegrityError:
+        return
+    record_by(
+        db, actor, "rules.accepted", "seller", seller_id,
+        after={"kind": text.kind, "version": text.version},
+    )  # fmt: skip
+
+
+def last_accepted(db: Session, seller_id: uuid.UUID) -> RuleAcceptance | None:
+    """For staff, on the page of a shop."""
+    return db.scalar(
+        select(RuleAcceptance)
+        .where(RuleAcceptance.seller_id == seller_id, RuleAcceptance.kind == FOR_A_SHOP.value)
+        .order_by(RuleAcceptance.version.desc())
+        .limit(1)
+    )

@@ -77,6 +77,7 @@ from markx.core.security import (
 from markx.delivery.models import DeliveryArea
 from markx.notifications import sms
 from markx.notifications.models import SmsMessage, SmsPurpose, SmsStatus
+from markx.rules import service as rules
 
 logger = logging.getLogger("markx.accounts")
 
@@ -576,6 +577,8 @@ def verify_login_code(
 
     challenge.consumed_at = now
     user, is_new = _get_or_create_user(db, phone, language)
+    if is_new:
+        rules.registered(db, user, None)
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     telegram_link._lock_user(db, user.id)  # so nothing begins meanwhile

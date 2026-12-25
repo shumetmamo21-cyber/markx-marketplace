@@ -135,6 +135,7 @@ from markx.notifications import security
 from markx.notifications import service as notifications
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, OrderItem, SellerOrder
+from markx.rules import service as rules
 from markx.sellers.models import Seller, SellerMember
 from markx.trust.conflict import refuse_conflict
 
@@ -576,6 +577,7 @@ def register(
     bot_token: str | None,
     signed_in: bool,
     browser_token: str | None = None,
+    rules_seen: dict[str, int] | None = None,
 ) -> tuple[User, str]:
     """A new account with a name, an email address and a password, signed in
     at once. The address is not yet confirmed (`email_links`, D-122)."""
@@ -637,6 +639,7 @@ def register(
         db, actor, "account.created", "user", user.id,
         after={"method": "email", "email": mask_email(email)},
     )  # fmt: skip
+    rules.registered(db, user, rules_seen)
     token = service.start_session(
         db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=ip, user_agent=user_agent,
         method=SignInMethod.PASSWORD,

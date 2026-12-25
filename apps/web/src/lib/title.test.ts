@@ -37,7 +37,7 @@ const QUERY = { expires: "1", signature: "s".repeat(20) };
 async function says(place: string, lang: "en" | "am" = "en", query: Record<string, string> = QUERY): Promise<Metadata> {
   const file = PAGES.find(([one]) => one === place)?.[1];
   const page = (await import(/* @vite-ignore */ file!)) as { generateMetadata: (props: object) => Promise<Metadata> };
-  return page.generateMetadata({ params: Promise.resolve({ lang, slug: "one", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve(query) });
+  return page.generateMetadata({ params: Promise.resolve({ lang, slug: "one", kind: "privacy", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve(query) });
 }
 
 beforeEach(() => {
@@ -45,6 +45,7 @@ beforeEach(() => {
   answers = {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", description: "" },
     "/api/v1/catalog/categories/{slug}": { name: "Phones" },
+    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, body: "", versions: [] },
     "/api/v1/catalog/stores/{slug}": { name: "Hana Phones" },
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
     "/api/v1/track/{order_id}": { code: "MX-GUEST" },
@@ -99,10 +100,10 @@ describe("a page's name when MarkX does not answer", () => {
       if (!("title" in said)) read.push(place);
       else expect(said.title, place).toMatch(/^[^{}]{2,}$/);
     }
-    expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
+    expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
     // What is not there is something else: Next.js has a page for that.
     [away, answers] = [false, {}];
-    for (const place of ["(shop)/p/[slug]", "(shop)/c/[slug]"]) await expect(says(place), place).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    for (const place of ["(shop)/p/[slug]", "(shop)/c/[slug]", "(shop)/rules/[kind]"]) await expect(says(place), place).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
   }, 30_000);
 });
 

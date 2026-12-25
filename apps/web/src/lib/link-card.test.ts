@@ -27,10 +27,10 @@ const under = (folder: URL): URL[] => readdirSync(folder, { withFileTypes: true 
 });
 const PAGES = under(APP).map((file) => fileURLToPath(file)).map((file) => [file.slice(fileURLToPath(APP).length).replace(/\/?page\.tsx$/, ""), file] as const).filter(([place]) => !place.includes("[...missing]"));
 /** Everybody may open these, and a link to them says what they are. */
-const PUBLIC = ["(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/s/[slug]", "(shop)/search", "(shop)/selling"];
+const PUBLIC = ["(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/search", "(shop)/selling"];
 /** The head Next.js reads for a page: its own, or its layout's. */
 async function head(place: string, lang: "en" | "am" = "en"): Promise<Metadata> {
-  const props = { params: Promise.resolve({ lang, slug: "one", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve({ expires: "1", signature: "s".repeat(20) }) };
+  const props = { params: Promise.resolve({ lang, slug: "one", kind: "privacy", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve({ expires: "1", signature: "s".repeat(20) }) };
   const parts = [PAGES.find(([one]) => one === place)![1]];
   if (place.startsWith("admin/(desk)")) parts.unshift(fileURLToPath(new URL("admin/(desk)/layout.tsx", APP)));
   let all: Metadata = {};
@@ -48,6 +48,7 @@ beforeEach(() => {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", slug: "galaxy-a16", description: "128 GB." },
     "/api/v1/catalog/products/{slug}/images": { on_a_card: true, catalogue: [{ id: PHOTOS[0], main_url: "/m.webp", thumb_url: "/t.webp" }] },
     "/api/v1/catalog/categories/{slug}": { name: "Phones", slug: "phones" },
+    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, body: "", versions: [] },
     "/api/v1/catalog/stores/{slug}": { name: "Hana Phones", slug: "hana-phones", description: "", logo_url: "https://media.example/stores/x/logo-abc-256.webp" },
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
     "/api/v1/track/{order_id}": { code: "MX-GUEST" },

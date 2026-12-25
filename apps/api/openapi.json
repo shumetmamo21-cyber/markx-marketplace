@@ -723,6 +723,19 @@
             ],
             "title": "Licence Number"
           },
+          "rules_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the terms for shops that the applicant read and accepts (D-153). Needed as soon as one holds: `GET /rules`.",
+            "title": "Rules Version"
+          },
           "shop_address": {
             "maxLength": 500,
             "minLength": 3,
@@ -5130,6 +5143,23 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "rules_seen": {
+            "anyOf": [
+              {
+                "maxProperties": 2,
+                "patternProperties": {
+                  "^(buyers|privacy)$": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Seen"
           }
         },
         "required": [
@@ -11615,6 +11645,281 @@
         "title": "ReviewableItemOut",
         "type": "object"
       },
+      "RuleAcceptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RuleAcceptIn",
+        "type": "object"
+      },
+      "RuleAskOut": {
+        "additionalProperties": false,
+        "description": "The terms for shops that a shop has not accepted yet.",
+        "properties": {
+          "holds_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holds From"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nothing is asked.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version",
+          "holds_from"
+        ],
+        "title": "RuleAskOut",
+        "type": "object"
+      },
+      "RuleDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body_am": {
+            "maxLength": 60000,
+            "title": "Body Am",
+            "type": "string"
+          },
+          "body_en": {
+            "maxLength": 60000,
+            "title": "Body En",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The one that was changed.",
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "body_en",
+          "body_am",
+          "revision"
+        ],
+        "title": "RuleDraftIn",
+        "type": "object"
+      },
+      "RuleDraftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body_am": {
+            "title": "Body Am",
+            "type": "string"
+          },
+          "body_en": {
+            "title": "Body En",
+            "type": "string"
+          },
+          "gaps_am": {
+            "title": "Gaps Am",
+            "type": "integer"
+          },
+          "gaps_en": {
+            "description": "Gaps for the lawyer that are still in the text.",
+            "title": "Gaps En",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision": {
+            "description": "0: MarkX's first draft, which nobody has saved yet.",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/RuleVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "body_en",
+          "body_am",
+          "revision",
+          "updated_at",
+          "updated_by",
+          "gaps_en",
+          "gaps_am",
+          "versions"
+        ],
+        "title": "RuleDraftOut",
+        "type": "object"
+      },
+      "RuleKind": {
+        "enum": [
+          "buyers",
+          "shops",
+          "privacy",
+          "returns"
+        ],
+        "title": "RuleKind",
+        "type": "string"
+      },
+      "RulePublishIn": {
+        "additionalProperties": false,
+        "properties": {
+          "holds_from": {
+            "format": "date",
+            "title": "Holds From",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "holds_from"
+        ],
+        "title": "RulePublishIn",
+        "type": "object"
+      },
+      "RuleTextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "In the language that was asked for. Lines that begin with '# ' are headings, those with '- ' the points of a list, an empty line ends a paragraph, '**' makes bold.",
+            "title": "Body",
+            "type": "string"
+          },
+          "holds": {
+            "description": "Whether it is the version that holds today.",
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "holds_from": {
+            "description": "The day in Addis Ababa from which it holds.",
+            "format": "date",
+            "title": "Holds From",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versions": {
+            "description": "Every published version, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/RuleVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "holds_from",
+          "published_at",
+          "holds",
+          "body",
+          "versions"
+        ],
+        "title": "RuleTextOut",
+        "type": "object"
+      },
+      "RuleVersionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "holds": {
+            "description": "Whether it is the version that holds today.",
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "holds_from": {
+            "description": "The day in Addis Ababa from which it holds.",
+            "format": "date",
+            "title": "Holds From",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "holds_from",
+          "published_at",
+          "holds"
+        ],
+        "title": "RuleVersionOut",
+        "type": "object"
+      },
       "SearchOut": {
         "additionalProperties": false,
         "properties": {
@@ -11773,6 +12078,30 @@
             ],
             "title": "Reviewed At"
           },
+          "rules_accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Accepted At"
+          },
+          "rules_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version of the terms for shops this shop accepted; null: none.",
+            "title": "Rules Version"
+          },
           "shop_visited_at": {
             "anyOf": [
               {
@@ -11841,7 +12170,9 @@
           "members",
           "documents",
           "payout_accounts",
-          "earlier_shops"
+          "earlier_shops",
+          "rules_version",
+          "rules_accepted_at"
         ],
         "title": "SellerAdminOut",
         "type": "object"
@@ -16112,6 +16443,31 @@
           "state"
         ],
         "title": "TelegramConnectionOut",
+        "type": "object"
+      },
+      "TelegramCreateIn": {
+        "additionalProperties": false,
+        "description": "\"Create a new account\", chosen on the page (F-35), with what it showed (D-153).",
+        "properties": {
+          "rules_seen": {
+            "anyOf": [
+              {
+                "maxProperties": 2,
+                "patternProperties": {
+                  "^(buyers|privacy)$": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Seen"
+          }
+        },
+        "title": "TelegramCreateIn",
         "type": "object"
       },
       "TelegramEmailConnectOut": {
@@ -21356,6 +21712,175 @@
         ]
       }
     },
+    "/api/v1/admin/rules": {
+      "get": {
+        "description": "The four texts as they are being written, each with its published versions.",
+        "operationId": "read_drafts_api_v1_admin_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDraftOut"
+                  },
+                  "title": "Response Read Drafts Api V1 Admin Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Drafts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/rules/{kind}": {
+      "get": {
+        "operationId": "read_draft_api_v1_admin_rules__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RuleKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Draft",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Saves the text. Nobody but staff sees anything of it.",
+        "operationId": "save_draft_api_v1_admin_rules__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RuleKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/rules/{kind}/publish": {
+      "post": {
+        "description": "Publishes the text as it was saved, in both languages, from the given day on.",
+        "operationId": "publish_api_v1_admin_rules__kind__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RuleKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/search/synonyms": {
       "get": {
         "operationId": "list_synonyms_api_v1_admin_search_synonyms_get",
@@ -23786,6 +24311,23 @@
       "post": {
         "description": "F-35 (D-120): \"Create a new account\", chosen on the page while this\nbrowser's Telegram sign-in waits for the person's choice. The account is\nmade under the usual rules, checked again now, and this answer signs the\nbrowser in, as the check does.",
         "operationId": "create_account_from_telegram_sign_in_api_v1_auth_telegram_sign_in_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TelegramCreateIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -23796,6 +24338,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Create Account From Telegram Sign In",
@@ -28140,6 +28692,106 @@
         "summary": "Report",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/v1/rules": {
+      "get": {
+        "description": "Which texts are published, for the links to them. Empty until the first one is.",
+        "operationId": "read_published_api_v1_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleVersionOut"
+                  },
+                  "title": "Response Read Published Api V1 Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Published",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/{kind}": {
+      "get": {
+        "description": "The version that holds, or the one asked for: older ones stay readable.",
+        "operationId": "read_text_api_v1_rules__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RuleKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "enum": [
+                "am",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleTextOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Text",
+        "tags": [
+          "rules"
         ]
       }
     },
@@ -32887,6 +33539,103 @@
         "summary": "Reply To Review",
         "tags": [
           "seller: reviews"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/rules": {
+      "get": {
+        "operationId": "read_asked_api_v1_seller__seller_id__rules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleAskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Asked",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/rules/accept": {
+      "post": {
+        "description": "The owner accepts the terms for shops that hold today. Sent twice, it counts once.",
+        "operationId": "accept_api_v1_seller__seller_id__rules_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleAcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept",
+        "tags": [
+          "seller"
         ]
       }
     },

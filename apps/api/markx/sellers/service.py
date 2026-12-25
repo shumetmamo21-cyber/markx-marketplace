@@ -57,6 +57,7 @@ from markx.notifications import service as notifications
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
 from markx.orders.models import SellerOrder, SellerOrderStatus
+from markx.rules import service as rules
 from markx.sellers import names
 from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, kept_logo_file, logo_file
 from markx.sellers.models import (
@@ -360,6 +361,7 @@ class ApplicationInput:
     shop_latitude: float | None
     shop_longitude: float | None
     store_slug: str | None = None
+    rules_version: int | None = None
 
 
 def _refuse_while_owing(db: Session, user_id: uuid.UUID) -> None:
@@ -454,6 +456,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     except IntegrityError as exc:
         db.rollback()
         raise Conflict("store_slug_taken", "That store link is taken.") from exc
+    rules.applied(db, user.id, seller.id, data.rules_version)
     record_by(
         db, actor, "seller.apply", "seller", seller.id,
         after={"kind": seller.kind, "trade_name": seller.trade_name, "store_slug": slug},
