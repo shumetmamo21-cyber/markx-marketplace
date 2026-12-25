@@ -23,7 +23,7 @@ describe("a bill of an earlier shop comes first (D-131)", () => {
     // And so does an application that was begun before the bill came.
     const applying = read("app/[lang]/seller/[sellerId]/page.tsx");
     expect(applying.indexOf("<OwedBills")).toBeGreaterThan(0);
-    expect(applying.indexOf("<OwedBills")).toBeLessThan(applying.indexOf("<SubmitApplicationForm"));
+    expect(applying.indexOf("<OwedBills")).toBeLessThan(applying.indexOf("<ApplicationBoxes"));
   });
 
   it("has every word in both languages", () => {

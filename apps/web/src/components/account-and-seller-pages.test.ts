@@ -737,8 +737,11 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
 
   it("show an applicant what is missing first, and no numbers of a shop that has no orders yet", async () => {
     answers[SHOP] = { ...(answers[SHOP] as object), status: "applied", review_state: "draft", missing: ["payout_account"] };
+    answers[`${SHOP}/documents`] = [];
+    answers[`${SHOP}/payout-accounts`] = [];
+    answers[`${SHOP}/legal`] = { legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: null, licence_number: null, contact_phone: "+251911000000", shop_address: "Bole" };
     const html = await draw(OverviewPage);
-    expect(html).toContain(s.missingPayout);
+    expect(html).toContain(en.seller.payoutTitle);
     for (const no of [s.newOrders, s.salesMonth, s.quickTitle]) expect(html).not.toContain(no);
     expect(html).toContain(`>${s.submit}</button>`);
   });

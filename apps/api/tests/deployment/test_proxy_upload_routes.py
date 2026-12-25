@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from markx.core.config import Config
+from markx.core.settings_store import SETTINGS
 from markx.main import app
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -23,8 +24,9 @@ NGINX_CONF = REPO_ROOT / "infra/production/nginx/nginx.conf"
 SAMPLE_ID = "0b6f5c1e-8a39-4d7e-9a43-2f7c0d1e5b11"
 
 
-def _upload_location() -> tuple[str, str]:
-    """The pattern of the location that takes files, and its body limit."""
+def _upload_locations() -> list[tuple[str, str]]:
+    """The patterns of the locations that take files, and their body limits: the photos of
+    a shop's papers (D-156), then every other file."""
     text = TEMPLATE.read_text()
     blocks = re.findall(r"location ~ (\^/api/v1/\S+\$) \{(.*?)\n    \}", text, re.DOTALL)
     found = [
@@ -32,8 +34,16 @@ def _upload_location() -> tuple[str, str]:
         for pattern, body in blocks
         if (limit := re.search(r"client_max_body_size (\d+m);", body))
     ]
-    assert len(found) == 1, "exactly one location in the site template takes files"
-    return found[0]
+    assert len(found) == 2, "exactly two locations in the site template take files"
+    return found
+
+
+def _upload_location() -> tuple[str, str]:
+    """The one that takes every file but a paper."""
+    return _upload_locations()[1]
+
+
+PAPER = f"/api/v1/seller/{SAMPLE_ID}/documents"
 
 
 def _upload_paths() -> list[str]:
@@ -50,7 +60,7 @@ def _upload_paths() -> list[str]:
 
 
 def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> None:
-    pattern, _ = _upload_location()
+    patterns = [pattern for pattern, _ in _upload_locations()]
     paths = _upload_paths()
     # The eleven routes that take a file today: the two R17-1 found among
     # them, a shop's product suggestion, which carries its photos since
@@ -64,7 +74,9 @@ def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> No
     assert f"/api/v1/seller/{SAMPLE_ID}/listings" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/photos" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/digital-file" in paths
-    missing = [path for path in paths if not re.fullmatch(pattern, path)]
+    assert [bool(re.fullmatch(pattern, PAPER)) for pattern in patterns] == [True, False]
+    assert PAPER in paths
+    missing = [path for path in paths if not any(re.fullmatch(one, path) for one in patterns)]
     assert missing == [], f"upload routes nginx would refuse above 1 MB: {missing}"
 
 
@@ -84,8 +96,33 @@ def test_a_logo_and_a_gate_photo_may_be_as_large_as_the_largest_file_markx_store
     # Every other request keeps the 1 MB limit.
     assert re.search(r"client_max_body_size 1m;", NGINX_CONF.read_text())
     for json_path in ("/api/v1/auth/otp/request", f"/api/v1/me/addresses/{SAMPLE_ID}",
-                      "/api/v1/checkout", f"/api/v1/seller/{SAMPLE_ID}/store"):  # fmt: skip
-        assert not re.fullmatch(pattern, json_path), json_path
+                      "/api/v1/checkout", f"/api/v1/seller/{SAMPLE_ID}/store",
+                      f"{PAPER}/{SAMPLE_ID}/link", f"{PAPER}/{SAMPLE_ID}/end"):  # fmt: skip
+        for any_pattern, _ in _upload_locations():
+            assert not re.fullmatch(any_pattern, json_path), json_path
+
+
+def test_a_paper_may_be_as_large_as_the_api_takes_it() -> None:
+    """D-156: the largest photo of a phone's own camera, for one that cannot shrink it."""
+    _, limit = _upload_locations()[0]
+    spec = SETTINGS["sellers.document_max_bytes"]
+    assert spec.maximum == spec.default == 65_000_000
+    assert int(limit.removesuffix("m")) * 1_000_000 > spec.maximum
+    # Which body counts as large, as nginx reads it.
+    large = re.search(r'"~(\^\S+\$)" large;', NGINX_CONF.read_text())
+    assert large is not None
+    _, others = _upload_location()
+    edge = int(others.removesuffix("m")) * 1_000_000
+    sizes = {
+        edge - 1: False,
+        edge: True,
+        29_999_999: True,
+        65_000_000: True,
+        10**9: True,
+        900: False,
+    }
+    assert {size: bool(re.fullmatch(large.group(1), str(size))) for size in sizes} == sizes
+    assert '""                                      large;' in NGINX_CONF.read_text()
 
 
 # -- D-133 -------------------------------------------------------------------------------------
@@ -119,12 +156,23 @@ def test_files_on_their_way_wait_on_the_disk_and_are_few_at_once() -> None:
     takes_files = _location(f"~ {pattern}")
     at_once = re.search(r"limit_conn markx_uploads (\d+);", takes_files)
     assert at_once is not None
+    paper, paper_limit = _upload_locations()[0]
+    takes_papers = _location(f"~ {paper}")
+    large = re.search(r"limit_conn markx_large_uploads (\d+);", takes_papers)
+    assert large is not None
+    assert f"limit_conn markx_uploads {at_once.group(1)};" in takes_papers
     # What the API could be given at the same moment stays well within a
     # server's memory for it (`launch.sh`: 512 MB and as much of swap).
+    ordinary = int(at_once.group(1)) - int(large.group(1))
+    most = ordinary * int(limit.removesuffix("m")) + int(large.group(1)) * int(
+        paper_limit.removesuffix("m")
+    )
     assert int(at_once.group(1)) * int(limit.removesuffix("m")) <= 300
-    assert "limit_conn markx_uploads_of_one 6;" in takes_files
-    # A location's own limits replace the site's: it names that one again.
-    assert "limit_conn markx_connections 192;" in takes_files
+    assert most <= 300
+    for one in (takes_files, takes_papers):
+        assert "limit_conn markx_uploads_of_one 6;" in one
+        # A location's own limits replace the site's: it names that one again.
+        assert "limit_conn markx_connections 192;" in one
 
 
 def test_an_orders_own_link_is_not_written_into_the_error_log() -> None:

@@ -4,22 +4,26 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
 import { useActing } from "@/lib/acting";
-import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, sendForm, UPLOAD_TIMEOUT_MS } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { rulesChanged } from "@/lib/rules-changed";
+import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
+import { ACCOUNT_FIELDS, APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
 import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE, LINK } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
 import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
+import { useTyped } from "./useTyped";
 
 // The seller dashboard's forms (blueprint I.5, C.3). Each sends what the
 // member typed and shows the API's answer in words; the API checks the role,
 // the shop's state and every value again. Nothing here decides a rule.
 
-type T = Pick<Messages, "seller" | "apiErrors">;
+/** `applying`: the words for what the phone kept, where a form keeps something (D-156). */
+type T = Pick<Messages, "seller" | "apiErrors"> & { applying?: Pick<Messages["applying"], "kept"> };
 type Result = { error?: unknown };
 type Schemas = components["schemas"];
 
@@ -28,8 +32,9 @@ const optional = (form: FormData, name: string) => text(form, name) || null;
 
 /** One form: runs the call, shows the refusal in words, refreshes on success.
  * `button`: how its button looks where it takes something away. `closed`: it
- * cannot be sent now, and `children` say why. */
-function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false }: {
+ * cannot be sent now, and `children` say why. `typed`: what is typed stays on the phone until
+ * it has arrived. */
+function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false, typed }: {
   t: T;
   onSubmit: (form: FormData) => Promise<Result>;
   children: ReactNode;
@@ -38,11 +43,14 @@ function SellerForm({ t, onSubmit, children, label, done, reset = false, button 
   reset?: boolean;
   button?: string;
   closed?: boolean;
+  typed?: ReturnType<typeof useTyped>;
 }) {
   const { busy, act } = useActing();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   return (
     <form
+      ref={typed?.form}
+      onInput={typed?.onInput}
       // Never into the address, should it be sent before the scripts have come.
       method="post"
       className="space-y-3"
@@ -53,11 +61,13 @@ function SellerForm({ t, onSubmit, children, label, done, reset = false, button 
           setMessage(null);
           const { error } = await onSubmit(new FormData(element));
           setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: done ?? t.seller.saved, code: "" });
+          if (!error) typed?.sent();
           if (!error && reset) element.reset();
           return !error;
         });
       }}
     >
+      {typed?.back && t.applying ? <p role="status" className="text-sm font-semibold text-highland">{t.applying.kept}</p> : null}
       {children}
       {closed ? null : <button type="submit" disabled={busy} className={button}>{label}</button>}
       {message?.ok ? <DoneLine words={message.text} /> : null}
@@ -80,12 +90,14 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 
 /** `rules`: the terms for shops that hold today (D-153), read and accepted here; none until
  * the founder has published them. */
-export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { lang: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
+export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: string; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
+  const typed = useTyped(`new:${who}`, APPLICATION_FIELDS);
   return (
     <SellerForm
       t={t}
+      typed={typed}
       label={s.applySend}
       onSubmit={async (form) => {
         const { data, error } = await browserApi.POST("/api/v1/seller/applications", {
@@ -159,6 +171,8 @@ export function SubmitApplicationForm({ sellerId, missing, t }: { sellerId: stri
 
 // -- documents -----------------------------------------------------------------------
 
+/** Once a shop is approved, or its application is with MarkX: another paper beside the ones
+ * that are there. While it applies, each paper has a box of its own (`ApplicationBoxes`). */
 export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t: T; types: Messages["labels"]["docType"] }) {
   const s = t.seller;
   return (
@@ -169,7 +183,10 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
       reset
       onSubmit={async (form) => {
         if (!text(form, "expires_on")) form.delete("expires_on");
-        const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form);
+        const photo = form.get("file");
+        const small = photo instanceof File ? await shrinkPhoto(photo, PAPER) : null;
+        if (small) form.set("file", small, small.name);
+        const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form, UPLOAD_TIMEOUT_MS + (small?.size ?? 0) / 20);
         return ok ? {} : { error: body };
       }}
     >
@@ -181,36 +198,6 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
       <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className={FILE} /></Field>
       <Field label={s.docExpires}><input name="expires_on" type="date" className={FIELD} /></Field>
     </SellerForm>
-  );
-}
-
-/** Opens one of the shop's own documents behind a short-lived link the API
- * signs for this member (the link alone opens nothing). */
-export function OpenDocumentButton({ sellerId, documentId, t }: { sellerId: string; documentId: string; t: T }) {
-  const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const open = async () => {
-    setProblem(null);
-    setBusy(true);
-    const { data, error } = await browserApi.POST("/api/v1/seller/{seller_id}/documents/{document_id}/link", {
-      params: { path: { seller_id: sellerId, document_id: documentId } },
-    });
-    setBusy(false);
-    if (data) window.open(data.url, "_blank", "noopener");
-    else setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-  };
-  return (
-    <div className="inline-flex flex-col gap-1">
-      <button
-        type="button"
-        disabled={busy}
-        className={`${BUTTON_QUIET} text-sm`}
-        onClick={open}
-      >
-        {t.seller.docOpen}
-      </button>
-      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void open()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
-    </div>
   );
 }
 
@@ -260,9 +247,11 @@ export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; sto
 
 export function LegalForm({ sellerId, legal, t }: { sellerId: string; legal: Schemas["LegalOut"]; t: T }) {
   const s = t.seller;
+  const typed = useTyped(`${sellerId}:legal`, LEGAL_FIELDS);
   return (
     <SellerForm
       t={t}
+      typed={typed}
       label={s.save}
       onSubmit={(form) =>
         browserApi.PATCH("/api/v1/seller/{seller_id}/legal", {
@@ -371,12 +360,15 @@ export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: s
 }
 
 /** `proof` and `signIn`: what the owner shows before it is changed (D-133). */
-export function PayoutForm({ sellerId, proof, signIn, t, kinds }: { sellerId: string; proof: Proof; signIn: string; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
+/** `onSaved`: where it stands in the box of an application (D-156). */
+export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sellerId: string; proof: Proof; signIn: string; onSaved?: () => void; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
   const s = t.seller;
   const { needs, learn } = useMoneyProof(proof);
+  const typed = useTyped(`${sellerId}:account`, ACCOUNT_FIELDS);
   return (
     <SellerForm
       t={t}
+      typed={typed}
       label={s.payoutSave}
       reset
       closed={needs === "sign_in"}
@@ -392,6 +384,7 @@ export function PayoutForm({ sellerId, proof, signIn, t, kinds }: { sellerId: st
           },
         });
         learn(error);
+        if (!error) onSaved?.();
         return { error };
       }}
     >

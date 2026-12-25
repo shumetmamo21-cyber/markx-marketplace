@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { EarlierShops } from "@/components/admin/EarlierShops";
-import { DocumentReview, SellerDecision, SellerStanding } from "@/components/admin/StaffActions";
+import { PaperCheck } from "@/components/admin/PaperCheck";
+import { SellerDecision, SellerStanding } from "@/components/admin/StaffActions";
 import { Icon } from "@/components/Icon";
 import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
+import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -13,13 +15,15 @@ import { BACK } from "@/lib/icons";
 import { closedAs, codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { staffRules } from "@/lib/rules";
+import { PAPERS } from "@/lib/shops";
 import { staffTitled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/sellers/[id]">) => staffTitled(params, (t) => t.admin.navSellers);
 
 // One application: legal details, documents opened through five-minute
-// links (each access logged by the API), and the decision (AD-01).
+// links (each access logged by the API), and the decision (AD-01). Made for a phone in the
+// shop itself (D-156): each photo opens on this page beside what the shop wrote.
 export default async function SellerReviewPage({ params }: PageProps<"/[lang]/admin/sellers/[id]">) {
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
@@ -29,6 +33,19 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
   if (!seller) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   const a = staffRules(t.admin, (await api.GET("/api/v1/help", {})).data);
   const text = { admin: a, apiErrors: t.apiErrors };
+  const { legal } = seller;
+  /** What the shop wrote, beside the paper that must say the same. */
+  const facts = (type: string) =>
+    ([
+      [t.seller.legalName, legal.legal_name],
+      [t.seller.tradeName, legal.trade_name],
+      ...(type === "shop_photo" ? [[t.seller.shopAddress, legal.shop_address]] : [[t.seller.tin, legal.tin], [t.seller.licence, legal.licence_number]]),
+    ] as [string, string | null][]).filter((row): row is [string, string] => Boolean(row[1]));
+  // In the order in which the shop is asked for them.
+  const order = [...PAPERS.business, "other"] as string[];
+  const papers = seller.documents.toSorted((one, other) => order.indexOf(one.doc_type) - order.indexOf(other.doc_type));
+  const left = seller.documents.filter((one) => one.review_status === "pending").length;
+  const wrong = seller.documents.filter((one) => one.review_status === "rejected" && one.review_note).map((one) => `${codeLabel(t, "docType", one.doc_type)}: ${one.review_note}`).join(" · ").slice(0, 1000);
   return (
     <div className="space-y-5">
       <header className="space-y-1">
@@ -45,16 +62,38 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         <p>{fill(a.contact, { phone: seller.legal.contact_phone })}</p>
       </section>
       <EarlierShops shops={seller.earlier_shops} lang={lang} t={t} />
-      <section className="space-y-3">
-        <h2 className={HEADING}>{a.documents}</h2>
-        <ul className="grid gap-3 md:grid-cols-2">
-          {seller.documents.map((document) => (
-            <li key={document.id} className={`${CARD} space-y-2 p-4`}>
-              <p className="font-semibold">{codeLabel(t, "docType", document.doc_type)}</p>
-              <p className="text-sm text-slate">{fill(a.docStatus, { status: codeLabel(t, "documentStatus", document.review_status) })}{document.review_note ? ` · ${document.review_note}` : ""}</p>
-              <DocumentReview sellerId={seller.id} documentId={document.id} t={text} />
+      <section aria-labelledby="papers" className="space-y-3">
+        <div>
+          <h2 id="papers" className={HEADING}>{a.documents}</h2>
+          <p className="text-sm text-slate">{a.viewDocument}</p>
+          {seller.status === "applied" ? <p className="font-semibold">{left ? fill(a.papersLeft, { count: left }) : a.papersAllSeen}</p> : null}
+        </div>
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {papers.map((document) => (
+            <li key={document.id} className={`${CARD} space-y-3 p-4`} data-paper={document.doc_type}>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-extrabold">{codeLabel(t, "docType", document.doc_type)}</h3>
+                  <Mark tone={document.review_status === "accepted" ? "good" : document.review_status === "rejected" ? "problem" : "waiting"}>{codeLabel(t, "documentStatus", document.review_status)}</Mark>
+                </div>
+                <p className="text-sm text-slate">{formatDateTime(document.created_at, lang)}{document.expires_on ? ` · ${fill(t.seller.docExpiresOn, { date: formatDate(document.expires_on, lang) })}` : ""}</p>
+                {document.review_note ? <p className="text-sm font-semibold wrap-anywhere">{document.review_note}</p> : null}
+              </div>
+              <PaperCheck sellerId={seller.id} documentId={document.id} name={codeLabel(t, "docType", document.doc_type)} status={document.review_status} facts={facts(document.doc_type)} t={{ admin: a, applying: t.applying, apiErrors: t.apiErrors }} />
             </li>
           ))}
+          <li className={`${CARD} space-y-2 p-4`} data-paper="payout_account">
+            <h3 className="font-extrabold">{a.payoutTitle}</h3>
+            {seller.payout_accounts.length === 0 ? <p>{a.payoutNone}</p> : null}
+            {seller.payout_accounts.map((account) => (
+              <p key={account.id} className="wrap-anywhere">
+                <span className="block text-sm text-slate">{account.provider_name} · {codeLabel(t, "payoutKind", account.kind)} · {fill(t.seller.payoutEnding, { last4: account.account_last4 })}</span>
+                <span className="font-semibold">{account.account_name}</span>
+              </p>
+            ))}
+            <p className="text-sm text-slate">{t.seller.legalName}</p>
+            <p className="font-semibold wrap-anywhere">{seller.legal.legal_name}</p>
+          </li>
         </ul>
       </section>
       <section aria-labelledby="standing" className={`${CARD} space-y-3 p-4`}>
@@ -78,7 +117,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
       </section>
       {seller.status === "applied" ? (
         <Note as="section" tone="ask">
-          <SellerDecision sellerId={seller.id} t={text} />
+          <SellerDecision sellerId={seller.id} wrong={wrong} t={text} />
         </Note>
       ) : null}
     </div>

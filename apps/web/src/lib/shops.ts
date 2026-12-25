@@ -24,6 +24,19 @@ export function mayChangeApplication(reviewState: string): boolean {
   return reviewState === "draft" || reviewState === "needs_documents";
 }
 
+/** The papers that MarkX asks an applicant for, as the API has them (`REQUIRED_DOCUMENTS`); each
+ * has a box on the page of the application (D-156). */
+export const PAPERS = {
+  business: ["owner_id", "business_licence", "tin_certificate", "shop_photo"],
+  individual: ["owner_id"],
+} as const;
+
+/** The photo that counts of one paper: the one that staff accepted, else the last one. */
+export function newestPaper<P extends { doc_type: string; review_status: string }>(papers: readonly P[], type: string): P | null {
+  const mine = papers.filter((one) => one.doc_type === type);
+  return mine.findLast((one) => one.review_status === "accepted") ?? mine.at(-1) ?? null;
+}
+
 /** What an application still lacks (the API's codes, `document:owner_id` and
  * the like), as one line of words; "" when it lacks nothing. A code without
  * words stands as it is: better odd than left out. */

@@ -75,11 +75,13 @@ export const DRAFT_KEY = "markx_draft";
 /** And what the founder wrote for a rule and has not saved (`lib/rule-draft.ts`, D-153). */
 export const RULE_DRAFT_KEY = "markx_rule_draft";
 
+/** And what was typed while a shop applies (`lib/typed-kept.ts`, D-156). */
+export const TYPED_KEY = "markx_typed";
+
 /** Somebody has signed out: nothing they typed stays on the phone (D-147). */
 export function forgetDrafts(): void {
   try {
-    localStorage.removeItem(DRAFT_KEY);
-    localStorage.removeItem(RULE_DRAFT_KEY);
+    for (const key of [DRAFT_KEY, RULE_DRAFT_KEY, TYPED_KEY]) localStorage.removeItem(key);
   } catch {
     // no storage, so nothing was kept
   }

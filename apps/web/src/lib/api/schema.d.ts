@@ -4589,6 +4589,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/documents/{document_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Document End
+         * @description The day on which a paper ends, while the shop applies (D-156).
+         */
+        put: operations["set_document_end_api_v1_seller__seller_id__documents__document_id__end_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/documents/{document_id}/link": {
         parameters: {
             query?: never;
@@ -7465,6 +7485,14 @@ export interface components {
             waiting_since: string;
             /** Zone Code */
             zone_code: string;
+        };
+        /** DocumentEndIn */
+        DocumentEndIn: {
+            /**
+             * Expires On
+             * @description Null: the paper has none.
+             */
+            expires_on: string | null;
         };
         /** DocumentLinkOut */
         DocumentLinkOut: {
@@ -20238,6 +20266,42 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_document_end_api_v1_seller__seller_id__documents__document_id__end_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentEndIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

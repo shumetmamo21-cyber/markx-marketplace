@@ -51,6 +51,7 @@ from markx.sellers.schemas import (
     ApproveIn,
     BuyerPaymentAccountIn,
     BuyerPaymentAccountOut,
+    DocumentEndIn,
     DocumentLinkOut,
     DocumentOut,
     DocumentReviewIn,
@@ -218,14 +219,21 @@ def upload_document(
     expires_on: Annotated[date | None, Form()] = None,
 ) -> DocumentOut:
     ratelimit.hit(f"seller-document:{context.seller.id}", 30, timedelta(hours=1))
-    # Read one byte past the limit: enough to know the file is too large
-    # without holding an arbitrarily large upload in memory.
-    max_bytes = settings_store.get_int(db, "sellers.document_max_bytes")
-    data = file.file.read(max_bytes + 1)
     document = service.upload_document(
         db, context.principal.actor(request), context.seller,
-        doc_type=doc_type, data=data, expires_on=expires_on,
+        doc_type=doc_type, file=file.file, size=file.size or 0, expires_on=expires_on,
     )  # fmt: skip
+    return DocumentOut.model_validate(document)
+
+
+@router.put("/{seller_id}/documents/{document_id}/end", response_model=DocumentOut)
+def set_document_end(
+    document_id: uuid.UUID, body: DocumentEndIn, context: LegalOwner, request: Request, db: Db
+) -> DocumentOut:
+    """The day on which a paper ends, while the shop applies (D-156)."""
+    document = service.set_document_end(
+        db, context.principal.actor(request), context.seller, document_id, body.expires_on
+    )
     return DocumentOut.model_validate(document)
 
 

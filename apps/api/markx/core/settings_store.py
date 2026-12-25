@@ -98,11 +98,13 @@ _SPECS: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "sellers.document_max_bytes",
-        5_000_000,
+        # PROVISIONAL (P-156-3): as large as a phone's own camera writes a photo. The phone
+        # sends far less (D-156); nginx lets this much through on that one address.
+        65_000_000,
         "int",
         "Largest document photo a seller may upload, in bytes.",
         10_000,
-        20_000_000,
+        65_000_000,
     ),
     # Offers
     SettingSpec(

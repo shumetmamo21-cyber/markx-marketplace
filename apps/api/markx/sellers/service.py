@@ -24,7 +24,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, BinaryIO
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -48,6 +48,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFa
 from markx.core.ids import uuid7
 from markx.core.images import (
     NotAnImage,
+    TooManyPixels,
     sanitize_image,
 )
 from markx.core.security import constant_time_equal, encrypt_text, sign
@@ -78,6 +79,8 @@ from markx.trust import conflict
 
 DOCUMENT_LINK_SECONDS = 300  # blueprint D.3: links expire within five minutes
 MAX_DOCUMENTS_PER_SELLER = 40
+# A paper that is not a camera's JPEG is kept as one when it would be larger (D-156).
+PAPER_MOST_BYTES = 8_000_000
 # PROVISIONAL (F-03, D-083): an Ethiopian TIN has exactly ten digits; staff
 # still check it against the licence at review. Check a real licence; if the
 # length varies, relax this to 9 to 13 digits.
@@ -223,6 +226,7 @@ def application_missing(db: Session, seller: Seller) -> list[str]:
             select(SellerDocument.doc_type).where(
                 SellerDocument.seller_id == seller.id,
                 SellerDocument.review_status.in_(("pending", "accepted")),
+                SellerDocument.replaced_at.is_(None),
             )
         )
     )
@@ -564,30 +568,46 @@ def submit_application(db: Session, actor: Actor, seller: Seller) -> Seller:
 # -- documents -----------------------------------------------------------------
 
 
+def _may_change_application(seller: Seller) -> bool:
+    """Not sent yet, or sent back for papers."""
+    return seller.status == SellerStatus.APPLIED and seller.review_state in _EDITABLE_REVIEW_STATES
+
+
+def _refuse_ended(expires_on: date | None) -> None:
+    if expires_on is not None and expires_on < _today():
+        raise ValidationFailed("document_expired", "That document has already expired.")
+
+
 def upload_document(
     db: Session,
     actor: Actor,
     seller: Seller,
     *,
     doc_type: DocumentType,
-    data: bytes,
+    file: BinaryIO,
+    size: int,
     expires_on: date | None,
 ) -> SellerDocument:
     """Store one document photo in private storage.
 
     The picture is decoded and written out again, so a file that only claims
-    to be an image is refused and location data is dropped.
+    to be an image is refused and location data is dropped. `file` is read where
+    it lies: a phone's largest photo is never in memory as a whole (D-156).
+
+    Until the application goes out a new photo takes the place of the one before it, unless
+    staff accepted that one. The older one is kept (blueprint G.1) and shown to nobody.
     """
+    from markx.images.service import too_many_pixels
+
     assert actor.user_id is not None
     max_bytes = settings_store.get_int(db, "sellers.document_max_bytes")
-    if not data:
+    if size <= 0:
         raise ValidationFailed("document_empty", "The file is empty.")
-    if len(data) > max_bytes:
+    if size > max_bytes:
         raise ValidationFailed(
             "document_too_large", f"The photo must be under {max_bytes // 1_000_000} MB."
         )
-    if expires_on is not None and expires_on < _today():
-        raise ValidationFailed("document_expired", "That document has already expired.")
+    _refuse_ended(expires_on)
     count = db.scalar(
         select(func.count())
         .select_from(SellerDocument)
@@ -596,7 +616,9 @@ def upload_document(
     if (count or 0) >= MAX_DOCUMENTS_PER_SELLER:
         raise Conflict("too_many_documents", "This seller has too many documents on file.")
     try:
-        clean, content_type = sanitize_image(data)
+        clean, content_type = sanitize_image(file, most_bytes=PAPER_MOST_BYTES)
+    except TooManyPixels as exc:
+        raise too_many_pixels() from exc
     except NotAnImage as exc:
         raise ValidationFailed(
             "document_not_an_image", "Send a JPEG, PNG or WebP photo of the document."
@@ -606,6 +628,18 @@ def upload_document(
     # The key carries no personal data and cannot be guessed from the ids.
     file_key = f"seller-documents/{seller.id}/{document_id}-{secrets.token_hex(16)}"
     get_private_storage().put(file_key, clean, content_type)
+    # Held only now: neither the picture nor the store is waited for under a lock.
+    if doc_type != DocumentType.OTHER and _may_change_application(_lock(db, seller)):
+        db.execute(
+            update(SellerDocument)
+            .where(
+                SellerDocument.seller_id == seller.id,
+                SellerDocument.doc_type == doc_type.value,
+                SellerDocument.review_status != "accepted",
+                SellerDocument.replaced_at.is_(None),
+            )
+            .values(replaced_at=_now())
+        )
     document = SellerDocument(
         id=document_id,
         seller_id=seller.id,
@@ -621,6 +655,36 @@ def upload_document(
     record_by(
         db, actor, "seller_document.upload", "seller_document", document.id,
         after={"seller_id": str(seller.id), "doc_type": doc_type.value, "size_bytes": len(clean)},
+    )  # fmt: skip
+    return document
+
+
+def set_document_end(
+    db: Session, actor: Actor, seller: Seller, document_id: uuid.UUID, expires_on: date | None
+) -> SellerDocument:
+    """The day on which a paper ends, written beside its photo while the shop applies
+    (D-156). Once the application is out, staff look at what it says."""
+    seller = _lock(db, seller)
+    document = _document_of(db, seller.id, document_id)
+    if document.expires_on == expires_on:
+        return document
+    if (
+        not _may_change_application(seller)
+        or document.replaced_at is not None
+        or document.review_status != "pending"
+    ):
+        raise Conflict(
+            "application_locked",
+            "These details were sent for verification and can no longer be changed here.",
+        )
+    _refuse_ended(expires_on)
+    before = document.expires_on
+    document.expires_on = expires_on
+    db.flush()
+    record_by(
+        db, actor, "seller_document.set_end", "seller_document", document.id,
+        before={"expires_on": before.isoformat() if before else None},
+        after={"expires_on": expires_on.isoformat() if expires_on else None},
     )  # fmt: skip
     return document
 
@@ -734,6 +798,11 @@ def review_document(
     _refuse_own_seller(db, actor, seller_id, "seller_document.review")
     get_seller(db, seller_id, lock=True)
     document = _document_of(db, seller_id, document_id)
+    if document.replaced_at is not None:
+        raise Conflict(
+            "document_replaced",
+            "The shop has sent a newer photo of this paper. Load the page again.",
+        )
     if decision == "rejected" and not note:
         raise ValidationFailed("note_required", "Say why the document is rejected.")
     before = {"review_status": document.review_status}

@@ -77,10 +77,11 @@ def members_of(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
 
 
 def documents_of(db: Session, seller_id: uuid.UUID) -> list[SellerDocument]:
+    """Without the photos that the shop replaced before its application went out (D-156)."""
     return list(
         db.scalars(
             select(SellerDocument)
-            .where(SellerDocument.seller_id == seller_id)
+            .where(SellerDocument.seller_id == seller_id, SellerDocument.replaced_at.is_(None))
             .order_by(SellerDocument.created_at, SellerDocument.id)
         )
     )
