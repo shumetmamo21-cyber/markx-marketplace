@@ -32,11 +32,13 @@
   checked together (D-149); a message's button leads staff to its list also when they have to sign
   in first, and other small things (D-150); staff change their own password and authenticator, and
   get a new one by a link when it is lost (D-151); one line in Google's Cloud Shell leads the
-  founder through what needs the founder's own Google account (D-152, never run on the real one).
+  founder through what needs the founder's own Google account (D-152, never run on the real one);
+  the founder writes and publishes the terms, the privacy notice and the text about returns
+  (D-153, none is published).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-152 was deployed by the
+version the founder last put there; **none of D-126 to D-153 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,

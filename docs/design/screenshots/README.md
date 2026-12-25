@@ -33,3 +33,4 @@ The names say what a picture shows:
 - [A shop puts up its products in one sitting](one-sitting.md): 6 pages
 - [The staff area on a phone](staff-on-a-phone.md): 13 pages
 - [Staff change their own keys](staff-keys.md): 4 pages and the messages
+- [The rules of MarkX](rules.md): written, printed, published, read and accepted

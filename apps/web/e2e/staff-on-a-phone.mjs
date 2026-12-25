@@ -189,7 +189,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
     expect(same(await bar.getByRole('link').allInnerTexts(), [m.today, m.bar_orders, m.bar_money, m.more]), 'the bar of finance');
     await bar.getByRole('link', { name: m.more, exact: true }).tap();
     await staff.waitForURL(`${BASE}/en/admin/more`);
-    expect(same(await main(staff).locator('section a').evaluateAll((links) => links.map((link) => new URL(link.href).pathname.replace('/en/admin/', ''))), ['orders', 'bills', 'fees', 'exports', 'dashboard', 'ops', 'audit']), 'the pages of finance');
+    expect(same(await main(staff).locator('section a').evaluateAll((links) => links.map((link) => new URL(link.href).pathname.replace('/en/admin/', ''))), ['orders', 'bills', 'fees', 'exports', 'dashboard', 'ops', 'audit', 'rules']), 'the pages of finance');
     // The page of an application is refused as before, whatever the menu shows.
     expect((await call('GET', '/api/v1/admin/sellers?review_state=pending')).status === 403, 'finance may read the applications');
     console.log(`5 finance has its own ${waiting.length} lists, 7 pages, no goal${waiting.length ? '' : '; nothing waits, and the page says so'}`);

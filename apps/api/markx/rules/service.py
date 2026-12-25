@@ -240,7 +240,8 @@ def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: 
 
 def _changed_while_open() -> Conflict:
     return Conflict(
-        "markx_rules_changed", "The rules changed while the page was open. Load it again and read them."
+        "markx_rules_changed",
+        "The rules changed while the page was open. Load it again and read them.",
     )
 
 

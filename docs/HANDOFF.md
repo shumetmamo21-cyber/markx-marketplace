@@ -98,6 +98,28 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000 — The rules of MarkX, in the founder's words (25 December 2026, D-153)
+
+Part 4 of the founder's request for the night of 24 December 2026. Branch
+`claude/compassionate-sagan-mr6ze9-part4`, from `main` at `5dcbefd`. **Nothing deployed and
+nothing published: no server, account or paid resource.** Details: `docs/DECISIONS.md`, D-153.
+
+**For the founder, in plain words:**
+
+1. **"Rules of MarkX" in the staff area** (on your phone under "More") holds four texts: terms for
+   buyers, terms for shops, the privacy notice, returns. A first draft of each stands there in
+   both languages.
+2. **Give them to a lawyer:** "Print the draft for the lawyer" makes A4 pages or a PDF. Each gap
+   that only a lawyer or you can fill is marked.
+3. **When a text is ready,** write it there, save it, press "Publish" and choose its day. From then
+   on it is linked everywhere, new accounts read of it, and shops are asked to accept theirs.
+4. **Nothing is published by itself.** What needs you: the lawyer, and P-153-1 to P-153-4.
+
+**For the next engineer:** when a rule of MarkX changes, `test_the_numbers_of_the_first_drafts…`
+fails and says which sentence no longer tells the truth: change the draft, and tell the founder
+when a published text says it too. A form that can make an account gets `rulesShown`
+(`components/RulesSentence.tsx`). A new refusal of checkout goes into `lib/checkout-errors.ts`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000 — One visit to Google Cloud (24 December 2026, D-152)
 
 Part 3 of the founder's request for the night of 24 December 2026. Branch
