@@ -68,7 +68,7 @@ describe("notifications", () => {
   it("say from which day MarkX's rules hold, and lead to that version (D-155)", () => {
     const params = { version: 3, holds_from: "2027-03-15" };
     const said = describeNotification(en, "en", { template: "rules.buyers", params });
-    expect(said).toEqual({ text: "MarkX has published its terms for buyers. They hold from 15 Mar 2027. Tap to read them. There is nothing you need to do.", href: "/en/rules/buyers?version=3" });
+    expect(said).toEqual({ text: "MarkX has published version 3 of its terms for buyers. It holds from 15 Mar 2027. Tap to read it. There is nothing you need to do.", href: "/en/rules/buyers?version=3" });
     const other = describeNotification(am, "am", { template: "rules.privacy", params });
     expect(other.href).toBe("/am/rules/privacy?version=3");
     expect(other.text).not.toMatch(/[{}]/);

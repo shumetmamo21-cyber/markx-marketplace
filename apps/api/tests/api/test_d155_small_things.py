@@ -23,11 +23,11 @@ from markx.notifications.models import Notification, Outbox
 from markx.ops import staff_news, waiting
 from markx.ops.models import StaffEvent, StaffNoticeKind
 from markx.rules import service, telling
-from markx.rules.models import RuleTelling
+from markx.rules.models import RuleTelling, RuleText
 from markx.sellers.models import Seller
 from markx.worker.jobs import JOBS
 from tests.api.test_d153_the_rules_of_markx import _publish, _register
-from tests.conftest import ApiClient, error_code
+from tests.conftest import ApiClient, error_code, latest_code
 from tests.factories import (
     accept_staff_link,
     make_staff_link,
@@ -234,6 +234,38 @@ def test_whoever_registers_with_a_version_is_not_told_of_it_again(
     assert _register({"buyers": 1}).status_code == 201
     assert _run(db) == 1  # the founder
     assert _run(db) == 0
+
+
+def test_whoever_registered_in_the_moment_of_publishing_is_told_unless_they_were_shown_it(
+    db: DbSession, boss: ApiClient
+) -> None:
+    ApiClient().sign_in("0911990214")
+    _publish(boss, "buyers")
+    assert _register({"buyers": 1}).status_code == 201
+    # Both accounts came a moment after the publishing began.
+    published = db.scalars(select(RuleText.created_at)).one()
+    db.execute(
+        update(User).where(User.phone.is_distinct_from("+251" + BOSS[1:]))
+        .values(created_at=published + timedelta(seconds=1))
+    )  # fmt: skip
+    db.commit()
+    assert _run(db) == 2
+    assert len(_told(db, _id(db, "0911990214"))) == 1
+
+
+def test_the_same_code_works_again_once_the_new_version_was_shown(
+    db: DbSession, boss: ApiClient
+) -> None:
+    """The form keeps the code that was typed, so it must not be used up by the refusal."""
+    _publish(boss, "buyers")
+    phone, client = "0911990213", ApiClient()
+    asked = client.post("/auth/otp/request", json={"phone": phone, "language": "en"})
+    assert asked.status_code == 200
+    body = {"phone": phone, "code": latest_code(phone), "rules_seen": {}}
+    refused = client.post("/auth/otp/verify", json=body)
+    assert error_code(refused) == "markx_rules_changed"
+    again = client.post("/auth/otp/verify", json=body | {"rules_seen": {"buyers": 1}})
+    assert again.status_code == 200, again.text
 
 
 def test_a_version_that_waits_for_its_day_is_told_to_whoever_comes_before_it(

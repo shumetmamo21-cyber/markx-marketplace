@@ -59,7 +59,7 @@ function askedWords(p: Record<string, unknown>): Record<string, string> {
   return { words: typeof p.words === "string" ? p.words : "", note: typeof p.note === "string" && p.note ? ` ${p.note}` : "" };
 }
 
-/** The day from which a version of MarkX's rules holds (D-155). */
+/** A version of MarkX's rules and the day from which it holds (D-155). */
 function rulesDay(p: Record<string, unknown>, lang: Locale): Record<string, string> {
-  return typeof p.holds_from === "string" ? { day: formatDate(p.holds_from, lang) } : {};
+  return typeof p.holds_from === "string" ? { day: formatDate(p.holds_from, lang), version: typeof p.version === "number" ? String(p.version) : "" } : {};
 }

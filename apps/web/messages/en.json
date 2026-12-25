@@ -946,7 +946,7 @@
     "payment_not_reported": "The buyer has not asked MarkX for help with this order.",
     "description_required": "Say a few words about the item.",
     "markx_rules_changed": "MarkX's rules changed while this page was open. What you typed is kept. Open the new version on this page and read it, then press the button again.",
-    "rules_not_accepted": "Read the terms for shops and accept them first."
+    "rules_not_accepted": "Read the terms for shops and accept them first. What you typed is kept."
   },
   "seller": {
     "title": "Seller centre",
@@ -2342,8 +2342,8 @@
     "auth_telegram_removed": "The Telegram account, and the phone number that came with it, no longer belong to your MarkX account. You can connect another one.",
     "order_ended_by_staff": "MarkX staff ended order {code}. Read the reason; you can answer it for {days} days.",
     "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days.",
-    "rules_buyers": "MarkX has published its terms for buyers. They hold from {day}. Tap to read them. There is nothing you need to do.",
-    "rules_privacy": "MarkX has published its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do."
+    "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
+    "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

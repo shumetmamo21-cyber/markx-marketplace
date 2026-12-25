@@ -22,7 +22,7 @@ from markx.accounts.models import User, UserStatus
 from markx.core.ids import first_uuid7_of, uuid7
 from markx.notifications.models import Notification
 from markx.rules import service
-from markx.rules.models import RuleTelling, RuleText
+from markx.rules.models import AcceptedHow, RuleAcceptance, RuleTelling, RuleText
 
 # How many accounts one run goes through, for each text. It runs every minute.
 AT_ONCE = 1000
@@ -34,9 +34,11 @@ TEMPLATES = {kind.value: f"rules.{kind.value}" for kind in service.FOR_A_PERSON}
 
 
 def _until(text: RuleText) -> datetime:
-    """Accounts made before this moment have not been shown this version."""
+    """Accounts made after this moment were shown this version. A little later than its day
+    begins or than it was published: whoever registered in that very moment may have been
+    shown the one before it, and whoever was shown this one has accepted it."""
     day_begins = datetime.combine(text.holds_from, time.min, service.ADDIS_ABABA)
-    return max(text.created_at, day_begins.astimezone(UTC))
+    return max(text.created_at, day_begins.astimezone(UTC)) + SETTLED
 
 
 def tell_everybody(db: Session, now: datetime) -> int:
@@ -65,15 +67,22 @@ def _tell(db: Session, kind: str, now: datetime) -> int:
 def _go_on(db: Session, text: RuleText, row: RuleTelling, now: datetime) -> int:
     until, settled = _until(text), now - SETTLED
     query = (
-        select(User.id, User.status, User.created_at)
+        select(User.id, User.status, RuleAcceptance.id.label("accepted"))
         .where(User.created_at < until, User.id < first_uuid7_of(settled))
+        .outerjoin(
+            RuleAcceptance,
+            (RuleAcceptance.user_id == User.id)
+            & (RuleAcceptance.how == AcceptedHow.REGISTERED)
+            & (RuleAcceptance.kind == text.kind)
+            & (RuleAcceptance.version == text.version),
+        )
         .order_by(User.id)
         .limit(AT_ONCE)
     )
     if row.up_to_user_id is not None:
         query = query.where(User.id > row.up_to_user_id)
     people = db.execute(query).all()
-    told = [person.id for person in people if person.status == UserStatus.ACTIVE]
+    told = [one.id for one in people if one.status == UserStatus.ACTIVE and one.accepted is None]
     if told:
         params = {"version": text.version, "holds_from": text.holds_from.isoformat()}
         # Written by itself, without `notifications.notify`: that would send it on to Telegram.

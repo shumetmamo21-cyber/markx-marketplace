@@ -14194,17 +14194,19 @@ need no more confirming.
 1. **A shop that was closed while its application waited waits no more.** It is not counted on
    "Today", in the morning message or in the message about what came in, and is not on the list of
    those that wait, nor when MarkX had asked it for papers. "Seller applications" has a second view,
-   "Closed shops", the newest first, which says how each one ended; before, staff had no list of
+   "Closed shops", the one that applied last first, which says how each one ended; before, staff had no list of
    them. Its page offers no decision that would be refused. An applicant's earlier shops are shown
    as before. `sellers.selectors.waits_for_review` is the one rule.
 2. **The other lists of "What waits for you"** were looked at in the same way. One counted something
    that nobody could decide: an accepted invitation to the staff whose person was blocked since, or
-   joined through another invitation. It counts no more; the invitation stays on "Staff", where it
-   can be cancelled. In every other list each thing that is counted can still be decided.
+   joined through another invitation. It counts no more. No other list counts something that
+   nobody can decide any more; a courier's parcel counts from the moment its shop accepted the
+   order, as before (P-146-6), though staff send it once the shop has packed it.
 3. **When MarkX's rules change while a form stands open,** for an account (email, SMS, Telegram) or
    for a shop, the page says so, shows the version that holds now, and keeps everything that was
    typed. For a shop the box is empty again: a yes is for one version. The question in the Seller
-   centre does the same.
+   centre does the same. What was typed is lost only when the connection also breaks in the
+   moment in which the page is read again.
 4. **Everybody with an account is told once** when a version of the terms for buyers or of the
    privacy notice is published: in MarkX's own messages, from which day it holds, with the way to
    that very version. Also whoever registers between the publishing and its day, who was shown the
@@ -14236,7 +14238,7 @@ None checks less than before.
 
 ### 4. New tests
 
-`tests/api/test_d155_small_things.py` (9) and `closed-and-changed.test.ts` (3). They fail on the
+`tests/api/test_d155_small_things.py` (11) and `closed-and-changed.test.ts` (3). They fail on the
 code before D-155.
 
 ### 5. What remains
