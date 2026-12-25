@@ -115,7 +115,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const groups = await main(staff).locator('section').evaluateAll((all) => all.map((one) => [one.querySelector('h2').textContent, [...one.querySelectorAll('a')].map((link) => new URL(link.href).pathname.replace('/en/admin/', ''))]));
   expect(same(groups.map(([title]) => title), ['orders', 'shops', 'products', 'money', 'people', 'site'].map((key) => m[`group_${key}`])), `the groups: ${groups.map(([title]) => title)}`);
   const pages = groups.flatMap(([, paths]) => paths);
-  expect(pages.length === 27 && new Set(pages).size === 27, `${pages.length} pages under "More"`);
+  expect(pages.length === 28 && new Set(pages).size === 28, `${pages.length} pages under "More"`);
   await main(staff).getByRole('button', { name: words.en.admin.signOut }).waitFor();
   await main(staff).getByRole('link', { name: words.en.staffKeys.title }).waitFor();
   for (const lang of LANGS) {
@@ -123,7 +123,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
     await accessible(staff, `"More" (${lang})`);
     await shot(staff, `more-${lang}`);
   }
-  console.log('2 the bar: Today, Orders, Shops, Products, More, the open one marked; "More" has 27 pages in six groups');
+  console.log('2 the bar: Today, Orders, Shops, Products, More, the open one marked; "More" has 28 pages in six groups');
 
   // 3. On the smallest phone.
   const state = await context.storageState();
@@ -158,7 +158,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   watch(wide, 'staff on a wide screen');
   await wide.goto(`${BASE}/en/admin/bills`, { waitUntil: 'networkidle' });
   const side = wide.getByRole('navigation', { name: words.en.admin.title }).filter({ visible: true });
-  expect(await side.count() === 1 && await side.getByRole('link').count() === 29 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
+  expect(await side.count() === 1 && await side.getByRole('link').count() === 30 && await side.getByRole('heading').count() === 6, 'the menu beside the page');
   // And their own sign-in, beside "Sign out" (D-151).
   expect(await side.getByRole('link').last().innerText() === words.en.staffKeys.title, 'the own sign-in is not the last link beside the page');
   expect(await wide.locator('nav.bottom-bar').isVisible() === false, 'a bar at the bottom of a wide screen');
