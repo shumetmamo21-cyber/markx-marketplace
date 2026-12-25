@@ -68,7 +68,7 @@ It reads which paper is not right, and why.
 
 ## The answer in Telegram (D-159)
 
-Each with one button, “Open MarkX”, which leads to the shop's page.
+Each with one button, “Open in MarkX”, which leads to the shop's page.
 
 ### Approved
 
