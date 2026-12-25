@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { NeedsScript } from "@/components/NeedsScript";
 import { NotForStaff } from "@/components/NotForStaff";
 import { PageLink } from "@/components/PageLink";
+import { checkoutErrors } from "@/lib/checkout-errors";
 import { digitalWords } from "@/lib/checkout-steps";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -36,7 +37,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
       <NeedsScript words={t.cart.needsScript} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors, digital: digitalWords("buyer", t.digital), steps: t.steps }}
+        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps }}
         addresses={found(addresses)}
         zones={zonesWithAreas(found(zones))}
         lite={lite}

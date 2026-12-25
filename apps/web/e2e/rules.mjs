@@ -1,0 +1,246 @@
+// The rules of MarkX, in the founder's own words (D-153), against a running API (8000) and web
+// app (3000) filled by scripts/seed_demo.py (DEMO data), on a phone of 360 pixels:
+//
+//   MARKX_DEMO_TOTP_SECRET=SECRET node e2e/rules.mjs [screenshot-folder]
+//
+// 1. Before anything is published: no page, no link at the foot, in Help or for a new account,
+//    no question to a shop.
+// 2. The super administrator finds the four drafts, reads the gaps for the lawyer, and cannot
+//    publish them. They write one with the buttons for a heading and a list, save it, read it
+//    as everybody will, and publish it after one more question.
+// 3. Everybody reads it, with its day and version; the links are there. Somebody who makes an
+//    account reads one sentence. A shop that is there already is asked, goes on selling, and
+//    accepts; one that applies has to accept.
+// 4. A second version waits for its day, and the first one stays readable.
+// 5. The draft on A4 for the lawyer, without the bars of the page.
+//
+// It publishes, and what is published stays: it runs after the journeys that make accounts
+// and shops. The texts in it are examples.
+import { randomInt } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [shots] = process.argv.slice(2);
+const secret = process.env.MARKX_DEMO_TOTP_SECRET;
+expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const r = words.en.rules;
+const KINDS = ['buyers', 'shops', 'privacy', 'returns'];
+const EXAMPLE = {
+  en: { title: 'Who sells', text: 'EXAMPLE TEXT, not a real rule. The shop sells, **not MarkX**.', points: ['The shop sets the price.', 'You pay the shop.'] },
+  am: { title: 'ማን ይሸጣል', text: 'የምሳሌ ጽሑፍ፣ እውነተኛ ደንብ አይደለም። የሚሸጠው ሱቁ ነው፣ **ማርክኤክስ አይደለም**።', points: ['ዋጋውን የሚወስነው ሱቁ ነው።', 'የሚከፍሉት ለሱቁ ነው።'] },
+};
+const written = (lang, more = '') => `# ${EXAMPLE[lang].title}\n\n${EXAMPLE[lang].text}\n\n${EXAMPLE[lang].points.map((point) => `- ${point}`).join('\n')}${more}`;
+const addis = (days = 0) => new Date(Date.now() + (3 + 24 * days) * 3_600_000).toISOString().slice(0, 10);
+
+const browser = await chromium.launch();
+const opened = async (who, more = {}) => {
+  const context = await browser.newContext({ ...PHONE, ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
+  const page = await context.newPage();
+  watch(page, who);
+  return page;
+};
+const shot = async (page, picture, lang) => {
+  if (!shots) return;
+  await page.addStyleTag({ content: '.bottom-bar { position: static !important; }' });
+  await page.waitForTimeout(1_100);
+  for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${shots}/rules-${picture}-${device}-${lang}.png`, fullPage: true });
+  }
+};
+/** Checked at the widths of phones, and with letters twice as large. */
+const checked = async (page, label) => {
+  await accessible(page, label);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await fits(page, `${label}, 320 pixels`);
+  await page.setViewportSize(PHONE.viewport);
+  await letters(page, 2);
+  await fits(page, `${label}, letters twice as large`);
+  await letters(page, 1);
+};
+const go = (page, lang, path) => page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
+const foot = (page) => page.locator('footer a[href*="/rules/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+
+try {
+  // 1. Before.
+  const visitor = await opened('a visitor');
+  for (const kind of KINDS) expect((await go(visitor, 'en', `/rules/${kind}`)).status() === 404, `${kind} has a page before it is published`);
+  await go(visitor, 'en', '/help');
+  expect(same(await foot(visitor), []), 'a link at the foot before anything is published');
+  expect(!(await visitor.locator('#help-rules').count()), 'Help speaks of rules that are not published');
+  await go(visitor, 'en', '/register');
+  expect(!(await main(visitor).locator('a[href*="/rules/"]').count()), 'a sentence for a new account before anything is published');
+  const owner = await opened('the shop');
+  await go(owner, 'en', '/sign-in?next=/en/seller');
+  await signIn(owner, SHOPS['merkato-mobile']);
+  await owner.waitForURL(/\/en\/seller\/[0-9a-f-]+/);
+  const [centre] = /\/seller\/[0-9a-f-]+/.exec(owner.url());
+  await go(owner, 'en', centre);
+  expect(!(await owner.locator('#ask-rules').count()), 'the shop is asked before anything is published');
+  console.log('1 nothing is published: no page, no link, nobody is asked');
+
+  // 2. Writing and publishing on a phone.
+  const boss = await opened('the super administrator');
+  await signInStaff(boss, secret);
+  const staff = caller(boss);
+  for (const lang of ['am', 'en']) {
+    await go(boss, lang, '/admin/more');
+    await main(boss).getByRole('link', { name: words[lang].admin.navRules }).tap();
+    await boss.waitForURL(`${BASE}/${lang}/admin/rules`);
+    await boss.getByRole('heading', { level: 1, name: words[lang].rules.adminTitle }).waitFor();
+    expect((await main(boss).getByText(words[lang].rules.stateNone).count()) === 4, `not four texts that are not published (${lang})`);
+    await checked(boss, `the four texts (${lang})`);
+    await shot(boss, 'staff', lang);
+    await go(boss, lang, '/admin/rules/shops');
+    await main(boss).locator('mark').first().waitFor();
+    await checked(boss, `a first draft (${lang})`);
+    await shot(boss, 'first-draft', lang);
+    await boss.setViewportSize(PHONE.viewport);
+  }
+  const publish = main(boss).getByRole('button', { name: r.publish, exact: true });
+  expect(await publish.isDisabled(), 'a first draft with gaps for the lawyer can be published');
+  // As with a thumb: words, then the button for the line they stand in.
+  const area = main(boss).locator('textarea');
+  const sign = (name) => main(boss).getByRole('button', { name, exact: true }).tap();
+  for (const [lang, name] of [['am', r.language_am], ['en', r.language_en]]) {
+    await main(boss).getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+    const { title, text, points } = EXAMPLE[lang];
+    await area.fill('');
+    await area.pressSequentially(title);
+    await sign(r.heading);
+    await area.press('Enter');
+    await area.pressSequentially(text);
+    for (const point of points) {
+      await area.press('Enter');
+      await area.pressSequentially(point);
+      await sign(r.point);
+    }
+    expect((await area.inputValue()) === `# ${title}\n${text}\n${points.map((point) => `- ${point}`).join('\n')}`, `what the buttons made: ${await area.inputValue()}`);
+    const preview = main(boss).locator('section[aria-labelledby=preview]');
+    await preview.getByRole('heading', { name: title }).waitFor();
+    expect((await preview.getByRole('listitem').count()) === 2 && (await preview.locator('strong').count()) === 1, `the preview (${lang})`);
+  }
+  await main(boss).getByText(r.publishSaveFirst).waitFor();
+  expect(await publish.isDisabled(), 'what is not saved can be published');
+  await sign(r.save);
+  await main(boss).getByText(r.allSaved).waitFor();
+  expect((await go(visitor, 'en', '/rules/shops')).status() === 404, 'saving published it');
+  await publish.tap();
+  await main(boss).getByRole('button', { name: r.publishNo }).tap();
+  expect((await go(visitor, 'en', '/rules/shops')).status() === 404, '"Not now" published it');
+  await publish.tap();
+  await checked(boss, 'the last question before publishing');
+  await shot(boss, 'publish', 'en');
+  await boss.setViewportSize(PHONE.viewport);
+  await main(boss).getByRole('button', { name: r.publishYes }).tap();
+  await main(boss).locator('section[aria-labelledby=versions]').getByRole('link').first().waitFor();
+  for (const kind of ['buyers', 'privacy', 'returns']) {
+    const { body: draft } = await staff('GET', `/api/v1/admin/rules/${kind}`);
+    const saved = await staff('PUT', `/api/v1/admin/rules/${kind}`, { body_en: written('en'), body_am: written('am'), revision: draft.revision });
+    const done = await staff('POST', `/api/v1/admin/rules/${kind}/publish`, { revision: saved.body.revision, holds_from: addis() });
+    expect(done.status === 200, `publishing ${kind}: ${JSON.stringify(done.body)}`);
+  }
+  console.log('2 the drafts have gaps and cannot be published; one is written with the buttons, saved, read and published on the phone');
+
+  // 3. What everybody reads, and who is asked.
+  for (const lang of ['am', 'en']) {
+    await go(visitor, lang, '/help');
+    expect(same(await foot(visitor), KINDS.map((kind) => `/${lang}/rules/${kind}`)), `the links at the foot (${lang}): ${await foot(visitor)}`);
+    await visitor.locator('#help-rules').waitFor();
+    await checked(visitor, `Help with the rules (${lang})`);
+    await visitor.locator('footer').getByRole('link', { name: words[lang].rules.names.shops }).tap();
+    await visitor.waitForURL(`${BASE}/${lang}/rules/shops`);
+    await visitor.getByRole('heading', { level: 1, name: words[lang].rules.names.shops }).waitFor();
+    await visitor.getByRole('heading', { level: 2, name: EXAMPLE[lang].title }).waitFor();
+    await visitor.waitForLoadState('networkidle');
+    await checked(visitor, `a published text (${lang})`);
+    await shot(visitor, 'published', lang);
+    await visitor.setViewportSize(PHONE.viewport);
+    await go(visitor, lang, '/register');
+    const links = await main(visitor).locator('form a[href*="/rules/"]').evaluateAll((found) => found.map((link) => link.getAttribute('href')));
+    expect(same([...links].sort(), [`/${lang}/rules/buyers`, `/${lang}/rules/privacy`]), `the sentence for a new account (${lang}): ${links}`);
+    await checked(visitor, `making an account (${lang})`);
+    await shot(visitor, 'register', lang);
+    await visitor.setViewportSize(PHONE.viewport);
+  }
+  await visitor.fill('input[name=name]', 'Demo Reader');
+  await visitor.fill('input[name=email]', `demo-reader-${randomInt(1e9)}@example.com`);
+  await visitor.fill('input[name=password]', 'demo-only-long-password-1');
+  await main(visitor).locator('form button[type=submit]').tap();
+  await visitor.waitForURL(`${BASE}/en/account`);
+  // Applying to sell: the terms have to be accepted.
+  for (const lang of ['am', 'en']) {
+    await go(visitor, lang, '/seller');
+    await main(visitor).locator('input[name=rules]').waitFor();
+    await checked(visitor, `applying to sell (${lang})`);
+    await shot(visitor, 'apply', lang);
+    await visitor.setViewportSize(PHONE.viewport);
+  }
+  const apply = caller(visitor);
+  const application = { kind: 'business', legal_name: 'Demo Reader PLC', trade_name: 'Demo Reader', tin: String(randomInt(1e9, 9e9)), contact_phone: `0918${String(randomInt(1e6)).padStart(6, '0')}`, shop_address: 'Bole, Addis Ababa' };
+  const refused = await apply('POST', '/api/v1/seller/applications', application);
+  expect(refused.status === 422 && refused.body.error.code === 'rules_not_accepted', `an application without the terms: ${JSON.stringify(refused.body)}`);
+  for (const [field, value] of Object.entries(application)) if (field !== 'kind') await main(visitor).locator(`[name=${field}]`).fill(value);
+  await main(visitor).locator('input[name=rules]').tap();
+  await main(visitor).getByRole('button', { name: words.en.seller.applySend }).tap();
+  await visitor.waitForURL(/\/en\/seller\/[0-9a-f-]+$/);
+  await main(visitor).getByRole('heading', { level: 1 }).waitFor();
+  expect(!(await visitor.locator('#ask-rules').count()), 'a shop that accepted when it applied is asked again');
+  // The shop that was there before.
+  for (const lang of ['am', 'en']) {
+    await go(owner, lang, centre);
+    await owner.locator('#ask-rules').waitFor();
+    await checked(owner, `the shop is asked (${lang})`);
+    await shot(owner, 'shop-asked', lang);
+    await owner.setViewportSize(PHONE.viewport);
+  }
+  expect(((await caller(owner)('GET', `/api/v1${centre}`)).body).status === 'active', 'the shop does not go on selling');
+  await owner.getByRole('button', { name: r.shopAccept }).tap();
+  await owner.locator('#ask-rules').waitFor({ state: 'detached' });
+  await go(boss, 'en', `/admin/sellers/${centre.split('/').at(-1)}`);
+  await main(boss).getByText('Terms for shops: version 1 accepted on').waitFor();
+  console.log('3 everybody reads it; a new account reads one sentence; a new shop has to accept, and one that was there is asked and goes on selling');
+
+  // 4. A second version, from tomorrow on.
+  const { body: draft } = await staff('GET', '/api/v1/admin/rules/privacy');
+  const saved = await staff('PUT', '/api/v1/admin/rules/privacy', { body_en: written('en', '\n\nMore.'), body_am: written('am', '\n\nተጨማሪ።'), revision: draft.revision });
+  const second = await staff('POST', '/api/v1/admin/rules/privacy/publish', { revision: saved.body.revision, holds_from: addis(1) });
+  expect(second.status === 200, `a second version: ${JSON.stringify(second.body)}`);
+  for (const lang of ['am', 'en']) {
+    await go(visitor, lang, '/rules/privacy');
+    await main(visitor).getByRole('link', { name: words[lang].rules.readVersion.replace('{version}', '2') }).waitFor();
+    expect((await main(visitor).locator('section[aria-labelledby=versions]').getByRole('link').count()) === 2, `the versions (${lang})`);
+    await checked(visitor, `a text with a version to come (${lang})`);
+    await shot(visitor, 'two-versions', lang);
+    await visitor.setViewportSize(PHONE.viewport);
+  }
+  await main(visitor).getByRole('link', { name: r.readVersion.replace('{version}', '2') }).tap();
+  await main(visitor).getByText('This version does not hold yet').waitFor();
+  expect((await go(visitor, 'en', '/rules/privacy?version=9')).status() === 404, 'a version that never was has a page');
+  console.log('4 a second version waits for its day; the first one holds and both are read');
+
+  // 5. For the lawyer.
+  await go(boss, 'en', '/admin/rules/returns/print');
+  await checked(boss, 'the page to print');
+  await shot(boss, 'print', 'en');
+  await boss.emulateMedia({ media: 'print' });
+  for (const part of ['header >> nth=0', '.bottom-bar', '[data-screen]']) {
+    const found = boss.locator(part).first();
+    expect(!(await found.count()) || !(await found.isVisible()), `${part} stands on paper`);
+  }
+  expect((await main(boss).locator('article:visible').count()) === 2, 'not both languages on paper');
+  const paper = await boss.pdf({ preferCSSPageSize: true });
+  const sizes = [...paper.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/g)].map(([, width, height]) => [Math.round(width), Math.round(height)]);
+  expect(sizes.length >= 2 && sizes.every(([width, height]) => Math.abs(width - 595) <= 1 && Math.abs(height - 842) <= 1), `not A4: ${JSON.stringify(sizes)}`);
+  console.log(`5 the draft on ${sizes.length} pages of A4, both languages, without the bars of the page`);
+
+  nothingElseWentWrong([['a visitor', 422]]);
+  console.log('the rules of MarkX: PASSED');
+} finally {
+  await browser.close();
+}

@@ -2,12 +2,12 @@
 // in guest-checkout.test.ts. Every rule is the API's: the page only shows
 // what it allows and sends the guest's choices.
 
-import { apiErrorText, type Locale, type Messages } from "./i18n";
+import { type ErrorTexts, apiErrorText, type Locale, type Messages } from "./i18n";
 
 /** A refusal in words for the guest's page: the guest checkout's own words
  * first (kept in its own section, so no other page carries them, D-107's
  * page weight), then the words every page shares. Never the raw code. */
-export function guestErrorText(t: Pick<Messages, "guest" | "apiErrors">, code: string): string {
+export function guestErrorText(t: ErrorTexts & Pick<Messages, "guest">, code: string): string {
   const own: Record<string, string> = t.guest.errors;
   return own[code] ?? apiErrorText(t, code);
 }

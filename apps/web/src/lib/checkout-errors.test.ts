@@ -1,0 +1,44 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+import { CHECKOUT_ERRORS, checkoutErrors } from "./checkout-errors";
+import { apiErrorText } from "./i18n";
+
+// D-153: checkout is nearly full, and links to the rules of MarkX stand at its foot once they
+// are published. So it carries the refusals it can get and no others. One that is missing
+// would read "Something went wrong": the list is held to the API's own code (as D-124, D-150).
+
+const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
+const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py")).map((file) => readFileSync(join(API, folder, file), "utf8"));
+/** All that a checkout runs through: orders with their prices, delivery, money and the item
+ * itself; the person, their address and the checks on any request. */
+const SOURCES = [
+  ...["orders", "core", "delivery", "offers", "payments"].flatMap(python),
+  ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map((file) => readFileSync(join(API, file), "utf8")),
+].join("\n");
+const OWN = ["network_unavailable", "server_unavailable", "unknown"];
+
+describe("the refusals checkout gets", () => {
+  it("are those its part of the API can give, and no others", () => {
+    const given = Object.keys(en.apiErrors).filter((code) => SOURCES.includes(`"${code}"`));
+    expect(given).toEqual(expect.arrayContaining(["price_changed", "out_of_stock", "too_many_open_orders", "phone_invalid", "bot_check_failed"]));
+    expect([...new Set([...given, ...OWN])].sort()).toEqual([...CHECKOUT_ERRORS].sort());
+  });
+
+  it("read as they do everywhere, and are fewer than half", () => {
+    for (const messages of [en, am]) for (const code of CHECKOUT_ERRORS) expect(apiErrorText({ apiErrors: checkoutErrors(messages) }, code), code).toBe(messages.apiErrors[code]);
+    const weight = (words: object) => new TextEncoder().encode(JSON.stringify(words)).length;
+    expect(weight(checkoutErrors(am))).toBeLessThan(weight(am.apiErrors) * 0.5);
+  });
+
+  it("belong to forms that ask only that part of the API", () => {
+    const asked = ["Checkout", "GuestCheckout", "CheckoutParts", "NewAddress"].flatMap((file) =>
+      [...readFileSync(fileURLToPath(new URL(`../components/${file}.tsx`, import.meta.url)), "utf8").matchAll(/"\/api\/v1\/([^"]*)"/g)].map(([, path]) => path!));
+    expect([...new Set(asked)].sort()).toEqual(["checkout", "checkout/guest", "checkout/guest/again", "checkout/guest/quote", "checkout/quote", "me", "me/addresses"]);
+  });
+});

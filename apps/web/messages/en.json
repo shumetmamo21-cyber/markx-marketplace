@@ -3191,7 +3191,7 @@
     "point": "Point of a list",
     "field": "The text in {language}",
     "notSaved": "Not saved yet.",
-    "allSaved": "Everything is saved. Only staff see it.",
+    "allSaved": "Everything is saved. Only staff see this draft.",
     "save": "Save the draft",
     "preview": "This is how it will look",
     "publish": "Publish",

@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
+import { formatDate } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { gapsIn, type RuleKind, withSign } from "@/lib/rule-text";
 import type { EditorTexts } from "@/lib/rule-words";
-import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING } from "@/lib/ui";
+import { AREA, BUTTON, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
 import { RuleText } from "../RuleText";
@@ -45,11 +47,10 @@ export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleK
     const field = area.current;
     if (!field) return;
     const made = withSign(field.value, field.selectionStart, field.selectionEnd, sign);
-    setBody((now) => ({ ...now, [shown]: made.body }));
-    requestAnimationFrame(() => {
-      field.focus();
-      field.setSelectionRange(made.to, made.to);
-    });
+    // At once, so that what is typed next stands behind the sign.
+    flushSync(() => setBody((now) => ({ ...now, [shown]: made.body })));
+    field.focus();
+    field.setSelectionRange(made.to, made.to);
   }
 
   async function send(call: () => Promise<{ error?: unknown }>) {
@@ -116,10 +117,10 @@ export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleK
             <input type="date" name="holds_from" required min={today} value={day} onChange={(event) => setDay(event.target.value)} className={FIELD} />
           </label>
           {asking ? (
-            <div className="space-y-3 rounded-card border border-clay p-3">
-              <p ref={ask} tabIndex={-1} className="font-semibold">{fill(r.publishSure, { version: newest + 1, date: day })}</p>
+            <div className="space-y-3 rounded-card border border-highland p-3">
+              <p ref={ask} tabIndex={-1} className="font-semibold">{fill(r.publishSure, { version: newest + 1, date: formatDate(day, lang) })}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={() => void publish()} className={BUTTON_FINAL}>{r.publishYes}</button>
+                <button type="button" disabled={busy} onClick={() => void publish()} className={BUTTON}>{r.publishYes}</button>
                 <button type="button" disabled={busy} onClick={() => setAsking(false)} className={BUTTON_QUIET}>{r.publishNo}</button>
               </div>
               {problem ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null}
