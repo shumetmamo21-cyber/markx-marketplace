@@ -5,9 +5,9 @@ The founder opens Google Cloud Shell on a phone and pastes one line
 files that the visit needs, this one and `google_visit_server.py`, and nothing else (D-160):
 
     cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit \\
-      && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all \\
-      https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py \\
-      && python3 markx-visit/google_visit.py
+      && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all \\
+      https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; \\
+      do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 
 It then asks before each of five steps, in Amharic and English:
 
@@ -99,8 +99,8 @@ GOOGLE_PASSWORD = re.compile(r"[a-z]{16}", re.IGNORECASE)
 ANSWER = "MARKX-ANSWER:"
 
 # The other file of the visit, as it was when this one was written. They are loaded one after
-# the other: when a new version came in between, or one of them did not arrive whole, the
-# visit does not begin. A test holds the two together.
+# the other: when a new version came in between, the visit does not begin. (A file that breaks
+# off on the way is loaded again by the line itself.) A test holds the two together.
 SERVER_FILE = "8c3091b3938356b5e9cd7983372cb8a0e350b0e3aad068f19b9246d5faaa3c20"
 # Google's own page for choosing an account, which leads back to Cloud Shell.
 CHOOSE_ACCOUNT = (

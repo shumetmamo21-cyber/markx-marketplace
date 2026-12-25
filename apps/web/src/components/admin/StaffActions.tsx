@@ -706,21 +706,25 @@ export function NewOptionForm({ attributeId, t }: { attributeId: string; t: T })
 type Names = { am: string; en: string };
 
 /** The names of a product's detail, or of one of its choices (`option`), as they are, to be
- * corrected (D-160). Only what was changed is sent: what somebody else corrected meanwhile in
- * the other language stays. */
+ * corrected (D-160). Only what was changed here since it was shown or saved is sent: what
+ * somebody else corrected meanwhile in the other language stays. */
 export function CorrectNamesForm({ attributeId, option, names, t }: { attributeId: string; option?: string; names: Names; t: T }) {
   const a = t.admin;
+  const [known, setKnown] = useState(names);
   const [labelAm, labelEn] = option ? [a.labelAm, a.labelEn] : [a.nameAm, a.nameEn];
   return (
     <StaffForm
       t={t}
       label={a.namesSave}
-      onSubmit={(form) => {
-        const changed = Object.fromEntries((["am", "en"] as const).map((lang) => [lang, text(form, lang)] as const).filter(([lang, name]) => name !== names[lang]));
-        return browserApi.PATCH("/api/v1/admin/catalog/attributes/{attribute_id}/names", {
+      onSubmit={async (form) => {
+        const typed = { am: text(form, "am"), en: text(form, "en") };
+        const changed = Object.fromEntries((["am", "en"] as const).filter((lang) => typed[lang] !== known[lang]).map((lang) => [lang, typed[lang]]));
+        const answer = await browserApi.PATCH("/api/v1/admin/catalog/attributes/{attribute_id}/names", {
           params: { path: { attribute_id: attributeId } },
           body: { ...(option ? { option } : {}), ...changed },
         });
+        if (!answer.error) setKnown(typed);
+        return answer;
       }}
     >
       <div className="grid gap-2 sm:grid-cols-2">

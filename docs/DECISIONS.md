@@ -14515,7 +14515,7 @@ confirming.
 ### 1. The visit to Google Cloud speaks at once
 
 - **The line says a word before it loads anything,** and then loads two files of about 110 KB, not the
-  whole repository of 184 MB. The first knows the second by its SHA-256: when they do not fit, because a new
+  whole repository of 184 MB; a file that breaks off on the way is loaded again, and the line says so. The first knows the second by its SHA-256: when they do not fit, because a new
   version is just arriving, nothing begins, and the visit says to paste the line again in five minutes.
 - **Before the first question to Google** it says that Google may ask for permission, and to press
   "Authorize". When the account that is open cannot see MarkX's project, it says which one is open and
@@ -14533,13 +14533,14 @@ confirming.
 - **The page of a link** (D-151, D-158) has the Telegram sign-in on it. When the link does not work for the
   account that is open, it says which one that is and that the link may belong to another one; the
   link stays in the tab, so that it works after the change without being opened again.
-- **A Telegram account that has no account on MarkX** makes none on these two pages.
+- **A Telegram account that has no account on MarkX** makes none on these two pages, as long as MarkX asks
+  before it makes one (D-120), as it ships.
 - **All of it reads the same for everybody.** MarkX does not say whether an account belongs to its staff.
 
 ### 3. The names of a product's details
 
 - **"Catalogue setup" corrects the Amharic and the English name** of a detail and of each of its choices,
-  such as "Colour" and "Black". Products, filters and carts have the new name at once; an order keeps the
+  such as "Colour" and "Black". Products, filters and carts have the new name within a minute; an order keeps the
   words it was placed with. Only what was changed is sent, and the record of actions keeps both.
 - **A correction that the founder took** and that stands there now is finished at once (D-157).
 
@@ -14554,6 +14555,7 @@ confirming.
 | `test_d152_google_visit.py` | The pasted line is the new one, in both languages of the runbook |
 | `staff-next.test.ts` | Whoever is signed in also has the way to another account, which keeps the page they came for |
 | `staff-keys.test.ts` | Two tests more |
+| The journey `setup-and-account` | Presses "Add an option" by its name: a detail's card has more than one fold now |
 
 None checks less than before.
 

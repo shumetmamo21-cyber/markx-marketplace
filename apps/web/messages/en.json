@@ -3174,7 +3174,7 @@
     "another": "Sign out and use another Telegram account",
     "withTelegram": "Sign out and sign in with Telegram",
     "stepWrong": "That did not work. Check the password and the code, and whether {who} is the Telegram account of your staff account.",
-    "unknownTelegram": "This Telegram account has no account on MarkX, so nobody is signed in. Change to your other number in the Telegram app, then start again."
+    "unknownTelegram": "This Telegram account has no account on MarkX, so nobody is signed in. Change to your other number in the Telegram app, then start again. Is this your only one? Then first connect Telegram to your MarkX account, on its account page."
   },
   "rules": {
     "names": {

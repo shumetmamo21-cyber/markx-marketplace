@@ -13,7 +13,9 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -83,6 +85,46 @@ def test_the_pasted_line_speaks_first_loads_two_files_and_leaves_nothing(
     assert not (phone.home / "markx-visit").exists()
 
 
+def test_a_file_that_breaks_off_is_loaded_again_and_never_run(
+    world: GoogleAndTheServer, phone: Phone, tmp_path: Path
+) -> None:
+    """With the real `curl`: the first file breaks off, the second would arrive whole."""
+    half = VISIT.read_bytes()
+    asked: list[str] = []
+
+    class GitHub(BaseHTTPRequestHandler):
+        def log_message(self, *_: object) -> None:
+            pass
+
+        def do_GET(self) -> None:
+            name = self.path.rsplit("/", 1)[1]
+            asked.append(name)
+            data = (VISIT.parent / name).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(half[:30_000] if len(asked) == 1 else data)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), GitHub)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    (world.bin / "python3").symlink_to(world.python)
+    line = LINE.replace(
+        "https://raw.githubusercontent.com", f"http://127.0.0.1:{server.server_address[1]}"
+    )
+    done = subprocess.run(
+        ["bash", "-c", line], input="n\n" * 5 + "\n", capture_output=True, text=True, check=False,
+        timeout=60, encoding="utf-8",
+        env={"PATH": f"{world.bin}:/usr/bin:/bin", "HOME": str(phone.home), "LANG": "C.UTF-8",
+             "NO_PROXY": "*", "no_proxy": "*"},
+    )  # fmt: skip
+    server.shutdown()
+    server.server_close()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("አሁንም እየሞከርኩ ነው / still trying") == 1
+    assert asked == ["google_visit.py", "google_visit.py", "google_visit_server.py"]
+    assert done.stdout.count("left out") == 5
+
+
 def test_a_folder_that_holds_something_else_is_not_removed(
     world: GoogleAndTheServer, phone: Phone
 ) -> None:
@@ -107,7 +149,7 @@ def _run(world: GoogleAndTheServer, phone: Phone, script: Path) -> subprocess.Co
 def test_the_two_files_know_each_other(
     world: GoogleAndTheServer, phone: Phone, tmp_path: Path
 ) -> None:
-    """A new version that arrives between the two, or half a file, begins no visit."""
+    """A new version that arrives between the two begins no visit."""
     named = re.search(r'^SERVER_FILE = "([0-9a-f]{64})"$', VISIT.read_text(encoding="utf-8"), re.M)
     assert named is not None
     assert named.group(1) == hashlib.sha256(SERVER.read_bytes()).hexdigest(), (

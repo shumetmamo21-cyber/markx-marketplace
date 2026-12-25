@@ -20,11 +20,11 @@ at the end.
 3. ይህን አንድ መስመር ይቅዱ፣ ይለጥፉ፣ Enter ይጫኑ፦
 
 ```bash
-cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py && python3 markx-visit/google_visit.py
+cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 ```
 
-   ወዲያውኑ «አንድ አፍታ» ይላል፤ በጥቂት ሰከንዶች ውስጥ «ሰላም!» ይላል። `curl` ብሎ የሚጀምር መስመር ከታየ ኔትወርኩ
-   ተቋርጧል፤ ያንኑ መስመር እንደገና ይለጥፉ።
+   ወዲያውኑ «አንድ አፍታ» ይላል፤ በጥቂት ሰከንዶች ውስጥ «ሰላም!» ይላል። ኔትወርኩ ከተቋረጠ «አሁንም እየሞከርኩ ነው»
+   ይላል፤ ከአንድ ደቂቃ በላይ ይህንኑ ከደጋገመ ሰሌዳውን ይዝጉና ቆይተው እንደገና ይሞክሩ።
 4. ጉብኝቱ ጎግልን ከመጠየቁ በፊት ይነግርዎታል። ጎግል በራሱ መስኮት ፈቃድ ከጠየቀ **Authorize** ይጫኑ፤ በኋላም እንደገና
    ከጠየቀ ያንኑ ይጫኑ።
 5. ከእያንዳንዱ እርምጃ በፊት ይጠየቃሉ፦ `y` = አዎ፣ `n` = አይ (ይለፈው)፣ `x` = ዝጋ። ከዚያ Enter።
@@ -82,11 +82,12 @@ command that an older version does not have.
 3. Copy this one line, paste it, and press Enter:
 
 ```bash
-cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && curl -fsS -m 60 --retry 3 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py && python3 markx-visit/google_visit.py
+cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 ```
 
-   At once it says "one moment", and within a few seconds "Hello!". When a line that begins
-   with `curl` appears, the network broke: paste the same line again.
+   At once it says "one moment", and within a few seconds "Hello!". When the network
+   breaks it says "still trying"; if it repeats that for more than a minute, close the board and
+   try again later.
 4. The visit tells you before it asks Google. If Google asks for your permission in a window of
    its own, press **Authorize**; should it ask again later, press the same.
 5. You are asked before every step: `y` = yes, `n` = no (leave it out), `x` = close. Then Enter.
