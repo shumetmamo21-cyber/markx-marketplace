@@ -62,7 +62,7 @@ export default async function StaffRulePage({ params }: Props) {
             {text.versions.map((one) => (
               <li key={one.version}>
                 <PageLink href={`/${lang}/rules/${kind}?version=${one.version}`} className={LINK}>
-                  {fill(r.versionFrom, { version: one.version, date: formatDate(one.holds_from, lang) })}{one.holds ? ` · ${r.holdsNow}` : ""}
+                  {fill(one.state === "replaced" ? r.versionReplaced : r.versionFrom, { version: one.version, date: formatDate(one.holds_from, lang) })}{one.holds ? ` · ${r.holdsNow}` : ""}
                 </PageLink>
               </li>
             ))}

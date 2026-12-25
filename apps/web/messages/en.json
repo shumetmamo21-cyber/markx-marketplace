@@ -3210,6 +3210,7 @@
     "restored": "What you wrote here before and did not save is back.",
     "dropMine": "Take the saved text instead",
     "published": "Published. Everybody can read it now.",
-    "restoredOver": "What you wrote here is back. The saved text changed meanwhile: if you save now, yours takes its place."
+    "restoredOver": "What you wrote here is back. The saved text changed meanwhile: if you save now, yours takes its place.",
+    "versionReplaced": "Version {version}, replaced before its day"
   }
 }

@@ -63,7 +63,7 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 - MarkX's fee is 3% of the price of the goods, and at most 1,500 birr for one order. Nothing is taken from the delivery fee.
 - You see the fee before you accept an order.
-- Only a completed sale costs anything. A sale is complete when the buyer says that the goods are right, or 72 hours after the delivery when no problem was reported. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
+- Only a completed sale costs anything. A sale is complete when the buyer says that the goods are right, or 72 hours after the delivery when no problem was reported, or when MarkX's staff decide a problem so that the sale stands. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
 - When the fee changes, the new one holds only for orders placed after the change.
 
 [FOR THE LAWYER: how long before a change of the fee shops must be told, and whether tax is added to the fee.]

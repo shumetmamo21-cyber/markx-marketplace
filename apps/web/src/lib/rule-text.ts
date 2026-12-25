@@ -70,8 +70,8 @@ export function withSign(body: string, from: number, to: number, sign: "# " | "-
   return { body: body.slice(0, start) + changed + body.slice(end), from: start, to: start + changed.length };
 }
 
-/** A published version. "replaced": a newer one took its place before its day, or on it, so
- * that it never holds. */
+/** A published version. "replaced": a newer one took its place before its day came, so that
+ * it never holds. */
 export type RuleVersion = { version: number; holds_from: string; state: "holds" | "coming" | "held" | "replaced" };
 
 /** The version that will hold next, when one is published and its day has not come. The

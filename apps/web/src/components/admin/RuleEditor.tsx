@@ -30,6 +30,8 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
   const [saved, setSaved] = useState(text);
   /** Words that came back from this phone; "over": another text was saved since. */
   const [back, setBack] = useState<"here" | "over" | null>(null);
+  /** The saved text that was written upon, so that the warning comes again after leaving. */
+  const upon = useRef(text.revision);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
@@ -49,6 +51,7 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
     setBody({ en: kept.en, am: kept.am });
     setBack(kept.revision === text.revision ? "here" : "over");
+    upon.current = kept.revision;
     // Only when the page opens: later the text on the screen is the newest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -72,7 +75,7 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
     setAsking(false);
     setDone(false);
     if (next.en === saved.en && next.am === saved.am) dropUnsaved(kind);
-    else keepUnsaved(kind, { ...next, revision: saved.revision });
+    else keepUnsaved(kind, { ...next, revision: upon.current });
   }
 
   function put(sign: "# " | "- ") {
@@ -102,6 +105,7 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
     if (!data) return;
     setSaved({ ...sent, revision: data.revision });
     setBack(null);
+    upon.current = data.revision;
     // What was typed while it was on its way is not saved yet, and stays.
     const typed = unsavedOf(kind, sent);
     if (typed) keepUnsaved(kind, { ...typed, revision: data.revision });
@@ -150,7 +154,7 @@ export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { k
         {back && changed ? (
           <Note tone="ask" className="space-y-1">
             <p className="font-semibold">{back === "over" ? r.restoredOver : r.restored}</p>
-            <button type="button" disabled={busy} onClick={() => { wrote({ en: saved.en, am: saved.am }); setBack(null); }} className={LINK}>{r.dropMine}</button>
+            <button type="button" disabled={busy} onClick={() => { wrote({ en: saved.en, am: saved.am }); setBack(null); upon.current = saved.revision; }} className={LINK}>{r.dropMine}</button>
           </Note>
         ) : null}
         <p ref={told} tabIndex={-1} aria-live="polite" className="text-sm font-semibold">{changed ? r.notSaved : saved.revision ? r.allSaved : r.firstDraft}</p>

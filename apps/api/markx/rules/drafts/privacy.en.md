@@ -12,7 +12,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.
 - **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
-- **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, with the network address. It is there to protect your account and to stop misuse.
+- **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, mostly with the network address. It is there to protect your account and to stop misuse.
 - **Messages:** the messages that MarkX sent you, and whether they went out.
 
 # What MarkX keeps about a shop
@@ -58,8 +58,8 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Messages in MarkX: one year after you read them. A message nobody has read stays.
 - Backups: at least 44 days.
 - The server's own list of the pages that were asked for, with network addresses: until it is full, and then the oldest goes. No number of days is set.
-- Accounts, places of delivery, carts of an account, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: MarkX has no end for these yet.
-- The record of important steps, by buyers, shops and staff, among them each sign-in with a password, with the network address: MarkX never deletes it.
+- Accounts, places of delivery, carts, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: MarkX has no end for these yet.
+- The record of important steps, by buyers, shops and staff, among them each sign-in with a password, mostly with the network address: MarkX never deletes it.
 
 [FOR THE LAWYER: how long the law asks MarkX to keep orders, bills and the documents of a shop, and after which time the rest must go. MarkX must then build that end.]
 

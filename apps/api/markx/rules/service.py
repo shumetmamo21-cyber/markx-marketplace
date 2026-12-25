@@ -6,7 +6,7 @@
 
 **A version** has a number and the day from which it holds (Addis Ababa). The one
 that holds is the newest whose day has come. A version is never changed, but a newer one
-can take its place before its day, or on it: then the older one never holds (`states`).
+can take its place before its day has come: then the older one never holds (`states`).
 
 **The first drafts** lie in `drafts/`, one file for each text and language, written
 only from what MarkX does. They are shown to staff until somebody saves a draft. Where
@@ -64,6 +64,10 @@ def today() -> date:
     return datetime.now(UTC).astimezone(ADDIS_ABABA).date()
 
 
+def _day(moment: datetime) -> date:
+    return moment.astimezone(ADDIS_ABABA).date()
+
+
 # -- what is published ---------------------------------------------------------------------
 
 
@@ -86,14 +90,18 @@ def in_force(db: Session, kind: str) -> RuleText | None:
 
 def states(every: list[RuleText], now: date) -> dict[int, RuleState]:
     """What each version is today, by its number: it holds; its day will come; it held; or it
-    never holds, because a newer one took its place before its day, or on it."""
+    never holds, because a newer one took its place before its day came. One that is corrected
+    on its first day did hold, for some hours, and somebody may have accepted it."""
     holding = next((row for row in every if row.holds_from <= now), None)
     found: dict[int, RuleState] = {}
     for row in every:
         newer = [other for other in every if other.version > row.version]
         if holding is not None and row.version == holding.version:
             found[row.version] = "holds"
-        elif any(other.holds_from <= row.holds_from for other in newer):
+        elif any(
+            other.holds_from <= row.holds_from and _day(other.created_at) < row.holds_from
+            for other in newer
+        ):
             found[row.version] = "replaced"
         else:
             found[row.version] = "coming" if row.holds_from > now else "held"

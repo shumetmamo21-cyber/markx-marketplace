@@ -22,7 +22,7 @@ class RuleVersionOut(ApiModel):
     holds: bool = Field(description="Whether it is the version that holds today.")
     state: RuleState = Field(
         description="'holds'; 'coming': its day will come; 'held': it did until a newer one; "
-        "'replaced': a newer one took its place before its day, or on it."
+        "'replaced': a newer one took its place before its day came, so that it never holds."
     )
 
 

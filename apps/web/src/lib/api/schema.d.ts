@@ -10387,7 +10387,7 @@ export interface components {
             published_at: string;
             /**
              * State
-             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.
+             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day came, so that it never holds.
              * @enum {string}
              */
             state: "holds" | "coming" | "held" | "replaced";
@@ -10421,7 +10421,7 @@ export interface components {
             published_at: string;
             /**
              * State
-             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.
+             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day came, so that it never holds.
              * @enum {string}
              */
             state: "holds" | "coming" | "held" | "replaced";

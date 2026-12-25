@@ -311,6 +311,14 @@ def test_a_correction_takes_the_place_of_a_version_before_its_day(
     assert said("&version=3") == (3, "held")
 
 
+def test_a_version_corrected_on_its_own_first_day_did_hold(boss: ApiClient) -> None:
+    """A typo seen an hour later: somebody may have accepted the first one by then."""
+    _publish(boss, "buyers")
+    _publish(boss, "buyers", en=EN + "\n\nWithout the typo")
+    versions = ApiClient().get("/rules/buyers").json()["versions"]
+    assert [(v["version"], v["state"]) for v in versions] == [(2, "holds"), (1, "held")]
+
+
 def test_the_day_is_the_day_in_addis_ababa(monkeypatch: pytest.MonkeyPatch) -> None:
     class Late(datetime):
         @classmethod

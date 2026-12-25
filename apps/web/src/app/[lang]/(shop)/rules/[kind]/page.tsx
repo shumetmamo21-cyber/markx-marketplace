@@ -52,7 +52,7 @@ export default async function RulePage({ params, searchParams }: Props) {
       <style>{ON_A4}</style>
       <header className="space-y-1">
         <h1 className="text-2xl font-extrabold">{r.names[kind]}</h1>
-        <p className="text-sm text-slate">{fill(r.versionFrom, { version: text.version, date: day(text.holds_from) })}</p>
+        <p className="text-sm text-slate">{fill(text.state === "replaced" ? r.versionReplaced : r.versionFrom, { version: text.version, date: day(text.holds_from) })}</p>
       </header>
       {text.holds ? (
         next ? (
@@ -78,7 +78,7 @@ export default async function RulePage({ params, searchParams }: Props) {
               {text.versions.map((one) => (
                 <li key={one.version}>
                   <PageLink href={`${here}?version=${one.version}`} aria-current={one.version === text.version ? "page" : undefined} className={LINK}>
-                    {fill(r.versionFrom, { version: one.version, date: day(one.holds_from) })}
+                    {fill(one.state === "replaced" ? r.versionReplaced : r.versionFrom, { version: one.version, date: day(one.holds_from) })}
                   </PageLink>
                 </li>
               ))}
