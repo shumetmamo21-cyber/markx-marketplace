@@ -23,6 +23,8 @@ def upgrade() -> None:
     op.add_column(
         "seller_documents", sa.Column("replaced_at", sa.DateTime(timezone=True), nullable=True)
     )
+    # Whoever counts papers has to know which of them count.
+    op.execute("grant select (replaced_at) on seller_documents to markx_readonly")
 
 
 def downgrade() -> None:
