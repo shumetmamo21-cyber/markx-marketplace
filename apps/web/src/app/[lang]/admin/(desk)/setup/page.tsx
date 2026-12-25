@@ -75,7 +75,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
                         return (
                           <li key={o.code}>
                             <details data-choice={o.code}>
-                              <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold"><span className="min-w-0 wrap-anywhere"><span lang="am">{names.am}</span> · <span lang="en">{names.en}</span></span></summary>
+                              <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold underline"><span className="min-w-0 wrap-anywhere"><span lang="am">{names.am}</span> · <span lang="en">{names.en}</span></span></summary>
                               <CorrectNamesForm attributeId={am.id} option={o.code} names={names} t={text} />
                             </details>
                           </li>

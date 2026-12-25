@@ -83,8 +83,8 @@ export function LostAuthenticator({ lang, t, who, telegram }: { lang: Locale; t:
     const again = problem.code === "authenticator_link_ended" ? undefined : () => { setProblem(null); setAsks((n) => n + 1); };
     return (
       <div className="space-y-4">
-        <ProblemNotice code={problem.code} text={problem.text} retry={again} />
         {problem.code === "authenticator_link_ended" && who !== null && !problem.mine ? <AnotherAccount who={who} home={here} t={t.another} link /> : null}
+        <ProblemNotice code={problem.code} text={problem.text} retry={again} />
         {problem.sent ? (
           <>
             <p>{k.perhapsDone}</p>
