@@ -25,7 +25,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { accessible, BASE, caller, connection, expect, fits, main, nothingElseWentWrong, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, main, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -137,10 +137,17 @@ try {
   await owner.setViewportSize(DEVICE.viewport);
   const send = main(owner).getByRole('button', { name: s.submit, exact: true });
   expect(await send.isDisabled(), 'an application with nothing in it can be sent');
-  const sizes = [];
-  owner.on('requestfinished', async (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/documents')) sizes.push((await request.sizes().catch(() => null))?.requestBodySize ?? 0);
+  // How heavy the last photo was that the page sent: the browsers do not say it of a form.
+  await owner.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      const file = init?.body instanceof FormData ? init.body.get('file') : null;
+      if (file) window.lastPhoto = file.size;
+      return real(input, init);
+    };
   });
+  await owner.reload({ waitUntil: 'networkidle' });
+  const sentBytes = () => owner.evaluate(() => window.lastPhoto);
   const choose = (name, file) => box(labels.docType[name]).locator('input[type=file]').setInputFiles(photo(file));
   const isSent = (name) => box(labels.docType[name]).getByText(a.sent, { exact: true }).waitFor();
   const since = Date.now();
@@ -162,21 +169,25 @@ try {
   const [licence] = await papers();
   const [width, height] = await seen(licence);
   expect(Math.max(width, height) === 3000 && height > width, `50 megapixels arrived as ${width} x ${height}`);
-  // Not every browser says how long a form was.
-  expect(!sizes[0] || sizes[0] < 6_000_000, `the phone sent ${sizes[0]} bytes`);
-  console.log(`2 a photo of 50 megapixels (${Math.round(WEIGHT / 1e6)} MB) was made smaller, shown and sent in ${Math.round(took / 1000)} s: ${width} x ${height}, upright, ${sizes[0] ? `${Math.round(sizes[0] / 1e5) / 10} MB` : 'its size not told by this browser'}`);
+  const small = await sentBytes();
+  expect(small > 100_000 && small < 4_000_000, `the phone sent ${small} bytes`);
+  console.log(`2 a photo of 50 megapixels (${Math.round(WEIGHT / 1e6)} MB) was made smaller, shown and sent in ${Math.round(took / 1000)} s: ${width} x ${height}, upright, ${Math.round(small / 1e5) / 10} MB`);
 
   // 3. The network, a phone that cannot make it smaller, and too many pixels.
   let cut = true;
   connection.drop();
   await owner.route('**/documents', (route) => (cut && route.request().method() === 'POST' ? route.abort('connectionfailed') : route.fallback()));
-  await choose('owner_id', 'card.jpg');
   const again = box(labels.docType.owner_id).getByRole('button', { name: words.en.errors.tryAgain });
-  await again.waitFor();
-  await box(labels.docType.owner_id).getByRole('img').first().waitFor();
-  await accessible(owner, 'the network broke (en)');
-  await shot(owner, 'network', 'en');
-  await owner.setViewportSize(DEVICE.viewport);
+  for (const lang of ['am', 'en']) {
+    await owner.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
+    const card = box(words[lang].labels.docType.owner_id);
+    await card.locator('input[type=file]').setInputFiles(photo('card.jpg'));
+    await card.getByRole('button', { name: words[lang].errors.tryAgain }).waitFor();
+    await card.getByRole('img').first().waitFor();
+    await accessible(owner, `the network broke (${lang})`);
+    await shot(owner, 'network', lang);
+    await owner.setViewportSize(DEVICE.viewport);
+  }
   cut = false;
   connection.back();
   await again.tap();
@@ -187,10 +198,9 @@ try {
   await owner.evaluate(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  const before = sizes.length;
   await choose('tin_certificate', 'licence.jpg');
   await isSent('tin_certificate');
-  expect(!sizes[before] || sizes[before] > WEIGHT, `not the photo as it was: ${sizes[before]} bytes`);
+  expect(await sentBytes() === WEIGHT, `not the photo as it was: ${await sentBytes()} bytes`);
   const whole = (await papers()).find((one) => one.doc_type === 'tin_certificate');
   expect(same(await seen(whole), [2259, 3000]), `the photo as the camera wrote it arrived as ${await seen(whole)}`);
   console.log('3 the network broke and "Try again" sent it; a phone that cannot make it smaller sends all 50 megapixels, and they are taken; too many pixels are called that');
@@ -229,6 +239,11 @@ try {
   // 5. Out it goes.
   await both(owner, path, 'everything is there', () => main(owner).locator('[data-box=sent]').nth(4).waitFor());
   await owner.setViewportSize(DEVICE.viewport);
+  if (ENGINE === 'chromium') {
+    const heavy = await weigh(browser, await owner.context().storageState(), `/am${path}`);
+    expect(heavy.all <= 210 && heavy.script <= 170, `over the page-weight budget: ${weightOf(heavy)}`);
+    console.log(`  ${weightOf(heavy)}`);
+  }
   await send.tap();
   await main(owner).getByRole('heading', { name: a.nextTitle }).waitFor();
   expect(await main(owner).locator('[data-box]').count() === 0, 'a photo can still be replaced after the application went out');
@@ -240,20 +255,23 @@ try {
   const refusals = await signInStaff(staff, secret);
   const tabs = [];
   staff.context().on('page', (tab) => tabs.push(tab.url()));
-  await staff.goto(`${BASE}/en/admin/sellers/${id}`, { waitUntil: 'networkidle' });
   const card = (type) => main(staff).locator(`[data-paper=${type}]`);
-  const open = async (type) => {
-    await card(type).getByRole('button', { name: words.en.admin.paperOpen }).tap();
+  const open = async (type, w = words.en) => {
+    await card(type).getByRole('button', { name: w.admin.paperOpen }).tap();
     await card(type).getByRole('img').waitFor();
     await staff.waitForFunction((name) => document.querySelector(`[data-paper=${name}] img`)?.naturalWidth > 0, type);
   };
-  await open('business_licence');
+  for (const lang of ['am', 'en']) {
+    await staff.goto(`${BASE}/${lang}/admin/sellers/${id}`, { waitUntil: 'networkidle' });
+    await open('business_licence', words[lang]);
+    await accessible(staff, `a paper, opened by staff (${lang})`);
+    await shot(staff, 'staff', lang);
+    await staff.setViewportSize(DEVICE.viewport);
+  }
   for (const fact of ['Example Trading PLC', typed.trade_name, typed.tin, typed.licence_number]) await card('business_licence').getByText(fact, { exact: true }).waitFor();
   await card('business_licence').getByRole('button', { name: a.larger }).tap();
-  await accessible(staff, 'a paper, opened by staff (en)');
+  await accessible(staff, 'a paper, made larger (en)');
   await card('business_licence').getByRole('button', { name: a.smaller }).tap();
-  await shot(staff, 'staff', 'en');
-  await staff.setViewportSize(DEVICE.viewport);
   await card('business_licence').getByRole('button', { name: admin.paperWrong }).tap();
   await card('business_licence').getByLabel(admin.paperWhy).fill('The number cannot be read');
   await card('business_licence').getByRole('button', { name: admin.paperWrongSend }).tap();

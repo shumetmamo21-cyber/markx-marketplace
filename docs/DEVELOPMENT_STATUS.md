@@ -35,11 +35,12 @@
   founder through what needs the founder's own Google account (D-152, never run on the real one);
   the founder writes and publishes the terms, the privacy notice and the text about returns
   (D-153, none is published); a shop that was closed while its application waited waits no more,
-  and everybody with an account is told once of new terms or a new privacy notice (D-155).
+  and everybody with an account is told once of new terms or a new privacy notice (D-155); a shop
+  applies on one page, with photos as its phone's camera writes them, and staff check it on one (D-156).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-155 was deployed by the
+version the founder last put there; **none of D-126 to D-156 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -150,6 +151,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A shop applies in one sitting (25 December 2026, D-156)
+
+Part 2 of the founder's request of 25 December 2026, branch `claude/zen-faraday-pw4a2c-part2`, from
+`main` at `aacf3d2`. One page with a box for each paper and for the account; photos of any phone's
+camera are taken; what was typed stays on the phone; staff look at each paper on one page. One
+migration (`0053`), four PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-156.
 
 ## Small things before the first thirty shops (25 December 2026, D-155)
 

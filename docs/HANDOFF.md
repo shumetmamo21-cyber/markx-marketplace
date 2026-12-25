@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000 — A shop applies in one sitting (25 December 2026, D-156)
+
+Part 2 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part2`, from
+`main` at `aacf3d2`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-156.
+
+**For the founder, in plain words:**
+
+1. **In the shop, on the owner's phone:** "Become a seller", the names and numbers, then one page with
+   five boxes. Each photo is sent by itself. When nothing is missing, one button sends it all.
+2. **On your own phone:** "Shops", the application, and each paper opens there beside what the shop wrote.
+   Press "Right" or "Not right", and at the end approve.
+3. **What needs you:** the values P-156-1 to P-156-4.
+
+**For the next engineer:** a new paper that MarkX asks for goes into `REQUIRED_DOCUMENTS`, `PAPERS`
+(`lib/shops.ts`, held to it by a test) and the words `applying.good_…`. A field that the phone may keep
+is named in `lib/typed-kept.ts`; never one that holds a number of an account. A file that may be large
+is read where it lies (`sanitize_image` takes the file itself).
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000 — Small things before the first thirty shops (25 December 2026, D-155)
 
 Part 1 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c`, from
