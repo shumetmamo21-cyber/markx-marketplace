@@ -159,38 +159,35 @@ let browser;
   const sellerId = owner.url().split('/').at(-1);
   const base = `/en/seller/${sellerId}`;
   await owner.getByRole('heading', { name: 'Before you can send your application' }).waitFor();
-  const missing = await owner.locator('section[aria-labelledby=missing] li').allInnerTexts();
+  const missing = await owner.locator('section[aria-labelledby=missing] [data-box=missing] h3').allInnerTexts();
   expect(missing.length === 5, `expected four documents and a payout account missing, got ${JSON.stringify(missing)}`);
-  console.log('2 applied; the overview lists what is missing:', missing.join('; '));
+  console.log('2 applied; the overview has a box for each thing that is missing:', missing.join('; '));
 
-  // 3. The four documents a business needs.
-  await owner.goto(`${BASE}${base}/documents`);
+  // 3. The four documents a business needs, each in its box on that page (D-156).
+  // `apply-in-one-sitting.mjs` goes through the boxes with photos as a camera writes them.
   for (const type of ['owner_id', 'business_licence', 'tin_certificate', 'shop_photo']) {
-    await owner.locator('select[name=doc_type]').selectOption(type);
-    await owner.getByLabel('Photo of the document').setInputFiles({ name: `${type}.png`, mimeType: 'image/png', buffer: PNG });
-    await owner.getByRole('button', { name: 'Upload document' }).click();
-    const said = await answer(owner);
-    expect(said.ok, `upload ${type}: ${said.text}`);
-    await owner.reload();
+    await owner.locator(`input[type=file][name=${type}]`).setInputFiles({ name: `${type}.png`, mimeType: 'image/png', buffer: PNG });
+    await owner.locator('[data-box=sent]', { has: owner.locator(`input[name=${type}]`) }).waitFor();
   }
-  expect(await owner.locator('main li').count() === 4, 'the four documents are not listed');
-  // The link opens in a new tab (without an opener): watch the whole context.
+  await owner.reload();
+  expect(await owner.locator('main [data-box=sent]').count() === 4, 'the four documents are not listed');
+  // The link opens on the page itself, not in a new tab.
   const shown = ownerContext.waitForEvent('response', (r) => r.url().includes('/api/v1/documents/') && r.url().includes('/content?'));
-  await owner.locator('main li').first().getByRole('button', { name: 'Open' }).click();
+  await owner.locator('main [data-box=sent]').first().getByRole('button', { name: 'Show the photo' }).click();
   const content = await shown;
   expect(content.status() === 200 && (await content.headerValue('content-type'))?.startsWith('image/'), `the document link answered ${content.status()}`);
-  for (const tab of ownerContext.pages()) if (tab !== owner) await tab.close();
+  await owner.locator('main [data-box=sent]').first().getByRole('img').waitFor();
+  expect(ownerContext.pages().length === 1, 'the photo opened a tab of its own');
   console.log('3 four documents uploaded; one opens behind its signed link');
 
-  // 4. The payout account.
-  await owner.goto(`${BASE}${base}/payout`);
+  // 4. The payout account, on the same page.
   await owner.getByLabel('Bank or wallet').fill('Demo Bank');
   await owner.getByLabel('Name on the account').fill('Demo Journey Trading PLC');
   await owner.getByLabel('Account number').fill(`1000${TIN}`);
   await owner.getByRole('button', { name: 'Save payout account' }).click();
-  expect((await answer(owner)).ok, 'the payout account was refused');
+  await owner.locator('main [data-box=sent]').nth(4).waitFor();
   await owner.reload();
-  expect((await owner.locator('main li').first().innerText()).includes(`Ending in ${TIN.slice(-4)}`), 'the account is not listed by its last four digits');
+  expect((await owner.locator('main [data-box=sent]').nth(4).innerText()).includes(`Ending in ${TIN.slice(-4)}`), 'the account is not listed by its last four digits');
   console.log('4 payout account saved; shown by its last four digits only');
 
   // 5. Correct the legal details, then send the application.
@@ -199,7 +196,7 @@ let browser;
   await owner.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await answer(owner)).ok, 'the legal details were refused');
   await owner.goto(`${BASE}${base}`);
-  expect(await owner.locator('section[aria-labelledby=missing]').count() === 0, 'something is still missing');
+  expect(await owner.locator('[data-box=missing]').count() === 0, 'something is still missing');
   await owner.getByRole('button', { name: 'Send my application for review' }).click();
   // Once sent, the page no longer offers the button: its header says so instead.
   await owner.locator('main header', { hasText: 'Waiting for review' }).waitFor();

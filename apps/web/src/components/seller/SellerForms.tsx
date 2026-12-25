@@ -1,91 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
-import { useActing } from "@/lib/acting";
-import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, sendForm, UPLOAD_TIMEOUT_MS } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import type { Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { rulesChanged } from "@/lib/rules-changed";
-import { AREA, BUTTON, BUTTON_FINAL, BUTTON_QUIET, FIELD, FILE, LINK } from "@/lib/ui";
+import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
+import { APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
+import { AREA, BUTTON_QUIET, FIELD, FILE, LINK } from "@/lib/ui";
 
-import { DoneLine } from "../DoneLine";
-import { ProblemNotice } from "../Resilience";
-import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
+import { Field, optional, SellerForm, type T, text } from "./SellerForm";
+import { useTyped } from "./useTyped";
 
 // The seller dashboard's forms (blueprint I.5, C.3). Each sends what the
 // member typed and shows the API's answer in words; the API checks the role,
 // the shop's state and every value again. Nothing here decides a rule.
 
-type T = Pick<Messages, "seller" | "apiErrors">;
-type Result = { error?: unknown };
 type Schemas = components["schemas"];
-
-const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
-const optional = (form: FormData, name: string) => text(form, name) || null;
-
-/** One form: runs the call, shows the refusal in words, refreshes on success.
- * `button`: how its button looks where it takes something away. `closed`: it
- * cannot be sent now, and `children` say why. */
-function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false }: {
-  t: T;
-  onSubmit: (form: FormData) => Promise<Result>;
-  children: ReactNode;
-  label: string;
-  done?: string;
-  reset?: boolean;
-  button?: string;
-  closed?: boolean;
-}) {
-  const { busy, act } = useActing();
-  const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
-  return (
-    <form
-      // Never into the address, should it be sent before the scripts have come.
-      method="post"
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const element = event.currentTarget;
-        void act(async () => {
-          setMessage(null);
-          const { error } = await onSubmit(new FormData(element));
-          setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: done ?? t.seller.saved, code: "" });
-          if (!error && reset) element.reset();
-          return !error;
-        });
-      }}
-    >
-      {children}
-      {closed ? null : <button type="submit" disabled={busy} className={button}>{label}</button>}
-      {message?.ok ? <DoneLine words={message.text} /> : null}
-      {message && !message.ok ? <ProblemNotice code={message.code} text={message.text} retry="submit" busy={busy} /> : null}
-    </form>
-  );
-}
-
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return (
-    <label className="block space-y-1">
-      <span className="block text-sm font-semibold">{label}</span>
-      {children}
-      {hint ? <span className="block text-sm text-slate">{hint}</span> : null}
-    </label>
-  );
-}
 
 // -- applying ------------------------------------------------------------------------
 
 /** `rules`: the terms for shops that hold today (D-153), read and accepted here; none until
  * the founder has published them. */
-export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { lang: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
+export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: string; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
+  const typed = useTyped(`new:${who}`, APPLICATION_FIELDS);
   return (
     <SellerForm
       t={t}
+      typed={typed}
       label={s.applySend}
       onSubmit={async (form) => {
         const { data, error } = await browserApi.POST("/api/v1/seller/applications", {
@@ -138,27 +85,10 @@ export function ApplicationForm({ lang, individualEnabled, t, kinds, rules }: { 
   );
 }
 
-/** `missing`: what is still missing, in words, empty when nothing is; the page
- * has a list with the way to each of them above. The button cannot be pressed
- * until then, and says why beforehand (D-128). The API checks it all the same. */
-export function SubmitApplicationForm({ sellerId, missing, t }: { sellerId: string; missing: string; t: T }) {
-  if (missing) {
-    return (
-      <div className="space-y-2" data-still-missing="">
-        <button type="button" disabled aria-describedby="still-missing" className={BUTTON}>{t.seller.submit}</button>
-        <p id="still-missing" className="text-sm font-semibold">{fill(t.seller.submitWaits, { items: missing })}</p>
-      </div>
-    );
-  }
-  return (
-    <SellerForm t={t} label={t.seller.submit} done={t.seller.submitted} onSubmit={() => browserApi.POST("/api/v1/seller/{seller_id}/submit", { params: { path: { seller_id: sellerId } } })}>
-      {null}
-    </SellerForm>
-  );
-}
-
 // -- documents -----------------------------------------------------------------------
 
+/** Once a shop is approved, or its application is with MarkX: another paper beside the ones
+ * that are there. While it applies, each paper has a box of its own (`ApplicationBoxes`). */
 export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t: T; types: Messages["labels"]["docType"] }) {
   const s = t.seller;
   return (
@@ -169,7 +99,10 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
       reset
       onSubmit={async (form) => {
         if (!text(form, "expires_on")) form.delete("expires_on");
-        const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form);
+        const photo = form.get("file");
+        const small = photo instanceof File ? await shrinkPhoto(photo, PAPER) : null;
+        if (small) form.set("file", small, small.name);
+        const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form, UPLOAD_TIMEOUT_MS + (small?.size ?? 0) / 20);
         return ok ? {} : { error: body };
       }}
     >
@@ -181,36 +114,6 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
       <Field label={s.docFile}><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required className={FILE} /></Field>
       <Field label={s.docExpires}><input name="expires_on" type="date" className={FIELD} /></Field>
     </SellerForm>
-  );
-}
-
-/** Opens one of the shop's own documents behind a short-lived link the API
- * signs for this member (the link alone opens nothing). */
-export function OpenDocumentButton({ sellerId, documentId, t }: { sellerId: string; documentId: string; t: T }) {
-  const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const open = async () => {
-    setProblem(null);
-    setBusy(true);
-    const { data, error } = await browserApi.POST("/api/v1/seller/{seller_id}/documents/{document_id}/link", {
-      params: { path: { seller_id: sellerId, document_id: documentId } },
-    });
-    setBusy(false);
-    if (data) window.open(data.url, "_blank", "noopener");
-    else setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-  };
-  return (
-    <div className="inline-flex flex-col gap-1">
-      <button
-        type="button"
-        disabled={busy}
-        className={`${BUTTON_QUIET} text-sm`}
-        onClick={open}
-      >
-        {t.seller.docOpen}
-      </button>
-      {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void open()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
-    </div>
   );
 }
 
@@ -260,9 +163,11 @@ export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; sto
 
 export function LegalForm({ sellerId, legal, t }: { sellerId: string; legal: Schemas["LegalOut"]; t: T }) {
   const s = t.seller;
+  const typed = useTyped(`${sellerId}:legal`, LEGAL_FIELDS);
   return (
     <SellerForm
       t={t}
+      typed={typed}
       label={s.save}
       onSubmit={(form) =>
         browserApi.PATCH("/api/v1/seller/{seller_id}/legal", {
@@ -347,66 +252,6 @@ function LocationFields({ latitude, longitude, t }: { latitude: number | null; l
       </button>
       {failed ? <p role="alert" className="text-sm font-semibold text-clay">{s.locationFailed}</p> : null}
     </fieldset>
-  );
-}
-
-export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: string; t: T }) {
-  const router = useRouter();
-  const s = t.seller;
-  return (
-    <SellerForm
-      t={t}
-      label={s.closeSend}
-      button={BUTTON_FINAL}
-      onSubmit={async () => {
-        const { data, error } = await browserApi.POST("/api/v1/seller/{seller_id}/close", { params: { path: { seller_id: sellerId } } });
-        if (data) router.push(`/${lang}`);
-        return { error };
-      }}
-    >
-      <p className="text-sm">{s.closeLead}</p>
-      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="confirm" required className="h-5 w-5" />{s.closeConfirm}</label>
-    </SellerForm>
-  );
-}
-
-/** `proof` and `signIn`: what the owner shows before it is changed (D-133). */
-export function PayoutForm({ sellerId, proof, signIn, t, kinds }: { sellerId: string; proof: Proof; signIn: string; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
-  const s = t.seller;
-  const { needs, learn } = useMoneyProof(proof);
-  return (
-    <SellerForm
-      t={t}
-      label={s.payoutSave}
-      reset
-      closed={needs === "sign_in"}
-      onSubmit={async (form) => {
-        const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/payout-account", {
-          params: { path: { seller_id: sellerId } },
-          body: {
-            kind: text(form, "kind") as Schemas["PayoutAccountIn"]["kind"],
-            provider_name: text(form, "provider_name"),
-            account_name: text(form, "account_name"),
-            account_number: text(form, "account_number"),
-            password: String(form.get("password") ?? "") || null,
-          },
-        });
-        learn(error);
-        return { error };
-      }}
-    >
-      <Field label={s.payoutKind}>
-        <select name="kind" className={FIELD}>
-          {(["bank", "wallet"] as const).map((kind) => <option key={kind} value={kind}>{kinds[kind]}</option>)}
-        </select>
-      </Field>
-      <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={FIELD} /></Field>
-      <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={FIELD} /></Field>
-      <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={FIELD} /></Field>
-      <MoneyProof needs={needs} signIn={signIn} t={t.moneyProof}>
-        <input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="money-proof" className={FIELD} />
-      </MoneyProof>
-    </SellerForm>
   );
 }
 

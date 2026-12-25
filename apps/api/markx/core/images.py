@@ -11,6 +11,12 @@ process decodes one picture at a time, and makes it no larger than `KEPT_SIDE`
 before anything else is done with it; what is kept, and what the worker draws
 from it, is that small. Whoever waits longer than `WAIT_SECONDS` for their turn
 is asked to send the photo again.
+
+**A phone's own large photo (D-156).** A camera writes its JPEG from the top to the
+bottom, each part once. Such a picture is read at half, a quarter or an eighth of its
+size from the start, line by line, so that one of 200 megapixels needs no more memory
+than one of 12. So it may have up to `MAX_JPEG_PIXELS`. A JPEG in several passes, and any
+other picture, stands in memory as a whole and keeps the older limits.
 """
 
 from __future__ import annotations
@@ -20,13 +26,19 @@ import threading
 import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import BinaryIO
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from markx.core.errors import AppError
 
 _FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
-MAX_PIXELS = 40_000_000  # a 40-megapixel phone photo
+MAX_PIXELS = 40_000_000
+# PROVISIONAL (P-156-2): a JPEG as a camera writes it. The largest phone cameras of today
+# make 200 megapixels.
+MAX_JPEG_PIXELS = 210_000_000
+# Pillow's own guard, which would refuse a larger one before it is looked at here.
+Image.MAX_IMAGE_PIXELS = MAX_JPEG_PIXELS
 # The same memory for a picture with a fourth channel (see-through, or for print).
 MAX_PIXELS_OF_FOUR = 30_000_000  # PROVISIONAL (P-133-2)
 # Reading a WebP takes four times the memory of any other picture of its size.
@@ -51,6 +63,10 @@ _MIXED = ("L", "LA", "RGB", "RGBA", "CMYK", "YCbCr")
 
 class NotAnImage(ValueError):
     pass
+
+
+class TooManyPixels(NotAnImage):
+    """A picture, and one that MarkX does not read: said as that, not as "no photo"."""
 
 
 def _busy() -> AppError:
@@ -83,20 +99,64 @@ def _has_alpha(image: Image.Image) -> bool:
     )
 
 
-def _decode(data: bytes) -> tuple[Image.Image, str]:
+# What stands before the pixels of a camera's JPEG: tables, notes and camera data.
+_CAMERA_SEGMENTS = frozenset({0xDB, 0xC4, 0xDD, 0xFE, *range(0xE0, 0xF0)})
+
+
+def _read_in_lines(source: BinaryIO, size: tuple[int, int]) -> bool:
+    """Whether a JPEG is one that a camera writes: baseline, and all its colours in its first
+    pass. Then the decoder keeps some lines of it, and never the whole picture (libjpeg's
+    `has_multiple_scans`).
+
+    Strict on purpose: every part before the pixels says how long it is and the next one
+    follows at once, there is one frame, and it is as large as `size`. A file that is written
+    in any other way, which the decoder might read otherwise than this does, is not one."""
+    source.seek(0)
+    if source.read(2) != b"\xff\xd8":
+        return False
+    colours = 0
+    while True:
+        head = source.read(4)
+        length = int.from_bytes(head[2:], "big") - 2
+        if len(head) < 4 or head[0] != 0xFF or length < 0:
+            return False
+        part = source.read(length)
+        if len(part) < length:
+            return False
+        if head[1] in (0xC0, 0xC1):
+            if colours or length < 6 or length != 6 + 3 * part[5]:
+                return False
+            if (int.from_bytes(part[3:5], "big"), int.from_bytes(part[1:3], "big")) != size:
+                return False
+            colours = part[5]
+        elif head[1] == 0xDA:
+            return colours > 0 and length == 4 + 2 * colours and part[0] == colours
+        elif head[1] not in _CAMERA_SEGMENTS:
+            return False
+
+
+def _decode(data: bytes | BinaryIO) -> tuple[Image.Image, str]:
     """The picture and its format, no larger than `KEPT_SIDE`. The caller has
     this process's turn. A JPEG is read at a smaller scale from the start, and
-    any other picture is made smaller before a second copy of it exists."""
+    any other picture is made smaller before a second copy of it exists. `data` may be the
+    file itself: a large one is then never a second time in memory."""
+    source = io.BytesIO(data) if isinstance(data, bytes) else data
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            image: Image.Image = Image.open(io.BytesIO(data), formats=list(_FORMATS))
+            image: Image.Image = Image.open(source, formats=list(_FORMATS))
             image_format = "JPEG" if image.format == "MPO" else image.format or ""
             most = MAX_PIXELS_OF_FOUR if image.mode in _FOUR or _has_alpha(image) else MAX_PIXELS
             if image_format == "WEBP":
                 most = MAX_WEBP_PIXELS
-            if image.width * image.height > most:
-                raise NotAnImage("the picture is too large")
+            pixels = image.width * image.height
+            if image_format == "JPEG" and most < pixels <= MAX_JPEG_PIXELS:
+                at = source.tell()
+                if "progressive" not in image.info and _read_in_lines(source, image.size):
+                    most = MAX_JPEG_PIXELS
+                source.seek(at)
+            if pixels > most:
+                raise TooManyPixels("the picture has too many pixels")
             scale = KEPT_SIDE / max(image.width, image.height)
             size = image.size
             if scale < 1:
@@ -105,14 +165,9 @@ def _decode(data: bytes) -> tuple[Image.Image, str]:
             image.load()
     except NotAnImage:
         raise
-    except (
-        UnidentifiedImageError,
-        OSError,
-        ValueError,
-        SyntaxError,
-        Image.DecompressionBombWarning,
-        Image.DecompressionBombError,
-    ) as exc:
+    except (Image.DecompressionBombWarning, Image.DecompressionBombError) as exc:
+        raise TooManyPixels("the picture has too many pixels") from exc
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
         raise NotAnImage("not a JPEG, PNG or WebP picture") from exc
     if image_format not in _FORMATS:
         raise NotAnImage("not a JPEG, PNG or WebP picture")
@@ -130,9 +185,18 @@ def _decode(data: bytes) -> tuple[Image.Image, str]:
     return image, image_format
 
 
-def sanitize_image(data: bytes) -> tuple[bytes, str]:
-    """Return the cleaned image and its content type, or raise NotAnImage."""
-    clean, content_type, _ = sanitize_photo(data)
+def sanitize_image(data: bytes | BinaryIO, *, most_bytes: int | None = None) -> tuple[bytes, str]:
+    """Return the cleaned image and its content type, or raise NotAnImage. `most_bytes`: a
+    PNG or WebP that would be larger is kept as a JPEG."""
+    with _turn():
+        clean, content_type, _ = _sanitized(data)
+        if most_bytes is not None and len(clean) > most_bytes and content_type != "image/jpeg":
+            shown = _decode(clean)[0].convert("RGBA")
+            paper = Image.new("RGB", shown.size, "white")
+            paper.paste(shown, mask=shown.getchannel("A"))
+            out = io.BytesIO()
+            paper.save(out, "JPEG", quality=90)
+            clean, content_type = out.getvalue(), "image/jpeg"
     return clean, content_type
 
 
@@ -142,7 +206,7 @@ def sanitize_photo(data: bytes) -> tuple[bytes, str, tuple[int, int]]:
         return _sanitized(data)
 
 
-def _sanitized(data: bytes) -> tuple[bytes, str, tuple[int, int]]:
+def _sanitized(data: bytes | BinaryIO) -> tuple[bytes, str, tuple[int, int]]:
     image, image_format = _decode(data)
     # Apply the camera's rotation before its metadata is dropped.
     image = ImageOps.exif_transpose(image)

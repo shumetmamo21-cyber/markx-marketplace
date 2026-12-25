@@ -115,6 +115,7 @@ jobs:
               # (three at a time, P-108-4; tested in tests/api).
               settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 10)
           PY
+          uv run python -m scripts.room_for_staff_sign_ins
 
       - name: Build and start the web app
         working-directory: apps/web
@@ -345,6 +346,15 @@ jobs:
       - name: Staff change their own password and authenticator
         working-directory: apps/web
         run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
+
+      # D-156: a shop applies in one sitting: a page that goes in the middle of the form, a box
+      # for each paper, a photo of 50 megapixels, a broken network, a phone that cannot make a
+      # photo smaller; then staff look at each paper on one page, refuse one with the reason and
+      # approve the shop. It leaves that shop in the demo data. The two other engines and the
+      # small, slow phone do the same in "Main journeys" below.
+      - name: A shop applies in one sitting, and staff check it on a phone
+        working-directory: apps/web
+        run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
 
       - name: A new shop puts up its products in one sitting, in Amharic only
         working-directory: apps/web
@@ -709,6 +719,7 @@ jobs:
               settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
               settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
           PY
+          uv run python -m scripts.room_for_staff_sign_ins
 
       - name: Build and start the web app
         working-directory: apps/web
@@ -735,6 +746,11 @@ jobs:
       - name: The main journeys
         working-directory: apps/web
         run: node e2e/main-journeys.mjs "$RUNNER_TEMP/shots"
+
+      # D-156: with photos as a phone's own camera writes them, of 50 megapixels.
+      - name: A shop applies in one sitting
+        working-directory: apps/web
+        run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
 
       # The demo data's own pictures and made-up people only.
       - name: The pictures, when something failed

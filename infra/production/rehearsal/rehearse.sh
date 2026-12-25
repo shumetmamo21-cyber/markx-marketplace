@@ -466,8 +466,15 @@ head -c 2000000 /dev/zero > "$work/2mb"; head -c 5000000 /dev/zero > "$work/5mb"
 upload="$url/api/v1/seller/00000000-0000-0000-0000-000000000000/documents"
 status="$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/5mb" "$upload")"
 [[ "$status" != 413 && "$status" =~ ^4 ]] && pass "a 5 MB upload reaches the API, which decides ($status)" || fail "5 MB upload: $status"
-[[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/25mb" "$upload")" == 413 ]] \
-  && pass "a 25 MB upload is refused at the proxy (413)" || fail "25 MB upload"
+# D-156: a photo of a shop's paper may come as a phone's own camera writes it, up to 65 MB;
+# every other upload stays refused at the proxy above 21 MB (below).
+head -c 60000000 /dev/zero > "$work/60mb"; head -c 70000000 /dev/zero > "$work/70mb"
+for size in 25 60; do
+  status="$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/${size}mb" "$upload")"
+  [[ "$status" != 413 && "$status" =~ ^4 ]] && pass "a paper of $size MB reaches the API, which decides ($status)" || fail "a paper of $size MB: $status"
+done
+[[ "$(code -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$work/70mb" "$upload")" == 413 ]] \
+  && pass "a paper of 70 MB is refused at the proxy (413)" || fail "a paper of 70 MB"
 # R17-1 (D-111): a shop's logo and a buyer's gate photo, the two upload routes
 # the pre-launch review found missing, now pass the proxy like the other five.
 # D-113: a shop's product suggestion now carries its photos, so it is an

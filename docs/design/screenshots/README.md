@@ -34,3 +34,4 @@ The names say what a picture shows:
 - [The staff area on a phone](staff-on-a-phone.md): 13 pages
 - [Staff change their own keys](staff-keys.md): 4 pages and the messages
 - [The rules of MarkX](rules.md): written, printed, published, read and accepted
+- [A shop applies in one sitting](applying.md): a box for each paper, and the staff's page of one application

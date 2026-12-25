@@ -35,7 +35,7 @@ import { digitalWords } from "@/lib/checkout-steps";
 import { fill, type Messages } from "@/lib/i18n";
 import { describeNotification } from "@/lib/notifications";
 import { stillMissing } from "@/lib/shops";
-import { SubmitApplicationForm } from "./seller/SellerForms";
+import { SubmitApplicationForm } from "./seller/ApplicationForms";
 
 type Page = (props: never) => Promise<ReactElement>;
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -113,7 +113,7 @@ describe("an application (D-128)", () => {
     me = { id: ID, sellers: [{ seller_id: ID, status: "applied", capabilities: ["change_legal_details"] }] };
   });
   const overview = async (missing: string[], lang: "en" | "am" = "en") => {
-    answers = { "/api/v1/seller/{seller_id}": { id: ID, status: "applied", review_state: "draft", role: "owner", verification_level: 0, capabilities: ["change_legal_details"], checks: {}, missing, review_note: null, store: { name: "Hana Phones" } } };
+    answers = { "/api/v1/seller/{seller_id}": { id: ID, status: "applied", review_state: "draft", role: "owner", verification_level: 0, capabilities: ["change_legal_details"], checks: {}, missing, review_note: null, store: { name: "Hana Phones" } }, "/api/v1/seller/{seller_id}/documents": [], "/api/v1/seller/{seller_id}/payout-accounts": [], "/api/v1/seller/{seller_id}/legal": { legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: null, licence_number: null, contact_phone: "+251911000000", shop_address: "Bole" }, "/api/v1/seller/owed": { bills: [] } };
     return draw(OverviewPage, lang);
   };
 
@@ -126,7 +126,7 @@ describe("an application (D-128)", () => {
       const [, by] = /aria-describedby="([^"]+)"/.exec(button)!;
       const items = [t.labels.docType.owner_id, t.labels.docType.tin_certificate, t.seller.payoutTitle].join(lang === "am" ? "፣ " : ", ");
       expect(shown).toContain(`<p id="${by}" class="text-sm font-semibold">${fill(t.seller.submitWaits, { items })}</p>`);
-      // The list with the way to each stands above, as before.
+      // A box for each stands above (D-156), where the list with the way to each stood.
       expect(shown.indexOf(`>${t.seller.missingTitle}</h2>`)).toBeLessThan(shown.indexOf(button));
     }
     const shown = await overview([]);

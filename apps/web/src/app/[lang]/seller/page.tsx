@@ -58,7 +58,7 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
             <p className="text-slate">{s.applyLead}</p>
             <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
             <div className={`${CARD} p-4`}>
-              <ApplicationForm lang={lang} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
+              <ApplicationForm lang={lang} who={me.id} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors, applying: t.applying }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
             </div>
           </>
         ) : (

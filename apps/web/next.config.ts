@@ -63,6 +63,10 @@ const nextConfig: NextConfig = {
   ...(standalone ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
+  // On a laptop and in the journeys the API stands behind the rewrite below, which passes on
+  // the first 10 MB of a body unless told otherwise: a paper as a phone's camera writes it is
+  // larger (D-156). On a server nginx hands these requests to the API itself.
+  experimental: { proxyClientMaxBodySize: "66mb" },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
   },

@@ -9,10 +9,13 @@ import { PageLink } from "@/components/PageLink";
 import { FirstSteps } from "@/components/seller/FirstSteps";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { PricesBox } from "@/components/seller/PricesBox";
-import { CloseShopForm, SubmitApplicationForm } from "@/components/seller/SellerForms";
+import { ApplicationBoxes } from "@/components/seller/ApplicationBoxes";
+import { OwnPaper } from "@/components/seller/OwnPaper";
+import { CloseShopForm } from "@/components/seller/ApplicationForms";
+import { Mark } from "@/components/StatusBadge";
 import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
 import { accountHref } from "@/lib/account-parts";
-import { allowed, tried } from "@/lib/api/found";
+import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDate, formatDateTime, formatDay } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
@@ -22,10 +25,10 @@ import { getMessages } from "@/lib/messages";
 import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
-import { mayChangeApplication, stillMissing } from "@/lib/shops";
+import { mayChangeApplication, newestPaper, PAPERS } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
-import { CARD, HEADING, LINK } from "@/lib/ui";
+import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 
 import { sellerMenu } from "./menu";
 
@@ -67,6 +70,16 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   // The owner's own application, which can still be sent to MarkX.
   const sending = applying && mayChangeApplication(shop.review_state) && shop.capabilities.includes("change_legal_details");
   const owed = sending ? await tried(api.GET("/api/v1/seller/owed", {})) : null;
+  // What the boxes of the application show: read here, or the page says that it could not be.
+  const [papers, accounts, legal] = sending
+    ? await Promise.all([
+        api.GET("/api/v1/seller/{seller_id}/documents", path).then(found),
+        api.GET("/api/v1/seller/{seller_id}/payout-accounts", path).then(found),
+        api.GET("/api/v1/seller/{seller_id}/legal", path).then(found),
+      ])
+    : [[], [], null];
+  const others = papers.filter((one) => one.doc_type === "other");
+  const told = !telegram.data || telegram.data.available === false ? "by_message" : telegramStatus(telegram.data) === "connected" ? "connected" : "can_connect";
   const standing = fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) });
   const levelAndRole = `${fill(s.homeLevel, { level: shop.verification_level })} · ${fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}`;
   const paused = summary.data?.orders_paused_since;
@@ -105,25 +118,6 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         </PricesBox>
       ) : null}
 
-      {shop.missing.length ? (
-        <Note tone="ask" as="section" aria-labelledby="missing" className="space-y-2">
-          <h2 id="missing" className={HEADING}>{s.missingTitle}</h2>
-          <ul className="list-disc space-y-1 pl-5">
-            {shop.missing.map((item) => (
-              <li key={item}>
-                {item.startsWith("document:") ? (
-                  <PageLink href={`${base}/documents`} className="inline-flex min-h-12 items-center underline">{fill(s.missingDocument, { document: codeLabel(t, "docType", item.slice("document:".length)) })}</PageLink>
-                ) : item === "payout_account" ? (
-                  <PageLink href={`${base}/payout`} className="inline-flex min-h-12 items-center underline">{s.missingPayout}</PageLink>
-                ) : (
-                  item
-                )}
-              </li>
-            ))}
-          </ul>
-        </Note>
-      ) : null}
-
       {/* The API checks once more that nothing is missing (application_incomplete). */}
       {owed && !owed.data ? <NotLoaded t={t} /> : null}
       {owed?.data?.bills.length ? (
@@ -134,8 +128,60 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           <p>{s.owesFirst}</p>
           <OwedBills owed={owed.data} lang={lang} t={{ seller: s }} />
         </Note>
-      ) : sending ? (
-        <SubmitApplicationForm sellerId={sellerId} missing={stillMissing(t, lang, shop.missing)} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
+      ) : null}
+      {sending ? (
+        // Everything the application needs, each in its own box (D-156).
+        <section aria-labelledby="missing" className="space-y-4">
+          <div>
+            <h2 id="missing" className={HEADING}>{s.missingTitle}</h2>
+            <p className="text-slate">{t.applying.lead}</p>
+          </div>
+          <ApplicationBoxes
+            lang={lang}
+            sellerId={sellerId}
+            papers={[...PAPERS[shop.kind === "individual" ? "individual" : "business"], ...(others.length || shop.review_state === "needs_documents" ? (["other"] as const) : [])].map((type) => ({ type, sent: type === "other" ? (others.at(-1) ?? null) : newestPaper(papers, type) }))}
+            missing={shop.missing}
+            account={accounts.find((one) => one.status === "active") ?? accounts[0] ?? null}
+            proof={me?.proof_needed ?? "none"}
+            signIn={`/${lang}/sign-in?next=${encodeURIComponent(base)}`}
+            owes={Boolean(owed?.data?.bills.length)}
+            t={{ applying: t.applying, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
+          />
+          {others.length > 1 ? (
+            // Every other paper but the last one, which stands in its box.
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {others.slice(0, -1).map((one) => (
+                <li key={one.id} className={`${CARD} space-y-2 p-4`}>
+                  <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{t.labels.docType.other} · {formatDateTime(one.created_at, lang)}</span><Mark>{codeLabel(t, "documentStatus", one.review_status)}</Mark></p>
+                  {one.review_note ? <p className="text-sm wrap-anywhere">{fill(s.reviewNote, { note: one.review_note })}</p> : null}
+                  <OwnPaper sellerId={sellerId} documentId={one.id} name={t.labels.docType.other} open={t.applying.show} t={{ applying: t.applying, apiErrors: t.apiErrors }} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {legal ? (
+            <div className={`${CARD} space-y-1 p-4 text-sm wrap-anywhere`}>
+              <h3 className="font-extrabold">{t.applying.typedTitle}</h3>
+              <p>{legal.legal_name} · {legal.trade_name}</p>
+              <p>{[legal.tin && `TIN ${legal.tin}`, legal.licence_number, legal.contact_phone].filter(Boolean).join(" · ")}</p>
+              <p>{legal.shop_address}</p>
+              <PageLink href={`${base}/legal`} className={LINK}>{t.applying.typedChange}</PageLink>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      {applying && shop.review_state === "pending" ? (
+        <Note as="section" tone="good" aria-labelledby="next" className="space-y-2">
+          <h2 id="next" className={HEADING}>{t.applying.nextTitle}</h2>
+          <p>{t.applying.next1}</p>
+          <p>{t.applying.next2}</p>
+          {told === "connected" ? <p className="font-semibold">{t.applying.nextTelegram}</p> : told === "can_connect" ? (
+            <>
+              <p className="font-semibold">{t.applying.nextConnect}</p>
+              <PageLink href={`${accountHref(lang, "security")}#telegram`} className={BUTTON}>{s.telegramManage}</PageLink>
+            </>
+          ) : <p className="font-semibold">{t.applying.nextMessages}</p>}
+        </Note>
       ) : null}
 
       {suspended ? (

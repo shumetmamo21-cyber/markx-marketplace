@@ -7,7 +7,6 @@ import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
-import { BUTTON_QUIET } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 import { ProblemNotice } from "../Resilience";
@@ -85,53 +84,15 @@ export function ReissueCodeForm({ sellerOrderId, t }: { sellerOrderId: string; t
   );
 }
 
-export function DocumentReview({ sellerId, documentId, t }: { sellerId: string; documentId: string; t: T }) {
-  const a = t.admin;
-  const [opening, setOpening] = useState(false);
-  // Before D-100 a link that could not be made said nothing.
-  const [failed, setFailed] = useState<{ code: string; text: string } | null>(null);
-  const view = async () => {
-    setOpening(true);
-    setFailed(null);
-    const { data, error } = await browserApi.POST("/api/v1/admin/sellers/{seller_id}/documents/{document_id}/link", {
-      params: { path: { seller_id: sellerId, document_id: documentId } },
-    });
-    setOpening(false);
-    if (data) window.open(data.url, "_blank", "noopener,noreferrer");
-    else setFailed({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-  };
-  return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        disabled={opening}
-        onClick={view}
-        className={BUTTON_QUIET}
-      >
-        {a.viewDocument}
-      </button>
-      {failed ? <ProblemNotice code={failed.code} text={failed.text} retry={() => void view()} busy={opening} /> : null}
-      <StaffForm
-        t={t}
-        label={a.accept}
-        onSubmit={(form) =>
-          browserApi.POST("/api/v1/admin/sellers/{seller_id}/documents/{document_id}/review", {
-            params: { path: { seller_id: sellerId, document_id: documentId } },
-            body: form.get("decision") === "rejected" ? { decision: "rejected", note: text(form, "note") } : { decision: "accepted" },
-          })
-        }
-      >
-        <div className="flex flex-wrap gap-4">
-          <label className="flex min-h-12 items-center gap-2"><input type="radio" name="decision" value="accepted" defaultChecked className="h-5 w-5" />{a.accept}</label>
-          <label className="flex min-h-12 items-center gap-2"><input type="radio" name="decision" value="rejected" className="h-5 w-5" />{a.reject}</label>
-        </div>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{a.rejectNote}</span><input name="note" className={field} /></label>
-      </StaffForm>
-    </div>
-  );
+/** Begins with these words until somebody writes there. */
+function Reason({ begins }: { begins: string }) {
+  const [written, setWritten] = useState<string | null>(null);
+  return <input name="reason" required minLength={3} maxLength={1000} value={written ?? begins} onChange={(event) => setWritten(event.target.value)} className={field} />;
 }
 
-export function SellerDecision({ sellerId, t }: { sellerId: string; t: T }) {
+/** `wrong`: what staff wrote about the papers that are not right, to begin with where they ask
+ * the shop for others (D-156). */
+export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; wrong?: string; t: T }) {
   const a = t.admin;
   const path = { params: { path: { seller_id: sellerId } } };
   return (
@@ -164,7 +125,7 @@ export function SellerDecision({ sellerId, t }: { sellerId: string; t: T }) {
       <section className="space-y-2">
         <h3 className="font-bold">{a.requestDocuments}</h3>
         <StaffForm t={t} label={a.requestDocuments} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/request-documents", { ...path, body: { reason: text(form, "reason") } })}>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{a.requestReason}</span><input name="reason" required minLength={3} className={field} /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{a.requestReason}</span><Reason begins={wrong} /></label>
         </StaffForm>
       </section>
       <section className="space-y-2">

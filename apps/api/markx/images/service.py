@@ -61,6 +61,7 @@ from markx.core.images import (
     ImageTooComplex,
     NotAnImage,
     RenderedImage,
+    TooManyPixels,
     decode_clean,
     render_webp,
     sanitize_photo,
@@ -127,9 +128,20 @@ def clean_upload(db: Session, data: bytes) -> CleanUpload:
     _check_size(db, data)
     try:
         clean, content_type, (width, height) = sanitize_photo(data)
+    except TooManyPixels as exc:
+        raise too_many_pixels() from exc
     except NotAnImage as exc:
         raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
     return CleanUpload(data=clean, width=width, height=height, content_type=content_type)
+
+
+def too_many_pixels() -> ValidationFailed:
+    """The same words for every photo that is sent to MarkX (D-156)."""
+    return ValidationFailed(
+        "image_too_many_pixels",
+        "This photo has more pixels than MarkX can read. Take it again with the camera's "
+        "ordinary setting.",
+    )
 
 
 def private_photo(db: Session, data: bytes, *, longest_side: int, max_bytes: int) -> RenderedImage:
@@ -139,6 +151,8 @@ def private_photo(db: Session, data: bytes, *, longest_side: int, max_bytes: int
     _check_size(db, data)
     try:
         return render_webp(decode_clean(data), longest_side=longest_side, max_bytes=max_bytes)
+    except TooManyPixels as exc:
+        raise too_many_pixels() from exc
     except (NotAnImage, ImageTooComplex) as exc:
         raise ValidationFailed("image_not_a_photo", "Send a JPEG, PNG or WebP photo.") from exc
 

@@ -209,6 +209,9 @@ class SellerDocument(UUIDPrimaryKey, CreatedAt, Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_on: Mapped[date | None] = mapped_column(Date)
+    # Set when the shop sent another photo of the same paper before the application went out
+    # (D-156). The row and its file stay; no page shows them.
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     uploaded_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

@@ -4624,6 +4624,29 @@
         "title": "DispatchRowOut",
         "type": "object"
       },
+      "DocumentEndIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the paper has none.",
+            "title": "Expires On"
+          }
+        },
+        "required": [
+          "expires_on"
+        ],
+        "title": "DocumentEndIn",
+        "type": "object"
+      },
       "DocumentLinkOut": {
         "additionalProperties": false,
         "properties": {
@@ -29811,6 +29834,70 @@
           }
         },
         "summary": "Upload Document",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/documents/{document_id}/end": {
+      "put": {
+        "description": "The day on which a paper ends, while the shop applies (D-156).",
+        "operationId": "set_document_end_api_v1_seller__seller_id__documents__document_id__end_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentEndIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Document End",
         "tags": [
           "seller"
         ]

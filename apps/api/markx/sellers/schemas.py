@@ -110,6 +110,10 @@ class DocumentOut(ApiModel):
     created_at: datetime
 
 
+class DocumentEndIn(ApiModel):
+    expires_on: date | None = Field(description="Null: the paper has none.")
+
+
 class DocumentLinkOut(ApiModel):
     url: str
     expires_at: datetime

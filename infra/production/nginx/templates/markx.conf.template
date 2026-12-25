@@ -77,7 +77,22 @@ server {
     location ^~ /api/v1/docs { return 404; }
     location = /api/v1/openapi.json { return 404; }
 
-    # The eleven routes that take a file (seller documents, pictures, problem
+    # A photo of a shop's paper (D-156): as large as a phone's own camera writes
+    # one, for the phone that cannot make it smaller first (the API's setting
+    # sellers.document_max_bytes, 65 MB, plus the form's own bytes). It waits on
+    # this disk until the API reads it, which takes one above 21 MB at a time
+    # (markx/core/uploads.py).
+    location ~ ^/api/v1/seller/[^/]+/documents$ {
+        client_max_body_size 66m;
+        client_body_timeout 60s;
+        limit_conn markx_connections 192;
+        limit_conn markx_uploads_of_one 6;
+        limit_conn markx_uploads 12;
+        limit_req zone=markx_requests burst=40 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    # The ten other routes that take a file (pictures, problem
     # photos, a shop's logo and a buyer's gate photo; D-062, D-090, D-107;
     # the last two since D-111, R17-1; a seller's product suggestion with its
     # photos since D-113; a shop's own listing with its photos, and another
@@ -87,7 +102,7 @@ server {
     # (MARKX_STORAGE_MAX_OBJECT_BYTES, 20 MB, plus the form's own bytes).
     # tests/deployment/test_proxy_upload_routes.py fails if an upload route
     # of the API is missing here.
-    location ~ ^/api/v1/(admin/catalog/products/[^/]+/images|me/addresses/[^/]+/gate-photo|me/orders/[^/]+/seller-orders/[^/]+/problem/photos|seller/[^/]+/(documents|listings|listings/[^/]+/(photos|digital-file)|orders/[^/]+/problem/photos|product-proposals|products/[^/]+/photos|store/logo))$ {
+    location ~ ^/api/v1/(admin/catalog/products/[^/]+/images|me/addresses/[^/]+/gate-photo|me/orders/[^/]+/seller-orders/[^/]+/problem/photos|seller/[^/]+/(listings|listings/[^/]+/(photos|digital-file)|orders/[^/]+/problem/photos|product-proposals|products/[^/]+/photos|store/logo))$ {
         client_max_body_size 21m;
         client_body_timeout 60s;
         # PROVISIONAL (P-133-6): the API reads a file only once it has arrived

@@ -7,7 +7,7 @@ import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { BuyersPayForm } from "./seller/BuyersPayForm";
 import type { Proof } from "./seller/MoneyProof";
-import { PayoutForm } from "./seller/SellerForms";
+import { PayoutForm } from "./seller/ApplicationForms";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined, push: () => undefined }) }));
 

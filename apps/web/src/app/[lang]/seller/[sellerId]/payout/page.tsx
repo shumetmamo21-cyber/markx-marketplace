@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { NotAllowed } from "@/components/seller/NotAllowed";
-import { PayoutForm } from "@/components/seller/SellerForms";
+import { PayoutForm } from "@/components/seller/ApplicationForms";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -9,7 +9,8 @@ import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
-import { getSignedIn } from "@/lib/session";
+import { getMe, getSignedIn } from "@/lib/session";
+import { mayChangeApplication } from "@/lib/shops";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
 
@@ -25,6 +26,9 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
   const api = await serverApi();
   const accounts = allowed(await api.GET("/api/v1/seller/{seller_id}/payout-accounts", { params: { path: { seller_id: sellerId } } }));
   if (!accounts) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  // While the shop applies, the account has its box on the page of the application (D-156).
+  const shop = (await getMe())?.sellers.find((mine) => mine.seller_id === sellerId);
+  if (shop?.status === "applied" && mayChangeApplication(shop.review_state)) redirect(`/${lang}/seller/${sellerId}#missing`);
   const s = t.seller;
   // The first account of an application changes nothing yet (D-133).
   const proof = accounts.length === 0 ? "none" : ((await getSignedIn())?.proof_needed ?? "none");
@@ -46,7 +50,7 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
         ))}
       </ul>
       <section className={`${CARD} p-4`}>
-        <PayoutForm sellerId={sellerId} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/payout`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof }} kinds={t.labels.payoutKind} />
+        <PayoutForm sellerId={sellerId} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/payout`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, applying: t.applying }} kinds={t.labels.payoutKind} />
       </section>
     </div>
   );

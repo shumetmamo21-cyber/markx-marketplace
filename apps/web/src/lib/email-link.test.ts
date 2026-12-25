@@ -329,7 +329,11 @@ describe("a form that asks for a secret", () => {
     const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".tsx"));
     const asking = files.filter((name) => /type="password"|one-time-code/.test(read(name)));
     expect(asking.length).toBeGreaterThanOrEqual(8);
-    for (const name of [...asking, join("components", "EmailLinks.tsx")]) {
+    // A form of the Seller centre stands in the shape that all of them share (D-156).
+    const shape = join("components", "seller", "SellerForm.tsx");
+    const holding = asking.map((name) => (/<SellerForm\b/.test(read(name)) && !/<form\b/.test(read(name)) ? shape : name));
+    expect(holding).toContain(shape);
+    for (const name of [...holding, join("components", "EmailLinks.tsx")]) {
       const forms = read(name).match(/<form\b[\s\S]{0,200}?onSubmit/g) ?? [];
       expect(forms.length, name).toBeGreaterThan(0);
       for (const form of forms) expect(form, name).toContain('method="post"');
