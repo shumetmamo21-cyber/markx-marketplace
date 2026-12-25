@@ -151,7 +151,7 @@ async function checkColours(page, label) {
   const store = 'merkato-mobile';
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
-    `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in', '/admin/new-authenticator',
+    `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in', '/admin/new-authenticator', '/rider',
     '/banned-items', '/help', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram',
     // D-123: every category, with its picture.
     '/categories',

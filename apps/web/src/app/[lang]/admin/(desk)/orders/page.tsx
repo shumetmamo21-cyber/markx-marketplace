@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
 import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";
+import { StaffRiderLink } from "@/components/admin/StaffRiderLink";
 import { StaffReceived } from "@/components/admin/StaffReceived";
 import { FoldTitle } from "@/components/Fold";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
@@ -17,6 +18,8 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { reasonText } from "@/lib/order-reason";
+import { passOnWords } from "@/lib/rider-words";
 import { staffRules } from "@/lib/rules";
 import { getMe } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
@@ -57,6 +60,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
   const may = (await getMe())?.staff?.capabilities ?? [];
   const approvesMoney = may.includes("approve_money");
   const handlesCases = may.includes("handle_cases");
+  const sends = may.includes("intervene_in_orders");
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.ordersTitle}</h1>
@@ -110,6 +114,9 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
               {["ready", "delivery_failed"].includes(part.status) && part.delivery_method !== "shop_collection" ? (
                 <div className="border-t border-line pt-3"><DispatchForm sellerOrderId={part.id} t={text} /></div>
               ) : null}
+              {part.status === "out_for_delivery" && sends ? (
+                <div className="border-t border-line pt-3"><StaffRiderLink partId={part.id} phone={part.shipment.rider_phone} t={passOnWords(t)} /></div>
+              ) : null}
               {["ready", "out_for_delivery", "delivery_failed"].includes(part.status) ? (
                 <div className="border-t border-line pt-3"><ReissueCodeForm sellerOrderId={part.id} t={text} /></div>
               ) : null}
@@ -125,8 +132,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                   {part.events.map((event, i) => (
                     <li key={i}>
                       <span className="font-semibold">{statusLabel(t, event.to_status)}</span>
-                      <span className="text-slate"> · {event.actor_type} · {formatDateTime(event.occurred_at, lang)}</span>
-                      {event.reason ? <span className="block text-slate">{event.reason}</span> : null}
+                      <span className="text-slate"> · {event.actor_type === "rider" ? t.orders.byRider : event.actor_type} · {formatDateTime(event.occurred_at, lang)}</span>
+                      {event.reason ? <span className="block text-slate">{reasonText(t, event.reason)}</span> : null}
                     </li>
                   ))}
                 </ol>

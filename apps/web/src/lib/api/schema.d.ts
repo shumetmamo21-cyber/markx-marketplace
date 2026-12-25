@@ -1344,6 +1344,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/rider-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff See The Rider Link
+         * @description The link for the rider of a parcel that is on its way, for staff who pass it on
+         *     themselves (D-161). It makes none; who saw it is written down.
+         */
+        post: operations["staff_see_the_rider_link_api_v1_admin_orders_seller_orders__seller_order_id__rider_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/without-sale": {
         parameters: {
             query?: never;
@@ -4509,6 +4530,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rider/did-not-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Did Not Work
+         * @description The shop hears of it at once, and decides whether to send the parcel again.
+         */
+        post: operations["did_not_work_api_v1_rider_did_not_work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rider/gate-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gate Photo
+         * @description The photo of the gate itself, while the parcel is on its way. Nobody keeps a copy.
+         */
+        post: operations["gate_photo_api_v1_rider_gate_photo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rider/handed-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handed Over
+         * @description The code that the buyer says at the door: the same as when the shop types it. Asked once
+         *     more after it was done, it says so and does nothing.
+         */
+        post: operations["handed_over_api_v1_rider_handed_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rider/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look
+         * @description The delivery, while the parcel is on its way; afterwards only what came of it.
+         */
+        post: operations["look_api_v1_rider_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules": {
         parameters: {
             query?: never;
@@ -5661,6 +5763,35 @@ export interface paths {
          */
         post: operations["return_seller_order_api_v1_seller__seller_id__orders__seller_order_id__return_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seller Order Rider Link
+         * @description The link with which the rider sees this one delivery (S-15, D-161), to be passed on: for
+         *     the roles that see how to reach the buyer. `state` says whether it works.
+         */
+        get: operations["seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_get"];
+        put?: never;
+        /**
+         * Make Seller Order Rider Link
+         * @description Another link for a parcel that is on its way; the one before ends at once.
+         */
+        post: operations["make_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_post"];
+        /**
+         * End Seller Order Rider Link
+         * @description The link opens nothing any more; the delivery goes on without it.
+         */
+        delete: operations["end_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10776,6 +10907,137 @@ export interface components {
             /** Variant Label */
             variant_label: string;
         };
+        /** RiderBuyerOut */
+        RiderBuyerOut: {
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Phone2 */
+            phone2: string | null;
+        };
+        /** RiderDeliveryOut */
+        RiderDeliveryOut: {
+            /** Area */
+            area: string | null;
+            /** Attempts Left */
+            attempts_left: number;
+            buyer: components["schemas"]["RiderBuyerOut"];
+            /** Has Gate Photo */
+            has_gate_photo: boolean;
+            /** Items */
+            items: components["schemas"]["RiderItemOut"][];
+            /** Landmark */
+            landmark: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Paid */
+            paid: boolean;
+            /** Payment Method */
+            payment_method: string | null;
+            /** Payment Reference */
+            payment_reference: string;
+            /** To Pay Santim */
+            to_pay_santim: number;
+            /** Zone */
+            zone: string | null;
+        };
+        /** RiderDidNotWorkIn */
+        RiderDidNotWorkIn: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "rider_nobody_there" | "rider_wrong_address" | "rider_not_wanted" | "rider_something_else";
+            /** Token */
+            token: string;
+        };
+        /** RiderHandedOverIn */
+        RiderHandedOverIn: {
+            /** Code */
+            code: string;
+            /**
+             * Press
+             * Format: uuid
+             * @description The number of this press. Sent once more with the same number and code, a wrong code is not counted again.
+             */
+            press: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * RiderIn
+         * @description The token of the link, in the body: an address stands in logs, a body does not.
+         */
+        RiderIn: {
+            /** Token */
+            token: string;
+        };
+        /** RiderItemOut */
+        RiderItemOut: {
+            /** Quantity */
+            quantity: number;
+            /** Title */
+            title: string;
+            /** Variant Label */
+            variant_label: string;
+        };
+        /**
+         * RiderLinkOut
+         * @description The link for the rider of one delivery (D-161), as the shop passes it on.
+         */
+        RiderLinkOut: {
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Opened At
+             * @description When it was opened for the first time.
+             */
+            opened_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "open" | "expired" | "replaced" | "withdrawn" | "handed_over" | "not_delivered" | "over";
+            /**
+             * Url
+             * @description Only while it works. It names no buyer; it opens one.
+             */
+            url: string | null;
+            /**
+             * Words
+             * @description What goes with it, in Amharic and English.
+             */
+            words: string | null;
+        };
+        /** RiderShopOut */
+        RiderShopOut: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+        };
+        /**
+         * RiderViewOut
+         * @description One delivery, as its rider sees it (S-15, D-161). `delivery` only while the parcel is on
+         *     its way: afterwards nothing about the buyer is given out.
+         */
+        RiderViewOut: {
+            delivery: components["schemas"]["RiderDeliveryOut"] | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Order Code */
+            order_code: string;
+            shop: components["schemas"]["RiderShopOut"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "handed_over" | "not_delivered" | "over";
+        };
         /** RuleAcceptIn */
         RuleAcceptIn: {
             /** Version */
@@ -15417,6 +15679,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_see_the_rider_link_api_v1_admin_orders_seller_orders__seller_order_id__rider_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderLinkOut"];
                 };
             };
             /** @description Validation Error */
@@ -20631,6 +20924,142 @@ export interface operations {
             };
         };
     };
+    did_not_work_api_v1_rider_did_not_work_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderDidNotWorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gate_photo_api_v1_rider_gate_photo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    handed_over_api_v1_rider_handed_over_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderHandedOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_v1_rider_look_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_published_api_v1_rules_get: {
         parameters: {
             query?: never;
@@ -22901,6 +23330,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderLinkOut"];
                 };
             };
             /** @description Validation Error */

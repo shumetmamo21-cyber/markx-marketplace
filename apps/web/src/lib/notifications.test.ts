@@ -10,7 +10,7 @@ import { describeNotification, pricesText } from "./notifications";
 const TEMPLATES = [
   "auth.new_sign_in", "auth.telegram_connected", "auth.phone_changed", "auth.email_added", "auth.password_changed", "auth.recovery_code_issued", "auth.recovery_cancelled", "dispute.decided", "dispute.decided_for_seller", "offer.removed_by_staff", "offer.restored_by_staff", "order.cancelled_by_buyer",
   "order.cancelled_not_fulfilled", "order.cancelled_not_fulfilled_for_seller", "order.completed",
-  "order.completed_for_seller", "order.delivered", "order.delivery_failed", "order.digital_confirmed", "order.digital_released", "order.expired_unanswered",
+  "order.completed_for_seller", "order.rider_handed_over_for_seller", "order.rider_did_not_deliver_for_seller", "order.delivered", "order.delivery_failed", "order.digital_confirmed", "order.digital_released", "order.expired_unanswered",
   "order.approaching_response_deadline", "order.handover_code_reissued", "order.next_best_offer", "order.out_for_delivery", "order.payment_recorded",
   "order.placed", "order.placed_for_seller", "order.problem_buyer_added", "order.problem_reported",
   "order.problem_reported_for_seller", "order.problem_seller_replied", "order.ready", "order.ready_for_collection",

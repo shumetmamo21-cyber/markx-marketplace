@@ -289,10 +289,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} ታሽጎ ዝግጁ ነው። በቅርቡ ይላካል።",
     },
     "order.delivery_failed": {
-        "en": "MarkX: the shop says that the delivery of order {code} did not succeed. Did you get "
+        "en": "MarkX: the shop, or its rider, says that the delivery of order {code} did not succeed. Did you get "
         "this order? Please say yes or no on your order page, within {answer_days} days. It also shows what "
         "happens next.",
-        "am": "ማርክኤክስ፦ ሱቁ የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
+        "am": "ማርክኤክስ፦ ሱቁ ወይም ሞተረኛው የትዕዛዝ {code} ማድረስ እንዳልተሳካ ይገልጻል። ይህ ትዕዛዝ ደርሶዎታል? በ{answer_days} ቀናት ውስጥ በትዕዛዝ ገጽዎ «አዎ» "
         "ወይም «አይ» ይበሉ። ቀጥሎ የሚሆነውንም እዚያ ያያሉ።",
     },
     "order.returned": {
@@ -410,6 +410,19 @@ TELEGRAM_TEXTS |= {
         "ask for it, do not press it, and tell them at once.",
         "am": "ማርክኤክስ፦ ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ይህ ነው፤ የላከልዎት የማርክኤክስን ሰርቨር የሚያስተዳድረው ሰው ነው። የሚሠራው "
         "አንድ ጊዜ ብቻ፣ ለ24 ሰዓት፣ ለእርስዎ ብቻ ነው፤ ለማንም አያስተላልፉት። እርስዎ ካልጠየቁ አይጫኑት፤ ወዲያውኑም ለዚያ ሰው ይንገሩ።",
+    },
+}
+# What the rider said with the link of one delivery (D-161), to the shop.
+TELEGRAM_TEXTS |= {
+    "order.rider_handed_over_for_seller": {
+        "en": "MarkX: the rider handed over order {code}, with the buyer's code. Write down the "
+        "payment on the order's page.",
+        "am": "ማርክኤክስ፦ ሞተረኛው ትዕዛዝ {code}ን በገዢው ኮድ አስረክቧል። ክፍያውን በትዕዛዙ ገጽ ላይ ይመዝግቡ።",
+    },
+    "order.rider_did_not_deliver_for_seller": {
+        "en": "MarkX: the rider could not hand over order {code}. The reason stands on the order's "
+        "page: send it again there, or take it back.",
+        "am": "ማርክኤክስ፦ ሞተረኛው ትዕዛዝ {code}ን ማስረከብ አልቻለም። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ እንደገና ይላኩት ወይም መልሰው ይውሰዱት።",
     },
 }
 # An order that the shop says did not reach its buyer (D-134).
@@ -688,12 +701,45 @@ def _week_text(day: str, lang: str) -> str:
     return f"{amharic_date(parsed)} ({day})" if lang == "am" else day
 
 
+# What the shop passes on to its rider (S-15, D-161), in both languages: nobody knows which
+# one the rider reads. It names the shop and the order, never the buyer. The link comes with it
+# when the bot sends it for the shop to forward (`markx/telegram_bot/rider_link.py`), and is in
+# no table and no log: the message is written when it goes out.
+RIDER_LINK_TEMPLATE = "rider.link_to_forward"
+RIDER_LINK_WORDS: dict[str, str] = {
+    "am": "ማርክኤክስ፦ ከ«{store}» የሚደርስ ዕቃ፣ ትዕዛዝ {code}። ምን እንደሚወስዱ፣ የት እንደሚያደርሱና እንዴት እንደሚያስረክቡ በዚህ ሊንክ ላይ አለ።",
+    "en": "MarkX: a delivery from “{store}”, order {code}. The link says what to take, where to "
+    "bring it and how to hand it over.",
+}
+_RIDER_LINK = re.compile(r"https?://[^/?#\s]+/am/rider#[0-9a-f]{64}")
+
+
+def words_for_the_rider(store: str, code: str) -> str:
+    return "\n".join(
+        RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
+        for lang in ("am", "en")
+    )
+
+
+def _rider_link(params: Mapping[str, Any]) -> str:
+    store, code, link = params.get("store"), params.get("order_code"), params.get("link")
+    if (
+        not isinstance(store, str) or not store.strip() or len(store) > MAX_SHOP_TEXT
+        or _NOT_ONE_PLAIN_LINE.search(store) or not isinstance(code, str) or not is_order_code(code)
+        or not isinstance(link, str) or not _RIDER_LINK.fullmatch(link)
+    ):  # fmt: skip
+        raise UnsafeText("the message for a rider needs a shop, an order code and its link")
+    return f"{words_for_the_rider(store, code)}\n\n{link}"
+
+
 def render_telegram(template: str, params: Mapping[str, Any], language: str) -> str:
     """The Telegram text for one notification (D-102): Telegram's own words
     where they exist, else the SMS words, else the generic line. Only the
     order code, the week and whole-number counts are ever filled in; a store's
     order message also gets its product names on a line of their own (F-26)."""
     lang = "en" if language == "en" else "am"
+    if template == RIDER_LINK_TEMPLATE:
+        return _rider_link(params)
     if template in staff_texts.TEMPLATES:  # to MarkX's own staff (D-146)
         try:
             return staff_texts.render(template, params, lang)

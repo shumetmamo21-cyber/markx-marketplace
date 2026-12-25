@@ -12233,6 +12233,395 @@
         "title": "ReviewableItemOut",
         "type": "object"
       },
+      "RiderBuyerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phone2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone2"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "phone2"
+        ],
+        "title": "RiderBuyerOut",
+        "type": "object"
+      },
+      "RiderDeliveryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "attempts_left": {
+            "title": "Attempts Left",
+            "type": "integer"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/RiderBuyerOut"
+          },
+          "has_gate_photo": {
+            "title": "Has Gate Photo",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RiderItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "payment_reference": {
+            "title": "Payment Reference",
+            "type": "string"
+          },
+          "to_pay_santim": {
+            "title": "To Pay Santim",
+            "type": "integer"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          }
+        },
+        "required": [
+          "items",
+          "buyer",
+          "area",
+          "zone",
+          "landmark",
+          "notes",
+          "has_gate_photo",
+          "paid",
+          "to_pay_santim",
+          "payment_method",
+          "payment_reference",
+          "attempts_left"
+        ],
+        "title": "RiderDeliveryOut",
+        "type": "object"
+      },
+      "RiderDidNotWorkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "rider_nobody_there",
+              "rider_wrong_address",
+              "rider_not_wanted",
+              "rider_something_else"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "reason"
+        ],
+        "title": "RiderDidNotWorkIn",
+        "type": "object"
+      },
+      "RiderHandedOverIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "press": {
+            "description": "The number of this press. Sent once more with the same number and code, a wrong code is not counted again.",
+            "format": "uuid",
+            "title": "Press",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "code",
+          "press"
+        ],
+        "title": "RiderHandedOverIn",
+        "type": "object"
+      },
+      "RiderIn": {
+        "additionalProperties": false,
+        "description": "The token of the link, in the body: an address stands in logs, a body does not.",
+        "properties": {
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "RiderIn",
+        "type": "object"
+      },
+      "RiderItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variant_label": {
+            "title": "Variant Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "variant_label",
+          "quantity"
+        ],
+        "title": "RiderItemOut",
+        "type": "object"
+      },
+      "RiderLinkOut": {
+        "additionalProperties": false,
+        "description": "The link for the rider of one delivery (D-161), as the shop passes it on.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was opened for the first time.",
+            "title": "Opened At"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "open",
+              "expired",
+              "replaced",
+              "withdrawn",
+              "handed_over",
+              "not_delivered",
+              "over"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while it works. It names no buyer; it opens one.",
+            "title": "Url"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes with it, in Amharic and English.",
+            "title": "Words"
+          }
+        },
+        "required": [
+          "state",
+          "url",
+          "words",
+          "expires_at",
+          "opened_at"
+        ],
+        "title": "RiderLinkOut",
+        "type": "object"
+      },
+      "RiderShopOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "RiderShopOut",
+        "type": "object"
+      },
+      "RiderViewOut": {
+        "additionalProperties": false,
+        "description": "One delivery, as its rider sees it (S-15, D-161). `delivery` only while the parcel is on\nits way: afterwards nothing about the buyer is given out.",
+        "properties": {
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiderDeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "shop": {
+            "$ref": "#/components/schemas/RiderShopOut"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "handed_over",
+              "not_delivered",
+              "over"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "order_code",
+          "shop",
+          "expires_at",
+          "delivery"
+        ],
+        "title": "RiderViewOut",
+        "type": "object"
+      },
       "RuleAcceptIn": {
         "additionalProperties": false,
         "properties": {
@@ -22052,6 +22441,50 @@
         ]
       }
     },
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/rider-link": {
+      "post": {
+        "description": "The link for the rider of a parcel that is on its way, for staff who pass it on\nthemselves (D-161). It makes none; who saw it is written down.",
+        "operationId": "staff_see_the_rider_link_api_v1_admin_orders_seller_orders__seller_order_id__rider_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff See The Rider Link",
+        "tags": [
+          "admin: orders"
+        ]
+      }
+    },
     "/api/v1/admin/orders/without-sale": {
       "get": {
         "description": "For each shop, how many of the orders it accepted in the last 30 days\nended without a sale, beside the same for all shops together (D-134).",
@@ -29939,6 +30372,206 @@
         ]
       }
     },
+    "/api/v1/rider/did-not-work": {
+      "post": {
+        "description": "The shop hears of it at once, and decides whether to send the parcel again.",
+        "operationId": "did_not_work_api_v1_rider_did_not_work_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderDidNotWorkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Did Not Work",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/gate-photo": {
+      "post": {
+        "description": "The photo of the gate itself, while the parcel is on its way. Nobody keeps a copy.",
+        "operationId": "gate_photo_api_v1_rider_gate_photo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gate Photo",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/handed-over": {
+      "post": {
+        "description": "The code that the buyer says at the door: the same as when the shop types it. Asked once\nmore after it was done, it says so and does nothing.",
+        "operationId": "handed_over_api_v1_rider_handed_over_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderHandedOverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Handed Over",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/look": {
+      "post": {
+        "description": "The delivery, while the parcel is on its way; afterwards only what came of it.",
+        "operationId": "look_api_v1_rider_look_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Look",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rules": {
       "get": {
         "description": "Which texts are published, for the links to them, each with the version that holds or\nwill hold first. Empty until the first one is.",
@@ -34299,6 +34932,164 @@
           }
         },
         "summary": "Return Seller Order",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link": {
+      "delete": {
+        "description": "The link opens nothing any more; the delivery goes on without it.",
+        "operationId": "end_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Seller Order Rider Link",
+        "tags": [
+          "seller: orders"
+        ]
+      },
+      "get": {
+        "description": "The link with which the rider sees this one delivery (S-15, D-161), to be passed on: for\nthe roles that see how to reach the buyer. `state` says whether it works.",
+        "operationId": "seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seller Order Rider Link",
+        "tags": [
+          "seller: orders"
+        ]
+      },
+      "post": {
+        "description": "Another link for a parcel that is on its way; the one before ends at once.",
+        "operationId": "make_seller_order_rider_link_api_v1_seller__seller_id__orders__seller_order_id__rider_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Seller Order Rider Link",
         "tags": [
           "seller: orders"
         ]

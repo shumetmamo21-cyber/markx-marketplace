@@ -51,6 +51,7 @@ from markx.ops import service as ops
 from markx.ops import staff_news
 from markx.reviews import service as reviews
 from markx.search import service as search
+from markx.telegram_bot import rider_link
 
 logger = logging.getLogger("markx.worker.outbox")
 
@@ -114,6 +115,7 @@ HANDLERS: dict[str, Handler] = {
     staff_news.TOPIC_EMAIL: staff_news.handle_email,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
     telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
+    rider_link.TOPIC: rider_link.handle,
 }
 
 

@@ -113,6 +113,10 @@ These come from the blueprint (sections M.3, N and Q.1) and from the founder.
   on a guest's order, it cancels a shop's part before the shop answers
   (`cancel_by_guest`, D-109). `commit_stock` is called only from
   `_commit_held_stock`, which completion and a refund without the goods use.
+- **The rider's link** (D-161) opens one parcel while it is on its way. Its token
+  is derived, never stored or logged, and comes in the body of a call; `_track`
+  ends the link with the delivery. Nothing about the buyer is given out through
+  it that the shop does not see, nor after the delivery has ended.
 - **A dispute case is guarded by its seller order's lock** (D-050): lock the
   seller order first, never the case. Only `resolve_dispute` decides one.
 - **The API description has two copies** (D-061). After any API change run

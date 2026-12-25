@@ -51,6 +51,8 @@ apps/
                             ranking, check-in, product proposals
       orders/               cart, checkout (place_order), seller orders,
                             the G.6 state machine, response deadlines
+      rider/                what the rider sees and does with the link of one
+                            delivery, and passing it on (S-15, D-161)
       worker/               the background worker: scheduled jobs, outbox
       search/               search documents, matching, the evaluator
       images/               product pictures and problem photos (D-062)

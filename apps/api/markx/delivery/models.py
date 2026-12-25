@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -143,6 +144,51 @@ class Shipment(UUIDPrimaryKey, Timestamps, Base):
     dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
+
+
+# PROVISIONAL (P-161-1): how long a link for the rider works at most.
+RIDER_LINK_HOURS = 72
+# How a link for the rider ended: a newer one took its place, the shop ended it, the rider
+# handed the goods over or said that it did not work, or the delivery ended without it.
+RIDER_LINK_ENDED = ("replaced", "withdrawn", "handed_over", "not_delivered", "over")
+
+
+class RiderLink(UUIDPrimaryKey, Base):
+    """A link with which the rider sees one delivery and hands it over (S-15, D-161). Its token
+    is derived from the server's secret and this row's id, so that the shop can send it once
+    more; no column holds it, and only a keyed hash of it finds the row."""
+
+    __tablename__ = "rider_links"
+    __table_args__ = (
+        in_check("made_by", ("seller", "staff")),
+        in_check("ended", RIDER_LINK_ENDED),
+        CheckConstraint("(ended is null) = (ended_at is null)", name="how_it_ended_and_when"),
+        CheckConstraint("expires_at > created_at", name="expires_later"),
+        CheckConstraint(
+            f"expires_at <= created_at + interval '{RIDER_LINK_HOURS} hours'", name="at_most_72_hours"
+        ),
+        # A new link ends the one before.
+        Index(
+            "uq_rider_links_one_open", "shipment_id", unique=True,
+            postgresql_where=text("ended_at is null"),
+        ),
+        Index("ix_rider_links_shipment_id", "shipment_id"),
+    )  # fmt: skip
+
+    shipment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shipments.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    made_by: Mapped[str] = mapped_column(Text, nullable=False)
+    made_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended: Mapped[str | None] = mapped_column(Text)
+    # The last wrong code with the number of its press: sent once more, because the answer
+    # was lost, it is not counted a second time. A keyed hash.
+    last_try: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class TrackingEvent(UUIDPrimaryKey, Base):

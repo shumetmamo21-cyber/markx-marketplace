@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000 — The rider gets a link (25 December 2026, D-161)
+
+Part 2 of the founder's request of the evening of 25 December 2026. Branch
+`claude/inspiring-meitner-ct7ure-part2`, from `main` at `242028c`. **Nothing deployed: no server, account or paid
+resource.** Details: `docs/DECISIONS.md`, D-161.
+
+**For the founder, in plain words:**
+
+1. **The shop** presses "Send with a rider", then "Send it to the rider", and chooses the rider in Telegram, WhatsApp
+   or SMS. From the bot it forwards the second message.
+2. **The rider** opens it: where to go, whom to call, what to be paid. At the door the buyer says the six digits, and the
+   rider types them there.
+3. **Nobody has to type the code in the shop any more,** but it still can.
+4. **What needs you:** the values P-161-1 to P-161-4, and one try on two real phones.
+
+**For the next engineer:** a new way for a parcel to end goes through `_track`, which ends the link. What the rider may
+be refused is in `RIDER_ERRORS` (`lib/rider-words.ts`), held to the API by a test; the rider's code has a folder of its own
+so that checkout does not carry its words.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (25 December 2026, D-160)
 
 Part 1 of the founder's request of the evening of 25 December 2026. Branch `claude/inspiring-meitner-ct7ure`,

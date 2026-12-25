@@ -37,3 +37,4 @@ The names say what a picture shows:
 - [A shop applies in one sitting](applying.md): a box for each paper, and the staff's page of one application
 - [Somebody reads all the Amharic](amharic-reading.md): 6 pages
 - [Two Telegram numbers on one phone, and the names of a detail](two-numbers.md): 6 pages
+- [The rider gets a link for one delivery](rider-link.md): 10 pages

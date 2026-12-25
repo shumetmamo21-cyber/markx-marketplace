@@ -62,7 +62,7 @@ from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.telegram_bot import keyboards as kb
-from markx.telegram_bot import products
+from markx.telegram_bot import products, rider_link
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
 logger = logging.getLogger("markx.telegram_bot")
@@ -467,6 +467,8 @@ def _order_action(
         else:
             logger.info("telegram bot action", extra={"outcome": verb})
             headline = say(_DONE[verb], language, code=code)
+            if verb == "x" and rider_link.queue(db, press.user, member, seller_order.id):
+                headline = say("done_sent_with_link", language, code=code)
     db.refresh(seller_order)
     return _card(db, press, seller_order, headline)
 

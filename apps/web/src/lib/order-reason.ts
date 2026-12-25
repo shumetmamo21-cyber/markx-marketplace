@@ -15,6 +15,11 @@ export function reasonText(t: Pick<Messages, "orders" | "problemType" | "decisio
     payment_not_received: t.orders.reason_payment_not_received,
     // MarkX staff ended one (D-135); their own words are in its messages.
     ended_by_staff: t.orders.reason_ended_by_staff,
+    // What the rider chose at the door (D-161).
+    rider_nobody_there: t.orders.reason_rider_nobody_there,
+    rider_wrong_address: t.orders.reason_rider_wrong_address,
+    rider_not_wanted: t.orders.reason_rider_not_wanted,
+    rider_something_else: t.orders.reason_rider_something_else,
     ...t.problemType,
     ...t.decision,
   };
