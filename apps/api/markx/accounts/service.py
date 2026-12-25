@@ -77,6 +77,7 @@ from markx.core.security import (
 from markx.delivery.models import DeliveryArea
 from markx.notifications import sms
 from markx.notifications.models import SmsMessage, SmsPurpose, SmsStatus
+from markx.rules import service as rules
 
 logger = logging.getLogger("markx.accounts")
 
@@ -527,6 +528,7 @@ def verify_login_code(
     language: str = "am",
     previous_session_token: str | None = None,
     browser_token: str | None = None,
+    rules_seen: dict[str, int] | None = None,
 ) -> tuple[User, str, bool]:
     """Check a login code, in the browser that asked for it (D-119).
     Returns (user, session token, is_new_account)."""
@@ -576,6 +578,8 @@ def verify_login_code(
 
     challenge.consumed_at = now
     user, is_new = _get_or_create_user(db, phone, language)
+    if is_new:
+        rules.registered(db, user, rules_seen)
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     telegram_link._lock_user(db, user.id)  # so nothing begins meanwhile

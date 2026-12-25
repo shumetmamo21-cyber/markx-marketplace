@@ -42,6 +42,7 @@ from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.performance import service as performance
+from markx.rules import service as rules
 from markx.sellers import buyer_payments, first_steps, history, selectors, service
 from markx.sellers.logos import logo_file
 from markx.sellers.models import BuyerPaymentAccount, DocumentType, Seller, Store
@@ -163,6 +164,7 @@ def start_application(
             licence_number=body.licence_number, contact_phone=body.contact_phone,
             shop_address=body.shop_address, shop_latitude=body.shop_latitude,
             shop_longitude=body.shop_longitude, store_slug=body.store_slug,
+            rules_version=body.rules_version,
         ),
     )  # fmt: skip
     return _seller_out(db, load_seller_context(db, principal, seller.id, None))
@@ -652,6 +654,7 @@ def revoke_invitation(
 
 
 def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
+    accepted = rules.last_accepted(db, seller.id)
     return SellerAdminOut(
         id=seller.id,
         kind=seller.kind,
@@ -678,6 +681,8 @@ def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
             EarlierShopOut.model_validate(shop)
             for shop in history.earlier_shops(db, seller, datetime.now(UTC))
         ],
+        rules_version=accepted.version if accepted else None,
+        rules_accepted_at=accepted.created_at if accepted else None,
     )
 
 

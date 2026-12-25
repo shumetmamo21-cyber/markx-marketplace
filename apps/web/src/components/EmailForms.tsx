@@ -95,8 +95,9 @@ export function EmailSignInForm({ lang, t, next }: { lang: Locale; t: T<SignInWo
  * `emailOn`: this server sends email, so a link that confirms the address goes
  * out (D-122). Without it, `telegram` says whether this server can connect
  * Telegram, the first way to recover an account then; without both the note
- * names MarkX support instead. */
-export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emailOn }: { lang: Locale; t: T<RegisterWords>; next: string; minLength: number; siteKey?: string; telegram: boolean; emailOn: boolean }) {
+ * names MarkX support instead. `rules`: the sentence with the links to MarkX's rules
+ * (D-153), and `rulesSeen` the versions it shows, which go along with the form. */
+export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emailOn, rules, rulesSeen }: { lang: Locale; t: T<RegisterWords>; next: string; minLength: number; siteKey?: string; telegram: boolean; emailOn: boolean; rules: ReactNode; rulesSeen: Record<string, number> }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
@@ -120,6 +121,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emai
             email: text(form, "email"),
             password: text(form, "password"),
             language: lang,
+            rules_seen: rulesSeen,
             ...(botToken ? { bot_token: botToken } : {}),
           },
         });
@@ -141,6 +143,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emai
         <input name="password" type="password" autoComplete="new-password" required maxLength={256} aria-describedby={hint ? "password-hint" : undefined} className={input} />
       </Field>
       {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={botReset} onToken={setBotToken} action={REGISTER_ACTION} /> : null}
+      {rules}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="font-semibold text-clay" /> : null}
       <button type="submit" disabled={busy} className={primary}>{busy ? e.creating : e.create}</button>
       {emailOn ? <p className="text-sm text-slate">{e.confirmNote}</p> : <p className="text-sm text-slate">{telegram ? e.notConfirmedNote : e.notConfirmedNoteNoTelegram}</p>}

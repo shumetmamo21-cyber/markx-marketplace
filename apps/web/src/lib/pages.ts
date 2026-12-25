@@ -18,6 +18,7 @@ const PAGES = new Set([
   "register",
   "reset-password",
   "reviews",
+  "rules",
   "s",
   "search",
   "seller",

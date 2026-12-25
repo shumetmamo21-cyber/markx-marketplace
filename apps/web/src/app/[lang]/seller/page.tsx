@@ -8,6 +8,7 @@ import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { publishedRules } from "@/lib/published-rules";
 import { getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
@@ -37,6 +38,8 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
   const eligibility = found(await api.GET("/api/v1/seller/eligibility", {}));
   const owed = eligibility.owes ? found(await api.GET("/api/v1/seller/owed", {})) : null;
   const s = t.seller;
+  // The terms for shops, once the founder has published them (D-153).
+  const terms = (await publishedRules()).find((rule) => rule.kind === "shops" && rule.holds);
   return (
     <>
       <SellerHeader lang={lang} name={s.title} t={t} />
@@ -55,7 +58,7 @@ export default async function SellerEntry({ params }: PageProps<"/[lang]/seller"
             <p className="text-slate">{s.applyLead}</p>
             <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
             <div className={`${CARD} p-4`}>
-              <ApplicationForm lang={lang} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.sellerKind} />
+              <ApplicationForm lang={lang} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
             </div>
           </>
         ) : (

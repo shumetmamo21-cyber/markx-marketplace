@@ -90,8 +90,8 @@ LIVE. They are settings, so changing them needs no code.
   P-140-3) after staff's answer, and so is one they wrote among their words. The
   request stays, without it.
 
-**Never deleted:** orders, bills and everything about money, reviews, and the
-audit log.
+**Never deleted:** orders, bills and everything about money, reviews, the published
+rules of MarkX and who accepted which (D-153), and the audit log.
 
 The daily job `retention.prune` deletes them all and, when it deleted anything,
 records how many rows of each in the audit log, which nothing can rewrite.

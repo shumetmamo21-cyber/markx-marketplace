@@ -65,6 +65,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
           {seller.shop_visited_at ? ` · ${fill(a.visitedAt, { time: formatDateTime(seller.shop_visited_at, lang) })}` : ""}
           {seller.recheck_due_on ? ` · ${fill(a.recheckDue, { date: formatDate(seller.recheck_due_on, lang) })}` : ""}
         </p>
+        <p className="text-sm">{seller.rules_version && seller.rules_accepted_at ? fill(t.rules.shopAccepted, { version: seller.rules_version, date: formatDateTime(seller.rules_accepted_at, lang) }) : t.rules.shopNotAccepted}</p>
         <div>
           <h3 className="text-sm font-semibold">{a.checksTitle}</h3>
           <ul className="grid gap-1 text-sm sm:grid-cols-2">

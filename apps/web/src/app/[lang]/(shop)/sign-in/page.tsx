@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { EmailSignInForm } from "@/components/EmailForms";
 import { PageLink } from "@/components/PageLink";
+import { rulesShown } from "@/components/RulesSentence";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
@@ -22,6 +23,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
+  const rules = await rulesShown(lang, t);
   const next = safeNext((await searchParams).next, `/${lang}/orders`);
   // Sent here to sign in before applying to sell.
   const selling = next === `/${lang}/seller`;
@@ -58,7 +60,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {methods?.telegram ? (
             <>
               {methods.email ? <p className="text-center font-semibold text-slate">{e.or}</p> : <p className="text-slate">{t.auth.leadTelegram}</p>}
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet={methods.email} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet={methods.email} {...rules} />
               {/* MarkX cannot tell that a Telegram account it has never seen
                   belongs to someone with an email account: a Telegram sign-in
                   then makes a new account. Said before it happens (D-119). */}
@@ -84,7 +86,10 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
                 // none while the check is switched off (D-111).
                 // The secret key is never here: only the API holds it.
                 siteKey={turnstileSiteKey()}
+                rulesSeen={rules.rulesSeen}
+                rulesChanged={t.apiErrors.markx_rules_changed}
               />
+              {rules.rules}
             </section>
           ) : null}
           {!methods?.email && !methods?.telegram && !methods?.sms ? <p role="alert" className="font-semibold">{t.auth.unavailable}</p> : null}

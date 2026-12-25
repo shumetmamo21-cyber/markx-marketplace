@@ -75,6 +75,11 @@ ROWS: dict[str, dict[str, Any]] = {
         "answered_at": LATER, "called_at": LATER, "called_by_user_id": A_PARENT,
         "contact_phone": "+251911000000",
     },
+    # Two columns together name the version that was accepted.
+    "rule_acceptances": {
+        "how": "applied", "seller_id": A_PARENT, "kind": "shops", "version": 1,
+    },
+    "rule_texts": {"kind": "shops", "version": 1},
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
     "seller_bills": {
         "month": "2026-11-01", "fees_santim": 300, "reversals_santim": 100, "credit_santim": 50,

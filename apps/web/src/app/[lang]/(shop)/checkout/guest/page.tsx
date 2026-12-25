@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GuestCheckout } from "@/components/GuestCheckout";
 import { NeedsScript } from "@/components/NeedsScript";
 import { PageLink } from "@/components/PageLink";
+import { checkoutErrors } from "@/lib/checkout-errors";
 import { digitalWords } from "@/lib/checkout-steps";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -44,7 +45,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: t.apiErrors, digital: digitalWords("guest", t.digital), steps: t.steps }}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("guest", t.digital), steps: t.steps }}
         zones={zonesWithAreas(zones)}
         terms={terms}
         lite={lite}

@@ -58,6 +58,8 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
       ["change_delivery_and_risk", "delivery", a.navDelivery, PIN],
       [["manage_staff_and_settings", "change_delivery_and_risk"], "settings", a.navSettings, SLIDERS],
       ["read_audit_log", "audit", a.navAudit, PAPER],
+      // MarkX's own rules (D-153): every role reads the drafts.
+      [["find_orders", "curate_catalogue"], "rules", a.navRules, SHIELD],
     ]],
   ];
   return groups

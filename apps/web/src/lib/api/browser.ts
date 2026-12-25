@@ -72,11 +72,14 @@ export function hasSignedOut(error: unknown): boolean {
  * stands here, beside what every sign-out uses, because each page with a sign-out button
  * carries these bytes. */
 export const DRAFT_KEY = "markx_draft";
+/** And what the founder wrote for a rule and has not saved (`lib/rule-draft.ts`, D-153). */
+export const RULE_DRAFT_KEY = "markx_rule_draft";
 
 /** Somebody has signed out: nothing they typed stays on the phone (D-147). */
 export function forgetDrafts(): void {
   try {
     localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(RULE_DRAFT_KEY);
   } catch {
     // no storage, so nothing was kept
   }

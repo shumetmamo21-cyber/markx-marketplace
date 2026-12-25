@@ -8,6 +8,7 @@ import { shownAs } from "@/lib/email-sign-in";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
+import { publishedRules } from "@/lib/published-rules";
 import { getCartCount, getMe } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { menuCategories } from "@/lib/side-menu";
@@ -28,7 +29,7 @@ async function categoriesFor(lang: Locale) {
 export default async function ShopLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, me, lite, categories, cartItems] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang), getCartCount()]);
+  const [t, me, lite, categories, cartItems, rules] = await Promise.all([getMessages(lang), getMe(), isLite(), categoriesFor(lang), getCartCount(), publishedRules()]);
   const person = me ? { who: shownAs(me), shopId: openShop(me.sellers)?.seller_id ?? null } : null;
   return (
     // The footer stands at the bottom of the screen when a page is short.
@@ -38,7 +39,7 @@ export default async function ShopLayout({ children, params }: LayoutProps<"/[la
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 md:py-6">
         {children}
       </main>
-      <SiteFooter t={t} lang={lang} lite={lite} />
+      <SiteFooter t={t} lang={lang} lite={lite} rules={rules} />
       <BottomNav lang={lang} t={t} />
       <OpeningScreen label={t.nav.opening} />
     </div>

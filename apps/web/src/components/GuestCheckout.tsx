@@ -10,7 +10,7 @@ import { checkoutReady } from "@/lib/digital";
 import { formatPrice } from "@/lib/format";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
 import { forgetKey, keepKey, KEPT_MINUTES, keptKey } from "@/lib/guest-order";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";
 import { paymentLabels } from "@/lib/labels";
 import { type Method, useOrdering } from "@/lib/ordering";
@@ -154,7 +154,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: Pick<Messages, "guest" | "checkout" | "cart" | "apiErrors" | "steps"> & { digital: DigitalWords<"guest"> };
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps"> & { digital: DigitalWords<"guest"> };
   zones: Zone[];
   terms: Terms;
   intro: ReactNode;

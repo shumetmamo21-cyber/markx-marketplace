@@ -19,6 +19,7 @@ import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
 import { mayChangeApplication, stillMissing } from "@/lib/shops";
@@ -39,7 +40,7 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 export default async function SellerOverview({ params }: PageProps<"/[lang]/seller/[sellerId]">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getMessages(lang);
+  const t = withErrors(await getMessages(lang), SHOP_ERRORS);
   const api = await serverApi();
   const path = { params: { path: { seller_id: sellerId } } };
   const me = await getMe();

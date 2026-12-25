@@ -27,6 +27,9 @@ APPEND_ONLY = (
     "tracking_events",
     "ledger_transactions",
     "ledger_entries",
+    # What was published for everybody, and who accepted it (D-153).
+    "rule_texts",
+    "rule_acceptances",
 )
 
 
@@ -383,6 +386,9 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "otp_locks",
         "outbox",
         "payment_claims",
+        "rule_acceptances",
+        "rule_drafts",
+        "rule_texts",
         "seller_buyer_payment_accounts",
         "seller_invitations",
         "seller_payout_accounts",

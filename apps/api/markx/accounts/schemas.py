@@ -22,10 +22,18 @@ class OtpRequestOut(ApiModel):
     expires_in_seconds: int
 
 
+# D-153: the versions of MarkX's rules that the page showed ("buyers", "privacy"), so that what
+# is written down is what the person could read.
+RulesSeen = Annotated[
+    dict[Annotated[str, StringConstraints(pattern="^(buyers|privacy)$")], int], Field(max_length=2)
+]
+
+
 class OtpVerifyIn(ApiModel):
     phone: PhoneText
     code: OtpCode
     language: Language = "am"
+    rules_seen: RulesSeen | None = None
 
 
 class StaffSignInIn(ApiModel):
@@ -391,6 +399,13 @@ class EmailRegisterIn(ApiModel):
     password: Password
     language: Language = "am"
     bot_token: str | None = Field(default=None, max_length=4096)
+    rules_seen: RulesSeen | None = None
+
+
+class TelegramCreateIn(ApiModel):
+    """ "Create a new account", chosen on the page (F-35), with what it showed (D-153)."""
+
+    rules_seen: RulesSeen | None = None
 
 
 class EmailSignInIn(ApiModel):
