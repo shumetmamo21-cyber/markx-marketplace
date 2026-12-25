@@ -14319,6 +14319,7 @@ Which papers MarkX asks for, who may see them, and that every link and every loo
 | `test_proxy_upload_routes.py` | Two locations take files, not one; the memory all of them may need together is held to the same 300 MB; one test more |
 | `small-repairs.test.ts`, `account-and-seller-pages.test.ts` | The page of an application asks the API for its papers, account and details too; a box stands where the way to another page stood |
 | `fair-bills.test.ts` | The unpaid bill stands above the boxes |
+| The rehearsal of a deployment | A paper of 25 and of 60 MB reaches the API and one of 70 MB does not; every other upload is refused above 21 MB as before |
 | `email-link.test.ts` | A form with a password may stand in the shape that the forms of the Seller centre share |
 | The journey `seller-dashboard` | The papers and the account go through the boxes; a paper opens on the page and not in a new tab |
 
