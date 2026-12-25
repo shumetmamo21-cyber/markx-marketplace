@@ -14089,9 +14089,10 @@ area until somebody saves a draft, and print on A4 in both languages.
 
 ### 5. Page weight
 
-The account page and checkout were full. Both now carry only the refusals they can get
-(`lib/checkout-errors.ts`, `lib/account-words.ts`): with all four links at the foot, checkout is
-about 6 KB lighter than before and the account page as heavy as before.
+The account page, checkout, an order, and a shop's overview and store page stood at the limit. Each
+now carries only the refusals it can get (`lib/checkout-errors.ts`, `page-errors.ts`,
+`account-words.ts`), and the refusals of writing the rules stand with the editor alone. With all
+four links at the foot the fullest account page is 209.8 KB, checkout 204 and an order 204.5.
 
 ### 6. PROVISIONAL values, four
 
@@ -14116,8 +14117,8 @@ None checks less than before.
 
 ### 8. New tests
 
-`tests/api/test_d153_the_rules_of_markx.py`, `rule-text.test.ts`, `rule-draft.test.ts`, `checkout-errors.test.ts` and the
-journey `e2e/rules.mjs`. They fail on the code before D-153.
+`tests/api/test_d153_the_rules_of_markx.py`, `rule-text.test.ts`, `rule-draft.test.ts`,
+`checkout-errors.test.ts`, `page-errors.test.ts` and the journey `e2e/rules.mjs`. They fail on the code before D-153.
 
 ### 9. What remains
 

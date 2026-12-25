@@ -86,7 +86,7 @@ try {
 
   // 2. Writing and publishing on a phone.
   const boss = await opened('the super administrator');
-  await signInStaff(boss, secret);
+  const refusals = await signInStaff(boss, secret);
   const staff = caller(boss);
   for (const lang of ['am', 'en']) {
     await go(boss, lang, '/admin/more');
@@ -253,7 +253,7 @@ try {
   expect(sizes.length >= 2 && sizes.every(([width, height]) => Math.abs(width - 595) <= 1 && Math.abs(height - 842) <= 1), `not A4: ${JSON.stringify(sizes)}`);
   console.log(`5 the draft on ${sizes.length} pages of A4, both languages, without the bars of the page`);
 
-  nothingElseWentWrong([['a visitor', 422]]);
+  nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
   console.log('the rules of MarkX: PASSED');
 } finally {
   await browser.close();

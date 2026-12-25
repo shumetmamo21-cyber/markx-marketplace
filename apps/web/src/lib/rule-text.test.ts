@@ -14,7 +14,8 @@ import en from "../../messages/en.json";
 import { RuleText } from "../components/RuleText";
 import { SiteFooter } from "../components/SiteFooter";
 import { blocks, coming, gapsIn, pieces, RULE_KINDS, withSign } from "./rule-text";
-import { editorWords, RULE_ERRORS } from "./rule-words";
+import { apiErrorText } from "./i18n";
+import { acceptErrors, editorWords } from "./rule-words";
 
 vi.mock("server-only", () => ({}));
 let published: { kind: string; version: number; holds_from: string; published_at: string; holds: boolean; state: "holds" | "coming" }[] = [];
@@ -122,10 +123,18 @@ describe("the words", () => {
   it("name every refusal of writing and publishing that the API has", () => {
     const code = ["service.py", "router.py"].map((file) => readFileSync(join(API, file), "utf8")).join("\n");
     const given = [...new Set([...code.matchAll(/"(rules_[a-z_]+)"/g)].map((found) => found[1]!))].sort();
-    // The other ones are for whoever registers or applies, who read all of them.
-    const others = ["rules_not_accepted", "rules_not_found"];
-    expect(given).toEqual([...RULE_ERRORS.filter((one) => one.startsWith("rules_")), ...others].sort());
-    for (const words of [en, am]) for (const name of [...given, "markx_rules_changed"]) expect(words.apiErrors, name).toHaveProperty(name);
+    // The other one is for whoever applies, who reads it with all the others.
+    expect(given).toEqual([...Object.keys(en.rules.problems), "rules_not_accepted"].sort());
+    for (const words of [en, am]) {
+      const editor = editorWords(words, "privacy", { am, en });
+      for (const [name, said] of Object.entries(words.rules.problems)) {
+        expect(apiErrorText(editor, name), name).toBe(said);
+        // No other page carries them.
+        expect(words.apiErrors, name).not.toHaveProperty(name);
+      }
+      for (const name of ["rules_not_accepted", "markx_rules_changed"]) expect(words.apiErrors, name).toHaveProperty(name);
+      expect(apiErrorText({ apiErrors: acceptErrors(words) }, "markx_rules_changed")).toBe(words.apiErrors.markx_rules_changed);
+    }
   });
 
   it("of the editor are few, and the name of the text stands in both languages", () => {

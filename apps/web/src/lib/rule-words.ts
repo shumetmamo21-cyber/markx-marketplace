@@ -1,25 +1,15 @@
 import type { ErrorTexts, Messages } from "./i18n";
 import type { RuleKind } from "./rule-text";
 
-/** Every refusal that writing and publishing MarkX's rules can get (D-153);
- * `rule-words.test.ts` holds the list to the API's own code. */
-export const RULE_ERRORS = [
-  "network_unavailable",
-  "not_authenticated",
-  "permission_denied",
-  "rate_limited",
-  "rules_day_is_over",
-  "rules_day_too_far",
-  "rules_draft_changed",
-  "rules_gap_left",
-  "rules_language_missing",
-  "rules_language_swapped",
-  "rules_not_saved",
-  "server_unavailable",
-  "staff_code_invalid",
-  "unknown",
-  "validation_failed",
-] as const satisfies readonly (keyof Messages["apiErrors"])[];
+/** What else can go wrong while the rules of MarkX are written or accepted (D-153). */
+const ANYWHERE = ["network_unavailable", "not_authenticated", "permission_denied", "rate_limited", "server_unavailable", "unknown", "validation_failed"] as const satisfies readonly (keyof Messages["apiErrors"])[];
+
+/** What accepting the terms for shops can come back with. */
+export const ACCEPT_ERRORS = [...ANYWHERE, "markx_rules_changed", "seller_closed", "seller_not_found", "seller_session_required"] as const satisfies readonly (keyof Messages["apiErrors"])[];
+
+const picked = (t: ErrorTexts, codes: readonly (keyof Messages["apiErrors"])[]) => Object.fromEntries(codes.map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"];
+
+export const acceptErrors = (t: ErrorTexts): ErrorTexts["apiErrors"] => picked(t, ACCEPT_ERRORS);
 
 const EDITOR = [
   "write", "writeHow", "language", "language_am", "language_en", "heading", "point", "field", "notSaved", "allSaved", "firstDraft", "save", "preview",
@@ -32,7 +22,9 @@ export type EditorTexts = ErrorTexts & { rules: Pick<Messages["rules"], (typeof 
 /** What the editor shows, and no more. `titles`: the text's own name in both languages. */
 export function editorWords(t: Pick<Messages, "apiErrors" | "rules">, kind: RuleKind, both: Record<"am" | "en", Pick<Messages, "rules">>): EditorTexts {
   return {
-    apiErrors: Object.fromEntries(RULE_ERRORS.map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"],
+    // The refusals of writing and publishing stand with the texts of this page, so that no
+    // other page carries them.
+    apiErrors: { ...picked(t, ANYWHERE), ...t.rules.problems },
     rules: {
       ...(Object.fromEntries(EDITOR.map((word) => [word, t.rules[word]])) as Pick<Messages["rules"], (typeof EDITOR)[number]>),
       titles: { am: both.am.rules.names[kind], en: both.en.rules.names[kind] },

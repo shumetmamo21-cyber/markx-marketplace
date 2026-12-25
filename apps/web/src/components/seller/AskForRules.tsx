@@ -2,6 +2,7 @@ import { tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { acceptErrors } from "@/lib/rule-words";
 import { HEADING, LINK } from "@/lib/ui";
 
 import { Note } from "../Note";
@@ -21,7 +22,7 @@ export async function AskForRules({ sellerId, selling, lang, t }: { sellerId: st
       <p>{fill(r.shopAsk, { version: data.version, date: formatDate(data.holds_from, lang) })}{selling ? ` ${r.shopGoesOn}` : ""}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <PageLink href={`/${lang}/rules/shops`} className={LINK}>{r.applyRead}</PageLink>
-        <AcceptRules sellerId={sellerId} version={data.version} t={{ rules: { shopAccept: r.shopAccept }, apiErrors: t.apiErrors }} />
+        <AcceptRules sellerId={sellerId} version={data.version} t={{ rules: { shopAccept: r.shopAccept }, apiErrors: acceptErrors(t) }} />
       </div>
     </Note>
   );

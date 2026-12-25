@@ -1,0 +1,80 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+import { apiErrorText } from "./i18n";
+import { ORDER_ERRORS, SHOP_ERRORS, withErrors } from "./page-errors";
+
+const SRC = fileURLToPath(new URL("../", import.meta.url));
+const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
+const folder = (name: string) => readdirSync(join(API, name)).filter((file) => file.endsWith(".py")).map((file) => readFileSync(join(API, name, file), "utf8"));
+const file = (name: string) => readFileSync(join(API, name), "utf8");
+const OWN = ["network_unavailable", "server_unavailable", "unknown"];
+
+/** Each list, the pages that carry it, the parts of the API behind it, and the routes in it. */
+const PAGES = {
+  order: {
+    codes: ORDER_ERRORS,
+    pages: ["app/[lang]/(shop)/orders/[id]/page.tsx"],
+    sources: [...["orders", "core", "delivery", "offers", "payments", "images"].flatMap(folder), ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map(file)],
+    // Its reviews have a list of their own (`review-words.ts`).
+    routes: /^(?:me\/orders\/|cart\/|track\/|me\/reviews\/)/,
+    // The same form, on the shop's side.
+    elsewhere: /^seller\//,
+  },
+  shop: {
+    codes: SHOP_ERRORS,
+    pages: ["app/[lang]/seller/[sellerId]/page.tsx", "app/[lang]/seller/[sellerId]/store/page.tsx"],
+    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file)],
+    routes: /^seller\//,
+    elsewhere: null,
+  },
+};
+
+/** The components a page draws, and theirs. */
+function drawn(from: string, seen = new Set<string>()): Set<string> {
+  const source = readFileSync(join(SRC, from), "utf8");
+  for (const [, path] of source.matchAll(/from "((?:@|\.{1,2})\/[^"]*)"/g)) {
+    const next = `${path!.startsWith("@/") ? path!.slice(2) : join(from, "..", path!)}.tsx`;
+    if (!next.startsWith("components/") || seen.has(next) || !existsSync(join(SRC, next))) continue;
+    seen.add(next);
+    drawn(next, seen);
+  }
+  return seen;
+}
+
+describe.each(Object.entries(PAGES))("the refusals of a page: %s", (_, { codes, pages, sources, routes, elsewhere }) => {
+  it("are those its parts of the API can give, and no others", () => {
+    const code = sources.join("\n");
+    const given = Object.keys(en.apiErrors).filter((one) => code.includes(`"${one}"`));
+    expect(given.length).toBeGreaterThan(60);
+    expect([...new Set([...given, ...OWN])].sort()).toEqual([...new Set<string>(codes)].sort());
+  });
+
+  it("read as they do everywhere, and save the page a good part of them", () => {
+    const weight = (words: object) => new TextEncoder().encode(JSON.stringify(words)).length;
+    for (const messages of [en, am]) {
+      const t = withErrors(messages, codes);
+      for (const one of codes) expect(apiErrorText(t, one), one).toBe(messages.apiErrors[one]);
+      expect(weight(t.apiErrors)).toBeLessThan(weight(messages.apiErrors) * 0.6);
+      expect({ ...t, apiErrors: null }).toEqual({ ...messages, apiErrors: null });
+    }
+  });
+
+  it("belong to forms that ask only those parts, and to every word a page names itself", () => {
+    for (const page of pages) {
+      const source = readFileSync(join(SRC, page), "utf8");
+      expect(source, page).toContain("withErrors(");
+      const parts = [source, ...[...drawn(page)].map((part) => readFileSync(join(SRC, part), "utf8"))];
+      for (const part of parts) {
+        // What the server reads for the page (`api.GET`) answers no form; signing out has words of its own.
+        for (const [, path] of part.matchAll(/(?<!api\.GET\()["`]\/api\/v1\/([^"`]*)["`]/g)) if (path !== "auth/sign-out" && !elsewhere?.test(path!)) expect(path, page).toMatch(routes);
+        for (const [, one] of part.matchAll(/apiErrors\.([a-z_]+)/g)) expect(codes as readonly string[], page).toContain(one);
+      }
+    }
+  });
+});

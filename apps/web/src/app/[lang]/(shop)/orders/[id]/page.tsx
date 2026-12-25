@@ -35,6 +35,7 @@ import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
 import { buyerOrderWords } from "@/lib/order-words";
+import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
@@ -60,7 +61,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
   if (!(await getSignedIn())) redirect(`/${lang}/sign-in?next=/${lang}/orders/${id}`);
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const [all, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = withErrors(all, ORDER_ERRORS);
   const api = await serverApi();
   const [answer, pending] = await Promise.all([
     readOrder(lang, id),
@@ -72,7 +74,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const pressed = buyerOrderWords(o);
   // Items the API says are waiting for a review (completed, window open).
   const toRate = new Set((pending.data ?? []).filter((item) => item.order_id === order.id).map((item) => item.order_item_id));
-  const reviewText = { reviews: t.reviews, apiErrors: reviewErrors(t) };
+  const reviewText = { reviews: t.reviews, apiErrors: reviewErrors(all) };
   // The next-best offer for each line of a part the shop declined or let
   // expire (C-26, D-049); the API returns none for any other part.
   const alternatives = new Map(

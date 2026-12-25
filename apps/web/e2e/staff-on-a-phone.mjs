@@ -175,7 +175,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   }
   await shot(wide, 'menu-wide');
   await wide.context().close();
-  console.log('4 on a wide screen the 27 pages stand beside the page in their groups, and there is no bar');
+  console.log('4 on a wide screen the 28 pages stand beside the page in their groups, and there is no bar');
 
   // 5. Another role; and nothing that waits.
   python('db.execute(delete(OpsAlert).where(OpsAlert.key == "demo:staff-on-a-phone"))\ndb.execute(delete(RestrictedTerm).where(RestrictedTerm.reason == "demo"))');

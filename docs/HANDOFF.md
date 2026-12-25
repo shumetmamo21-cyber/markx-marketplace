@@ -118,7 +118,9 @@ nothing published: no server, account or paid resource.** Details: `docs/DECISIO
 **For the next engineer:** when a rule of MarkX changes, `test_the_numbers_of_the_first_drafts…`
 fails and says which sentence no longer tells the truth: change the draft, and tell the founder
 when a published text says it too. A form that can make an account gets `rulesShown`
-(`components/RulesSentence.tsx`). A new refusal of checkout goes into `lib/checkout-errors.ts`.
+(`components/RulesSentence.tsx`). A new refusal goes into
+the list of each page that can get it (`lib/checkout-errors.ts`, `page-errors.ts`,
+`account-words.ts`); a test names the ones that are missing.
 
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000 — One visit to Google Cloud (24 December 2026, D-152)
 

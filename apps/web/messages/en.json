@@ -945,16 +945,8 @@
     "number_does_not_sign_in": "This number does not sign in to this account now. Sign in with the account's email address and password.",
     "payment_not_reported": "The buyer has not asked MarkX for help with this order.",
     "description_required": "Say a few words about the item.",
-    "rules_not_found": "MarkX has not published this text.",
-    "rules_draft_changed": "Somebody else saved this text meanwhile. Load the page again: what you wrote is kept, and you choose which text stays.",
-    "rules_not_saved": "Save the text first.",
-    "rules_language_missing": "Both languages are needed: Amharic and English.",
-    "rules_language_swapped": "The Amharic and the English text are not in their places.",
-    "rules_gap_left": "The text still has a gap for the lawyer. Fill it or take it out, in both languages.",
-    "rules_day_is_over": "Choose today or a later day.",
     "markx_rules_changed": "The rules of MarkX changed while this page was open. Load the page again and read them.",
-    "rules_not_accepted": "Read the terms for shops and accept them first.",
-    "rules_day_too_far": "Choose a day within a year. Is the year right?"
+    "rules_not_accepted": "Read the terms for shops and accept them first."
   },
   "seller": {
     "title": "Seller centre",
@@ -3211,6 +3203,16 @@
     "dropMine": "Take the saved text instead",
     "published": "Published. Everybody can read it now.",
     "restoredOver": "What you wrote here is back. The saved text changed meanwhile: if you save now, yours takes its place.",
-    "versionReplaced": "Version {version}, replaced before its day"
+    "versionReplaced": "Version {version}, replaced before its day",
+    "problems": {
+      "rules_draft_changed": "Somebody else saved this text meanwhile. Load the page again: what you wrote is kept, and you choose which text stays.",
+      "rules_not_saved": "Save the text first.",
+      "rules_language_missing": "Both languages are needed: Amharic and English.",
+      "rules_language_swapped": "The Amharic and the English text are not in their places.",
+      "rules_gap_left": "The text still has a gap for the lawyer. Fill it or take it out, in both languages.",
+      "rules_day_is_over": "Choose today or a later day.",
+      "rules_day_too_far": "Choose a day within a year. Is the year right?",
+      "rules_not_found": "MarkX has not published this text."
+    }
   }
 }
