@@ -139,7 +139,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           <ApplicationBoxes
             lang={lang}
             sellerId={sellerId}
-            papers={[...PAPERS[shop.kind === "individual" ? "individual" : "business"], ...(others.length || shop.review_state === "needs_documents" ? (["other"] as const) : [])].map((type) => ({ type, sent: newestPaper(papers, type) }))}
+            papers={[...PAPERS[shop.kind === "individual" ? "individual" : "business"], ...(others.length || shop.review_state === "needs_documents" ? (["other"] as const) : [])].map((type) => ({ type, sent: type === "other" ? (others.at(-1) ?? null) : newestPaper(papers, type) }))}
             missing={shop.missing}
             account={accounts.find((one) => one.status === "active") ?? accounts[0] ?? null}
             proof={me?.proof_needed ?? "none"}

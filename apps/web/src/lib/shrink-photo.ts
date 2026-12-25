@@ -119,7 +119,9 @@ async function drawnSmaller(file: File, read: (file: File) => Promise<Drawable>,
  * leaves its location and camera data behind. */
 export async function shrinkPhoto(file: File, to: Shrinking = PRODUCT): Promise<File> {
   if (typeof document === "undefined") return file;
-  for (const read of [asPicture, asBitmap]) {
+  // The first way needs less memory, which counts for a paper: it stays large. Each is the
+  // other's way out.
+  for (const read of to === PAPER ? [asPicture, asBitmap] : [asBitmap, asPicture]) {
     try {
       const smaller = await drawnSmaller(file, read, to);
       if (smaller !== file || !PICTURES.has(file.type) || file.size <= to.skipBelow) return smaller;

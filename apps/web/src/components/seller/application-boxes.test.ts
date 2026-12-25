@@ -86,6 +86,15 @@ describe("the page of an application", () => {
     expect(html).toContain("Ending in 6789");
   });
 
+  it("shows the last of the other papers that staff asked for, and every one before it", async () => {
+    const other = (n: number, status: string, more = {}) => ({ ...paper("other", status, more), id: `0193a7c2-0000-7000-8000-00000000009${n}` });
+    applying({ review_state: "needs_documents" }, [...PAPERS.business.map((type) => paper(type, "accepted")), other(1, "accepted"), other(2, "rejected", { review_note: "Another letter" })], [ACCOUNT]);
+    const html = await page("seller/[sellerId]");
+    expect(html).toContain("Not right yet: Another letter");
+    expect(html.match(new RegExp(`>${en.labels.docType.other} · `, "g"))).toHaveLength(1);
+    expect(html).toMatch(/type="file"[^>]*name="other"/);
+  });
+
   it("sends from the same page as soon as nothing is missing, and says afterwards what happens next", async () => {
     applying({}, PAPERS.business.map((type) => paper(type)), [ACCOUNT]);
     expect(await page("seller/[sellerId]")).toMatch(new RegExp(`<button type="submit"[^>]*>${en.seller.submit}</button>`));

@@ -14262,8 +14262,8 @@ Four PROVISIONAL values, P-156-1 to P-156-4, and no new question.
 ### 1. A photo of a paper
 
 - **Made smaller on the phone,** to 3,000 pixels: about 250 for each inch of an A4 page. The phone reads
-  it through a picture of the page, which needs half the memory of the way before (50 megapixels:
-  190 MB, not 370, measured in Chromium), so products' photos take that way too.
+  it through a picture of the page, which needs half the memory of the way of D-107 (50 megapixels:
+  190 MB, not 370, measured in Chromium). Products' photos go as before, with that as a second way.
 - **A camera's own photo is taken as it is** when the phone cannot make it smaller: up to 210
   megapixels and 65 MB. A JPEG as a camera writes it is read at a smaller scale, some lines at a time:
   one of 200 megapixels needs less than 50 MB on the server. Only a file written exactly as a camera

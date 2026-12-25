@@ -123,9 +123,7 @@ function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: str
     const form = new FormData();
     form.set("doc_type", type);
     form.set("file", file, file.name);
-    onGoing(true);
     const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form, UPLOAD_TIMEOUT_MS + (file.size / BYTES_A_SECOND) * 1000);
-    onGoing(false);
     setState("rest");
     if (!ok) return setProblem({ code: errorCode(body), text: apiErrorText(t, errorCode(body)) });
     setMine(body as Paper);
@@ -135,10 +133,17 @@ function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: str
   const choose = async (file: File) => {
     setProblem(null);
     setState("shrinking");
+    onGoing(true); // also while it waits for its turn to be made smaller
     // Shown at once where it is small enough; a camera's own size only once it is smaller.
     const small = await inTurn(file);
     look(small);
     await send(small);
+    onGoing(false);
+  };
+  const again = async (file: File) => {
+    onGoing(true);
+    await send(file);
+    onGoing(false);
   };
 
   // What the page knows is newer when staff have looked at it meanwhile.
@@ -152,6 +157,7 @@ function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: str
       {shown ? (
         // eslint-disable-next-line @next/next/no-img-element -- the photo on this phone
         <img
+          key={shown.url}
           src={shown.url}
           alt={fill(a.photoOf, { paper: name })}
           className="max-h-72 w-full rounded-card bg-mist object-contain"
@@ -160,12 +166,12 @@ function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: str
         />
       ) : null}
       {busy ? <p role="status" className="font-semibold">{state === "shrinking" ? a.shrinking : a.sending}</p>
-        : problem ? <ProblemNotice code={problem.code} text={problem.text} always={LATER.has(problem.code)} retry={shown ? () => void send(shown.file) : undefined} />
+        : problem ? <ProblemNotice code={problem.code} text={problem.text} always={LATER.has(problem.code)} retry={shown ? () => void again(shown.file) : undefined} />
           : right ? <Sent words={a.right} />
             : wrong ? <p className="font-semibold text-clay wrap-anywhere">{fill(a.wrong, { note: paper.review_note ?? "" })}</p>
               : there ? <Sent words={a.sent} /> : null}
       {there && !shown && !busy ? <PaperPhoto key={paper.id} name={name} open={a.show} link={() => ownPaper(sellerId, paper.id)} t={t} /> : null}
-      {there && !right && ENDS.has(type) ? <EndField key={paper.id} sellerId={sellerId} type={type} paper={paper} onWritten={setMine} t={t} /> : null}
+      {there && !right && ENDS.has(type) ? <EndField key={paper.id} sellerId={sellerId} type={type} paper={paper} onWritten={setMine} onGoing={onGoing} t={t} /> : null}
       {right && type !== "other" ? null : (
         <label className={`${there ? BUTTON_QUIET : BUTTON} w-full cursor-pointer has-focus-visible:outline-3`} style={busy ? { opacity: 0.6 } : undefined}>
           {there || shown ? a.again : a.choose}<span className="sr-only"> ({name})</span>
@@ -191,7 +197,7 @@ function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: str
 }
 
 /** The day on which a paper ends, written down as soon as it is chosen. */
-function EndField({ sellerId, type, paper, onWritten, t }: { sellerId: string; type: PaperType; paper: Paper; onWritten: (paper: Paper) => void; t: T }) {
+function EndField({ sellerId, type, paper, onWritten, onGoing, t }: { sellerId: string; type: PaperType; paper: Paper; onWritten: (paper: Paper) => void; onGoing: (on: boolean) => void; t: T }) {
   const { form, onInput, sent } = useTyped(`${sellerId}:${type}`, END_FIELDS);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const [done, setDone] = useState(false);
@@ -221,11 +227,25 @@ function EndField({ sellerId, type, paper, onWritten, t }: { sellerId: string; t
       at = now;
     }
     running.current = false;
+    going(false);
   };
+  // The application waits for a day that is on its way, as for a photo.
+  const waited = useRef(false);
+  const tell = useRef(onGoing);
+  const going = (on: boolean) => {
+    if (waited.current === on) return;
+    waited.current = on;
+    tell.current(on);
+  };
+  useEffect(() => {
+    const [counts, last] = [waited, tell];
+    return () => { if (counts.current) last.current(false); };
+  }, []);
   // A phone's wheel of days, or a year that is being typed, says many days on the way.
   const soon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const writeSoon = () => {
     setDone(false);
+    going(true);
     clearTimeout(soon.current);
     soon.current = setTimeout(() => void latest.current(), 700);
   };
