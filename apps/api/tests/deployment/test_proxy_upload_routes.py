@@ -15,6 +15,7 @@ from pathlib import Path
 
 from markx.core.config import Config
 from markx.core.settings_store import SETTINGS
+from markx.core.uploads import AT_ONCE, LARGE_BYTES, is_large
 from markx.main import app
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -108,21 +109,21 @@ def test_a_paper_may_be_as_large_as_the_api_takes_it() -> None:
     spec = SETTINGS["sellers.document_max_bytes"]
     assert spec.maximum == spec.default == 65_000_000
     assert int(limit.removesuffix("m")) * 1_000_000 > spec.maximum
-    # Which body counts as large, as nginx reads it.
-    large = re.search(r'"~(\^\S+\$)" large;', NGINX_CONF.read_text())
-    assert large is not None
+
+
+def test_the_api_reads_one_large_paper_at_a_time() -> None:
+    def asks(path: str, length: str | None, method: str = "POST") -> bool:
+        headers = [] if length is None else [(b"content-length", length.encode())]
+        return is_large({"type": "http", "method": method, "path": path, "headers": headers})
+
     _, others = _upload_location()
-    edge = int(others.removesuffix("m")) * 1_000_000
-    sizes = {
-        edge - 1: False,
-        edge: True,
-        29_999_999: True,
-        65_000_000: True,
-        10**9: True,
-        900: False,
-    }
-    assert {size: bool(re.fullmatch(large.group(1), str(size))) for size in sizes} == sizes
-    assert '""                                      large;' in NGINX_CONF.read_text()
+    assert int(others.removesuffix("m")) * 1_000_000 == LARGE_BYTES
+    assert asks(PAPER, str(LARGE_BYTES + 1))
+    assert asks(PAPER, None)
+    assert asks(PAPER, "many")
+    assert not asks(PAPER, str(LARGE_BYTES))
+    assert not asks(PAPER, None, "GET")
+    assert not asks(f"/api/v1/seller/{SAMPLE_ID}/store/logo", str(LARGE_BYTES + 1))
 
 
 # -- D-133 -------------------------------------------------------------------------------------
@@ -158,15 +159,11 @@ def test_files_on_their_way_wait_on_the_disk_and_are_few_at_once() -> None:
     assert at_once is not None
     paper, paper_limit = _upload_locations()[0]
     takes_papers = _location(f"~ {paper}")
-    large = re.search(r"limit_conn markx_large_uploads (\d+);", takes_papers)
-    assert large is not None
     assert f"limit_conn markx_uploads {at_once.group(1)};" in takes_papers
     # What the API could be given at the same moment stays well within a
     # server's memory for it (`launch.sh`: 512 MB and as much of swap).
-    ordinary = int(at_once.group(1)) - int(large.group(1))
-    most = ordinary * int(limit.removesuffix("m")) + int(large.group(1)) * int(
-        paper_limit.removesuffix("m")
-    )
+    ordinary = int(at_once.group(1)) - AT_ONCE
+    most = ordinary * int(limit.removesuffix("m")) + AT_ONCE * int(paper_limit.removesuffix("m"))
     assert int(at_once.group(1)) * int(limit.removesuffix("m")) <= 300
     assert most <= 300
     for one in (takes_files, takes_papers):

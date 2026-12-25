@@ -20,9 +20,13 @@ export function PaperPhoto({ name, open, loud = false, link, t }: { name: string
   const [large, setLarge] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
   const p = t.applying;
   useEffect(() => {
     if (url) frame.current?.focus();
+    // Back to the button that opened it, which stands there again.
+    else if (closed.current) opener.current?.focus();
   }, [url]);
   const show = async () => {
     setBusy(true);
@@ -51,11 +55,11 @@ export function PaperPhoto({ name, open, loud = false, link, t }: { name: string
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={large} onClick={() => setLarge(!large)} className={`${BUTTON_QUIET} text-sm`}>{large ? p.smaller : p.larger}</button>
-            <button type="button" onClick={() => { setUrl(null); setLarge(false); }} className={`${BUTTON_QUIET} text-sm`}>{p.hide}<span className="sr-only"> ({name})</span></button>
+            <button type="button" onClick={() => { closed.current = true; setUrl(null); setLarge(false); }} className={`${BUTTON_QUIET} text-sm`}>{p.hide}<span className="sr-only"> ({name})</span></button>
           </div>
         </>
       ) : (
-        <button type="button" disabled={busy} onClick={() => void show()} className={`${loud ? BUTTON : BUTTON_QUIET} text-sm`}>{open}<span className="sr-only"> ({name})</span></button>
+        <button ref={opener} type="button" aria-disabled={busy || undefined} onClick={() => { if (!busy) void show(); }} className={`${loud ? BUTTON : BUTTON_QUIET} text-sm`}>{open}<span className="sr-only"> ({name})</span></button>
       )}
       {problem ? <ProblemNotice code={problem} text={apiErrorText(t, problem)} retry={() => void show()} busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </div>

@@ -10,6 +10,7 @@ Every test here fails on the code before D-156.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import subprocess
 import sys
@@ -19,13 +20,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image, JpegImagePlugin
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
+from starlette.types import Receive, Scope, Send
 
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
-from markx.core import images
+from markx.core import images, uploads
 from markx.core.images import NotAnImage, TooManyPixels, sanitize_image
 from markx.core.storage import get_private_storage
 from markx.sellers import service
@@ -101,17 +103,90 @@ def test_a_large_picture_that_would_stand_in_memory_as_a_whole_is_refused_as_tha
     assert not isinstance(refused.value, TooManyPixels)
 
 
-def test_only_a_picture_with_all_its_colours_in_the_first_pass_counts_as_a_cameras() -> None:
+def test_only_a_picture_as_a_camera_writes_it_counts_as_one() -> None:
+    def counts(data: bytes, size: tuple[int, int] = (64, 48)) -> bool:
+        return images._read_in_lines(io.BytesIO(data), size)
+
     whole = camera(64, 48)
-    assert images._read_in_lines(io.BytesIO(whole))
-    assert images._read_in_lines(io.BytesIO(camera(64, 48, exif=b"Exif\0\0" + b"x" * 500)))
-    assert not images._read_in_lines(io.BytesIO(camera(64, 48, progressive=True)))
+    assert counts(whole)
+    assert counts(camera(64, 48, exif=b"Exif\0\0" + b"x" * 500, comment="a note"))
+    assert not counts(whole, (64, 64))
+    assert not counts(camera(64, 48, progressive=True))
     # The first pass says that it holds one colour of three.
     at = whole.index(b"\xff\xda") + 4
     assert whole[at] == 3
-    assert not images._read_in_lines(io.BytesIO(whole[:at] + b"\x01" + whole[at + 1 :]))
-    assert not images._read_in_lines(io.BytesIO(whole[:40]))
-    assert JpegImagePlugin.JpegImageFile(io.BytesIO(whole)).size == (64, 48)
+    assert not counts(whole[:at] + b"\x01" + whole[at + 1 :])
+    assert not counts(whole[:40])
+    # Whatever a decoder may read otherwise than this does: a sign without a length, a fill
+    # byte, a length that is none, a second frame.
+    frame = whole.index(b"\xff\xc0")
+    second = whole[frame : frame + 19]
+    for odd in (b"\xff\xd0", b"\xff\x01", b"\xff", b"\xff\xfe\x00\x01", second):
+        assert not counts(whole[:frame] + odd + whole[frame:]), odd
+
+
+def test_a_picture_in_several_passes_does_not_pass_for_a_cameras() -> None:
+    """A sign without a length stands before its frame, and a frame of a small camera's
+    picture inside a note further on."""
+    small = camera(64, 48, progressive=True, subsampling=0)
+    at = small.index(b"\xff\xc2")
+    frame = bytearray(small[at : at + 19])
+    frame[5:9] = (8000).to_bytes(2, "big") * 2
+    fake = b"\xff\xc0\x00\x11\x08\x00\x10\x00\x10\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01"
+    fake += b"\xff\xda\x00\x0c\x03"
+    # Where a reader lands who takes the frame's own sign for a length.
+    behind = 0xFFC2 - 2 - (len(frame) - 2)
+    first = b"\xff\xfe" + (59_998).to_bytes(2, "big") + bytes(59_996)
+    gap = behind - len(first) - 4
+    note = b"\xff\xfe" + (gap + len(fake) + 22).to_bytes(2, "big") + bytes(gap) + fake + bytes(20)
+    odd = small[:at] + b"\xff\xd0" + bytes(frame) + first + note + small[at + 19 :]
+    assert Image.open(io.BytesIO(odd)).size == (8000, 8000)
+    with pytest.raises(TooManyPixels):
+        sanitize_image(odd)
+
+
+def test_one_very_large_photo_is_read_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The others wait for their turn, a small one does not, and nobody waits for ever."""
+    running: list[int] = []
+    most: list[int] = []
+
+    async def reads(scope: Scope, _receive: Receive, send: Send) -> None:
+        running.append(1)
+        most.append(len(running))
+        await asyncio.sleep(0.05)
+        running.pop()
+        await send({"type": "http.response.start", "status": 201, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    turns = uploads.LargeUploadsInTurn(reads)
+
+    async def send_one(size: int) -> int:
+        answered: list[int] = []
+
+        async def note(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                answered.append(message["status"])
+
+        async def receive() -> Any:
+            return {"type": "http.request"}
+
+        await turns(
+            {"type": "http", "method": "POST", "path": "/api/v1/seller/x/documents",
+             "headers": [(b"content-length", str(size).encode())]},
+            receive, note,
+        )  # fmt: skip
+        return answered[0]
+
+    async def together(*sizes: int) -> list[int]:
+        return list(await asyncio.gather(*(send_one(size) for size in sizes)))
+
+    assert asyncio.run(together(30_000_000, 30_000_000, 30_000_000)) == [201] * 3
+    assert max(most) == 1
+    most.clear()
+    assert asyncio.run(together(30_000_000, 2_000_000, 2_000_000)) == [201] * 3
+    assert max(most) == 3
+    monkeypatch.setattr(uploads, "WAIT_SECONDS", 0.01)
+    assert sorted(asyncio.run(together(30_000_000, 30_000_000))) == [201, 503]
 
 
 def test_every_photo_with_too_many_pixels_is_told_so(staff: ApiClient) -> None:
@@ -163,8 +238,12 @@ def test_a_photo_can_be_replaced_until_the_application_goes_out(
 ) -> None:
     owner, seller_id = start_application(staff, OWNER)
     mine = f"/seller/{seller_id}/documents"
-    first = upload_document(owner, seller_id, "owner_id").json()["id"]
-    second = upload_document(owner, seller_id, "owner_id").json()["id"]
+    day = (date.today() + timedelta(days=300)).isoformat()
+    first = upload_document(owner, seller_id, "owner_id", expires_on=day).json()["id"]
+    better = upload_document(owner, seller_id, "owner_id").json()
+    second = better["id"]
+    # The day that was written beside the first photo stays with the better one.
+    assert better["expires_on"] == day
     for _ in range(2):  # other papers are each a paper of their own
         assert upload_document(owner, seller_id, "other").status_code == 201
     assert owner.get(mine).json()[0]["id"] == second

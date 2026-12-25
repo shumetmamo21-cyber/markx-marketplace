@@ -129,7 +129,7 @@ try {
   console.log('1 the page went in the middle of the first form, and what was typed was there again; sent, it is gone from the phone');
 
   // 2. A box for each, and a photo as the camera writes it.
-  const box = (name, w = words.en) => main(owner).locator('[data-box]').filter({ has: owner.getByRole('heading', { level: 3, name, exact: true }) });
+  const box = (name) => main(owner).locator('[data-box]').filter({ has: owner.getByRole('heading', { level: 3, name, exact: true }) });
   const names = ['owner_id', 'business_licence', 'tin_certificate', 'shop_photo'];
   await both(owner, path, 'boxes', async (w) => {
     for (const name of [...names.map((one) => w.labels.docType[one]), w.seller.payoutTitle]) await box(name).waitFor();
@@ -216,6 +216,12 @@ try {
   expect(await main(owner).locator('input[type=date]').count() === 2, 'a day is asked for a paper that has none, or not for one that has');
   await box(labels.docType.business_licence).locator('input[type=date]').fill(day);
   await box(labels.docType.business_licence).getByText(a.endKept).waitFor();
+  // A better photo of the same paper: the day stays beside it.
+  const [before] = (await papers()).filter((one) => one.doc_type === 'business_licence');
+  await choose('business_licence', 'licence.jpg');
+  await isSent('business_licence');
+  const [better] = (await papers()).filter((one) => one.doc_type === 'business_licence');
+  expect(better.id !== before.id && better.expires_on === day, `the day is lost with the photo: ${JSON.stringify(better)}`);
   const NUMBER = `1000${RUN}55`;
   const account = box(s.payoutTitle);
   await account.locator('input[name=provider_name]').fill('Example Bank');
@@ -276,6 +282,8 @@ try {
   await card('business_licence').getByLabel(admin.paperWhy).fill('The number cannot be read');
   await card('business_licence').getByRole('button', { name: admin.paperWrongSend }).tap();
   await card('business_licence').getByText(labels.documentStatus.rejected, { exact: true }).waitFor();
+  // Whoever goes by keyboard or by ear still stands on that paper.
+  await staff.waitForFunction(() => document.activeElement?.closest('[data-paper=business_licence]'));
   for (const type of ['owner_id', 'tin_certificate', 'shop_photo']) {
     await open(type);
     await card(type).getByRole('button', { name: new RegExp(`^${admin.paperRight}\\b`) }).tap();
@@ -291,7 +299,7 @@ try {
   // The shop reads what is not right and sends that one again.
   await both(owner, path, 'not right yet', (w) => box(w.labels.docType.business_licence).getByText('The number cannot be read', { exact: false }).waitFor());
   await owner.setViewportSize(DEVICE.viewport);
-  expect(await main(owner).locator('input[type=file]').count() === 1, 'a photo of a paper that is right can be replaced');
+  expect(same(await main(owner).locator('input[type=file]').evaluateAll((all) => all.map((one) => one.name)), ['business_licence', 'other']), 'a photo of a paper that is right can be replaced, or no other paper can be sent');
   await choose('business_licence', 'licence.jpg');
   await isSent('business_licence');
   await send.tap();

@@ -70,16 +70,18 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         </div>
         <ul className="grid gap-3 lg:grid-cols-2">
           {papers.map((document) => (
-            <li key={document.id} className={`${CARD} space-y-3 p-4`} data-paper={document.doc_type}>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-extrabold">{codeLabel(t, "docType", document.doc_type)}</h3>
-                  <Mark tone={document.review_status === "accepted" ? "good" : document.review_status === "rejected" ? "problem" : "waiting"}>{codeLabel(t, "documentStatus", document.review_status)}</Mark>
+            <li key={document.id}>
+              <section className={`${CARD} h-full space-y-3 p-4`} data-paper={document.doc_type}>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-extrabold">{codeLabel(t, "docType", document.doc_type)}</h3>
+                    <Mark tone={document.review_status === "accepted" ? "good" : document.review_status === "rejected" ? "problem" : "waiting"}>{codeLabel(t, "documentStatus", document.review_status)}</Mark>
+                  </div>
+                  <p className="text-sm text-slate">{formatDateTime(document.created_at, lang)}{document.expires_on ? ` · ${fill(t.seller.docExpiresOn, { date: formatDate(document.expires_on, lang) })}` : ""}</p>
+                  {document.review_note ? <p className="text-sm font-semibold wrap-anywhere">{document.review_note}</p> : null}
                 </div>
-                <p className="text-sm text-slate">{formatDateTime(document.created_at, lang)}{document.expires_on ? ` · ${fill(t.seller.docExpiresOn, { date: formatDate(document.expires_on, lang) })}` : ""}</p>
-                {document.review_note ? <p className="text-sm font-semibold wrap-anywhere">{document.review_note}</p> : null}
-              </div>
-              <PaperCheck sellerId={seller.id} documentId={document.id} name={codeLabel(t, "docType", document.doc_type)} status={document.review_status} facts={facts(document.doc_type)} t={{ admin: a, applying: t.applying, apiErrors: t.apiErrors }} />
+                <PaperCheck sellerId={seller.id} documentId={document.id} name={codeLabel(t, "docType", document.doc_type)} status={document.review_status} facts={facts(document.doc_type)} t={{ admin: a, applying: t.applying, apiErrors: t.apiErrors }} />
+              </section>
             </li>
           ))}
           <li className={`${CARD} space-y-2 p-4`} data-paper="payout_account">

@@ -84,6 +84,12 @@ export function ReissueCodeForm({ sellerOrderId, t }: { sellerOrderId: string; t
   );
 }
 
+/** Begins with these words until somebody writes there. */
+function Reason({ begins }: { begins: string }) {
+  const [written, setWritten] = useState<string | null>(null);
+  return <input name="reason" required minLength={3} maxLength={1000} value={written ?? begins} onChange={(event) => setWritten(event.target.value)} className={field} />;
+}
+
 /** `wrong`: what staff wrote about the papers that are not right, to begin with where they ask
  * the shop for others (D-156). */
 export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; wrong?: string; t: T }) {
@@ -119,7 +125,7 @@ export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; 
       <section className="space-y-2">
         <h3 className="font-bold">{a.requestDocuments}</h3>
         <StaffForm t={t} label={a.requestDocuments} onSubmit={(form) => browserApi.POST("/api/v1/admin/sellers/{seller_id}/request-documents", { ...path, body: { reason: text(form, "reason") } })}>
-          <label className="block space-y-1"><span className="text-sm font-semibold">{a.requestReason}</span><input key={wrong} name="reason" required minLength={3} defaultValue={wrong} className={field} /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{a.requestReason}</span><Reason begins={wrong} /></label>
         </StaffForm>
       </section>
       <section className="space-y-2">

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { NotAllowed } from "@/components/seller/NotAllowed";
-import { PayoutForm } from "@/components/seller/SellerForms";
+import { PayoutForm } from "@/components/seller/ApplicationForms";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";

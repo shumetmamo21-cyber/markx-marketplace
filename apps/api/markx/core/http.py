@@ -22,6 +22,7 @@ from markx.core.config import get_config
 from markx.core.db import get_session_factory
 from markx.core.errors import AppError, PermissionDenied, error_body
 from markx.core.logging import request_id_var
+from markx.core.uploads import LargeUploadsInTurn
 
 logger = logging.getLogger("markx.http")
 
@@ -94,9 +95,9 @@ def _zero_character_answer(request: Request) -> JSONResponse | None:
     for one. In an address it names nothing; after the question mark it is not a
     valid value (D-137). Said here, once, for every route."""
     if "\x00" in request.scope["path"]:
-        return _json_error(404, "not_found", "Not Found")
+        return json_error(404, "not_found", "Not Found")
     if b"%00" in request.scope["query_string"] or b"\x00" in request.scope["query_string"]:
-        return _json_error(422, "validation_failed", "Some fields are not valid.")
+        return json_error(422, "validation_failed", "Some fields are not valid.")
     return None
 
 
@@ -172,7 +173,7 @@ def enforce_request_origin(request: Request) -> None:
         raise PermissionDenied("csrf_origin_mismatch", "This request came from another site.")
 
 
-def _json_error(
+def json_error(
     status_code: int, code: str, message: str, details: dict[str, Any] | None = None
 ) -> JSONResponse:
     return JSONResponse(
@@ -184,7 +185,7 @@ def _json_error(
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
-        response = _json_error(exc.status_code, exc.code, exc.message, exc.details)
+        response = json_error(exc.status_code, exc.code, exc.message, exc.details)
         retry_after = exc.details.get("retry_after_seconds")
         if retry_after is not None:
             response.headers["Retry-After"] = str(retry_after)
@@ -197,7 +198,7 @@ def install_error_handlers(app: FastAPI) -> None:
             {"field": ".".join(str(part) for part in error["loc"][1:]), "problem": error["msg"]}
             for error in exc.errors()
         ]
-        return _json_error(
+        return json_error(
             422, "validation_failed", "Some fields are not valid.", {"fields": fields}
         )
 
@@ -206,17 +207,18 @@ def install_error_handlers(app: FastAPI) -> None:
         # The zero character in what somebody typed or sent (D-137): the only
         # letter that PostgreSQL holds in no text. Everything else stays a fault.
         if "NUL (0x00)" in str(exc.orig) or "\\u0000" in str(exc.orig):
-            return _json_error(422, "validation_failed", "Some fields are not valid.")
+            return json_error(422, "validation_failed", "Some fields are not valid.")
         raise exc
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         codes = {404: "not_found", 405: "method_not_allowed", 413: "payload_too_large"}
         code = codes.get(exc.status_code, "http_error")
-        return _json_error(exc.status_code, code, str(exc.detail))
+        return json_error(exc.status_code, code, str(exc.detail))
 
 
 def install_middleware(app: FastAPI) -> None:
+    app.add_middleware(LargeUploadsInTurn)
     app.middleware("http")(_request_context_middleware)
     # Added last, so it runs first: every later layer sees the real caller.
     # Only the configured proxies are believed, the nearest untrusted address

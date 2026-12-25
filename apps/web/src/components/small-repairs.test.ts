@@ -35,7 +35,7 @@ import { digitalWords } from "@/lib/checkout-steps";
 import { fill, type Messages } from "@/lib/i18n";
 import { describeNotification } from "@/lib/notifications";
 import { stillMissing } from "@/lib/shops";
-import { SubmitApplicationForm } from "./seller/SellerForms";
+import { SubmitApplicationForm } from "./seller/ApplicationForms";
 
 type Page = (props: never) => Promise<ReactElement>;
 const ID = "11111111-1111-4111-8111-111111111111";

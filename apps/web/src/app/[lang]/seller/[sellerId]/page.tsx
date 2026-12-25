@@ -10,7 +10,9 @@ import { FirstSteps } from "@/components/seller/FirstSteps";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { PricesBox } from "@/components/seller/PricesBox";
 import { ApplicationBoxes } from "@/components/seller/ApplicationBoxes";
-import { CloseShopForm } from "@/components/seller/SellerForms";
+import { OwnPaper } from "@/components/seller/OwnPaper";
+import { CloseShopForm } from "@/components/seller/ApplicationForms";
+import { Mark } from "@/components/StatusBadge";
 import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
 import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
@@ -76,6 +78,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         api.GET("/api/v1/seller/{seller_id}/legal", path).then(found),
       ])
     : [[], [], null];
+  const others = papers.filter((one) => one.doc_type === "other");
   const told = !telegram.data || telegram.data.available === false ? "by_message" : telegramStatus(telegram.data) === "connected" ? "connected" : "can_connect";
   const standing = fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) });
   const levelAndRole = `${fill(s.homeLevel, { level: shop.verification_level })} · ${fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}`;
@@ -136,7 +139,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           <ApplicationBoxes
             lang={lang}
             sellerId={sellerId}
-            papers={PAPERS[shop.kind === "individual" ? "individual" : "business"].map((type) => ({ type, sent: newestPaper(papers, type) }))}
+            papers={[...PAPERS[shop.kind === "individual" ? "individual" : "business"], ...(others.length || shop.review_state === "needs_documents" ? (["other"] as const) : [])].map((type) => ({ type, sent: newestPaper(papers, type) }))}
             missing={shop.missing}
             account={accounts.find((one) => one.status === "active") ?? accounts[0] ?? null}
             proof={me?.proof_needed ?? "none"}
@@ -144,6 +147,18 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
             owes={Boolean(owed?.data?.bills.length)}
             t={{ applying: t.applying, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
           />
+          {others.length > 1 ? (
+            // Every other paper but the last one, which stands in its box.
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {others.slice(0, -1).map((one) => (
+                <li key={one.id} className={`${CARD} space-y-2 p-4`}>
+                  <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{t.labels.docType.other} · {formatDateTime(one.created_at, lang)}</span><Mark>{codeLabel(t, "documentStatus", one.review_status)}</Mark></p>
+                  {one.review_note ? <p className="text-sm wrap-anywhere">{fill(s.reviewNote, { note: one.review_note })}</p> : null}
+                  <OwnPaper sellerId={sellerId} documentId={one.id} name={t.labels.docType.other} open={t.applying.show} t={{ applying: t.applying, apiErrors: t.apiErrors }} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {legal ? (
             <div className={`${CARD} space-y-1 p-4 text-sm wrap-anywhere`}>
               <h3 className="font-extrabold">{t.applying.typedTitle}</h3>

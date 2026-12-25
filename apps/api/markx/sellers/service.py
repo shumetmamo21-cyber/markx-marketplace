@@ -79,6 +79,8 @@ from markx.trust import conflict
 
 DOCUMENT_LINK_SECONDS = 300  # blueprint D.3: links expire within five minutes
 MAX_DOCUMENTS_PER_SELLER = 40
+# With those that were replaced by a better photo of the same paper (D-156).
+MAX_PHOTOS_OF_DOCUMENTS = 200
 # A paper that is not a camera's JPEG is kept as one when it would be larger (D-156).
 PAPER_MOST_BYTES = 8_000_000
 # PROVISIONAL (F-03, D-083): an Ethiopian TIN has exactly ten digits; staff
@@ -608,12 +610,12 @@ def upload_document(
             "document_too_large", f"The photo must be under {max_bytes // 1_000_000} MB."
         )
     _refuse_ended(expires_on)
-    count = db.scalar(
-        select(func.count())
-        .select_from(SellerDocument)
-        .where(SellerDocument.seller_id == seller.id)
-    )
-    if (count or 0) >= MAX_DOCUMENTS_PER_SELLER:
+    every, count = db.execute(
+        select(func.count(), func.count().filter(SellerDocument.replaced_at.is_(None))).where(
+            SellerDocument.seller_id == seller.id
+        )
+    ).one()
+    if count >= MAX_DOCUMENTS_PER_SELLER or every >= MAX_PHOTOS_OF_DOCUMENTS:
         raise Conflict("too_many_documents", "This seller has too many documents on file.")
     try:
         clean, content_type = sanitize_image(file, most_bytes=PAPER_MOST_BYTES)
@@ -630,16 +632,18 @@ def upload_document(
     get_private_storage().put(file_key, clean, content_type)
     # Held only now: neither the picture nor the store is waited for under a lock.
     if doc_type != DocumentType.OTHER and _may_change_application(_lock(db, seller)):
-        db.execute(
-            update(SellerDocument)
-            .where(
+        for before in db.scalars(
+            select(SellerDocument).where(
                 SellerDocument.seller_id == seller.id,
                 SellerDocument.doc_type == doc_type.value,
                 SellerDocument.review_status != "accepted",
                 SellerDocument.replaced_at.is_(None),
             )
-            .values(replaced_at=_now())
-        )
+        ):
+            before.replaced_at = _now()
+            # A better photo of the same paper: the day that was written beside it stays.
+            if expires_on is None and before.expires_on and before.expires_on >= _today():
+                expires_on = before.expires_on
     document = SellerDocument(
         id=document_id,
         seller_id=seller.id,

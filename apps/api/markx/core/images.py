@@ -99,30 +99,40 @@ def _has_alpha(image: Image.Image) -> bool:
     )
 
 
-def _read_in_lines(source: BinaryIO) -> bool:
-    """Whether a JPEG is baseline and holds all its colours in its first pass: then the
-    decoder keeps some lines of it, and never the whole picture (libjpeg's
-    `has_multiple_scans`)."""
-    source.seek(2)  # behind the first marker
+# What stands before the pixels of a camera's JPEG: tables, notes and camera data.
+_CAMERA_SEGMENTS = frozenset({0xDB, 0xC4, 0xDD, 0xFE, *range(0xE0, 0xF0)})
+
+
+def _read_in_lines(source: BinaryIO, size: tuple[int, int]) -> bool:
+    """Whether a JPEG is one that a camera writes: baseline, and all its colours in its first
+    pass. Then the decoder keeps some lines of it, and never the whole picture (libjpeg's
+    `has_multiple_scans`).
+
+    Strict on purpose: every part before the pixels says how long it is and the next one
+    follows at once, there is one frame, and it is as large as `size`. A file that is written
+    in any other way, which the decoder might read otherwise than this does, is not one."""
+    source.seek(0)
+    if source.read(2) != b"\xff\xd8":
+        return False
     colours = 0
     while True:
-        marker = source.read(2)
-        while marker[:1] == b"\xff" and marker[1:] == b"\xff":  # fill bytes
-            marker = b"\xff" + source.read(1)
-        size = source.read(2)
-        if len(marker) < 2 or marker[0] != 0xFF or len(size) < 2:
+        head = source.read(4)
+        length = int.from_bytes(head[2:], "big") - 2
+        if len(head) < 4 or head[0] != 0xFF or length < 0:
             return False
-        kind, length = marker[1], int.from_bytes(size, "big") - 2
-        if kind in (0xC0, 0xC1):  # the frame: how many colours the picture has
-            frame = source.read(length)
-            colours = frame[5] if len(frame) > 5 else 0
-        elif kind == 0xDA:  # the first pass: how many of them it holds
-            first = source.read(1)
-            return colours > 0 and first == bytes([colours])
-        elif 0xC2 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):
-            return False  # any other way to write one
-        else:
-            source.seek(length, io.SEEK_CUR)
+        part = source.read(length)
+        if len(part) < length:
+            return False
+        if head[1] in (0xC0, 0xC1):
+            if colours or length < 6 or length != 6 + 3 * part[5]:
+                return False
+            if (int.from_bytes(part[3:5], "big"), int.from_bytes(part[1:3], "big")) != size:
+                return False
+            colours = part[5]
+        elif head[1] == 0xDA:
+            return colours > 0 and length == 4 + 2 * colours and part[0] == colours
+        elif head[1] not in _CAMERA_SEGMENTS:
+            return False
 
 
 def _decode(data: bytes | BinaryIO) -> tuple[Image.Image, str]:
@@ -142,7 +152,7 @@ def _decode(data: bytes | BinaryIO) -> tuple[Image.Image, str]:
             pixels = image.width * image.height
             if image_format == "JPEG" and most < pixels <= MAX_JPEG_PIXELS:
                 at = source.tell()
-                if _read_in_lines(source):
+                if "progressive" not in image.info and _read_in_lines(source, image.size):
                     most = MAX_JPEG_PIXELS
                 source.seek(at)
             if pixels > most:

@@ -78,10 +78,11 @@ describe("the page of an application", () => {
   it("says what is sent, what is right and what is not, and takes no other photo of what is right", async () => {
     applying({ review_state: "needs_documents", missing: ["document:business_licence"] }, [paper("owner_id", "accepted"), paper("business_licence", "rejected", { review_note: "Cut off" }), paper("tin_certificate"), paper("shop_photo")], [ACCOUNT]);
     const html = await page("seller/[sellerId]");
-    expect(boxes(html).map(([, state]) => state)).toEqual(["sent", "missing", "sent", "sent", "sent"]);
+    // Staff may have asked for a paper that has no box of its own.
+    expect(boxes(html)).toEqual([...PAPERS.business.map((type) => [en.labels.docType[type], type === "business_licence" ? "missing" : "sent"]), [en.applying.otherTitle, "missing"], [en.seller.payoutTitle, "sent"]]);
     expect(html).toContain(en.applying.right);
     expect(html).toContain("Not right yet: Cut off");
-    expect([...html.matchAll(/type="file"[^>]*name="([a-z_]+)"/g)].map((found) => found[1])).toEqual(["business_licence", "tin_certificate", "shop_photo"]);
+    expect([...html.matchAll(/type="file"[^>]*name="([a-z_]+)"/g)].map((found) => found[1])).toEqual(["business_licence", "tin_certificate", "shop_photo", "other"]);
     expect(html).toContain("Ending in 6789");
   });
 
@@ -137,7 +138,7 @@ describe("the staff's page of one application", () => {
     const detail = { id: ID, status: "applied", review_state: "pending", submitted_at: null, legal: LEGAL, earlier_shops: [], documents: [paper("business_licence"), paper("shop_photo", "rejected", { review_note: "Too dark" })], payout_accounts: [ACCOUNT], checks: {}, verification_level: 0, shop_visited_at: null, verified_at: null, recheck_due_on: null, rules_version: null, rules_accepted_at: null, members: [] };
     answers = { "/api/v1/admin/sellers/{seller_id}": detail };
     const html = await page("admin/(desk)/sellers/[id]");
-    const [, licence, photo] = html.split(/<li [^>]*data-paper=/);
+    const [, licence, photo] = html.split(/data-paper=/);
     for (const words of [en.admin.paperOpen, en.admin.paperRight, en.admin.paperWrong, "Hana Trading PLC", "Hana Phones", "0012345678", "L-1"]) expect(licence).toContain(words);
     expect(photo).toContain("Bole, by the church");
     expect(photo).toContain("Too dark");

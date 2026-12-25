@@ -17,7 +17,7 @@ import { Icon } from "../Icon";
 import { PaperPhoto } from "../PaperPhoto";
 import { ProblemNotice } from "../Resilience";
 import type { Proof } from "./MoneyProof";
-import { PayoutForm, SubmitApplicationForm } from "./SellerForms";
+import { PayoutForm, SubmitApplicationForm } from "./ApplicationForms";
 import { useTyped } from "./useTyped";
 
 // Everything an application still needs, on one page (D-156): a box for each paper, one for
@@ -27,13 +27,15 @@ import { useTyped } from "./useTyped";
 
 type Schemas = components["schemas"];
 export type Paper = Schemas["DocumentOut"];
-export type PaperType = "owner_id" | "business_licence" | "tin_certificate" | "shop_photo";
+export type PaperType = "owner_id" | "business_licence" | "tin_certificate" | "shop_photo" | "other";
 type T = Pick<Messages, "applying" | "seller" | "apiErrors" | "moneyProof"> & { labels: Pick<Messages["labels"], "docType" | "payoutKind"> };
 
 /** The papers that say until when they hold; nobody is asked for the day of the others. */
 const ENDS: ReadonlySet<string> = new Set<PaperType>(["owner_id", "business_licence"]);
 /** At least so much of a photo arrives in a second, also on a slow network. */
 const BYTES_A_SECOND = 20_000;
+/** Refusals that are over in a moment: the same photo is offered to go again. */
+const LATER: ReadonlySet<string> = new Set(["pictures_busy", "rate_limited", "storage_unavailable"]);
 /** One photo is made smaller at a time: two would need a small phone's whole memory. */
 let turn: Promise<unknown> = Promise.resolve();
 const inTurn = (file: File) => {
@@ -45,7 +47,8 @@ const inTurn = (file: File) => {
 export function ApplicationBoxes({ lang, sellerId, papers, missing, account, proof, signIn, owes, t }: {
   lang: Locale;
   sellerId: string;
-  /** Each paper MarkX asks this shop for, with the photo it has of it. */
+  /** Each paper MarkX asks this shop for, with the photo it has of it. Where staff asked for
+   * another one, `other` stands among them: each photo sent there stays beside the last. */
   papers: { type: PaperType; sent: Paper | null }[];
   /** The API's own list of what is missing. */
   missing: readonly string[];
@@ -58,6 +61,8 @@ export function ApplicationBoxes({ lang, sellerId, papers, missing, account, pro
 }) {
   /** What was sent since the page came, which its list does not know yet. */
   const [since, setSince] = useState<readonly string[]>([]);
+  /** Photos on their way: the application waits for them, or they would come after it. */
+  const [going, setGoing] = useState(0);
   const arrived = (code: string) => setSince((before) => [...before, code]);
   const left = missing.filter((code) => !since.includes(code));
   return (
@@ -65,14 +70,14 @@ export function ApplicationBoxes({ lang, sellerId, papers, missing, account, pro
       <ul className="grid gap-3 lg:grid-cols-2">
         {papers.map(({ type, sent }) => (
           <li key={type} className="min-w-0">
-            <PaperBox sellerId={sellerId} type={type} known={sent} onSent={() => arrived(`document:${type}`)} t={t} />
+            <PaperBox sellerId={sellerId} type={type} known={sent} onSent={() => arrived(`document:${type}`)} onGoing={(on) => setGoing((count) => count + (on ? 1 : -1))} t={t} />
           </li>
         ))}
         <li className="min-w-0">
           <AccountBox sellerId={sellerId} known={account} proof={proof} signIn={signIn} onSent={() => arrived("payout_account")} t={t} />
         </li>
       </ul>
-      {owes ? null : <SubmitApplicationForm sellerId={sellerId} missing={stillMissing(t, lang, left)} t={t} />}
+      {owes ? null : <SubmitApplicationForm sellerId={sellerId} missing={stillMissing(t, lang, left)} waits={going > 0 ? t.applying.sendsFirst : undefined} t={t} />}
     </>
   );
 }
@@ -95,10 +100,10 @@ function Sent({ words }: { words: string }) {
 
 type Shown = { url: string; file: File };
 
-function PaperBox({ sellerId, type, known, onSent, t }: { sellerId: string; type: PaperType; known: Paper | null; onSent: () => void; t: T }) {
+function PaperBox({ sellerId, type, known, onSent, onGoing, t }: { sellerId: string; type: PaperType; known: Paper | null; onSent: () => void; onGoing: (on: boolean) => void; t: T }) {
   const router = useRouter();
   const a = t.applying;
-  const name = t.labels.docType[type];
+  const name = type === "other" ? a.otherTitle : t.labels.docType[type];
   const [mine, setMine] = useState<Paper | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [state, setState] = useState<"rest" | "shrinking" | "sending">("rest");
@@ -118,7 +123,9 @@ function PaperBox({ sellerId, type, known, onSent, t }: { sellerId: string; type
     const form = new FormData();
     form.set("doc_type", type);
     form.set("file", file, file.name);
+    onGoing(true);
     const { ok, body } = await sendForm(`/api/v1/seller/${sellerId}/documents`, form, UPLOAD_TIMEOUT_MS + (file.size / BYTES_A_SECOND) * 1000);
+    onGoing(false);
     setState("rest");
     if (!ok) return setProblem({ code: errorCode(body), text: apiErrorText(t, errorCode(body)) });
     setMine(body as Paper);
@@ -144,28 +151,36 @@ function PaperBox({ sellerId, type, known, onSent, t }: { sellerId: string; type
     <Box title={name} good={a[`good_${type}`]} done={there && !busy && !problem}>
       {shown ? (
         // eslint-disable-next-line @next/next/no-img-element -- the photo on this phone
-        <img src={shown.url} alt={fill(a.photoOf, { paper: name })} className="max-h-72 w-full rounded-card bg-mist object-contain" />
+        <img
+          src={shown.url}
+          alt={fill(a.photoOf, { paper: name })}
+          className="max-h-72 w-full rounded-card bg-mist object-contain"
+          // A phone that cannot draw its own photo: it is sent all the same.
+          onError={(event) => { event.currentTarget.hidden = true; }}
+        />
       ) : null}
       {busy ? <p role="status" className="font-semibold">{state === "shrinking" ? a.shrinking : a.sending}</p>
-        : problem ? <ProblemNotice code={problem.code} text={problem.text} retry={shown ? () => void send(shown.file) : undefined} />
+        : problem ? <ProblemNotice code={problem.code} text={problem.text} always={LATER.has(problem.code)} retry={shown ? () => void send(shown.file) : undefined} />
           : right ? <Sent words={a.right} />
             : wrong ? <p className="font-semibold text-clay wrap-anywhere">{fill(a.wrong, { note: paper.review_note ?? "" })}</p>
               : there ? <Sent words={a.sent} /> : null}
       {there && !shown && !busy ? <PaperPhoto key={paper.id} name={name} open={a.show} link={() => ownPaper(sellerId, paper.id)} t={t} /> : null}
       {there && !right && ENDS.has(type) ? <EndField key={paper.id} sellerId={sellerId} type={type} paper={paper} onWritten={setMine} t={t} /> : null}
-      {right ? null : (
+      {right && type !== "other" ? null : (
         <label className={`${there ? BUTTON_QUIET : BUTTON} w-full cursor-pointer has-focus-visible:outline-3`} style={busy ? { opacity: 0.6 } : undefined}>
           {there || shown ? a.again : a.choose}<span className="sr-only"> ({name})</span>
           <input
             type="file"
             name={type}
+            // Not switched off while a photo goes: the keyboard would lose its place.
+            aria-disabled={busy || undefined}
+            onClick={(event) => { if (busy) event.preventDefault(); }}
             // The phone itself asks whether to take one or to choose one that is there.
             accept="image/jpeg,image/png,image/webp"
-            disabled={busy}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = ""; // the same one may be chosen again
-              if (file) void choose(file);
+              if (file && !busy) void choose(file);
             }}
             className="sr-only"
           />
@@ -182,21 +197,37 @@ function EndField({ sellerId, type, paper, onWritten, t }: { sellerId: string; t
   const [done, setDone] = useState(false);
   const saved = useRef(paper.expires_on ?? "");
   const running = useRef(false);
+  const field = () => form.current?.elements.namedItem("expires_on") as HTMLInputElement | null;
   const write = async () => {
-    const field = form.current?.elements.namedItem("expires_on") as HTMLInputElement | null;
-    // One after another: what is chosen meanwhile goes after it.
-    if (running.current || !field || !field.validity.valid || field.value === saved.current) return;
+    // One after another: what is chosen meanwhile goes after it, whatever the answer was.
+    if (running.current) return;
     running.current = true;
-    setProblem(null);
-    const value = field.value;
-    const { data, error } = await browserApi.PUT("/api/v1/seller/{seller_id}/documents/{document_id}/end", { params: { path: { seller_id: sellerId, document_id: paper.id } }, body: { expires_on: value || null } });
+    for (let at = field(); at?.validity.valid && at.value !== saved.current; ) {
+      const value = at.value;
+      setProblem(null);
+      const { data, error } = await browserApi.PUT("/api/v1/seller/{seller_id}/documents/{document_id}/end", { params: { path: { seller_id: sellerId, document_id: paper.id } }, body: { expires_on: value || null } });
+      const now = field();
+      if (data) {
+        saved.current = value;
+        onWritten(data);
+        if (now?.value === value) {
+          setDone(true);
+          sent();
+        }
+      } else if (now?.value === value) {
+        setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+        break;
+      }
+      at = now;
+    }
     running.current = false;
-    if (!data) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-    saved.current = value;
-    setDone(true);
-    onWritten(data);
-    if (field.value === value) sent();
-    else void write();
+  };
+  // A phone's wheel of days, or a year that is being typed, says many days on the way.
+  const soon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writeSoon = () => {
+    setDone(false);
+    clearTimeout(soon.current);
+    soon.current = setTimeout(() => void latest.current(), 700);
   };
   const latest = useRef(write);
   useEffect(() => {
@@ -208,7 +239,7 @@ function EndField({ sellerId, type, paper, onWritten, t }: { sellerId: string; t
     <form ref={form} onInput={onInput} onSubmit={(event) => { event.preventDefault(); void write(); }} className="space-y-1">
       <label className="block space-y-1">
         <span className="block text-sm font-semibold">{t.applying.ends}</span>
-        <input type="date" name="expires_on" defaultValue={paper.expires_on ?? ""} onChange={() => { setDone(false); void write(); }} className={FIELD} />
+        <input type="date" name="expires_on" defaultValue={paper.expires_on ?? ""} onChange={writeSoon} onBlur={() => void write()} className={FIELD} />
       </label>
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" /> : done ? <p role="status" className="text-sm font-semibold text-highland">{t.applying.endKept}</p> : null}
     </form>

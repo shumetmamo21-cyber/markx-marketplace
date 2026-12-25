@@ -14266,9 +14266,11 @@ Four PROVISIONAL values, P-156-1 to P-156-4, and no new question.
   190 MB, not 370, measured in Chromium), so products' photos take that way too.
 - **A camera's own photo is taken as it is** when the phone cannot make it smaller: up to 210
   megapixels and 65 MB. A JPEG as a camera writes it is read at a smaller scale, some lines at a time:
-  one of 200 megapixels needs less than 50 MB on the server. A JPEG in several passes and every other
-  picture keep the limits of D-133. The file is read where it lies and is never in memory as a whole.
-  nginx lets that much through on this one address, one such file at a time.
+  one of 200 megapixels needs less than 50 MB on the server. Only a file written exactly as a camera
+  writes it counts as one; a JPEG in several passes, any other picture and anything unusual keep the
+  limits of D-133. nginx lets that much through on this one address. It keeps the file on its disk until the
+  API reads it, which takes one above 21 MB at a time (`core/uploads.py`): whoever sends one over a slow
+  network keeps nobody else waiting.
 - **Too many pixels** are called that, for every photo on MarkX (`image_too_many_pixels`).
 
 ### 2. One page for the application
@@ -14279,7 +14281,10 @@ Four PROVISIONAL values, P-156-1 to P-156-4, and no new question.
 - **A photo can be replaced until the application goes out.** The one before it is kept and shown to
   nobody (`seller_documents.replaced_at`). After it went out, another photo stands beside the first,
   as before.
-- **The day on which a paper ends** is asked for the identity card and the licence, beside the photo.
+- **The day on which a paper ends** is asked for the identity card and the licence, beside the photo,
+  and stays when a better photo takes the place of that one.
+- **A paper that has no box,** because staff asked for another one, is sent in a box of its own that
+  stands there once staff have asked.
 - **The button that sends it** works as soon as nothing is missing. Then the page says what happens
   next, and that MarkX tells the shop in Telegram; or, where the owner has not connected it, the way
   to do so; or that the answer comes to the messages on MarkX, where this server has no bot.
@@ -14304,7 +14309,7 @@ Which papers MarkX asks for, who may see them, and that every link and every loo
 | --- | --- | --- |
 | P-156-1 | A photo of a paper keeps 3,000 pixels on its longer side, at a JPEG quality of 85 | Small print stays easy to read; it is also the most that MarkX keeps |
 | P-156-2 | A camera's JPEG may have 210 megapixels | The largest cameras of phones make 200 |
-| P-156-3 | A photo of a paper may weigh 65 MB, one above 21 MB at a time | It has to fit into the API's memory beside the other files that arrive |
+| P-156-3 | A photo of a paper may weigh 65 MB, and the API reads one above 21 MB at a time | It has to fit into the API's memory beside the other files that arrive |
 | P-156-4 | What was typed stays on the phone for 7 days | An owner may have to fetch a paper from home first |
 
 ### 6. The existing tests that were changed
@@ -14314,6 +14319,7 @@ Which papers MarkX asks for, who may see them, and that every link and every loo
 | `test_proxy_upload_routes.py` | Two locations take files, not one; the memory all of them may need together is held to the same 300 MB; one test more |
 | `small-repairs.test.ts`, `account-and-seller-pages.test.ts` | The page of an application asks the API for its papers, account and details too; a box stands where the way to another page stood |
 | `fair-bills.test.ts` | The unpaid bill stands above the boxes |
+| `email-link.test.ts` | A form with a password may stand in the shape that the forms of the Seller centre share |
 | The journey `seller-dashboard` | The papers and the account go through the boxes; a paper opens on the page and not in a new tab |
 
 None checks less than before.
@@ -14324,15 +14330,20 @@ None checks less than before.
 `e2e/apply-in-one-sitting.mjs`, which runs in Chromium, WebKit and Firefox and on the small, slow phone.
 They fail on the code before D-156.
 
+**The independent review** found six things to repair, each with a test or a step of the journey now:
+which JPEG counts as a camera's own was read too loosely; a slow large photo kept others waiting; the
+day of a paper was lost with its photo, or when the phone's wheel of days passed another one; a paper
+without a box could not be sent; and the keyboard lost its place after a photo or a decision.
+
 ### 8. What remains
 
 - **UNKNOWN:** whether every phone's own window offers the camera beside the photos: that is the
   phone's to decide, and no real phone was tried.
 - A native speaker's look at the Amharic.
 
-**Where:** `apps/api/markx/core/images.py`, `sellers/service.py`;
+**Where:** `apps/api/markx/core/images.py`, `core/uploads.py` (new), `sellers/service.py`;
 `migrations/versions/20261228_1400_a_paper_can_be_replaced.py`; `infra/production/nginx/`; `apps/web`:
-`components/seller/ApplicationBoxes.tsx`, `components/admin/PaperCheck.tsx`, `components/PaperPhoto.tsx`,
+`components/seller/ApplicationBoxes.tsx`, `ApplicationForms.tsx`, `SellerForm.tsx`, `components/admin/PaperCheck.tsx`, `components/PaperPhoto.tsx`,
 `lib/typed-kept.ts` (new), `lib/shrink-photo.ts`. Pictures: `docs/design/screenshots/applying.md`.
 
 ## Decisions that need the founder
