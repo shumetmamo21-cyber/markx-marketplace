@@ -148,6 +148,7 @@ class Visit:
     def __init__(self) -> None:
         self.secret_words: list[str] = []
         self.undo: list[tuple[str, Callable[[], None]]] = []
+        self.must_be_done: set[str] = set()  # undos for which "not found" is no success
         self.for_the_architect: list[str] = []
         self.results: dict[str, str] = {}
         self.work = Path(tempfile.mkdtemp(prefix="markx-visit-"))
@@ -160,7 +161,9 @@ class Visit:
         # together with OS Login; and where the ordinary way in is closed, its own tunnel
         # may be open.
         ends = f"--ssh-key-expiration={datetime.now(UTC) + timedelta(hours=12):%Y-%m-%dT%H:%M:%SZ}"
-        self._ways: list[list[str]] = [[ends], [], [ends, "--tunnel-through-iap"]]
+        self._ways: list[list[str]] = [
+            [ends], [ends, "--tunnel-through-iap"], [], ["--tunnel-through-iap"],
+        ]  # fmt: skip
         self._way: list[str] | None = None
         self.proven = False
 
@@ -342,6 +345,8 @@ class Visit:
                     break
                 except Trouble as trouble:
                     gone = trouble.detail.lower().replace("_", " ")
+                    if what in self.must_be_done:
+                        continue
                     if "not found" in gone or "matched no objects" in gone:
                         break  # what was to be removed is not there
                 except Exception:  # noqa: S110  the next try, or `left`, says it
@@ -376,6 +381,7 @@ ONE_PIXEL = bytes.fromhex(
 
 
 _CHECK = "the test picture in visit-check/"
+_OLD_ROLE_BACK = "THE OLD ROLE OF THE PICTURES STORE"
 
 
 def _public_roles(v: Visit) -> dict[str, set[str]]:
@@ -397,6 +403,7 @@ def _role(v: Visit, at: str, what: Literal["add", "remove"], who: str, role: str
 
 
 def step_pictures(v: Visit) -> None:
+    v.must_be_done.add(_OLD_ROLE_BACK)
     media = _setting("PICTURES", f"https://{PICTURES}.storage.googleapis.com")
     storage = _setting("STORAGE", "https://storage.googleapis.com")
     lists = (
@@ -428,15 +435,17 @@ def step_pictures(v: Visit) -> None:
             v.wait(120)
 
     def the_old_role_back() -> None:
-        for who in old:
+        # For everybody also when an earlier visit had taken it away and was cut off.
+        wanted = old or ["allUsers"]
+        for who in wanted:
             _role(v, "put the old role back", "add", who, OLD_ROLE)
         now = _public_roles(v)
-        if any(OLD_ROLE not in now[who] for who in old):
+        if any(OLD_ROLE not in now[who] for who in wanted):
             raise Trouble("the_old_role_is_not_back")
 
     if old:
         # Remembered first: Google may have done it, and its answer be lost.
-        v.remember("THE OLD ROLE OF THE PICTURES STORE", the_old_role_back)
+        v.remember(_OLD_ROLE_BACK, the_old_role_back)
     for who in old:
         _role(v, "take the old role away", "remove", who, OLD_ROLE)
 
@@ -455,6 +464,8 @@ def step_pictures(v: Visit) -> None:
         v.wait(10)
     answers = f"picture {seen[0]}, lists {'/'.join(map(str, seen[1]))}"
     if closed or seen[0] != 200:
+        if not old:
+            v.remember(_OLD_ROLE_BACK, the_old_role_back)
         raise Trouble("picture_does_not_open", answers)
     if good < 3:
         # The pictures open and only the list is still open too: to give the old,
@@ -804,6 +815,7 @@ def _nothing_typed_early() -> None:
     """What was pressed before a group stood there does not count: a quick second Enter
     must not skip one."""
     if sys.stdin.isatty():
+        time.sleep(0.3 if TEST else 1)  # the second tap of a double tap comes a moment later
         termios.tcflush(sys.stdin, termios.TCIFLUSH)
 
 
@@ -1460,6 +1472,11 @@ def step_secrets(v: Visit) -> None:
     elif token:
         v.say("አዲሱ ቶከን አልተረጋገጠም፤ የድሮው ተመልሷል።",
               "The new token could not be proven; the old one is back.")  # fmt: skip
+        if answer.get("old_bot") == "unknown":
+            v.say("ቴሌግራም አሁን አይመልስም። በ@BotFather /revoke ከላኩ የድሮው ቶከን ከእንግዲህ አይሠራም፦ "
+                  "ይህን እርምጃ ቶሎ እንደገና ያድርጉ።",
+                  "Telegram does not answer just now. If you sent /revoke to @BotFather, the old "
+                  "token no longer works: do this step again soon.")  # fmt: skip
         if answer.get("old_bot") == "no":
             v.say("ነገር ግን ቴሌግራም የድሮውንም ከእንግዲህ አይቀበልም፦ በቴሌግራም መግባት አሁን አይሠራም። "
                   "ከ@BotFather የዚያኑ ቦት ቶከን ይውሰዱና ይህን እርምጃ አሁኑኑ እንደገና ያድርጉ።",
@@ -1581,7 +1598,7 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
     v.for_the_architect.append(line)
     # What was begun on the server ends there, whatever became of the phone.
     code = "server_not_reached" if at in _GOES_ON and trouble.code == _CLOSED else trouble.code
-    if left:
+    if left and not v.proven:
         v.say("ይህ እርምጃ አልተሳካም፤ ሁሉንም መመለስም አልተቻለም። አሁኑኑ ለአርክቴክትዎ ይደውሉ።",
               "This step did not succeed, and not everything could be put back. Call your "
               "architect now.")  # fmt: skip
@@ -1610,6 +1627,16 @@ _NOT_RUNNING = (
 )
 _WHAT_STAYED = {
     "server_the_site_is_not_running": _NOT_RUNNING,
+    "server_the_files_are_not_put_back": (
+        "የድሮዎቹን ሚስጥሮች ወደ ሰርቨሩ መመለስ አልተቻለም። አሁኑኑ ለአርክቴክትዎ ይደውሉ።",
+        "The old secrets could NOT be put back on the server. Call your architect now.",
+    ),
+    "server_the_old_bot_token_does_not_answer": (
+        "የድሮዎቹ ሚስጥሮች ተመልሰዋል፤ ጣቢያውም ይሠራል። ነገር ግን ቴሌግራም የድሮውን የቦት ቶከን አይቀበልም ወይም "
+        "አይመልስም፦ በቴሌግራም መግባት ላይሠራ ይችላል። ይህን እርምጃ አሁኑኑ እንደገና ያድርጉ።",
+        "The old secrets are back and the site runs. But Telegram does not take the old bot token, "
+        "or does not answer: signing in with Telegram may not work. Do this step again now.",
+    ),
     "server_still_busy": (
         "ሰርቨሩ የቀደመውን ለውጥ ገና እየጨረሰ ነው። ከ10 ደቂቃ በኋላ እንደገና ይሞክሩ።",
         "The server is still finishing the change before this one. Try again in 10 minutes.",

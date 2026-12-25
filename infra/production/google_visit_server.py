@@ -447,19 +447,30 @@ def new_secrets(given: dict[str, Any]) -> dict[str, Any]:
         settings = Settings()
         if password and not (mailbox or get_line(settings.api, "MARKX_EMAIL_ADDRESS")):
             raise Refused("no_mailbox")
-        done = False
         try:
             answer = _try_the_secrets(settings, token, password, mailbox, send_to)
-            done = True
-        finally:
-            if not done:
-                settings.put_back("bot", "email")
-                if not _start(tries=3):
-                    raise Refused("the_site_is_not_running")
+        except BaseException as exc:
+            _all_as_before(settings, exc.code if isinstance(exc, Refused) else type(exc).__name__,
+                           asked_for_a_token=bool(token))  # fmt: skip
+            raise
     if answer["restarted"]:
         copied = deploy_sh("escrow-secrets")
         answer["secrets_copy"] = "made" if copied.returncode == 0 else "failed"
     return answer
+
+
+def _all_as_before(settings: Settings, why: str, *, asked_for_a_token: bool) -> None:
+    """The old secrets back in the files and running; when that is not the whole
+    truth, it is said."""
+    try:
+        settings.put_back("bot", "email")
+    except OSError as exc:
+        _start()
+        raise Refused("the_files_are_not_put_back", type(exc).__name__) from None
+    if not _start(tries=3):
+        raise Refused("the_site_is_not_running", why)
+    if asked_for_a_token and _telegram(WHOAMI, [])[0] != "yes":
+        raise Refused("the_old_bot_token_does_not_answer", why)
 
 
 @contextlib.contextmanager
@@ -517,7 +528,7 @@ def _try_the_secrets(
             answer["email"], answer["email_why"] = "put_back", _last_words(tried, hide)
     if "new" not in (answer["bot"], answer["email"]):
         return answer
-    if not _start():
+    if not _start(tries=3):
         raise Refused("api_did_not_start")  # the old ones come back, and are started
     answer["restarted"] = True
     if answer["bot"] == "new":

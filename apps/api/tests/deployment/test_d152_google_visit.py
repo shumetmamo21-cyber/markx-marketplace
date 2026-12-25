@@ -146,6 +146,10 @@ class Phone:
                 question, newest = newest, ""
                 typed = (answer(question) if callable(answer) else answer).encode() + b"\n"
                 if keyboard is not None:
+                    if typed == b"\n\n":  # a double tap: the second comes a moment later
+                        os.write(keyboard, b"\n")
+                        time.sleep(0.1)
+                        typed = b"\n"
                     os.write(keyboard, typed)
                     continue
                 assert process.stdin is not None
@@ -433,6 +437,7 @@ def _one_call_fails(folder: Path, step: str, how: str, index: int) -> None:
 _MAY_FAIL_UNSEEN = {
     "docker compose -f --env-file run --rm --no-deps -T api python -m markx.ops.telegram_setup whoami",
     "docker compose -f --env-file exec -T api python -m markx.ops.telegram_setup webhook",
+    "docker compose -f --env-file up -d --no-deps --no-build --wait api worker",  # tried again
     "server facts",  # asked once more, through the next way in
     "gcloud storage objects list",  # a real picture beside the proven test picture
     "gcloud services list",  # then the drill takes the key from the server
@@ -518,6 +523,16 @@ def test_a_picture_that_does_not_open_brings_the_old_role_back(
     assert OLD in _everybody(world)
     assert "picture_does_not_open | picture 403" in done.lines[0]
     _nothing_left_behind(phone)
+
+
+def test_the_old_role_comes_back_also_when_an_earlier_visit_had_taken_it(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.roles = [("allUsers", NEW)]
+    world.picture_status = 403
+    done = phone.visit("pictures")
+    assert OLD in _everybody(world)
+    assert "The old role is back" in done.text
 
 
 def test_the_old_role_is_tried_again_until_it_is_back(
@@ -880,6 +895,24 @@ def test_an_address_telegram_refuses_brings_back_the_old_token_alone(
     assert world.running == (NEW_TOKEN, NEW_PASSWORD)
     assert "webhook: telegram: FAILED" in done.lines[0]
     assert "it is not proven that its messages reach the site" in done.text
+
+
+def test_a_dead_token_that_comes_back_with_the_rest_is_said(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.api_starts = False
+    del world.bots[OLD_TOKEN]
+    done = phone.visit("secrets")
+    assert world.running == (OLD_TOKEN, OLD_PASSWORD)
+    assert "server_the_old_bot_token_does_not_answer | api_did_not_start" in done.lines[0]
+    assert "signing in with Telegram may not work" in done.text
+
+
+def test_a_telegram_that_stays_silent_is_said_too(world: GoogleAndTheServer, phone: Phone) -> None:
+    world.telegram_silent = 99
+    done = phone.visit("secrets", rules=[("new app password", "")])
+    assert world.running == (OLD_TOKEN, OLD_PASSWORD)
+    assert "If you sent /revoke to @BotFather" in done.text
 
 
 def test_a_dead_old_token_is_not_called_all_right(world: GoogleAndTheServer, phone: Phone) -> None:
