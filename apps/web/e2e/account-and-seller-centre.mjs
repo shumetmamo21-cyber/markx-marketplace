@@ -73,7 +73,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch, weigh, weightOf as kb } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -115,28 +115,6 @@ async function unsqueezed(page, label) {
       return new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top))).size > 2;
     }).map(([word]) => word)));
   expect(squeezed.length === 0, `${label}: squeezed to a few letters in a line: ${squeezed.slice(0, 6).join(', ')}`);
-}
-
-/** What a page sends to a phone that has never been here, before pictures, in
- * KB: counted as in e2e/page-weight.mjs. */
-async function weigh(state, path) {
-  const context = await browser.newContext({ viewport: PHONE.viewport, deviceScaleFactor: 1, storageState: state });
-  const page = await context.newPage();
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Network.enable');
-  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-  const kinds = new Map();
-  const sent = { path, all: 0, script: 0 };
-  cdp.on('Network.responseReceived', ({ requestId, type }) => kinds.set(requestId, type));
-  cdp.on('Network.loadingFinished', ({ requestId, encodedDataLength }) => {
-    const kind = kinds.get(requestId);
-    if (kind === 'Image') return;
-    sent.all += encodedDataLength / 1024;
-    if (kind === 'Script') sent.script += encodedDataLength / 1024;
-  });
-  await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
-  await context.close();
-  return sent;
 }
 
 const cartSays = (page, items, when) => until(page, (wanted) => (document.querySelector('header [data-cart-count]')?.textContent ?? null) === wanted, items, `${when}: the cart does not say ${items ?? 'nothing'}`);
@@ -936,10 +914,9 @@ try {
   const weights = [];
   const toWeigh = [...buyerPages.map((path) => [buyerState, path]), ...ownerPages.map((path) => [ownerState, path])];
   await Promise.all([0, 1, 2].map(async (from) => {
-    for (const [state, path] of toWeigh.filter((_, index) => index % 3 === from)) weights.push(await weigh(state, `/am${path}`));
+    for (const [state, path] of toWeigh.filter((_, index) => index % 3 === from)) weights.push(await weigh(browser, state, `/am${path}`));
   }));
   weights.sort((a, b) => b.all - a.all);
-  const kb = ({ path, all, script }) => `${path.replace(/[0-9a-f-]{36}/g, '…')} ${all.toFixed(1)} KB, script ${script.toFixed(1)} KB`;
   const over = weights.filter(({ all, script }) => all > 210 || script > 170);
   expect(over.length === 0, `over the page-weight budget:\n  ${over.map(kb).join('\n  ')}`);
   console.log(`12 ${weights.length} pages weighed, each within 210 KB before pictures and 170 KB of script; the heaviest: ${weights.slice(0, 3).map(kb).join('; ')}`);
@@ -1050,7 +1027,7 @@ try {
   await readOut(page, 'Message sent.', 'after a message about a problem');
   await accessible(page, 'an order with a problem, for the buyer (en)');
   await named();
-  const heavy = [await weigh(await context.storageState(), `/am/orders/${third.id}`), await weigh(await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`)];
+  const heavy = [await weigh(browser, await context.storageState(), `/am/orders/${third.id}`), await weigh(browser, await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`)];
   expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(kb).join('\n  ')}`);
   await done(shopCalls('POST', `${theirOrder}/problem/reply`, { body: 'Demo: we do.' }), 'the last word');
   console.log(`14 an order that arrived late, after another way was chosen, is found again; a problem with ${third.code}: above everything else for the shop until it has answered, and again after the buyer's next message; one answer for two quick taps; its pages: ${heavy.map(kb).join('; ')}`);

@@ -98,6 +98,20 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000 — The last check of the four parts (25 December 2026, D-154)
+
+The end of the founder's request for the night of 24 December 2026. Branch
+`claude/compassionate-sagan-mr6ze9-part5`, from `main` at `9fb1001`. **Nothing deployed.**
+Details: `docs/DECISIONS.md`, D-154.
+
+**For the founder, in plain words:** the four parts were read once more as one change and walked
+through on the pages. Nothing was wrong with orders, money, stock or signing in. A shop is now told
+that its yes to the terms arrived, and the first draft of the privacy notice says more exactly what
+MarkX keeps.
+
+**For the next engineer:** `weigh` in `e2e/phone.mjs` weighs any page for any signed-in person;
+`e2e/rules.mjs` uses it after the rules are published, when the pages are at their fullest.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000 — The rules of MarkX, in the founder's words (25 December 2026, D-153)
 
 Part 4 of the founder's request for the night of 24 December 2026. Branch
@@ -152,8 +166,7 @@ server, account or paid resource.** Details: `docs/DECISIONS.md`, D-151.
 **For the founder, in plain words:**
 
 1. **"My sign-in" in the staff area** (on your phone under "More") changes your staff password
-   and your authenticator. Do both once this version is on the server: yours were seen while we
-   tested.
+   and your authenticator. Do both once this version is on the server.
 2. **You need only your one phone:** a button opens the authenticator app, and the key stands
    there as text to copy.
 3. **Whoever loses the authenticator** gets a link that works once: from another super

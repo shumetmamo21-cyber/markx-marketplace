@@ -3213,6 +3213,7 @@
       "rules_day_is_over": "Choose today or a later day.",
       "rules_day_too_far": "Choose a day within a year. Is the year right?",
       "rules_not_found": "MarkX has not published this text."
-    }
+    },
+    "shopThanks": "You accepted the terms for shops, version {version}."
   }
 }

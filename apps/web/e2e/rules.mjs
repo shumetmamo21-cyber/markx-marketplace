@@ -13,6 +13,7 @@
 //    accepts; one that applies has to accept.
 // 4. A second version waits for its day, and the first one stays readable.
 // 5. The draft on A4 for the lawyer, without the bars of the page.
+// 6. What the fullest pages weigh once all four are linked at the foot (D-154).
 //
 // It publishes, and what is published stays: it runs after the journeys that make accounts
 // and shops. The texts in it are examples.
@@ -20,7 +21,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -214,8 +215,19 @@ try {
     await owner.setViewportSize(PHONE.viewport);
   }
   expect(((await caller(owner)('GET', `/api/v1${centre}`)).body).status === 'active', 'the shop does not go on selling');
+  const asked = [];
+  for (const path of ['', '/store', '/listings/new', '/orders']) asked.push(await weigh(browser, await owner.context().storageState(), `/am${centre}${path}`));
   await owner.getByRole('button', { name: r.shopAccept }).tap();
   await owner.locator('#ask-rules').waitFor({ state: 'detached' });
+  // Said where the question stood, and read out; gone on the next screen.
+  const thanks = r.shopThanks.replace('{version}', '1');
+  await owner.waitForFunction((said) => document.activeElement?.textContent === said, thanks);
+  await accessible(owner, 'the terms are accepted');
+  await main(owner).locator(`a[href$="${centre}/orders"]`).first().tap();
+  await owner.waitForURL(`${BASE}/en${centre}/orders`);
+  await owner.getByText(thanks).waitFor({ state: 'detached' });
+  await go(owner, 'en', centre);
+  expect(!(await owner.locator('#ask-rules').count()), 'a shop that has accepted is asked again');
   await go(boss, 'en', `/admin/sellers/${centre.split('/').at(-1)}`);
   await main(boss).getByText('Terms for shops: version 1 accepted on').waitFor();
   console.log('3 everybody reads it; a new account reads one sentence; a new shop has to accept, and one that was there is asked and goes on selling');
@@ -252,6 +264,20 @@ try {
   const sizes = [...paper.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/g)].map(([, width, height]) => [Math.round(width), Math.round(height)]);
   expect(sizes.length >= 2 && sizes.every(([width, height]) => Math.abs(width - 595) <= 1 && Math.abs(height - 842) <= 1), `not A4: ${JSON.stringify(sizes)}`);
   console.log(`5 the draft on ${sizes.length} pages of A4, both languages, without the bars of the page`);
+
+  // 6. Most of what is weighed elsewhere is weighed before anything is published.
+  const reader = await visitor.context().storageState();
+  const offer = (await caller(visitor)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole')).body.offers.find((one) => one.in_stock);
+  expect((await caller(visitor)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 })).status === 200, 'a phone in the cart');
+  const guest = await opened('a guest');
+  await go(guest, 'en', '/');
+  expect((await caller(guest)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 })).status === 200, 'a phone in the cart of a guest');
+  const heavy = [...asked, await weigh(browser, await guest.context().storageState(), '/am/checkout/guest')];
+  for (const path of ['/am/account', '/am/checkout', '/am/cart', '/am/selling', '/am/help']) heavy.push(await weigh(browser, reader, path));
+  heavy.sort((a, b) => b.all - a.all);
+  const over = heavy.filter(({ all, script }) => all > 210 || script > 170);
+  expect(over.length === 0, `over the page-weight budget with the rules published:\n  ${over.map(weightOf).join('\n  ')}`);
+  console.log(`6 ${heavy.length} pages with all four texts linked, each within 210 KB before pictures and 170 KB of script; the heaviest: ${heavy.slice(0, 3).map(weightOf).join('; ')}`);
 
   nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
   console.log('the rules of MarkX: PASSED');
