@@ -91,8 +91,26 @@ export const connection = {
  * the person has gone to the next page: there is no other reason for it there. */
 const cutOff = (text) => process.env.MARKX_BROWSER === 'webkit' && text.includes(new URL(BASE).host)
   && /Fetch API cannot load \S+ ?\S* due to access control checks\.$/.test(text);
+/** After something was sent, a page reads itself again in the background. A journey that goes
+ * to another address meanwhile cuts that off, and WebKit writes "Load failed" on the page that
+ * is just being left, without saying what of: so a journey lets that reading end first, for
+ * ten seconds at the most. Nobody but a journey leaves within the same tenth of a second. */
+function endsReadingFirst(page) {
+  const reading = new Set();
+  page.on('request', (request) => { if (request.headers().rsc) reading.add(request); });
+  for (const over of ['requestfinished', 'requestfailed']) page.on(over, (request) => reading.delete(request));
+  for (const way of ['goto', 'reload']) {
+    const leave = page[way].bind(page);
+    page[way] = async (...where) => {
+      for (const end = Date.now() + 10_000; reading.size && Date.now() < end;) await new Promise((go) => setTimeout(go, 50));
+      reading.clear();
+      return leave(...where);
+    };
+  }
+}
 /** Notes what goes wrong on a page. */
 export function watch(page, who) {
+  endsReadingFirst(page);
   page.on('console', (m) => {
     if (cutOff(m.text())) return;
     if (cut && /ERR_CONNECTION_FAILED/.test(m.text())) return;
