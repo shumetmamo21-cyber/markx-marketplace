@@ -14152,24 +14152,29 @@ done or named as not done.
 **Repaired:**
 
 1. **A shop that accepts the terms in the Seller centre is told that it did.** One line stands where
-   the question stood, read out by a screen reader, until the next screen.
+   the question stood, read out by a screen reader, until the next screen. Neither comes back, not
+   with the back button either.
 2. **The first draft of the privacy notice** also says that MarkX writes down which rules somebody
    was shown or accepted, and never deletes that. It says of the backups only what holds before and
    after the visit to Google Cloud (D-152), and has three gaps more for the lawyer: where the key
    lies, the trying out of a backup, and the services for SMS and against robots.
 3. **The fullest pages are weighed once more after the rules are published** (`e2e/rules.mjs`), with
-   all four links at their foot: a shop that is asked, checkout, a guest's too, the account.
+   the four links at the foot of checkout, a guest's too, and of the account, and with the question
+   in the Seller centre. The scales also see that it is the page that was meant.
+   A guest's checkout, never weighed before, stood at 170.0 KB of script, the limit: the price has a
+   file of its own now (`lib/price.ts`), so both checkouts no longer carry the names of the months
+   and are almost 1 KB lighter.
 4. **The page for the visit to Google Cloud** says first that the newest version must be on the server.
 5. **Pictures** of the staff area's "More", of the question before publishing in Amharic, and of the
    description that a sent link shows.
 
 **Existing tests that were changed:** `account-and-seller-centre.mjs` takes its scales from
-`phone.mjs`, where `rules.mjs` finds them too; the scales are the same.
+`phone.mjs`, where `rules.mjs` finds them too; they weigh as before.
 
 **Named, not done:** when the rules change while somebody fills in a form for an account or a shop,
 the refusal is right, but the form is empty after the page was loaded again. It is rare.
 
-**Where:** `components/seller/AcceptRules.tsx`, `AskForRules.tsx`, `e2e/rules.mjs`, `phone.mjs`,
+**Where:** `components/seller/AcceptRules.tsx`, `AskForRules.tsx`, `lib/price.ts` (new), `e2e/rules.mjs`, `phone.mjs`,
 `apps/api/markx/rules/drafts/privacy.*.md`, `docs/runbooks/one-visit-to-google-cloud.md`.
 
 ## Decisions that need the founder

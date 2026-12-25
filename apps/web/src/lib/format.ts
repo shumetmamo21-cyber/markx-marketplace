@@ -3,17 +3,7 @@
 import { addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
 import type { Locale } from "./i18n";
 
-const SANTIM_PER_BIRR = 100;
-
-/** "ETB 12,500" in English, "12,500 ብር" in Amharic; santim only when present. */
-export function formatPrice(santim: number, locale: Locale): string {
-  const birr = santim / SANTIM_PER_BIRR;
-  const digits = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: santim % SANTIM_PER_BIRR === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(birr);
-  return locale === "am" ? `${digits} ብር` : `ETB ${digits}`;
-}
+export { formatPrice } from "./price";
 
 /** How many: "1,234" in both languages, like the prices. */
 export function formatCount(count: number): string {

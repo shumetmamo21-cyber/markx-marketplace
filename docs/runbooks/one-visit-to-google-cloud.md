@@ -10,8 +10,8 @@ at the end.
 **ምን ያስፈልግዎታል፦** ስልክዎ፤ የጎግል መለያዎ (ማርክኤክስ ያለበት)፤ ወረቀትና እስክሪብቶ፤ 1 ሰዓት ያህል። አዲስ
 የቴሌግራም ቶከንና አዲስ App password ካለዎት፣ እነሱም (ከታች «እርምጃ 5»)።
 
-**መጀመሪያ አርክቴክትዎ አዲሱን የማርክኤክስ ስሪት ሰርቨሩ ላይ ያድርግ፦** እርምጃ 3፣ 4 እና 5 የድሮ ስሪት የሌለውን ትዕዛዝ
-ይጠቀማሉ።
+**መጀመሪያ አርክቴክትዎ አዲሱን የማርክኤክስ ስሪት ሰርቨሩ ላይ ያድርግ፦** እርምጃ 5 የድሮ ስሪት የሌለውን ትዕዛዝ
+ይጠቀማል።
 
 ### እንዴት ይጀመራል
 
@@ -61,8 +61,8 @@ cd ~ && rm -rf markx-visit && git clone -q --depth 1 https://github.com/shumetma
 **What you need:** your phone; your Google account (the one MarkX is in); paper and a pen; about
 one hour. If you have them, a new Telegram token and a new app password (see "Step 5" below).
 
-**First let your architect put the newest version of MarkX on the server:** steps 3, 4 and 5 use
-commands that an older version does not have.
+**First let your architect put the newest version of MarkX on the server:** step 5 uses a
+command that an older version does not have.
 
 ### How to start
 

@@ -13,7 +13,7 @@
 //    accepts; one that applies has to accept.
 // 4. A second version waits for its day, and the first one stays readable.
 // 5. The draft on A4 for the lawyer, without the bars of the page.
-// 6. What the fullest pages weigh once all four are linked at the foot (D-154).
+// 6. What the fullest pages weigh once all four are published: linked at the foot, or a shop asked (D-154).
 //
 // It publishes, and what is published stays: it runs after the journeys that make accounts
 // and shops. The texts in it are examples.
@@ -226,6 +226,21 @@ try {
   await main(owner).locator(`a[href$="${centre}/orders"]`).first().tap();
   await owner.waitForURL(`${BASE}/en${centre}/orders`);
   await owner.getByText(thanks).waitFor({ state: 'detached' });
+  await owner.getByRole('main').getByRole('heading', { level: 1 }).waitFor();
+  // Neither the question nor the line comes back: not on the same screen again, and not
+  // with the back button from outside the Seller centre.
+  await owner.goBack();
+  await owner.waitForURL(`${BASE}/en${centre}`);
+  await owner.locator('section[aria-labelledby=shop-now]').waitFor();
+  await owner.waitForTimeout(500);
+  expect(!(await owner.getByText(thanks).count()) && !(await owner.locator('#ask-rules').count()), 'the question or the line is back on the same screen');
+  await owner.locator('header a[href="/en"]').first().tap();
+  await owner.waitForURL(`${BASE}/en`);
+  await owner.goBack();
+  await owner.waitForURL(`${BASE}/en${centre}`);
+  await owner.locator('section[aria-labelledby=shop-now]').waitFor();
+  await owner.waitForTimeout(500);
+  expect(!(await owner.locator('#ask-rules').count()), 'the back button brings the question again');
   await go(owner, 'en', centre);
   expect(!(await owner.locator('#ask-rules').count()), 'a shop that has accepted is asked again');
   await go(boss, 'en', `/admin/sellers/${centre.split('/').at(-1)}`);
@@ -277,7 +292,7 @@ try {
   heavy.sort((a, b) => b.all - a.all);
   const over = heavy.filter(({ all, script }) => all > 210 || script > 170);
   expect(over.length === 0, `over the page-weight budget with the rules published:\n  ${over.map(weightOf).join('\n  ')}`);
-  console.log(`6 ${heavy.length} pages with all four texts linked, each within 210 KB before pictures and 170 KB of script; the heaviest: ${heavy.slice(0, 3).map(weightOf).join('; ')}`);
+  console.log(`6 ${heavy.length} pages with all four texts published, each within 210 KB before pictures and 170 KB of script; the heaviest: ${heavy.slice(0, 3).map(weightOf).join('; ')}`);
 
   nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
   console.log('the rules of MarkX: PASSED');

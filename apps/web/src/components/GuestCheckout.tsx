@@ -7,7 +7,6 @@ import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
 import { cartChanged, type DigitalWords, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
 import { checkoutReady } from "@/lib/digital";
-import { formatPrice } from "@/lib/format";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
 import { forgetKey, keepKey, KEPT_MINUTES, keptKey } from "@/lib/guest-order";
 import { type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
@@ -15,6 +14,7 @@ import { CHECK } from "@/lib/icons";
 import { paymentLabels } from "@/lib/labels";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
+import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";

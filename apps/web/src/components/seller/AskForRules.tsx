@@ -13,10 +13,10 @@ import { AcceptRules } from "./AcceptRules";
  * meanwhile (PROVISIONAL P-153-1). Nothing while none hold, or when MarkX does not answer. */
 export async function AskForRules({ sellerId, selling, lang, t }: { sellerId: string; selling: boolean; lang: Locale; t: Messages }) {
   const { data } = await tried((await serverApi()).GET("/api/v1/seller/{seller_id}/rules", { params: { path: { seller_id: sellerId } } }));
-  if (!data?.version || !data.holds_from) return null;
+  if (!data?.version || !data.holds_from) return <AcceptRules sellerId={sellerId} ask={null} />;
   const r = t.rules;
   return (
-    <AcceptRules sellerId={sellerId} version={data.version} t={{ rules: { shopAccept: r.shopAccept, shopThanks: fill(r.shopThanks, { version: data.version }) }, apiErrors: acceptErrors(t) }}>
+    <AcceptRules sellerId={sellerId} ask={{ version: data.version, t: { rules: { shopAccept: r.shopAccept, shopThanks: fill(r.shopThanks, { version: data.version }) }, apiErrors: acceptErrors(t) } }}>
       <h2 id="ask-rules" className={HEADING}>{r.shopAskTitle}</h2>
       <p>{fill(r.shopAsk, { version: data.version, date: formatDate(data.holds_from, lang) })}{selling ? ` ${r.shopGoesOn}` : ""}</p>
       <p><PageLink href={`/${lang}/rules/shops`} className={LINK}>{r.applyRead}</PageLink></p>

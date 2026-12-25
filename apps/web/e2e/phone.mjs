@@ -233,7 +233,8 @@ export async function weigh(browser, state, path) {
     sent.all += encodedDataLength / 1024;
     if (kind === 'Script') sent.script += encodedDataLength / 1024;
   });
-  await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
+  const answer = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
+  expect(answer?.ok() && page.url() === `${BASE}${path}`, `${path} answered ${answer?.status()} and led to ${page.url()}: not the page to weigh`);
   await context.close();
   return sent;
 }
