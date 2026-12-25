@@ -3440,6 +3440,7 @@
     "wrong": "That is not the code of this order. Tries left: {left}.",
     "locked": "Too many wrong codes. Call the shop: MarkX gives the buyer a new code.",
     "newCode": "The buyer has a new code",
+    "notYet": "There is no new code yet. Call the shop.",
     "didNotWork": "It did not work",
     "why": "What happened?",
     "rider_nobody_there": "Nobody is there",

@@ -14639,6 +14639,7 @@ It gives out nothing that the shop does not see, and not the handover code.
 | `test_protection.py` | The new table is among those that nobody reads for figures |
 | `notifications.test.ts` | Two messages more |
 | `guide.test.ts` | The guide names one button more |
+| The journey `every-page-a11y` | Looks at the rider's page too |
 
 None checks less than before.
 

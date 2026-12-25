@@ -20,13 +20,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from markx.accounts.deps import (
-    OptionalPrincipal,
     Principal,
     SellerContext,
+    get_optional_principal,
     require_seller,
     require_staff,
 )
 from markx.accounts.permissions import SellerCapability, StaffCapability
+from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.rider import service as rider
 from markx.rider.schemas import (
@@ -41,6 +42,17 @@ router = APIRouter(prefix="/rider", tags=["rider"])
 seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: orders"])
 admin_router = APIRouter(prefix="/admin/orders", tags=["admin: orders"])
 
+
+def _who_looks(request: Request, db: Db) -> Principal | None:
+    """Whoever is signed in on this phone. The link opens without an account, so a sign-in
+    that is not in order counts as nobody's and stops no rider."""
+    try:
+        return get_optional_principal(request, db)
+    except PermissionDenied:
+        return None
+
+
+Viewer = Annotated[Principal | None, Depends(_who_looks)]
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INTERVENE_IN_ORDERS))]
 # Whoever passes the link on sees where the parcel goes.
@@ -51,7 +63,7 @@ ContactHandler = Annotated[
 
 @router.post("/look", response_model=RiderViewOut)
 def look(
-    body: RiderIn, request: Request, db: Db, viewer: OptionalPrincipal, lang: LangQuery = "am"
+    body: RiderIn, request: Request, db: Db, viewer: Viewer, lang: LangQuery = "am"
 ) -> RiderViewOut:
     """The delivery, while the parcel is on its way; afterwards only what came of it."""
     return RiderViewOut.model_validate(

@@ -342,9 +342,12 @@ try {
   }
   expect(await ride.locator('input[name=code]').count() === 0, 'after five wrong codes more can be typed');
   await checked(road, 'after five wrong codes', true);
+  await ride.getByRole('button', { name: words.am.rider.newCode }).tap();
+  await ride.getByText(words.am.rider.notYet).waitFor();
   await done(caller(staff)('POST', `/api/v1/admin/orders/seller-orders/${theirs}/reissue-code`, { reason: 'Demo: the buyer rang.' }), 'a new code');
   await ride.getByRole('button', { name: words.am.rider.newCode }).tap();
   await ride.locator('input[name=code]').waitFor();
+  expect(await ride.getByText(words.am.rider.locked).count() === 0 && await road.evaluate(() => document.activeElement?.getAttribute('name')) === 'code', 'with a new code the page still says that nothing can be typed, or the keyboard is elsewhere');
   // Yet another link, for what comes next.
   await done(asShop('POST', `/api/v1/seller/${sellerId}/orders/${theirs}/rider-link`), 'another link');
   await road.goto(`${BASE}/en/rider`, { waitUntil: 'networkidle' });

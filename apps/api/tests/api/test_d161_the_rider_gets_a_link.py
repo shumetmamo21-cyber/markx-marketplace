@@ -671,5 +671,8 @@ def test_the_shop_reads_whether_its_rider_has_opened_it_and_not_that_it_looked_i
     for own in (road.bazaar.a, road.bazaar.staff):
         assert own.post("/rider/look", json={"token": road.token}).status_code == 200
     assert road.bazaar.a.get(f"{road.base}/rider-link").json()["opened_at"] is None
-    assert road.look().status_code == 200
+    # A sign-in on the rider's phone that is not in order stops nobody.
+    road.buyer.send_csrf = False
+    seen = road.buyer.post("/rider/look", json={"token": road.token})
+    assert seen.status_code == 200, seen.text
     assert road.bazaar.a.get(f"{road.base}/rider-link").json()["opened_at"] is not None

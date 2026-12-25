@@ -1533,6 +1533,7 @@
 {"part": 3, "am": "ይህ የዚህ ትዕዛዝ ኮድ አይደለም። የቀሩት ሙከራዎች፦ {left}።", "en": "That is not the code of this order. Tries left: {left}.", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},
 {"part": 3, "am": "የተሳሳተ ኮድ ብዙ ጊዜ ገብቷል። ለሱቁ ይደውሉ፤ ማርክኤክስ ለገዢው አዲስ ኮድ ይሰጣል።", "en": "Too many wrong codes. Call the shop: MarkX gives the buyer a new code.", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},
 {"part": 3, "am": "ገዢው አዲስ ኮድ አግኝተዋል", "en": "The buyer has a new code", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},
+{"part": 3, "am": "ገና አዲስ ኮድ የለም። ለሱቁ ይደውሉ።", "en": "There is no new code yet. Call the shop.", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},
 {"part": 3, "am": "አልተሳካም", "en": "It did not work", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},
 {"part": 3, "am": "ምን ሆነ?", "en": "What happened?", "where_am": "የሻጭ ማዕከል › የትዕዛዝ ገጽ፤ የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › the page of an order; Seller centre › One delivery"},
 {"part": 3, "am": "ማንም የለም", "en": "Nobody is there", "where_am": "የሻጭ ማዕከል › አንድ ማድረስ", "where_en": "Seller centre › One delivery"},

@@ -11,6 +11,10 @@ import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { riderWords } from "@/lib/rider-words";
 
+// Made when it is asked for, as every page: made beforehand, the language button would come only
+// with the scripts.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { ...ONLY_MARKX, robots: { index: false, follow: false } };
 
 // For the rider of one delivery, without an account (S-15, D-161). A frame of its own: nothing

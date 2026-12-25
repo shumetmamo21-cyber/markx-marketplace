@@ -133,7 +133,7 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
           </>
         )}
       </section>
-      <AtTheDoor token={token} lang={lang} t={t} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} again={() => setAsks((n) => n + 1)} />
+      <AtTheDoor token={token} lang={lang} t={t} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} />
     </div>
   );
 }
@@ -186,7 +186,7 @@ function Gate({ token, t }: { token: string; t: RiderWords }) {
 
 /** The two answers. The number of a press is kept until an answer to it has come: the same
  * press sent again is not a second try. */
-function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: string; lang: Locale; t: RiderWords; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void; again: () => void }) {
+function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; lang: Locale; t: RiderWords; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void }) {
   const r = t.rider;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -194,7 +194,11 @@ function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: st
   // given the buyer a new code meanwhile.
   const [tries, setTries] = useState<{ page: Delivery; left: number } | null>(null);
   const left = tries?.page === delivery ? tries.left : delivery.attempts_left;
-  const [problem, setProblem] = useState<(Problem & { of: "code" | "reason" }) | null>(null);
+  const [told, setProblem] = useState<(Problem & { of: "code" | "reason"; page: Delivery }) | null>(null);
+  // What was said of the page before says nothing of this one.
+  const problem = told?.page === delivery ? told : null;
+  /** The code field has just come back: the keyboard with it. */
+  const [back, setBack] = useState(false);
   const [press] = useState(() => sendOnce());
   const answer = async (of: "code" | "reason", call: () => Promise<{ data?: View; error?: unknown }>) => {
     if (busy) return;
@@ -208,7 +212,7 @@ function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: st
     if (code === "rider_link_ended") return ended(error);
     const more = (error as { error?: { details?: { attempts_left?: number } } }).error?.details?.attempts_left;
     if (more !== undefined || code === "handover_code_locked") setTries({ page: delivery, left: more ?? 0 });
-    setProblem({ of, code, text: code === "handover_code_wrong" ? fill(r.wrong, { left: more ?? 0 }) : code === "handover_code_locked" ? r.locked : apiErrorText(t, code) });
+    setProblem({ of, code, page: delivery, text: code === "handover_code_wrong" ? fill(r.wrong, { left: more ?? 0 }) : code === "handover_code_locked" ? r.locked : apiErrorText(t, code) });
   };
   const handOver = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -221,6 +225,13 @@ function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: st
     const reason = String(new FormData(event.currentTarget).get("reason")) as Reason;
     void answer("reason", () => browserApi.POST("/api/v1/rider/did-not-work", { params: { query: { lang } }, body: { token, reason } }));
   };
+  const newCode = () => void answer("code", async () => {
+    const asked = await browserApi.POST("/api/v1/rider/look", { params: { query: { lang } }, body: { token } });
+    setBack(true);
+    const now = asked.data?.delivery;
+    if (now && !now.attempts_left) setProblem({ of: "code", code: "handover_code_locked", text: r.notYet, page: now });
+    return asked;
+  });
   const said = (of: "code" | "reason") => problem?.of === of ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} className="text-lg font-bold text-clay" /> : null;
   return (
     <section className={BOX} aria-labelledby="door">
@@ -230,12 +241,12 @@ function AtTheDoor({ token, lang, t, delivery, done, ended, again }: { token: st
           <p className="text-lg">{r.doorLead}</p>
           <label className="block space-y-1">
             <span className="text-lg font-semibold">{r.code}</span>
-            <input name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" className="min-h-16 w-full rounded-card border-2 border-slate bg-white px-2 text-center text-3xl font-bold tracking-[0.3em]" />
+            <input name="code" required autoFocus={back} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" className="min-h-16 w-full rounded-card border-2 border-slate bg-white px-2 text-center text-3xl font-bold tracking-[0.3em]" />
           </label>
           {said("code")}
           <button type="submit" disabled={busy} className={GREEN}>{r.handedOver}</button>
         </form>
-      ) : <><p role="alert" className="text-lg font-bold text-clay">{r.locked}</p><button type="button" onClick={again} className={WHITE}>{r.newCode}</button></>}
+      ) : <><p role="alert" className="text-lg font-bold text-clay">{r.locked}</p>{problem?.of === "code" && problem.text !== r.locked ? <ProblemNotice code={problem.code} text={problem.text} className="text-lg font-bold text-clay" /> : null}<button type="button" disabled={busy} onClick={newCode} className={WHITE}>{r.newCode}</button></>}
       {open ? (
         <form method="post" className="space-y-3 border-t-2 border-line pt-3" onSubmit={didNotWork}>
           <fieldset className="min-w-0 space-y-2">
