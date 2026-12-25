@@ -848,7 +848,7 @@
   "apiErrors.image_not_found": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.image_order_invalid": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.image_too_large": ["/account","/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
-  "apiErrors.image_too_many_pixels": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
+  "apiErrors.image_too_many_pixels": ["/account","/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.individual_has_no_team": ["/admin/rules/[kind]","/admin/staff","/invitation","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store","/seller/[sellerId]/team"],
   "apiErrors.individual_sellers_disabled": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.invitation_already_confirmed": ["/admin/rules/[kind]","/admin/staff","/invitation","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store","/seller/[sellerId]/team"],

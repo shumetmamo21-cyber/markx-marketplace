@@ -14,17 +14,20 @@ import { apiErrorText } from "./i18n";
 // list is held to the API's own code.
 
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
+const LIB = fileURLToPath(new URL("./", import.meta.url));
 const COMPONENTS = fileURLToPath(new URL("../components/", import.meta.url));
 const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py")).map((file) => readFileSync(join(API, folder, file), "utf8"));
 const functionOf = (source: string, name: string) => source.slice(source.indexOf(`def ${name}(`)).split(/\n(?=def |class )/)[0]!;
 
+/** What checks a photo that is kept as one small file. */
+const PHOTO = ["private_photo", "_check_size", "too_many_pixels"];
 /** Everything the account's routes run through: its own part of the API, the
  * checks on any request, and the photo of a gate with the check on a photo. */
 const SOURCES = [
   ...python("accounts"),
   ...python("core"),
   readFileSync(join(API, "images", "gate_photos.py"), "utf8"),
-  ...["private_photo", "_check_size"].map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
+  ...PHOTO.map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
 ].join("\n");
 /** Of these only the staff area asks, though they lie in the same files (D-153): a person's
  * own account never comes back with their refusals. The test below sees to it that no route of
@@ -45,6 +48,18 @@ describe("the words the account's forms get", () => {
     const given = Object.keys(en.apiErrors).filter((code) => ACCOUNTS_OWN.includes(`"${code}"`));
     expect(given).toEqual(expect.arrayContaining(["image_too_large", "too_many_addresses", "phone_invalid", "current_password_wrong", "rate_limited"]));
     expect([...new Set([...given, ...OWN, "unknown"])].sort()).toEqual([...ACCOUNT_ERRORS].sort());
+  });
+
+  it("know every refusal of a photo, also one that a function of its own words", () => {
+    const service = readFileSync(join(API, "images", "service.py"), "utf8");
+    const [, ...called] = [...PHOTO.map((name) => functionOf(service, name)).join("\n").matchAll(/(?:raise|\n {4,}) ?(_?[a-z][a-z_]+)\(/g)].map(([, name]) => name!);
+    for (const name of called) if (service.includes(`def ${name}(`)) expect(PHOTO, `${name} words a refusal`).toContain(name);
+    // Every list of words that knows a file that is no photo knows one with too many pixels.
+    for (const list of readdirSync(LIB).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))) {
+      const words = readFileSync(join(LIB, list), "utf8");
+      expect(words.split('"image_not_a_photo"').length, list).toBe(words.split('"image_too_many_pixels"').length);
+    }
+    for (const messages of [en, am]) expect(apiErrorText({ apiErrors: accountErrors(messages) }, "image_too_many_pixels")).toBe(messages.apiErrors.image_too_many_pixels);
   });
 
   it("leave out only what the staff area alone can come back with", () => {

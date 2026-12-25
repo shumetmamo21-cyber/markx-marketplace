@@ -21,6 +21,10 @@ migrates the database down; there is no down-migration on a server.
    been taken out since, so each of its backups is "incomplete". Go back only for as
    long as it takes to roll forward. The same holds for a release before D-145
    (migration `0046`) while a shop with a picture of its own is suspended.
+   **D-155 to D-158 (migrations `0052` to `0055`)** only add, and the site of D-154 works on that
+   database (tried with its own tests). While an older release runs: a photo that a shop has
+   replaced stands in the list of its papers again (before D-156), and a link for a forgotten
+   staff password has to be made anew after rolling forward (before D-158).
 3. **Migrations ran and are not backward-compatible, or nobody knows**: do
    not run old code against the new schema. Roll **forward** with a fix
    instead. If data is damaged and a fix cannot wait, restore the database

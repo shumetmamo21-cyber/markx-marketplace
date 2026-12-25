@@ -34,6 +34,7 @@ export const ACCOUNT_ERRORS = [
   "image_empty",
   "image_not_a_photo",
   "image_too_large",
+  "image_too_many_pixels",
   "invitation_not_available",
   "name_required",
   "network_unavailable",

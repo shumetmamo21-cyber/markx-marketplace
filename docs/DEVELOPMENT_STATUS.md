@@ -39,11 +39,11 @@
   applies on one page, with photos as its phone's camera writes them, and staff check it on one (D-156);
   somebody whose mother tongue is Amharic can read every text and correct it, also with a link and
   without an account (D-157, nobody has read yet); staff who forgot the staff password, or lost both keys,
-  come back with a link too (D-158).
+  come back with a link too (D-158); all four were checked together (D-159).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-158 was deployed by the
+version the founder last put there; **none of D-126 to D-159 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -154,6 +154,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of D-155 to D-158 (25 December 2026, D-159)
+
+Somebody with fresh eyes read the four parts as one change, and every test and journey ran on a fresh copy.
+One refusal had no words on the account page (a photo of a gate with too many pixels); it has them now, and
+the test that missed it is wider. Documents were put right. **Nothing was deployed.** Details:
+`docs/DECISIONS.md`, D-159.
 
 ## A forgotten staff password (25 December 2026, D-158)
 

@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-155 to D-158 (25 December 2026, D-159)
+
+The end of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part5`, from
+`main` at `ec7fe60`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-159.
+
+**For the next engineer:** a new refusal of a photo has to stand in every list of words that knows
+`image_not_a_photo`; a test says so. `lost-and-changed.mjs` leaves a listing with one very long word:
+`account-and-seller-centre.mjs` runs before it, as in `journeys.yml`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000 — A forgotten staff password (25 December 2026, D-158)
 
 Part 4 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part4`, from
