@@ -27,7 +27,6 @@ const LANGS = ['en', 'am'];
 const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
 const w = words.en.launch;
 const PATH = '/api/v1/admin/before-customers';
-const SAID = ['legal', 'lawyer', 'secrets', 'key', 'monitor', 'devices', 'test_data', 'wanted'];
 const NOTE = 'EXAMPLE NOTE: a lawyer answered by letter (DEMO).';
 
 function role(name) {
@@ -59,7 +58,7 @@ try {
       await staff.screenshot({ path: `${shots}/before-customers-${name}-${device}-${lang}.png`, fullPage: true });
     }
   };
-  for (const item of SAID) await call('DELETE', `${PATH}/${item}`);
+  for (const { key, at } of (await marks()).marks.flatMap((mark) => mark.said)) if (at) await call('DELETE', `${PATH}/${key}?at=${encodeURIComponent(at)}`);
 
   // 1. The way there, and the twelve marks.
   for (const lang of [...LANGS].reverse()) {
@@ -115,7 +114,7 @@ try {
 
   // 3. No secret and no number.
   await legal.getByRole('button', { name: w.say }).tap();
-  for (const wrong of ['the number is 0911000900', 'opened with Example9Example9Example9']) {
+  for (const wrong of ['the number is 0911 00 09 00', 'opened with Example9Example9Example9']) {
     await note.fill(wrong);
     await legal.getByRole('button', { name: w.sayIt }).tap();
     await legal.getByText(words.en.apiErrors.launch_note_secret).waitFor();
@@ -143,6 +142,9 @@ try {
   const said = (await marks()).marks[0];
   expect(said.state === 'done' && said.said[0].note === NOTE && said.next === null, `the mark after it was said: ${JSON.stringify(said)}`);
   await staff.waitForFunction(() => document.querySelector('[data-mark="1"]')?.dataset.state === 'done');
+  // Whoever goes by keyboard or by ear stands in the same card, and not at the top of the page.
+  const sameCard = () => staff.waitForFunction(() => document.activeElement?.closest('[data-mark="1"]') && document.activeElement !== document.body, null, { timeout: 10_000 });
+  await sameCard();
   // The name and the day, also for whoever loads the page again; and the same once more is no second.
   for (const lang of LANGS) {
     await open(lang);
@@ -166,6 +168,7 @@ try {
   await legal.getByRole('button', { name: w.takeBack }).tap();
   await legal.locator('[data-cancel-yes]:enabled').tap();
   await staff.waitForFunction(() => document.querySelector('[data-mark="1"]')?.dataset.state === 'not_known');
+  await sameCard();
   expect((await marks()).marks[0].said[0].at === null, 'it is not taken back');
   expect(await recorded('launch.taken_back') === before + 1 && await recorded('launch.said') >= 1, 'the record of actions does not have both');
   await staff.goto(`${BASE}/en/admin/audit`, { waitUntil: 'networkidle' });

@@ -11,7 +11,7 @@ import { STAFF_PAGES } from "./staff-next";
 // The page "Before real customers" (D-162) has a word for everything the API can say there.
 const api = readFileSync(new URL("../../../api/markx/admin/launch.py", import.meta.url), "utf8");
 const said = [...api.slice(api.indexOf("WORDS: dict"), api.indexOf("NOTE_LENGTH")).matchAll(/"([a-z_]+)": (\d+),/g)].map((found) => ({ key: found[1]!, mark: Number(found[2]) }));
-const facts = [...new Set([...api.matchAll(/Fact\("([a-z_]+)"/g)].map((found) => found[1]!)), "shops", "products"];
+const facts = [...new Set([...api.matchAll(/Fact\(\s*"([a-z_]+)"/g)].map((found) => found[1]!)), "shops", "products"];
 const languages = { en: en as unknown as Messages, am: am as unknown as Messages };
 const fact = (key: string, yes: boolean | null, more: object = {}) => ({ key, yes, have: 3, of: 4, day: "2026-12-25", missing: [], ...more });
 

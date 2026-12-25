@@ -354,9 +354,10 @@ def say_before_customers(
 
 @router.delete("/before-customers/{item}", response_model=LaunchMarksOut)
 def take_back_before_customers(
-    item: LaunchItem, staff: StaffManager, request: Request, db: Db
+    item: LaunchItem, at: datetime, staff: StaffManager, request: Request, db: Db
 ) -> LaunchMarksOut:
-    launch.take_back(db, staff.actor(request), item)
+    """`at`: when what is taken back was said, as the page shows it."""
+    launch.take_back(db, staff.actor(request), item, at)
     return _launch(db)
 
 

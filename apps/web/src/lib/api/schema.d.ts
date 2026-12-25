@@ -298,7 +298,10 @@ export interface paths {
          */
         put: operations["say_before_customers_api_v1_admin_before_customers__item__put"];
         post?: never;
-        /** Take Back Before Customers */
+        /**
+         * Take Back Before Customers
+         * @description `at`: when what is taken back was said, as the page shows it.
+         */
         delete: operations["take_back_before_customers_api_v1_admin_before_customers__item__delete"];
         options?: never;
         head?: never;
@@ -13795,7 +13798,9 @@ export interface operations {
     };
     take_back_before_customers_api_v1_admin_before_customers__item__delete: {
         parameters: {
-            query?: never;
+            query: {
+                at: string;
+            };
             header?: never;
             path: {
                 item: "legal" | "lawyer" | "secrets" | "key" | "monitor" | "devices" | "test_data" | "wanted";

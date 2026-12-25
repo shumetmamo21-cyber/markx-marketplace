@@ -56,8 +56,17 @@ WORDS: dict[str, int] = {
 }
 NOTE_LENGTH = 300
 # Something long without a space, with letters and digits: a key, a token, a password; or a
-# long number, as of a phone or a chat. Nobody needs one here.
-_LOOKS_SECRET = re.compile(r"(?=\S*[0-9])(?=\S*[A-Za-z])\S{20,}|[0-9]{7,}")
+# long number, as of a phone or a chat, also with spaces or hyphens in it. Nobody needs one
+# here. It helps against a slip; it is no guard against somebody who wants to write one.
+_GAP = r"[\s.()/-]*"
+_LOOKS_SECRET = re.compile(
+    r"(?=\S*[0-9])(?=\S*[A-Za-z])\S{20,}|[0-9]{7,}"
+    rf"|\+{_GAP}[0-9](?:{_GAP}[0-9]){{7,}}"  # a number with its country
+    rf"|(?<![0-9])(?:251|0){_GAP}[79](?:{_GAP}[0-9]){{8}}(?![0-9])"  # one of Ethiopia
+    rf"|-\s?100(?:{_GAP}[0-9]){{8,}}"  # a group in Telegram
+)
+# What a person does not see: control characters, the ends of lines, letters without a width.
+_UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u2060\ufeff]")
 # Names that only stand for a number: the site has no name of its own there.
 _NUMBERED = (".sslip.io", ".nip.io", ".xip.io", ".localhost", ".local", ".invalid", ".test")
 
@@ -115,8 +124,11 @@ def _domain(_: Session) -> list[Fact]:
     name = (host or "").removeprefix("www.")
     return [
         Fact("domain", own),
-        # MarkX sends from its own name, and not from a mailbox somewhere else.
-        Fact("own_email", own and bool(sender) and (sender == name or name.endswith(f".{sender}"))),
+        # MarkX sends, and from its own name, not from a mailbox somewhere else.
+        Fact(
+            "own_email",
+            own and config.email_on and (sender == name or name.endswith(f".{sender}")),
+        ),
         Fact("google_sign_in", "google" in {str(way) for way in SignInMethod}),
     ]
 
@@ -152,20 +164,18 @@ def _watch(db: Session) -> list[Fact]:
     alarms: bool | None = bool(config.telegram_bot_token and config.alert_telegram_chat_id)
     took = db.scalar(select(func.max(OpsAlert.telegram_took_it_at))) if alarms else None
     if alarms:
-        # The newest alarm that was tried: was it taken?
-        newest = db.scalar(
-            select(Outbox.status)
-            .where(
+        # The newest alarm that was tried and did not get through, or not yet.
+        stuck = db.scalar(
+            select(func.max(Outbox.created_at)).where(
                 Outbox.topic == ops.TOPIC_ALERT,
-                (Outbox.status != "pending") | (Outbox.attempts > 0),
+                (Outbox.status == "failed")
+                | ((Outbox.status == "pending") & Outbox.last_error.is_not(None)),
             )
-            .order_by(Outbox.created_at.desc(), Outbox.id.desc())
-            .limit(1)
         )
-        if newest is not None and newest != "done":
+        if stuck is not None and (took is None or took < stuck):
             alarms = False
         elif took is None:
-            # Set up, and Telegram has never taken one: nobody knows whether they arrive.
+            # Set up, and MarkX has noted none that arrived: nobody knows whether they do.
             alarms = None
     admins = db.scalar(
         select(func.count())
@@ -258,7 +268,7 @@ def _said(key: str, found: tuple[LaunchWord, str | None] | None) -> Said:
 
 
 def _note(note: str) -> str:
-    note = " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", note).split())
+    note = " ".join(_UNSEEN.sub(" ", note).split())
     if not note:
         raise ValidationFailed("launch_note_missing", "Write a short note.")
     if _LOOKS_SECRET.search(note):
@@ -297,10 +307,13 @@ def say(db: Session, actor: Actor, item: str, note: str) -> None:
     record_by(db, actor, "launch.said", "launch_mark", item, after={"note": note})
 
 
-def take_back(db: Session, actor: Actor, item: str) -> None:
+def take_back(db: Session, actor: Actor, item: str, at: datetime) -> None:
+    """`at`: when what they read was said. Something newer is not taken back unseen."""
     there = _lock(db, item)
     if there is None:
         return  # taken back before
+    if there.said_at != at:
+        raise Conflict("launch_changed", "Something else was said meanwhile.")
     there.taken_back_at, there.taken_back_by_user_id = datetime.now(UTC), actor.user_id
     db.flush()
     record_by(db, actor, "launch.taken_back", "launch_mark", item, before={"note": there.note})

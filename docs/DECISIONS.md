@@ -14687,19 +14687,22 @@ step in one sentence, with the page to open where there is one.
 | 9 | The audit's open items: closed in the code (D-134) |
 | 11, 12 | The shops, the products with a photo and the orders, counted as on "Today" |
 
-**Alarms** reach Telegram when it is set up and Telegram has taken one; from now on MarkX notes when it did. When the
-newest one that was tried was not taken, the mark says no; before the first one it says "not known".
+**Alarms** reach Telegram when it is set up and Telegram has taken one; from now on MarkX notes when it did, for its own
+alarms and for the test alarm of `deploy.sh alert-test`. When a newer one was tried and not taken, the mark says no;
+before the first one that is noted it says "not known". **Email** counts only when all its settings are there.
 
 ### 3. What the founder says
 
 The legal check, the lawyer, the changed secrets, the key, the watch from outside, the phones, the test data and the most
 wanted products. One press opens a short note; the name and the day stay beside it. It can be taken back after a
-question, and both stand in the record of actions with the note. Nothing is deleted.
+question, and both stand in the record of actions with the note. Nothing is deleted. Whoever has an older page open takes
+back only what they have read.
 
 ### 4. What the page never shows
 
 No setting's value, no chat's number, no address and nothing about a buyer: only yes, no, numbers and days. A note that
-looks like a password, a key or a long number is refused in words, and what was typed stays.
+looks like a password, a key or a phone's or a chat's number, also with gaps, is refused in words, and what was typed
+stays. That helps against a slip; the line under the field says what does not belong there.
 
 ### 5. PROVISIONAL values, four
 
@@ -14731,7 +14734,7 @@ None checks less than before.
 - MarkX cannot see the watch from outside or who reads the Telegram group; the founder says so.
 - A native speaker's look at the Amharic.
 
-**Where:** `apps/api/markx/admin/launch.py`, `admin/models.py` (new), `ops/service.py`;
+**Where:** `apps/api/markx/admin/launch.py`, `admin/models.py` (new), `ops/service.py`, `ops/notify.py`;
 `migrations/versions/20261231_0900_before_real_customers.py`; `apps/web`: `app/[lang]/admin/(desk)/before-customers`,
 `components/admin/LaunchSay.tsx`, `lib/launch.ts` (new). Pictures: `docs/design/screenshots/before-customers.md`.
 

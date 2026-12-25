@@ -111,6 +111,19 @@ def handle_alert(db: Session, row: Outbox) -> None:
         alert.telegram_took_it_at = datetime.now(UTC)
 
 
+def note_test_alert(db: Session) -> None:
+    """Telegram took a test alarm (`markx.ops.notify test`): it stands among the alerts as
+    one that is over, and is the proof that alarms arrive (D-162)."""
+    now = datetime.now(UTC)
+    db.add(
+        OpsAlert(
+            key="ops.test_alert", source="watch", severity="warning",
+            summary="A test alarm, sent by hand. Nothing was wrong.",
+            first_seen_at=now, last_seen_at=now, resolved_at=now, telegram_took_it_at=now,
+        )
+    )  # fmt: skip
+
+
 def open_alerts(db: Session) -> list[OpsAlert]:
     return list(
         db.scalars(

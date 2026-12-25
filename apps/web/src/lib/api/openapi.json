@@ -19414,6 +19414,7 @@
     },
     "/api/v1/admin/before-customers/{item}": {
       "delete": {
+        "description": "`at`: when what is taken back was said, as the page shows it.",
         "operationId": "take_back_before_customers_api_v1_admin_before_customers__item__delete",
         "parameters": [
           {
@@ -19432,6 +19433,16 @@
                 "wanted"
               ],
               "title": "Item",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "At",
               "type": "string"
             }
           }

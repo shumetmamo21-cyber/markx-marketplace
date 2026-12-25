@@ -24,6 +24,7 @@ from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
 from markx.core.config import get_config
 from markx.notifications.models import Outbox
+from markx.ops import notify
 from markx.ops import service as ops
 from markx.ops.alerts import TelegramAlertSender
 from markx.ops.models import OpsAlert
@@ -54,12 +55,16 @@ def _fact(mark: dict[str, Any], key: str) -> dict[str, Any]:
     return next(dict(one) for one in mark["facts"] if one["key"] == key)
 
 
+def _back(who: ApiClient, item: str, at: str) -> Any:
+    return who.delete(f"{PAGE}/{item}", params={"at": at})
+
+
 def _set(monkeypatch: pytest.MonkeyPatch, **values: Any) -> None:
     """This server's settings, as `launch` reads them."""
     real = get_config()
     names = (
         "public_origin", "email_address", "telegram_bot_token", "alert_telegram_chat_id",
-        "bot_check_provider",
+        "bot_check_provider", "email_on",
     )  # fmt: skip
     now = SimpleNamespace(**{name: getattr(real, name) for name in names} | values)
     monkeypatch.setattr(launch, "get_config", lambda: now)
@@ -87,7 +92,7 @@ def test_twelve_marks_and_only_for_the_super_administrator(
         other = staff_client(db, f"09110001{71 + number}", role)
         assert other.get(PAGE).status_code == 403
         assert other.put(f"{PAGE}/legal", json={"note": "x"}).status_code == 403
-        assert other.delete(f"{PAGE}/legal").status_code == 403
+        assert _back(other, "legal", "2026-12-25T10:00:00Z").status_code == 403
 
 
 # -- what MarkX reads itself, and nobody can tick ------------------------------------------------
@@ -100,7 +105,7 @@ def test_twelve_marks_and_only_for_the_super_administrator(
 )  # fmt: skip
 def test_nobody_can_tick_what_markx_reads_itself(founder: ApiClient, key: str) -> None:
     assert founder.put(f"{PAGE}/{key}", json={"note": "It is so"}).status_code == 422
-    assert founder.delete(f"{PAGE}/{key}").status_code == 422
+    assert _back(founder, key, "2026-12-25T10:00:00Z").status_code == 422
 
 
 def test_which_of_the_four_rules_are_published(founder: ApiClient) -> None:
@@ -182,10 +187,49 @@ def test_whether_alarms_reach_telegram(
     alarms = _fact(_marks(founder)[6], "alarms")
     assert (alarms["yes"], alarms["day"] is not None) == (True, True)
 
-    # The next one does not get through.
-    db.add(Outbox(topic=ops.TOPIC_ALERT, payload={"alert_id": str(alert.id)}, attempts=2))
+    # The next one is on its way: that says nothing yet.
+    late = Outbox(topic=ops.TOPIC_ALERT, payload={"alert_id": str(alert.id)}, attempts=1)
+    db.add(late)
+    db.commit()
+    assert _fact(_marks(founder)[6], "alarms")["yes"] is True
+    # It does not get through, and in the end MarkX gives up.
+    for late.status, late.last_error in (("pending", "SendFailed: made up"), ("failed", None)):
+        db.commit()
+        assert _fact(_marks(founder)[6], "alarms")["yes"] is False
+
+
+def test_the_test_alarm_of_the_server_is_a_proof(
+    founder: ApiClient, db: DbSession, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    """The step the page gives, "send a test alarm", makes the fact true; also after an alarm
+    that never got through."""
+    _set(monkeypatch, telegram_bot_token="123:made-up", alert_telegram_chat_id="-100123")
+    db.add(Outbox(topic=ops.TOPIC_ALERT, payload={}, status="failed", attempts=8))
     db.commit()
     assert _fact(_marks(founder)[6], "alarms")["yes"] is False
+    # To the log only: nobody was told, and nothing is noted.
+    assert notify.main(["test"]) == notify.EXIT_NOT_DELIVERED
+    assert _fact(_marks(founder)[6], "alarms")["yes"] is False
+
+    sender = TelegramAlertSender("123:made-up", "-100123")
+    monkeypatch.setattr(sender, "send", lambda **words: None)
+    monkeypatch.setattr(notify, "get_alert_sender", lambda: sender)
+    assert notify.main(["test"]) == 0
+    assert _fact(_marks(founder)[6], "alarms")["yes"] is True
+    # It stands among the alerts as one that is over, and opens none.
+    board = founder.get("/admin/ops/alerts").json()
+    assert "ops.test_alert" in json.dumps(board)
+    assert ops.open_alerts(db) == []
+
+    # Without a database the test says the same, and that it could not be noted.
+    def gone() -> None:
+        raise RuntimeError("made up")
+
+    monkeypatch.setattr(notify, "session_scope", gone)
+    capsys.readouterr()
+    assert notify.main(["test"]) == 0
+    assert "not noted in the database: RuntimeError" in capsys.readouterr().out
 
 
 def test_the_person_check_and_a_second_super_administrator(
@@ -223,12 +267,15 @@ def test_a_name_of_its_own_and_email_from_it(
     founder: ApiClient, monkeypatch: pytest.MonkeyPatch, origin: str, email: str | None, own: bool,
     own_email: bool,
 ) -> None:  # fmt: skip
-    _set(monkeypatch, public_origin=origin, email_address=email)
+    _set(monkeypatch, public_origin=origin, email_address=email, email_on=bool(email))
     mark = _marks(founder)[2]
     assert (_fact(mark, "domain")["yes"], _fact(mark, "own_email")["yes"]) == (own, own_email)
     # MarkX has no sign-in with Google yet: the mark says so, whatever else is there.
     assert _fact(mark, "google_sign_in")["yes"] is False
     assert mark["state"] == "not_done"
+    # An address alone sends nothing: the mail server's settings are missing.
+    _set(monkeypatch, public_origin=origin, email_address=email, email_on=False)
+    assert _fact(_marks(founder)[2], "own_email")["yes"] is False
 
 
 def test_how_much_of_the_amharic_is_read(
@@ -292,8 +339,12 @@ def test_said_with_a_note_the_name_and_the_day_and_taken_back(
     assert founder.put(f"{PAGE}/legal", json=same).status_code == 200
     other = founder.put(f"{PAGE}/legal", json={"note": "On Tuesday"})
     assert (other.status_code, error_code(other)) == (409, "launch_said_already")
+    # Whoever reads an older page takes nothing back that they have not seen.
+    stale = _back(founder, "legal", "2026-12-25T10:00:00Z")
+    assert (stale.status_code, error_code(stale)) == (409, "launch_changed")
+    assert founder.delete(f"{PAGE}/legal").status_code == 422
     for _ in range(2):
-        assert founder.delete(f"{PAGE}/legal").status_code == 200
+        assert _back(founder, "legal", word["at"]).status_code == 200
     assert _marks(founder)[1]["said"] == [{"key": "legal", "note": None, "by": None, "at": None}]
     # Both stand in the record of actions, once each, and what was said stays in the table.
     rows = db.scalars(
@@ -321,11 +372,21 @@ def test_every_word_belongs_to_a_mark_and_makes_it_known(founder: ApiClient) -> 
 @pytest.mark.parametrize(
     "note",
     ["", "   ", "x" * 301, "The key is 7000000001:AAbbCCddEEffGGhhIIjjKK", "token ABCDEF0123456789abcdef",
-     "group -1001234567890", "Call the buyer 0911223344"],
+     "group -1001234567890", "Call the buyer 0911223344", "0911 22 33 44", "+251 911 223 344",
+     "(0911) 223-344", "+44 20 7946 0958", "251.711.22.33.44", "group -100 1234 5678 90", "\u200b"],
 )  # fmt: skip
 def test_a_note_is_short_and_no_secret_or_number(founder: ApiClient, note: str) -> None:
     assert founder.put(f"{PAGE}/secrets", json={"note": note}).status_code == 422
     assert _marks(founder)[4]["state"] == "not_known"
+
+
+@pytest.mark.parametrize(
+    "note",
+    ["On 25.12.2026 at 14:30", "2026-12-25, letter 12/2019", "17 ታኅሣሥ 2019", "It cost ETB 12 500.00",
+     "30 shops and 500 products, 2 lawyers", "Two copies: one at home, one at the bank"],
+)  # fmt: skip
+def test_a_day_a_price_and_a_count_are_no_secret(founder: ApiClient, note: str) -> None:
+    assert founder.put(f"{PAGE}/secrets", json={"note": note}).status_code == 200
 
 
 def test_two_at_once_say_it_once(founder: ApiClient, db: DbSession) -> None:

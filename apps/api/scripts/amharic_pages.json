@@ -864,6 +864,7 @@
   "apiErrors.invitation_required": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.last_photo": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.last_super_admin": ["/admin/rules/[kind]","/admin/staff","/invitation","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store","/seller/[sellerId]/team"],
+  "apiErrors.launch_changed": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.launch_note_missing": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.launch_note_secret": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],
   "apiErrors.launch_said_already": ["/admin/rules/[kind]","/orders/[id]","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/store"],

@@ -43,7 +43,9 @@ export default async function BeforeCustomersPage({ params }: PageProps<"/[lang]
           const look = LOOK[mark.state];
           const next = mark.next ? nextStep(t, lang, mark) : null;
           return (
-            <li key={mark.number} className={`${CARD} min-w-0 space-y-3 p-4`} data-mark={mark.number} data-state={mark.state} aria-labelledby={`mark-${mark.number}`}>
+            <li key={mark.number} data-mark={mark.number} data-state={mark.state} className="min-w-0">
+              {/* A section: after an answer the keyboard comes back to its heading (`useActing`). */}
+              <section aria-labelledby={`mark-${mark.number}`} className={`${CARD} space-y-3 p-4`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id={`mark-${mark.number}`} className={`${HEADING} min-w-0 wrap-anywhere`}>{mark.number}. {w[`mark_${mark.number}` as "mark_1"]}</h2>
                 <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-bold ${look.colour}`}><Icon d={look.icon} className="h-4 w-4" />{w[mark.state]}</span>
@@ -76,6 +78,7 @@ export default async function BeforeCustomersPage({ params }: PageProps<"/[lang]
                   {next.page ? <PageLink href={next.page.href} className={LINK}>{next.page.label}</PageLink> : null}
                 </div>
               ) : null}
+              </section>
             </li>
           );
         })}

@@ -39,7 +39,7 @@ export function LaunchSay({ said, what, lang, t }: { said: Said; what: string; l
     const note = String(new FormData(event.currentTarget).get("note") ?? "").trim();
     void run(() => browserApi.PUT("/api/v1/admin/before-customers/{item}", { ...path, body: { note } }));
   };
-  const back = () => run(() => browserApi.DELETE("/api/v1/admin/before-customers/{item}", path));
+  const back = () => run(() => browserApi.DELETE("/api/v1/admin/before-customers/{item}", { params: { ...path.params, query: { at: said.at! } } }));
   const id = `note-${said.key}`;
   if (said.at) {
     return (
