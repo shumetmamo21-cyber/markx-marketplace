@@ -27,6 +27,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 # Who sees it
 
 - **The shop you order from** first sees only the area and what you ordered. After it accepts the order it sees your name, your phone numbers and the place. It goes on seeing them in that order later. Everybody who works in that shop can see them. The photo of your gate is shown to it only until the goods are delivered.
+- **The rider of the shop,** when it sends your order with one: a link shows the rider your name, your phone numbers, the place, the note for the rider and the photo of your gate, and what is to be paid. It works for this one delivery, for at most 72 hours, and shows nothing about you once the delivery has ended.
 - **You** see the shop's phone number after it accepts, and for a digital product the whole number of the account into which you pay. Everybody can see the shop's name and address.
 - **Everybody** can read your review. Your name does not stand there.
 - **MarkX's staff** see what their work needs. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
@@ -43,7 +44,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 
 # Who else gets something
 
-- **Telegram,** when you connect it: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place.
+- **Telegram,** when you connect it: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place. The link for a rider passes through Telegram, or another app for messages, when the shop sends it there.
 - **Google's mail service,** when MarkX sends you an email: your address and what the email says.
 
 [FOR THE LAWYER: which contracts MarkX needs with these companies. Two more must be named here on the day MarkX switches them on: a service that sends SMS, and one that checks that a person is typing.]

@@ -118,6 +118,7 @@ def _view(
             }
             for item in items
         ],
+        # PROVISIONAL (P-161-4): both numbers that the buyer gave; not the point on the map.
         "buyer": {
             "name": address.get("recipient_name"), "phone": address.get("phone"),
             "phone2": address.get("phone2"),

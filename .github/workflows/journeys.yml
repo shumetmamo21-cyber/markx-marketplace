@@ -333,6 +333,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/guest-checkout.mjs "$RUNNER_TEMP/shots"
 
+      # D-161: the shop sends an order with its rider and passes a link on; the rider, with
+      # only the link on a phone of 320 pixels, hands it over with the buyer's code although the
+      # network breaks; another one does not work and goes again with a new link. It leaves one
+      # delivered order, one returned order of a guest and one listing in the demo data.
+      - name: The rider gets a link for one delivery
+        working-directory: apps/web
+        run: node e2e/rider-link.mjs "$RUNNER_TEMP/shots"
+
       # D-114: a demo shop lists an item made to order from its phone (a
       # photo, the words, "made to order" with the days, delivery, and the
       # list of things never sold, confirmed); it is live at once and one
@@ -767,6 +775,11 @@ jobs:
       - name: A shop applies in one sitting
         working-directory: apps/web
         run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
+
+      # D-161: the rider's own phone may be any, and is often a small, slow one.
+      - name: The rider gets a link for one delivery
+        working-directory: apps/web
+        run: node e2e/rider-link.mjs "$RUNNER_TEMP/shots"
 
       # D-157: the reader may have an iPhone, or a small and slow phone.
       - name: Somebody reads all the Amharic

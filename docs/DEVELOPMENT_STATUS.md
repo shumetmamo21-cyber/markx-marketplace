@@ -41,11 +41,12 @@
   without an account (D-157, nobody has read yet); staff who forgot the staff password, or lost both keys,
   come back with a link too (D-158); all four were checked together (D-159); the visit to Google Cloud
   speaks at once, somebody of the staff with two Telegram numbers changes to the right one with one
-  press, and staff correct the names of a product's details (D-160).
+  press, and staff correct the names of a product's details (D-160); the rider of an order gets a link
+  that shows where to bring it, and hands it over with the buyer's code (D-161).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-160 was deployed by the
+version the founder last put there; **none of D-126 to D-161 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -156,6 +157,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The rider gets a link (25 December 2026, D-161)
+
+Part 2 of the founder's request of the evening of 25 December 2026, branch
+`claude/inspiring-meitner-ct7ure-part2`, from `main` at `242028c`. Whoever sends an order with a rider passes a link on
+with one press, also from the bot. The rider sees one page for this one delivery, without an account, and says "Handed
+over" with the buyer's code or "It did not work" with a reason. One migration (`0056`), four PROVISIONAL values.
+**Nothing was deployed.** Details: `docs/DECISIONS.md`, D-161.
 
 ## Small things: the visit, two Telegram numbers, the names of details (25 December 2026, D-160)
 
