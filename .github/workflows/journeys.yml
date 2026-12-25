@@ -115,6 +115,7 @@ jobs:
               # (three at a time, P-108-4; tested in tests/api).
               settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 10)
           PY
+          uv run python -m scripts.room_for_staff_sign_ins
 
       - name: Build and start the web app
         working-directory: apps/web
@@ -718,6 +719,7 @@ jobs:
               settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
               settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
           PY
+          uv run python -m scripts.room_for_staff_sign_ins
 
       - name: Build and start the web app
         working-directory: apps/web

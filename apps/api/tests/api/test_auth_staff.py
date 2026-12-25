@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from datetime import timedelta
+
 import pyotp
 import pytest
 from sqlalchemy import select, text
@@ -10,6 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import service as accounts
 from markx.accounts.models import StaffMember, StaffRole
 from markx.audit.models import AuditLog
+from markx.core import ratelimit
 from markx.core.errors import ValidationFailed
 from tests.conftest import ApiClient, error_code
 from tests.factories import STAFF_PASSWORD, make_staff, staff_client
@@ -157,3 +161,18 @@ def test_staff_sessions_are_short_lived(db: DbSession) -> None:
     assert round(minutes[0]) == 720
     assert round(minutes[1]) == 30
     assert client.get("/me").status_code == 200
+
+
+def test_one_address_has_thirty_tries_in_a_quarter_of_an_hour(db: DbSession) -> None:
+    """The right ones count as well; another address is not kept waiting."""
+    secret = make_staff(db, PHONE)
+    seat, other = ApiClient(ip="203.0.113.71"), ApiClient(ip="203.0.113.72")
+    window = timedelta(minutes=15)
+    while ratelimit.seconds_left(window) < 20:  # not over the edge of a quarter
+        time.sleep(1)
+    answers = [_sign_in(seat, secret, phone="0911000199").status_code for _ in range(30)]
+    assert answers == [401] * 30
+    refused = _sign_in(seat, secret)
+    assert refused.status_code == 429
+    assert error_code(refused) == "rate_limited"
+    assert _sign_in(other, secret).status_code == 200
