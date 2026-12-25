@@ -37,20 +37,27 @@ Owner = Annotated[SellerContext, Depends(require_seller(SellerCapability.CHANGE_
 SuperAdmin = Annotated[Principal, Depends(require_staff(StaffCapability.MANAGE_STAFF_AND_SETTINGS))]
 
 
-def _version(row: RuleText, holding: RuleText | None) -> RuleVersionOut:
-    return RuleVersionOut(
-        kind=row.kind, version=row.version, holds_from=row.holds_from, published_at=row.created_at,
-        holds=holding is not None and row.version == holding.version,
-    )  # fmt: skip
+def _versions(every: list[RuleText]) -> list[RuleVersionOut]:
+    state = service.states(every, service.today())
+    return [
+        RuleVersionOut(
+            kind=row.kind, version=row.version, holds_from=row.holds_from,
+            published_at=row.created_at, holds=state[row.version] == "holds",
+            state=state[row.version],
+        )
+        for row in every
+    ]  # fmt: skip
+
+
+def _one(every: list[RuleText], row: RuleText) -> RuleVersionOut:
+    return next(one for one in _versions(every) if one.version == row.version)
 
 
 @router.get("/rules", response_model=list[RuleVersionOut])
 def read_published(db: Db) -> list[RuleVersionOut]:
-    """Which texts are published, for the links to them. Empty until the first one is."""
-    today = service.today()
-    return [
-        _version(row, row if row.holds_from <= today else None) for row in service.published(db)
-    ]
+    """Which texts are published, for the links to them, each with the version that holds or
+    will hold first. Empty until the first one is."""
+    return [_one(service.versions(db, row.kind), row) for row in service.published(db)]
 
 
 @router.get("/rules/{kind}", response_model=RuleTextOut)
@@ -64,9 +71,9 @@ def read_text(
     reading = service.read(db, kind.value, version)
     text = reading.text
     return RuleTextOut(
-        **_version(text, reading.holding).model_dump(),
+        **_one(reading.all_versions, text).model_dump(),
         body=text.body_am if lang == "am" else text.body_en,
-        versions=[_version(row, reading.holding) for row in reading.all_versions],
+        versions=_versions(reading.all_versions),
     )
 
 
@@ -96,14 +103,11 @@ def accept(body: RuleAcceptIn, context: Owner, request: Request, db: Db) -> Ok:
 
 def _draft(db: Db, kind: str) -> RuleDraftOut:
     draft = service.draft(db, kind)
-    every = service.versions(db, kind)
-    today = service.today()
-    holding = next((row for row in every if row.holds_from <= today), None)
     return RuleDraftOut(
         kind=kind, body_en=draft.body_en, body_am=draft.body_am, revision=draft.revision,
         updated_at=draft.updated_at, updated_by=draft.updated_by,
         gaps_en=service.gaps(draft.body_en), gaps_am=service.gaps(draft.body_am),
-        versions=[_version(row, holding) for row in every],
+        versions=_versions(service.versions(db, kind)),
     )  # fmt: skip
 
 

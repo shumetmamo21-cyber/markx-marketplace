@@ -17,14 +17,14 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 
 - You can order with an account, or as a guest with your name, your phone number and the place of delivery.
 - A guest can order only goods that are brought to the door and paid there.
-- One order may be worth at most 300,000 birr. For a guest, and for an account in its first 30 days, it is at most 50,000 birr, with one open order at a time. Otherwise you may have three open orders.
+- One order may be worth at most 300,000 birr. For a guest, for an account in its first 30 days, and for an account without a confirmed phone number, it is at most 50,000 birr, with one open order at a time. Otherwise you may have three open orders.
 - Whoever cancels three orders within 24 hours cannot order again for 24 hours.
 
 [FOR THE LAWYER: from which age somebody may order.]
 
 # What happens when you order
 
-- One order can hold goods of several shops. Each shop answers for its own part.
+- One order can hold goods of several shops. Each shop is responsible for its own part.
 - The shop keeps the goods for you and has 30 minutes to answer. Only the time between 8 in the morning and 8 in the evening counts.
 - When the shop accepts, that part of the order is confirmed.
 - When the shop declines, it says why. When it does not answer, its part ends. In both cases you owe nothing.
@@ -58,7 +58,7 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 
 - You write what you want. The shop says how many days it needs, and names a day when it accepts.
 - No payment in advance is asked for on MarkX.
-- You can cancel as with any other order: until the shop has packed it.
+- You can cancel as with any other order: with an account until the shop has packed it, as a guest until it has answered.
 
 [FOR THE LAWYER: whether goods made for one person need a rule of their own.]
 

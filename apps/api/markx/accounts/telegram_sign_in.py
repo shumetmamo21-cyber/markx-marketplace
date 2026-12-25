@@ -593,7 +593,10 @@ def _show_code(db: DbSession, row: TelegramSignIn) -> dict[str, Any]:
     if _will_be_asked(db, row.telegram_id, row.phone):
         text = REPLIES["choose"] + _rules_of_a_new_account(db)
         return telegram_codes.message(row.telegram_id, code, text, _CHOICE_ROWS)
-    return telegram_codes.message(row.telegram_id, code, REPLIES["code"])
+    text = REPLIES["code"]
+    if _may_create_at_once(db) and _ids(db, row.telegram_id, row.phone) == (None, None):
+        text += _rules_of_a_new_account(db)  # the code itself makes the account
+    return telegram_codes.message(row.telegram_id, code, text)
 
 
 def _rules_of_a_new_account(db: DbSession) -> str:
@@ -842,7 +845,8 @@ def _settle_account(
             db, Actor(type="user", user_id=user.id), "account.created", "user", user.id,
             after={"method": "telegram_sign_in"},
         )  # fmt: skip
-        rules.registered(db, user, rules_seen)
+        # What the page showed, or else what the bot did, above the code (`_show_code`).
+        rules.registered(db, user, rules.for_a_person(db) if rules_seen is None else rules_seen)
 
     if user.status != UserStatus.ACTIVE:
         return TelegramSignInFailure.ACCOUNT_INACTIVE

@@ -246,6 +246,7 @@ def verify_otp(body: OtpVerifyIn, request: Request, response: Response, db: Db) 
         language=body.language,
         previous_session_token=_previous_token(request),
         browser_token=_browser_token(request),
+        rules_seen=body.rules_seen,
     )
     if not header_session:
         _set_session_cookies(response, token, SessionKind.CUSTOMER)

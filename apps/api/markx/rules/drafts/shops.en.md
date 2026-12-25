@@ -10,7 +10,8 @@ MarkX shows your products to buyers and passes their orders to you. You sell, yo
 - MarkX asks for the legal name, the trade name, the tax number (TIN), the business licence, a phone number and the address of the shop.
 - MarkX asks for photos of the owner's identity card, the business licence and the TIN certificate, and for a photo of the shop.
 - The account into which you are paid must be in the name of the shop.
-- MarkX's staff look at all this and may visit the shop. They approve the shop, or refuse it and say why. You may apply again.
+- MarkX's staff look at all this. They approve the shop, or refuse it and say why. You may apply again.
+- Your products are shown to buyers only after the staff have checked the business licence, the TIN and the photo of the shop, and have visited the shop. This can be later than the approval.
 - The check is repeated each year.
 
 [FOR THE LAWYER: which of these documents MarkX may ask for and keep, and for how long.]
@@ -34,7 +35,7 @@ MarkX shows your products to buyers and passes their orders to you. You sell, yo
 - Protected wildlife.
 - Anything else that the law forbids to sell.
 
-MarkX refuses a product that names such a thing. Staff take down what slips through.
+MarkX refuses a product whose words stand on its list of such things. Staff take down what slips through.
 
 [FOR THE LAWYER: goods that need a permit, such as medicine or alcohol. MarkX has no rule for them yet.]
 
@@ -62,14 +63,14 @@ MarkX refuses a product that names such a thing. Staff take down what slips thro
 
 - MarkX's fee is 3% of the price of the goods, and at most 1,500 birr for one order. Nothing is taken from the delivery fee.
 - You see the fee before you accept an order.
-- Only a completed sale costs anything. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
+- Only a completed sale costs anything. A sale is complete when the buyer says that the goods are right, or 72 hours after the delivery when no problem was reported. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
 - When the fee changes, the new one holds only for orders placed after the change.
 
 [FOR THE LAWYER: how long before a change of the fee shops must be told, and whether tax is added to the fee.]
 
 # The free months
 
-- A shop that MarkX approves on or before 31 March 2027 pays no fee for the sales that are completed in its first 3 months. The months count from the day of approval.
+- A shop that MarkX approves on or before 31 March 2027 pays no fee for the sales that are completed in its first 3 months. The months count from the day of approval, also when the products are shown only later.
 - Each owner and each business gets this once.
 
 # The bill

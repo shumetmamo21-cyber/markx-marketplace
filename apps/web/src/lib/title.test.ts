@@ -45,7 +45,7 @@ beforeEach(() => {
   answers = {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", description: "" },
     "/api/v1/catalog/categories/{slug}": { name: "Phones" },
-    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, body: "", versions: [] },
+    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, state: "holds", body: "", versions: [] },
     "/api/v1/catalog/stores/{slug}": { name: "Hana Phones" },
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
     "/api/v1/track/{order_id}": { code: "MX-GUEST" },

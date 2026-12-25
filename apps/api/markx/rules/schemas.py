@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel
+from markx.rules.service import RuleState
 
 # Four times the longest first draft.
 RuleBody = Annotated[str, StringConstraints(max_length=60_000)]
@@ -19,6 +20,10 @@ class RuleVersionOut(ApiModel):
     holds_from: date = Field(description="The day in Addis Ababa from which it holds.")
     published_at: datetime
     holds: bool = Field(description="Whether it is the version that holds today.")
+    state: RuleState = Field(
+        description="'holds'; 'coming': its day will come; 'held': it did until a newer one; "
+        "'replaced': a newer one took its place before its day, or on it."
+    )
 
 
 class RuleTextOut(RuleVersionOut):

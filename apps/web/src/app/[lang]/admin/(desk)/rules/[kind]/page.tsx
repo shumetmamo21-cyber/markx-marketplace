@@ -40,11 +40,11 @@ export default async function StaffRulePage({ params }: Props) {
       </p>
       {writes ? (
         <RuleEditor
-          key={text.revision}
           kind={kind}
           lang={lang}
           text={{ en: text.body_en, am: text.body_am, revision: text.revision }}
           today={addisDay()}
+          furthest={addisDay(new Date(new Date().getTime() + 366 * 86_400_000))}
           newest={text.versions[0]?.version ?? 0}
           t={editorWords(t, kind, { am, en })}
         />

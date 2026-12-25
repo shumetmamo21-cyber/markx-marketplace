@@ -36,7 +36,7 @@ from markx.rules import service
 from markx.rules.models import KINDS, RuleAcceptance, RuleText
 from tests import telegram_play as tg
 from tests.api.test_d116_fees_and_bills import _migration
-from tests.conftest import ApiClient, error_code
+from tests.conftest import ApiClient, error_code, latest_code, let_resend_cooldown_pass
 from tests.factories import application_body, make_seller, staff_client
 
 EN = "# Who sells\n\nThe shop sells, **not MarkX**.\n\n- One\n- Two"
@@ -170,6 +170,9 @@ def test_two_first_saves_at_once_make_one_draft(db: DbSession, boss: ApiClient) 
         (EN + "\n\n[FOR THE LAWYER: which law holds]", AM, "rules_gap_left"),
         (EN, AM + "\n\n[ ለጠበቃው፦ የትኛው ሕግ]", "rules_gap_left"),
         (EN + "\n[for the lawyer]", AM, "rules_gap_left"),
+        (EN + "\n[ask a Lawyer: tax]", AM, "rules_gap_left"),
+        (EN + "\nFOR THE LAWYER: tax", AM, "rules_gap_left"),
+        (EN, AM + "\n[ለጠበቃ፦ ግብር]", "rules_gap_left"),
     ],
 )
 def test_a_text_that_is_not_ready_is_not_published(
@@ -265,19 +268,47 @@ def test_the_first_version_can_wait_too_and_nobody_is_asked_before_its_day(
     assert shop.get(f"/seller/{seller_id}/rules").json()["version"] == 1
 
 
-@pytest.mark.parametrize(
-    ("days", "says"), [(-1, "rules_day_is_over"), (4, "rules_day_before_the_last")]
-)
-def test_no_day_that_is_over_or_before_the_last_version(
-    boss: ApiClient, days: int, says: str
-) -> None:
-    today = service.today()
-    _publish(boss, "buyers", today + timedelta(days=5))
-    revision = _save(boss, "buyers", en=EN + "\n\nMore").json()["revision"]
+@pytest.mark.parametrize(("days", "says"), [(-1, "rules_day_is_over"), (367, "rules_day_too_far")])
+def test_no_day_that_is_over_or_years_ahead(boss: ApiClient, days: int, says: str) -> None:
+    revision = _save(boss, "buyers").json()["revision"]
     refused = boss.post("/admin/rules/buyers/publish",
                         json={"revision": revision,
-                              "holds_from": (today + timedelta(days=days)).isoformat()})  # fmt: skip
+                              "holds_from": (service.today() + timedelta(days=days)).isoformat()})  # fmt: skip
     assert error_code(refused) == says
+
+
+def test_a_correction_takes_the_place_of_a_version_before_its_day(
+    db: DbSession, boss: ApiClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nobody is led to a version that will never hold, whether the correction holds from the
+    same day, from an earlier one, or while another one still does."""
+    today, visitor = service.today(), ApiClient()
+
+    def said(path: str = "") -> tuple[int, str]:
+        body = visitor.get(f"/rules/buyers?lang=en{path}").json()
+        return body["version"], body["state"]
+
+    def states() -> list[tuple[int, str]]:
+        versions = visitor.get("/rules/buyers").json()["versions"]
+        return [(v["version"], v["state"]) for v in versions]
+
+    _publish(boss, "buyers", today + timedelta(days=7), en=EN + "\n\nWrong")
+    _publish(boss, "buyers", today + timedelta(days=7), en=EN + "\n\nRight")
+    assert said() == (2, "coming")
+    assert said("&version=1") == (1, "replaced")
+    assert [one["version"] for one in visitor.get("/rules").json()] == [2]
+    # A slip in the month: the correction may hold sooner.
+    _publish(boss, "buyers", today + timedelta(days=3), en=EN + "\n\nSooner")
+    assert said() == (3, "coming")
+    _a_day_goes_by(db, monkeypatch, 3)
+    assert said() == (3, "holds")
+    _a_day_goes_by(db, monkeypatch, 30)  # the day of the ones before it comes and goes
+    assert states() == [(3, "holds"), (2, "replaced"), (1, "replaced")]
+    _publish(boss, "buyers", service.today() + timedelta(days=5), en=EN + "\n\n4")
+    _publish(boss, "buyers", service.today() + timedelta(days=9), en=EN + "\n\n5")
+    assert states()[:3] == [(5, "coming"), (4, "coming"), (3, "holds")]
+    _a_day_goes_by(db, monkeypatch, 5)
+    assert said("&version=3") == (3, "held")
 
 
 def test_the_day_is_the_day_in_addis_ababa(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -329,11 +360,15 @@ def test_nobody_accepts_what_the_page_did_not_show(
     refused = _register(seen)
     assert (refused.status_code, error_code(refused)) == (409, "markx_rules_changed")
     assert db.scalar(select(User.id).where(User.email == "sara@example.com")) is None
+    # Whoever does not say what they showed has nothing written down: nobody saw it.
+    assert _register(email="other@example.com").status_code == 201
+    assert db.scalars(select(RuleAcceptance)).all() == []
     # And no account is left behind by the refusal: with the right versions it works.
     assert _register({"buyers": 2, "privacy": 1}).status_code == 201
 
 
 @pytest.mark.usefixtures("telegram_linking")
+@pytest.mark.founders_telegram_choice
 def test_a_new_account_with_telegram_too(db: DbSession, boss: ApiClient) -> None:
     _publish(boss, "buyers")
     _publish(boss, "privacy")
@@ -354,6 +389,41 @@ def test_a_new_account_with_telegram_too(db: DbSession, boss: ApiClient) -> None
     assert {(r.kind, r.version, r.how) for r in db.scalars(select(RuleAcceptance))} == {
         ("buyers", 1, "registered"), ("privacy", 1, "registered"),
     }  # fmt: skip
+
+
+def test_a_new_account_by_sms_too(db: DbSession, boss: ApiClient) -> None:
+    _publish(boss, "buyers")
+
+    def sign_in(phone: str, seen: dict[str, int] | None) -> Any:
+        client = ApiClient()
+        let_resend_cooldown_pass(phone)
+        asked = client.post("/auth/otp/request", json={"phone": phone, "language": "en"})
+        assert asked.status_code == 200
+        body = {"phone": phone, "code": latest_code(phone), "rules_seen": seen}
+        return client.post("/auth/otp/verify", json=body)
+
+    assert error_code(sign_in("0911990187", {})) == "markx_rules_changed"
+    assert sign_in("0911990187", {"buyers": 1}).json()["is_new_account"] is True
+    assert [(r.kind, r.how) for r in db.scalars(select(RuleAcceptance))] == [
+        ("buyers", "registered")
+    ]
+    # Somebody who is there already makes no account: nothing is asked or written.
+    assert sign_in("0911990187", {}).json()["is_new_account"] is False
+    assert len(db.scalars(select(RuleAcceptance)).all()) == 1
+
+
+@pytest.mark.usefixtures("telegram_linking")
+def test_the_bot_says_it_above_the_code_when_the_code_makes_the_account(
+    db: DbSession, boss: ApiClient
+) -> None:
+    """With the question of D-120 switched off."""
+    _publish(boss, "buyers")
+    browser = ApiClient(ip="192.0.2.61")
+    tg.open_link(tg.start(browser), 7_000_000_154)
+    said = tg.share_phone(7_000_000_154, "+251911990189")
+    assert "/am/rules/buyers" in said["text"]
+    assert tg.type_code(browser, said).json()["state"] == "signed_in"
+    assert [(r.kind, r.version) for r in db.scalars(select(RuleAcceptance))] == [("buyers", 1)]
 
 
 def test_the_bot_says_nothing_of_rules_while_none_hold(db: DbSession, boss: ApiClient) -> None:
@@ -483,7 +553,8 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
     said = {
         "buyers": [
             f"at most {_birr(_d('orders.max_order_value_santim'))} birr",
-            f"in its first {_d('risk.new_account_days')} days, it is at most "
+            f"in its first {_d('risk.new_account_days')} days, and for an account without a "
+            "confirmed phone number, it is at most "
             f"{_birr(_d('risk.new_account_max_order_value_santim'))} birr",
             f"for {_d('orders.cancellation_cooldown_hours')} hours",
             f"has {_d('orders.response_window_minutes')} minutes to answer",
@@ -508,12 +579,13 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"You have {_d('billing.due_days')} days to pay",
             f"{_d('billing.pause_after_days')} days later new orders",
             f"within {_d('orders.problem_window_hours')} hours",
+            f"or {_d('orders.problem_window_hours')} hours after the delivery",
         ],
         "privacy": [
             f"Sign-in codes: {retention.CODES_KEPT.total_seconds() / 3600:g} hours",
             f"nobody confirmed: {retention.NEW_EMAIL_KEPT.days} days",
             f"records of emails: {retention.EMAIL_MESSAGES_KEPT.days} days",
-            f"Records of signing in, {retention.SESSIONS_KEPT.days} days",
+            f"where you are signed in: {retention.SESSIONS_KEPT.days} days",
             f"Telegram messages: {retention.SENT_KEPT.days} days",
             f"asked for a product: {_d('retention.request_numbers_days')} days",
             f"searched for: {_d('retention.search_queries_days')} days",

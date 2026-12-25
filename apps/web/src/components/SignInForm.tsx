@@ -18,7 +18,10 @@ type Step = { kind: "phone" } | { kind: "code"; masked: string; minutes: number 
 // With a Turnstile site key (D-085) the phone step shows Cloudflare's check
 // and sends its one-time token; without one (a laptop) it is not shown and the
 // API's development check answers instead.
-export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: Messages["auth"]; next: string; dev: boolean; siteKey?: string }) {
+//
+// `rulesSeen`: the versions of MarkX's rules the page shows to whoever has no account yet
+// (D-153); `rulesChanged` is said when they are others by now.
+export function SignInForm({ lang, t, next, dev, siteKey, rulesSeen, rulesChanged }: { lang: Locale; t: Messages["auth"]; next: string; dev: boolean; siteKey?: string; rulesSeen: Record<string, number>; rulesChanged: string }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "phone" });
   const [phone, setPhone] = useState("");
@@ -27,7 +30,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
   const [botToken, setBotToken] = useState<string | null>(null);
   const [botReset, setBotReset] = useState(0);
 
-  const fail = (error: unknown) => setProblem({ code: errorCode(error), text: signInProblem(t, error) });
+  const fail = (error: unknown) => setProblem({ code: errorCode(error), text: errorCode(error) === "markx_rules_changed" ? rulesChanged : signInProblem(t, error) });
 
   if (step.kind === "phone") {
     return (
@@ -82,7 +85,7 @@ export function SignInForm({ lang, t, next, dev, siteKey }: { lang: Locale; t: M
         const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
         setBusy(true);
         setProblem(null);
-        const { error } = await browserApi.POST("/api/v1/auth/otp/verify", { body: { phone, code, language: lang } });
+        const { error } = await browserApi.POST("/api/v1/auth/otp/verify", { body: { phone, code, language: lang, rules_seen: rulesSeen } });
         if (error) {
           setBusy(false);
           return fail(error);

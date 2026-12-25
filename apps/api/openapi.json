@@ -8303,6 +8303,23 @@
             "minLength": 9,
             "title": "Phone",
             "type": "string"
+          },
+          "rules_seen": {
+            "anyOf": [
+              {
+                "maxProperties": 2,
+                "patternProperties": {
+                  "^(buyers|privacy)$": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Seen"
           }
         },
         "required": [
@@ -11857,6 +11874,17 @@
             "title": "Published At",
             "type": "string"
           },
+          "state": {
+            "description": "'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.",
+            "enum": [
+              "holds",
+              "coming",
+              "held",
+              "replaced"
+            ],
+            "title": "State",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -11876,6 +11904,7 @@
           "holds_from",
           "published_at",
           "holds",
+          "state",
           "body",
           "versions"
         ],
@@ -11905,6 +11934,17 @@
             "title": "Published At",
             "type": "string"
           },
+          "state": {
+            "description": "'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.",
+            "enum": [
+              "holds",
+              "coming",
+              "held",
+              "replaced"
+            ],
+            "title": "State",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -11915,7 +11955,8 @@
           "version",
           "holds_from",
           "published_at",
-          "holds"
+          "holds",
+          "state"
         ],
         "title": "RuleVersionOut",
         "type": "object"
@@ -28697,7 +28738,7 @@
     },
     "/api/v1/rules": {
       "get": {
-        "description": "Which texts are published, for the links to them. Empty until the first one is.",
+        "description": "Which texts are published, for the links to them, each with the version that holds or\nwill hold first. Empty until the first one is.",
         "operationId": "read_published_api_v1_rules_get",
         "responses": {
           "200": {

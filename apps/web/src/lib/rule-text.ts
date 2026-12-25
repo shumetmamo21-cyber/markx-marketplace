@@ -14,8 +14,10 @@ export function isRuleKind(value: string): value is RuleKind {
 export type Piece = { text: string; as?: "bold" | "gap" };
 export type Block = { kind: "heading" | "text"; words: Piece[] } | { kind: "list"; items: Piece[][] };
 
-const GAP = String.raw`\[\s*(?:for\s+the\s+lawyer|ለጠበቃው)[^\]\n]*\]?`;
-const MARKED = new RegExp(String.raw`\*\*([^*\n]+)\*\*|(${GAP})`, "gi");
+/** Whatever speaks of the lawyer between brackets, and the words themselves without them. As
+ * `GAP` in the API, which refuses to publish it. */
+const GAP = String.raw`\[[^\]\n]*(?:[Ll][Aa][Ww][Yy][Ee][Rr]|ጠበቃ)[^\]\n]*\]?|\bFOR (?:THE|A) LAWYER\b|ለጠበቃው?\s*[፦:]`;
+const MARKED = new RegExp(String.raw`\*\*([^*\n]+)\*\*|(${GAP})`, "g");
 
 /** A line's words, with what stands between two stars bold. */
 export function pieces(line: string): Piece[] {
@@ -52,7 +54,7 @@ export function blocks(body: string): Block[] {
 
 /** How many gaps for the lawyer are left. */
 export function gapsIn(body: string): number {
-  return body.match(new RegExp(GAP, "gi"))?.length ?? 0;
+  return body.match(new RegExp(GAP, "g"))?.length ?? 0;
 }
 
 /** Puts a sign in front of the lines that are marked, or takes it away where all have it.
@@ -68,12 +70,12 @@ export function withSign(body: string, from: number, to: number, sign: "# " | "-
   return { body: body.slice(0, start) + changed + body.slice(end), from: start, to: start + changed.length };
 }
 
-/** The words for a list of versions, newest first. */
-export type RuleVersion = { version: number; holds_from: string; holds: boolean };
+/** A published version. "replaced": a newer one took its place before its day, or on it, so
+ * that it never holds. */
+export type RuleVersion = { version: number; holds_from: string; state: "holds" | "coming" | "held" | "replaced" };
 
-/** The version that will hold next, when one is published and its day has not come. */
-export function coming(versions: readonly RuleVersion[]): RuleVersion | null {
-  const holding = versions.find((one) => one.holds);
-  const later = versions.filter((one) => !holding || one.version > holding.version);
-  return later.at(-1) ?? null;
+/** The version that will hold next, when one is published and its day has not come. The
+ * list is newest first, and of the ones whose day will come the newest holds last. */
+export function coming<V extends RuleVersion>(versions: readonly V[]): V | null {
+  return versions.filter((one) => one.state === "coming").at(-1) ?? null;
 }

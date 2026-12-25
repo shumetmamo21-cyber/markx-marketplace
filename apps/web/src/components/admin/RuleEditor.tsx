@@ -7,32 +7,52 @@ import { flushSync } from "react-dom";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { formatDate } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
+import { dropUnsaved, keepUnsaved, unsavedOf } from "@/lib/rule-draft";
 import { gapsIn, type RuleKind, withSign } from "@/lib/rule-text";
 import type { EditorTexts } from "@/lib/rule-words";
-import { AREA, BUTTON, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING } from "@/lib/ui";
+import { AREA, BUTTON, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
 
+import { Note } from "../Note";
 import { ProblemNotice } from "../Resilience";
 import { RuleText } from "../RuleText";
 
 type Problem = { code: string; text: string } | null;
 
 /** Writing one of MarkX's rules on a phone (D-153): one language at a time, its preview
- * below, then "Save"; and "Publish", which takes only what was saved, and asks once more. */
-export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleKind; lang: Locale; text: { en: string; am: string; revision: number }; today: string; newest: number; t: EditorTexts }) {
+ * below, then "Save"; and "Publish", which takes only what was saved, and asks once more. What
+ * is not saved yet stays on the phone (`lib/rule-draft.ts`). */
+export function RuleEditor({ kind, lang, text, today, furthest, newest, t }: { kind: RuleKind; lang: Locale; text: { en: string; am: string; revision: number }; today: string; furthest: string; newest: number; t: EditorTexts }) {
   const router = useRouter();
   const r = t.rules;
   const [shown, setShown] = useState<Locale>(lang);
   const [body, setBody] = useState<Record<Locale, string>>({ en: text.en, am: text.am });
+  /** What MarkX has: the text of this page, and after "Save" what was sent. */
+  const [saved, setSaved] = useState(text);
+  /** Words that came back from this phone; "over": another text was saved since. */
+  const [back, setBack] = useState<"here" | "over" | null>(null);
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [day, setDay] = useState(today);
   const [asking, setAsking] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const ask = useRef<HTMLParagraphElement>(null);
-  const changed = body.en !== text.en || body.am !== text.am;
+  const told = useRef<HTMLParagraphElement>(null);
+  const out = useRef<HTMLParagraphElement>(null);
+  const changed = body.en !== saved.en || body.am !== saved.am;
   const gaps = { en: gapsIn(body.en), am: gapsIn(body.am) };
 
-  // Nothing written is lost by a tap beside the page.
+  // What was written here before and never saved.
+  useEffect(() => {
+    const kept = unsavedOf(kind, text);
+    if (!kept) return dropUnsaved(kind);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
+    setBody({ en: kept.en, am: kept.am });
+    setBack(kept.revision === text.revision ? "here" : "over");
+    // Only when the page opens: later the text on the screen is the newest.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The browser asks before the whole page goes; the links inside MarkX do not, and need not.
   useEffect(() => {
     if (!changed) return;
     const stay = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -42,29 +62,61 @@ export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleK
   useEffect(() => {
     if (asking) ask.current?.focus();
   }, [asking]);
+  useEffect(() => {
+    if (done) out.current?.focus();
+  }, [done]);
+
+  /** What stands in the box is kept at once, and a question about another text is over. */
+  function wrote(next: Record<Locale, string>) {
+    setBody(next);
+    setAsking(false);
+    setDone(false);
+    if (next.en === saved.en && next.am === saved.am) dropUnsaved(kind);
+    else keepUnsaved(kind, { ...next, revision: saved.revision });
+  }
 
   function put(sign: "# " | "- ") {
     const field = area.current;
     if (!field) return;
     const made = withSign(field.value, field.selectionStart, field.selectionEnd, sign);
     // At once, so that what is typed next stands behind the sign.
-    flushSync(() => setBody((now) => ({ ...now, [shown]: made.body })));
+    flushSync(() => wrote({ ...body, [shown]: made.body }));
     field.focus();
     field.setSelectionRange(made.to, made.to);
   }
 
-  async function send(call: () => Promise<{ error?: unknown }>) {
+  async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>): Promise<T | null> {
     setBusy(true);
     setProblem(null);
-    const { error } = await call();
+    setDone(false);
+    const { data, error } = await call();
     setBusy(false);
-    if (error) return setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
-    setAsking(false);
+    if (data) return data;
+    setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+    return null;
+  }
+
+  async function save() {
+    const sent = { en: body.en, am: body.am };
+    const data = await send(() => browserApi.PUT("/api/v1/admin/rules/{kind}", { params: { path: { kind } }, body: { body_en: sent.en, body_am: sent.am, revision: saved.revision } }));
+    if (!data) return;
+    setSaved({ ...sent, revision: data.revision });
+    setBack(null);
+    // What was typed while it was on its way is not saved yet, and stays.
+    const typed = unsavedOf(kind, sent);
+    if (typed) keepUnsaved(kind, { ...typed, revision: data.revision });
+    else dropUnsaved(kind);
+    if (document.activeElement !== area.current) told.current?.focus();
     router.refresh();
   }
 
-  const save = () => send(() => browserApi.PUT("/api/v1/admin/rules/{kind}", { params: { path: { kind } }, body: { body_en: body.en, body_am: body.am, revision: text.revision } }));
-  const publish = () => send(() => browserApi.POST("/api/v1/admin/rules/{kind}/publish", { params: { path: { kind } }, body: { revision: text.revision, holds_from: day } }));
+  async function publish() {
+    const data = await send(() => browserApi.POST("/api/v1/admin/rules/{kind}/publish", { params: { path: { kind } }, body: { revision: saved.revision, holds_from: day } }));
+    if (!data) return;
+    setAsking(false);
+    setDone(true);
+    router.refresh();
+  }
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -91,11 +143,17 @@ export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleK
             rows={18}
             maxLength={60_000}
             value={body[shown]}
-            onChange={(event) => setBody({ ...body, [shown]: event.target.value })}
+            onChange={(event) => wrote({ ...body, [shown]: event.target.value })}
             className={AREA}
           />
         </label>
-        <p aria-live="polite" className="text-sm font-semibold">{changed ? r.notSaved : text.revision ? r.allSaved : r.firstDraft}</p>
+        {back && changed ? (
+          <Note tone="ask" className="space-y-1">
+            <p className="font-semibold">{back === "over" ? r.restoredOver : r.restored}</p>
+            <button type="button" disabled={busy} onClick={() => { wrote({ en: saved.en, am: saved.am }); setBack(null); }} className={LINK}>{r.dropMine}</button>
+          </Note>
+        ) : null}
+        <p ref={told} tabIndex={-1} aria-live="polite" className="text-sm font-semibold">{changed ? r.notSaved : saved.revision ? r.allSaved : r.firstDraft}</p>
         <button type="button" disabled={busy || !changed} onClick={() => void save()} className={BUTTON}>{r.save}</button>
         {problem && !asking ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null}
       </section>
@@ -114,20 +172,21 @@ export function RuleEditor({ kind, lang, text, today, newest, t }: { kind: RuleK
           {changed ? <p className="font-semibold">{r.publishSaveFirst}</p> : null}
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{r.holdsFrom}</span>
-            <input type="date" name="holds_from" required min={today} value={day} onChange={(event) => setDay(event.target.value)} className={FIELD} />
+            <input type="date" name="holds_from" required min={today} max={furthest} value={day} onChange={(event) => { setDay(event.target.value); setAsking(false); }} className={FIELD} />
           </label>
           {asking ? (
             <div className="space-y-3 rounded-card border border-highland p-3">
               <p ref={ask} tabIndex={-1} className="font-semibold">{fill(r.publishSure, { version: newest + 1, date: formatDate(day, lang) })}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={() => void publish()} className={BUTTON}>{r.publishYes}</button>
+                <button type="button" disabled={busy || changed} onClick={() => void publish()} className={BUTTON}>{r.publishYes}</button>
                 <button type="button" disabled={busy} onClick={() => setAsking(false)} className={BUTTON_QUIET}>{r.publishNo}</button>
               </div>
               {problem ? <ProblemNotice code={problem.code} text={problem.text} busy={busy} /> : null}
             </div>
           ) : (
-            <button type="button" disabled={busy || changed || !text.revision || gaps.en + gaps.am > 0 || !day} onClick={() => { setProblem(null); setAsking(true); }} className={BUTTON}>{r.publish}</button>
+            <button type="button" disabled={busy || changed || !saved.revision || gaps.en + gaps.am > 0 || !day} onClick={() => { setProblem(null); setAsking(true); }} className={BUTTON}>{r.publish}</button>
           )}
+          {done ? <p ref={out} tabIndex={-1} className="font-semibold">{r.published}</p> : null}
         </section>
       </div>
     </div>

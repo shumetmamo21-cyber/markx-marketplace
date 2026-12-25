@@ -12,7 +12,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.
 - **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
-- **Signing in:** when, from which network address, and with which kind of browser. It is there to protect your account and to stop misuse.
+- **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, with the network address. It is there to protect your account and to stop misuse.
 - **Messages:** the messages that MarkX sent you, and whether they went out.
 
 # What MarkX keeps about a shop
@@ -20,12 +20,12 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - The legal name, trade name, tax number, licence number, phone number and address.
 - Photos of the owner's identity card, the business licence and the TIN certificate, and a photo of the shop.
 - The account into which the shop is paid. Its number is kept locked; only the last four digits can be read without the key.
-- The people who work in the shop, its products, prices, orders and bills.
+- The people who work in the shop, with their names and phone numbers, its products, prices, orders and bills.
 
 # Who sees it
 
-- **The shop you order from** first sees only the area and what you ordered. After it accepts the order it sees your name, your phone numbers and the place. It goes on seeing them in that order later.
-- **You** see the shop's phone number and address after it accepts.
+- **The shop you order from** first sees only the area and what you ordered. After it accepts the order it sees your name, your phone numbers and the place. It goes on seeing them in that order later. Everybody who works in that shop can see them. The photo of your gate is shown to it only until the goods are delivered.
+- **You** see the shop's phone number after it accepts, and for a digital product the whole number of the account into which you pay. Everybody can see the shop's name and address.
 - **Everybody** can read your review. Your name does not stand there.
 - **MarkX's staff** see what their work needs. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
 - **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order: keep it to yourself.
@@ -34,10 +34,10 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 
 # Where it lies
 
-- MarkX runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store.
+- MarkX runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store, apart from the server.
 - Each night a backup is made. It is locked before it leaves the server, and the server itself cannot open it.
 
-[FOR THE LAWYER: what the law asks when data about people in Ethiopia lies in another country.]
+[FOR THE LAWYER: MarkX still has to write here in which country Google's store lies; and what the law asks when data about people in Ethiopia lies in another country.]
 
 # Who else gets something
 
@@ -52,12 +52,14 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
-- Records of signing in, 90 days after they end. Records of sent Telegram messages: 90 days.
+- The list of where you are signed in: 90 days after each ends. Records of sent Telegram messages: 90 days.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - What was searched for: 180 days.
-- Messages in MarkX: one year after you read them.
+- Messages in MarkX: one year after you read them. A message nobody has read stays.
 - Backups: at least 44 days.
-- Accounts, places of delivery, orders, problems, reviews, bills, the documents of a shop, and the record of what staff did: MarkX has no end for these yet.
+- The server's own list of the pages that were asked for, with network addresses: until it is full, and then the oldest goes. No number of days is set.
+- Accounts, places of delivery, carts of an account, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: MarkX has no end for these yet.
+- The record of important steps, by buyers, shops and staff, among them each sign-in with a password, with the network address: MarkX never deletes it.
 
 [FOR THE LAWYER: how long the law asks MarkX to keep orders, bills and the documents of a shop, and after which time the rest must go. MarkX must then build that end.]
 
@@ -69,6 +71,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Your language, and the light version of the pages: one year.
 - For some minutes: the steps of signing in with Telegram.
 - On the page where a shop writes a product: what is not saved yet, for one day.
+- On the page where the super administrator writes these texts: what is not saved yet, until it is saved.
 
 MarkX uses nothing of this for advertising.
 
@@ -76,9 +79,9 @@ MarkX uses nothing of this for advertising.
 
 - On your account, under "Your data", you can ask for a copy, for a correction, or that your account is deleted. MarkX's staff answer you there in writing.
 - You can change your name, language, places, password and Telegram account yourself, and end every sign-in at once.
-- There is no button that deletes an account by itself. MarkX keeps what the law asks for.
+- There is no button that deletes an account by itself.
 
-[FOR THE LAWYER: which rights the law gives, within how many days MarkX must answer, how a guest asks, and to which office one can complain.]
+[FOR THE LAWYER: what MarkX must keep although somebody asks to be deleted, which rights the law gives, within how many days MarkX must answer, how a guest asks, and to which office one can complain.]
 
 # Children
 

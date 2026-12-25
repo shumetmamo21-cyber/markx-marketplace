@@ -12,15 +12,15 @@ When goods are brought to you, or when you collect them, look at them first. If 
 # How a problem is decided
 
 - The shop is told at once. You and the shop can both write and add photos, and each sees what the other wrote.
-- MarkX's staff read both sides and decide. They write down why, and you both see it. They look at it, as a rule, within 48 hours.
+- MarkX's staff read both sides and decide. They write down why, and you both see it. MarkX's aim is to look at it within 48 hours.
 - There are two ways it can end. Either the sale stands, or the shop has given you the money back and MarkX writes that down.
 - MarkX never held your money, so MarkX cannot pay it back itself. The shop pays you back.
 
-[FOR THE LAWYER: what happens when a shop does not follow the decision, whether a buyer can ask for a second look, and what else the law gives a buyer: repair, another item, a lower price.]
+[FOR THE LAWYER: whether MarkX should name a time at all, what happens when a shop does not follow the decision, whether a buyer can ask for a second look, and what else the law gives a buyer: repair, another item, a lower price.]
 
 # When you simply do not want it any more
 
-- Before the shop has packed your order you can cancel it. As a guest you can cancel until the shop has answered.
+- Before the shop has packed your order you can cancel it, as long as no payment is recorded. As a guest you can cancel until the shop has answered.
 - After you received the goods MarkX has no rule of its own that lets you give them back because you changed your mind. A shop can have one: its return policy stands on the shop's page and before you order.
 
 [FOR THE LAWYER: whether the law gives a buyer the right to give goods back without a reason, for how many days, for which goods not, and who pays the way back.]
@@ -40,7 +40,7 @@ The same rules hold as for other goods.
 
 # Warranty
 
-A shop can promise a warranty of some months. It stands beside the offer. The promise is the shop's, and you ask the shop for it.
+A shop can promise a warranty of some months. It stands beside the shop's price. The promise is the shop's, and you ask the shop for it.
 
 [FOR THE LAWYER: what the law promises beside it.]
 

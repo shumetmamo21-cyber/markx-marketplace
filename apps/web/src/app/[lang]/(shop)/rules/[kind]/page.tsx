@@ -63,8 +63,9 @@ export default async function RulePage({ params, searchParams }: Props) {
         ) : null
       ) : (
         <Note tone="ask">
-          <p className="font-semibold">{text.versions.some((one) => one.holds && one.version > text.version) ? r.older : fill(r.notYet, { date: day(text.holds_from) })}</p>
-          {text.versions.some((one) => one.holds) ? <PageLink href={here} className={LINK}>{r.readHolding}</PageLink> : null}
+          <p className="font-semibold">{text.state === "coming" ? fill(r.notYet, { date: day(text.holds_from) }) : text.state === "held" ? r.older : r.replaced}</p>
+          {text.versions.some((one) => one.holds) ? <PageLink href={here} className={LINK}>{r.readHolding}</PageLink>
+            : text.state === "replaced" ? <PageLink href={here} className={LINK}>{r.readNext}</PageLink> : null}
         </Note>
       )}
       <RuleText body={text.body} />

@@ -8,8 +8,8 @@ export const RULE_ERRORS = [
   "not_authenticated",
   "permission_denied",
   "rate_limited",
-  "rules_day_before_the_last",
   "rules_day_is_over",
+  "rules_day_too_far",
   "rules_draft_changed",
   "rules_gap_left",
   "rules_language_missing",
@@ -24,6 +24,7 @@ export const RULE_ERRORS = [
 const EDITOR = [
   "write", "writeHow", "language", "language_am", "language_en", "heading", "point", "field", "notSaved", "allSaved", "firstDraft", "save", "preview",
   "publish", "publishLead", "publishGaps", "publishSaveFirst", "publishSure", "publishYes", "publishNo", "holdsFrom",
+  "restored", "restoredOver", "dropMine", "published",
 ] as const satisfies readonly (keyof Messages["rules"])[];
 
 export type EditorTexts = ErrorTexts & { rules: Pick<Messages["rules"], (typeof EDITOR)[number]> & { titles: Record<"am" | "en", string> } };

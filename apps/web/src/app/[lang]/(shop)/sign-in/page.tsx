@@ -86,6 +86,8 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
                 // none while the check is switched off (D-111).
                 // The secret key is never here: only the API holds it.
                 siteKey={turnstileSiteKey()}
+                rulesSeen={rules.rulesSeen}
+                rulesChanged={t.apiErrors.markx_rules_changed}
               />
               {rules.rules}
             </section>

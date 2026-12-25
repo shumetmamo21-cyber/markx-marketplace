@@ -5,7 +5,8 @@
 `published` are empty, and every place that asks them does nothing.
 
 **A version** has a number and the day from which it holds (Addis Ababa). The one
-that holds is the newest whose day has come. A version is never changed.
+that holds is the newest whose day has come. A version is never changed, but a newer one
+can take its place before its day, or on it: then the older one never holds (`states`).
 
 **The first drafts** lie in `drafts/`, one file for each text and language, written
 only from what MarkX does. They are shown to staff until somebody saves a draft. Where
@@ -18,8 +19,9 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -42,11 +44,20 @@ from markx.rules.models import (
 
 ADDIS_ABABA = ZoneInfo("Africa/Addis_Ababa")
 FIRST_DRAFTS = Path(__file__).parent / "drafts"
-# A gap for the lawyer, in either language, however it is written.
-GAP = re.compile(r"\[\s*(?:for\s+the\s+lawyer|ለጠበቃው)", re.IGNORECASE)
+# A gap for the lawyer, in either language, however it is written: whatever speaks of the
+# lawyer between brackets, and the words themselves without them. As `lib/rule-text.ts`.
+GAP = re.compile(
+    r"\[[^\]\n]*(?:[Ll][Aa][Ww][Yy][Ee][Rr]|ጠበቃ)[^\]\n]*\]?"
+    r"|\bFOR (?:THE|A) LAWYER\b|ለጠበቃው?\s*[፦:]"
+)
+# PROVISIONAL (P-153-3): how far ahead the day of a version may be. A slip in the year
+# must not publish something for ten years on.
+FURTHEST_DAY = timedelta(days=366)
 # What a person who registers reads, and what a shop accepts.
 FOR_A_PERSON = (RuleKind.BUYERS, RuleKind.PRIVACY)
 FOR_A_SHOP = RuleKind.SHOPS
+
+RuleState = Literal["holds", "coming", "held", "replaced"]
 
 
 def today() -> date:
@@ -73,37 +84,56 @@ def in_force(db: Session, kind: str) -> RuleText | None:
     )
 
 
+def states(every: list[RuleText], now: date) -> dict[int, RuleState]:
+    """What each version is today, by its number: it holds; its day will come; it held; or it
+    never holds, because a newer one took its place before its day, or on it."""
+    holding = next((row for row in every if row.holds_from <= now), None)
+    found: dict[int, RuleState] = {}
+    for row in every:
+        newer = [other for other in every if other.version > row.version]
+        if holding is not None and row.version == holding.version:
+            found[row.version] = "holds"
+        elif any(other.holds_from <= row.holds_from for other in newer):
+            found[row.version] = "replaced"
+        else:
+            found[row.version] = "coming" if row.holds_from > now else "held"
+    return found
+
+
+def shown(every: list[RuleText], now: date) -> RuleText | None:
+    """The version that holds, or, while none does, the one that will hold first."""
+    state = states(every, now)
+    coming = [row for row in every if state[row.version] == "coming"]
+    return next(
+        (row for row in every if state[row.version] == "holds"),
+        min(coming, key=lambda row: row.holds_from, default=None),
+    )
+
+
 def published(db: Session) -> list[RuleText]:
-    """For the links: of each published text the version that holds, or, while its day has
-    not come, the first that will."""
-    rows = db.scalars(select(RuleText).order_by(RuleText.kind, RuleText.version.desc()))
-    found: dict[str, RuleText] = {}
+    """For the links: each published text with the version that is shown."""
+    rows = db.scalars(select(RuleText).order_by(RuleText.version.desc())).all()
     now = today()
-    for row in rows:
-        current = found.get(row.kind)
-        if current is None or current.holds_from > now:
-            found[row.kind] = row
-    return [found[kind] for kind in KINDS if kind in found]
+    found = (shown([row for row in rows if row.kind == kind], now) for kind in KINDS)
+    return [row for row in found if row is not None]
 
 
 @dataclass(frozen=True, slots=True)
 class Reading:
     text: RuleText
     all_versions: list[RuleText]
-    holding: RuleText | None  # the one that holds today
 
 
 def read(db: Session, kind: str, version: int | None) -> Reading:
     every = versions(db, kind)
-    now = today()
-    holding = next((row for row in every if row.holds_from <= now), None)
-    if version is None:
-        chosen = holding or (every[-1] if every else None)
-    else:
-        chosen = next((row for row in every if row.version == version), None)
+    chosen = (
+        shown(every, today())
+        if version is None
+        else next((row for row in every if row.version == version), None)
+    )
     if chosen is None:
         raise NotFound("rules_not_found", "MarkX has not published this text.")
-    return Reading(chosen, every, holding)
+    return Reading(chosen, every)
 
 
 # -- writing -------------------------------------------------------------------------------
@@ -215,12 +245,8 @@ def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: 
         )
     if holds_from < today():
         raise ValidationFailed("rules_day_is_over", "Choose today or a later day.")
-    if newest is not None and holds_from < newest.holds_from:
-        raise ValidationFailed(
-            "rules_day_before_the_last",
-            "The version before it holds from a later day. Choose that day or a later one.",
-            details={"holds_from": newest.holds_from.isoformat()},
-        )
+    if holds_from > today() + FURTHEST_DAY:
+        raise ValidationFailed("rules_day_too_far", "Choose a day within a year.")
     made = RuleText(
         id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=row.body_en,
         body_am=row.body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
@@ -257,13 +283,21 @@ def _accept(
     db.flush()
 
 
+def for_a_person(db: Session) -> dict[str, int]:
+    """What a page or the bot shows to somebody who makes an account now."""
+    held = {kind.value: in_force(db, kind) for kind in FOR_A_PERSON}
+    return {kind: text.version for kind, text in held.items() if text is not None}
+
+
 def registered(db: Session, user: User, seen: dict[str, int] | None) -> None:
     """A new account was made: which terms and which privacy notice hold for it is written
     down. `seen`: what the page showed, when a page did; another version is refused, so that
-    nobody accepts what they could not read. Nothing published, nothing written."""
+    nobody accepts what they could not read. Nothing shown, nothing written."""
+    if seen is None:
+        return
     for kind in FOR_A_PERSON:
         text = in_force(db, kind)
-        if seen is not None and seen.get(kind) != (text.version if text else None):
+        if seen.get(kind) != (text.version if text else None):
             raise _changed_while_open()
         if text is not None:
             _accept(db, text, user.id, None, AcceptedHow.REGISTERED)

@@ -17,13 +17,13 @@ import { blocks, coming, gapsIn, pieces, RULE_KINDS, withSign } from "./rule-tex
 import { editorWords, RULE_ERRORS } from "./rule-words";
 
 vi.mock("server-only", () => ({}));
-let published: { kind: string; version: number; holds_from: string; published_at: string; holds: boolean }[] = [];
+let published: { kind: string; version: number; holds_from: string; published_at: string; holds: boolean; state: "holds" | "coming" }[] = [];
 vi.mock("./api/server", () => ({ serverApi: async () => ({ GET: async () => ({ data: published }) }) }));
 vi.mock("react", async (original) => ({ ...(await original<object>()), cache: (call: unknown) => call }));
 
 const API = fileURLToPath(new URL("../../../api/markx/rules/", import.meta.url));
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
-const one = (kind: string, version = 1, holds = true) => ({ kind, version, holds, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z" });
+const one = (kind: string, version = 1, holds = true) => ({ kind, version, holds, state: holds ? "holds" as const : "coming" as const, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z" });
 
 beforeEach(() => {
   published = [];
@@ -72,10 +72,12 @@ describe("a text written on a phone", () => {
   });
 
   it("knows the version that comes next", () => {
-    const version = (number: number, holds: boolean) => ({ version: number, holds, holds_from: "2027-01-04" });
-    expect(coming([version(2, true), version(1, false)])).toBeNull();
-    expect(coming([version(4, false), version(3, false), version(2, true), version(1, false)])?.version).toBe(3);
-    expect(coming([version(1, false)])?.version).toBe(1);
+    const version = (number: number, state: "holds" | "coming" | "held" | "replaced") => ({ version: number, state, holds_from: "2027-01-04" });
+    expect(coming([version(2, "holds"), version(1, "held")])).toBeNull();
+    expect(coming([version(4, "coming"), version(3, "coming"), version(2, "holds"), version(1, "held")])?.version).toBe(3);
+    // Corrected before its day: nobody is led to the one that never holds.
+    expect(coming([version(4, "coming"), version(3, "replaced"), version(2, "holds")])?.version).toBe(4);
+    expect(coming([version(1, "coming")])?.version).toBe(1);
     expect(coming([])).toBeNull();
   });
 });

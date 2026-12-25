@@ -126,6 +126,13 @@ try {
     expect((await preview.getByRole('listitem').count()) === 2 && (await preview.locator('strong').count()) === 1, `the preview (${lang})`);
   }
   await main(boss).getByText(r.publishSaveFirst).waitFor();
+  // A tap on a link takes nothing of it: it is there again, and the saved text too.
+  await boss.getByRole('link', { name: r.back }).tap();
+  await boss.waitForURL(`${BASE}/en/admin/rules`);
+  await go(boss, 'en', '/admin/rules/shops');
+  await main(boss).getByText(r.restored).waitFor();
+  expect((await area.inputValue()) === `# ${EXAMPLE.en.title}\n${EXAMPLE.en.text}\n${EXAMPLE.en.points.map((point) => `- ${point}`).join('\n')}`, 'what was not saved is lost after a tap on a link');
+  await checked(boss, 'what came back');
   expect(await publish.isDisabled(), 'what is not saved can be published');
   await sign(r.save);
   await main(boss).getByText(r.allSaved).waitFor();
@@ -137,7 +144,14 @@ try {
   await checked(boss, 'the last question before publishing');
   await shot(boss, 'publish', 'en');
   await boss.setViewportSize(PHONE.viewport);
+  // Whoever goes on writing is not left with a question about another text.
+  await area.press('End');
+  await area.pressSequentially('!');
+  expect(!(await main(boss).getByRole('button', { name: r.publishYes }).count()), 'the saved text can be published while another one stands on the screen');
+  await area.press('Backspace');
+  await publish.tap();
   await main(boss).getByRole('button', { name: r.publishYes }).tap();
+  await main(boss).getByText(r.published).waitFor();
   await main(boss).locator('section[aria-labelledby=versions]').getByRole('link').first().waitFor();
   for (const kind of ['buyers', 'privacy', 'returns']) {
     const { body: draft } = await staff('GET', `/api/v1/admin/rules/${kind}`);

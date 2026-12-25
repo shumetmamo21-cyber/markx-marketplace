@@ -946,15 +946,15 @@
     "payment_not_reported": "The buyer has not asked MarkX for help with this order.",
     "description_required": "Say a few words about the item.",
     "rules_not_found": "MarkX has not published this text.",
-    "rules_draft_changed": "Somebody else saved this text meanwhile. Copy what you wrote, then load the page again.",
+    "rules_draft_changed": "Somebody else saved this text meanwhile. Load the page again: what you wrote is kept, and you choose which text stays.",
     "rules_not_saved": "Save the text first.",
     "rules_language_missing": "Both languages are needed: Amharic and English.",
     "rules_language_swapped": "The Amharic and the English text are not in their places.",
     "rules_gap_left": "The text still has a gap for the lawyer. Fill it or take it out, in both languages.",
     "rules_day_is_over": "Choose today or a later day.",
-    "rules_day_before_the_last": "The version before it holds from a later day. Choose that day or a later one.",
     "markx_rules_changed": "The rules of MarkX changed while this page was open. Load the page again and read them.",
-    "rules_not_accepted": "Read the terms for shops and accept them first."
+    "rules_not_accepted": "Read the terms for shops and accept them first.",
+    "rules_day_too_far": "Choose a day within a year. Is the year right?"
   },
   "seller": {
     "title": "Seller centre",
@@ -3163,7 +3163,7 @@
     "applyAccept": "I have read the terms for shops and accept them for this shop.",
     "applyRead": "Read the terms for shops",
     "shopAskTitle": "Please read and accept the terms for shops",
-    "shopAsk": "Version {version} holds from {date}. Your shop goes on selling meanwhile.",
+    "shopAsk": "Version {version} holds from {date}.",
     "shopAccept": "I accept them for this shop",
     "shopAccepted": "Terms for shops: version {version} accepted on {date}",
     "shopNotAccepted": "Terms for shops: not accepted yet",
@@ -3178,7 +3178,7 @@
     "open": "Open",
     "printDraft": "Print the draft for the lawyer",
     "printLead": "Both languages on A4, for the lawyer. On a phone choose \"Save as PDF\" to send it.",
-    "printDraftLine": "DRAFT. Not published. Saved: {date}. Gaps for the lawyer are marked.",
+    "printDraftLine": "DRAFT for the lawyer. Saved: {date}. The gaps for the lawyer are marked.",
     "back": "All four texts",
     "backToText": "Back to the text",
     "onlySuper": "Only the super administrator can change and publish this text.",
@@ -3190,7 +3190,7 @@
     "heading": "Heading",
     "point": "Point of a list",
     "field": "The text in {language}",
-    "notSaved": "Not saved yet.",
+    "notSaved": "Not saved yet. This phone keeps what you wrote until you save it or sign out.",
     "allSaved": "Everything is saved. Only staff see this draft.",
     "save": "Save the draft",
     "preview": "This is how it will look",
@@ -3203,6 +3203,13 @@
     "publishNo": "Not now",
     "holdsFrom": "Holds from this day",
     "helpTitle": "The rules of MarkX",
-    "helpLead": "What holds for buyers and shops, what happens to your data, and how goods go back."
+    "helpLead": "What holds for buyers and shops, what happens to your data, and how goods go back.",
+    "replaced": "This version never held. A newer one took its place.",
+    "readNext": "Read the version that will hold",
+    "shopGoesOn": "Your shop goes on selling meanwhile.",
+    "restored": "What you wrote here before and did not save is back.",
+    "dropMine": "Take the saved text instead",
+    "published": "Published. Everybody can read it now.",
+    "restoredOver": "What you wrote here is back. The saved text changed meanwhile: if you save now, yours takes its place."
   }
 }

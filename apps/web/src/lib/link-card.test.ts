@@ -48,7 +48,7 @@ beforeEach(() => {
     "/api/v1/catalog/products/{slug}": { name: "Galaxy A16", slug: "galaxy-a16", description: "128 GB." },
     "/api/v1/catalog/products/{slug}/images": { on_a_card: true, catalogue: [{ id: PHOTOS[0], main_url: "/m.webp", thumb_url: "/t.webp" }] },
     "/api/v1/catalog/categories/{slug}": { name: "Phones", slug: "phones" },
-    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, body: "", versions: [] },
+    "/api/v1/rules/{kind}": { kind: "privacy", version: 1, holds_from: "2027-01-04", published_at: "2027-01-01T08:00:00Z", holds: true, state: "holds", body: "", versions: [] },
     "/api/v1/catalog/stores/{slug}": { name: "Hana Phones", slug: "hana-phones", description: "", logo_url: "https://media.example/stores/x/logo-abc-256.webp" },
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
     "/api/v1/track/{order_id}": { code: "MX-GUEST" },

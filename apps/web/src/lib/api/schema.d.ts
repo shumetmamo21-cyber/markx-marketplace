@@ -4275,7 +4275,8 @@ export interface paths {
         };
         /**
          * Read Published
-         * @description Which texts are published, for the links to them. Empty until the first one is.
+         * @description Which texts are published, for the links to them, each with the version that holds or
+         *     will hold first. Empty until the first one is.
          */
         get: operations["read_published_api_v1_rules_get"];
         put?: never;
@@ -8972,6 +8973,10 @@ export interface components {
             language: string;
             /** Phone */
             phone: string;
+            /** Rules Seen */
+            rules_seen?: {
+                [key: string]: number;
+            } | null;
         };
         /** OutboxCountOut */
         OutboxCountOut: {
@@ -10380,6 +10385,12 @@ export interface components {
              * Format: date-time
              */
             published_at: string;
+            /**
+             * State
+             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.
+             * @enum {string}
+             */
+            state: "holds" | "coming" | "held" | "replaced";
             /** Version */
             version: number;
             /**
@@ -10408,6 +10419,12 @@ export interface components {
              * Format: date-time
              */
             published_at: string;
+            /**
+             * State
+             * @description 'holds'; 'coming': its day will come; 'held': it did until a newer one; 'replaced': a newer one took its place before its day, or on it.
+             * @enum {string}
+             */
+            state: "holds" | "coming" | "held" | "replaced";
             /** Version */
             version: number;
         };

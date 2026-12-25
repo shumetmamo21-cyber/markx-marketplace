@@ -22,10 +22,18 @@ class OtpRequestOut(ApiModel):
     expires_in_seconds: int
 
 
+# D-153: the versions of MarkX's rules that the page showed ("buyers", "privacy"), so that what
+# is written down is what the person could read.
+RulesSeen = Annotated[
+    dict[Annotated[str, StringConstraints(pattern="^(buyers|privacy)$")], int], Field(max_length=2)
+]
+
+
 class OtpVerifyIn(ApiModel):
     phone: PhoneText
     code: OtpCode
     language: Language = "am"
+    rules_seen: RulesSeen | None = None
 
 
 class StaffSignInIn(ApiModel):
@@ -380,13 +388,6 @@ EmailText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3
 # spaces or dashes people type between groups; a shorter code is simply wrong.
 RecoveryCodeText = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9][0-9 -]{6,30}[0-9]$")
-]
-
-
-# D-153: the versions of MarkX's rules that the page showed ("buyers", "privacy"), so that what
-# is written down is what the person could read.
-RulesSeen = Annotated[
-    dict[Annotated[str, StringConstraints(pattern="^(buyers|privacy)$")], int], Field(max_length=2)
 ]
 
 

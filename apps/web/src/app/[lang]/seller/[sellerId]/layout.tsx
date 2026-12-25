@@ -72,7 +72,7 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
     );
   }
   const items = sellerMenu(lang, sellerId, membership, t);
-  const asked = membership.role === "owner" ? await AskForRules({ sellerId, lang, t }) : null;
+  const asked = membership.role === "owner" ? await AskForRules({ sellerId, selling: membership.status === "active", lang, t }) : null;
   return (
     <div className="flex min-h-dvh flex-col">
       <SellerHeader lang={lang} name={membership.trade_name} home={`/${lang}/seller/${sellerId}`} t={t} />
