@@ -2,6 +2,7 @@
 // a running API (8000) and web app (3000) filled by scripts/seed_demo.py (DEMO data):
 //
 //   MARKX_DEMO_TOTP_SECRET=SECRET node e2e/amharic-reading.mjs [screenshot-folder]
+//   MARKX_BROWSER=chromium|webkit|firefox, MARKX_PHONE=small-and-slow: as main-journeys.mjs
 //
 // 1. The super administrator finds the page in the menu, and makes a link for a reader. It is
 //    shown once, copied, and never again.
@@ -15,14 +16,18 @@
 //    leaves one, and thinks again. Nothing on MarkX has changed.
 // 7. The link is ended: the reader is told so, on the page that was open too.
 //
+// 8. What the pages weigh (D-084).
+//
 // It leaves a few readings in the demo data; it can run again.
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, signInStaff, until, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, signInStaff, until, watch, weigh, weightOf } from './phone.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const engines = createRequire(import.meta.url)('playwright');
+const ENGINE = process.env.MARKX_BROWSER || 'chromium';
+const SLOW = process.env.MARKX_PHONE === 'small-and-slow';
 const [shots] = process.argv.slice(2);
 const secret = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
@@ -32,19 +37,27 @@ const NAME = `Reader ${randomInt(100, 1000)} (DEMO)`;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const said = (words_, values) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), words_);
 
-const browser = await chromium.launch();
+const DEVICE = SLOW ? { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }
+  : ENGINE === 'webkit' ? engines.devices['iPhone 13']
+    : ENGINE === 'firefox' ? { viewport: { width: 360, height: 780 }, hasTouch: true }
+      : { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true };
+const DESK = { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false };
+const browser = await engines[ENGINE].launch();
 const opened = async (who, more = {}) => {
-  const context = await browser.newContext({ ...PHONE, ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const context = await browser.newContext({ ...(who === 'reader' ? DEVICE : ENGINE === 'firefox' ? { viewport: DESK.viewport } : DESK), ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
+  // Only Chromium lets a journey read what was copied.
+  if (ENGINE === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  if (SLOW) context.setDefaultTimeout(60_000);
   const page = await context.newPage();
   watch(page, who);
+  if (SLOW && who === 'reader') await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
   return page;
 };
 /** One screen of it, on a phone's and on a desktop's screen; whole pages of texts are long. */
 const shot = async (page, picture, lang, at) => {
   if (!shots) return;
   await page.waitForTimeout(1_100);
-  for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+  for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', DEVICE.viewport]]) {
     await page.setViewportSize(size);
     if (at) await at.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(150);
@@ -57,7 +70,7 @@ const card = (page, hash) => main(page).locator(`[data-text="${hash}"]`);
 
 try {
   // 1. The link.
-  const boss = await opened('staff', { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
+  const boss = await opened('staff');
   await signInStaff(boss, secret);
   await boss.getByRole('navigation').getByRole('link', { name: words.en.admin.navReading, exact: true }).first().click();
   await boss.waitForURL(`${BASE}/en/admin/amharic`);
@@ -68,9 +81,11 @@ try {
   await until(boss, (text) => document.activeElement?.textContent === text, said(en.linkOnce, { name: NAME }), 'after making a link the keyboard is not at its words');
   const link = (await links.locator('[data-reader-link]').innerText()).trim();
   expect(new RegExp(`^${BASE}/am/reading#[0-9a-f]{64}$`).test(link), `a reader's link: ${link}`);
-  await button(links, en.linkCopy).click();
-  await links.getByText(en.linkCopied, { exact: true }).waitFor();
-  expect(await boss.evaluate(() => navigator.clipboard.readText()) === link, 'what was copied is not the link');
+  if (ENGINE === 'chromium') {
+    await button(links, en.linkCopy).click();
+    await links.getByText(en.linkCopied, { exact: true }).waitFor();
+    expect(await boss.evaluate(() => navigator.clipboard.readText()) === link, 'what was copied is not the link');
+  }
   await accessible(boss, 'Amharic to read, a link shown (en)');
   for (const lang of ['en', 'am']) {
     await boss.goto(`${BASE}/${lang}/admin/amharic`);
@@ -94,7 +109,7 @@ try {
   await main(reader).getByRole('heading', { name: en.chapters }).waitFor();
   await accessible(reader, 'the reader\'s page (en)');
   await shot(reader, 'reader', 'en');
-  await reader.setViewportSize(PHONE.viewport);
+  await reader.setViewportSize(DEVICE.viewport);
   const before = await progress(reader);
   await main(reader).locator('[data-go-on]').tap();
   await reader.waitForURL(/\/en\/reading\?chapter=\d+$/);
@@ -128,7 +143,7 @@ try {
   expect(await button(here, en.save).isDisabled(), 'a text without its brackets can be sent');
   await accessible(reader, 'a better text without its brackets (en)');
   await shot(reader, 'brackets', 'en', here);
-  await reader.setViewportSize(PHONE.viewport);
+  await reader.setViewportSize(DEVICE.viewport);
   await area.fill(`${was} ደህና`);
   await button(here, en.save).tap();
   await here.locator('[data-better]').getByText(`${was} ደህና`).waitFor();
@@ -162,14 +177,16 @@ try {
   await card(reader, next).getByRole('status').filter({ hasText: /\S/ }).waitFor();
   await shot(reader, 'brackets', 'am', card(reader, next));
   await button(card(reader, next), am.cancel).click();
-  await reader.setViewportSize(PHONE.viewport);
-  await letters(reader, 2);
-  await fits(reader, 'a chapter with letters twice as large (am)');
-  await letters(reader, 1);
+  await reader.setViewportSize(DEVICE.viewport);
+  if (ENGINE === 'chromium') {
+    await letters(reader, 2);
+    await fits(reader, 'a chapter with letters twice as large (am)');
+    await letters(reader, 1);
+  }
   await reader.goto(place);
   await unread(reader).first().waitFor();
   await shot(reader, 'chapter', 'en', card(reader, next));
-  await reader.setViewportSize(PHONE.viewport);
+  await reader.setViewportSize(DEVICE.viewport);
   // And one to leave.
   await button(card(reader, next), en.write).tap();
   const plain = await card(reader, next).locator('[data-amharic]').innerText();
@@ -215,6 +232,17 @@ try {
   await mine(`${plain} ሌላ`).waitFor();
   console.log('6 the old and the new text stand one above the other: one is taken, one is left after a second thought');
 
+  // 8. The weight, while the link still opens them.
+  if (ENGINE === 'chromium' && !SLOW) {
+    const place_ = (address) => address.replace(BASE, '');
+    const weights = [];
+    for (const [page, path] of [[reader, '/am/reading'], [reader, place_(place)], [boss, '/en/admin/amharic'], [boss, '/en/admin/amharic/corrections']]) {
+      weights.push(await weigh(browser, await page.context().storageState(), path));
+    }
+    console.log(`8 before pictures: ${weights.map(weightOf).join('; ')}`);
+    for (const one of weights) expect(one.all <= 210 && one.script <= 170, `over its ceiling: ${weightOf(one)}`);
+  }
+
   // 7. The end of the link.
   await reader.goto(place);
   await unread(reader).first().waitFor();
@@ -229,7 +257,7 @@ try {
     await main(reader).getByText(words[lang].reading.linkEnded).waitFor();
     await accessible(reader, `a link that was ended (${lang})`);
     await shot(reader, 'ended', lang);
-    await reader.setViewportSize(PHONE.viewport);
+    await reader.setViewportSize(DEVICE.viewport);
   }
   console.log('7 the link is ended: the open page says so, and so does the link');
 

@@ -73,7 +73,7 @@ describe("the staff menu", () => {
   }
   it("has 29 pages, each once", () => {
     expect(new Set(Object.values(ALL).flat()).size).toBe(29);
-    expect(Object.values(ALL).flat()).toHaveLength(28);
+    expect(Object.values(ALL).flat()).toHaveLength(29);
   });
   it("shows nothing to a role with no capability", () => {
     expect(adminGroups("en", [], en)).toEqual([]);

@@ -55,9 +55,9 @@ export function TextToRead({ text, lang, t, staff, done, kept, again }: { text: 
   }
 
   return (
-    <li data-text={text.hash} data-said={said ? said.verdict : "no"} aria-busy={busy} className={`${CARD} scroll-mt-20 space-y-2 p-4`}>
-      <p data-amharic="" lang="am" tabIndex={-1} className="whitespace-pre-line break-words text-lg font-semibold">{text.am}</p>
-      <p className="whitespace-pre-line break-words text-sm text-slate">{before}<span lang="en">{text.en}</span>{after}</p>
+    <li data-text={text.hash} data-said={said ? said.verdict : "no"} aria-busy={busy} className={`${CARD} space-y-2 p-[min(1rem,16px)]`}>
+      <p data-amharic="" lang="am" tabIndex={-1} className="whitespace-pre-line wrap-anywhere text-lg font-semibold">{text.am}</p>
+      <p className="whitespace-pre-line wrap-anywhere text-sm text-slate">{before}<span lang="en">{text.en}</span>{after}</p>
       <p className="text-sm text-slate">{fill(r.where, { place: lang === "am" ? text.where_am : text.where_en })}</p>
       {writing ? (
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!wrong) void say({ verdict: "better", better: better.trim() }); }}>
@@ -68,27 +68,27 @@ export function TextToRead({ text, lang, t, staff, done, kept, again }: { text: 
             {wrong === null ? "" : wrong.kind === "missing" ? fill(r.bracketsMissing, { names: wrong.names.join(" ") }) : wrong.kind === "new" ? fill(r.bracketsNew, { names: wrong.names.join(" ") }) : better === text.am ? "" : r[wrong.kind]}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={wrong !== null} className={BUTTON}>{r.save}</button>
-            <button type="button" onClick={() => { setWriting(false); setBetter(said?.better ?? text.am); }} className={BUTTON_QUIET}>{r.cancel}</button>
+            <button type="submit" disabled={wrong !== null} className={`${BUTTON} max-w-full wrap-anywhere`}>{r.save}</button>
+            <button type="button" onClick={() => { setWriting(false); setBetter(said?.better ?? text.am); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{r.cancel}</button>
           </div>
         </form>
       ) : said ? (
         <div className="space-y-1">
           <p className="font-semibold text-highland">{said.verdict === "right" ? r.saidRight : r.saidBetter}</p>
-          {said.better ? <p lang="am" data-better="" className="whitespace-pre-line break-words rounded-card bg-mint p-3 text-lg">{said.better}</p> : null}
+          {said.better ? <p lang="am" data-better="" className="whitespace-pre-line wrap-anywhere rounded-card bg-mint p-3 text-lg">{said.better}</p> : null}
           <button type="button" disabled={busy} onClick={write} className={LINK}>{r.change}</button>
           {said.verdict === "better" ? <button type="button" disabled={busy} onClick={() => void say({ verdict: "right", better: null })} className={`${LINK} ml-4`}>{r.right}</button> : null}
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => void say({ verdict: "right", better: null })} className={BUTTON}>{r.right}</button>
-          <button type="button" disabled={busy} onClick={write} className={BUTTON_QUIET}>{r.write}</button>
+          <button type="button" disabled={busy} onClick={() => void say({ verdict: "right", better: null })} className={`${BUTTON} max-w-full wrap-anywhere`}>{r.right}</button>
+          <button type="button" disabled={busy} onClick={write} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{r.write}</button>
         </div>
       )}
       {problem ? (
         <div className="space-y-2">
           <ProblemNotice code={problem} text={apiErrorText(t, problem)} busy={busy} retry={() => { if (last.current) void say(last.current); }} />
-          {problem === "reading_text_changed" ? <button type="button" onClick={again} className={BUTTON_QUIET}>{r.openAgain}</button> : null}
+          {problem === "reading_text_changed" ? <button type="button" onClick={again} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{r.openAgain}</button> : null}
         </div>
       ) : null}
     </li>

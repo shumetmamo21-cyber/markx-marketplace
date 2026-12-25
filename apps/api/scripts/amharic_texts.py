@@ -195,12 +195,13 @@ def _in_words(here: list[str], part: int, words: dict[str, str]) -> str:
         at = here[0]
         return words["admin.navSettings" if at == "settings" else f"reading.at.{at}"]
     names = list(dict.fromkeys(words[ROUTES[route]] for route in here))
+    comma = "፣ " if words["reading.at.andMore"].startswith("{places}፣") else ", "
     if len(names) > 5:
         said = words["reading.at.manyPages"]
     elif len(names) > PLACES_SAID:
-        said = words["reading.at.andMore"].replace("{places}", ", ".join(names[:PLACES_SAID]))
+        said = words["reading.at.andMore"].replace("{places}", comma.join(names[:PLACES_SAID]))
     else:
-        said = ", ".join(names)
+        said = comma.join(names)
     area = {SHOP: "seller.title", STAFF: "admin.title"}.get(part)
     if area is None or all(route in SHOP_FRONT for route in here):
         return said
@@ -226,7 +227,7 @@ def build() -> list[dict[str, Any]]:
             entry["where"].append(where)
     return [
         {"part": entry["at"][0], "am": entry["am"], "en": entry["en"],
-         "where_am": "; ".join(one["am"] for one in entry["where"][:3]),
+         "where_am": "፤ ".join(one["am"] for one in entry["where"][:3]),
          "where_en": "; ".join(one["en"] for one in entry["where"][:3])}
         for entry in sorted(entries.values(), key=lambda one: one["at"])
     ]  # fmt: skip

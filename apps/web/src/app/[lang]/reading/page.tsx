@@ -25,7 +25,7 @@ export default async function ReadingPage({ params, searchParams }: PageProps<"/
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between px-4 py-2">
           <Wordmark label={t.brand.tagline} />
           <Suspense fallback={null}><LanguageSwitch lang={lang} label={t.nav.language} title={t.nav.languageLabel} /></Suspense>
         </div>

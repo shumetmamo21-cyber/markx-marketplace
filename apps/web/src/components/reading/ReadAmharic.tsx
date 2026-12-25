@@ -74,7 +74,7 @@ function Progress({ read, texts, t }: { read: number; texts: number; t: ReadingW
   return (
     <div className="space-y-1" data-progress={`${read}/${texts}`}>
       <p className="font-semibold">{fill(r.progress, { read, total: texts })}</p>
-      <progress aria-label={r.progressLabel} value={read} max={texts} className="h-3 w-full accent-highland" />
+      <progress aria-label={r.progressLabel} value={read} max={texts} className="h-3 w-full appearance-none overflow-hidden rounded-full border border-line bg-mint [&::-moz-progress-bar]:bg-highland [&::-webkit-progress-bar]:bg-mint [&::-webkit-progress-value]:bg-highland" />
     </div>
   );
 }
@@ -146,7 +146,8 @@ function OneChapter({ chapter, overview, lang, t, staff, home, again }: { chapte
     <div className="max-w-3xl space-y-4">
       <PageLink href={home} className={LINK}>{r.toChapters}</PageLink>
       <h2 className={HEADING}>{fill(r.chapter, { number: chapter.number })}: {r[`part${chapter.part as 1 | 2 | 3 | 4 | 5}`]}</h2>
-      <div className="sticky top-0 z-10 border-b border-line bg-white py-2"><Progress read={read} texts={chapter.items.length} t={t} /></div>
+      {/* In the staff area the bar of the page stands there already. */}
+      <div className={staff ? "" : "sticky top-0 z-10 border-b border-line bg-white py-2"}><Progress read={read} texts={chapter.items.length} t={t} /></div>
       <ol ref={list} className="space-y-4">
         {chapter.items.map((one, number) => (
           <TextToRead
@@ -165,7 +166,7 @@ function OneChapter({ chapter, overview, lang, t, staff, home, again }: { chapte
         <p id="chapter-end" tabIndex={-1} className="font-semibold">{read < chapter.items.length ? fill(r.progress, { read, total: chapter.items.length }) : over ? r.chapterDone : r.allRead}</p>
         <div className="flex flex-wrap gap-2">
           {over ? <PageLink href={`${home}?chapter=${over.number}`} className={read < chapter.items.length ? BUTTON_QUIET : BUTTON}>{r.nextChapter}</PageLink> : null}
-          <PageLink href={home} className={BUTTON_QUIET}>{r.toChapters}</PageLink>
+          <PageLink href={home} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{r.toChapters}</PageLink>
         </div>
       </Note>
     </div>

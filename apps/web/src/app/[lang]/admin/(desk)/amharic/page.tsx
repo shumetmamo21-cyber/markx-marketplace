@@ -35,8 +35,8 @@ export default async function StaffReadingPage({ params, searchParams }: PagePro
       {corrections?.data ? (
         <PageLink href={`/${lang}/admin/amharic/corrections`} className={BUTTON_QUIET}>{corrections.data.waiting ? fill(r.correctionsWait, { count: corrections.data.waiting }) : r.corrections}</PageLink>
       ) : corrections ? <NotLoaded t={t} /> : null}
-      <ReadAmharic lang={lang} t={words} staff home={`/${lang}/admin/amharic`} chapter={chapter} waits={t.email.askingLink} />
       {links?.data ? <ReaderLinks links={links.data} lang={lang} t={words} /> : links ? <NotLoaded t={t} /> : null}
+      <ReadAmharic lang={lang} t={words} staff home={`/${lang}/admin/amharic`} chapter={chapter} waits={t.email.askingLink} />
     </div>
   );
 }

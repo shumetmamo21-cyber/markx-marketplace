@@ -115,7 +115,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const groups = await main(staff).locator('section').evaluateAll((all) => all.map((one) => [one.querySelector('h2').textContent, [...one.querySelectorAll('a')].map((link) => new URL(link.href).pathname.replace('/en/admin/', ''))]));
   expect(same(groups.map(([title]) => title), ['orders', 'shops', 'products', 'money', 'people', 'site'].map((key) => m[`group_${key}`])), `the groups: ${groups.map(([title]) => title)}`);
   const pages = groups.flatMap(([, paths]) => paths);
-  expect(pages.length === 28 && new Set(pages).size === 28, `${pages.length} pages under "More"`);
+  expect(pages.length === 29 && new Set(pages).size === 29, `${pages.length} pages under "More"`);
   await main(staff).getByRole('button', { name: words.en.admin.signOut }).waitFor();
   await main(staff).getByRole('link', { name: words.en.staffKeys.title }).waitFor();
   for (const lang of LANGS) {
@@ -123,7 +123,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
     await accessible(staff, `"More" (${lang})`);
     await shot(staff, `more-${lang}`);
   }
-  console.log('2 the bar: Today, Orders, Shops, Products, More, the open one marked; "More" has 28 pages in six groups');
+  console.log('2 the bar: Today, Orders, Shops, Products, More, the open one marked; "More" has 29 pages in six groups');
 
   // 3. On the smallest phone.
   const state = await context.storageState();
@@ -175,7 +175,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   }
   await shot(wide, 'menu-wide');
   await wide.context().close();
-  console.log('4 on a wide screen the 28 pages stand beside the page in their groups, and there is no bar');
+  console.log('4 on a wide screen the 29 pages stand beside the page in their groups, and there is no bar');
 
   // 5. Another role; and nothing that waits.
   python('db.execute(delete(OpsAlert).where(OpsAlert.key == "demo:staff-on-a-phone"))\ndb.execute(delete(RestrictedTerm).where(RestrictedTerm.reason == "demo"))');

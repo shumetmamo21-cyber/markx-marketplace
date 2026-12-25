@@ -214,7 +214,7 @@ async function checkColours(page, label) {
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff', '/admin/my-sign-in',
     // D-119: the account recovery tool.
-    '/admin/accounts', '/admin/rules', '/admin/rules/privacy', '/admin/rules/privacy/print', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',
+    '/admin/accounts', '/admin/rules', '/admin/rules/privacy', '/admin/rules/privacy/print', '/admin/amharic', '/admin/amharic?chapter=2', '/admin/amharic/corrections', '/admin/amharic/corrections?state=taken', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',
     // D-116: the shops' monthly bills and MarkX's fee.
     '/admin/bills', '/admin/bills?status=draft', '/admin/fees', ...(staffBills.length ? [`/admin/bills/${staffBills[0].id}`] : []),
     ...(staffProducts.length ? [`/admin/products/${staffProducts[0].id}`] : []),

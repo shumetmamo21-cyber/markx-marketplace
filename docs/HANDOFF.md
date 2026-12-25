@@ -98,6 +98,25 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000 — Somebody reads all the Amharic (25 December 2026, D-157)
+
+Part 3 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part3`, from
+`main` at `f4e0c59`. **Nothing deployed: no server, account or paid resource.** Details:
+`docs/DECISIONS.md`, D-157.
+
+**For the founder, in plain words:**
+
+1. **Make a link:** staff area, "More", "Amharic to read", "Links for a reader". Write for whom it is,
+   and send the link. It opens only these pages, without an account, until you end it.
+2. **They read** on their phone, some 15 minutes at a time, and press "Right" or write a better text.
+3. **You decide** under "Corrections": "Take it" or "Leave it". What you took comes with a later version,
+   when whoever runs the server follows `docs/runbooks/amharic-corrections.md`.
+4. **What needs you:** a reader whose mother tongue is Amharic, and the values P-157-1 to P-157-3.
+
+**For the next engineer:** whoever changes a text runs two commands afterwards (the end of the runbook); a
+test says so. A new page gets its name in `ROUTES` (`scripts/amharic_texts.py`). An Amharic text in Python
+stands beside its English: in a dictionary, in the other branch, or in `telegram_codes.both`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000 — A shop applies in one sitting (25 December 2026, D-156)
 
 Part 2 of the founder's request of 25 December 2026. Branch `claude/zen-faraday-pw4a2c-part2`, from
