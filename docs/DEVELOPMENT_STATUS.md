@@ -36,16 +36,18 @@
   the founder writes and publishes the terms, the privacy notice and the text about returns
   (D-153, none is published); a shop that was closed while its application waited waits no more,
   and everybody with an account is told once of new terms or a new privacy notice (D-155); a shop
-  applies on one page, with photos as its phone's camera writes them, and staff check it on one (D-156).
+  applies on one page, with photos as its phone's camera writes them, and staff check it on one (D-156);
+  somebody whose mother tongue is Amharic can read every text and correct it, also with a link and
+  without an account (D-157, nobody has read yet).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-156 was deployed by the
+version the founder last put there; **none of D-126 to D-157 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
 MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143) and a restore of a
-backup on a separate machine (both are steps of the visit of D-152, which the founder has not made yet); a way to delete an account. A native speaker's review of the Amharic, and a try of the bot's
+backup on a separate machine (both are steps of the visit of D-152, which the founder has not made yet); a way to delete an account. A native speaker's review of the Amharic (its pages are there, D-157), and a try of the bot's
 newest messages on a real phone, are open.
 
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
@@ -151,6 +153,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Somebody reads all the Amharic (25 December 2026, D-157)
+
+A page in the staff area with all Amharic texts of MarkX, some 3,350, in 43 chapters, each with its English and
+where it is met; the same for a reader with only a link; "Take it" or "Leave it" for the founder; a command
+that prints the taken corrections, and a tool that puts them into the files. One migration (`0054`), three
+PROVISIONAL values. **Nothing was deployed, and nobody has read a text yet.** Details: `docs/DECISIONS.md`, D-157.
 
 ## A shop applies in one sitting (25 December 2026, D-156)
 

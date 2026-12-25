@@ -116,6 +116,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/amharic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read As Staff */
+        get: operations["read_as_staff_api_v1_admin_amharic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/chapters/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Chapter As Staff */
+        get: operations["read_chapter_as_staff_api_v1_admin_amharic_chapters__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Corrections */
+        get: operations["read_corrections_api_v1_admin_amharic_corrections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/corrections/{reading_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide
+         * @description Nothing on MarkX changes by it: what is taken comes with a later version.
+         */
+        post: operations["decide_api_v1_admin_amharic_corrections__reading_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Links */
+        get: operations["read_links_api_v1_admin_amharic_links_get"];
+        put?: never;
+        /** Make Link */
+        post: operations["make_link_api_v1_admin_amharic_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Link
+         * @description It opens nothing from now on. What was said with it stays.
+         */
+        delete: operations["end_link_api_v1_admin_amharic_links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/amharic/texts/{text_hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say As Staff */
+        put: operations["say_as_staff_api_v1_admin_amharic_texts__text_hash__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit-log": {
         parameters: {
             query?: never;
@@ -4245,6 +4371,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read With Link */
+        get: operations["read_with_link_api_v1_reading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reading/chapters/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Chapter With Link */
+        get: operations["read_chapter_with_link_api_v1_reading_chapters__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reading/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Link
+         * @description From here on this browser reads with the link; nothing else of MarkX opens with it.
+         */
+        post: operations["open_link_api_v1_reading_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reading/texts/{text_hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say With Link
+         * @description What was kept: a correction without the spaces around it.
+         */
+        put: operations["say_with_link_api_v1_reading_texts__text_hash__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -7218,6 +7418,51 @@ export interface components {
             /** Open */
             open: boolean;
         };
+        /** CorrectionDecideIn */
+        CorrectionDecideIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "taken" | "left";
+        };
+        /** CorrectionOut */
+        CorrectionOut: {
+            /** Am */
+            am: string;
+            /** Better */
+            better: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decision */
+            decision: ("taken" | "left") | null;
+            /** En */
+            en: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Where Am */
+            where_am: string;
+            /** Where En */
+            where_en: string;
+            /** Who */
+            who: string;
+        };
+        /** CorrectionsOut */
+        CorrectionsOut: {
+            /** Items */
+            items: components["schemas"]["CorrectionOut"][];
+            /**
+             * Waiting
+             * @description How many wait for a decision, whichever were asked for.
+             */
+            waiting: number;
+        };
         /** CustomerOrderOut */
         CustomerOrderOut: {
             /** Delivery Method */
@@ -9932,6 +10177,140 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** ReaderLinkIn */
+        ReaderLinkIn: {
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /** Name */
+            name: string;
+        };
+        /** ReaderLinkMadeOut */
+        ReaderLinkMadeOut: {
+            /**
+             * Link
+             * @description Said only in this answer.
+             */
+            link: string;
+            made: components["schemas"]["ReaderLinkOut"];
+        };
+        /** ReaderLinkOut */
+        ReaderLinkOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Opened At */
+            last_opened_at: string | null;
+            /** Name */
+            name: string;
+            /** Works */
+            works: boolean;
+        };
+        /** ReadingChapterOut */
+        ReadingChapterOut: {
+            /**
+             * Minutes
+             * @description About how long it takes to read.
+             */
+            minutes: number;
+            /** Number */
+            number: number;
+            /**
+             * Part
+             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.
+             */
+            part: number;
+            /** Read */
+            read: number;
+            /** Texts */
+            texts: number;
+        };
+        /** ReadingChapterTextsOut */
+        ReadingChapterTextsOut: {
+            /** Items */
+            items: components["schemas"]["ReadingTextOut"][];
+            /**
+             * Minutes
+             * @description About how long it takes to read.
+             */
+            minutes: number;
+            /** Number */
+            number: number;
+            /**
+             * Part
+             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.
+             */
+            part: number;
+            /** Read */
+            read: number;
+            /** Texts */
+            texts: number;
+        };
+        /** ReadingOpenIn */
+        ReadingOpenIn: {
+            /** Token */
+            token: string;
+        };
+        /** ReadingOut */
+        ReadingOut: {
+            /** Chapters */
+            chapters: components["schemas"]["ReadingChapterOut"][];
+            /**
+             * Expires At
+             * @description For a link: when it ends by itself.
+             */
+            expires_at: string | null;
+            /**
+             * Name
+             * @description For a link: for whom it was made.
+             */
+            name: string | null;
+            /** Read */
+            read: number;
+            /** Texts */
+            texts: number;
+        };
+        /** ReadingSayIn */
+        ReadingSayIn: {
+            /** Better */
+            better?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "right" | "better";
+        };
+        /** ReadingTextOut */
+        ReadingTextOut: {
+            /** Am */
+            am: string;
+            /** Better */
+            better: string | null;
+            /** En */
+            en: string;
+            /** Hash */
+            hash: string;
+            /** Verdict */
+            verdict: ("right" | "better") | null;
+            /** Where Am */
+            where_am: string;
+            /** Where En */
+            where_en: string;
+        };
         /** RealPhotoOut */
         RealPhotoOut: {
             /** Height */
@@ -12606,6 +12985,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_as_staff_api_v1_admin_amharic_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"];
+                };
+            };
+        };
+    };
+    read_chapter_as_staff_api_v1_admin_amharic_chapters__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingChapterTextsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_corrections_api_v1_admin_amharic_corrections_get: {
+        parameters: {
+            query?: {
+                state?: "waiting" | "taken" | "left";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_v1_admin_amharic_corrections__reading_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_links_api_v1_admin_amharic_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLinkOut"][];
+                };
+            };
+        };
+    };
+    make_link_api_v1_admin_amharic_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLinkMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_link_api_v1_admin_amharic_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_as_staff_api_v1_admin_amharic_texts__text_hash__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingSayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingSayIn"];
                 };
             };
             /** @description Validation Error */
@@ -19680,6 +20295,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_with_link_api_v1_reading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"];
+                };
+            };
+        };
+    };
+    read_chapter_with_link_api_v1_reading_chapters__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingChapterTextsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_link_api_v1_reading_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingOpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_with_link_api_v1_reading_texts__text_hash__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingSayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingSayIn"];
                 };
             };
             /** @description Validation Error */

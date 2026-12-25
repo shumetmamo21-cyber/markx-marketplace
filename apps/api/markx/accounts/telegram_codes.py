@@ -37,7 +37,18 @@ CODE_TRIES = 5
 _SIX_DIGITS = re.compile(rf"[0-9]{{{CODE_DIGITS}}}")
 _BETWEEN = re.compile(r"[\s\-]+")
 
-COPY_BUTTON = "📋 ኮዱን ቅዳ / Copy the code"
+
+def both(*, am: str, en: str) -> str:
+    """What the bot says to somebody whose language it does not know: both, Amharic first.
+    Written with this, a text is found by whoever reads all the Amharic (D-157)."""
+    return f"{am}\n{en}"
+
+
+def both_on_a_button(*, am: str, en: str) -> str:
+    return f"{am} / {en}"
+
+
+COPY_BUTTON = both_on_a_button(am="📋 ኮዱን ቅዳ", en="Copy the code")
 
 # Said with every code (the founder's words, D-130).
 NEVER_GIVE = {

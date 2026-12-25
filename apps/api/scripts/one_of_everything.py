@@ -56,6 +56,12 @@ HASH = b"\x00\x01\\N\xff" + bytes(27)  # 32 bytes, as every hash that is kept
 # What the columns alone cannot tell. Every other value of a row is worked out.
 ROWS: dict[str, dict[str, Any]] = {
     "account_invitations": {"kind": "seller_member", "seller_id": A_PARENT},
+    # One reader, by a link; and a correction that was taken.
+    "amharic_readings": {
+        "verdict": "better", "better": "{count} ዕቃዎች", "better_hash": "0" * 32,
+        "link_id": A_PARENT, "decision": "taken",
+        "decided_by_user_id": A_PARENT, "decided_at": LATER, "live_since": LATER,
+    },
     "carts": {"user_id": A_PARENT},
     "digital_assets": {
         "kind": "file", "storage_key": "digital/example/pdf", "file_name": "ምሳሌ.pdf",

@@ -577,6 +577,12 @@ jobs:
         working-directory: apps/web
         run: node e2e/rules.mjs "$RUNNER_TEMP/shots"
 
+      # D-157: a reader without an account reads the Amharic with a link, and the founder
+      # decides about two corrections. Also in the other engines, below.
+      - name: Somebody reads all the Amharic
+        working-directory: apps/web
+        run: node e2e/amharic-reading.mjs "$RUNNER_TEMP/shots"
+
       # D-113: every page, in English and in Amharic, on a 360 px phone, as a
       # visitor, the demo buyer, a demo shop and staff: axe (WCAG 2.1 A and
       # AA, colour contrast included), nothing in the old yellow, and every
@@ -751,6 +757,11 @@ jobs:
       - name: A shop applies in one sitting
         working-directory: apps/web
         run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
+
+      # D-157: the reader may have an iPhone, or a small and slow phone.
+      - name: Somebody reads all the Amharic
+        working-directory: apps/web
+        run: node e2e/amharic-reading.mjs "$RUNNER_TEMP/shots"
 
       # The demo data's own pictures and made-up people only.
       - name: The pictures, when something failed

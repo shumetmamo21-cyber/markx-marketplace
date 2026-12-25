@@ -159,27 +159,26 @@ class Outcome(StrEnum):
 # MarkX account at all. They name no account, phone number or reason.
 REPLIES: dict[Outcome | str, str] = {
     # With the code on a line of its own above it (`telegram_codes.message`).
-    Outcome.CODE_SHOWN: (
-        "ይህ ኮድ ይህን የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ያገናኛል። " + telegram_codes.NEVER_GIVE["am"] + " "
-        "በማርክኤክስ መለያዎ «ቴሌግራም አገናኝ»ን እርስዎ ራስዎ ካልጫኑ ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ምንም አይገናኝም።\n"
-        "This code connects this Telegram account to your MarkX account. "
-        + telegram_codes.NEVER_GIVE["en"]
-        + " If you did not press “Connect Telegram” in your own MarkX account, do nothing: "
-        "nothing is connected without the code."
+    Outcome.CODE_SHOWN: telegram_codes.both(
+        am=f"ይህ ኮድ ይህን የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ያገናኛል። {telegram_codes.NEVER_GIVE['am']} "
+        "በማርክኤክስ መለያዎ «ቴሌግራም አገናኝ»ን እርስዎ ራስዎ ካልጫኑ ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ምንም አይገናኝም።",
+        en="This code connects this Telegram account to your MarkX account. "
+        f"{telegram_codes.NEVER_GIVE['en']} If you did not press “Connect Telegram” in your "
+        "own MarkX account, do nothing: nothing is connected without the code.",
     ),
-    Outcome.INVALID: (
-        "ይህ የማገናኛ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።\n"
-        "This connection link is not valid or has expired. "
-        "Ask for a new one in your MarkX account."
+    Outcome.INVALID: telegram_codes.both(
+        am="ይህ የማገናኛ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።",
+        en="This connection link is not valid or has expired. Ask for a new one in your MarkX "
+        "account.",
     ),
-    Outcome.REFUSED: (
-        "ይህን የቴሌግራም መለያ ማገናኘት አልተቻለም። ወደ ማርክኤክስ ይመለሱና እንደገና ይሞክሩ።\n"
-        "This Telegram account could not be connected. Return to MarkX and try again."
+    Outcome.REFUSED: telegram_codes.both(
+        am="ይህን የቴሌግራም መለያ ማገናኘት አልተቻለም። ወደ ማርክኤክስ ይመለሱና እንደገና ይሞክሩ።",
+        en="This Telegram account could not be connected. Return to MarkX and try again.",
     ),
-    "help": (
-        "የማርክኤክስ መልዕክቶችን እዚህ ለመቀበል፣ በማርክኤክስ መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።\n"
-        "To get MarkX notifications here, open your MarkX account and choose "
-        "“Connect Telegram”."
+    "help": telegram_codes.both(
+        am="የማርክኤክስ መልዕክቶችን እዚህ ለመቀበል፣ በማርክኤክስ መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።",
+        en="To get MarkX notifications here, open your MarkX account and choose “Connect "
+        "Telegram”.",
     ),
 }
 REPLIES[Outcome.EXPIRED] = REPLIES[Outcome.INVALID]

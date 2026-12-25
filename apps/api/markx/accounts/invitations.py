@@ -76,7 +76,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import telegram_link, telegram_sign_in
+from markx.accounts import telegram_codes, telegram_link, telegram_sign_in
 from markx.accounts.models import (
     AccountInvitation,
     AccountInvitationFailure,
@@ -113,46 +113,39 @@ PAYLOAD = re.compile(r"iv-([A-Za-z0-9_-]{43})")
 #   GOES LIVE.
 LINKS_PER_INVITER_PER_HOUR = 20
 
-_BOTH = "\n"
-
 # The bot's answers, in both languages because the person has never used
 # MarkX. They name no account, shop, phone number or reason.
 REPLIES: dict[str, str] = {
-    "share_phone": (
-        "ወደ ማርክኤክስ ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው "
-        "የሚሰራው ለተሠራለት ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የማርክኤክስ መለያ ይከፍታል። "
-        "በኢሜይል አድራሻ የተከፈተ የማርክኤክስ መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ "
-        "የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። ከሱቅ ወይም ከማርክኤክስ ሰራተኞች ግብዣ ሲጠብቁ "
-        "ከነበረ ብቻ ይቀጥሉ።"
-        + _BOTH
-        + "You were invited to MarkX. To accept, press “📱 Share my phone number” below: the "
+    "share_phone": telegram_codes.both(
+        am="ወደ ማርክኤክስ ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው የሚሰራው ለተሠራለት "
+        "ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የማርክኤክስ መለያ ይከፍታል። በኢሜይል አድራሻ የተከፈተ የማርክኤክስ "
+        "መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። "
+        "ከሱቅ ወይም ከማርክኤክስ ሰራተኞች ግብዣ ሲጠብቁ ከነበረ ብቻ ይቀጥሉ።",
+        en="You were invited to MarkX. To accept, press “📱 Share my phone number” below: the "
         "invitation works only for the phone number it was made for. It opens a new MarkX "
         "account made for that number. If you already have a MarkX account with an email "
         "address, this will be a second, separate one, and this Telegram account cannot be "
         "connected to your first account afterwards. Only continue if you expected an "
-        "invitation from a shop or from MarkX staff."
+        "invitation from a shop or from MarkX staff.",
     ),
-    "accepted": (
-        "✅ ቴሌግራምዎ ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። ማርክኤክስን ይክፈቱና ለመግባት «በቴሌግራም ቀጥል»ን ይጫኑ።"
-        + _BOTH
-        + "✅ Your Telegram is now connected to your MarkX account. Open MarkX and press "
-        "“Continue with Telegram” to sign in."
+    "accepted": telegram_codes.both(
+        am="✅ ቴሌግራምዎ ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። ማርክኤክስን ይክፈቱና ለመግባት «በቴሌግራም ቀጥል»ን ይጫኑ።",
+        en="✅ Your Telegram is now connected to your MarkX account. Open MarkX and press "
+        "“Continue with Telegram” to sign in.",
     ),
-    "invalid": (
-        "ይህ የግብዣ ሊንክ አይሰራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው "
-        "ከተቀበሉ ማርክኤክስን ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።"
-        + _BOTH
-        + "This invitation link is not valid, was already used or has expired. If you have "
+    "invalid": telegram_codes.both(
+        am="ይህ የግብዣ ሊንክ አይሰራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው ከተቀበሉ ማርክኤክስን "
+        "ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።",
+        en="This invitation link is not valid, was already used or has expired. If you have "
         "already accepted it, open MarkX and press “Continue with Telegram”. Otherwise ask "
-        "whoever invited you for a new one."
+        "whoever invited you for a new one.",
     ),
-    "refused": (
-        "ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሰራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን "
-        "የማርክኤክስ መለያ ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የማርክኤክስ ድጋፍን ያግኙ።"
-        + _BOTH
-        + "This invitation could not be accepted with this Telegram account. It works only "
-        "for the phone number it was made for, and only for someone who has no MarkX account "
-        "yet. Ask whoever invited you for a new link, or contact MarkX support."
+    "refused": telegram_codes.both(
+        am="ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሰራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን የማርክኤክስ መለያ "
+        "ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የማርክኤክስ ድጋፍን ያግኙ።",
+        en="This invitation could not be accepted with this Telegram account. It works only for "
+        "the phone number it was made for, and only for someone who has no MarkX account "
+        "yet. Ask whoever invited you for a new link, or contact MarkX support.",
     ),
 }
 

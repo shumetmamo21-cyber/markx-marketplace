@@ -60,6 +60,8 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
       ["read_audit_log", "audit", a.navAudit, PAPER],
       // MarkX's own rules (D-153): every role reads the drafts.
       [["find_orders", "curate_catalogue"], "rules", a.navRules, SHIELD],
+      // Every Amharic text, for somebody whose mother tongue it is (D-157): every role reads.
+      [["find_orders", "curate_catalogue"], "amharic", a.navReading, PENCIL],
     ]],
   ];
   return groups

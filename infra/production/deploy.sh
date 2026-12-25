@@ -35,6 +35,10 @@
 #                                                 sets up a new authenticator; it asks twice and
 #                                                 shows the link on this screen only (D-151;
 #                                                 docs/runbooks/staff-authenticator.md)
+#   infra/production/deploy.sh amharic-corrections
+#                                                 the corrections of the Amharic that the founder
+#                                                 took, as JSON on the output (D-157;
+#                                                 docs/runbooks/amharic-corrections.md)
 #   infra/production/deploy.sh watch              alert when a container stays unhealthy or stopped
 #   infra/production/deploy.sh watch install-timer
 #                                                 the systemd timer that runs "watch" every 5 minutes
@@ -904,6 +908,17 @@ cmd_staff_authenticator() {
     || fail "staff-authenticator: no link was made. The reason is said above"
 }
 
+# D-157: the corrections of the Amharic that the founder took, as a list on the screen and
+# nowhere else: docs/runbooks/amharic-corrections.md. No terminal (-T): the list alone goes
+# to the output, so that it can be kept in a file.
+cmd_amharic_corrections() {
+  [[ $# -eq 0 ]] || fail "amharic-corrections takes nothing"
+  export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
+  [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
+  compose run --rm -T --no-deps api python -m markx.amharic.taken < /dev/null \
+    || fail "amharic-corrections: the list was not read"
+}
+
 # The services that must always be running (migrate is a one-time step).
 watched_services=(postgres api worker web proxy backup)
 
@@ -1074,6 +1089,7 @@ case "$command" in
   alert-test) cmd_alert_test "$@" ;;
   email-test) cmd_email_test "$@" ;;
   staff-authenticator) cmd_staff_authenticator "$@" ;;
+  amharic-corrections) cmd_amharic_corrections "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;

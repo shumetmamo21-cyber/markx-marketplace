@@ -16,6 +16,7 @@ rehearsal is possible, and says so.
 | [secret-rotation.md](secret-rotation.md) | Changing a password or key |
 | [one-visit-to-google-cloud.md](one-visit-to-google-cloud.md) | For the founder, on a phone: the pictures store, a monitor, the backup key, a test restore and new secrets, in one visit (D-152) |
 | [staff-authenticator.md](staff-authenticator.md) | Somebody of the staff lost the authenticator, or a staff password or authenticator is to be changed (D-151) |
+| [amharic-corrections.md](amharic-corrections.md) | The founder took corrections of the Amharic, and they are to come into the next version (D-157) |
 | [telegram-linking.md](telegram-linking.md) | Connecting people's Telegram accounts: the protocol, and switching it on once the founder authorises the bot (D-093) |
 
 Rules that hold in every runbook (AGENTS.md):
