@@ -15173,8 +15173,8 @@ that one of them failed now and then. The thread ends with its test now. Measure
 failed before, none of 63 now. Nothing that it checks has changed.
 
 **New tests:** five in `tests/api/test_d167_a_guest_keeps_the_order.py`, and `tests/db/test_d168_kept_order_contention.py`: the button
-and the daily clean-up, which both lock the two rows of an order. They fail on the code before, or on a clean-up that locks in
-any order. The journey `keep-order` now looks at the answer in Help too.
+and the daily clean-up, which both lock the two rows of an order. Three of the five fail on the code before; the other two and
+the last one hold what the review of this repair found. The journey `keep-order` now looks at the answer in Help too.
 
 **Existing test that was changed:** `test_d150_a_download_is_tried_again.py`, as above; it checks one thing more, that its thread
 has ended.
