@@ -98,6 +98,16 @@ class Refusal(Exception):
     pass
 
 
+def executable(path: Path, text: str) -> None:
+    """A program, written by a shell of its own. Several stand-ins are made side by side in one
+    process: a file that this process has open for writing is open in every child that another
+    thread starts at that moment too, until the child is a program of its own; and Linux starts
+    no program whose file is open for writing ("Text file busy")."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["/bin/sh", "-c", 'cat > "$1" && chmod 755 "$1"', "-", str(path)],
+                   input=text, text=True, check=True)  # fmt: skip
+
+
 @dataclass
 class GoogleAndTheServer:
     folder: Path
@@ -180,9 +190,7 @@ class GoogleAndTheServer:
         self._program(self.bin / "gcloud", "gcloud")
         self._program(self.bin / "docker", "docker-here")
         self._program(self.server_bin / "docker", "docker")
-        sudo = self.server_bin / "sudo"
-        sudo.write_text('#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n')
-        sudo.chmod(0o755)
+        executable(self.server_bin / "sudo", '#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n')
         (self.server_bin / "python3").symlink_to(self.python)
 
     def stop(self) -> None:
@@ -190,11 +198,8 @@ class GoogleAndTheServer:
         self._http.server_close()
 
     def _program(self, path: Path, program: str) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            CLIENT.format(python=self.python, program=program, port=self._http.server_address[1])
-        )
-        path.chmod(0o755)
+        port = self._http.server_address[1]
+        executable(path, CLIENT.format(python=self.python, program=program, port=port))
 
     # -- the server's files
 
@@ -230,15 +235,13 @@ class GoogleAndTheServer:
     def make_the_code(self, code: Path) -> None:
         """A repository with what the drill step starts: a database of pretence and a
         `python` of pretence, which ask the store what the real drill asks."""
-        host = code / "infra/backup/recovery-host.sh"
-        host.parent.mkdir(parents=True, exist_ok=True)
-        host.write_text(
+        executable(
+            code / "infra/backup/recovery-host.sh",
             "#!/bin/sh\n"
             'case "$1" in\n'
             '  start) docker pull postgres || exit 1; mkdir "$MARKX_RECOVERY_SOCKET_DIR" && echo "export PGHOST=there" ;;\n'
-            '  stop) rm -rf "$MARKX_RECOVERY_SOCKET_DIR" ;;\nesac\n'
+            '  stop) rm -rf "$MARKX_RECOVERY_SOCKET_DIR" ;;\nesac\n',
         )
-        host.chmod(0o755)
         (code / "apps/api").mkdir(parents=True, exist_ok=True)
         (code / "apps/api/README").write_text("the stand-in of apps/api\n")
         # What the drill has no use for, and the most of it all in the real repository.
@@ -253,12 +256,11 @@ class GoogleAndTheServer:
         subprocess.run([*git, "commit", "-qm", "a release"], check=True)
         self.commit = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True,
                                      text=True).stdout.strip()  # fmt: skip
-        uv = self.bin / "uv"
-        uv.write_text(f"#!/bin/sh\nmkdir -p .venv/bin && cp {self.folder}/drill .venv/bin/python\n")
-        uv.chmod(0o755)
-        drill = self.folder / "drill"
-        drill.write_text(DRILL.format(python=self.python))
-        drill.chmod(0o755)
+        executable(
+            self.bin / "uv",
+            f"#!/bin/sh\nmkdir -p .venv/bin && cp {self.folder}/drill .venv/bin/python\n",
+        )
+        executable(self.folder / "drill", DRILL.format(python=self.python))
 
     def env_file(self) -> str:
         return (self.server_root / "etc/markx/api.env").read_text()

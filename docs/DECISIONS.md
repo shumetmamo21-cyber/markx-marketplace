@@ -14939,7 +14939,9 @@ None checks less than before. The time that GitHub gives the browser journeys is
 `tests/api/test_d165_i_see_every_order.py` and the journey `e2e/every-order.mjs`. They fail on the code before D-165.
 After the merge one journey on main could not sign in as staff. Every journey uses the same demo administrator, a code opens
 one session, and on a fast machine the codes that a journey before had used added up to the limit of refusals. Now a
-journey waits for a code that none has used (`e2e/staff-code.mjs`); the limit is as it was.
+journey waits for a code that none has used (`e2e/staff-code.mjs`); the limit is as it was. And one test of D-152 failed once: it
+builds four pretend servers side by side, and Linux starts no program whose file a child of another thread still holds open
+for writing. The stand-in's programs are now written by a shell of its own, and the test says what the visit said.
 
 **The independent review** found nothing wrong for checkout, money, stock, sign-in or what the list says about a buyer. It
 found, and this part repairs: after a reported problem a number could be told twice, and the news began again after the goal;
