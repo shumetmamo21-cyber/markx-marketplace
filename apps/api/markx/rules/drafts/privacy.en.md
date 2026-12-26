@@ -6,7 +6,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 
 # What MarkX keeps, and why
 
-- **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders.
+- **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders. MarkX tells you in Telegram; when no message reaches you there, and you have confirmed your email address, by email.
 - **Your places of delivery:** names, up to two phone numbers, the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again; an order that you have placed keeps the point it was placed with. It is there so that your goods find you.
 - **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it. For an order as a guest the same, with the name and phone number you gave.
 - **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
@@ -46,7 +46,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 
 - **Telegram,** when you connect it: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place. The link for a rider passes through Telegram, or another app for messages, when the shop sends it there.
 - **The map on the phone of the shop or the rider,** Google's, Apple's or OpenStreetMap, when they press "Open the map": the point, and nothing about you.
-- **Google's mail service,** when MarkX sends you an email: your address and what the email says.
+- **Google's mail service,** when MarkX sends you an email: your address and what the email says. News of an order holds the number of the order and, for a shop, the names of the products; never a buyer's name, phone number or place, the code for the door, or the key of a digital product.
 
 [FOR THE LAWYER: which contracts MarkX needs with these companies. Two more must be named here on the day MarkX switches them on: a service that sends SMS, and one that checks that a person is typing.]
 
@@ -56,7 +56,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
-- The list of where you are signed in: 90 days after each ends. Records of sent Telegram messages: 90 days.
+- The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - What was searched for: 180 days.
 - Messages in MarkX: one year after you read them. A message nobody has read stays.

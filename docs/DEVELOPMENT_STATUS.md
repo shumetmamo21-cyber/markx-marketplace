@@ -46,11 +46,12 @@
   the super administrator sees on one page how far MarkX is from real customers (D-162);
   all three were checked together (D-163); an address can carry the place on the map, taken with one press, and
   the shop and the rider open it in the phone's own map (D-164); staff see every order in a list, what needs somebody first, and the
-  super administrator hears of each one in Telegram until the first goal is reached (D-165).
+  super administrator hears of each one in Telegram until the first goal is reached (D-165); news of an order go by
+  email to whoever has no Telegram (D-166).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-165 was deployed by the
+version the founder last put there; **none of D-126 to D-166 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -161,6 +162,15 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## News of an order reach whoever has no Telegram (26 December 2026, D-166)
+
+Part 3 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part3`, from `main` at `52b5198`. When
+Telegram certainly did not take a message about an order, the same news goes by email to a confirmed address: once, in the
+person's language, with one button to the order. These emails have a part of the day's total of their own, in which a shop's
+new order comes first, and "Operations" shows how many could not be sent. Whoever can be reached in neither way reads so on
+the order and in the Seller centre. One migration (`0060`), five PROVISIONAL values. **Nothing was deployed.** Details:
+`docs/DECISIONS.md`, D-166.
 
 ## I see every order (26 December 2026, D-165)
 

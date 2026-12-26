@@ -229,18 +229,28 @@ def test_it_comes_in_the_persons_own_language_alone(
 def test_in_a_shop_everybody_who_may_answer_orders_and_nobody_else(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
-    for phone, role in (("0911777001", "orders"), ("0911777002", "catalogue")):
-        person = ApiClient()
-        person.sign_in(phone)
-        join_team(bazaar.a, bazaar.a_id, person)
-        member = select(User.id).where(User.phone == f"+251{phone[1:]}").scalar_subquery()
-        db.execute(update(SellerMember).where(SellerMember.user_id == member).values(role=role))
+    helper, phone = ApiClient(), "0911777001"
+    helper.sign_in(phone)
+    join_team(bazaar.a, bazaar.a_id, helper)
+    helper_id = _set(db, phone, "helper@example.com").id
+    for role, heard in (("orders", 1), ("catalogue", 1), ("manager", 2)):
+        db.execute(update(SellerMember).where(SellerMember.user_id == helper_id).values(role=role))
         db.commit()
-        _set(db, phone, f"{role}@example.com")
+        _with_addresses(db, bazaar)
+        _work()
+        db.execute(update(User).where(User.email == BUYER).values(email=f"gone-{role}@example.com"))
+        db.commit()
+        assert len(_mails(email_on, "helper@example.com")) == heard, role
+    assert len(_mails(email_on, SHOP)) == 3
+    # Somebody who left the shop meanwhile hears nothing of it.
     _with_addresses(db, bazaar)
+    drain(limit=None)
+    db.execute(
+        update(SellerMember).where(SellerMember.user_id == helper_id).values(is_active=False)
+    )
+    db.commit()
     _work()
-    assert len(_mails(email_on, "orders@example.com")) == len(_mails(email_on, SHOP)) == 1
-    assert _mails(email_on, "catalogue@example.com") == []
+    assert len(_mails(email_on, "helper@example.com")) == 2
 
 
 @pytest.mark.parametrize("why", ["not_confirmed", "no_address", "email_off", "blocked"])

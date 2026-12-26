@@ -1945,7 +1945,13 @@
     "payoutTitle": "The account into which the shop is paid",
     "payoutNone": "The shop has not written one.",
     "navReading": "Amharic to read",
-    "afterAllShop_failed_rider": "The rider: the delivery did not succeed ({date})."
+    "afterAllShop_failed_rider": "The rider: the delivery did not succeed ({date}).",
+    "newsMailTitle": "News of orders by email",
+    "newsMailLead": "Since this hour yesterday, to people whom no message in Telegram reaches. A shop's new order goes first.",
+    "newsMailSent": "Sent: {sent} of at most {limit}",
+    "newsMailNoRoom": "Could not be sent, because this part of the emails is used up: {count}. They stand in MarkX. Call the shops that have a new order.",
+    "newsMailNoRoomNone": "Could not be sent for want of room: none",
+    "newsMailNotTaken": "Not taken by the mail server, or perhaps not: {count}"
   },
   "labels": {
     "staffRole": {
@@ -3044,6 +3050,7 @@
     "answer3": "“Decline”: say why. The pieces go back on sale at once.",
     "answer4": "Without an answer the order ends by itself, and the buyer may go to another shop.",
     "answer5": "Connect Telegram in your account. Then each new order comes there, and you can accept or decline it there.",
+    "answer5email": "Without Telegram a new order comes by email, once you have confirmed your address in your account.",
     "answer5made": "An item made to order you accept on the website: there you also write the day it will be ready.",
     "packTitle": "Pack and deliver",
     "pack1": "Pack the goods and press “Mark as packed”. Then press “Send with a rider”, and pass the link on with “Send it to the rider”: it shows the rider where to go. A buyer who collects comes to your shop: no rider is needed.",
@@ -3624,5 +3631,16 @@
     "more": "{count} orders need somebody; the most urgent stand here.",
     "back": "To the list of orders",
     "reason_not_packed": "The shop accepted it {time} and has not packed it."
+  },
+  "reach": {
+    "title": "MarkX cannot tell you when something happens",
+    "buyer": "Open this page again to see how your order stands.",
+    "shop": "A new order must be answered in time: open this page often.",
+    "choose": "Or choose how MarkX tells you:",
+    "refuses": "Your Telegram does not take MarkX's messages. Open MarkX's bot there and press Start.",
+    "confirmEmail": "Confirm my email address",
+    "addEmail": "Add an email address",
+    "connect": "Connect Telegram",
+    "openBot": "Open MarkX's bot"
   }
 }

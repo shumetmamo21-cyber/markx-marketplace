@@ -46,7 +46,7 @@ export async function playMailServer() {
       'import json, sys',
       'from email import message_from_bytes, policy',
       'm = message_from_bytes(open(sys.argv[1], "rb").read(), policy=policy.default)',
-      'print(json.dumps({"to": str(m["To"]), "subject": str(m["Subject"]), "text": m.get_body(("plain",)).get_content()}))',
+      'print(json.dumps({"to": str(m["To"]), "subject": str(m["Subject"]), "text": m.get_body(("plain",)).get_content(), "html": m.get_body(("html",)).get_content()}))',
     ].join('\n');
     const done = spawnSync('uv', ['run', 'python', '-c', script, join(inbox, name)], { cwd: API, encoding: 'utf8' });
     expect(done.status === 0, `the email could not be read: ${done.stderr.slice(-400)}`);

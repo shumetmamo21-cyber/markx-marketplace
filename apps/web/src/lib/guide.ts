@@ -42,7 +42,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, ...hours }),
       // There is no reminder when it would come before the order does.
       rules.response_reminder_minutes < rules.response_window_minutes ? say(lang, g.answerReminder, { reminder: rules.response_reminder_minutes }) : null,
-      g.answer2, g.answer3, g.answer4, g.answer5, g.answer5made,
+      g.answer2, g.answer3, g.answer4, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
     ]],
     ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
     ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts })]],

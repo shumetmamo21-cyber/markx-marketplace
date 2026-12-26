@@ -98,6 +98,23 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000 — News of an order reach whoever has no Telegram (26 December 2026, D-166)
+
+Part 3 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part3`, from `main` at `52b5198`.
+**Nothing deployed.** Details: `docs/DECISIONS.md`, D-166.
+
+**For the founder, in plain words:**
+
+1. **A shop or a buyer without Telegram** hears of an order by email, once they have confirmed their address. Whoever has
+   neither reads so on the page, with two buttons.
+2. **"Operations"** shows how many of these emails went out today, and how many could not. If any could not, call the shops
+   that have a new order.
+3. **What needs you:** the values P-166-1 to P-166-5.
+
+**For the next engineer:** news that shall also go by email needs a subject in `notifications/order_email_texts.py` and, in
+`notifications/order_email.py`, the states of the order in which it is still true. A test keeps the two in step. Emails for a
+new purpose take their part in `email.parts`: what is left there is for forgotten passwords.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000 — I see every order (26 December 2026, D-165)
 
 Part 2 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part2`, from `main` at `6b23e1d`.

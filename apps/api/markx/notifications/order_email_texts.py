@@ -127,24 +127,24 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "am": "ስለ ትዕዛዝ {code} አዲስ መልዕክት",
     },
     "dispute.decided": {
-        "en": "MarkX decided about order {code}",
-        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+        "en": "The decision about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
     },
     "order.refunded": {
-        "en": "MarkX decided about order {code}",
-        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+        "en": "The decision about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
     },
     "order.decided_delivered": {
-        "en": "MarkX decided about order {code}",
-        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+        "en": "The decision about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
     },
     "order.decided_not_delivered": {
-        "en": "MarkX decided about order {code}",
-        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+        "en": "The decision about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
     },
     "order.ended_by_staff": {
-        "en": "MarkX ended order {code}",
-        "am": "ማርክኤክስ ትዕዛዝ {code}ን ዘግቷል",
+        "en": "Order {code} was ended",
+        "am": "ትዕዛዝ {code} ተዘግቷል",
     },
 }
 TEMPLATES = frozenset(SUBJECTS)
