@@ -63,9 +63,9 @@ SHELF_SIZE = 12
 # word_similarity() at or above this counts as a typo-level match. Chosen on
 # the test catalogue; the golden set of real queries (P8) will tune it.
 LETTER_MATCH = 0.45
-# PROVISIONAL (P-169-4): while the rows share out few goods, a row has at least so many.
+# PROVISIONAL (P-169-3): while the rows share out few goods, a row has at least so many.
 SMALLEST_SHELF = 4
-# PROVISIONAL (P-169-3): how many goods that are near a search without a result shows.
+# PROVISIONAL (P-169-2): how many goods that are near a search without a result shows.
 NEAR_SHOWN = 6
 
 
