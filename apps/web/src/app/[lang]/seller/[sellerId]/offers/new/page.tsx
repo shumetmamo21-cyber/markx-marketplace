@@ -17,6 +17,7 @@ import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
+import { firstSigns } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers/new">) => shopTitled(params, (t) => t.seller.addOfferTitle);
 
@@ -34,7 +35,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const raw = await searchParams;
-  const query = one(raw.q).slice(0, 100);
+  const query = firstSigns(one(raw.q), 100);
   const slug = one(raw.product);
   const t = await getMessages(lang);
   const refused = await shopRefuses(sellerId, "manage_offers", true);

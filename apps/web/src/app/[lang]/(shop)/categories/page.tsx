@@ -25,7 +25,7 @@ export default async function CategoriesPage({ params }: PageProps<"/[lang]/cate
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [t, api] = await Promise.all([getMessages(lang), serverApi()]);
-  const { data } = await api.GET("/api/v1/catalog/categories", { params: { query: { lang } } });
+  const { data } = await api.GET("/api/v1/catalog/categories", { params: { query: { lang, goods_first: true } } });
   if (!data) throw new Error("the categories did not load");
   return (
     <div className="space-y-4">

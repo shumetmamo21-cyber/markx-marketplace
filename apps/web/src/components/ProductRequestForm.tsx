@@ -28,7 +28,7 @@ export function ProductRequestForm({ query, t }: { query: string; t: Messages["s
         const phone = String(form.get("phone") ?? "").trim();
         const { error } = await browserApi.POST("/api/v1/product-requests", {
           body: {
-            query: String(form.get("query") ?? query),
+            query: String(form.get("query") ?? "").trim() || query,
             note: note || null,
             contact_phone: phone || null,
           },
@@ -37,7 +37,10 @@ export function ProductRequestForm({ query, t }: { query: string; t: Messages["s
         setStatus(error ? "failed" : "sent");
       }}
     >
-      <input type="hidden" name="query" value={query} />
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold">{t.requestWords}</span>
+        <input name="query" required maxLength={100} defaultValue={query.slice(0, 100)} className={FIELD} />
+      </label>
       <label className="block space-y-1">
         <span className="text-sm font-semibold">{t.requestNote}</span>
         <input name="note" maxLength={500} className={FIELD} />

@@ -1,19 +1,13 @@
 """Finding products (blueprint D.8, F.7, C-02, C-03; D-052).
 
 One box takes Amharic script, Amharic in Latin letters and English. The
-query is normalised exactly as documents are, expanded by staff synonyms,
-then matched three ways, strongest first:
+query is normalised exactly as documents are; what its words mean, and how they
+meet the goods, stands in `matching.py` and `words.py` (D-169).
 
-1. **words**: every word of the query is a prefix of a word in the document
-   (the `simple` full-text vector);
-2. **sound**: the query's consonant skeletons are all in the document, so
-   "samsang", "ሳምሱንግ" and "smsng" meet "Samsung";
-3. **letters**: every word of the query is close, by trigrams, to some
-   stretch of the document, for typos the first two miss.
-
-Ranking: the match tier first, then in stock, a fresh price, the best
-seller's level, the lowest price and popularity (F.7 step 6). Results are
-products, never listings. Every first-page query is logged with its count.
+Ranking: the goods that were asked for before another kind; then how much of
+what stands around them is there; then how well the words are met; then in stock,
+a fresh price, the best seller's level, the lowest price and popularity (F.7 step 6).
+Results are products, never listings. Every first-page query is logged with its count.
 """
 
 from __future__ import annotations
@@ -26,6 +20,7 @@ from typing import Any, Literal
 from sqlalchemy import (
     ARRAY,
     BigInteger,
+    Integer,
     Select,
     Text,
     and_,
@@ -49,12 +44,13 @@ from markx.catalog.models import (
 )
 from markx.core import settings_store
 from markx.core.errors import NotFound, ValidationFailed
-from markx.core.ethiopic import detect_script, normalize_text, other_language, skeleton_key
+from markx.core.ethiopic import detect_script, normalize_text, other_language
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.reviews.selectors import card_ratings
-from markx.search.models import SearchDocument, SearchQuery, SearchSynonym
+from markx.search import matching
+from markx.search.models import SearchDocument, SearchQuery
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import RatingSummary
 
@@ -68,33 +64,13 @@ SHELF_SIZE = 12
 # word_similarity() at or above this counts as a typo-level match. Chosen on
 # the test catalogue; the golden set of real queries (P8) will tune it.
 LETTER_MATCH = 0.45
+# PROVISIONAL (P-169-2): how many goods that are near a search without a result shows.
+NEAR_SHOWN = 6
 
 
 def _sink_before(db: Session) -> datetime:
     """A price confirmed before this has sunk (the product page's rule, D-029)."""
     return datetime.now(UTC) - timedelta(days=settings_store.get_int(db, "offers.sink_after_days"))
-
-
-def _variants(db: Session, normalized: str) -> list[str]:
-    """The query, and the query with each staff synonym applied (AD-07)."""
-    words = normalized.split(" ")[:MAX_WORDS]
-    base = " ".join(words)
-    variants = [base]
-    for term, expansion in db.execute(
-        select(SearchSynonym.term_normalized, SearchSynonym.expansion_normalized)
-        .where(SearchSynonym.term_normalized.in_([*words, base]))
-        .order_by(SearchSynonym.term_normalized)
-    ).all():
-        if term == base:
-            variants.append(expansion)
-        else:
-            variants.append(" ".join(expansion if word == term else word for word in words))
-    return list(dict.fromkeys(variants))
-
-
-def _prefix_query(words: list[str]) -> Any:
-    # Normalised words hold letters and digits only: nothing to escape.
-    return func.to_tsquery("simple", " & ".join(f"'{word}':*" for word in words))
 
 
 def _closeness(word: str) -> Any:
@@ -115,24 +91,6 @@ def _use_letter_threshold(db: Session) -> None:
     db.execute(
         select(func.set_config("pg_trgm.word_similarity_threshold", str(LETTER_MATCH), True))
     )
-
-
-def _match(variant: str) -> tuple[Any, Any, Any]:
-    """The three match conditions for one wording of the query."""
-    words = variant.split(" ")
-    by_words = SearchDocument.tsv.op("@@")(_prefix_query(words))
-    keys = [key for key in (skeleton_key(word) for word in words) if key]
-    rest = [word for word in words if not skeleton_key(word)]
-    if keys:
-        by_sound = SearchDocument.skeleton_keys.contains(keys)
-        if rest:  # model numbers and the like still have to be there
-            by_sound = and_(by_sound, SearchDocument.tsv.op("@@")(_prefix_query(rest)))
-    else:
-        by_sound = false()
-    # Every word must be close to some word of the document: one word of two
-    # matching is not a match.
-    by_letters = and_(*(_close_enough(word) for word in words))
-    return by_words, by_sound, by_letters
 
 
 def _category_path(db: Session, slug: str | None) -> str | None:
@@ -497,7 +455,24 @@ def card_facts(
     return facts
 
 
-def shelves(db: Session, language: str) -> dict[str, Any]:
+def _in_turn(rows: dict[str, list[SearchDocument]]) -> dict[str, list[SearchDocument]]:
+    """While MarkX has few goods each stands in one row only (D-169; PROVISIONAL P-169-3). The
+    rows choose in turn, so that each begins with its own best."""
+    out: dict[str, list[SearchDocument]] = {name: [] for name in rows}
+    taken: set[uuid.UUID] = set()
+    waiting = {name: iter(found) for name, found in rows.items()}
+    while waiting:
+        for name in tuple(waiting):
+            doc = next((one for one in waiting[name] if one.product_id not in taken), None)
+            if doc is None:
+                del waiting[name]
+            else:
+                taken.add(doc.product_id)
+                out[name].append(doc)
+    return out
+
+
+def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]:
     """The home page's rows (D-123), each of products that can be ordered now:
 
     - popular: the most sold first (completed orders); where as many were
@@ -508,6 +483,8 @@ def shelves(db: Session, language: str) -> dict[str, Any]:
     - best prices: the lowest price first, where the shop that asks it has
       confirmed it lately (PROVISIONAL P-123-3: a price that has sunk is not
       called a best one, and another shop's fresh price does not refresh it).
+
+    `once`: while there are few goods, each in one row only (`_in_turn`).
 
     One call instead of three searches: many phones share one network
     address here, and the search limit counts per address (D-059)."""
@@ -544,10 +521,14 @@ def shelves(db: Session, language: str) -> dict[str, Any]:
             SearchDocument.product_id,
         ),
     }
-    cards = {
-        name: _cards(db, list(db.scalars(statement.limit(SHELF_SIZE))), language)
+    few = len(rows) * SHELF_SIZE
+    docs = {
+        name: list(db.scalars(statement.limit(few if once else SHELF_SIZE)))
         for name, statement in rows.items()
     }
+    if once and len(docs["popular"]) < few:
+        docs = _in_turn(docs)
+    cards = {name: _cards(db, found[:SHELF_SIZE], language) for name, found in docs.items()}
     return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
 
 
@@ -572,6 +553,7 @@ def search(
     user_id: uuid.UUID | None = None,
     log: bool = True,
     names_only: bool = False,
+    asked: matching.Plan | None = None,
 ) -> dict[str, Any]:
     if zone is None and (sort == "total" or max_delivery_hours is not None):
         # A total to the door and a delivery time exist only for a place
@@ -583,21 +565,19 @@ def search(
     raw = query.strip()[:MAX_QUERY_LENGTH]
     normalized = " ".join(normalize_text(raw).split(" ")[:MAX_WORDS])
 
-    _use_letter_threshold(db)
     statement = _public_documents()
-    tier: Any = 0
-    closeness: Any = 0
-    if normalized:
-        conditions = [_match(variant) for variant in _variants(db, normalized)]
-        by_words = or_(*(c[0] for c in conditions))
-        by_sound = or_(*(c[1] for c in conditions))
-        by_letters = or_(*(c[2] for c in conditions))
-        statement = statement.where(or_(by_words, by_sound, by_letters))
-        tier = case((by_words, 3), (by_sound, 2), else_=1)
-        closeness = sum(
-            (_closeness(word) for word in normalized.split(" ")[1:]),
-            _closeness(normalized.split(" ")[0]),
-        )
+    if asked is None and normalized:
+        asked = matching.plan(db, normalized, typing=names_only)
+    fits: Any = literal(1, Integer)
+    around: Any = literal(0, Integer)
+    how_well: Any = literal(0, Integer)
+    exactly: Any = literal(0, Integer)
+    if raw and not normalized:
+        statement = statement.where(false())  # nothing but signs: nothing to look for
+    if asked is not None:
+        statement = statement.where(asked.is_there())
+        fits, around, how_well = asked.fits(), asked.around(), asked.how_well()
+        exactly = asked.is_exactly()
 
     path = _category_path(db, category)
     if path is not None:
@@ -672,13 +652,31 @@ def search(
     if in_stock_only:
         statement = statement.where(in_stock)
 
-    total = int(db.scalar(select(func.count()).select_from(statement.subquery())) or 0)
+    counted = statement.add_columns(fits.label("fits")).subquery()
+    total, fitting = db.execute(
+        select(func.count(), func.count().filter(counted.c.fits > 0)).select_from(counted)
+    ).one()
+    if not fitting:
+        less = asked.with_less() if asked is not None else None
+        if less is not None and asked is not None and _somewhere(db, asked):
+            less = None  # only what was chosen beside the words hides them
+        if less is not None:
+            # No goods have all of it: the ones that were asked for all the same.
+            return search(
+                db, query, language=language, category=category, brand=brand,
+                condition=condition, min_price=min_price, max_price=max_price,
+                min_level=min_level, min_rating=min_rating, in_stock_only=in_stock_only,
+                zone=zone, max_delivery_hours=max_delivery_hours, sort=sort, limit=limit,
+                offset=offset, user_id=user_id, log=log, names_only=names_only, asked=less,
+            )  # fmt: skip
+        # Only goods of another kind hold these words: they are near, and no answer (D-169).
+        total = 0
 
     fresh = SearchDocument.freshest_price_at >= _sink_before(db)
     # Without words, the order of the home page's "Popular" (P-123-2).
     relevance = (
         *(
-            (tier.desc(), in_stock.desc())
+            (fits.desc(), around.desc(), how_well.desc(), exactly.desc(), in_stock.desc())
             if normalized
             else (
                 SearchDocument.popularity.desc(),
@@ -690,34 +688,41 @@ def search(
         SearchDocument.best_seller_level.desc(),
         price.asc().nulls_last(),
         SearchDocument.popularity.desc(),
-        closeness.desc() if normalized else SearchDocument.product_id,
+        SearchDocument.product_id,
     )
+    # Whatever the order: goods of another kind stand behind those that were asked for.
+    first = (case((fits > 0, 1), else_=0).desc(),) if normalized else ()
     if sort == "price":
         order: tuple[Any, ...] = (
+            *first,
             in_stock.desc(),
             price.asc().nulls_last(),
             *relevance,
         )
     elif sort == "freshness":
-        order = (SearchDocument.freshest_price_at.desc().nulls_last(), *relevance)
+        order = (*first, SearchDocument.freshest_price_at.desc().nulls_last(), *relevance)
     elif sort == "total":
         # Total cost to the door (C-03): never changed by a paid placement.
-        order = (delivered.c.total.asc().nulls_last(), *relevance)
+        order = (*first, delivered.c.total.asc().nulls_last(), *relevance)
     elif sort == "newest":
         # The product that a shop first offered last (PROVISIONAL P-123-5).
         first_offered = _first_offered()
         statement = statement.join(
             first_offered, first_offered.c.product_id == SearchDocument.product_id, isouter=True
         )
-        order = (in_stock.desc(), first_offered.c.at.desc().nulls_last(), *relevance)
+        order = (*first, in_stock.desc(), first_offered.c.at.desc().nulls_last(), *relevance)
     else:
         order = relevance
-    found = db.execute(
-        statement.add_columns(lowest.label("lowest"))
-        .order_by(*order, SearchDocument.product_id)
-        .limit(limit)
-        .offset(offset)
-    ).all()
+    found = (
+        db.execute(
+            statement.add_columns(lowest.label("lowest"))
+            .order_by(*order, SearchDocument.product_id)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        if total
+        else []
+    )
     docs: list[SearchDocument] = [row[0] for row in found]
     prices = {row[0].product_id: row.lowest for row in found} if wanted else None
     totals: dict[uuid.UUID, dict[str, Any]] = {}
@@ -736,21 +741,15 @@ def search(
         }
 
     did_you_mean: list[dict[str, Any]] = []
-    if total == 0 and normalized:
-        # Nothing has every word: offer what has some of them, closest first.
-        words = normalized.split(" ")
-        did_you_mean = _cards(
-            db,
-            list(
-                db.scalars(
-                    _public_documents()
-                    .where(or_(*(_close_enough(word) for word in words)))
-                    .order_by(closeness.desc(), SearchDocument.product_id)
-                    .limit(3)
-                )
-            ),
-            language,
-        )
+    near: list[dict[str, Any]] = []
+    elsewhere = False
+    if total == 0 and normalized and not names_only:
+        did_you_mean = _cards(db, _alike(db, normalized), language)
+        near = _cards(db, _near(db, asked, [card["product_id"] for card in did_you_mean]), language)
+
+    if total == 0 and not normalized and path is not None and not names_only:
+        docs_near, elsewhere = _in_the_neighbourhood(db, path)
+        near = _cards(db, docs_near, language)
 
     if log and raw and offset == 0:
         db.add(
@@ -758,7 +757,8 @@ def search(
                 query=raw,
                 normalized=normalized,
                 script=detect_script(raw),
-                result_count=total,
+                # What is asked for with a word that no goods have was not found (D-169).
+                result_count=0 if asked is not None and asked.without else total,
                 user_id=user_id,
             )
         )
@@ -768,7 +768,7 @@ def search(
     facts = [] if names_only else card_facts(
         db, results, condition=condition, min_level=min_level, zone_id=zone_id,
         max_hours=max_delivery_hours,
-    ) or card_facts(db, did_you_mean)  # fmt: skip
+    ) or card_facts(db, [*did_you_mean, *near])  # fmt: skip
     return {
         "query": raw,
         "total": total,
@@ -776,8 +776,74 @@ def search(
         "delivered": [totals[doc.product_id] for doc in docs if doc.product_id in totals],
         "results": results,
         "did_you_mean": did_you_mean,
+        "near": near,
+        "near_is_elsewhere": elsewhere,
+        "without": asked.without if asked is not None and total else [],
         "on_cards": facts,
     }
+
+
+def _somewhere(db: Session, asked: matching.Plan) -> bool:
+    """Whether goods that fit are here at all, whatever filters were chosen."""
+    fitting = _public_documents().where(asked.is_there(), asked.fits() > 0)
+    return db.scalar(select(fitting.exists())) is True
+
+
+def _alike(db: Session, normalized: str) -> list[SearchDocument]:
+    """Nothing has every word: what has some of them by its letters, the closest first."""
+    _use_letter_threshold(db)
+    words = normalized.split(" ")
+    closeness = sum((_closeness(word) for word in words[1:]), _closeness(words[0]))
+    return list(
+        db.scalars(
+            _public_documents()
+            .where(or_(*(_close_enough(word) for word in words)))
+            .order_by(closeness.desc(), SearchDocument.product_id)
+            .limit(3)
+        )
+    )
+
+
+def _in_the_neighbourhood(db: Session, path: str) -> tuple[list[SearchDocument], bool]:
+    """For a category without goods (D-169): what can be ordered in the nearest one above it
+    that has some, and else anywhere (then True)."""
+    parts = path.split("/")
+    for count in range(len(parts) - 1, -1, -1):
+        statement = _public_documents().where(SearchDocument.in_stock)
+        if count:
+            statement = statement.where(
+                SearchDocument.category_path.startswith("/".join(parts[:count]) + "/")
+            )
+        found = list(
+            db.scalars(
+                statement.order_by(
+                    SearchDocument.popularity.desc(),
+                    SearchDocument.seller_count.desc(),
+                    SearchDocument.product_id,
+                ).limit(NEAR_SHOWN)
+            )
+        )
+        if found:
+            return found, not count
+    return [], False
+
+
+def _near(db: Session, asked: matching.Plan | None, but: list[uuid.UUID]) -> list[SearchDocument]:
+    """Goods that are near what nobody sells (D-169), of those that can be ordered now."""
+    how_near = asked.near(db) if asked is not None else None
+    if how_near is None:
+        return []
+    return list(
+        db.scalars(
+            _public_documents()
+            .where(how_near > 0, SearchDocument.in_stock, SearchDocument.product_id.not_in(but))
+            .order_by(
+                how_near.desc(), SearchDocument.popularity.desc(),
+                SearchDocument.seller_count.desc(), SearchDocument.product_id,
+            )
+            .limit(NEAR_SHOWN)
+        )
+    )  # fmt: skip
 
 
 def suggest(db: Session, query: str, *, language: str, limit: int = 8) -> list[dict[str, Any]]:

@@ -209,6 +209,21 @@ def test_what_needs_somebody_stands_first_the_most_urgent_on_top(
     assert [o["order_code"] for o in _list(bazaar.staff)["orders"]] == [road["code"]]
 
 
+def test_when_the_buyer_got_it_staff_decide_and_not_the_shop(bazaar: Bazaar, db: DbSession) -> None:
+    """D-169: a line about a delivery that did not work says who has to act now."""
+    order = _order(bazaar)
+    _shop(bazaar, order, "confirm", "ready", "dispatch", "delivery-failed")
+    desk = staff_client(db, "0911000300", StaffRole.OPERATIONS)
+    (line,) = _list(desk)["orders"]
+    assert (line["reason"], line["buyer_got_it"]) == ("failed", False)
+    said = order["buyer"].post(
+        f"/me/orders/{order['id']}/seller-orders/{order['part']}/received", json={"got_it": True}
+    )
+    assert said.status_code == 200, said.text
+    (line,) = _list(desk)["orders"]
+    assert (line["reason"], line["buyer_got_it"]) == ("failed", True)
+
+
 @pytest.mark.parametrize(
     ("change", "stands"),
     [

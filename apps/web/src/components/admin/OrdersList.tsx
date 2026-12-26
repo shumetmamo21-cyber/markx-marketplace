@@ -16,6 +16,7 @@ export type Show = (typeof SHOWS)[number];
 /** Why an order needs somebody, in one line. */
 function why(row: Row, lang: Locale, w: Messages["desk"]): string | null {
   if (!row.reason) return null;
+  if (row.buyer_got_it) return w.reason_got_it;
   const time = { unanswered: row.answer_until, not_sent: row.accepted_at, not_paid: row.handed_over_at, failed: null, on_the_road: null }[row.reason];
   // One that its buyer collects is packed, and not sent.
   const words = row.reason === "not_sent" && row.delivery_method === "shop_collection" ? w.reason_not_packed : w[`reason_${row.reason}`];

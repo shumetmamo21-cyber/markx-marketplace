@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer finds it, in any words (26 December 2026, D-169)
+
+Part 1 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2`, from `main` at
+`e832365`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-169.
+
+**For the founder, in plain words:**
+
+1. **"Search" in the staff area** shows on top what people looked for and did not find. Below it are the words: look one up,
+   write the missing word beside the others, save. It works at once.
+2. **What needs you:** the values P-169-1 to P-169-5; real searches, as people type them; and the reader of the Amharic, who
+   has the words as the last part of "Amharic to read".
+
+**For the next engineer:** a wrong result begins with `Words.read` (how the words were cut), `Words.kinds_of` (what the product
+is) and `matching.plan` (what must be there). New words go into `words.tsv`; then run `scripts.amharic_texts`. A change of the
+rules is measured on all four sets of `tests/api/test_d169_a_buyer_finds_it.py`, and best on goods that nobody has seen.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-164 to D-167 (26 December 2026, D-168)
 
 The four parts of the founder's request of 26 December 2026, read once more as one change. Branch

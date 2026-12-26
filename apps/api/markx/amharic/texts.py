@@ -26,6 +26,7 @@ from markx.catalog.models import (
     CategoryTranslation,
 )
 from markx.delivery.models import DeliveryArea, DeliveryZone
+from markx.search.models import SearchWords
 
 # PROVISIONAL (P-157-2): a chapter is what takes about 15 minutes: 8 seconds for each text, to
 # compare it with the English and to press, and 120 Amharic words a minute.
@@ -45,6 +46,8 @@ class AmharicText:
     en: str
     where_am: str
     where_en: str
+    # The code of a meaning in the words that the search knows (D-169).
+    word: str | None = None
     # Set for a name that stands in the database: `category:<slug>`, `zone:<code>`, …
     in_database: str | None = None
 
@@ -135,19 +138,38 @@ def _of_the_database(db: Session) -> list[AmharicText]:
     return [
         # Where they are met is one of the web app's messages, and so one of the texts itself.
         AmharicText(text_hash(am.strip(), en.strip()), 1, am.strip(), en.strip(),
-                    program[where], where, place)
+                    program[where], where, in_database=place)
         for place, am, en, where in _names_in_the_database(db)
     ]  # fmt: skip
+
+
+WORDS_PART = 6
+
+
+def _words_of_staff(db: Session) -> tuple[set[str], list[AmharicText]]:
+    """What staff wrote about words of the search takes the place of the program's (D-169)."""
+    rows = db.scalars(select(SearchWords).order_by(SearchWords.code)).all()
+    where = next((one for one in _of_the_program() if one.part == WORDS_PART), None)
+    texts = []
+    for row in rows:
+        am, en = "; ".join(row.amharic), "; ".join(row.english or row.latin) or row.code
+        if where is not None and row.is_active and am:
+            texts.append(
+                AmharicText(text_hash(am, en), WORDS_PART, am, en, where.where_am,
+                            where.where_en, row.code, f"word:{row.code}")
+            )  # fmt: skip
+    return {row.code for row in rows}, texts
 
 
 def every_text(db: Session) -> list[AmharicText]:
     """In the order in which people meet them; a pair that stands twice is read once."""
     out: dict[str, AmharicText] = {}
-    program = _of_the_program()
+    written, words = _words_of_staff(db)
+    program = tuple(one for one in _of_the_program() if one.word not in written)
     first_part_ends = next((i for i, one in enumerate(program) if one.part > 1), len(program))
     for one in (
         *program[:first_part_ends], *_of_the_database(db),
-        *program[first_part_ends:],
+        *program[first_part_ends:], *words,
     ):  # fmt: skip
         if LETTER.search(one.am):
             out.setdefault(one.hash, one)

@@ -109,6 +109,7 @@ JOBS: tuple[Job, ...] = (
         lambda db, now: sellers.activate_due_payout_accounts(db, now=now),
     ),
     # The safety net behind the queued rebuilds, and the first fill (D-051).
+    Job("search.rebuild_older", timedelta(minutes=1), lambda db, now: search.rebuild_older(db)),
     Job("search.rebuild_all", timedelta(hours=1), lambda db, now: search.rebuild_all(db)),
     # The weekly performance message (S-26; D-069): hourly, so it goes out
     # within the hour after a week ends; one row per store and week.

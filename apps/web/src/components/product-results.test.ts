@@ -71,7 +71,7 @@ describe("a product card", () => {
 
 const chosen = { q: "tecno", category: "phones", condition: "used", max: "9000", stock: "1", rating: "4", level: "2", zone: "bole", speed: "48", sort: "price" };
 const page = (raw: Record<string, string>, total = 1, path = "/en/search") => {
-  const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], zone_code: null };
+  const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], near: [], near_is_elsewhere: false, without: [], zone_code: null };
   return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, zones, lang: "en", t, lite: false, empty: "EMPTY" }));
 };
 /** What the form of the panel would send, as a browser reads the page. */

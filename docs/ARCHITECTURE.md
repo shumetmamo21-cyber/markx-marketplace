@@ -554,8 +554,11 @@ address (D-059).
   add a Core `update()` or `insert()` on offers, products, translations,
   aliases, variants or sellers, queue the rebuild in the same transaction.**
   Also the synonym tool and the product-request form.
-- `selectors.py` answers queries (D-052): normalise, expand synonyms, match
-  by words, sound or letters, filter, rank, log the query. `card_facts`
+- `words.tsv` and `words.py` (D-169): which words mean the same, how a word is
+  read without its endings, and what a product is by its name; `vocabulary.py`
+  puts what staff wrote over it (`word_list.py`, table `search_words`).
+- `matching.py` (D-169) turns a query into what must be there, what may, and
+  how well each is met. `selectors.py` filters, ranks and logs. `card_facts`
   (D-123) adds what each product card says about one offer: its price, shop
   and version, and how it is rated. It reads the offers as they are now, not
   the search document, so a change of price is on the card at once.

@@ -21,7 +21,8 @@ class ReadingChapterOut(ApiModel):
     number: int
     part: int = Field(
         description="1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a "
-        "shop; 4: what MarkX says when something is not possible; 5: the staff area."
+        "shop; 4: what MarkX says when something is not possible; 5: the staff area; 6: the words "
+        "that the search knows."
     )
     minutes: int = Field(description="About how long it takes to read.")
     texts: int

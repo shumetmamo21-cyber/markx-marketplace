@@ -1770,6 +1770,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/search/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Words
+         * @description The words that the search takes for the same, with what staff wrote over them.
+         */
+        get: operations["list_words_api_v1_admin_search_words_get"];
+        put?: never;
+        /** Add Words */
+        post: operations["add_words_api_v1_admin_search_words_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/search/words/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct Words */
+        put: operations["correct_words_api_v1_admin_search_words__code__put"];
+        post?: never;
+        /**
+         * Take Words Back
+         * @description What staff wrote about it goes; what came with MarkX holds again.
+         */
+        delete: operations["take_words_back_api_v1_admin_search_words__code__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/search/words/{code}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch Words */
+        post: operations["switch_words_api_v1_admin_search_words__code__switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/search/zero-results": {
         parameters: {
             query?: never;
@@ -4848,7 +4907,8 @@ export interface paths {
          * Home Shelves
          * @description The home page's rows of products that can be ordered now (D-123):
          *     popular (most sold), newly added (first offered last) and the best prices
-         *     (the lowest that a shop confirmed lately), at most twelve each.
+         *     (the lowest that a shop confirmed lately), at most twelve each. With `once`, while there
+         *     are fewer than 36 of them, each product stands in one row only (D-169).
          */
         get: operations["home_shelves_api_v1_search_shelves_get"];
         put?: never;
@@ -8016,6 +8076,12 @@ export interface components {
             accepted_at: string | null;
             /** Answer Until */
             answer_until: string | null;
+            /**
+             * Buyer Got It
+             * @description The buyer has said that they got it: staff have to decide, not the shop.
+             * @default false
+             */
+            buyer_got_it: boolean;
             /** Delivery Method */
             delivery_method: string;
             /** Handed Over At */
@@ -9363,6 +9429,68 @@ export interface components {
             telegram_connect_blocked_until?: string | null;
             /** Unread Notifications */
             unread_notifications: number;
+        };
+        /**
+         * MeaningIn
+         * @description One meaning: goods, or a word that stands around them, with every word for it.
+         */
+        MeaningIn: {
+            /** Amharic */
+            amharic?: string[];
+            /** Broader */
+            broader?: string[];
+            /** Category */
+            category?: string | null;
+            /** English */
+            english?: string[];
+            /** Latin */
+            latin?: string[];
+            /**
+             * What
+             * @default goods
+             * @enum {string}
+             */
+            what: "goods" | "who" | "colour" | "material" | "size" | "condition" | "brand" | "filler" | "head";
+        };
+        /** MeaningOut */
+        MeaningOut: {
+            /** Amharic */
+            amharic: string[];
+            /** Broader */
+            broader: string[];
+            /** By Staff */
+            by_staff: boolean;
+            /** Category */
+            category: string | null;
+            /** Code */
+            code: string;
+            /** English */
+            english: string[];
+            /** From Markx */
+            from_markx: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Latin */
+            latin: string[];
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "goods" | "who" | "colour" | "material" | "size" | "condition" | "brand" | "filler" | "head";
+        };
+        /** MeaningSwitchIn */
+        MeaningSwitchIn: {
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** MeaningsOut */
+        MeaningsOut: {
+            /** Goods */
+            goods: number;
+            /** Total */
+            total: number;
+            /** Words */
+            words: components["schemas"]["MeaningOut"][];
         };
         /** MemberOut */
         MemberOut: {
@@ -10927,7 +11055,7 @@ export interface components {
             number: number;
             /**
              * Part
-             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.
+             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area; 6: the words that the search knows.
              */
             part: number;
             /** Read */
@@ -10948,7 +11076,7 @@ export interface components {
             number: number;
             /**
              * Part
-             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.
+             * @description 1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area; 6: the words that the search knows.
              */
             part: number;
             /** Read */
@@ -11675,6 +11803,13 @@ export interface components {
             delivered?: components["schemas"]["DeliveredToZoneOut"][];
             /** Did You Mean */
             did_you_mean: components["schemas"]["ProductCardOut"][];
+            /** Near */
+            near?: components["schemas"]["ProductCardOut"][];
+            /**
+             * Near Is Elsewhere
+             * @default false
+             */
+            near_is_elsewhere: boolean;
             /** On Cards */
             on_cards?: components["schemas"]["CardFactsOut"][];
             /** Query */
@@ -11683,6 +11818,8 @@ export interface components {
             results: components["schemas"]["ProductCardOut"][];
             /** Total */
             total: number;
+            /** Without */
+            without?: string[];
             /** Zone Code */
             zone_code?: string | null;
         };
@@ -16934,6 +17071,174 @@ export interface operations {
             };
         };
     };
+    list_words_api_v1_admin_search_words_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                only?: "all" | "staff" | "off";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_words_api_v1_admin_search_words_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeaningIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_words_api_v1_admin_search_words__code__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeaningIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_words_back_api_v1_admin_search_words__code__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_words_api_v1_admin_search_words__code__switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeaningSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     zero_results_api_v1_admin_search_zero_results_get: {
         parameters: {
             query?: {
@@ -18841,6 +19146,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: "am" | "en";
+                goods_first?: boolean;
             };
             header?: never;
             path?: never;
@@ -21917,6 +22223,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                once?: boolean;
             };
             header?: never;
             path?: never;
