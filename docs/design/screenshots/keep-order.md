@@ -74,6 +74,15 @@ It cannot be taken back.
 <p><img src="keep-order-sign-in-desktop-en.png" width="48%" alt="The sign-in page, computer, English">
 <img src="keep-order-sign-in-desktop-am.png" width="48%" alt="The sign-in page, computer, Amharic"></p>
 
+## Help
+
+The same, among the answers.
+
+<p><img src="keep-order-help-phone-en.png" width="48%" alt="Help, phone, English">
+<img src="keep-order-help-phone-am.png" width="48%" alt="Help, phone, Amharic"></p>
+<p><img src="keep-order-help-desktop-en.png" width="48%" alt="Help, computer, English">
+<img src="keep-order-help-desktop-am.png" width="48%" alt="Help, computer, Amharic"></p>
+
 ## "I lost my order"
 
 In the bot, or by email.

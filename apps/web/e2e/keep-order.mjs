@@ -248,6 +248,8 @@ try {
     await both(lost, 'help', lang, answer);
   }
   const l = words.en.lostOrder;
+  await main(lost).locator('#help-lost-order').getByRole('link').tap();
+  await lost.waitForURL(`${BASE}/en/lost-order`);
   await main(lost).getByRole('link', { name: l.telegramOpen }).waitFor();
   const shown = await says('/start kept');
   expect(same(buttons(shown).map((one) => one.text), [`Open order ${code}`]), `kept in this Telegram: ${JSON.stringify(buttons(shown))}`);
