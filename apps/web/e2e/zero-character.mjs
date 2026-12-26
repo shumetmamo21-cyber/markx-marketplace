@@ -10,7 +10,8 @@
 // of the site reads.
 import { readFileSync, readdirSync } from 'node:fs';
 
-import { BASE, totp } from './phone.mjs';
+import { BASE } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const SHOP = 'merkato-mobile', PRODUCT = 'tecno-spark-20';
 const ZERO = 'a%00b';
@@ -55,9 +56,8 @@ const visitor = { cookie: '' };
 const buyer = await byNumber('0911000950');
 const seller = await byNumber('0911000901');
 const secret = process.env.MARKX_DEMO_TOTP_SECRET || fail('MARKX_DEMO_TOTP_SECRET is not set');
-// A code of the authenticator opens once: the journey before this one may have used it.
-await new Promise((go) => setTimeout(go, 30_500 - (Date.now() % 30_000)));
-const staff = await session((call) => call('POST', '/auth/staff/sign-in', { phone: '0911000900', password: 'demo-only-staff-password-1', totp_code: totp(secret) }));
+const code = await unusedCode(secret);
+const staff = await session((call) => call('POST', '/auth/staff/sign-in', { phone: '0911000900', password: 'demo-only-staff-password-1', totp_code: code }));
 const shopId = (await seller.call('GET', '/me')).sellers?.[0]?.seller_id ?? fail('no shop');
 
 const KNOWN = { slug: PRODUCT, sellerId: shopId };

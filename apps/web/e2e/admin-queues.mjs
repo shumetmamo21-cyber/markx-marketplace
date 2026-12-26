@@ -13,31 +13,19 @@
 // export, and uploads, sees rendered and takes down a picture.
 // Then a catalogue curator joins and must see only its own queues.
 import { spawnSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 import { teamToken } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
 const SECRET = process.env.MARKX_DEMO_TOTP_SECRET;
 if (!SECRET) throw new Error('set MARKX_DEMO_TOTP_SECRET to the demo staff authenticator secret');
 const shots = process.argv[2];
-
-/** RFC 6238: the current six-digit code for a base-32 secret. */
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
-}
 
 function caller(page) {
   return (method, path, body) => page.evaluate(async ([m, p, b]) => {
@@ -81,7 +69,7 @@ async function staffSignIn(page, phone, password, secret, landing) {
   await page.fill('input[name=password]', password);
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
-    await page.fill('input[name=totp]', totp(secret));
+    await page.fill('input[name=totp]', await unusedCode(secret));
     await page.getByRole('button', { name: 'Sign in' }).click();
     // The form's own refusal, not Next.js's route announcer (also an alert).
     const refusal = page.locator('form [role=alert]');
@@ -117,7 +105,7 @@ async function becomesStaff(browser, watch, staff, phoneNumber, name, role, pass
   const code = inbox.at(-1).text.match(/\b\d{6}\b/)[0];
   expect((await call('POST', '/api/v1/auth/otp/verify', { phone: phoneNumber, code })).status === 200, `${phoneNumber} is not signed in`);
   const secret = (await call('POST', '/api/v1/me/team-invitation/staff-setup', { token })).body.totp_secret;
-  const accepted = await call('POST', '/api/v1/me/team-invitation/accept', { token, name, password, totp_code: totp(secret) });
+  const accepted = await call('POST', '/api/v1/me/team-invitation/accept', { token, name, password, totp_code: await unusedCode(secret) });
   expect(accepted.status === 200, `accept ${accepted.status} ${JSON.stringify(accepted.body)}`);
   await context.close();
   await staff.reload();

@@ -1,9 +1,9 @@
 // What the two journeys of D-124 share: somebody with a 360-pixel phone and a
 // touch screen, against a running API (8000) and web app (3000) filled by
 // scripts/seed_demo.py (DEMO data), and what they can see, hear and do.
-import { createHmac } from 'node:crypto';
 
 import { checkAccessibility } from './a11y.mjs';
+import { totp, unusedCode } from './staff-code.mjs';
 
 export const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
 export const PHONE = { viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true };
@@ -68,18 +68,7 @@ export async function joinTeam(owner, sellerId, person, role = 'manager') {
   return confirmed.body;
 }
 
-/** RFC 6238: the six-digit code of a base-32 secret; `later`: of so many
- * steps of 30 seconds further on. */
-export function totp(secret, later = 0) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + later));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
-}
+export { totp };
 
 const errors = [];
 let cut = false; // the journey itself has taken the connection away
@@ -200,8 +189,8 @@ export async function findOffers(call, enough) {
 }
 
 /** The demo administrator, signed in to the staff area on a desktop screen. A
- * code opens one session, and another journey may have used this half minute's:
- * then the next one. Returns how many were refused. */
+ * code opens one session: one that no journey has used yet (`unusedCode`).
+ * Returns how many were refused. */
 /** `by`: the page they came for, which asks them to sign in first (D-150). */
 export async function signInStaff(page, secret, by = '/en/admin/sign-in') {
   await page.goto(`${BASE}${by}`);
@@ -210,7 +199,7 @@ export async function signInStaff(page, secret, by = '/en/admin/sign-in') {
   await page.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
   for (let refusals = 0; ; refusals += 1) {
     expect(refusals < 3, 'the administrator cannot sign in');
-    await page.fill('input[name=totp]', totp(secret));
+    await page.fill('input[name=totp]', await unusedCode(secret));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([page.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), page.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') return refusals;
     await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);

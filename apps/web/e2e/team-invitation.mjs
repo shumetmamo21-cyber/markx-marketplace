@@ -38,6 +38,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, until, watch } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -294,7 +295,7 @@ try {
     await desk.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
     // A code already taken in this half minute is refused once (replay protection).
     for (let attempt = 1; ; attempt++) {
-      await desk.fill('input[name=totp]', totp(SECRET));
+      await desk.fill('input[name=totp]', await unusedCode(SECRET));
       await desk.getByRole('button', { name: 'Sign in' }).click();
       const went = await Promise.race([desk.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), desk.locator('form [role=alert]').waitFor().then(() => 'refused')]);
       if (went === 'in') break;

@@ -14937,6 +14937,9 @@ None checks less than before. The time that GitHub gives the browser journeys is
 ### 5. New tests
 
 `tests/api/test_d165_i_see_every_order.py` and the journey `e2e/every-order.mjs`. They fail on the code before D-165.
+After the merge one journey on main could not sign in as staff. Every journey uses the same demo administrator, a code opens
+one session, and on a fast machine the codes that a journey before had used added up to the limit of refusals. Now a
+journey waits for a code that none has used (`e2e/staff-code.mjs`); the limit is as it was.
 
 **The independent review** found nothing wrong for checkout, money, stock, sign-in or what the list says about a buyer. It
 found, and this part repairs: after a reported problem a number could be told twice, and the news began again after the goal;
