@@ -52,6 +52,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
 
   if (!keep?.open) return null;
   const address = `${window.location.origin}${link.href}`;
+  const goesTo = keep.email_to ? fill(keep.in_telegram ? k.emailToBoth : k.emailTo, { address: keep.email_to }) : "";
   return (
     <div role="region" aria-labelledby="keep-order" className="space-y-3 border-t border-line pt-3" data-keep-order="">
       <h2 id="keep-order" className={HEADING}>{k.title}</h2>
@@ -66,7 +67,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
       {keep.email_to ? (
         <>
           {/* Read out right after it was sent, and not each time the page opens. */}
-          {sent ? <DoneLine key={keep.email_to} words={fill(k.emailTo, { address: keep.email_to })} className={GOOD} /> : <p className={GOOD}>{fill(k.emailTo, { address: keep.email_to })}</p>}
+          {sent ? <DoneLine key={keep.email_to} words={goesTo} className={GOOD} /> : <p className={GOOD}>{goesTo}</p>}
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
         </>
       ) : null}
@@ -94,7 +95,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
             <span className="block text-sm font-semibold">{k.address}</span>
             <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} className={FIELD} />
           </label>
-          {keep.email_to ? <p className="text-sm">{k.first}</p> : null}
+          {keep.email_can_change ? <p className="text-sm">{k.first}</p> : null}
           {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
           <button type="submit" disabled={busy} className={BUTTON}>{busy ? k.sending : k.send}</button>
         </form>

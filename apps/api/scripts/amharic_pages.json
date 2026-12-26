@@ -1922,6 +1922,7 @@
   "keep.correct": ["/track/[id]"],
   "keep.email": ["/track/[id]"],
   "keep.emailTo": ["/track/[id]"],
+  "keep.emailToBoth": ["/track/[id]"],
   "keep.first": ["/track/[id]"],
   "keep.inTelegram": ["/track/[id]"],
   "keep.lead": ["/track/[id]"],

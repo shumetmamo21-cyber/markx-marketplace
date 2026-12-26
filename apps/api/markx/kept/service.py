@@ -385,7 +385,7 @@ def _email_signature(kept: KeptOrder) -> str:
 
 
 def end_link(kept: KeptOrder, language: str, *, not_mine: bool = False) -> str:
-    """The page of an email where one press ends these emails. What stands after the "#" is never
+    """The page behind an email where one press on a button ends these emails. What stands after the "#" is never
     sent to a server on the way (D-122)."""
     token = f"{'n' if not_mine else 's'}.{kept.id.hex}.{_email_signature(kept)}"
     return f"{get_config().public_origin.rstrip('/')}/{language}/order-emails#{token}"
@@ -397,9 +397,9 @@ _END = re.compile(r"([sn])\.([0-9a-f]{32})\.([0-9a-f]{64})")
 def end_by_email(
     db: Session, *, token: str, again: bool, ip: str | None, now: datetime | None = None
 ) -> tuple[bool, bool]:
-    """One press in an email: nothing more of this order goes to this address; `again` takes a
-    "stop" back. "This is not mine" stays. Returns whether emails go there now, and whether that
-    can be taken back. A link to an address that was corrected since does nothing any more."""
+    """One press on the page behind an email: nothing more of this order goes to this
+    address; `again` takes a "stop" back. "This is not mine" stays. Returns whether emails go there
+    now, and whether that can be taken back. A link to an address that was corrected since does nothing any more."""
     now = now or _now()
     found = _END.fullmatch(token)
     kept = (

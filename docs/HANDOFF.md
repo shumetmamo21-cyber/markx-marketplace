@@ -107,7 +107,7 @@ Part 4 of the founder's request of 26 December 2026. Branch `claude/stoic-einste
 
 1. **A guest calls and has lost the order:** "I lost my order" on the sign-in page. It works where they kept it: in their
    Telegram, or at their address. Whoever kept it nowhere has only the browser's history, and the shop's call.
-2. **Somebody complains about an email that is not theirs:** "This is not mine" in that email ends it with one press.
+2. **Somebody complains about an email that is not theirs:** "This is not mine" in that email opens a page with one button, and that ends it.
 3. **What needs you:** the values P-167-1 to P-167-8, and one try of the bot on a real phone.
 
 **For the next engineer:** everything about a kept order is in `markx/kept/`. News for a guest begin in
