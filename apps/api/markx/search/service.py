@@ -18,16 +18,19 @@ the live offers, so it can be rebuilt at any time (D-051):
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
-from sqlalchemy import Text, delete, event, func, inspect, literal, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Text, cast, delete, event, func, inspect, literal, select
+from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
 from markx.catalog.models import (
+    Attribute,
+    AttributeOption,
+    AttributeOptionTranslation,
     Brand,
     Category,
     CategoryTranslation,
@@ -46,8 +49,10 @@ from markx.core.phone import InvalidPhoneNumber, normalize_phone
 from markx.notifications.models import Outbox
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.orders.models import OrderItem, SellerOrder, SellerOrderStatus
-from markx.search.models import SearchDocument, SearchSynonym
+from markx.search.models import SearchDocument, SearchShopWord, SearchSynonym
 from markx.search.requests import asker, wish_of
+from markx.search.vocabulary import current
+from markx.search.words import near_keys, root, split
 from markx.sellers.models import Seller, SellerStatus
 
 TOPIC_REBUILD = "search.rebuild"
@@ -89,10 +94,13 @@ def _lock_product_rebuild(db: Session, product_id: uuid.UUID) -> None:
     )
 
 
-def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | None:
+def rebuild_document(
+    db: Session, product_id: uuid.UUID, *, new_words: set[str] | None = None
+) -> SearchDocument | None:
     """Write the product's search document from what the database holds now,
     or delete it when buyers may not see the product: not approved (draft,
-    archived, merged) or without a ready photo (D-113)."""
+    archived, merged) or without a ready photo (D-113). `new_words`: whoever rebuilds
+    many writes their words down at the end, once (`_note_words`)."""
     _lock_product_rebuild(db, product_id)
     product = db.get(Product, product_id, populate_existing=True)
     if product is None or not visibility.is_shown(db, product):
@@ -131,6 +139,7 @@ def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | Non
         .order_by(CategoryTranslation.language)
     )
     search_text = normalize_text(" ".join(words))
+    tsv, kinds, spoken = _described(db, product, category, brand, variants)
 
     # The offers a buyer may see, exactly as the product page filters them.
     live = db.execute(
@@ -168,7 +177,8 @@ def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | Non
     )
     values: dict[str, Any] = {
         "search_text": search_text,
-        "tsv": func.to_tsvector("simple", search_text),
+        "tsv": cast(tsv, TSVECTOR),
+        "kinds": sorted(kinds) if kinds is not None else None,
         "skeleton_keys": skeleton_keys(search_text),
         "category_id": category.id,
         "category_path": category.path,
@@ -188,7 +198,132 @@ def rebuild_document(db: Session, product_id: uuid.UUID) -> SearchDocument | Non
         .values(product_id=product.id, **values)
         .on_conflict_do_update(index_elements=[SearchDocument.product_id], set_=values)
     )
+    if new_words is None:
+        _note_words(db, spoken)
+    else:
+        new_words |= spoken
     return db.get(SearchDocument, product.id, populate_existing=True)
+
+
+# What a word of a document belongs to: the goods' own name; its brand, model and versions;
+# its category; the categories above (D-169).
+NAME, BESIDE, CATEGORY, ABOVE = "A", "B", "C", "D"
+# Between two texts, so that no phrase begins in one and ends in the next.
+_APART = 10
+
+
+def _described(
+    db: Session,
+    product: Product,
+    category: Category,
+    brand: Brand | None,
+    variants: Sequence[ProductVariant],
+) -> tuple[str, set[str] | None, set[str]]:
+    """The words of a product by where they stand, each beside its root; what kind of thing it
+    is; and the words themselves."""
+    names = list(
+        db.scalars(
+            select(ProductTranslation.name)
+            .where(ProductTranslation.product_id == product.id)
+            .order_by(ProductTranslation.language)
+        )
+    )
+    aliases = db.scalars(
+        select(ProductAlias.alias)
+        .where(ProductAlias.product_id == product.id)
+        .order_by(ProductAlias.created_at, ProductAlias.id)
+    )
+    chosen = {
+        (code, str(value).lower())
+        for source in (product.specs, *(variant.attribute_values for variant in variants))
+        for code, values in source.items()
+        for value in _facet_values(values)
+    }
+    labels = [
+        label
+        for code, option, label in db.execute(
+            select(Attribute.code, AttributeOption.code, AttributeOptionTranslation.label)
+            .join(AttributeOption, AttributeOption.attribute_id == Attribute.id)
+            .join(AttributeOptionTranslation, AttributeOptionTranslation.option_id == AttributeOption.id)
+            .where(Attribute.code.in_({code for code, _ in chosen}))
+            .order_by(Attribute.code, AttributeOption.position, AttributeOptionTranslation.language)
+        )
+        if (code, option) in chosen
+    ] if chosen else []  # fmt: skip
+    beside = [
+        *([brand.name] if brand is not None else []),
+        *([product.model] if product.model else []),
+        *(variant.model_code for variant in variants if variant.model_code),
+        *aliases,
+        *labels,
+    ]
+    called: dict[str, list[str]] = {}
+    for path, name in db.execute(
+        select(Category.path, CategoryTranslation.name)
+        .join(CategoryTranslation, CategoryTranslation.category_id == Category.id)
+        .where(Category.path.in_(_paths_to(category.path)))
+        .order_by(Category.path, CategoryTranslation.language)
+    ):
+        called.setdefault(path, []).append(name)
+    own = called.pop(category.path, [])
+    above = [name for several in called.values() for name in several]
+
+    places: dict[str, list[str]] = {}
+    spoken: set[str] = set()
+    at = 1
+    for weight, texts in ((NAME, names), (BESIDE, beside), (CATEGORY, own), (ABOVE, above)):
+        for text in texts:
+            for word in split(text):
+                for form in dict.fromkeys((word, root(word))):
+                    places.setdefault(form, []).append(f"{at}{weight}")
+                if not any(char.isdigit() for char in word):
+                    spoken.add(word)
+                at += 1
+            at += _APART
+    # A word may stand at 255 places, and none later than 16383; no real name comes near.
+    tsv = " ".join(f"'{form}':{','.join(found[:200])}" for form, found in places.items())
+
+    words = current(db)
+    kinds: set[str] = set()
+    says = False
+    for name in names:
+        found, named = words.kinds_of(name, brand.name if brand is not None else None)
+        kinds |= found
+        says = says or named
+    if not kinds and says:
+        return tsv, None, spoken
+    if not kinds:
+        for name in own:
+            kinds |= words.kinds_of(name)[0]
+    return tsv, kinds or None, spoken
+
+
+def _paths_to(path: str) -> list[str]:
+    parts = path.split("/")
+    return ["/".join(parts[: count + 1]) for count in range(len(parts))]
+
+
+# The second advisory lock of a rebuild ("MXSW"): it is the last that a transaction takes.
+_WORDS_LOCK = 0x4D585357
+
+
+def _note_words(db: Session, spoken: set[str]) -> None:
+    """The words that no product had yet. Two transactions that write the same new words wait
+    for each other here, one after the other, and never in a circle."""
+    if not spoken:
+        return
+    known = set(
+        db.scalars(select(SearchShopWord.word).where(SearchShopWord.word.in_(sorted(spoken))))
+    )
+    new = sorted(word for word in spoken - known if len(word) <= 100)
+    if not new:
+        return
+    db.execute(select(func.pg_advisory_xact_lock(_WORDS_LOCK)))
+    db.execute(
+        insert(SearchShopWord)
+        .values([{"word": word, "near": near_keys(word)} for word in new])
+        .on_conflict_do_nothing()
+    )
 
 
 def rebuild_all(db: Session) -> int:
@@ -201,8 +336,10 @@ def rebuild_all(db: Session) -> int:
             .union(select(SearchDocument.product_id))
         )
     )
+    spoken: set[str] = set()
     for product_id in sorted(ids):
-        rebuild_document(db, product_id)
+        rebuild_document(db, product_id, new_words=spoken)
+    _note_words(db, spoken)
     return len(ids)
 
 

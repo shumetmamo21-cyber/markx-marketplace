@@ -1,0 +1,290 @@
+"""How what somebody typed meets the goods (D-169; before it D-052 and D-057).
+
+The words are cut into units (`words.py`). **The goods that were asked for** and every word that
+the list does not know (a brand, a model) must be there; what stands around them (a colour,
+"for women", a number) only decides which stands first. A unit is met, the best first:
+
+6. by the word itself, in the goods' own name; 5. by the same word in the other language, or
+another word for it; 4. by a narrower kind ("shoes": sneakers), or by its category where the
+name says nothing; 3. by a word that begins like it; 2. by one that sounds alike; 1. by the
+names of its category and of those above it.
+
+**A thing is what its name says that it is.** A phone charger holds the word "phone", and is
+another kind of goods: such a one stands behind everything that fits, and where nothing fits
+the search has no result, and shows it under "goods that are near".
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import Integer, Text, and_, case, cast, false, func, literal, or_, select, true
+from sqlalchemy.dialects.postgresql import ARRAY, TSQUERY
+from sqlalchemy.orm import Session
+
+from markx.catalog.models import Brand, Category
+from markx.search.models import SearchDocument, SearchShopWord
+from markx.search.vocabulary import current
+from markx.search.words import (
+    FILLER,
+    GOODS,
+    OPPOSITE,
+    Unit,
+    Words,
+    distance,
+    near_keys,
+    nearest,
+    root,
+)
+
+MAX_WORDS = 8
+TYPED, SAME, KIND, BEGINS, ALIKE, OF_CATEGORY = 6, 5, 4, 3, 2, 1
+_OWN = "AB"
+# So many words of the shops are compared with one that was typed with a mistake.
+_COMPARED = 500
+
+
+def _lexeme(word: str) -> str:
+    # Normalised words hold letters and digits only: nothing to escape.
+    return f"'{word}'"
+
+
+def _phrase(roots: Sequence[str], where: str) -> str:
+    mark = f":{where}" if where else ""
+    return "(" + " <-> ".join(f"{_lexeme(word)}{mark}" for word in roots) + ")"
+
+
+def _any_order(roots: Sequence[str], where: str) -> str:
+    mark = f":{where}" if where else ""
+    return "(" + " & ".join(f"{_lexeme(word)}{mark}" for word in roots) + ")"
+
+
+def _meets(parts: Iterable[str]) -> Any:
+    text = " | ".join(dict.fromkeys(parts))
+    if not text:
+        return false()
+    return SearchDocument.tsv.op("@@")(cast(literal(text, type_=Text), TSQUERY))
+
+
+def _one_of(codes: Iterable[str]) -> Any:
+    return SearchDocument.kinds.op("&&")(cast(literal(sorted(codes), ARRAY(Text)), ARRAY(Text)))
+
+
+@dataclass(slots=True)
+class _Wanted:
+    """One unit with everything that may meet it."""
+
+    unit: Unit
+    same: list[tuple[str, ...]]
+    begins: list[str]
+    alike: list[str]
+    also: list[tuple[str, ...]]
+
+    @property
+    def codes(self) -> tuple[str, ...]:
+        return self.unit.codes
+
+    def _typed(self, where: str) -> list[str]:
+        roots = self.unit.roots
+        if len(roots) == 1:
+            return [_phrase(roots, where)]
+        return [_phrase(roots, where), _any_order(roots, where), _phrase(["".join(roots)], where)]
+
+    def _parts(self, where: str) -> dict[int, list[str]]:
+        mark = f"*{where}"
+        return {
+            TYPED: self._typed(where),
+            SAME: [_phrase(one, where) for one in (*self.same, *self.also)],
+            BEGINS: [f"{_lexeme(one)}:{mark}" for one in self.begins],
+            ALIKE: [_phrase([one], where) for one in self.alike],
+        }
+
+    def is_there(self) -> Any:
+        parts = [part for several in self._parts("").values() for part in several]
+        kinds = _one_of(self.codes) if self.unit.what == GOODS else false()
+        return or_(_meets(parts), kinds)
+
+    def how_well(self) -> Any:
+        own = self._parts(_OWN)
+        whens = [(_meets(own[TYPED]), TYPED)]
+        if own[SAME]:
+            whens.append((_meets(own[SAME]), SAME))
+        if self.unit.what == GOODS:
+            whens.append((_one_of(self.codes), KIND))
+        if own[BEGINS]:
+            whens.append((_meets(own[BEGINS]), BEGINS))
+        if own[ALIKE]:
+            whens.append((_meets(own[ALIKE]), ALIKE))
+        whens.append((self.is_there(), OF_CATEGORY))
+        return case(*whens, else_=0)
+
+
+@dataclass(slots=True)
+class Plan:
+    """What a search looks for."""
+
+    words: Words
+    must: list[_Wanted]
+    may: list[_Wanted]
+    head: tuple[str, ...]
+
+    def is_there(self) -> Any:
+        return and_(true(), *(one.is_there() for one in self.must))
+
+    def fits(self) -> Any:
+        """2: the goods that were asked for. 1: nobody can tell. 0: goods of another kind."""
+        if not self.head:
+            return literal(1, Integer)
+        return case(
+            (_one_of(self.head), 2), (SearchDocument.kinds.is_(None), 1), else_=0
+        )  # fmt: skip
+
+    def around(self) -> Any:
+        """How much of what stands around the goods is there; what says the opposite ("for men")
+        counts against it."""
+        score: Any = literal(0, Integer)
+        for one in self.may:
+            score = score + case((one.is_there(), 2), else_=0)
+            against = {other for code in one.codes for other in OPPOSITE.get(code, ())}
+            if against:
+                parts = [_phrase(roots, _OWN) for roots in self.words.same(sorted(against))]
+                score = score - case((and_(_meets(parts), ~one.is_there()), 3), else_=0)
+        return score
+
+    def how_well(self) -> Any:
+        grades = [one.how_well() for one in self.must]
+        return func.least(*grades) if len(grades) > 1 else grades[0]
+
+    def near(self, db: Session) -> Any | None:
+        """How near other goods are, for when nothing fits; 0 for what is not near at all."""
+        whens: list[tuple[Any, int]] = []
+        if self.head:
+            whens.append((_one_of(self.head), 5))
+        some = [one for one in (*self.must, *self.may) if one.unit.what in (None, GOODS)]
+        if some:
+            whens.append((or_(*(_meets(part for number, several in one._parts(_OWN).items()
+                                       if number != BEGINS for part in several)
+                                for one in some)), 4))  # fmt: skip
+        if self.head:
+            above = self.words.above(self.head) - set(self.head)
+            if above:
+                whens.append((_one_of(above), 3))
+            slugs = {self.words.meanings[code].category for code in self.head} - {None, "other"}
+            paths = list(db.scalars(select(Category.path).where(Category.slug.in_(slugs))))
+            if paths:
+                whens.append(
+                    (
+                        or_(*(or_(SearchDocument.category_path == path,
+                                  SearchDocument.category_path.startswith(f"{path}/"))
+                              for path in paths)),
+                        2,
+                    )
+                )  # fmt: skip
+        return case(*whens, else_=0) if whens else None
+
+
+def _brands_among(db: Session, words: Sequence[str]) -> frozenset[str]:
+    """A word that is a brand here names no fruit: Apple."""
+    return frozenset(
+        db.scalars(select(func.lower(Brand.name)).where(func.lower(Brand.name).in_(words)))
+    )
+
+
+def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list[str]]]:
+    """For each word: whether some product has it, and else which of their words were meant."""
+    out: dict[str, tuple[bool, list[str]]] = {}
+    for word in typed:
+        rows = db.execute(
+            select(SearchShopWord.word, SearchShopWord.word == word)
+            .where(
+                or_(
+                    SearchShopWord.word == word,
+                    SearchShopWord.near.op("&&")(
+                        cast(literal(near_keys(word), ARRAY(Text)), ARRAY(Text))
+                    ),
+                )
+            )
+            .order_by((SearchShopWord.word == word).desc(), SearchShopWord.word)
+            .limit(_COMPARED)
+        ).all()
+        is_theirs = any(root(found) == root(word) for found, _ in rows)
+        out[word] = (
+            is_theirs,
+            [] if is_theirs else [w for w, _ in nearest(word, (r[0] for r in rows))],
+        )
+    return out
+
+
+def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
+    """`typing`: the last word may be only its beginning."""
+    words = current(db)
+    typed = normalized.split(" ")[:MAX_WORDS]
+    units = words.read(" ".join(typed), near=True, as_they_are=_brands_among(db, typed))
+    said = [unit for unit in units if unit.what != FILLER and any(len(w) > 1 for w in unit.words)]
+    units = said or units
+    if not units:
+        return None
+
+    # A word that the list does not know, or knows only by guessing: the shops may have it.
+    guessed = [unit for unit in units if len(unit.words) == 1 and (not unit.codes or unit.meant)]
+    asked = [
+        unit.words[0]
+        for unit in guessed
+        if not _has_digit(unit.words[0]) and len(unit.words[0]) > 1
+    ]
+    theirs = _shop_words(db, asked)
+    wanted: list[_Wanted] = []
+    for unit in units:
+        is_theirs, alike = (
+            theirs.get(unit.words[0], (False, [])) if unit in guessed else (False, [])
+        )
+        if unit.meant and is_theirs:
+            unit.codes, unit.meant, unit.what = (), (), None
+        elif unit.meant and alike:
+            by_list = min(distance(unit.words[0], one) for one in unit.meant)
+            by_shops = min(distance(unit.words[0], one) for one in alike)
+            if by_shops + 0.2 < by_list:
+                unit.codes, unit.meant, unit.what = (), (), None
+        is_last = unit is units[-1]
+        begins: list[str] = []
+        if len(unit.words) == 1 and (not unit.codes or unit.meant or (typing and is_last)):
+            begins = [unit.words[0]] if len(unit.words[0]) > 1 or typing else []
+            if not unit.codes and not is_theirs and not alike and is_last:
+                codes = words.begins(unit.words[0])
+                if codes:
+                    unit.codes, unit.what = tuple(codes), GOODS
+        also = [tuple(root(word) for word in one.split(" ")) for one in unit.also]
+        for one in unit.also:
+            more = [found for found in words.read(one) if found.codes and found.what == GOODS]
+            if len(more) == 1:
+                unit.codes, unit.what = (*unit.codes, *more[0].codes), GOODS
+        same = words.same(unit.codes)
+        same += [("".join(one),) for one in same if len(one) == 2]
+        wanted.append(_Wanted(unit, same, begins, [root(one) for one in alike], also))
+
+    head_unit = words.head(units)
+    head = head_unit.codes if head_unit is not None else ()
+    must = [one for one in wanted if one.unit is head_unit
+            or (one.unit.what in (None, "head") and not one.unit.codes and not _is_number(one.unit))
+            or (one.unit.what == GOODS and head_unit is None)]  # fmt: skip
+    if not must:
+        must = wanted
+    may = [one for one in wanted if not any(one is other for other in must)]
+    return Plan(words, must, may, head)
+
+
+def _has_digit(word: str) -> bool:
+    return any(char.isdigit() for char in word)
+
+
+_MEASURES = frozenset({"gb", "tb", "mb", "ml", "l", "kg", "g", "cm", "mm", "m", "w", "v", "mah",
+                       "inch", "in", "pcs", "x", "k", "hz", "a", "ah", "ኪሎ", "ሊትር", "ኢንች"})  # fmt: skip
+
+
+def _is_number(unit: Unit) -> bool:
+    """13, 42, 128gb, 20w: it says which one, and not what."""
+    word = unit.words[0]
+    rest = word.lstrip("0123456789")
+    return len(unit.words) == 1 and rest != word and (not rest or rest in _MEASURES)

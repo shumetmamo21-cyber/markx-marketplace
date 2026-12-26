@@ -89,6 +89,8 @@ class SearchOut(ApiModel):
     results: list[ProductCardOut]
     # Offered when nothing matched (D.8): the nearest products by spelling.
     did_you_mean: list[ProductCardOut]
+    # Offered when nothing matched: goods of the same or a near kind that can be ordered (D-169).
+    near: list[ProductCardOut] = Field(default_factory=list)
     # For each card above, in its order: its price, shop and rating (D-123).
     on_cards: list[CardFactsOut] = Field(default_factory=list)
 
