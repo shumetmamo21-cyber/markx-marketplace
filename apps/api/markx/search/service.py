@@ -294,7 +294,12 @@ def _described(
         return tsv, None, spoken
     by_category = {code for name in own for code in words.kinds_of(name)[0]}
     kinds |= words.together_with(kinds, by_category) if kinds else by_category
-    return tsv, kinds or None, spoken
+    if not kinds:
+        return tsv, None, spoken
+    # What its categories are called: "furniture" finds a lamp that stands there, after the rest.
+    places_of = {code for name in (*own, *above) for code in words.kinds_of(name)[0]}
+    kinds |= {f"~{code}" for code in places_of if code[0] not in "=?"}
+    return tsv, kinds, spoken
 
 
 def _paths_to(path: str) -> list[str]:

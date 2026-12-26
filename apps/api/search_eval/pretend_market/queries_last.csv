@@ -1,0 +1,103 @@
+query,expected,kind,mistake,source
+fast charger,type-c-adapter-am,english,no,made up
+jeans for men,jeans-men-blue-am,english,no,made up
+womens sweter,knit-ladies-am,english,yes,made up
+red heels,heels-red-am,english,no,made up
+flip flops,house-slipper-am,english,no,made up
+handbag for women,handbag-leather-am,english,no,made up
+couch,sofa-3-grey-am,english,no,made up
+wardrob,kumsatin-3door-am,english,yes,made up
+cooking pots,pots-steel-set-am,english,no,made up
+gas cooker,gas-stove-2-am,english,no,made up
+curtians,window-drapes-am,english,yes,made up
+hair oil,coconut-hair-am,english,no,made up
+car battery,battery-70ah-am,english,no,made up
+electric motorbike,emoto-am,english,no,made up
+football,ball-size5-am,english,no,made up
+dipers,nappy-4-am,english,yes,made up
+baby bottle,tuto-250-am,english,no,made up
+ground coffee,buna-roasted-am,english,no,made up
+water tank,roto-1000-am,english,no,made up
+smart tv,hisense-43-smart,english,no,made up
+wireles mouse,mouse-cordless,english,yes,made up
+extension cord,socket-strip-5,english,no,made up
+ethiopian jazz,ethiojazz-album,english,no,made up
+habesha dress,kemis-tilf-am,english,no,made up
+cookbook,wot-recipes-pdf-am,english,no,made up
+windows key,win11-pro-am,english,no,made up
+hp laptop,elitebook-840-used,english,no,made up
+resume templete,cv-word-form,english,yes,made up
+bycicle,mtb-26,english,yes,made up
+perfume,cologne-men-am|vanilla-edp-women,english,no,made up
+washing powder,omo-3kg,english,no,made up
+mobile phone,tecno-spark-20-am|galaxy-a15-blue|itel-button-torch,english,no,made up
+kids pajamas,pj-kids-warm,english,no,made up
+lalibela picture,lalibela-digital-am,english,no,made up
+ፍርጅ,lg-fridge-180,amharic,yes,made up
+ማተሚያ ማሽን,canon-3in1,amharic,no,made up
+ብሉቱዝ ስፒከር,jbl-speaker-splash,amharic,no,made up
+ፓወር ባክ,oraimo-20000,amharic,yes,made up
+የስልክ ከቨር,silicone-case-a15,amharic,no,made up
+የአበባ ቀሚስ,floral-maxi,amharic,no,made up
+የዝናብ ጃኬት,rain-jacket-hood,amharic,no,made up
+የወንድ ጫማ,oxford-brown-42|runner-unisex,amharic,no,made up
+የተማሪ ቦርሳ,backpack-school-wp,amharic,no,made up
+ሻንታ,trolley-case-xl,amharic,yes,made up
+የእንጨት አልጋ,bed-double-wood,amharic,no,made up
+የጥናት ጠረፔዛ,study-desk-drawer,amharic,yes,made up
+ፔርሙስ,flask-tea-1l,amharic,no,made up
+ፍላሽ,flash-64gb,amharic,no,made up
+የሰውነት ሎሽን,shea-lotion-400,amharic,no,made up
+የመኪና ጎማ,tyre-195-65,amharic,no,made up
+ሄልሜት,helmet-fullface,amharic,no,made up
+የውሻ ቀለብ,dog-food-10kg,amharic,no,made up
+መዝገብ ቃላት,dictionary-en-am,amharic,yes,made up
+የልጅ ጋሪ,stroller-fold,amharic,no,made up
+አርቲፊሻል አበባ,silk-flowers-vase,amharic,no,made up
+የቤት ቀለም,wall-paint-white-20,amharic,no,made up
+መሰርስሪያ,drill-bosch-650,amharic,yes,made up
+ዱምቤል,dumbbell-pair-5kg,amharic,no,made up
+ኢርፎን,earbuds-white-case,amharic,no,made up
+የጁስ ማሽን,blender-2jar,amharic,no,made up
+ቴሌቪዥ,hisense-43-smart,amharic,yes,made up
+የእጅ ሰአት,watch-men-steel,amharic,no,made up
+የአንገት ሀብል,necklace-cross-silver,amharic,no,made up
+የሰርግ ካርድ,wedding-card-file,amharic,no,made up
+የቡና ስኒ,sini-set-6,amharic,no,made up
+የወንድ ሱፍ,suit-navy-2pc,amharic,no,made up
+ሳሙና,soap-bar-6|omo-3kg,amharic,no,made up
+ካናቴራ,tee-black-men,amharic,no,made up
+wefram gabi,gabi-heavy,latin_amharic,no,made up
+yetsegur madrekiya,hairdryer-2000w,latin_amharic,no,made up
+google play kard,gplay-10usd,latin_amharic,no,made up
+englizegna timhirt be audio,learn-english-audio,latin_amharic,no,made up
+yebuna siel,coffee-poster-print,latin_amharic,no,made up
+ruz,basmati-5kg,latin_amharic,no,made up
+yetetekeme laptop,elitebook-840-used,latin_amharic,no,made up
+bunama chama,oxford-brown-42,latin_amharic,no,made up
+yelijoch mechawecha,rc-car-toy,latin_amharic,no,made up
+yedish resiver,dish-and-decoder,latin_amharic,no,made up
+debetr,notebooks-12,latin_amharic,yes,made up
+samsung silk,galaxy-a15-blue,latin_amharic,no,made up
+yeset shito,vanilla-edp-women,latin_amharic,no,made up
+yesalon mintaf,living-rug-2x3,latin_amharic,no,made up
+yegidgda seat,clock-wood-round,latin_amharic,yes,made up
+berchuma,stool-carved,latin_amharic,no,made up
+yemekina zeyt,motor-oil-4l,latin_amharic,no,made up
+yoga mintaf,yoga-mat-purple,latin_amharic,no,made up
+yeset kemis,floral-maxi|kemis-tilf-am,latin_amharic,no,made up
+matric fetena,g12-exam-pdf,latin_amharic,no,made up
+antivrus,kaspersky-1y,latin_amharic,yes,made up
+button silk,itel-button-torch,latin_amharic,no,made up
+chama leset,heels-red-am|runner-unisex|house-slipper-am,latin_amharic,no,made up
+megarja,window-drapes-am,latin_amharic,yes,made up
+yeinjera mitad,mitad-electric-am,latin_amharic,no,made up
+jebnea,jebena-clay-am,latin_amharic,yes,made up
+begena mezmur,begena-mp3-am,latin_amharic,no,made up
+nech netela,netela-tibeb,latin_amharic,no,made up
+yebahil libs,kemis-tilf-am|netela-tibeb|gabi-heavy|bahil-men-set-am,latin_amharic,no,made up
+yeegir kaws,ball-size5-am,latin_amharic,yes,made up
+yekoda qebeto,belt-handmade-am,latin_amharic,no,made up
+eskribto,pens-blue-50,latin_amharic,no,made up
+yelijoch metshaf,teret-kids-am,latin_amharic,no,made up
+dinkaun,tent-4p,latin_amharic,yes,made up

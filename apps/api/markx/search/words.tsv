@@ -1,6 +1,6 @@
 what	code	category	broader	english	amharic	latin
 goods	phone	phones		phone; mobile; mobile phone; smartphone; smart phone; cell phone; cellphone; handset	ስልክ; ሞባይል; ሞባይል ስልክ; ስማርት ስልክ; ስማርትፎን; ስማርት ፎን; የእጅ ስልክ; ተንቀሳቃሽ ስልክ	silk; selk; slk; silik; mobayl; mobile silk; smart silk; yeij silk
-goods	feature-phone	phones	phone	feature phone; button phone; keypad phone	ባለ ቁልፍ ስልክ; ቁልፍ ስልክ	bale kulf silk; kulf silk
+goods	feature-phone	phones	phone	feature phone; button phone; keypad phone	ባለ ቁልፍ ስልክ; ቁልፍ ስልክ; በተን ስልክ	bale kulf silk; kulf silk; button silk; beten silk
 goods	tablet	phones		tablet; tablet pc; ipad; tab	ታብሌት; ታብሌት ኮምፒውተር; አይፓድ	tablet; tablat; aypad
 goods	smartwatch	phones	timepiece	smart watch; smartwatch; fitness band; fitness tracker; smart band	ስማርት ሰዓት; ስማርት ዋች	smart seat; smart sahat
 goods	sim-card	phones		sim card; sim	ሲም ካርድ; ሲም	sim kard
@@ -79,7 +79,7 @@ goods	raincoat	clothing	outerwear	raincoat; rain coat; rain jacket; poncho	የ�
 goods	outerwear	clothing	clothes	outerwear	የብርድ ልብስ ጃኬት	
 goods	sweater	clothing	clothes	sweater; jumper; pullover; cardigan; sweatshirt; jersey sweater	ሹራብ; ስዌተር; ካርዲጋን	shurab; sweter; shurrab
 goods	hoodie	clothing	sweater	hoodie; hooded sweatshirt; hoody	ሁዲ; ኮፍያ ያለው ሹራብ; ሁዲ ሹራብ	hudi; hoodi
-goods	suit	clothing	clothes	suit; mens suit; three piece suit; tuxedo; formal suit	ሙሉ ልብስ; ሱፍ ልብስ; የወንዶች ሙሉ ልብስ; ሱት	mulu libs; suf libs; sut
+goods	suit	clothing	clothes	suit; mens suit; three piece suit; tuxedo; formal suit	ሙሉ ልብስ; ሱፍ ልብስ; የወንዶች ሙሉ ልብስ; ሱት; ሱፍ	mulu libs; suf libs; sut; suf
 goods	vest	clothing	clothes	vest; waistcoat; singlet; undershirt	ሰደርያ; ሰደሪያ; የውስጥ ካናቴራ; ቬስት	sederya; sederiya
 goods	tracksuit	clothing	clothes	tracksuit; track suit; sportswear; sweatpants; joggers; jogging suit; gym clothes; sports wear	ቱታ; የስፖርት ልብስ; የስፖርት ቱታ	tuta; yesport libs; yesport tuta
 goods	football-jersey	sports-and-outdoors	clothes	football jersey; soccer jersey; jersey; football shirt; team shirt	ማሊያ; የእግር ኳስ ማሊያ; የኳስ ማሊያ	maliya; malya; yekuas maliya
@@ -178,7 +178,7 @@ goods	cutting-board	kitchen	kitchenware	cutting board; chopping board	መክተ�
 goods	food-container	kitchen		food container; lunch box; food storage container; lunchbox; plastic container; storage container; tupperware; containers; food box; airtight container; spice jar; jar	ምሳ ዕቃ; የምሳ ዕቃ; የምግብ ማስቀመጫ; የፕላስቲክ ዕቃ; የቅመም ማስቀመጫ; የምሳ ሳጥን; የምግብ ዕቃ	misa eka; yemisa eka; yemegeb maskemecha; msa eka
 goods	thermos	kitchen		thermos; vacuum flask; thermos flask; flask; tea thermos; coffee thermos	ፔርሙዝ; ቴርሞስ; ፔርሙስ; የሻይ ፔርሙዝ; ፐርሙስ	permuz; permus; termos; permuze
 goods	water-bottle	kitchen		water bottle; bottle; drinking bottle; sports bottle; steel bottle; bottles	የውሃ ጠርሙስ; የውሃ ኮዳ; ጠርሙስ; ኮዳ; የውሃ መያዣ	yewuha koda; yewuha termus; termus
-goods	water-container	kitchen		jerrycan; jerry can; water container; bucket; water tank; plastic bucket; water barrel; basin; wash basin; barrel; pail; washing basin	ጀሪካን; ባልዲ; በርሜል; ጄሪካን; የውሃ ታንከር; ሳፋ; የውሃ ጀሪካን; የልብስ ማጠቢያ ሳፋ	jerikan; baldi; bermil; safa; jerican; berimel
+goods	water-container	kitchen		jerrycan; jerry can; water container; bucket; water tank; plastic bucket; water barrel; basin; wash basin; barrel; pail; washing basin; roto; water storage tank	ጀሪካን; ባልዲ; በርሜል; ጄሪካን; የውሃ ታንከር; ሳፋ; የውሃ ጀሪካን; የልብስ ማጠቢያ ሳፋ; ሮቶ; የውሃ ሮቶ; የውሃ ማጠራቀሚያ	jerikan; baldi; bermil; safa; jerican; berimel; roto; yewuha tanker
 goods	grater	kitchen	kitchenware	grater	መፈግፈጊያ	mefigfegiya
 goods	mortar	kitchen	kitchenware	mortar and pestle; mortar; pestle; spice grinder mortar	ሙቀጫ; ሙቀጫና ዘነዘና; ዘነዘና; የቡና ሙቀጫ	mukecha; mukechana zenezena; mukecha ena zenezena; mukacha
 goods	apron	kitchen		apron; kitchen apron	ሽርጥ; የኩሽና ሽርጥ; የማእድ ቤት ሽርጥ; የወጥ ቤት ሽርጥ	shrt; yekushina shirt
@@ -226,7 +226,7 @@ goods	wall-art	home-decor		wall art; painting; canvas art; poster; wall decor; c
 goods	wall-sticker	home-decor		wallpaper; wall sticker; wall paper; stickers; sticker; decal; wall stickers	ዎልፔፐር; የግድግዳ ወረቀት; ስቲከር; ዋልፔፐር; የግድግዳ ስቲከር	wolpeper; walpeper; stiker; yegidgida wereket
 goods	vase	home-decor		vase; flower vase; vases	የአበባ ማስቀመጫ; ቫዝ; የአበባ ዕቃ	yeabeba maskemecha; yabeba maskemecha; vaz
 goods	artificial-flower	home-decor	flower	artificial flowers; artificial flower; artificial plant; plastic flowers; fake flowers; silk flowers	አርቴፊሻል አበባ; ሰው ሰራሽ አበባ; የፕላስቲክ አበባ; አርቲፊሻል አበባ	artifishal abeba; yeplastik abeba
-goods	flower	home-decor		flower; flowers; bouquet; roses; rose; flower bouquet; fresh flowers	አበባ; አበቦች; ጽጌረዳ; የአበባ እቅፍ; እቅፍ አበባ	abeba; abebba; tsigereda; ababa abeba
+goods	flower	home-decor		flower; flowers; bouquet; roses; rose; flower bouquet; fresh flowers; floral; flowery; flower pattern	አበባ; አበቦች; ጽጌረዳ; የአበባ እቅፍ; እቅፍ አበባ; አበባማ; አበባ ያለው; ባለ አበባ	abeba; abebba; tsigereda; ababa abeba
 goods	storage-box	home-decor		storage box; organizer; storage basket; laundry basket; box; storage boxes; plastic box; closet organizer; drawer organizer	ሳጥን; የማስቀመጫ ሳጥን; የልብስ ቅርጫት; የፕላስቲክ ሳጥን; ካርቶን; የልብስ ማስቀመጫ	yelibs kirchat; karton; yelibs maskemecha
 goods	home-decoration	home-decor		home decor; decoration; decorations; decor; ornament; home decoration; decorative items; showpiece	የቤት ማስዋቢያ; ማስዋቢያ; ጌጥ ዕቃ; የቤት ጌጥ; ዲኮር	maswabiya; yebet maswabiya; yebet get; dekor
 goods	christmas-tree	home-decor		christmas tree; christmas decoration; christmas lights; christmas decorations	የገና ዛፍ; የገና ጌጥ; የገና መብራት; የገና ማስዋቢያ	yegena zaf; yegena get; gena zaf
@@ -389,7 +389,7 @@ goods	paint	other		wall paint; house paint; spray paint; emulsion paint; interio
 goods	generator	other		generator; petrol generator; diesel generator; power generator; generators; silent generator; inverter generator	ጄኔሬተር; ጀነሬተር; የናፍጣ ጄኔሬተር; ጀኔሬተር; የኤሌክትሪክ ጄኔሬተር; የቤንዚን ጄኔሬተር	jenereter; generater; genereter; jeneretor; jeneratar
 goods	lock	other		lock; padlock; door lock; security lock; key lock; locks; smart lock; combination lock; padlocks; digital lock; chain lock	ቁልፍ; ጓጉንቸር; የበር ቁልፍ; ጋጉንቸር; ቁልፎች; ጓጉንቸሮች; ጓንጉንቸር	kulf; guagunicher; yeber kulf; qulf; guagunecher; gwagunicher; kolf; gagunchr
 goods	switch-socket	other		smart plug; switch and socket; electrical fittings	ማብሪያና ሶኬት; የኤሌክትሪክ መግጠሚያ	
-goods	pet-food	other		pet food; bird food; fish food; pet snacks	የቤት እንስሳት ምግብ; የእንስሳት ምግብ; የወፍ ምግብ	
+goods	pet-food	other		pet food; bird food; fish food; pet snacks	የቤት እንስሳት ምግብ; የእንስሳት ምግብ; የወፍ ምግብ; የእንስሳት ቀለብ; ቀለብ	
 goods	pet-supply	other		pet supplies; pet carrier; pet bowl; dog bowl; cat toy; dog toy; pet cage; cat carrier	የድመት ቤት; የቤት እንስሳት ዕቃ	yedimet bet; yewsha maseriya
 goods	garden-tool	other		garden tools; gardening tools; garden sprayer; gardening set; sprinkler; garden tool set; garden gloves; gardening tool; sprayer	የአትክልት መሣሪያ; ማጭድ; የአትክልት ጓንት	yatkilt mesariya; yeatkilt mesariya; machid
 goods	seed	other		seeds; vegetable seeds; flower seeds; seed; tomato seeds; onion seeds; plant seeds; carrot seeds	ዘር; የአትክልት ዘር; የአበባ ዘር; የቲማቲም ዘር; ዘሮች; የጎመን ዘር; የሽንኩርት ዘር; የአትክልት ዘሮች	zer; yeatkilt zer; yatkilt zer; yeabeba zer
@@ -674,8 +674,8 @@ goods	electrical-plug	other	switch-socket	plug; plugs	ስፒና	spina
 goods	light-switch	other	switch-socket	light switch; switch; switches; wall switch	ማብሪያ ማጥፊያ; ማብሪያና ማጥፊያ; ማብሪያ; የመብራት ማብሪያ	mabriya; mabriya matfiya; yemebrat mabriya
 goods	circuit-breaker	other	switch-socket	circuit breaker; breaker	ብሬከር	breker; breiker
 goods	electric-wire	other	switch-socket	electric wire; electric cable; electrical wire; electrical cable	የኤሌክትሪክ ሽቦ; የኤሌክትሪክ ገመድ	yeelektrik shibo; yeelektrik gemed
-goods	dog-food	other	pet-food	dog food; puppy food; dry dog food	የውሻ ምግብ	yewusha migib; yewsha megeb; yewusha megeb
-goods	cat-food	other	pet-food	cat food	የድመት ምግብ	yedimet migib; yedimet megeb
+goods	dog-food	other	pet-food	dog food; puppy food; dry dog food	የውሻ ምግብ; የውሻ ቀለብ	yewusha migib; yewsha megeb; yewusha megeb; yewusha keleb
+goods	cat-food	other	pet-food	cat food	የድመት ምግብ; የድመት ቀለብ	yedimet migib; yedimet megeb
 goods	cat-litter	other	pet-supply	cat litter; cat litter sand; litter box	የድመት አሸዋ	yedimet ashewa
 goods	chicken-feed	other	pet-food	chicken feed; animal feed	የዶሮ መኖ; የእንስሳት መኖ; መኖ	meno; yedoro meno
 goods	dog-collar	other	pet-supply	dog collar; dog leash; dog belt; dog chain	የውሻ ሰንሰለት; የውሻ ማሰሪያ; የውሻ ቀበቶ	yewusha senselet; yewusha maseriya
@@ -847,7 +847,6 @@ size	bathroom			bathroom	መታጠቢያ ቤት	metatebiya bet
 size	outdoor			outdoor; garden	ከቤት ውጭ; ግቢ	gibi
 size	kitchen-electric			for home	ለቤት	
 size	set			set; pack; pair; kit; bundle; pcs; pieces; piece	ስብስብ; ጥንድ; ሴት ዕቃ; ጥቅል	sibsib; tind; tiqil
-size	floral			floral; flowery; flower pattern	አበባማ; አበባ ያለው; ባለ አበባ	abebama; bale abeba
 size	summer			summer	የበጋ; በጋ	yebega; bega
 size	winter			winter; warm	የክረምት; ክረምት; የብርድ	yekremt; kremt; yebird
 size	sleeve			long sleeve; short sleeve; sleeveless	ረጅም እጅጌ; አጭር እጅጌ; እጅጌ	rejim ijge

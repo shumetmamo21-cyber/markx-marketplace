@@ -37,6 +37,7 @@ from markx.search.words import (
     Unit,
     Words,
     distance,
+    is_another_word,
     near_keys,
     nearest,
     root,
@@ -111,9 +112,16 @@ class _Wanted:
         }
 
     def is_there(self) -> Any:
-        parts = [part for several in self._parts("").values() for part in several]
-        kinds = _one_of([*self.codes, *self.wider]) if self.unit.what == GOODS else false()
-        return or_(_meets(parts), kinds)
+        anywhere = _meets(part for several in self._parts("").values() for part in several)
+        if self.unit.what != GOODS:
+            return anywhere
+        # The name of its category is read as a whole: "home" of "home and kitchen" is no
+        # furniture. A name that nobody can read, or was not read yet, is met wherever it can.
+        return or_(
+            _meets(part for several in self._parts(_OWN).values() for part in several),
+            _one_of([*self.codes, *self.wider, *(f"~{code}" for code in self.codes)]),
+            and_(SearchDocument.kinds.is_(None), anywhere),
+        )
 
     def how_well(self) -> Any:
         own = self._parts(_OWN)
@@ -261,7 +269,7 @@ def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list
             found = [one for one in found if one.isascii() != word.isascii()]
             alike = [one for one, far in nearest(bare, found) if far <= _SAME_NAME]
         else:
-            alike = [one for one, _ in nearest(bare, found)]
+            alike = [one for one, _ in nearest(bare, found) if not is_another_word(bare, one)]
         out[word] = (is_theirs, alike)
     return out
 

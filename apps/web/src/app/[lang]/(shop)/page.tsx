@@ -34,15 +34,15 @@ function Shelf({ id, title, all, allWords, children }: { id: string; title: stri
 // Products first, not words (the founder, D-123): a still banner, the broad
 // categories with their pictures, then the products: popular, newly added
 // and the best prices, all in stock. What each row holds is the API's
-// answer; the page only draws it. A product may stand in more than one of
-// them, as it does while MarkX has only a few.
+// answer; the page only draws it. While MarkX has only a few products each
+// stands in one row (D-169), and a row without any is not drawn.
 export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
   const api = await serverApi();
   const [categories, found] = await Promise.all([
-    api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
+    api.GET("/api/v1/catalog/categories", { params: { query: { lang, goods_first: true } } }),
     api.GET("/api/v1/search/shelves", { params: { query: { lang } } }),
   ]);
   // The broad categories only (D-114): each category's own page lists the
@@ -93,9 +93,11 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           <Shelf id="popular" title={t.home.popular} all={`/${lang}/search?stock=1`} allWords={t.home.seeAll}>
             <ProductList cards={shelves.popular} {...list} eager={2} phone={PHONE_SHELF} />
           </Shelf>
-          <Shelf id="newest" title={t.home.newest} all={`/${lang}/search?stock=1&sort=newest`} allWords={t.home.seeAll}>
-            <ProductList cards={shelves.newest} {...list} row />
-          </Shelf>
+          {shelves.newest.length ? (
+            <Shelf id="newest" title={t.home.newest} all={`/${lang}/search?stock=1&sort=newest`} allWords={t.home.seeAll}>
+              <ProductList cards={shelves.newest} {...list} row />
+            </Shelf>
+          ) : null}
           {shelves.best_prices.length ? (
             <Shelf id="best-prices" title={t.home.bestPrices} all={`/${lang}/search?stock=1&sort=price`} allWords={t.home.seeAll}>
               <ProductList cards={shelves.best_prices} {...list} phone={PHONE_SHELF} />

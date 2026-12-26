@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from markx.catalog.models import (
@@ -86,9 +86,8 @@ def _categories(db: Session) -> None:
         module[seed](db.connection())
 
 
-def open_market(db: Session, stock: list[Good], copies: int = 1) -> None:
-    """Every good on sale in one pretend shop. `copies`: the same again with a number behind
-    the name, for a market of many."""
+def open_market(db: Session, stock: list[Good]) -> None:
+    """Every good on sale in one pretend shop."""
     _categories(db)
     now = datetime.now(UTC)
     shop = Seller(
@@ -99,53 +98,90 @@ def open_market(db: Session, stock: list[Good], copies: int = 1) -> None:
     db.add(shop)
     db.flush()
     db.add(Store(seller_id=shop.id, slug="pretend-market", name="Pretend market"))
-    categories = {slug: id_ for slug, id_ in db.execute(select(Category.slug, Category.id))}
+    categories = dict(db.execute(select(Category.slug, Category.id)).all())
     brands: dict[str, Brand] = {}
     for name in sorted({good.brand for good in stock if good.brand}):
         brands[name] = Brand(slug=f"brand-{len(brands)}", name=name)
         db.add(brands[name])
     db.flush()
     waiting: list[Product] = []
-    for number in range(copies):
-        for good in stock:
-            behind = f" {number}" if number else ""
-            product = Product(
-                category_id=categories[good.category],
-                brand_id=brands[good.brand].id if good.brand else None,
-                slug=f"{good.slug}{behind.replace(' ', '-')}", status="draft",
-            )  # fmt: skip
-            db.add(product)
-            db.flush()
-            for language, name in (("en", good.name_en), ("am", good.name_am)):
-                if name:
-                    db.add(
-                        ProductTranslation(
-                            product_id=product.id, language=language, name=name + behind
-                        )
-                    )
-            version = ProductVariant(product_id=product.id, attribute_key="{}")
-            db.add(version)
-            db.add(
-                ProductImage(
-                    product_id=product.id, kind="catalogue", file_key=f"pretend/{uuid.uuid4()}",
-                    width=600, height=600, status="ready", source_key=f"pretend/{uuid.uuid4()}",
-                    thumb_bytes=1, main_bytes=1, processed_at=now,
-                )
-            )  # fmt: skip
-            db.flush()
-            offer = Offer(
-                seller_id=shop.id, variant_id=version.id, condition="new",
-                price_santim=good.price_birr * 100 + number, delivers_by_seller_rider=True,
-                price_confirmed_at=now, stock_confirmed_at=now,
-            )  # fmt: skip
-            db.add(offer)
-            db.flush()
-            db.add(Inventory(offer_id=offer.id, on_hand=10, reserved=0))
-            waiting.append(product)
+    for good in stock:
+        product = Product(
+            category_id=categories[good.category],
+            brand_id=brands[good.brand].id if good.brand else None,
+            slug=good.slug, status="draft",
+        )  # fmt: skip
+        db.add(product)
+        db.flush()
+        for language, name in (("en", good.name_en), ("am", good.name_am)):
+            if name:
+                db.add(ProductTranslation(product_id=product.id, language=language, name=name))
+        version = ProductVariant(product_id=product.id, attribute_key="{}")
+        db.add(version)
+        db.add(
+            ProductImage(
+                product_id=product.id, kind="catalogue", file_key=f"pretend/{uuid.uuid4()}",
+                width=600, height=600, status="ready", source_key=f"pretend/{uuid.uuid4()}",
+                thumb_bytes=1, main_bytes=1, processed_at=now,
+            )
+        )  # fmt: skip
+        db.flush()
+        offer = Offer(
+            seller_id=shop.id, variant_id=version.id, condition="new",
+            price_santim=good.price_birr * 100, delivers_by_seller_rider=True,
+            price_confirmed_at=now, stock_confirmed_at=now,
+        )  # fmt: skip
+        db.add(offer)
+        db.flush()
+        db.add(Inventory(offer_id=offer.id, on_hand=10, reserved=0))
+        waiting.append(product)
     db.flush()
     for product in waiting:
         product.status = "approved"
     db.flush()
     db.commit()
     service.rebuild_all(db)
+    db.commit()
+
+
+def many(db: Session, copies: int) -> None:
+    """The same market so many times over, each copy a product of its own: how fast a search is
+    among many. By the database itself, which takes seconds for thousands."""
+
+    def key(of: str, what: str = "") -> str:
+        return f"md5({of}::text || :n || '{what}')::uuid"
+
+    first = "slug !~ '-copy-[0-9]+$'"
+    for number in range(1, copies):
+        for statement in (
+            f"insert into products (id, category_id, brand_id, slug, status) select {key('id')},"
+            f" category_id, brand_id, slug || '-copy-' || :n, 'draft' from products where {first}",
+            f"insert into product_translations (product_id, language, name) select {key('p.id')},"
+            f" t.language, t.name || ' ' || :n from product_translations t"
+            f" join products p on p.id = t.product_id where {first}",
+            f"insert into product_variants (id, product_id, attribute_key) select"
+            f" {key('id', 'v')}, {key('id')}, '{{}}' from products where {first}",
+            f"insert into product_images (id, product_id, kind, file_key, width, height, status,"
+            f" source_key, thumb_bytes, main_bytes, processed_at) select {key('p.id', 'i')},"
+            f" {key('p.id')}, i.kind, i.file_key || :n, i.width, i.height, i.status,"
+            f" i.source_key || :n, 1, 1, i.processed_at from product_images i"
+            f" join products p on p.id = i.product_id where {first}",
+            "update products set status = 'approved' where slug like '%-copy-' || :n",
+            f"insert into offers (id, seller_id, variant_id, condition, price_santim,"
+            f" delivers_by_seller_rider, price_confirmed_at, stock_confirmed_at)"
+            f" select {key('p.id', 'o')}, o.seller_id, {key('p.id', 'v')}, o.condition,"
+            f" o.price_santim + cast(:n as integer), true, o.price_confirmed_at,"
+            f" o.stock_confirmed_at from offers o join product_variants v on v.id = o.variant_id"
+            f" join products p on p.id = v.product_id where {first}",
+            f"insert into inventory (offer_id, on_hand, reserved) select {key('id', 'o')}, 10, 0"
+            f" from products where {first}",
+            f"insert into search_documents (product_id, search_text, tsv, skeleton_keys, kinds,"
+            f" category_id, category_path, brand_id, facets, min_price_santim, offer_count,"
+            f" seller_count, in_stock, best_seller_level, freshest_price_at, popularity)"
+            f" select {key('p.id')}, d.search_text, d.tsv, d.skeleton_keys, d.kinds,"
+            f" d.category_id, d.category_path, d.brand_id, d.facets, d.min_price_santim, 1, 1,"
+            f" true, d.best_seller_level, d.freshest_price_at, 0 from search_documents d"
+            f" join products p on p.id = d.product_id where {first}",
+        ):
+            db.execute(text(statement), {"n": str(number)})
     db.commit()

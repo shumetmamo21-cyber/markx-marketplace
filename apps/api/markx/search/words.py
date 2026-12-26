@@ -24,7 +24,7 @@ import csv
 import re
 from collections import defaultdict
 from collections.abc import Container, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from itertools import pairwise, product
 from pathlib import Path
@@ -53,8 +53,11 @@ _BEGINNINGS = frozenset("የለበከ")
 _IRREGULAR = {
     "women": "woman", "men": "man", "knives": "knife", "shelves": "shelf", "scarves": "scarf",
     "leaves": "leaf", "loaves": "loaf", "teeth": "tooth", "feet": "foot", "buses": "bus",
-    "shoes": "shoe", "wives": "wife",
+    "shoes": "shoe", "wives": "wife", "canvas": "canvas", "atlas": "atlas", "christmas": "christmas",
 }  # fmt: skip
+# Words that begin like "of", "for", "in" or "from" and are whole: በቆሎ is corn, and ቆሎ roasted barley.
+_WHOLE = frozenset({"በቆሎ", "በሶ", "ከበሮ", "ለውዝ", "በርበሬ", "ከሰል", "በገና", "ከረሜላ", "ለስላሳ", "በረኪና", "ከረጢት",
+                    "በርጩማ", "በረዶ", "ከተማ", "በቅሎ", "ከረባት"})  # fmt: skip
 
 
 def _order(char: str) -> int:
@@ -99,7 +102,7 @@ def _amharic_root(word: str) -> str:
             break
         word = shorter
     for _ in range(2):
-        if len(word) < 3 or word[0] not in _BEGINNINGS:
+        if len(word) < 3 or word[0] not in _BEGINNINGS or word in _WHOLE:
             break
         word = word[1:]
     return word
@@ -170,6 +173,7 @@ _LATIN_SOUNDS: tuple[tuple[str, str], ...] = (
     ("v", "b"), ("ee", "i"), ("oo", "u"),
 )  # fmt: skip
 _SOFT_C = re.compile(r"c(?=[eiy])")
+_Y_AS_A_VOWEL = re.compile(r"(?<=[^aeiou])y(?![aeiou])")
 _VOWEL = frozenset("aeiou")
 _ALIKE = {
     frozenset(pair) for pair in ("bp", "dt", "kg", "sz", "sS", "CS", "mn", "jz", "lr", "fp", "jC",
@@ -198,6 +202,7 @@ def sound(word: str) -> str:
         for source, target in _LATIN_SOUNDS:
             text = text.replace(source, target)
         text = _SOFT_C.sub("s", text).replace("c", "k")
+        text = _Y_AS_A_VOWEL.sub("i", text)
     once: list[str] = []
     for char in text:
         if not once or once[-1] != char:
@@ -289,6 +294,20 @@ def distance(typed: str, meant: str, *, by_letters: bool = False) -> float:
 
 
 FAR = 9.0
+
+
+def is_another_word(typed: str, meant: str) -> bool:
+    """In a word of three Amharic letters another one makes another word: ቀለብ is food for an
+    animal, and ቀለም a colour. Beside a word that goes with it, it may still be a slip."""
+    return (
+        not typed.isascii()
+        and not meant.isascii()
+        and len(typed) < 4
+        and len(typed) == len(meant)
+        and _weighted(sound(typed), sound(meant)) > 0.5
+    )
+
+
 # Two words that are about as near as each other may both have been meant.
 MARGIN = 0.15
 
@@ -385,6 +404,7 @@ _MEASURES_OF = frozenset({"pair", "set", "box", "pack", "packet", "bag", "bottle
                           "jar", "can", "sack", "roll", "bundle", "cup", "tin", "basket"})  # fmt: skip
 # Where a name goes on to something else.
 _PARTS_OF_A_NAME = re.compile(r"[,;:()\[\]|/፣፤፡።•]|\s[-–—]\s")
+_FORMATS = frozenset({"pdf", "ebook", "epub", "mp3", "audio", "ፒዲኤፍ"})
 _INSIDE = frozenset({"ram", "rom", "ssd", "hdd", "storage", "memory", "ራም"})
 _HOW_MANY = frozenset({"two", "three", "four", "five", "six", "dual", "ሁለት", "ሶስት", "ሦስት", "አራት",
                        "አምስት", "ስድስት", "hulet", "sost", "arat"})  # fmt: skip
@@ -408,6 +428,8 @@ class Words:
     # term as typed, normalised -> what searching it also searches
     also: Mapping[str, str] = field(default_factory=dict)
     _index: dict[tuple[str, ...], dict[str, set[str]]] = field(init=False)
+    # The same, for words exactly as they are written: glasses are for the eyes, a glass to drink.
+    _exact: dict[tuple[str, ...], set[str]] = field(init=False)
     _joined: dict[str, tuple[str, ...]] = field(init=False)
     _tokens: dict[str, None] = field(init=False)
     # Words of the list as they are written there, and those that are English alone.
@@ -419,7 +441,7 @@ class Words:
 
     def __post_init__(self) -> None:
         self._index, self._joined, self._tokens, self._near = {}, {}, {}, defaultdict(list)
-        self._written, self._english = set(), set()
+        self._written, self._english, self._exact = set(), set(), {}
         latin: set[str] = set()
         for one in self.meanings.values():
             if not one.is_active:
@@ -429,6 +451,7 @@ class Words:
                 if not key or len(key) > LONGEST_TERM:
                     continue
                 self._index.setdefault(key, {}).setdefault(one.code, set()).add(language)
+                self._exact.setdefault(tuple(split(term)), set()).add(one.code)
                 if language == LATIN and len(key) > 1 and key[0].startswith("ye"):
                     # yoga mintaf, as yeyoga mintaf
                     short = (key[0][2:], *key[1:])
@@ -447,6 +470,10 @@ class Words:
                     elif language == LATIN:
                         latin.add(root(word))
         self._english -= latin
+        # ለስልክ stands in the list within a longer word, and is still "for a phone".
+        self._written -= {
+            word for word in self._written if word[0] in "ለከበ" and word[1:] in self._written
+        }
         for token in self._tokens:
             for near in near_keys(token):
                 self._near[near].append(token)
@@ -523,7 +550,15 @@ class Words:
         return [
             *typed,
             *(
-                (token, 1 if alone and far <= best + MARGIN and place < 6 else 3)
+                (
+                    token,
+                    1
+                    if alone
+                    and far <= best + MARGIN
+                    and place < 6
+                    and not is_another_word(plain[0], token)
+                    else 3,
+                )
                 for place, (far, token) in enumerate(ranked[:12])
             ),
         ]
@@ -612,6 +647,9 @@ class Words:
             if unit.words[0] in _INSIDE and before.words[-1][:1].isdigit():
                 unit.codes, unit.meant, unit.what = (), (), FILLER
 
+    def _is_goods(self, unit: Unit) -> bool:
+        return any(self.meanings[code].what == GOODS for code in unit.codes)
+
     def _names_goods(self, word: str) -> bool:
         return any(self.meanings[code].what == GOODS for code in self._index.get((root(word),), ()))
 
@@ -642,8 +680,10 @@ class Words:
                 together = "".join(key)  # head phone; powerbank
                 found = self._index.get(self._joined.get(together, (together,)))
             if found:
+                exact = self._exact.get(words, set()) if words[0].isascii() else set()
                 for code in found:
-                    codes.setdefault(code)
+                    if not exact or code in exact or guessed:
+                        codes.setdefault(code)
                 if guessed:
                     meant = (*meant, " ".join(key))
         also = self._also(words)
@@ -675,6 +715,12 @@ class Words:
             if len(unit.codes) > 1:
                 by = {code: self._languages(unit, code) for code in unit.codes}
                 prefer = LATIN if speaks[LATIN] > speaks[ENGLISH] else ENGLISH
+                if not any(self._is_goods(one) for one in units if one is not unit):
+                    # samsung silk: somebody looks for a thing, and silk is only what one is of.
+                    things = [c for c in unit.codes if self.meanings[c].what == GOODS]
+                    if things and len(things) < len(unit.codes):
+                        unit.codes = tuple(things)
+                        by = {code: by[code] for code in things}
                 chosen = [code for code in unit.codes if prefer in by[code]]
                 if chosen and any(not (by[code] & {prefer}) for code in unit.codes):
                     unit.codes = tuple(chosen)
@@ -727,6 +773,8 @@ class Words:
                 if last is not None:
                     heads.append(last)
                 last = None
+            elif last is not None and words[0] in _MEASURES_OF and units[number - 1].what == FILLER:
+                continue  # rice, 5 kg bag
             elif unit.what == GOODS and not (unit.opens_rest and len(words) == 1):
                 last = self._of_two(last, unit)
                 if words[-1][-1] == "ና" and words[-1] not in self._written:
@@ -758,6 +806,8 @@ class Words:
             return unit
         if set(unit.codes) & self.above(last.codes):
             return last
+        if unit.words[-1] in _FORMATS:  # recipes, PDF: both
+            return replace(last, codes=(*last.codes, *unit.codes))
         if len(unit.words) == 1 and unit.words[0] in _COVERS:
             return Unit(unit.words)
         return unit

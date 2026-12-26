@@ -150,7 +150,12 @@
     "noneFiltered": "No product fits everything you chose. Remove a filter or two.",
     "pageOf": "Page {page} of {pages}",
     "pages": "Pages of results",
-    "categoryEmptyLead": "Shops have not listed anything here yet. Look in the other categories."
+    "categoryEmptyLead": "Shops have not listed anything here yet. Look in the other categories.",
+    "near": "Goods that are near",
+    "without": "No product here has “{words}”. These come closest.",
+    "requestWords": "What are you looking for?",
+    "sellTitle": "Do you sell this?",
+    "sellHere": "Sell it here"
   },
   "card": {
     "from": "from {price}",
@@ -967,7 +972,13 @@
     "launch_changed": "Something else was said here meanwhile. Load the page again to see it.",
     "kept_email_corrected": "The address of this order was corrected once already. Keep the link itself, or keep the order in Telegram.",
     "kept_order_over": "This order has ended: nothing more is told about it.",
-    "kept_link_invalid": "This link does not work any more."
+    "kept_link_invalid": "This link does not work any more.",
+    "word_too_long": "A word has letters, at most five parts and sixty signs.",
+    "word_other_letters": "One of the words is written in other letters than its box asks.",
+    "words_empty": "Write at least one word.",
+    "word_needs_latin": "Write at least one word in Latin letters as well.",
+    "word_exists": "This word is in the list already: correct it there.",
+    "word_not_found": "This word is not in the list any more."
   },
   "seller": {
     "title": "Seller centre",
@@ -1957,7 +1968,32 @@
     "newsMailNoRoom": "Could not be sent, because this part of the emails is used up: {count}. They stand in MarkX.",
     "newsMailNoRoomNone": "Could not be sent for want of room: none",
     "newsMailNotTaken": "Not taken by the mail server, not in time, or perhaps not: {count}. They stand in MarkX.",
-    "newsMailCall": "Of these, new orders: {count}. Call these shops."
+    "newsMailCall": "Of these, new orders: {count}. Call these shops.",
+    "wordsTitle": "Words that mean the same",
+    "wordsLead": "Whoever types one of these words finds goods that are named with another. MarkX brings {goods} kinds of goods; what you write here comes before it.",
+    "wordsFind": "Find a word",
+    "wordsAll": "All",
+    "wordsStaff": "Written by staff",
+    "wordsOff": "Switched off",
+    "wordsCount": "{count} entries",
+    "wordsNone": "No such word. Add it below.",
+    "wordsMore": "More",
+    "wordsAdd": "Add a word",
+    "wordsCorrect": "Correct",
+    "wordsEnglish": "In English, with commas between",
+    "wordsAmharic": "In Amharic letters, with commas between",
+    "wordsLatin": "Amharic in Latin letters, with commas between",
+    "wordsWhat": "What is it?",
+    "wordsCategory": "Category",
+    "wordsNoCategory": "None",
+    "wordsSave": "Save",
+    "wordsSwitchOff": "Switch off",
+    "wordsSwitchOn": "Switch on",
+    "wordsBack": "Take staff’s words back",
+    "wordsByStaff": "staff",
+    "wordsIsOff": "switched off",
+    "wordsNew": "new",
+    "synonymsLead": "One word that also searches another, in one direction only."
   },
   "labels": {
     "staffRole": {
@@ -2101,6 +2137,17 @@
       "text": "Text",
       "number": "Number",
       "option": "A choice from a list"
+    },
+    "wordWhat": {
+      "goods": "Goods",
+      "who": "For whom",
+      "colour": "Colour",
+      "material": "Material",
+      "size": "Size or kind",
+      "condition": "Condition",
+      "brand": "Brand",
+      "filler": "Says nothing about the goods",
+      "head": "Makes another thing of the word before it"
     }
   },
   "reviews": {
@@ -3357,6 +3404,7 @@
     "part3": "The pages of a shop",
     "part4": "When MarkX says no",
     "part5": "The staff area",
+    "part6": "The words that the search knows",
     "where": "Where: {place}",
     "english": "In English: {text}",
     "right": "Right",
@@ -3430,7 +3478,8 @@
       "andMore": "{places}, and other pages",
       "reading": "the pages for reading the Amharic",
       "zones": "the names of the delivery zones and areas",
-      "details": "the names of a product's details, such as its colour"
+      "details": "the names of a product's details, such as its colour",
+      "words": "a word for the search: every word for one thing, with ; between them"
     },
     "save": "Send",
     "cancel": "Cancel",

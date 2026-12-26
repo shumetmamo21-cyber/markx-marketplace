@@ -41,6 +41,12 @@ export function isAsSent(body: ListingIn, made: Pick<components["schemas"]["Sell
     && made.description_en === (body.description_en ?? body.description_am) && made.description_am === (body.description_am ?? body.description_en);
 }
 
+/** The form for what buyers look for and nobody sells (D-169): only the name, in its language. */
+export function startNamed(words: string): ListingValues {
+  const title = words.trim().slice(0, 100);
+  return /[\u1200-\u135a]/.test(title) ? { title_am: title } : { title_en: title };
+}
+
 /** The form for "another like this one" (D-147): the same words, category, condition,
  * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
  * link: these are the new product's own. */
