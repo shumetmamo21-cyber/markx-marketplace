@@ -15,7 +15,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from markx.orders import kept as keeping
+from markx.kept import service as keeping
 from markx.orders.models import KeptOrder, Order
 from markx.telegram_bot import keyboards
 from markx.telegram_bot.texts import say

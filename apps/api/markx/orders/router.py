@@ -46,7 +46,8 @@ from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
-from markx.orders import aftercare, desk, digital, kept, selectors, service
+from markx.kept import service as kept
+from markx.orders import aftercare, desk, digital, selectors, service
 from markx.orders.models import Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { GuestCancel } from "@/components/GuestCancel";
+import { KeepOrder } from "@/components/KeepOrder";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
@@ -12,6 +13,7 @@ import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { cancelWords, guestMayCancel } from "@/lib/guest-cancel";
+import { keepErrors } from "@/lib/page-errors";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
 import { isLite } from "@/lib/lite-server";
@@ -68,7 +70,12 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           {order.seller_orders.length > 1 ? ` · ${statusLabel(t, orderStatus(order), orderWay(order))}` : null}
         </p>
         <p className="price text-lg">{orderTotalText(order, lang, o)}</p>
-        {order.is_guest ? <Note tone="good" className="font-semibold">{o.guestNote}</Note> : null}
+        {order.is_guest ? (
+          <Note tone="good" className="space-y-3">
+            <p className="font-semibold">{o.guestNote}</p>
+            <KeepOrder link={{ id, expires, signature, code: order.code, href: `/${lang}/track/${id}?expires=${expires}&signature=${signature}` }} copy lang={lang} t={{ keep: t.keep, apiErrors: keepErrors(t) }} />
+          </Note>
+        ) : null}
       </header>
       {order.seller_orders.map((part) => (
         <OrderPart

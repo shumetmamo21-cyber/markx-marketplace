@@ -54,11 +54,11 @@ from markx.core import ratelimit
 from markx.core.errors import AppError, RateLimited
 from markx.core.security import keyed_hash
 from markx.delivery.models import DeliveryMode, Shipment
+from markx.kept import service as keeping
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import Offer
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
-from markx.orders import kept as keeping
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus

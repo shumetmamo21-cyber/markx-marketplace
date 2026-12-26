@@ -3,7 +3,7 @@
 Until now a guest got the order's secure link once, on the page after the order. From now on it
 reaches them where they choose: in their Telegram, at an email address, or through what their
 phone shares with. Whoever chose Telegram or email also hears there what becomes of this order,
-until it has ended (`kept_news`).
+until it has ended (`news`).
 
 **What stays as it was (D-108).** No account is made, opened, joined or revealed: a row here
 belongs to one order and to nobody. A Telegram account or an address that a MarkX account has as
@@ -54,6 +54,7 @@ from markx.notifications.models import EmailPurpose
 from markx.notifications.push import get_push_sender
 from markx.orders.models import (
     KeptChannel,
+    KeptNewsStatus,
     KeptOrder,
     KeptOrderNews,
     KeptStop,
@@ -67,7 +68,7 @@ from markx.orders.models import (
 TOPIC_TELEGRAM = "guest.telegram"
 TOPIC_EMAIL = "email.guest"
 TOPIC_LOST = "email.guest_lost"
-# The order's own link, as the first message; its words are in `kept_texts`.
+# The order's own link, as the first message; its words are in `texts`.
 LINK = "kept.link"
 
 # PROVISIONAL (P-167-1): how long the button "In my Telegram" works on the page that shows it.
@@ -308,7 +309,7 @@ def hear(db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None)
 def _refuse_without_email(db: Session) -> None:
     if not email_links.offered(db).on:
         raise AppError(
-            "email_recovery_unavailable", "MarkX cannot send email right now.", status_code=503
+            "email_sending_off", "MarkX does not send email yet. Use another way.", status_code=403
         )
 
 
@@ -354,6 +355,16 @@ def keep_by_email(
         return
     if another:
         kept.corrected_at = now
+        # What still waits was for the first address; its news are told from here on.
+        db.execute(
+            update(KeptOrderNews)
+            .where(
+                KeptOrderNews.kept_order_id == kept.id,
+                KeptOrderNews.status == KeptNewsStatus.PENDING.value,
+            )
+            .values(status=KeptNewsStatus.SKIPPED.value, reason="corrected", updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
     # Whether it goes out is decided when it is sent (`refused_lately`), and said to nobody.
     tell(db, kept, LINK, None, now)
 
@@ -487,8 +498,8 @@ def tell_whoever_keeps(
 ) -> None:
     """In the transaction of the change: the same news as a buyer with an account gets (D-166), in
     Telegram or by email, never in both. Email only where the order is not kept in Telegram, or
-    when Telegram certainly did not take it (`kept_news`)."""
-    from markx.orders.kept_texts import TEMPLATES
+    when Telegram certainly did not take it (`news`)."""
+    from markx.kept.texts import TEMPLATES
 
     if template not in TEMPLATES:
         return

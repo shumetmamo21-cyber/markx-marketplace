@@ -7,7 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
 import { cartChanged, type DigitalWords, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
 import { checkoutReady } from "@/lib/digital";
-import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, trackPageHref } from "@/lib/guest-checkout";
+import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, orderLink, trackPageHref } from "@/lib/guest-checkout";
 import { forgetKey, keepKey, KEPT_MINUTES, keptKey } from "@/lib/guest-order";
 import { type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";
@@ -34,15 +34,22 @@ type Payment = Schemas["GuestCheckoutIn"]["payment_method"];
 const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 const EMPTY: GuestForm = { recipient: "", phone: "", area: "", landmark: "", notes: "" };
 
+type Keep = typeof import("./KeepOrder").KeepOrder;
+type PlacedWords = ErrorTexts & Pick<Messages, "guest" | "checkout" | "keep">;
+
 /** `sent`: what it was placed with, where that is not what was typed last. */
 type Placed = { code: string; href: string; sent: string | null };
 const placedOrder = (order: Schemas["GuestOrderOut"], lang: Locale, sent: string | null): Placed => ({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "", sent });
 
-/** The order is placed: its code, and the link that is all a guest gets, to
- * keep. It is here again when the page is loaded again, for a while, unless
+/** The order is placed: its code, its link, and "Keep your order" (D-167), which is loaded only now;
+ * where that does not come, the link stays. It is here again when the page is loaded again, for a while, unless
  * the guest takes it away (D-128). */
-function PlacedOrder({ placed, empty, t }: { placed: Placed; empty: ReactNode; t: Pick<Messages, "guest" | "checkout"> }) {
+function PlacedOrder({ placed, empty, lang, t }: { placed: Placed; empty: ReactNode; lang: Locale; t: PlacedWords }) {
   const g = t.guest;
+  const [Keep, setKeep] = useState<{ Order: Keep } | null>(null);
+  useEffect(() => {
+    void import("./KeepOrder").then((it) => setKeep({ Order: it.KeepOrder }), () => {});
+  }, []);
   const [copied, setCopied] = useState(false);
   const [removed, setRemoved] = useState(false);
   if (removed) {
@@ -87,6 +94,7 @@ function PlacedOrder({ placed, empty, t }: { placed: Placed; empty: ReactNode; t
         </button>
       </div>
       {copied ? <p role="status" className="text-sm font-semibold text-highland">{g.copied}</p> : null}
+      {Keep ? <Keep.Order link={orderLink(placed.href, placed.code)} lang={lang} t={t} /> : null}
       <p className="text-sm text-slate">{t.checkout.next}</p>
       <div className="space-y-2 border-t border-line pt-3">
         <p className="text-sm">{fill(g.keptHere, { minutes: KEPT_MINUTES })}</p>
@@ -108,7 +116,7 @@ function PlacedOrder({ placed, empty, t }: { placed: Placed; empty: ReactNode; t
 /** Nothing is in the cart. That is also so after an order was placed in this
  * tab: the page was loaded again, or the answer was lost with the connection.
  * MarkX is asked for its link (D-128); without one it is `children`. */
-function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: ReactNode; t: Pick<Messages, "guest" | "checkout" | "cart">; children: ReactNode }) {
+function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: ReactNode; t: PlacedWords & Pick<Messages, "cart">; children: ReactNode }) {
   const [key] = useState(keptKey);
   const [answer, setAnswer] = useState<{ order: Placed } | { code: string } | null>(null);
   const [asked, setAsked] = useState(0);
@@ -127,7 +135,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
   }, [key, asked, lang]);
   if (!key) return children;
   if (!answer) return <CheckoutLoading words={t.cart.loading} />;
-  if ("order" in answer) return <PlacedOrder placed={answer.order} empty={empty} t={t} />;
+  if ("order" in answer) return <PlacedOrder placed={answer.order} empty={empty} lang={lang} t={t} />;
   return (
     <>
       {isConnectionProblem(answer.code) ? (
@@ -155,7 +163,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "place"> & { digital: DigitalWords<"guest"> };
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "place" | "keep"> & { digital: DigitalWords<"guest"> };
   zones: ZoneChoice[];
   terms: Terms;
   intro: ReactNode;
@@ -228,7 +236,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const lookOnce = () => (asking ? backToThePlace(document) : look());
   const order = () => (siteKey && !token.current ? setProblem({ code: "bot_check", text: g.botCheck }) : send());
 
-  if (placed) return <PlacedOrder placed={placed} empty={empty} t={t} />;
+  if (placed) return <PlacedOrder placed={placed} empty={empty} lang={lang} t={t} />;
 
   if (cart?.line_count === 0) {
     return (

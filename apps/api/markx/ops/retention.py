@@ -131,6 +131,7 @@ from markx.audit.service import Actor, record_by
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.models import RateLimitCounter
+from markx.kept import service as kept
 from markx.notifications import email
 from markx.notifications.models import (
     EmailRecord,
@@ -138,7 +139,6 @@ from markx.notifications.models import (
     NotificationDelivery,
     SmsMessage,
 )
-from markx.orders import kept
 from markx.search import requests as product_requests
 from markx.search.models import SearchQuery
 from markx.teams import service as team_invitations

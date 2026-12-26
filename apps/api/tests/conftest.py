@@ -292,7 +292,7 @@ def telegram_linking(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     from markx.accounts import telegram_link
     from markx.core.config import get_config
-    from markx.orders import kept
+    from markx.kept import service as kept
 
     config = get_config().model_copy(
         update={
@@ -361,11 +361,11 @@ def email_on(
 
     from markx.accounts import email_links, passwords, telegram_removal
     from markx.core.config import get_config
+    from markx.kept import news as kept_news
     from markx.notifications import delivery, email, order_email, reach, security
     from markx.offers import reminders
     from markx.ops import checks, email_test, retention, staff_news
     from markx.ops import router as ops_router
-    from markx.orders import kept_news
 
     left = 3600 - time.time() % 3600
     if left < 20:

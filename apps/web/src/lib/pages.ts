@@ -13,6 +13,8 @@ const PAGES = new Set([
   "help",
   "invitation", "keep-telegram",
   "lite",
+  "lost-order",
+  "order-emails",
   "orders",
   "p",
   "reading",

@@ -20,6 +20,8 @@ from sqlalchemy.orm import Session
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
+from markx.kept import service as keeping
+from markx.kept import texts as kept_texts
 from markx.notifications import email, order_email
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason
@@ -30,8 +32,6 @@ from markx.notifications.push import (
     PushStatus,
     get_push_sender,
 )
-from markx.orders import kept as keeping
-from markx.orders import kept_texts
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -42,7 +42,7 @@ from markx.orders.models import (
 )
 from markx.telegram_bot import kept as bot
 
-logger = logging.getLogger("markx.orders.kept_news")
+logger = logging.getLogger("markx.kept.news")
 
 # After so many tries Telegram is given up, and the same news goes by email where one is kept.
 TELEGRAM_TRIES = 5

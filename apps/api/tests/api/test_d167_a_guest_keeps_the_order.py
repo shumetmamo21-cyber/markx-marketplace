@@ -16,11 +16,13 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import Session, User
 from markx.core.config import get_config
 from markx.core.db import session_scope
+from markx.kept import service as kept
+from markx.kept import texts as kept_texts
 from markx.notifications import email, texts
 from markx.notifications.models import EmailRecord, Notification, Outbox
 from markx.notifications.push import PushErrorCode, PushStatus, read_dev_push_outbox
 from markx.ops import retention
-from markx.orders import kept, kept_texts, service
+from markx.orders import service
 from markx.orders.models import KeptOrder, KeptOrderNews, Order, SellerOrder
 from markx.telegram_bot import kept as bot
 from tests.api.test_d108_guest_checkout import _guest_order, _split, _stored, _track
@@ -349,7 +351,10 @@ def test_the_address_is_corrected_once_and_the_first_one_gets_nothing_more(
     _work()
     # What still waited for the first address was never sent.
     assert _mails(email_on, "wrong@example.com") == []
-    assert len(_mails(email_on)) >= 2
+    assert [str(m.message["Subject"]) for m in _mails(email_on)] == [
+        f"MarkX: Your order {order.code}: keep this email",
+        f"MarkX: The shop accepted order {order.code}",
+    ]
     db.rollback()
     assert db.scalar(select(func.count(KeptOrder.id))) == 1
 
@@ -447,7 +452,7 @@ def test_kept_in_both_it_comes_in_telegram_and_by_email_only_when_telegram_says_
     asked = _telegram_says(
         monkeypatch, (PushErrorCode.TIMEOUT, PERHAPS), (PushErrorCode.RECIPIENT_BLOCKED, NO)
     )
-    monkeypatch.setattr("markx.orders.kept_news.get_push_sender", _sender_of(monkeypatch))
+    monkeypatch.setattr("markx.kept.news.get_push_sender", _sender_of(monkeypatch))
     order.shop("ready", "dispatch")
     _work()
     # Nobody knows whether Telegram took it: no email repeats it.
@@ -547,8 +552,8 @@ def test_without_email_or_a_bot_nothing_of_it_is_offered(db: DbSession) -> None:
         "open": True, "telegram_link": None, "in_telegram": False, "email_offered": False,
         "email_to": None, "email_can_change": False,
     }  # fmt: skip
-    assert order.by_email().status_code == 503
-    assert _lost(GUEST).status_code == 503
+    assert error_code(order.by_email()) == "email_sending_off"
+    assert error_code(_lost(GUEST)) == "email_sending_off"
     assert ApiClient().get("/guest-orders/lost").json() == {"telegram_link": None, "email": False}
 
 

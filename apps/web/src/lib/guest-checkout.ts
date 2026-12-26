@@ -25,6 +25,12 @@ export function trackPageHref(trackingPath: string, lang: Locale): string | null
   return `/${lang}/track/${rest}`;
 }
 
+/** The same link as "Keep your order" needs it (D-167). */
+export function orderLink(href: string, code: string) {
+  const { pathname, searchParams } = new URL(href, "https://markx.invalid");
+  return { id: pathname.split("/").at(-1)!, expires: Number(searchParams.get("expires")), signature: searchParams.get("signature") ?? "", href, code };
+}
+
 /** The ways a guest may receive one shop's part: delivered to the door, and
  * collected at the shop only while operations allow it (the founder's
  * decision of 24 November 2026: a guest pays at the door). */

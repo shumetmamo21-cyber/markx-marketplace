@@ -45,6 +45,8 @@ SHOP_FRONT = {
     "/forgot-password": "email.forgotTitle",
     "/reset-password": "email.resetTitle",
     "/keep-telegram": "telegramOff.keepTitle",
+    "/lost-order": "lostOrder.title",
+    "/order-emails": "orderEmails.title",
     "/account": "account.title",
     "/orders": "orders.title",
     "/orders/[id]": "reading.at.order",

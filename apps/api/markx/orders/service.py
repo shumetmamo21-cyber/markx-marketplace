@@ -76,6 +76,7 @@ from markx.delivery.models import (
     TrackingEvent,
 )
 from markx.delivery.selectors import active_rates_for_zone
+from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.offers import digital as digital_items
 from markx.offers import selectors as offer_selectors
@@ -90,7 +91,7 @@ from markx.offers.models import (
 )
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
-from markx.orders import kept, paying, received, stalled
+from markx.orders import paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA, response_deadline
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,

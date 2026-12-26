@@ -96,7 +96,7 @@ describe("Help", () => {
   it("answers what people ask, each number from its own rule", () => {
     for (const [lang, t] of LANGS) {
       const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
-      expect(ids).toEqual(["order", "guest", "pay", "code", "no-answer", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
     }
     const text = help();
     for (const sentence of [

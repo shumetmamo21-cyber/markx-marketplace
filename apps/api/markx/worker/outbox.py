@@ -41,6 +41,8 @@ from markx.accounts import email_links, telegram_removal
 from markx.core.db import session_scope
 from markx.images import copies
 from markx.images import service as images
+from markx.kept import news as kept_news
+from markx.kept import service as kept
 from markx.notifications import delivery, order_email, order_email_texts, security
 from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
@@ -49,7 +51,6 @@ from markx.notifications.sms import get_sms_sender
 from markx.offers import reminders
 from markx.ops import service as ops
 from markx.ops import staff_news
-from markx.orders import kept, kept_news
 from markx.reviews import service as reviews
 from markx.search import service as search
 from markx.telegram_bot import rider_link
