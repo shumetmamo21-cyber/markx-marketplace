@@ -89,6 +89,12 @@ class SearchOut(ApiModel):
     results: list[ProductCardOut]
     # Offered when nothing matched (D.8): the nearest products by spelling.
     did_you_mean: list[ProductCardOut]
+    # Offered when nothing matched: goods of the same or a near kind that can be ordered (D-169).
+    near: list[ProductCardOut] = Field(default_factory=list)
+    # Nothing is near: `near` holds what can be ordered now in other categories.
+    near_is_elsewhere: bool = False
+    # Words of the search that none of the results has, such as a brand that nobody sells here.
+    without: list[str] = Field(default_factory=list)
     # For each card above, in its order: its price, shop and rating (D-123).
     on_cards: list[CardFactsOut] = Field(default_factory=list)
 
@@ -133,6 +139,52 @@ class SynonymOut(ApiModel):
     term_normalized: str
     expansion_normalized: str
     created_at: datetime
+
+
+# -- the words that mean the same (D-169) ---------------------------------------------------
+
+WordCode = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
+OneWord = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+What = Literal["goods", "who", "colour", "material", "size", "condition", "brand", "filler", "head"]
+
+
+class MeaningIn(ApiModel):
+    """One meaning: goods, or a word that stands around them, with every word for it."""
+
+    what: What = "goods"
+    # The slug of the category where such goods stand.
+    category: WordCode | None = None
+    # The codes of wider words: a sneaker is a shoe.
+    broader: list[WordCode] = Field(default_factory=list, max_length=5)
+    english: list[OneWord] = Field(default_factory=list, max_length=60)
+    amharic: list[OneWord] = Field(default_factory=list, max_length=60)
+    latin: list[OneWord] = Field(default_factory=list, max_length=60)
+
+
+class MeaningOut(ApiModel):
+    code: str
+    what: What
+    category: str | None
+    broader: list[str]
+    english: list[str]
+    amharic: list[str]
+    latin: list[str]
+    is_active: bool
+    # Staff wrote it, or changed what came with MarkX.
+    by_staff: bool
+    # MarkX brings a line of its own, which holds again when staff take theirs back.
+    from_markx: bool
+
+
+class MeaningsOut(ApiModel):
+    total: int
+    # How many kinds of goods the list knows now.
+    goods: int
+    words: list[MeaningOut]
+
+
+class MeaningSwitchIn(ApiModel):
+    is_active: bool
 
 
 class ZeroResultOut(ApiModel):

@@ -2,6 +2,7 @@
 // category page read them from the address, so a page can be shared, opened
 // again and used before any script loads, and both offer the same ones.
 import type { Locale } from "./i18n";
+import { firstSigns } from "./words-lang";
 
 /** PROVISIONAL (P-123-4): products on one page, in whole rows of two, three
  * and four cards. */
@@ -60,7 +61,7 @@ function birr(typed: string): string {
  * is left out. */
 export function readFilters(raw: Raw): Filters {
   return {
-    q: one(raw.q).slice(0, 100),
+    q: firstSigns(one(raw.q), 100),
     category: categorySlug(one(raw.category)),
     condition: among([...CONDITIONS, "open_box"], one(raw.condition)),
     max: birr(one(raw.max)),

@@ -13,6 +13,7 @@ import { getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
+import { firstSigns } from "@/lib/words-lang";
 
 import { sellerLanding, sellerMenu } from "./[sellerId]/menu";
 
@@ -23,16 +24,20 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller">) => tit
 // the application form if the API says they may apply (anyone signed in
 // since the founder's decision of 9 December 2026, D-118), otherwise, while
 // staff keep invitations switched on, how to get an invitation.
-export default async function SellerEntry({ params }: PageProps<"/[lang]/seller">) {
+// `sell`: what somebody looked for and nobody sells (D-169); a shop comes to its form for it.
+export default async function SellerEntry({ params, searchParams }: PageProps<"/[lang]/seller">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
+  const words = (await searchParams).sell;
+  const sell = typeof words === "string" && words.trim() ? `sell=${encodeURIComponent(firstSigns(words.trim(), 100))}` : "";
   const me = await getSignedIn();
-  if (!me) redirect(`/${lang}/sign-in?next=/${lang}/seller`);
+  if (!me) redirect(`/${lang}/sign-in?next=${sell ? encodeURIComponent(`/${lang}/seller?${sell}`) : `/${lang}/seller`}`);
   const t = await getMessages(lang);
   const first = openShop(me.sellers);
   // A shop still applied for has no work yet: its overview says how the
   // application stands, and what MarkX asks for.
   if (first?.status === "applied") redirect(`/${lang}/seller/${first.seller_id}`);
+  if (first && sell && first.capabilities.includes("manage_offers")) redirect(`/${lang}/seller/${first.seller_id}/listings/new?${sell}`);
   if (first) redirect(sellerLanding(sellerMenu(lang, first.seller_id, first, t), first.seller_id) ?? `/${lang}`);
   const api = await serverApi();
   const eligibility = found(await api.GET("/api/v1/seller/eligibility", {}));

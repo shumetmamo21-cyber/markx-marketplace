@@ -9,6 +9,9 @@ is nearly over; the delivery did not work; on its way for too long; accepted, an
 day; handed over, and no payment written down for a day. Where MarkX has a limit for one of these it
 is that limit (D-092, D-099). `ops/waiting.py` counts the same for "Today" and the morning message.
 
+When the buyer has said that they got it, not the shop but staff have to act: they decide
+(D-134), and the line says so (D-169).
+
 A digital order is none of the last two: its payment comes first, and releases it (D-115). One that
 is packed for its buyer to collect waits for the buyer. A shop that is closed cannot write down a
 payment any more.
@@ -27,6 +30,7 @@ from markx.core import settings_store
 from markx.delivery.models import DeliveryMode, Shipment
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.received import waiting_for_staff
 from markx.orders.stalled import entered_current_status, stalled_on_the_road
 from markx.sellers.models import Seller, SellerStatus, Store
 
@@ -115,6 +119,7 @@ def orders(
             SellerOrder, Order.code, Store.name, Seller.contact_phone, Shipment.mode,
             pieces.label("pieces"), entered_current_status().label("since"),
             reason.label("reason"), waits_since.label("waits_since"),
+            waiting_for_staff().label("buyer_got_it"),
         )
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
@@ -156,6 +161,7 @@ def orders(
                 "delivery_method": row.mode,
                 "since": row.since or row.SellerOrder.created_at,
                 "reason": row.reason,
+                "buyer_got_it": row.buyer_got_it and row.reason == "failed",
                 "answer_until": row.SellerOrder.response_deadline
                 if row.reason == "unanswered"
                 else None,

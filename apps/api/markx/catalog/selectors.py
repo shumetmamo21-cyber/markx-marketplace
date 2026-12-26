@@ -29,6 +29,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.core.errors import NotFound
+from markx.search.models import SearchDocument
 from markx.sellers.models import Seller, SellerStatus, Store
 
 OTHER_LANGUAGE = {"am": "en", "en": "am"}
@@ -51,7 +52,26 @@ def _category_names(db: Session, category_ids: list[uuid.UUID]) -> dict[uuid.UUI
     return names
 
 
-def category_tree(db: Session, language: str, *, active_only: bool = True) -> list[dict[str, Any]]:
+def _with_goods(db: Session) -> set[str]:
+    """The paths of the categories in which something can be ordered now, with those above."""
+    paths = db.scalars(
+        select(SearchDocument.category_path)
+        .join(Product, Product.id == SearchDocument.product_id)
+        .where(SearchDocument.in_stock, visibility.shown_to_buyers())
+        .distinct()
+    )
+    out: set[str] = set()
+    for path in paths:
+        parts = path.split("/")
+        out.update("/".join(parts[: count + 1]) for count in range(len(parts)))
+    return out
+
+
+def category_tree(
+    db: Session, language: str, *, active_only: bool = True, goods_first: bool = False
+) -> list[dict[str, Any]]:
+    """`goods_first`: those with something to order before those with nothing (D-169), each
+    in its own order."""
     query = select(Category).order_by(Category.position, Category.slug)
     if active_only:
         query = query.where(Category.is_active)
@@ -77,6 +97,10 @@ def category_tree(db: Session, language: str, *, active_only: bool = True) -> li
         elif category.parent_id is None:
             roots.append(nodes[category.id])
         # A child of a hidden parent is hidden with it.
+    if goods_first:
+        full = _with_goods(db)
+        for several in (roots, *(node["children"] for node in nodes.values())):
+            several.sort(key=lambda node: node["path"] not in full)
     return roots
 
 
@@ -147,6 +171,7 @@ def category_detail(db: Session, slug: str, language: str) -> dict[str, Any]:
     )
     names = _category_names(db, [c.id for c in ancestors + children])
     rules = service.attribute_rules(db, category)
+    full = _with_goods(db) if children else set()
 
     def brief(c: Category) -> dict[str, Any]:
         return {
@@ -159,7 +184,7 @@ def category_detail(db: Session, slug: str, language: str) -> dict[str, Any]:
     return {
         **brief(category),
         "breadcrumbs": [brief(c) for c in sorted(ancestors, key=lambda c: c.path.count("/"))],
-        "children": [brief(c) for c in children],
+        "children": [brief(c) for c in sorted(children, key=lambda c: c.path not in full)],
         "attributes": attributes_out(db, rules, language),
     }
 

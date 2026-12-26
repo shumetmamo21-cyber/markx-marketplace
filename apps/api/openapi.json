@@ -4529,6 +4529,12 @@
             ],
             "title": "Answer Until"
           },
+          "buyer_got_it": {
+            "default": false,
+            "description": "The buyer has said that they got it: staff have to decide, not the shop.",
+            "title": "Buyer Got It",
+            "type": "boolean"
+          },
           "delivery_method": {
             "title": "Delivery Method",
             "type": "string"
@@ -7881,6 +7887,213 @@
           "unread_notifications"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MeaningIn": {
+        "additionalProperties": false,
+        "description": "One meaning: goods, or a word that stands around them, with every word for it.",
+        "properties": {
+          "amharic": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Amharic",
+            "type": "array"
+          },
+          "broader": {
+            "items": {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Broader",
+            "type": "array"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "english": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "English",
+            "type": "array"
+          },
+          "latin": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Latin",
+            "type": "array"
+          },
+          "what": {
+            "default": "goods",
+            "enum": [
+              "goods",
+              "who",
+              "colour",
+              "material",
+              "size",
+              "condition",
+              "brand",
+              "filler",
+              "head"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "title": "MeaningIn",
+        "type": "object"
+      },
+      "MeaningOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amharic": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Amharic",
+            "type": "array"
+          },
+          "broader": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Broader",
+            "type": "array"
+          },
+          "by_staff": {
+            "title": "By Staff",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "english": {
+            "items": {
+              "type": "string"
+            },
+            "title": "English",
+            "type": "array"
+          },
+          "from_markx": {
+            "title": "From Markx",
+            "type": "boolean"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "latin": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Latin",
+            "type": "array"
+          },
+          "what": {
+            "enum": [
+              "goods",
+              "who",
+              "colour",
+              "material",
+              "size",
+              "condition",
+              "brand",
+              "filler",
+              "head"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "what",
+          "category",
+          "broader",
+          "english",
+          "amharic",
+          "latin",
+          "is_active",
+          "by_staff",
+          "from_markx"
+        ],
+        "title": "MeaningOut",
+        "type": "object"
+      },
+      "MeaningSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_active"
+        ],
+        "title": "MeaningSwitchIn",
+        "type": "object"
+      },
+      "MeaningsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "goods": {
+            "title": "Goods",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/MeaningOut"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "goods",
+          "words"
+        ],
+        "title": "MeaningsOut",
         "type": "object"
       },
       "MemberOut": {
@@ -11834,7 +12047,7 @@
             "type": "integer"
           },
           "part": {
-            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.",
+            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area; 6: the words that the search knows.",
             "title": "Part",
             "type": "integer"
           },
@@ -11877,7 +12090,7 @@
             "type": "integer"
           },
           "part": {
-            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area.",
+            "description": "1: what a visitor and a buyer reads; 2: the messages; 3: the pages of a shop; 4: what MarkX says when something is not possible; 5: the staff area; 6: the words that the search knows.",
             "title": "Part",
             "type": "integer"
           },
@@ -13631,6 +13844,18 @@
             "title": "Did You Mean",
             "type": "array"
           },
+          "near": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Near",
+            "type": "array"
+          },
+          "near_is_elsewhere": {
+            "default": false,
+            "title": "Near Is Elsewhere",
+            "type": "boolean"
+          },
           "on_cards": {
             "items": {
               "$ref": "#/components/schemas/CardFactsOut"
@@ -13652,6 +13877,13 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "without": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without",
+            "type": "array"
           },
           "zone_code": {
             "anyOf": [
@@ -24378,6 +24610,280 @@
         ]
       }
     },
+    "/api/v1/admin/search/words": {
+      "get": {
+        "description": "The words that the search takes for the same, with what staff wrote over them.",
+        "operationId": "list_words_api_v1_admin_search_words_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "only",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "staff",
+                "off"
+              ],
+              "title": "Only",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 5000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeaningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Words",
+        "tags": [
+          "admin: search"
+        ]
+      },
+      "post": {
+        "operationId": "add_words_api_v1_admin_search_words_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeaningIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeaningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Words",
+        "tags": [
+          "admin: search"
+        ]
+      }
+    },
+    "/api/v1/admin/search/words/{code}": {
+      "delete": {
+        "description": "What staff wrote about it goes; what came with MarkX holds again.",
+        "operationId": "take_words_back_api_v1_admin_search_words__code__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Words Back",
+        "tags": [
+          "admin: search"
+        ]
+      },
+      "put": {
+        "operationId": "correct_words_api_v1_admin_search_words__code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeaningIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeaningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Words",
+        "tags": [
+          "admin: search"
+        ]
+      }
+    },
+    "/api/v1/admin/search/words/{code}/switch": {
+      "post": {
+        "operationId": "switch_words_api_v1_admin_search_words__code__switch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeaningSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeaningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Words",
+        "tags": [
+          "admin: search"
+        ]
+      }
+    },
     "/api/v1/admin/search/zero-results": {
       "get": {
         "description": "Searches that found nothing, most frequent first (AD-07).",
@@ -27177,6 +27683,16 @@
               ],
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "goods_first",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Goods First",
+              "type": "boolean"
             }
           }
         ],
@@ -32050,7 +32566,7 @@
     },
     "/api/v1/search/shelves": {
       "get": {
-        "description": "The home page's rows of products that can be ordered now (D-123):\npopular (most sold), newly added (first offered last) and the best prices\n(the lowest that a shop confirmed lately), at most twelve each.",
+        "description": "The home page's rows of products that can be ordered now (D-123):\npopular (most sold), newly added (first offered last) and the best prices\n(the lowest that a shop confirmed lately), at most twelve each. With `once`, while there\nare fewer than 36 of them, each product stands in one row only (D-169).",
         "operationId": "home_shelves_api_v1_search_shelves_get",
         "parameters": [
           {
@@ -32062,6 +32578,16 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Once",
+              "type": "boolean"
             }
           }
         ],

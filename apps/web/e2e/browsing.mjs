@@ -277,19 +277,19 @@ try {
   const shelf = (id) => main.locator(`section[aria-labelledby=${id}]`);
   const [categoriesAt, popularAt] = [await shelf('categories').boundingBox(), await shelf('popular').boundingBox()];
   expect(banner.y < categoriesAt.y && categoriesAt.y < popularAt.y && popularAt.y < 620, `the first products start at ${Math.round(popularAt.y)}px, below a screen of words`);
-  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en')).body;
+  // Those with something to order come first (D-169).
+  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en&goods_first=true')).body;
   const pictured = await shelf('categories').locator('li').evaluateAll((items) => items.map((item) => [item.innerText.trim().replace(/\s+/g, ' '), item.querySelectorAll('svg *').length]));
   expect(JSON.stringify(pictured.map(([name]) => name)) === JSON.stringify(tree.map((c) => c.name)), `the categories: ${JSON.stringify(pictured)}`);
   expect(pictured.every(([, shapes]) => shapes > 1), `a category without a picture: ${JSON.stringify(pictured)}`);
-  const shelves = (await call('GET', '/api/v1/search/shelves?lang=en')).body;
+  const shelves = (await call('GET', '/api/v1/search/shelves?lang=en&once=true')).body;
   await page.waitForLoadState('networkidle');
   const photosAsked = () => new Set(asked.filter((url) => url.startsWith('http')).map((url) => new URL(url).pathname));
   const early = photosAsked();
   const groups = [['popular', 'popular', shelves.popular], ['newest', 'newly added', shelves.newest], ['best-prices', 'best prices', shelves.best_prices]];
   const drawn = new Map();
   for (const [id] of groups) drawn.set(id, await readCards(shelf(id)));
-  // One product, and so one photo, may stand in all three groups: what counts
-  // is where its photo stands first.
+  // One photo may stand in several groups: what counts is where it stands first.
   const near = new Set([...drawn.values()].flat().filter((card) => card.photo?.below <= 1600).map((card) => card.photo.src));
   for (const [id, name, cards] of groups) {
     const shown = drawn.get(id);
@@ -316,7 +316,11 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   const fact = (card) => shelves.on_cards.find((row) => row.product_id === card.product_id);
   const cheapest = shelves.best_prices.map((card) => fact(card).price_santim);
-  expect(cheapest.length > 1 && cheapest.every((price, i) => i === 0 || price >= cheapest[i - 1]), `the best prices are not the cheapest first: ${cheapest.join(', ')}`);
+  // While there are few goods each stands in one row (D-169), and a row may have a single one.
+  const everywhere = groups.flatMap(([, , cards]) => cards.map((card) => card.slug));
+  const isSmall = everywhere.length < 36;
+  if (isSmall) expect(new Set(everywhere).size === everywhere.length, `a product stands in two rows: ${everywhere.join(', ')}`);
+  expect(cheapest.length > (isSmall ? 0 : 1) && cheapest.every((price, i) => i === 0 || price >= cheapest[i - 1]), `the best prices are not the cheapest first: ${cheapest.join(', ')}`);
   expect(shelves.best_prices.every((card) => fact(card).price_is_fresh), 'a best price that its shop has not confirmed lately');
   await fits(page, 'the home page');
   await checkAccessibility(page, 'the home page (en)');

@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
+import { AskOrSell, NoDeadEnd } from "@/components/NoDeadEnd";
 import { PageLink } from "@/components/PageLink";
-import { ProductList } from "@/components/ProductList";
-import { ProductRequestForm } from "@/components/ProductRequestForm";
 import { ProductResults } from "@/components/ProductResults";
 import { errorCode } from "@/lib/api/code";
 import { found } from "@/lib/api/found";
@@ -15,7 +14,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { publicPage } from "@/lib/link-card";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
-import { BUTTON_QUIET, CARD, HEADING, RESULTS_GRID } from "@/lib/ui";
+import { BUTTON_QUIET } from "@/lib/ui";
 import { zonesWithAreas } from "@/lib/zones";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/search">): Promise<Metadata> {
@@ -50,11 +49,14 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
   const heading = words
     ? result.total === 1 ? fill(s.resultOne, words) : fill(s.results, { count, ...words })
     : result.total === 1 ? s.foundOne : fill(s.found, { count });
+  const lacking = (result.without ?? []).join(" ");
   const filtered = chosen(filters).some(({ key }) => key !== "sort");
 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-extrabold wrap-anywhere" aria-live="polite">{heading}</h1>
+      {/* The goods are there, and one of the words is not: a brand that nobody sells here (D-169). */}
+      {q && result.total && lacking ? <p className="wrap-anywhere">{fill(s.without, { words: lacking })}</p> : null}
       <ProductResults
         path={path}
         filters={filters}
@@ -70,22 +72,11 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
               {filtered ? <PageLink href={address(path, readFilters({ q }))} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
               <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
             </EmptyState>
-            {result.did_you_mean.length ? (
-              <section aria-labelledby="dym" className="space-y-3">
-                <h2 id="dym" className={HEADING}>{s.didYouMean}</h2>
-                <ProductList cards={result.did_you_mean} facts={result.on_cards ?? []} lang={lang} t={t} lite={lite} columns={RESULTS_GRID} />
-              </section>
-            ) : null}
-            {q ? (
-              <section aria-labelledby="request" className={`mx-auto max-w-lg space-y-3 p-4 ${CARD}`}>
-                <h2 id="request" className={HEADING}>{s.requestTitle}</h2>
-                <p className="text-slate">{s.requestBody}</p>
-                <ProductRequestForm query={q} t={s} />
-              </section>
-            ) : null}
+            {q ? <NoDeadEnd words={q} result={result} lang={lang} t={t} lite={lite} /> : null}
           </div>
         }
       />
+      {q && result.total && lacking ? <AskOrSell words={q} lang={lang} t={t} /> : null}
     </div>
   );
 }

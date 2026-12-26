@@ -21,8 +21,8 @@ from scripts.amharic_sources import API, MESSAGES_AM, MESSAGES_EN, Found, every_
 LIST = API / "markx" / "amharic" / "texts.json"
 PAGES = API / "scripts" / "amharic_pages.json"
 
-BUYER, MESSAGES, SHOP, REFUSALS, STAFF = 1, 2, 3, 4, 5
-PARTS = (BUYER, MESSAGES, SHOP, REFUSALS, STAFF)
+BUYER, MESSAGES, SHOP, REFUSALS, STAFF, WORDS = 1, 2, 3, 4, 5, 6
+PARTS = (BUYER, MESSAGES, SHOP, REFUSALS, STAFF, WORDS)
 
 # Every page, in the order in which people come to them, with the text that names it.
 SHOP_FRONT = {
@@ -147,7 +147,7 @@ OF_THE_GROUP = {
 MET_PART = {
     "bot": MESSAGES, "sms": MESSAGES, "telegram": MESSAGES, "email": MESSAGES,
     "staffMessage": MESSAGES, "settings": STAFF, "notice": BUYER, "dates": BUYER,
-    "prices": BUYER, "errors": BUYER, "language": BUYER,
+    "prices": BUYER, "errors": BUYER, "language": BUYER, "words": WORDS,
 }  # fmt: skip
 PLACES_SAID = 2
 
@@ -223,7 +223,13 @@ def build() -> list[dict[str, Any]]:
         part, early, here = _place_of(found, pages)
         entry = entries.setdefault(
             (found.am, found.en),
-            {"at": (part, early, number), "am": found.am, "en": found.en, "where": []},
+            {
+                "at": (part, early, number),
+                "am": found.am,
+                "en": found.en,
+                "where": [],
+                "word": found.word,
+            },
         )
         entry["at"] = min(entry["at"], (part, early, number))
         where = {language: _in_words(here, part, words[language]) for language in ("am", "en")}
@@ -232,7 +238,8 @@ def build() -> list[dict[str, Any]]:
     return [
         {"part": entry["at"][0], "am": entry["am"], "en": entry["en"],
          "where_am": "፤ ".join(one["am"] for one in entry["where"][:3]),
-         "where_en": "; ".join(one["en"] for one in entry["where"][:3])}
+         "where_en": "; ".join(one["en"] for one in entry["where"][:3]),
+         **({"word": entry["word"]} if entry["word"] else {})}
         for entry in sorted(entries.values(), key=lambda one: one["at"])
     ]  # fmt: skip
 
