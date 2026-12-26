@@ -22,7 +22,7 @@ The same three ways, and where it is kept already.
 
 ## Every email
 
-The link; what becomes of the order; and the links of an address's open orders. Each can be ended with one press.
+The link; what becomes of the order; and the links of an address's open orders.
 
 <p><img src="keep-order-every-mail-phone-en.png" width="48%" alt="Every email, phone, English">
 <img src="keep-order-every-mail-phone-am.png" width="48%" alt="Every email, phone, Amharic"></p>
@@ -31,21 +31,39 @@ The link; what becomes of the order; and the links of an address's open orders. 
 
 ## "No more emails"
 
-Pressed in an email. It can be taken back.
+The page that the email's link opens. Opening it changes nothing.
 
-<p><img src="keep-order-no-more-phone-en.png" width="48%" alt=""No more emails", phone, English">
-<img src="keep-order-no-more-phone-am.png" width="48%" alt=""No more emails", phone, Amharic"></p>
-<p><img src="keep-order-no-more-desktop-en.png" width="48%" alt=""No more emails", computer, English">
-<img src="keep-order-no-more-desktop-am.png" width="48%" alt=""No more emails", computer, Amharic"></p>
+<p><img src="keep-order-no-more-asks-phone-en.png" width="48%" alt=""No more emails", phone, English">
+<img src="keep-order-no-more-asks-phone-am.png" width="48%" alt=""No more emails", phone, Amharic"></p>
+<p><img src="keep-order-no-more-asks-desktop-en.png" width="48%" alt=""No more emails", computer, English">
+<img src="keep-order-no-more-asks-desktop-am.png" width="48%" alt=""No more emails", computer, Amharic"></p>
+
+## After the press
+
+It can be taken back.
+
+<p><img src="keep-order-no-more-phone-en.png" width="48%" alt="After the press, phone, English">
+<img src="keep-order-no-more-phone-am.png" width="48%" alt="After the press, phone, Amharic"></p>
+<p><img src="keep-order-no-more-desktop-en.png" width="48%" alt="After the press, computer, English">
+<img src="keep-order-no-more-desktop-am.png" width="48%" alt="After the press, computer, Amharic"></p>
 
 ## "This is not mine"
 
-Pressed in an email by somebody who ordered nothing.
+The same for somebody who ordered nothing.
 
-<p><img src="keep-order-not-mine-phone-en.png" width="48%" alt=""This is not mine", phone, English">
-<img src="keep-order-not-mine-phone-am.png" width="48%" alt=""This is not mine", phone, Amharic"></p>
-<p><img src="keep-order-not-mine-desktop-en.png" width="48%" alt=""This is not mine", computer, English">
-<img src="keep-order-not-mine-desktop-am.png" width="48%" alt=""This is not mine", computer, Amharic"></p>
+<p><img src="keep-order-not-mine-asks-phone-en.png" width="48%" alt=""This is not mine", phone, English">
+<img src="keep-order-not-mine-asks-phone-am.png" width="48%" alt=""This is not mine", phone, Amharic"></p>
+<p><img src="keep-order-not-mine-asks-desktop-en.png" width="48%" alt=""This is not mine", computer, English">
+<img src="keep-order-not-mine-asks-desktop-am.png" width="48%" alt=""This is not mine", computer, Amharic"></p>
+
+## After this press
+
+It cannot be taken back.
+
+<p><img src="keep-order-not-mine-phone-en.png" width="48%" alt="After this press, phone, English">
+<img src="keep-order-not-mine-phone-am.png" width="48%" alt="After this press, phone, Amharic"></p>
+<p><img src="keep-order-not-mine-desktop-en.png" width="48%" alt="After this press, computer, English">
+<img src="keep-order-not-mine-desktop-am.png" width="48%" alt="After this press, computer, Amharic"></p>
 
 ## The sign-in page
 

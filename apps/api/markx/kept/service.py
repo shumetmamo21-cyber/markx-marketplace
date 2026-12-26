@@ -54,7 +54,6 @@ from markx.notifications.models import EmailPurpose
 from markx.notifications.push import get_push_sender
 from markx.orders.models import (
     KeptChannel,
-    KeptNewsStatus,
     KeptOrder,
     KeptOrderNews,
     KeptStop,
@@ -313,6 +312,11 @@ def _refuse_without_email(db: Session) -> None:
         )
 
 
+def inbox_ref(address: str) -> bytes:
+    """Whose inbox it is, for the counts and for "This is not mine": `name+anything@` is `name@`."""
+    return email.address_reference(email_links.inbox_of(address))
+
+
 def refused_lately(db: Session, ref: bytes, now: datetime) -> bool:
     """Whether somebody said "This is not mine" at this address a while ago, of any order."""
     refused_at = db.scalar(
@@ -349,22 +353,13 @@ def keep_by_email(
     email_links.refuse_while_none_goes_out(db, EmailPurpose.ORDER, now)
     kept = _keep(
         db, order, KeptChannel.EMAIL, language, now,
-        email=address, email_ref=email.address_reference(address),
+        email=address, email_ref=inbox_ref(address),
     )  # fmt: skip
     if kept is None:
         return
     if another:
+        # What still waits was for the first address, and is not sent (`news`).
         kept.corrected_at = now
-        # What still waits was for the first address; its news are told from here on.
-        db.execute(
-            update(KeptOrderNews)
-            .where(
-                KeptOrderNews.kept_order_id == kept.id,
-                KeptOrderNews.status == KeptNewsStatus.PENDING.value,
-            )
-            .values(status=KeptNewsStatus.SKIPPED.value, reason="corrected", updated_at=now)
-            .execution_options(synchronize_session=False)
-        )
     # Whether it goes out is decided when it is sent (`refused_lately`), and said to nobody.
     tell(db, kept, LINK, None, now)
 

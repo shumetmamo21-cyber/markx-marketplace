@@ -15091,13 +15091,14 @@ it, and the link works on.
 
 An email to a guest holds the link, the order's code and the news, and nothing about the place. Every one of them has "No more
 emails", which can be taken back, and "This is not mine", which cannot: then nothing of this kind goes to that address for 30
-days, whoever types it. Opening the page is the press; there is no second one.
+days, whoever types it, for that inbox and not only for that spelling (`name+anything@`). The link in the email opens a page
+with one button, and that button does it: mail programs open links on their own, so opening the page changes nothing (D-122).
 
 ### 3. "I lost my order"
 
 On the sign-in page beside the way for guests, and in Help. The bot shows every order kept in this Telegram, with one press.
 For an address, MarkX sends the links of its open orders there in one email. The page says the same whether there is such an
-order or not; the limits and the check against robots are those of "Forgot password?", counted apart from it.
+order or not; the limits and the check against robots are those of "Forgot password?", for a network too, counted apart from it.
 
 ### 4. What stays
 
@@ -15115,8 +15116,8 @@ was said with "This is not mine" after 30 days. An order that never ends counts 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-167-1 | "In my Telegram" on a page works for an hour; the page makes a new one when it is looked at again | It opens the order |
-| P-167-2 | One browser may type 5 addresses in 24 hours | Named by the founder: a limit |
-| P-167-3 | One address gets at most 15 of these emails in 24 hours; it is asked for as often as "Forgot password?" allows | The same |
+| P-167-2 | One browser may type 5 addresses in 24 hours; one network asks for as many of these emails as "Forgot password?" allows it (P-122-3), counted apart | Named by the founder: a limit |
+| P-167-3 | One inbox gets at most 15 of these emails in 24 hours; it is asked for as often as "Forgot password?" allows | The same |
 | P-167-4 | After "This is not mine" nothing of this kind for 30 days | Whoever typed it once may do so again |
 | P-167-5 | Telegram number and address go 30 days after the order ended; 30 days after the link's end when it never does | Named by the founder |
 | P-167-6 | One Telegram for one order: the last one that pressed "Start" | A new phone |
@@ -15141,6 +15142,8 @@ fail on the code before D-167.
 
 ### 9. What remains
 
+- A link that has gone out works on, also when the address was corrected afterwards. The page says so, and that the order can be
+  cancelled and placed again.
 - Whoever kept the order nowhere and has lost the link cannot get it back from MarkX, as before.
 - A phone whose browser cannot share does not show "Send it to myself".
 - The bot was never run against the real Telegram, and no email reached a real mailbox: UNKNOWN.

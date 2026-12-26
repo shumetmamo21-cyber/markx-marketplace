@@ -94,6 +94,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
             <span className="block text-sm font-semibold">{k.address}</span>
             <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} className={FIELD} />
           </label>
+          {keep.email_to ? <p className="text-sm">{k.first}</p> : null}
           {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
           <button type="submit" disabled={busy} className={BUTTON}>{busy ? k.sending : k.send}</button>
         </form>

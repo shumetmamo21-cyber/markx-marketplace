@@ -3659,13 +3659,14 @@
     "address": "Your email address",
     "send": "Send me the link",
     "sending": "Sending…",
-    "emailTo": "The link goes to {address}. Look in the spam folder too.",
+    "emailTo": "The link and the news of this order go to {address}. Look in the spam folder too.",
     "correct": "Wrong address? Correct it once",
     "share": "Send it to myself",
     "shareText": "My order {code} on MarkX",
     "copy": "Copy the link",
     "copied": "Link copied.",
-    "yours": "Whoever has the link can see the order and cancel it: give it to nobody."
+    "yours": "Whoever has the link can see the order and cancel it: give it to nobody.",
+    "first": "If the first email has gone out, whoever got it still has the link. If you do not know who that is, cancel the order while you can, and order again."
   },
   "lostOrder": {
     "title": "I lost my order",
@@ -3685,11 +3686,14 @@
   },
   "orderEmails": {
     "title": "Emails about an order",
-    "working": "One moment…",
     "ended": "Done. MarkX writes nothing more about this order to your address. The link of the order still works.",
     "undo": "Write to me again",
     "again": "MarkX writes to you again about this order.",
     "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
-    "none": "This page is opened from an email about an order."
+    "none": "This page is opened from an email about an order.",
+    "stopAsk": "Shall MarkX write nothing more about this order to your address?",
+    "stop": "No more emails",
+    "notMineAsk": "Did somebody else type your address for an order?",
+    "notMineButton": "This is not mine"
   }
 }

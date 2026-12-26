@@ -1876,7 +1876,7 @@ def guest_order_again(
 ) -> Order:
     """The order a guest placed a moment ago, for a page that was loaded
     again, or whose answer was lost with the connection (D-128). The link is
-    the only way to it, and MarkX cannot send it.
+    the only way to it, until the guest keeps the order somewhere (D-167).
 
     It takes two things together: this browser's cart cookie, which no script
     can read, and the key the order was placed with, which only the tab that

@@ -8717,8 +8717,8 @@ export interface components {
         /**
          * GuestOrderOut
          * @description All a guest gets (C-07, D-108): the order's code and its secure
-         *     tracking link. Nothing is sent to the guest afterwards, so the link is
-         *     the only way back to the order.
+         *     tracking link, the way back to the order. With it the guest may keep the
+         *     order in Telegram or by email (D-167).
          */
         GuestOrderOut: {
             /** Order Code */

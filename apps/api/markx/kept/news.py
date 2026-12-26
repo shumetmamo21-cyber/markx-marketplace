@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from markx.accounts import email_links
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -90,6 +91,9 @@ def _ready(db: Session, row: Outbox) -> tuple[KeptOrderNews, KeptOrder, Order] |
     ):
         _note(news.id, KeptNewsStatus.SKIPPED, "stopped")
         return None
+    if kept.corrected_at is not None and kept.corrected_at > news.created_at:
+        _note(news.id, KeptNewsStatus.SKIPPED, "corrected")
+        return None
     true = (
         keeping.is_open(db, order, now)
         if news.template == keeping.LINK
@@ -101,6 +105,24 @@ def _ready(db: Session, row: Outbox) -> tuple[KeptOrderNews, KeptOrder, Order] |
         _note(news.id, KeptNewsStatus.SKIPPED, "no_longer_true")
         return None
     return news, kept, order
+
+
+def _claim(side: Session, news: KeptOrderNews, kept: KeptOrder) -> int | None:
+    """The last look before it goes out, in the transaction that writes `sending`: the number of
+    tries, or None when the order was stopped, corrected or forgotten since it was read. Whoever
+    does one of these waits for it, or it finds what they did."""
+    still = side.scalar(select(KeptOrder).where(KeptOrder.id == kept.id).with_for_update())
+    row = side.get(KeptOrderNews, news.id, with_for_update=True)
+    if still is None or row is None or row.status != KeptNewsStatus.PENDING:
+        return None
+    if (
+        still.stopped_at is not None
+        or (still.telegram_id, still.email) != (kept.telegram_id, kept.email)
+        or (still.corrected_at is not None and still.corrected_at > row.created_at)
+    ):
+        _note(news.id, KeptNewsStatus.SKIPPED, "stopped", side=side)
+        return None
+    return _note(news.id, KeptNewsStatus.SENDING, attempt=True, side=side)
 
 
 def _again(db: Session, row: Outbox, news: KeptOrderNews, when: datetime, **more: Any) -> bool:
@@ -132,7 +154,10 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         _by_email_instead(db, news, order)
         return
     assert kept.telegram_id is not None
-    tries = _note(news.id, KeptNewsStatus.SENDING, attempt=True)
+    with session_scope() as side:
+        tries = _claim(side, news, kept)
+    if tries is None:
+        return
     try:
         sender.send(
             telegram_id=kept.telegram_id, template=news.template,
@@ -143,9 +168,12 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         if exc.status is PushStatus.UNKNOWN:
             _note(news.id, KeptNewsStatus.UNKNOWN, exc.code.value)  # never a second one
             return
-        if exc.code in RETRYABLE_PUSH_ERRORS and tries < TELEGRAM_TRIES:
+        if (
+            exc.code in RETRYABLE_PUSH_ERRORS
+            and tries < TELEGRAM_TRIES
+            and _again(db, row, news, datetime.now(UTC) + WAITS[tries - 1])
+        ):
             _note(news.id, KeptNewsStatus.PENDING, exc.code.value)
-            _again(db, row, news, datetime.now(UTC) + WAITS[tries - 1])
             return
         _note(news.id, KeptNewsStatus.FAILED, exc.code.value)
         _by_email_instead(db, news, order)
@@ -224,15 +252,17 @@ def handle_email(db: Session, row: Outbox) -> None:
         return
     message = _message(db, news, kept, order)
     with session_scope() as side:
+        if _claim(side, news, kept) is None:
+            return
+        # Counted for the inbox, as "This is not mine" is.
         record = email.reserve(
-            side, purpose=EmailPurpose.ORDER, address=kept.email, user_id=None, now=now
-        )
-        if not isinstance(record, email.NoRoom):
-            record_id = record.id
-            _note(news.id, KeptNewsStatus.SENDING, attempt=True, side=side)
-    if isinstance(record, email.NoRoom):
-        _note(news.id, KeptNewsStatus.SKIPPED, Reason.EMAIL_PART_USED)
-        return
+            side, purpose=EmailPurpose.ORDER, address=email_links.inbox_of(kept.email),
+            user_id=None, now=now,
+        )  # fmt: skip
+        if isinstance(record, email.NoRoom):
+            _note(news.id, KeptNewsStatus.SKIPPED, Reason.EMAIL_PART_USED, side=side)
+            return
+        record_id = record.id
     try:
         email.send_reserved(record_id, email.get_email_sender(), message)
     except email.EmailSendError as exc:
@@ -280,7 +310,7 @@ def handle_lost(db: Session, row: Outbox) -> None:
     if wait is not None:
         later(wait.until, int(payload.get("deferred", 0)))
         return
-    ref = email.address_reference(address)
+    ref = keeping.inbox_ref(address)
     if keeping.refused_lately(db, ref, now) or _full(db, ref, now):
         return
     language = str(payload["language"])
@@ -295,8 +325,9 @@ def handle_lost(db: Session, row: Outbox) -> None:
     )  # fmt: skip
     with session_scope() as side:
         record = email.reserve(
-            side, purpose=EmailPurpose.ORDER, address=address, user_id=None, now=now
-        )
+            side, purpose=EmailPurpose.ORDER, address=email_links.inbox_of(address),
+            user_id=None, now=now,
+        )  # fmt: skip
         if not isinstance(record, email.NoRoom):
             record_id = record.id
     if isinstance(record, email.NoRoom):

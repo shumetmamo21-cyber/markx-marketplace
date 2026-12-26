@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import Session, User
 from markx.core.config import get_config
 from markx.core.db import session_scope
+from markx.kept import news as kept_news
 from markx.kept import service as kept
 from markx.kept import texts as kept_texts
 from markx.notifications import email, texts
@@ -95,11 +96,11 @@ def _said(update_: dict[str, Any]) -> dict[str, Any]:
     return dict(answer.json())
 
 
-def _press(data: str, telegram_id: int = TG) -> dict[str, Any]:
+def _press(data: str, telegram_id: int = TG, update_id: int | None = None) -> dict[str, Any]:
     person = {"id": telegram_id, "is_bot": False, "first_name": "Abebe", "language_code": "en"}
     return _said(
         {
-            "update_id": next(_update_ids),
+            "update_id": update_id or next(_update_ids),
             "callback_query": {
                 "id": "1", "from": person, "data": data,
                 "message": {"message_id": 7, "chat": {"id": telegram_id, "type": "private"}},
@@ -200,7 +201,8 @@ def test_one_press_stops_it_and_another_begins_again(bazaar: Bazaar, db: DbSessi
     stop = _buttons(said)["Tell me nothing more of it"]
     # Nobody else's Telegram can stop it.
     assert "No order" in _press(stop, TG + 1)["text"] or "no order" in _press(stop, TG + 1)["text"]
-    stopped = _press(stop)
+    first_press = next(_update_ids)
+    stopped = _press(stop, update_id=first_press)
     assert "nothing more" in stopped["text"]
     order.shop("confirm")
     _work()
@@ -208,6 +210,9 @@ def test_one_press_stops_it_and_another_begins_again(bazaar: Bazaar, db: DbSessi
     # The link works on, and one press brings the news back.
     assert f"Open order {order.code}" in _buttons(stopped)
     _press(_buttons(stopped)["Tell me again"])
+    # Telegram delivers the first press once more: it is answered with how it stands.
+    again = _press(stop, update_id=first_press)
+    assert "nothing more" not in again["text"]
     order.shop("ready", "dispatch")
     _work()
     assert len([m for m in read_dev_push_outbox() if m["telegram_id"] == TG]) == 1
@@ -410,6 +415,88 @@ def test_this_is_not_mine_ends_it_for_every_order_of_that_address(
     assert Kept(bazaar, db, 3).by_email(ip="198.51.100.62").status_code == 200
     _work()
     assert len(_mails(email_on)) == 2
+
+
+def test_one_inbox_has_one_word_and_one_count_however_it_is_written(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order = Kept(bazaar, db)
+    order.by_email("a.guest@gmail.com")
+    _work()
+    first = _links(_mails(email_on, "a.guest@gmail.com")[0])
+    _end(first[f"This is not mine: I did not order {order.code}"])
+    assert order.by_email("aguest+orders@gmail.com").status_code == 200
+    Kept(bazaar, db, 1).by_email("aguest@googlemail.com")
+    _work()
+    assert len(email_on.taken) == 1
+    # And one inbox has one count of emails a day.
+    monkeypatch.setattr(kept, "EMAILS_PER_ADDRESS_PER_DAY", 1)
+    for n, name in enumerate(("many@example.com", "many+2@example.com"), 2):
+        Kept(bazaar, db, n).by_email(name)
+    _work()
+    assert len(email_on.taken) == 2
+
+
+def test_what_guests_ask_for_takes_nothing_from_a_forgotten_password(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
+) -> None:
+    here = "198.51.100.55"
+    said = [_lost(f"guest{n}@example.com", ip=here).status_code for n in range(21)]
+    assert (said[0], said[-1]) == (202, 429)
+    forgot = ApiClient(ip=here).post(
+        "/auth/email/forgot",
+        json={"email": "somebody@example.com", "language": "en", "bot_token": "solved"},
+    )
+    assert forgot.status_code in (200, 202), forgot.text
+
+
+@pytest.mark.parametrize("how", ["corrected", "not_mine", "stopped"])
+def test_what_is_said_while_an_email_is_written_still_counts(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    order = Kept(bazaar, db)
+    order.by_email("wrong@example.com")
+    _work()
+    link = _links(_mails(email_on, "wrong@example.com")[0])
+    order.shop("confirm")
+    real = kept_news._message
+
+    def meanwhile(*args: Any) -> Any:
+        written = real(*args)
+        monkeypatch.setattr(kept_news, "_message", real)
+        if how == "corrected":
+            assert order.by_email().status_code == 200
+        else:
+            label = (
+                "This is not mine: I did not order"
+                if how == "not_mine"
+                else "No more emails about order"
+            )
+            assert _end(link[f"{label} {order.code}"]).status_code == 200
+        return written
+
+    monkeypatch.setattr(kept_news, "_message", meanwhile)
+    _work()
+    assert len(_mails(email_on, "wrong@example.com")) == 1
+    assert ("order.seller_confirmed", "skipped", "stopped") in _news(db)
+    # The corrected address gets the link, and nothing that was said before.
+    assert len(_mails(email_on)) == (1 if how == "corrected" else 0)
+
+
+def test_a_worker_that_was_away_for_days_ends_what_it_finds(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order = Kept(bazaar, db)
+    order.start()
+    order.shop("confirm")
+    with session_scope() as session:
+        session.execute(
+            update(KeptOrderNews).values(created_at=datetime.now(UTC) - timedelta(days=2))
+        )
+    _telegram_says(monkeypatch, (PushErrorCode.RATE_LIMITED, NO))
+    monkeypatch.setattr("markx.kept.news.get_push_sender", _sender_of(monkeypatch))
+    _work()
+    assert _news(db) == [("order.seller_confirmed", "failed", PushErrorCode.RATE_LIMITED.value)]
 
 
 def test_there_are_limits_for_one_address_one_browser_and_one_network(

@@ -6185,7 +6185,7 @@
       },
       "GuestOrderOut": {
         "additionalProperties": false,
-        "description": "All a guest gets (C-07, D-108): the order's code and its secure\ntracking link. Nothing is sent to the guest afterwards, so the link is\nthe only way back to the order.",
+        "description": "All a guest gets (C-07, D-108): the order's code and its secure\ntracking link, the way back to the order. With it the guest may keep the\norder in Telegram or by email (D-167).",
         "properties": {
           "order_code": {
             "title": "Order Code",

@@ -311,8 +311,9 @@ Blueprint G.5 to G.7. All in `markx/orders/`.
   one helper, `_write_order`, so a shop's view of them cannot differ. The
   limits are counted per account (`Order.buyer_user_id == ...`) or, for a
   guest, per number and per address (`_open_orders`,
-  `_refuse_above_unconfirmed_for`), never across the two. `_notify_buyer`
-  does nothing for a guest order. **Limits for new accounts (AD-13):**
+  `_refuse_above_unconfirmed_for`), never across the two. For a guest order `_notify_buyer`
+  tells whoever keeps it (`markx/kept/`, D-167: one Telegram, one address, or
+  nobody; `kept_orders`, `kept_order_news`), never an account. **Limits for new accounts (AD-13):**
   `is_brand_new` and `_refuse_above_new_buyer_caps`; a guest always counts
   as brand-new, and a signed-in account for its first 30 days (F-27,
   D-109). **A guest's cancel (F-28, D-109):** `cancel_by_guest` (route

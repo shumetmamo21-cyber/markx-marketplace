@@ -269,16 +269,16 @@ def _requests_paused(details: dict[str, Any] | None = None) -> RateLimited:
     )
 
 
-def _everyones(db: DbSession, ip: str | None) -> list[_Bucket]:
-    """The counts of one network address and of its network (P-122-3)."""
+def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_Bucket]:
+    """The counts of one network address and of its network (P-122-3), of `whose` requests."""
     return [
         (
-            f"email:ip:{ip or 'unknown'}",
+            f"{whose}:ip:{ip or 'unknown'}",
             settings.get_int(db, "auth.email_requests_per_ip_per_hour"),
             _HOUR,
         ),
         (
-            f"email:net:{service._network_of(ip)}",
+            f"{whose}:net:{service._network_of(ip)}",
             settings.get_int(db, "auth.email_requests_per_network_per_day"),
             _DAY,
         ),
@@ -289,9 +289,9 @@ def _ours(ip: str | None) -> _Bucket:
     return f"email:ours:net:{service._network_of(ip)}", OURS_PER_NETWORK_PER_DAY, _DAY
 
 
-def _count_request(db: DbSession, ip: str | None) -> None:
+def _count_request(db: DbSession, ip: str | None, whose: str = "email") -> None:
     """A request that may send an email, from someone MarkX does not know."""
-    for bucket, limit, window in _everyones(db, ip):
+    for bucket, limit, window in _everyones(db, ip, whose):
         try:
             ratelimit.hit(bucket, limit, window)
         except RateLimited as exc:
@@ -346,11 +346,11 @@ def _hit_for_address(buckets: list[_Bucket]) -> None:
 
 def count_for_a_guest(db: DbSession, what: str, address: str | None, ip: str | None) -> None:
     """The limits of "Forgot password?" for an email that a buyer without an account asks for
-    (D-167): one network's own, and one inbox's, counted for `what` alone: it takes nothing from
-    the links of an account."""
-    _count_request(db, ip)
+    (D-167): one network's, and one inbox's for `what`, both counted apart from those of an
+    account, so that nobody waits for a new password because of an order."""
+    _count_request(db, ip, "email:guest")
     if address is not None:
-        place = f"email:guest:{what}:{passwords._email_ref(_inbox(address))}"
+        place = f"email:guest:{what}:{passwords._email_ref(inbox_of(address))}"
         _hit_for_address(_share(db, place, ip))
 
 
@@ -374,7 +374,7 @@ def _count_for_address(db: DbSession, address: str, ip: str | None, known: str |
     """By inbox, as confirmations are, whoever has an account and whoever has
     none: since a link may go to an address nobody confirmed (D-131), many
     accounts could otherwise fill one person's inbox."""
-    place = f"email:ask:{passwords._email_ref(_inbox(address))}"
+    place = f"email:ask:{passwords._email_ref(inbox_of(address))}"
     if known is not None:
         _hit_for_address(_part(f"{place}:browser:{known}"))
         return
@@ -385,7 +385,7 @@ def _count_for_address(db: DbSession, address: str, ip: str | None, known: str |
 _DOTS_MEAN_NOTHING = frozenset({"gmail.com", "googlemail.com"})
 
 
-def _inbox(address: str) -> str:
+def inbox_of(address: str) -> str:
     """Whose inbox an address reaches, for counting only: many mail services
     deliver `name+anything@` to `name@`, and Gmail also ignores dots. Without
     this someone could make a new address, and a new account, for every
@@ -404,7 +404,7 @@ def _holds_the_inbox(db: DbSession, user: User) -> bool:
     is; this is the best guess, and never more than one account, so one
     person's inbox still gets only so many emails (P-122-4)."""
     assert user.email is not None
-    name, _, domain = _inbox(user.email).partition("@")
+    name, _, domain = inbox_of(user.email).partition("@")
     local, domains = func.split_part(User.email, "@", 1), {domain}
     if domain in _DOTS_MEAN_NOTHING:
         local, domains = func.replace(local, ".", ""), set(_DOTS_MEAN_NOTHING)
@@ -546,7 +546,7 @@ def _count_confirmation(db: DbSession, user: User, ip: str | None) -> None:
             raise
         # Asked for with this account, most of them for the old address.
         raise _requests_paused(exc.details) from exc
-    inbox = f"email:confirm:inbox:{passwords._email_ref(_inbox(_to_confirm(user)))}"
+    inbox = f"email:confirm:inbox:{passwords._email_ref(inbox_of(_to_confirm(user)))}"
     try:
         _hit_for_address(_share(db, inbox, ip))
     except RateLimited:

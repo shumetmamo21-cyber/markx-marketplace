@@ -12,7 +12,8 @@
 //    comes there. One press stops it.
 // 3. By email: a wrong address is corrected once. The link comes, and opens the order in another
 //    browser. The news come there, with nothing about the place.
-// 4. "No more emails" and "This is not mine" each end it with one press; the first can be taken back.
+// 4. "No more emails" and "This is not mine" each end it with one press on the page, and never by
+//    opening it; the first can be taken back.
 // 5. The guest closes everything. "I lost my order" on the sign-in page: the bot shows the order, and
 //    the address gets the link again. For an address without an order the page says the same.
 //
@@ -170,6 +171,7 @@ try {
   await types(wrong);
   await region(guest).getByText('w•••', { exact: false }).waitFor();
   await button(region(guest), k.correct).tap();
+  await region(guest).getByText(k.first).waitFor();
   await types(right);
   await region(guest).getByText('g•••', { exact: false }).waitFor();
   expect(await button(region(guest), k.correct).count() === 0, 'it can be corrected twice');
@@ -199,16 +201,22 @@ try {
 
   // 4. One press ends it.
   const reader = await open('who reads the email');
-  const ends = async (address, words_) => {
+  const ends = async (address, press, words_, name, lang) => {
     await reader.goto('about:blank');
     await reader.goto(address);
+    await button(main(reader), press).waitFor();
+    // Mail programs open links on their own: only the press does it.
+    expect(await main(reader).locator('[data-order-emails=asks]').count() === 1 && await main(reader).getByText(words_).count() === 0, 'opening the page did it already');
+    await checked(reader, `${name}, before the press (${lang})`);
+    await both(reader, `${name}-asks`, lang);
+    await button(main(reader), press).tap();
     await main(reader).getByText(words_).waitFor();
     expect(!reader.url().includes('#'), 'what opens the page stays in the address');
   };
   const stop = links(second)[`No more emails about order ${code}`], notMine = links(second)[`This is not mine: I did not order ${code}`];
   for (const lang of LANGS) {
     const w = words[lang].orderEmails;
-    await ends(stop.replace('/en/', `/${lang}/`), w.ended);
+    await ends(stop.replace('/en/', `/${lang}/`), w.stop, w.ended, 'no-more', lang);
     await checked(reader, `no more emails (${lang})`);
     await both(reader, 'no-more', lang);
     await button(main(reader), w.undo).tap();
@@ -216,7 +224,7 @@ try {
   }
   await reader.goto(`${BASE}/en/order-emails`);
   await main(reader).getByText(words.en.orderEmails.none).waitFor();
-  console.log('4 one press in an email ends them, and can be taken back');
+  console.log('4 one press on the page from an email ends them, and can be taken back');
 
   // 5. Everything is closed. Found again.
   await guest.context().close();
@@ -248,7 +256,7 @@ try {
   await lost.goto(links(again[0])[`Open order ${code}`], { waitUntil: 'networkidle' });
   await main(lost).getByRole('heading', { level: 1, name: new RegExp(code) }).waitFor();
   for (const lang of LANGS) {
-    await ends(notMine.replace('/en/', `/${lang}/`), words[lang].orderEmails.notMine);
+    await ends(notMine.replace('/en/', `/${lang}/`), words[lang].orderEmails.notMineButton, words[lang].orderEmails.notMine, 'not-mine', lang);
     expect(await main(reader).getByRole('button').count() === 0, '"This is not mine" can be taken back');
     await checked(reader, `this is not mine (${lang})`);
     await both(reader, 'not-mine', lang);

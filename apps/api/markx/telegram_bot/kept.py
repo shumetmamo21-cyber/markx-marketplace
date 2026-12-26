@@ -101,8 +101,11 @@ def is_button(data: str) -> bool:
     return data == SHOW or _PRESSED.fullmatch(data) is not None
 
 
-def pressed(db: Session, data: str, telegram_id: int, language: str) -> dict[str, Any]:
-    """The answer to a button of this module."""
+def pressed(
+    db: Session, data: str, telegram_id: int, language: str, *, replay: bool
+) -> dict[str, Any]:
+    """The answer to a button of this module. A press that Telegram delivers again changes nothing:
+    it is answered with how it stands."""
     if data == SHOW:
         return listing(db, telegram_id, language)
     found = _PRESSED.fullmatch(data)
@@ -111,8 +114,9 @@ def pressed(db: Session, data: str, telegram_id: int, language: str) -> dict[str
     order = db.get(Order, kept.order_id) if kept is not None else None
     if kept is None or order is None:
         return listing(db, telegram_id, language)
-    on = found.group(1) == "a"
-    keeping.hear(db, kept, on=on)
+    if not replay:
+        keeping.hear(db, kept, on=found.group(1) == "a")
+    on = kept.stopped_at is None
     return _message(
         telegram_id,
         say("kept_again" if on else "kept_stopped", kept.language, code=order.code),

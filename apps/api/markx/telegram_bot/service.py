@@ -264,7 +264,9 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         # An order without an account, kept in this Telegram (D-167): whoever it is.
         if not replay and _throttled(sender_id):
             return None
-        return kept.pressed(db, data, sender_id, kept.language_of(callback.get("from")))
+        return kept.pressed(
+            db, data, sender_id, kept.language_of(callback.get("from")), replay=replay
+        )
     match = kb.CALLBACK.fullmatch(data)
     if match is None:
         return None
