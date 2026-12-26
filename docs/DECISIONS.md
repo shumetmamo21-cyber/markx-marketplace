@@ -15172,6 +15172,11 @@ that breaks connections, and its thread stayed after the test. It then took conn
 that one of them failed now and then. The thread ends with its test now. Measured in pairs with the test after it: 7 of 42 runs
 failed before, none of 63 now. Nothing that it checks has changed.
 
+**A journey that missed a sentence once** (`one-sitting`, on GitHub): it ended its interception of the network at the moment in
+which the new page asks whether the product had arrived, and the browser never answered that question. Repeated on GitHub's
+machine: 46 of 801 times that way, none of 2,437 when the interception ends after the page has said it. The journey does that
+now; the page was right.
+
 **New tests:** five in `tests/api/test_d167_a_guest_keeps_the_order.py`, and `tests/db/test_d168_kept_order_contention.py`: the button
 and the daily clean-up, which both lock the two rows of an order. Three of the five fail on the code before; the other two and
 the last one hold what the review of this repair found. The journey `keep-order` now looks at the answer in Help too.

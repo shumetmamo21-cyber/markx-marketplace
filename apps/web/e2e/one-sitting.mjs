@@ -201,11 +201,13 @@ with session_scope() as db:
   await publish();
   await answered;
   await shop.goto(`${base}/listings/new?like=${made[1]}`);
-  // Only now: a request that is still held would go out a second time.
-  await shop.unroute(`**/api/v1/seller/${id}/listings?lang=am`);
   // It is there, says the page; and it is the shop that opens it.
   await shop.getByText(say(l.arrivedLate, { title: NAMES[2] })).waitFor();
   await accessible(shop, 'what was sent had arrived (am)');
+  // Only now. Before the page was left, a request that is still held would go out a second time;
+  // and what the new page asks at the very moment of `unroute` is never answered (D-168: 46 of 801
+  // times on GitHub's machine, and none of 2,437 in this order).
+  await shop.unroute(`**/api/v1/seller/${id}/listings?lang=am`);
   await shop.getByRole('link', { name: l.arrivedOpen }).tap();
   made.push(await isLive());
   await shop.getByText(l.arrivedBefore).waitFor();
