@@ -168,7 +168,9 @@ def test_a_filter_that_hides_them_is_no_missing_brand(shelf: DbSession, db: DbSe
     visitor = ApiClient()
     hidden = visitor.get("/search", params={"q": "samsung phone", "max_price": 100}).json()
     assert (hidden["total"], hidden["without"]) == (0, [])
-    assert visitor.get("/search", params={"q": "samsung phone"}).json()["total"] == 1
+    for typed in ("samsung phone", "sams phone"):
+        whole = visitor.get("/search", params={"q": typed}).json()
+        assert (whole["total"], whole["without"]) == (1, []), typed
 
 
 def test_nothing_but_signs_finds_nothing(shelf: DbSession) -> None:
@@ -275,6 +277,10 @@ def test_staff_add_correct_and_switch_off(shelf: DbSession, db: DbSession) -> No
     (kept,) = [one for one in _words(tuner, "office chair") if one["code"] == "office-chair"]
     assert kept["latin"] == []
 
+    # A word that staff gave to one meaning is given to no second one.
+    twice = tuner.put("/admin/search/words/sofa", json={"english": ["sofa"], "amharic": ["ገበርቻ"]})
+    assert error_code(twice) == "word_exists"
+
     # Switched off, the word is found only where it stands.
     off = tuner.post("/admin/search/words/fridge/switch", json={"is_active": False})
     assert off.status_code == 200, off.text
@@ -333,6 +339,7 @@ def test_what_does_not_fit_is_refused(shelf: DbSession, db: DbSession) -> None:
         ({"english": ["charger"]}, "word_exists"),
         # It stands in the list already, among the words for a phone.
         ({"english": ["mobile"], "amharic": ["ተንቀሳቃሽ"]}, "word_exists"),
+        ({"english": ["chargers"]}, "word_exists"),
         ({"english": ["one two three four five six"]}, "word_too_long"),
         ({"english": ["blorb"], "broader": ["nothing"]}, "word_not_found"),
         ({"english": ["blorb"], "category": "nothing"}, "category_not_found"),

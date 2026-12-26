@@ -3,7 +3,7 @@ import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
 import type { Locale } from "./i18n";
 import type { ListingValues } from "./listing-draft";
-import { given } from "./words-lang";
+import { firstSigns, given } from "./words-lang";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
 
@@ -43,7 +43,7 @@ export function isAsSent(body: ListingIn, made: Pick<components["schemas"]["Sell
 
 /** The form for what buyers look for and nobody sells (D-169): only the name, in its language. */
 export function startNamed(words: string): ListingValues {
-  const title = words.trim().slice(0, 100);
+  const title = firstSigns(words.trim(), 100);
   return /[\u1200-\u135a]/.test(title) ? { title_am: title } : { title_en: title };
 }
 

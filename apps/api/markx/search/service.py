@@ -474,9 +474,9 @@ def add_synonym(db: Session, actor: Actor, *, term: str, expansion: str) -> Sear
         raise ValidationFailed("synonym_empty", "Both words need letters or digits.")
     if term_normalized == expansion_normalized:
         raise ValidationFailed("synonym_same", "A word cannot be its own synonym.")
+    lock_the_list(db)
     if db.scalar(select(SearchSynonym.id).where(SearchSynonym.term_normalized == term_normalized)):
         raise Conflict("synonym_exists", "That word already has a synonym.")
-    lock_the_list(db)
     synonym = SearchSynonym(
         created_at=func.clock_timestamp(),
         term=term.strip(), term_normalized=term_normalized,

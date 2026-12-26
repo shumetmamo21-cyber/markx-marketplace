@@ -90,6 +90,11 @@ def _checked(words: Sequence[str], *, amharic: bool) -> list[str]:
     return list(out.values())
 
 
+def _key(term: str) -> tuple[str, ...]:
+    """What the search compares: chargers is charger."""
+    return tuple(root(word) for word in split(term))
+
+
 def _slug(words: Sequence[str]) -> str:
     text = "-".join(re.findall(r"[a-z0-9]+", words[0].lower())) if words else ""
     return text[:50].strip("-")
@@ -125,9 +130,8 @@ def save(
             raise ValidationFailed(
                 "word_needs_latin", "Write at least one word in Latin letters as well."
             )
-        taken = {normalize_text(term) for one in known.values() if one.is_active
-                 for _, term in one.terms()}  # fmt: skip
-        there = next((one for one in (*en, *am, *la) if normalize_text(one) in taken), None)
+        taken = {_key(term) for one in known.values() if one.is_active for _, term in one.terms()}
+        there = next((one for one in (*en, *am, *la) if _key(one) in taken), None)
         if code in known or there is not None:
             raise Conflict(
                 "word_exists", "This word is in the list already: correct it there.",
@@ -135,6 +139,15 @@ def save(
             )  # fmt: skip
     elif code not in known:
         raise NotFound("word_not_found", "This word is not in the list.")
+    # A word belongs to one meaning of staff's alone, as it does over MarkX's own.
+    others = {normalize_text(term) for other, row in written.items()
+              if other != code and row.is_active for _, term in of_staff(row).terms()}  # fmt: skip
+    twice = next((one for one in (*en, *am, *la) if normalize_text(one) in others), None)
+    if twice is not None:
+        raise Conflict(
+            "word_exists", "This word is in the list already: correct it there.",
+            details={"word": twice},
+        )  # fmt: skip
     if category and db.scalar(select(Category.id).where(Category.slug == category)) is None:
         raise NotFound("category_not_found", "That category was not found.")
     before = known.get(code)
@@ -170,7 +183,7 @@ def _said(one: Meaning | None) -> dict[str, Any]:
 def _write(db: Session, code: str, values: dict[str, Any]) -> Meaning:
     db.execute(
         insert(SearchWords)
-        .values(code=code, **values)
+        .values(code=code, **values, updated_at=func.clock_timestamp())
         .on_conflict_do_update(
             index_elements=[SearchWords.code],
             # The clock and not the start of the transaction: two changes are never one.

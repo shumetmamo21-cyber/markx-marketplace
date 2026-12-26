@@ -356,6 +356,8 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
             of_something = word[0] == "የ" or word.startswith("ye")
             if is_theirs or unit.also or (not heads and not (of_something and len(wanted) > 1)):
                 must.append(one)
+            elif not alike and _begins_one_of_theirs(db, word):
+                must.append(one)  # "sams phone": somebody stopped in the middle of a name
             elif not alike and not of_something:
                 # A brand that nobody sells: the goods are shown, and that it is missing.
                 without.append(word)

@@ -14,6 +14,7 @@ import { statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { shopTitled } from "@/lib/title";
 import { BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
+import { firstSigns } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/customers">) => shopTitled(params, (t) => t.seller.customersTitle);
 
@@ -25,7 +26,7 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const raw = (await searchParams).q;
-  const q = ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim().slice(0, 60);
+  const q = firstSigns(((Array.isArray(raw) ? raw[0] : raw) ?? "").trim(), 60);
   const t = await getMessages(lang);
   const api = await serverApi();
   const customers = allowed(await api.GET("/api/v1/seller/{seller_id}/customers", {
