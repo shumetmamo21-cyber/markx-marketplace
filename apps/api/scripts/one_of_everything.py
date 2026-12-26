@@ -96,6 +96,10 @@ ROWS: dict[str, dict[str, Any]] = {
     },
     "rule_texts": {"kind": "shops", "version": 1},
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
+    "search_words": {
+        "code": "example", "what": "goods", "english": ["example"], "amharic": ["ምሳሌ"],
+        "latin": ["misale"], "broader": ["stationery"], "category": "books-and-stationery",
+    },
     "seller_bills": {
         "month": "2026-11-01", "fees_santim": 300, "reversals_santim": 100, "credit_santim": 50,
         "total_santim": 150,

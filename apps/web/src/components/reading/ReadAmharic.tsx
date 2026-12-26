@@ -130,7 +130,7 @@ function Chapters({ overview, lang, t, staff, home }: { overview: Overview; lang
         <h2 id="chapters" className={HEADING}>{r.chapters}</h2>
         {parts.map((part) => (
           <div key={part} className="space-y-2">
-            <h3 id={`part-${part}`} className="font-bold">{r[`part${part as 1 | 2 | 3 | 4 | 5}`]}</h3>
+            <h3 id={`part-${part}`} className="font-bold">{r[`part${part as 1 | 2 | 3 | 4 | 5 | 6}`]}</h3>
             <ul aria-labelledby={`part-${part}`} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {overview.chapters.filter((one) => one.part === part).map((one) => (
                 <li key={one.number}>
@@ -174,7 +174,7 @@ function OneChapter({ chapter, overview, lang, t, staff, home, again }: { chapte
   return (
     <div className="max-w-3xl space-y-4">
       <PageLink href={home} className={LINK}>{r.toChapters}</PageLink>
-      <h2 className={HEADING}>{fill(r.chapter, { number: chapter.number })}: {r[`part${chapter.part as 1 | 2 | 3 | 4 | 5}`]}</h2>
+      <h2 className={HEADING}>{fill(r.chapter, { number: chapter.number })}: {r[`part${chapter.part as 1 | 2 | 3 | 4 | 5 | 6}`]}</h2>
       {/* In the staff area the bar of the page stands there already. */}
       <div className={staff ? "" : "sticky top-0 z-10 border-b border-line bg-white py-2"}><Progress read={read} texts={chapter.items.length} t={t} /></div>
       <ol ref={list} className="space-y-4">

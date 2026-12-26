@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from markx.amharic.texts import LETTER, brackets
-from scripts.amharic_sources import API, Found, every_text
+from scripts.amharic_sources import AMHARIC_COLUMN, API, Found, every_text
 
 LINE = 84  # characters of one piece of a long text in Python, before what stands around it
 LONGEST = 2000
@@ -38,6 +38,7 @@ IN_THE_DATABASE = {
     "zone": "change it in the staff area, under “Delivery zones”",
     "area": "make a new one in the staff area, under “Delivery zones”, and switch this one off",
     "attribute": "change it in the staff area, under “Catalogue setup”",
+    "word": "change it in the staff area, under “Search”",
     "option": "change it in the staff area, under “Catalogue setup”, beside its detail",
 }
 
@@ -141,6 +142,20 @@ def _in_code(text: str, changes: list[tuple[Found, str]], *, python: bool) -> st
     return text
 
 
+def _in_words(text: str, changes: list[tuple[Found, str]]) -> str:
+    """Several words for one meaning, however the reader parted them."""
+    lines = text.split("\n")
+    at = {line.split("\t")[1]: number for number, line in enumerate(lines) if line}
+    for found, better in changes:
+        assert found.word is not None
+        columns = lines[at[found.word]].split("\t")
+        columns[AMHARIC_COLUMN] = "; ".join(
+            one.strip() for one in re.split("[;,፣፤]", better) if one.strip()
+        )
+        lines[at[found.word]] = "\t".join(columns)
+    return "\n".join(lines)
+
+
 def _places() -> dict[tuple[str, str], list[Found]]:
     out: dict[tuple[str, str], list[Found]] = defaultdict(list)
     for found in every_text():
@@ -180,6 +195,8 @@ def take(entries: list[dict[str, str]]) -> tuple[dict[Path, str], list[str], lis
         text = file.read_text(encoding="utf-8")
         if file.suffix == ".json":
             files[file] = _in_json(text, changes)
+        elif file.suffix == ".tsv":
+            files[file] = _in_words(text, changes)
         else:
             files[file] = _in_code(text, changes, python=file.suffix == ".py")
     return files, took, refused

@@ -1,0 +1,151 @@
+slug,category,name_en,name_am,brand,price_birr,kind,family
+n-galaxy-a16,phones,Samsung Galaxy A16 128GB Black,ሳምሰንግ ጋላክሲ A16 128GB ጥቁር,Samsung,24500,smartphone,phones
+n-tecno-spark,phones,Tecno Spark 30C 256GB dual SIM,,Tecno,19800,smartphone,phones
+n-button-phone,phones,,ባለ ቁልፍ ስልክ ሁለት ሲም የሚይዝ,Itel,2300,button phone,phones
+n-used-iphone,phones,,ያገለገለ አይፎን 12 ንጹህ,Apple,38000,smartphone,phones
+n-lenovo-tab,phones,Lenovo Tab 10 inch with SIM slot,,Lenovo,27000,tablet,tablets
+n-home-phone,phones,Cordless landline telephone,ገመድ አልባ የቤት ስልክ,Panasonic,4800,landline phone,phones
+n-hp-laptop,computers,HP ProBook 450 Core i5 8GB RAM 256GB SSD,,HP,52000,laptop,computers
+n-used-desktop,computers,,ያገለገለ ዴስክቶፕ ኮምፒውተር ከነስክሪኑ,Dell,21000,desktop computer,computers
+n-ink-printer,computers,Canon ink tank colour printer,ካኖን ባለ ቀለም ፕሪንተር,Canon,23500,printer,printers
+n-mouse,computers,,ገመድ አልባ ማውስ,Logitech,1100,computer mouse,computer peripherals
+n-external-disk,computers,1TB external hard disk USB 3.0,,Seagate,7800,external hard disk,storage devices
+n-amharic-keyboard,computers,USB keyboard with Amharic letters,የአማርኛ ፊደል ያለው ኪቦርድ,,950,computer keyboard,computer peripherals
+n-smart-tv-43,tv-and-audio,43 inch Android Smart TV,43 ኢንች ስማርት ቲቪ,TCL,33000,television,televisions
+n-samsung-tv-55,tv-and-audio,Samsung 55 inch 4K UHD television,,Samsung,69000,television,televisions
+n-dish,tv-and-audio,,የሳተላይት ዲሽ ከነ ኤልኤንቢ,,2600,satellite dish,satellite TV equipment
+n-receiver,tv-and-audio,HD satellite receiver with remote,,Super Star,3200,satellite receiver,satellite TV equipment
+n-bt-speaker,tv-and-audio,,ብሉቱዝ ስፒከር ትልቅ ድምፅ ያለው,JBL,5400,bluetooth speaker,speakers
+n-solar-radio,tv-and-audio,"Portable FM radio, solar and battery",በሶላርና በባትሪ የሚሰራ ሬዲዮ,,1700,radio,radios
+n-fast-charger,electronics-accessories,,ፈጣን ቻርጀር ታይፕ ሲ 33W,Oraimo,850,phone charger,phone power
+n-powerbank,electronics-accessories,"20000mAh power bank, 2 USB ports",,Oraimo,2700,power bank,phone power
+n-earbuds,electronics-accessories,Wireless earbuds with charging case,ገመድ አልባ የጆሮ ማዳመጫ,Xiaomi,2200,earphones,earphones and headphones
+n-screen-glass,electronics-accessories,Tempered glass screen protector for iPhone 13,የአይፎን 13 ስክሪን መከላከያ መስታወት,,350,screen protector,phone protection
+n-phone-cover,electronics-accessories,,የሳምሰንግ ስልክ ከቨር ሲሊኮን,,400,phone case,phone protection
+n-flash-64,electronics-accessories,64GB USB flash drive,64GB ፍላሽ ዲስክ,SanDisk,900,USB flash drive,storage devices
+n-extension,electronics-accessories,,ባለ 5 ሶኬት ማከፋፈያ 3 ሜትር,,780,extension cord,household electrics
+n-mens-jeans,clothing,"Men's slim fit jeans, dark blue",,Levi's,2400,jeans,trousers
+n-womens-jeans,clothing,"Women's skinny jeans, black, stretch",,,1900,jeans,trousers
+n-flower-dress,clothing,,የሴቶች ረጅም ቀሚስ አበባ ያለበት,,2100,dress,dresses
+n-white-tshirt,clothing,Plain white cotton T-shirt,ነጭ የጥጥ ቲሸርት,,650,T-shirt,tops
+n-mens-suit,clothing,,የወንዶች ሙሉ ልብስ ሰማያዊ,,9500,suit,suits and jackets
+n-wool-sweater,clothing,Women's knitted wool sweater,የሴቶች ሹራብ ከሱፍ,,1600,sweater,tops
+n-socks,clothing,,የወንዶች ካልሲ 6 ጥንድ,,480,socks,socks and underwear
+n-leather-jacket,clothing,"Genuine leather jacket for men, brown",,,7200,leather jacket,suits and jackets
+n-white-sneakers,shoes,Men's white sneakers,የወንዶች ነጭ ስኒከር,Nike,3600,sneakers,footwear
+n-red-heels,shoes,,ባለ ተረከዝ የሴቶች ጫማ ቀይ,,2800,high-heeled shoes,footwear
+n-school-shoes,shoes,"Black school shoes for children, size 28-36",,,1500,school shoes,footwear
+n-slippers,shoes,Indoor slippers,የቤት ውስጥ ነጠላ ጫማ,,450,slippers,footwear
+n-pink-runners,shoes,"Women's running shoes, pink",,Adidas,3900,sneakers,footwear
+n-formal-shoes,shoes,"Men's formal leather shoes, black",የወንዶች ቆዳ ጫማ ጥቁር,Anbessa,3400,formal shoes,footwear
+n-backpack,bags-and-jewellery,Waterproof school backpack,ውሃ የማያስገባ የትምህርት ቤት ቦርሳ,,1750,backpack,bags
+n-handbag,bags-and-jewellery,,የሴቶች የእጅ ቦርሳ ቡናማ ቆዳ,,3100,handbag,bags
+n-suitcase,bags-and-jewellery,"Travel suitcase with 4 wheels, large",,,6200,suitcase,bags
+n-silver-ring,bags-and-jewellery,,የብር ቀለበት ለወንድና ለሴት,,1900,ring,jewellery
+n-steel-watch,bags-and-jewellery,"Men's steel wrist watch, water resistant",,Casio,4300,wrist watch,watches
+n-cross-necklace,bags-and-jewellery,Gold plated necklace with cross,ወርቅ ቅብ የአንገት ሀብል ከነ መስቀል,,1300,necklace,jewellery
+n-habesha-kemis,traditional-clothing,,ሐበሻ ቀሚስ በእጅ የተጠለፈ ጥልፍ,,8500,traditional dress,traditional clothing
+n-netela,traditional-clothing,White cotton netela with coloured border,ነጠላ ባለ ጥለት,,1400,netela shawl,traditional clothing
+n-gabi,traditional-clothing,"Thick handwoven gabi, four layers",,,3300,gabi wrap,traditional clothing
+n-kids-culture,traditional-clothing,,የልጆች የባህል ልብስ ለበዓል,,2200,children's traditional outfit,traditional clothing
+n-mens-culture,traditional-clothing,Men's Ethiopian traditional shirt and trousers,የወንዶች የአገር ባህል ልብስ ሱሪና እጀ ጠባብ,,4600,men's traditional outfit,traditional clothing
+n-oromo-dress,traditional-clothing,"Oromo cultural dress, red black white",,,5700,traditional dress,traditional clothing
+n-corner-sofa,furniture,,L ቅርፅ ሶፋ ለሳሎን ግራጫ,,48000,sofa,sofas and seats
+n-double-bed,furniture,Wooden double bed 1.50 m with headboard,,,26000,bed,beds and mattresses
+n-foam-mattress,furniture,Foam mattress 1.20 m,ስፖንጅ ፍራሽ 1.20,,8900,mattress,beds and mattresses
+n-wardrobe,furniture,,ባለ ሶስት በር ቁም ሳጥን,,29500,wardrobe,cupboards
+n-study-desk,furniture,Study desk with two drawers,,,11200,desk,tables and desks
+n-plastic-chair,furniture,Plastic chair with armrest,ባለ መደገፊያ የፕላስቲክ ወንበር,,1150,chair,sofas and seats
+n-fridge,kitchen,,ባለ ሁለት በር ፍሪጅ 220 ሊትር,Hisense,41000,refrigerator,fridges and freezers
+n-blender,kitchen,Electric blender 1.5 L with glass jar,,Philips,4900,blender,small kitchen machines
+n-injera-mitad,kitchen,Electric injera mitad,የኤሌክትሪክ ምጣድ ለእንጀራ,WASS,7600,injera mitad,cookers and stoves
+n-pressure-cooker,kitchen,,ፕሬዠር ኩከር 7 ሊትር,,5200,pressure cooker,pots and pans
+n-kettle,kitchen,Stainless steel electric kettle 1.8 L,,Geepas,1850,electric kettle,small kitchen machines
+n-coffee-cups,kitchen,Set of 12 small coffee cups,የቡና ስኒ 12 ፍሬ,,900,coffee cups,tableware
+n-knife-set,kitchen,,የኩሽና ቢላዋ ስብስብ ከነማስቀመጫው,,1450,kitchen knives,kitchen tools
+n-gas-stove,kitchen,"3 burner gas cooker, table top",,Mika,8300,gas stove,cookers and stoves
+n-plates,kitchen,"White ceramic plates, 6 pieces",የሸክላ ሳህን 6 ፍሬ ነጭ,,1350,plates,tableware
+n-curtains,home-decor,"Blackout curtains for bedroom, beige, 2 pieces",,,3700,curtains,curtains
+n-carpet,home-decor,,የሳሎን ምንጣፍ ትልቅ 2 በ 3 ሜትር,,12500,carpet,carpets
+n-wall-clock,home-decor,Round wall clock,የግድግዳ ሰዓት ክብ,,980,wall clock,clocks
+n-bed-sheets,home-decor,Cotton bed sheet set with 2 pillowcases,,,2300,bed sheets,bedding
+n-long-mirror,home-decor,,ረጅም የቁም መስታወት ባለ እግር,,4100,mirror,mirrors
+n-fake-flowers,home-decor,Artificial flowers in vase,አርቴፊሻል አበባ ከነ ማስቀመጫው,,850,artificial flowers,decorations
+n-shampoo,skin-and-hair-care,Coconut shampoo for dry hair 400 ml,,Dove,720,shampoo,hair care
+n-body-lotion,skin-and-hair-care,,የሰውነት ሎሽን ኮኮዋ በተር,Nivea,690,body lotion,skin creams
+n-sunscreen,skin-and-hair-care,Sunscreen cream SPF 50,የፀሐይ መከላከያ ክሬም SPF 50,,1250,sunscreen,skin creams
+n-hair-oil,skin-and-hair-care,,የፀጉር ቅባት ከጥቁር አዝሙድ,,420,hair oil,hair care
+n-lipstick,skin-and-hair-care,"Matte lipstick, long lasting, 12 colours",,Maybelline,550,lipstick,make-up
+n-hair-dryer,skin-and-hair-care,Hair dryer 2000W,የፀጉር ማድረቂያ 2000W,Kemei,2100,hair dryer,hair machines
+n-wig,skin-and-hair-care,,ሂውማን ሄር ዊግ ረጅም ጥቁር,,14500,wig,wigs and hair pieces
+n-oud-men,perfume,Arabian oud perfume for men 100 ml,የወንዶች የዓረብ ዑድ ሽቶ 100 ሚሊ,Lattafa,3800,perfume,fragrances
+n-floral-edp,perfume,Floral eau de parfum for women 50 ml,,Zara,3200,perfume,fragrances
+n-roll-on,perfume,,የብብት ሽታ መከላከያ ዲዮድራንት ሮል ኦን,Rexona,380,deodorant,deodorants
+n-incense,perfume,"Frankincense for the home, 250 g",ዕጣን ለቤት 250 ግራም,,300,incense,incense
+n-car-battery,car-parts,12V 70Ah maintenance free battery for cars,,Varta,9800,car battery,car batteries
+n-car-tyre,car-parts,,የመኪና ጎማ 195/65 R15,Bridgestone,11500,car tyre,tyres
+n-engine-oil,car-parts,"Engine oil 5W-30, 4 litres",የሞተር ዘይት 5W-30 4 ሊትር,Total,4200,engine oil,car fluids
+n-pickup-tyre,car-parts,All terrain tyre for pickup 265/70 R16,,Goodyear,19500,car tyre,tyres
+n-seat-covers,car-parts,,የመኪና ወንበር ልብስ ሙሉ ስብስብ ቆዳ,,8700,car seat covers,car interior
+n-wipers,car-parts,"Windscreen wiper blades, pair",የመኪና መስታወት መጥረጊያ ጥንድ,Bosch,1200,wiper blades,car body parts
+n-mountain-bike,motorbikes-and-bicycles,"Mountain bike 26 inch, 21 gears",ተራራ መውጫ ሳይክል 26 ኢንች,,18500,bicycle,bicycles
+n-moto-helmet,motorbikes-and-bicycles,,የሞተር ሳይክል ሄልሜት ሙሉ ፊት,,3500,motorbike helmet,riding protection
+n-electric-scooter,motorbikes-and-bicycles,"Electric scooter, 60 km range",,,64000,electric scooter,motorbikes and scooters
+n-kids-bike,motorbikes-and-bicycles,,የልጆች ብስክሌት ባለ አጋዥ ጎማ,,7900,bicycle,bicycles
+n-hand-pump,motorbikes-and-bicycles,Hand pump for bicycle tyres,,,680,bicycle pump,bicycle accessories
+n-bike-lock,motorbikes-and-bicycles,Bicycle cable lock with key,የብስክሌት ሰንሰለት ቁልፍ,,750,bicycle lock,bicycle accessories
+n-mesob,handmade-and-crafts,,በእጅ የተሰራ መሶብ ባለ ቀለም,,3900,mesob,baskets
+n-jebena,handmade-and-crafts,Clay coffee pot (jebena),የሸክላ ጀበና,,400,jebena,coffee ceremony ware
+n-wallet,handmade-and-crafts,"Handmade leather wallet, brown",,,1100,wallet,wallets
+n-bread-basket,handmade-and-crafts,,በእጅ የተሰፋ የዳቦ ቅርጫት,,950,bread basket,baskets
+n-wooden-cross,handmade-and-crafts,"Hand carved wooden cross, wall hanging",,,1600,wooden cross,decorations
+n-craft-handbag,handmade-and-crafts,Handmade leather handbag for ladies,በእጅ የተሰራ የሴት ቆዳ ቦርሳ,,3600,handbag,bags
+n-novel,books-and-stationery,,የአማርኛ ልብ ወለድ መጽሐፍ,,450,novel,books
+n-exercise-books,books-and-stationery,"Exercise books, 50 pages, pack of 12",,Sinarline,600,exercise books,paper goods
+n-blue-pens,books-and-stationery,"Blue ballpoint pens, box of 50",ሰማያዊ እስክሪብቶ 50 ፍሬ,Bic,750,pens,writing tools
+n-maths-12,books-and-stationery,"Grade 12 mathematics textbook, new curriculum",,,520,textbook,books
+n-picture-tales,books-and-stationery,,የልጆች ተረት መጽሐፍ ከነ ስዕሉ,,280,children's story book,books
+n-sci-calculator,books-and-stationery,Scientific calculator,ሳይንቲፊክ ካልኩሌተር,Casio,1650,calculator,calculators
+n-ball-5,sports-and-outdoors,Football size 5,እግር ኳስ ቁጥር 5,Mikasa,1400,football,balls
+n-dumbbells,sports-and-outdoors,Dumbbell set 20 kg,,,5800,dumbbells,fitness equipment
+n-tent-4,sports-and-outdoors,,የካምፕ ድንኳን ለ4 ሰው,,8200,tent,camping gear
+n-yoga-mat,sports-and-outdoors,"Yoga mat, non slip, 6 mm",,,1300,yoga mat,fitness equipment
+n-team-shirt,sports-and-outdoors,,የኢትዮጵያ ብሔራዊ ቡድን ማሊያ,,1200,football shirt,sports clothing
+n-skipping-rope,sports-and-outdoors,Skipping rope,የመዝለያ ገመድ,,350,skipping rope,fitness equipment
+n-diapers,baby-and-kids,,የሕፃናት ዳይፐር ቁጥር 3 50 ፍሬ,Molfix,1150,diapers,diapers
+n-stroller,baby-and-kids,Foldable baby stroller with rain cover,,,9400,baby stroller,baby transport
+n-milk-bottle,baby-and-kids,Baby feeding bottle 250 ml,የሕፃን ጡጦ 250 ሚሊ,Avent,650,feeding bottle,baby feeding
+n-newborn-set,baby-and-kids,"Newborn clothes set, 5 pieces, cotton",,,1700,baby clothes,baby clothing
+n-rc-car,baby-and-kids,,የልጆች መጫወቻ መኪና በሪሞት,,1950,toy car,toys
+n-teddy,baby-and-kids,"Soft teddy bear, 60 cm",,,1400,teddy bear,toys
+n-baby-blanket,baby-and-kids,Soft baby blanket,ለስላሳ የሕፃን ብርድ ልብስ,,1250,baby blanket,bedding
+n-teff,other,,ማኛ ነጭ ጤፍ 25 ኪሎ,,3900,teff,grain and flour
+n-sunflower-oil,other,Sunflower cooking oil 5 litres,,Hayat,1450,cooking oil,cooking oils
+n-honey,other,Pure white honey 1 kg,ንጹህ ነጭ ማር 1 ኪሎ,,900,honey,honey and spreads
+n-berbere,other,,የተዘጋጀ በርበሬ 1 ኪሎ,,750,berbere,spices
+n-washing-powder,other,Washing powder 3 kg,,Ariel,880,washing powder,cleaning products
+n-yirga-coffee,other,Roasted Yirgacheffe coffee 500 g,የተቆላ የይርጋጨፌ ቡና 500 ግራም,,620,coffee,coffee and tea
+n-toilet-rolls,other,,የሽንት ቤት ሶፍት 12 ጥቅል,,480,toilet paper,paper hygiene
+n-drill,other,Electric drill 750W with bits,,Bosch,6700,electric drill,tools
+n-hammer,other,Steel hammer with wooden handle,መዶሻ የእንጨት እጀታ,,550,hammer,tools
+n-water-tank,other,,የውሃ ታንከር 1000 ሊትር,Roto,9900,water tank,water storage
+n-garden-hose,other,Garden hose pipe 30 m,,,2400,garden hose,garden equipment
+n-dog-food,other,Dry dog food 10 kg,የውሻ ምግብ 10 ኪሎ,,4400,dog food,pet supplies
+n-white-paint,other,,የግድግዳ ቀለም ነጭ 4 ሊትር,Kadisco,1900,wall paint,paint
+n-solar-lamp,other,"Solar light for outdoor, motion sensor",,,1600,solar lamp,lighting
+n-business-ebook,ebooks-and-documents,How to start a small business in Ethiopia (PDF e-book),,,250,e-book,e-books
+n-exam-pdf,ebooks-and-documents,,የ12ኛ ክፍል መግቢያ ፈተና ጥያቄዎች ከነመልሱ ፒዲኤፍ,,150,exam questions,study documents
+n-cv-form,ebooks-and-documents,CV template in Word,የሲቪ ፎርም በወርድ,,100,CV template,document templates
+n-cookbook-pdf,ebooks-and-documents,"Ethiopian recipes cookbook, PDF",,,300,e-book,e-books
+n-lalibela-photo,digital-photos-and-art,"Lalibela church photo, digital download",የላሊበላ ቤተክርስቲያን ፎቶ ዲጂታል,,200,digital photo,digital pictures
+n-shop-logos,digital-photos-and-art,"Logo templates for shops, editable",,,650,logo template,design templates
+n-wedding-card,digital-photos-and-art,,የሠርግ መጥሪያ ካርድ ዲዛይን,,400,wedding invitation design,design templates
+n-phone-wallpapers,digital-photos-and-art,,የስልክ ዎልፔፐር ስብስብ,,80,phone wallpapers,digital pictures
+n-krar-album,music-and-audio,Krar instrumental music album MP3,የክራር ሙዚቃ አልበም MP3,,180,music album,recorded music
+n-mezmur,music-and-audio,,የመዝሙር ስብስብ በድምፅ,,150,spiritual songs,recorded music
+n-guitar-lessons,music-and-audio,"Beginner guitar lessons, audio course",,,500,music lessons,audio courses
+n-kids-audiobook,music-and-audio,Amharic audiobook for children,የልጆች ትረካ በድምፅ,,160,audiobook,audiobooks
+n-windows-key,software-keys-and-codes,Windows 11 Pro licence key,,Microsoft,2500,software licence,computer software
+n-antivirus,software-keys-and-codes,"Antivirus 1 year, 1 PC",አንቲቫይረስ ለ1 ዓመት,Kaspersky,1800,antivirus,computer software
+n-psn-card,software-keys-and-codes,,የፕሌይስቴሽን ጊፍት ካርድ 20 ዶላር,Sony,3400,gift card,gift cards
+n-office-code,software-keys-and-codes,Microsoft Office 2021 activation code,,Microsoft,3000,software licence,computer software

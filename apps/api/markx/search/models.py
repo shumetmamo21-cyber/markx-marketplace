@@ -21,6 +21,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.core.db import Base, CreatedAt, UUIDPrimaryKey, in_check
+from markx.search.words import WHAT
+from markx.sellers.models import SLUG_PATTERN
 
 
 class SearchDocument(Base):
@@ -50,6 +52,7 @@ class SearchDocument(Base):
         ),
         Index("ix_search_documents_brand_id", "brand_id"),
         Index("ix_search_documents_min_price", "min_price_santim"),
+        Index("ix_search_documents_kinds", "kinds", postgresql_using="gin"),
     )
 
     product_id: Mapped[uuid.UUID] = mapped_column(
@@ -61,6 +64,11 @@ class SearchDocument(Base):
     skeleton_keys: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default="{}"
     )
+    # What it is, by its name or else by its category: codes of `words.py`, with every broader
+    # one. None: its name says something that the list does not know (D-169).
+    kinds: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # `service.FORM` of the version that wrote it.
+    form: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     category_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     category_path: Mapped[str] = mapped_column(Text, nullable=False)
     brand_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -110,3 +118,46 @@ class SearchSynonym(UUIDPrimaryKey, CreatedAt, Base):
     term_normalized: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     expansion: Mapped[str] = mapped_column(Text, nullable=False)
     expansion_normalized: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class SearchWords(CreatedAt, Base):
+    """What MarkX's staff wrote about one meaning (D-169): it takes the place of the line of
+    `words.tsv` with the same code, or is a new one. Switched off, its words mean nothing."""
+
+    __tablename__ = "search_words"
+    __table_args__ = (
+        CheckConstraint(f"code ~ '{SLUG_PATTERN}'", name="code_format"),
+        in_check("what", WHAT),
+        CheckConstraint("not (code = any(broader))", name="not_broader_than_itself"),
+        CheckConstraint(
+            "cardinality(english) + cardinality(amharic) + cardinality(latin) between 1 and 200",
+            name="has_words",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    what: Mapped[str] = mapped_column(Text, nullable=False)
+    # The slug of the category where such goods stand, for what is near.
+    category: Mapped[str | None] = mapped_column(Text)
+    broader: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    english: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    amharic: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    latin: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class SearchShopWord(Base):
+    """A word that some product's name, brand or category has (D-169), and what it sounds like.
+    Derived; a word whose last product is gone stays, and finds nothing."""
+
+    __tablename__ = "search_shop_words"
+    __table_args__ = (Index("ix_search_shop_words_near", "near", postgresql_using="gin"),)
+
+    word: Mapped[str] = mapped_column(Text, primary_key=True)
+    near: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)

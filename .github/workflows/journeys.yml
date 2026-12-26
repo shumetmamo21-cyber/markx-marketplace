@@ -530,6 +530,11 @@ jobs:
       - name: Who asks for a product gets an answer
         working-directory: apps/web
         run: node e2e/asked-for.mjs "$RUNNER_TEMP/shots"
+      # D-169: Amharic in both letters finds what was named in English; no search and no
+      # category ends in nothing; staff add a word and take it back.
+      - name: A buyer finds it, in any words
+        working-directory: apps/web
+        run: node e2e/find-it.mjs "$RUNNER_TEMP/shots"
       # D-141: what a chat reads when somebody sends a link, the icon, and the lists
       # for search engines.
       - name: What a link that is sent shows

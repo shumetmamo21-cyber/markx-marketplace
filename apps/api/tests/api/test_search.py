@@ -213,23 +213,23 @@ def test_did_you_mean_and_suggestions(shelf: Shelf) -> None:
 
 
 def test_staff_synonyms_widen_a_search(shelf: Shelf, db: DbSession) -> None:
-    assert shelf.find("ሞባይል")["total"] == 0  # "mobile", in Amharic
+    assert shelf.find("ሞቢኖ")["total"] == 0  # a word that MarkX does not know (D-169: it knows ሞባይል)
     tuner = staff_client(db, "0911000300", StaffRole.CATALOGUE)
-    added = tuner.post("/admin/search/synonyms", json={"term": "ሞባይል", "expansion": "Phones"})
+    added = tuner.post("/admin/search/synonyms", json={"term": "ሞቢኖ", "expansion": "Phones"})
     assert added.status_code == 201, added.text
     assert (added.json()["term_normalized"], added.json()["expansion_normalized"]) == (
-        "ሞባይል",
+        "ሞቢኖ",
         "phones",
     )
-    assert set(shelf.slugs("ሞባይል")) == {shelf.samsung["slug"], shelf.tecno["slug"]}
+    assert set(shelf.slugs("ሞቢኖ")) == {shelf.samsung["slug"], shelf.tecno["slug"]}
     # A synonym for one word of a longer query.
-    assert shelf.slugs("ሞባይል samsung") == [shelf.samsung["slug"]]
+    assert shelf.slugs("ሞቢኖ samsung") == [shelf.samsung["slug"]]
 
-    again = tuner.post("/admin/search/synonyms", json={"term": "ሞባይል", "expansion": "mobile"})
+    again = tuner.post("/admin/search/synonyms", json={"term": "ሞቢኖ", "expansion": "mobile"})
     assert error_code(again) == "synonym_exists"
     same = tuner.post("/admin/search/synonyms", json={"term": "Phones", "expansion": "phones"})
     assert error_code(same) == "synonym_same"
-    assert [s["term"] for s in tuner.get("/admin/search/synonyms").json()] == ["ሞባይል"]
+    assert [s["term"] for s in tuner.get("/admin/search/synonyms").json()] == ["ሞቢኖ"]
     operations = staff_client(db, "0911000301", StaffRole.OPERATIONS)
     assert operations.post(
         "/admin/search/synonyms", json={"term": "x1", "expansion": "y1"}
@@ -237,7 +237,7 @@ def test_staff_synonyms_widen_a_search(shelf: Shelf, db: DbSession) -> None:
 
     removed = tuner.delete(f"/admin/search/synonyms/{added.json()['id']}")
     assert removed.status_code == 200, removed.text
-    assert shelf.find("ሞባይል")["total"] == 0
+    assert shelf.find("ሞቢኖ")["total"] == 0
     assert tuner.delete(f"/admin/search/synonyms/{uuid.uuid4()}").status_code == 404
     db.rollback()
     actions = list(
@@ -305,7 +305,7 @@ def test_a_typo_match_is_answered_by_the_trigram_index(shelf: Shelf, db: DbSessi
 
     selectors._use_letter_threshold(db)
     db.execute(text("set local enable_seqscan = off"))
-    _, _, by_letters = selectors._match("samsunk")
+    by_letters = selectors._close_enough("samsunk")
     statement = select(SearchDocument.product_id).where(by_letters)
     compiled = statement.compile(db.get_bind())
     plan = "\n".join(
@@ -315,7 +315,7 @@ def test_a_typo_match_is_answered_by_the_trigram_index(shelf: Shelf, db: DbSessi
     # And the operator keeps the threshold: the typo is found, a stranger is not.
     assert shelf.slugs("samsunk") == [shelf.samsung["slug"]]
     assert db.scalars(statement).all() == [uuid.UUID(shelf.samsung["id"])]
-    _, _, far = selectors._match("zzqxw")
+    far = selectors._close_enough("zzqxw")
     assert db.scalars(select(SearchDocument.product_id).where(far)).all() == []
 
 

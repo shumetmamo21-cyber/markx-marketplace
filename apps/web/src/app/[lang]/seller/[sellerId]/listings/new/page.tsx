@@ -10,7 +10,7 @@ import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
-import { startLike } from "@/lib/listing";
+import { startLike, startNamed } from "@/lib/listing";
 import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
@@ -23,7 +23,7 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 // is part of the form, before the button.
 export default async function NewListingPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/listings/new">) {
   const { lang, sellerId } = await params;
-  const asked = (await searchParams).like;
+  const { like: asked, sell } = await searchParams;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const refused = await shopRefuses(sellerId, "manage_offers", true);
@@ -48,7 +48,7 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         lang={lang}
         sellerId={sellerId}
         like={listing?.product_id ?? null}
-        start={listing ? startLike(listing, lang) : undefined}
+        start={listing ? startLike(listing, lang) : typeof sell === "string" ? startNamed(sell) : undefined}
         photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
         t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}

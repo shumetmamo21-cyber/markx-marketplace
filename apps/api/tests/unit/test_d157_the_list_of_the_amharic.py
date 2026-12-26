@@ -82,7 +82,7 @@ def test_every_text_can_be_corrected_where_it_stands(copy: Path) -> None:
     files, took, refused = take_amharic.take(entries)
     assert refused == []
     assert len(took) == len(pairs) > 3000
-    assert {file.suffix for file in files} == {".json", ".py", ".ts"}
+    assert {file.suffix for file in files} == {".json", ".py", ".ts", ".tsv"}
     for file, text in files.items():
         assert copy in file.parents
         file.write_text(text, encoding="utf-8")

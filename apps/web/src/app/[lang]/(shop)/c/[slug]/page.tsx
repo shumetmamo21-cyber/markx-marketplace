@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { CategoryPicture } from "@/components/Drawing";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
+import { NoDeadEnd } from "@/components/NoDeadEnd";
 import { PageLink } from "@/components/PageLink";
 import { ProductResults } from "@/components/ProductResults";
 import { errorCode } from "@/lib/api/code";
@@ -91,10 +92,13 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         t={t}
         lite={lite}
         empty={
-          <EmptyState title={filtered ? s.noneTitle : s.categoryEmpty} lead={filtered ? s.noneFiltered : s.categoryEmptyLead}>
-            {filtered ? <PageLink href={path} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
-            <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
-          </EmptyState>
+          <div className="space-y-6">
+            <EmptyState title={filtered ? s.noneTitle : s.categoryEmpty} lead={filtered ? s.noneFiltered : s.categoryEmptyLead}>
+              {filtered ? <PageLink href={path} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
+              <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
+            </EmptyState>
+            <NoDeadEnd words={category.name} result={result} lang={lang} t={t} lite={lite} />
+          </div>
         }
       />
     </div>

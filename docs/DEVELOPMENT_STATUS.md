@@ -32,7 +32,7 @@
   checked together (D-149); a message's button leads staff to its list also when they have to sign
   in first, and other small things (D-150); staff change their own password and authenticator, and
   get a new one by a link when it is lost (D-151); one line in Google's Cloud Shell leads the
-  founder through what needs the founder's own Google account (D-152, never run on the real one);
+  founder through what needs the founder's own Google account (D-152; the founder made this visit on 26 December 2026);
   the founder writes and publishes the terms, the privacy notice and the text about returns
   (D-153, none is published); a shop that was closed while its application waited waits no more,
   and everybody with an account is told once of new terms or a new privacy notice (D-155); a shop
@@ -48,16 +48,19 @@
   the shop and the rider open it in the phone's own map (D-164); staff see every order in a list, what needs somebody first, and the
   super administrator hears of each one in Telegram until the first goal is reached (D-165); news of an order go by
   email to whoever has no Telegram (D-166); a buyer without an account keeps the order in Telegram or by
-  email, hears of it there and finds it again (D-167).
+  email, hears of it there and finds it again (D-167);
+  whoever looks for something finds it in English, in Amharic and in Amharic with Latin letters, whichever of them the shop
+  wrote, and no search ends in nothing (D-169).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-167 was deployed by the
+version the founder last put there; **none of D-126 to D-169 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
 MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143) and a restore of a
-backup on a separate machine (both are steps of the visit of D-152, which the founder has not made yet); a way to delete an account. A native speaker's review of the Amharic (its pages are there, D-157), and a try of the bot's
+backup on a separate machine (both are steps of the visit of D-152, which the founder made on 26 December 2026; what came
+of each step is not known from here); a way to delete an account. A native speaker's review of the Amharic (its pages are there, D-157), and a try of the bot's
 newest messages on a real phone, are open.
 
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the
@@ -163,6 +166,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A buyer finds it, in any words (26 December 2026, D-169)
+
+Part 1 of the founder's request of the evening of 26 December 2026, "a real market, right from beginning to end". Branch
+`claude/fervent-feynman-bmfby2`, from `main` at `e832365`. The search knows 777 kinds of goods in English, in Amharic and in
+Amharic with Latin letters, takes small endings and small mistakes, and puts what was asked for before what only holds the
+word. A search and a category without goods lead on. MarkX's staff keep the list on the page "Search". Proven on made-up
+searches only. One migration (`0062`), five PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-169.
 
 ## A buyer without an account keeps the order (26 December 2026, D-167)
 
