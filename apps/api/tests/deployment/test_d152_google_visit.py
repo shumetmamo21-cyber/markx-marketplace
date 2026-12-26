@@ -410,6 +410,7 @@ def _one_call_fails(folder: Path, step: str, how: str, index: int) -> None:
         before = _state(world)
         world.fail_at, world.fail_how = index, how
         done = phone.visit(step)
+        assert len(world.calls) > index, f"{step} {how} ended before call {index}:\n{done.text}"
         where = f"{step} {how} at {index}: {world.calls[index]}\n{done.text}"
         _no_secret_in(done.text)
         _nothing_left_behind_unless_said(phone, done, where)
