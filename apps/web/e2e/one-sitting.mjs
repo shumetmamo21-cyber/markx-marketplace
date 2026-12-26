@@ -187,6 +187,37 @@ with session_scope() as db:
   await accessible(shop, 'my listings (am)');
   await fits(shop, 'my listings (am)');
   await shot(shop, 'listings-am');
+  // TEMPORARY (D-168): this moment many times over, with a note of what the phone keeps and asks.
+  {
+    const { spawnSync } = await import('node:child_process');
+    const room = () => spawnSync('uv', ['run', 'python', '-c', 'from sqlalchemy import text\nfrom markx.core.db import session_scope\nwith session_scope() as db: db.execute(text("delete from rate_limit_counters where bucket like \'listing-create%\' or bucket like \'image-upload%\'"))'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+    const state = await shop.context().storageState(); const end = Date.now() + 20 * 60_000; let tried = 0, missed = 0;
+    const one = async (who) => {
+      const page = await (await browser.newContext({ ...PHONE, storageState: state })).newPage(); let notes = [];
+      const about = (u) => /listings/.test(u) || /_next/.test(u);
+      page.on('request', (r) => { if (/listings/.test(r.url())) notes.push([r.method(), r.url().slice(-60), Date.now() % 100000]); });
+      page.on('requestfailed', (r) => { if (about(r.url())) notes.push(['FAILED', r.url().slice(-60), r.failure()?.errorText]); });
+      page.on('response', (r) => { if (/idempotency_key/.test(r.url())) notes.push(['answer', r.status()]); });
+      page.on('console', (m) => { if (m.type() === 'error') notes.push(['console', m.text().slice(0, 200)]); }); page.on('pageerror', (e) => notes.push(['pageerror', String(e).slice(0, 300)]));
+      await page.addInitScript(() => { window.atStart = localStorage.getItem('markx_draft')?.slice(0, 160) ?? null; });
+      while (Date.now() < end) {
+        const n = tried += 1; if (n % 25 === 0) room();
+        await page.goto(`${base}/listings/${made[1]}?created=1`); await page.evaluate(() => localStorage.removeItem('markx_draft'));
+        await page.getByRole('link', { name: l.another }).first().tap(); await page.waitForURL(`${base}/listings/new?like=${made[1]}`);
+        const title = `${NAMES[2]} ${who} ${n}`; await page.locator('input[name=title_am]').or(page.locator('input[name=title]')).first().waitFor({ timeout: 2000 }).catch(() => {});
+        await page.locator('input[name=title_am]').fill(title); await page.locator('input[name=price]').fill('2600'); await page.locator('input[name=quantity]').fill('1');
+        await page.setInputFiles('input[name=photos]', red); await page.waitForFunction(() => document.querySelectorAll('ol img[src^="blob:"]').length === 1);
+        let got; const answered = new Promise((done) => { got = done; }); const at = `**/api/v1/seller/${id}/listings?lang=am`; notes = []; let status = 0;
+        await page.route(at, async (route) => { status = (await route.fetch()).status(); got(); });
+        await page.locator('input[name=banned]').check(); await page.getByRole('button', { name: l.publish }).tap(); await answered; notes.push(['GOTO', status]);
+        await page.goto(`${base}/listings/new?like=${made[1]}`); await page.unroute(at);
+        const ok = await page.getByText(say(l.arrivedLate, { title })).waitFor({ timeout: 8000 }).then(() => true, () => false);
+        if (!ok) { missed += 1; console.log('MISSED', n, JSON.stringify(notes), JSON.stringify(await page.evaluate(() => [window.atStart, localStorage.getItem('markx_draft')?.slice(0, 200), document.querySelector('main').innerText.slice(0, 200), document.readyState, Date.now()]))); }
+      }
+    };
+    room(); await Promise.all(['a', 'b', 'c'].map(one)); console.log('LOOP', JSON.stringify({ tried, missed })); room();
+    throw new Error('TEMPORARY: the loop is over');
+  }
   await shop.getByRole('link', { name: l.another }).filter({ hasText: NAMES[1] }).tap();
   await shop.waitForURL(`${base}/listings/new?like=${made[1]}`);
   await fill(NAMES[2], '2600', '1');
