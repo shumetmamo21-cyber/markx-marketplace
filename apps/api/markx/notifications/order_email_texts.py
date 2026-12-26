@@ -1,0 +1,184 @@
+"""News of an order by email, for whoever no message in Telegram reaches (D-166): which news,
+and its words.
+
+An email says what the message in Telegram says (`texts.render_telegram`), in the person's own
+language, under a subject of its own and with one button that leads to the order. The two that
+speak of the buttons under a message in Telegram have the words of `texts.ORDER_TEXTS`.
+
+Never in an email: the code for the door, the buyer's name, number or place, or the key of a
+digital product. None of them is asked for here, and `texts` fills in the order's code and
+fixed days alone; a shop's message also names the products, as in Telegram (F-26).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from markx.notifications import texts
+
+TOPIC = "email.order_news"
+
+NEW_ORDER = "order.placed_for_seller"
+
+# template -> {language -> subject}. To the shop's people who may answer orders, then to the
+# buyer. PROVISIONAL (P-166-5): the counterparts of a digital order, and a new message about
+# an order whose problem is looked at, are among them.
+SUBJECTS: dict[str, dict[str, str]] = {
+    NEW_ORDER: {
+        "en": "New order {code}: please answer",
+        "am": "አዲስ ትዕዛዝ {code}፦ እባክዎ ይመልሱ",
+    },
+    "order.approaching_response_deadline": {
+        "en": "Order {code} still waits for your answer",
+        "am": "ትዕዛዝ {code} አሁንም መልስዎን ይጠብቃል",
+    },
+    "order.cancelled_by_buyer": {
+        "en": "The buyer cancelled order {code}",
+        "am": "ገዢው ትዕዛዝ {code}ን ሰርዘዋል",
+    },
+    "order.problem_reported_for_seller": {
+        "en": "A problem with order {code}",
+        "am": "በትዕዛዝ {code} ላይ ችግር",
+    },
+    "order.digital_problem_for_seller": {
+        "en": "A problem with order {code}",
+        "am": "በትዕዛዝ {code} ላይ ችግር",
+    },
+    "order.digital_paid_for_seller": {
+        "en": "The buyer of order {code} says they have paid",
+        "am": "የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል",
+    },
+    "order.rider_handed_over_for_seller": {
+        "en": "The rider handed over order {code}",
+        "am": "ሞተረኛው ትዕዛዝ {code}ን አስረክቧል",
+    },
+    "order.rider_did_not_deliver_for_seller": {
+        "en": "The rider could not hand over order {code}",
+        "am": "ሞተረኛው ትዕዛዝ {code}ን ማስረከብ አልቻለም",
+    },
+    # -- to the buyer
+    "order.placed": {
+        "en": "Your order {code} was sent to the shop",
+        "am": "ትዕዛዝዎ {code} ወደ ሱቁ ተልኳል",
+    },
+    "order.seller_confirmed": {
+        "en": "The shop accepted order {code}",
+        "am": "ሱቁ ትዕዛዝ {code}ን ተቀብሏል",
+    },
+    "order.digital_confirmed": {
+        "en": "Order {code}: now pay the shop",
+        "am": "ትዕዛዝ {code}፦ አሁን ለሱቁ ይክፈሉ",
+    },
+    "order.seller_declined": {
+        "en": "The shop could not fill order {code}",
+        "am": "ሱቁ ትዕዛዝ {code}ን ማሟላት አልቻለም",
+    },
+    "order.seller_did_not_answer": {
+        "en": "The shop did not answer order {code}",
+        "am": "ሱቁ ለትዕዛዝ {code} አልመለሰም",
+    },
+    "order.ready_for_collection": {
+        "en": "Order {code} is ready to collect",
+        "am": "ትዕዛዝ {code} ለመውሰድ ዝግጁ ነው",
+    },
+    "order.out_for_delivery": {
+        "en": "Order {code} is on the way",
+        "am": "ትዕዛዝ {code} በመንገድ ላይ ነው",
+    },
+    "order.delivery_failed": {
+        "en": "The delivery of order {code} did not succeed",
+        "am": "የትዕዛዝ {code} ማድረስ አልተሳካም",
+    },
+    "order.delivery_failed_by_rider": {
+        "en": "The delivery of order {code} did not succeed",
+        "am": "የትዕዛዝ {code} ማድረስ አልተሳካም",
+    },
+    "order.returned": {
+        "en": "Order {code} went back to the shop",
+        "am": "ትዕዛዝ {code} ወደ ሱቁ ተመልሷል",
+    },
+    "order.did_you_get_it": {
+        "en": "Did you get order {code}?",
+        "am": "ትዕዛዝ {code} ደርሶዎታል?",
+    },
+    "order.cancelled_not_fulfilled": {
+        "en": "Order {code} was cancelled. Did you get it?",
+        "am": "ትዕዛዝ {code} ተሰርዟል። ደርሶዎታል?",
+    },
+    texts.DIGITAL_KEY_TEMPLATE: {
+        "en": "Your digital item for order {code} is ready",
+        "am": "የትዕዛዝ {code} ዲጂታል ዕቃዎ ዝግጁ ነው",
+    },
+    "order.digital_not_received": {
+        "en": "The shop has not received your payment for order {code}",
+        "am": "የትዕዛዝ {code} ክፍያዎ ለሱቁ አልደረሰም",
+    },
+    "order.digital_ended_unpaid": {
+        "en": "The shop ended order {code}",
+        "am": "ሱቁ ትዕዛዝ {code}ን ዘግቷል",
+    },
+    "order.problem_seller_replied": {
+        "en": "The shop answered about order {code}",
+        "am": "ሱቁ ስለ ትዕዛዝ {code} መልስ ሰጥቷል",
+    },
+    "order.talk": {
+        "en": "A new message about order {code}",
+        "am": "ስለ ትዕዛዝ {code} አዲስ መልዕክት",
+    },
+    "dispute.decided": {
+        "en": "MarkX decided about order {code}",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+    },
+    "order.refunded": {
+        "en": "MarkX decided about order {code}",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+    },
+    "order.decided_delivered": {
+        "en": "MarkX decided about order {code}",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+    },
+    "order.decided_not_delivered": {
+        "en": "MarkX decided about order {code}",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
+    },
+    "order.ended_by_staff": {
+        "en": "MarkX ended order {code}",
+        "am": "ማርክኤክስ ትዕዛዝ {code}ን ዘግቷል",
+    },
+}
+TEMPLATES = frozenset(SUBJECTS)
+
+# Their words in Telegram speak of the buttons under the message there.
+_NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
+# How a message begins that has no header above it.
+_BEGINS = {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}
+OPEN_ORDER = {"en": "Open the order", "am": "ትዕዛዙን ክፈት"}
+WHY_BY_EMAIL = {
+    "en": "MarkX could not tell you this in Telegram, so it came by email.",
+    "am": "ማርክኤክስ ይህን በቴሌግራም ሊነግርዎ ስላልቻለ በኢሜይል ልኮታል።",
+}
+CONNECT = {
+    "en": "To hear of your orders in Telegram, connect it in your account.",
+    "am": "ስለ ትዕዛዞችዎ በቴሌግራም እንዲነገርዎ በመለያዎ ውስጥ ቴሌግራምን ያገናኙ።",
+}
+
+
+def subject(template: str, code: str, language: str) -> str:
+    return SUBJECTS[template][language].replace("{code}", code)
+
+
+def lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str, ...]:
+    """What the message in Telegram says, a paragraph for each of its lines."""
+    said = (
+        texts.render(template, params, language)
+        if template in _NOT_TELEGRAMS_WORDS
+        else texts.render_telegram(template, params, language)
+    )
+    said = said.removeprefix(_BEGINS[language])
+    first, *more = (said[:1].upper() + said[1:]).split("\n")
+    names = params.get(texts.PRODUCTS_PARAM)
+    if names and template in _NOT_TELEGRAMS_WORDS:
+        # The products, as `render_telegram` writes and checks them.
+        more = texts.render_telegram(template, params, language).split("\n")[1:]
+    return (first, *more)

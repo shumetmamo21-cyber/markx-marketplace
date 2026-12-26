@@ -708,9 +708,8 @@ _EMAIL_AT_ONCE = {
 def email_budget(db: Session, now: datetime) -> list[Finding]:
     """Most of the emails MarkX may send in 24 hours are used: of all of them
     (P-122-1), or of those that confirm an address (P-122-2)."""
-    total = settings_store.get_int(db, "email.daily_total")
-    confirmations = min(total, settings_store.get_int(db, "email.daily_confirmations"))
-    notices = min(total, settings_store.get_int(db, "email.daily_notices"))
+    part = email.parts(db)
+    total, confirmations, notices = part.total, part.confirmations, min(part.total, part.notices)
     used = email.counted(db, now)
     findings: list[Finding] = []
     for key, sent, limit, what, used_up in (
@@ -728,6 +727,12 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
             "emails about changes on an account which MarkX may send in 24 hours",
             "people are told of such changes in MarkX and in Telegram only until some hours "
             "have passed",
+        ),
+        (
+            "email.order_news", used.orders, part.orders,
+            "emails with news of orders which MarkX may send in 24 hours",
+            "whoever has no Telegram reads of an order only in MarkX until some hours have "
+            "passed. Call the shops that have a new order",
         ),
     ):  # fmt: skip
         if limit <= 0 or sent < limit * SMS_WARNING_SHARE:

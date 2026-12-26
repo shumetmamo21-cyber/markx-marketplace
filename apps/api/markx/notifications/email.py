@@ -37,6 +37,7 @@ from __future__ import annotations
 import io
 import ipaddress
 import logging
+import math
 import re
 import smtplib
 import socket
@@ -560,6 +561,7 @@ class Counted:
     total: int
     confirmations: int
     notices: int
+    orders: int = 0
 
 
 def counted(db: DbSession, now: datetime) -> Counted:
@@ -568,27 +570,68 @@ def counted(db: DbSession, now: datetime) -> Counted:
             func.count(),
             func.count().filter(EmailRecord.purpose == EmailPurpose.CONFIRM.value),
             func.count().filter(EmailRecord.purpose == EmailPurpose.NOTICE.value),
+            func.count().filter(EmailRecord.purpose == EmailPurpose.ORDER.value),
         ).where(
             EmailRecord.created_at > now - TOTAL_WINDOW,
             EmailRecord.status != EmailStatus.FAILED.value,
         )
     ).one()
-    return Counted(total=int(row[0]), confirmations=int(row[1]), notices=int(row[2]))
+    return Counted(
+        total=int(row[0]), confirmations=int(row[1]), notices=int(row[2]), orders=int(row[3])
+    )
 
 
-def has_room(db: DbSession, purpose: EmailPurpose, now: datetime) -> bool:
-    """Whether one more email for `purpose` fits the total for 24 hours
-    (`email.daily_total`, always under 400, P-122-1). Confirmations stop
-    earlier (`email.daily_confirmations`, P-122-2), so that someone who forgot
-    their password is not kept waiting by new accounts, and so do the notices
-    of what changed on an account (`email.daily_notices`, P-130-4)."""
-    used = counted(db, now)
-    if used.total >= settings_store.get_int(db, "email.daily_total"):
+# PROVISIONAL (P-166-2): once so much of the part for news of orders is used, what is left of
+# it is only for a shop's new orders.
+OTHER_ORDER_NEWS_UNTIL = 0.6
+
+
+@dataclass(frozen=True, slots=True)
+class Parts:
+    """How the total for 24 hours is divided (D-166). What nobody is promised, an eighth of it
+    or more, is there for links to a new password and for warnings, whatever else goes out."""
+
+    total: int
+    confirmations: int
+    notices: int
+    orders: int
+    # Of `orders`: where all news but a shop's new order stops.
+    other_order_news: int
+
+
+def parts(db: DbSession) -> Parts:
+    """`email.daily_total` is always under 400 (P-122-1). Confirmations stop earlier
+    (`email.daily_confirmations`, P-122-2), so that someone who forgot their password is not
+    kept waiting by new accounts, and so do the notices of what changed on an account
+    (`email.daily_notices`, P-130-4). News of orders have a part of their own
+    (`email.daily_order_news`, P-166-1): at most a third, and confirmations leave it free."""
+    total = settings_store.get_int(db, "email.daily_total")
+    notices = settings_store.get_int(db, "email.daily_notices")
+    orders = min(settings_store.get_int(db, "email.daily_order_news"), total // 3)
+    others = orders + min(notices, total // 8) + total // 8
+    return Parts(
+        total=total,
+        confirmations=min(
+            settings_store.get_int(db, "email.daily_confirmations"), max(total - others, 0)
+        ),
+        notices=notices,
+        orders=orders,
+        other_order_news=min(orders, math.ceil(orders * OTHER_ORDER_NEWS_UNTIL)),
+    )
+
+
+def has_room(db: DbSession, purpose: EmailPurpose, now: datetime, *, first: bool = False) -> bool:
+    """Whether one more email for `purpose` fits its part of the last 24 hours (`parts`).
+    `first`: a shop's new order, which comes before all other news of orders."""
+    used, part = counted(db, now), parts(db)
+    if used.total >= part.total:
         return False
     if purpose is EmailPurpose.CONFIRM:
-        return used.confirmations < settings_store.get_int(db, "email.daily_confirmations")
+        return used.confirmations < part.confirmations
     if purpose is EmailPurpose.NOTICE:
-        return used.notices < settings_store.get_int(db, "email.daily_notices")
+        return used.notices < part.notices
+    if purpose is EmailPurpose.ORDER:
+        return used.orders < (part.orders if first else part.other_order_news)
     return True
 
 
@@ -607,7 +650,8 @@ KEPT_FOR_KNOWN_BROWSERS = 5
 # email in 24 hours. They have this count of their own, so that whoever is in
 # somebody's account cannot use up the links its owner needs to get it back.
 NOTICES_PER_ACCOUNT_PER_DAY = 5
-_NOTICES = (EmailPurpose.NOTICE.value, EmailPurpose.WARNING.value)
+# None of these takes a place among the links somebody asks for.
+_NOTICES = (EmailPurpose.NOTICE.value, EmailPurpose.WARNING.value, EmailPurpose.ORDER.value)
 
 
 def account_has_room(
@@ -651,17 +695,18 @@ def reserve(
     user_id: uuid.UUID | None,
     now: datetime,
     known_browser: bool = False,
+    first: bool = False,
 ) -> EmailRecord | NoRoom:
     """Take one place in the total: a `pending` record, added to the session.
     The caller commits before it sends. The advisory lock makes two workers
     wait for each other here, so they never take the last place twice."""
     db.execute(select(func.pg_advisory_xact_lock(_TOTAL_LOCK, 0)))
-    if not has_room(db, purpose, now):
+    if not has_room(db, purpose, now, first=first):
         return NoRoom.TOTAL
     if user_id is not None and not (
         _notices_have_room(db, user_id, now)
         if purpose is EmailPurpose.NOTICE
-        else purpose is EmailPurpose.WARNING
+        else purpose in (EmailPurpose.WARNING, EmailPurpose.ORDER)
         or account_has_room(db, user_id, now, known_browser=known_browser)
     ):
         return NoRoom.ACCOUNT

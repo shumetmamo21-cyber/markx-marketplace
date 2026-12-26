@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -46,6 +47,7 @@ from markx.accounts.schemas import (
     EmailResetIn,
     EmailSignInIn,
     MeOut,
+    NewsOut,
     NotificationOut,
     OtpRequestIn,
     OtpRequestOut,
@@ -81,6 +83,7 @@ from markx.core.http import Db, client_ip
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
 from markx.delivery.models import DeliveryArea
+from markx.notifications import reach
 from markx.notifications import service as notifications
 from markx.sellers import selectors as seller_selectors
 
@@ -769,6 +772,12 @@ def link_telegram(
         actor=principal.actor(request),
     )  # fmt: skip
     return Ok()
+
+
+@router.get("/me/news", response_model=NewsOut, tags=["me"])
+def how_news_reaches_me(principal: CurrentPrincipal, db: Db) -> NewsOut:
+    """Whether MarkX can tell the signed-in person about their orders outside MarkX (D-166)."""
+    return NewsOut(**asdict(reach.of(db, principal.user)))
 
 
 def _connection_out(connection: telegram_link.Connection) -> TelegramConnectionOut:

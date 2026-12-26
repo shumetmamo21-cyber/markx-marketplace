@@ -33,6 +33,12 @@ knows the earlier one was interrupted and may or may not have gone out:
   monitoring reports unknown deliveries. An SMS timeout or an unreadable 2xx
   answer is `unknown` for the same reason.
 
+**Email instead (D-166).** News of an order that Telegram certainly did not take goes by email:
+to somebody with no Telegram account connected, to one whose Telegram refuses MarkX's messages,
+and when no message can go there at all. It is asked for in the transaction that writes down
+that Telegram did not take it, so it is one or the other, and never after a try that may have
+gone out. `order_email` sends it.
+
 A delivery that certainly did not go out and may succeed later
 (a refused connection, a 5xx, a 429) raises `DeliveryRetry`, so the outbox row
 is retried after its growing delay; after `MAX_DELIVERY_ATTEMPTS` the
@@ -53,7 +59,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -66,8 +72,8 @@ from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
+from markx.notifications import order_email_texts, sms, texts
 from markx.notifications import service as notifications
-from markx.notifications import sms, texts
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
     DeliveryChannel,
@@ -143,6 +149,23 @@ class Reason:
     NO_LONGER_TRUE = "no_longer_true"
     UNSAFE_TEXT = "unsafe_text"
     SEND_ERROR = "send_error"
+    # Email (D-166): its part of the day's total is used up, or nobody took it for a day.
+    EMAIL_PART_USED = "email_part_used"
+    EMAIL_GAVE_UP = "email_gave_up"
+    NO_CONFIRMED_EMAIL = "no_confirmed_email"
+
+
+# What an earlier try leaves behind when nobody knows whether it went out.
+_PERHAPS = frozenset(
+    {
+        Reason.INTERRUPTED,
+        Reason.SEND_ERROR,
+        PushErrorCode.TIMEOUT.value,
+        PushErrorCode.MALFORMED_RESPONSE.value,
+    }
+)
+# Telegram's own no to this one person: they stopped the bot, or never started it.
+_REFUSES = frozenset({PushErrorCode.RECIPIENT_BLOCKED, PushErrorCode.CHAT_NOT_FOUND})
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,6 +356,40 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
 # -- Telegram ----------------------------------------------------------------------------
 
 
+def _by_email_instead(side: Session, notification: Notification, user: User) -> None:
+    """The same news by email, asked for in the transaction that writes down that Telegram did
+    not take it (D-166). The email asks all its own questions again when it is sent."""
+    if (
+        notification.template in order_email_texts.TEMPLATES
+        and user.email_confirmed_at is not None
+        and get_config().email_on
+    ):
+        notifications.enqueue(
+            side, order_email_texts.TOPIC, {"notification_id": str(notification.id), "deferred": 0}
+        )
+
+
+def _without_telegram(notification: Notification, user: User) -> None:
+    with session_scope() as side:
+        _write(
+            side, notification, DeliveryChannel.TELEGRAM, status=DeliveryStatus.SKIPPED,
+            reason=Reason.NO_TELEGRAM,
+        )  # fmt: skip
+        _by_email_instead(side, notification, user)
+
+
+def _refuses(side: Session, user: User, now: datetime | None) -> None:
+    """Since when this person's Telegram takes nothing from MarkX, or that it does."""
+    side.execute(
+        update(User)
+        .where(
+            User.id == user.id,
+            User.telegram_refused_at.is_(None) if now else User.telegram_refused_at.is_not(None),
+        )
+        .values(telegram_refused_at=now)
+    )
+
+
 def _product_names(db: Session, notification: Notification, user: User) -> str:
     """The product names for a store's order message (F-26), else "". Only a
     message about one seller order of one store, to someone
@@ -396,9 +453,19 @@ def _telegram(
     existing = _current(notification.id, channel)
     if existing is not None and existing.status in FINAL_DELIVERY_STATUSES:
         return  # decided on an earlier attempt of this row
+    # Why an earlier try may have gone out, or None: then no email repeats it (D-166).
+    perhaps = (
+        None
+        if existing is None
+        else Reason.INTERRUPTED
+        if existing.status == DeliveryStatus.SENDING
+        else existing.reason
+        if existing.reason in _PERHAPS
+        else None
+    )
     if existing is None:
         if user.telegram_id is None:
-            _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_TELEGRAM)
+            _without_telegram(notification, user)
             return
         refused = recipient_may_receive(db, notification, user)
         if refused is not None:
@@ -411,6 +478,9 @@ def _telegram(
             if user.telegram_id is None
             else recipient_may_receive(db, notification, user)
         )
+        if refused == Reason.NO_TELEGRAM and perhaps is None:
+            _without_telegram(notification, user)
+            return
         if refused is not None:
             _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=refused)
             return
@@ -433,10 +503,13 @@ def _telegram(
         template, params = now_true
     sender = senders.push()
     if sender is None:
-        _record(
-            notification, channel, status=DeliveryStatus.UNAVAILABLE,
-            reason=Reason.TELEGRAM_UNAVAILABLE,
-        )  # fmt: skip
+        with session_scope() as side:
+            _write(
+                side, notification, channel, status=DeliveryStatus.UNAVAILABLE,
+                reason=Reason.TELEGRAM_UNAVAILABLE,
+            )  # fmt: skip
+            if perhaps is None:
+                _by_email_instead(side, notification, user)
         _log(notification, channel, DeliveryStatus.UNAVAILABLE.value, Reason.TELEGRAM_UNAVAILABLE)
         return
     assert user.telegram_id is not None
@@ -480,7 +553,10 @@ def _telegram(
         ambiguous = exc.status is PushStatus.UNKNOWN
         again = exc.code in RETRYABLE_PUSH_ERRORS and not (once and ambiguous)
         if again and attempts < MAX_DELIVERY_ATTEMPTS:
-            _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
+            _record(
+                notification, channel, status=DeliveryStatus.RETRYING,
+                reason=perhaps or exc.code.value,
+            )  # fmt: skip
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
         if again and about is staff_news:
             # An outage of a few minutes must not cost MarkX's staff their one message of
@@ -496,6 +572,11 @@ def _telegram(
             _write(side, notification, channel, status=final, reason=exc.code.value)
             if about is not None and exc.code is PushErrorCode.RECIPIENT_BLOCKED:
                 about.email_instead(side, notification, user)
+            if exc.code in _REFUSES:
+                _refuses(side, user, _now())
+            # A Telegram that refuses this person took nothing a moment ago either.
+            if final is DeliveryStatus.FAILED and (perhaps is None or exc.code in _REFUSES):
+                _by_email_instead(side, notification, user)
         _log(notification, channel, final.value, exc.code.value)
         return
     except Exception as exc:
@@ -516,6 +597,7 @@ def _telegram(
             side, notification, channel, status=DeliveryStatus.ACCEPTED, reason=resumed,
             provider_message_id=result.provider_message_id if result else None,
         )  # fmt: skip
+        _refuses(side, user, None)
         # The delivery record D-034 introduced, kept for what reads it: the
         # notification as pushed, in the same commit as the outcome.
         side.add(

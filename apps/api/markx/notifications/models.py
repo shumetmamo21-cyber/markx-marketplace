@@ -161,6 +161,8 @@ class EmailPurpose(StrEnum):
     NOTICE = "notice"
     # MarkX staff made a recovery code for the account (D-130).
     WARNING = "warning"
+    # News of an order, to whoever no message in Telegram reaches (D-166).
+    ORDER = "order"
 
 
 class EmailStatus(StrEnum):
@@ -220,6 +222,8 @@ class DeliveryChannel(StrEnum):
 
     TELEGRAM = "telegram"
     SMS = "sms"
+    # News of an order, only where Telegram certainly did not take it (D-166).
+    EMAIL = "email"
 
 
 class DeliveryStatus(StrEnum):

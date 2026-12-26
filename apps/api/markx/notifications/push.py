@@ -72,7 +72,8 @@ class PushStatus(StrEnum):
 class PushErrorCode(StrEnum):
     """Provider-independent reasons a push did not go out."""
 
-    INVALID_REQUEST = "invalid_request"  # 400: chat not found, bad text
+    INVALID_REQUEST = "invalid_request"  # 400: bad text, a button Telegram does not take
+    CHAT_NOT_FOUND = "chat_not_found"  # 400: the person never pressed Start in the bot
     RECIPIENT_BLOCKED = "recipient_blocked"  # 403: the person blocked the bot
     AUTH_FAILED = "auth_failed"  # 401, 404: the token is wrong
     RATE_LIMITED = "rate_limited"  # 429
@@ -197,6 +198,12 @@ def _status_error(status: int) -> PushErrorCode:
     return PushErrorCode.UNEXPECTED_STATUS
 
 
+def _no_chat(status: int, raw: bytes) -> bool:
+    """Telegram's own words for somebody who never pressed Start: "Bad Request: chat not
+    found". Nothing else of the answer is read."""
+    return status == 400 and b"chat not found" in raw[:MAX_RESPONSE_BYTES].lower()
+
+
 def _is_timeout(exc: BaseException) -> bool:
     if isinstance(exc, TimeoutError):
         return True
@@ -290,7 +297,8 @@ class BotApiPushSender:
                 ) from exc
             raise self._fail(PushErrorCode.CONNECTION_FAILED, idempotency_key) from exc
         if not 200 <= status < 300:
-            raise self._fail(_status_error(status), idempotency_key, http_status=status)
+            code = PushErrorCode.CHAT_NOT_FOUND if _no_chat(status, raw) else _status_error(status)
+            raise self._fail(code, idempotency_key, http_status=status)
         message_id: str | None = None
         if len(raw) <= MAX_RESPONSE_BYTES:
             try:

@@ -1,12 +1,13 @@
 """What MarkX's emails say (D-122), in English and in Amharic.
 
-Every email carries both languages, the one of the page the person was on
-first, as plain text and as HTML that say the same. Each language's link
+Every email but the news of an order (D-166, `order_email`) carries both languages, the one of
+the page the person was on first, as plain text and as HTML that say the same. Each language's link
 opens that language's page. No picture, no tracking, nothing loaded from
 anywhere. Nothing a person typed is ever in an email MarkX sends, not even
 the name on the account: otherwise anyone could make MarkX send their own
 words to an address that is not theirs. The only text from outside this file
-is MarkX's support contact (the setting `support.contact`), written by staff.
+is MarkX's support contact (the setting `support.contact`), written by staff;
+a shop's own news of an order also names the shop's own products.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from html import escape
 from typing import Any
 
 from markx.core.ethiopian import amharic_date
-from markx.notifications import staff_texts
+from markx.notifications import order_email_texts, staff_texts
 from markx.notifications.email import OutgoingEmail
 
 LANGUAGES = ("en", "am")
@@ -524,9 +525,11 @@ def _compose(
     links: Mapping[str, str] | None,
     contact: str,
     origin: str,
+    alone: bool = False,
 ) -> OutgoingEmail:
+    """`alone`: in this one language only."""
     first = language if language in LANGUAGES else "am"
-    order = [first, *(other for other in LANGUAGES if other != first)]
+    order = [first] if alone else [first, *(other for other in LANGUAGES if other != first)]
     link = {code: links[code] if links is not None else None for code in order}
     footers = {code: _footer(code, contact, origin) for code in order}
     texts = [_as_text(words[code], link[code], footers[code]) for code in order]
@@ -651,6 +654,30 @@ def prices_email(
     return _compose(
         to=to, language=language, words=words, links=links, contact=contact, origin=origin
     )
+
+
+def order_email(
+    *, to: str, language: str, template: str, params: Mapping[str, Any], link: str, connect: bool,
+    contact: str, origin: str,
+) -> OutgoingEmail:  # fmt: skip
+    """News of an order (D-166), in the language of the person's account alone: it is about
+    something of theirs, in the language in which they read MarkX. `connect`: they may connect
+    Telegram, and then hear of it there."""
+    words = _Words(
+        subject=order_email_texts.subject(template, str(params["order_code"]), language),
+        before=order_email_texts.lines(template, params, language),
+        button=order_email_texts.OPEN_ORDER[language],
+        after=(
+            " ".join(
+                [order_email_texts.WHY_BY_EMAIL[language]]
+                + ([order_email_texts.CONNECT[language]] if connect else [])
+            ),
+        ),
+    )
+    return _compose(
+        to=to, language=language, words={language: words}, links={language: link},
+        contact=contact, origin=origin, alone=True,
+    )  # fmt: skip
 
 
 def staff_email(

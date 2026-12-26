@@ -1,0 +1,298 @@
+"""News of an order by email (D-166), to whoever no message in Telegram reaches: no Telegram
+account connected, one that refuses MarkX's messages, or no way to Telegram at all.
+
+`delivery` asks for it in the transaction that writes down that Telegram did not take the
+message; `handle` sends it. So it is Telegram or email, never both.
+
+* **Once at most.** The delivery of a notification on the channel `email` is moved to `sending`
+  in the transaction that takes a place in the day's total, before the mail server is called. A
+  worker that stops in the middle, or a mail server that may have taken it, ends as `unknown`,
+  and nothing is sent again.
+* **Only what is true and of use when it goes out** (`still_true`): a new order whose time to
+  answer is over, or that somebody answered meanwhile, is not sent.
+* **Only to a confirmed address** of an account that may still receive it (`recipient_may_receive`:
+  in a shop, whoever may answer orders).
+* **Few, and a shop's new order first** (`email.parts`). Once the part of the day's total is used
+  up the message stands in MarkX alone, and "Operations" counts it (`not_sent_for_want_of_room`).
+* A mail server that takes nothing now is tried again until the news is no longer true, or a day
+  has passed.
+
+What it says is in `order_email_texts`. No log and no error names an address.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import exists, func, select
+from sqlalchemy.orm import Session
+
+from markx.accounts.models import User, UserStatus
+from markx.core import settings_store
+from markx.core.config import get_config
+from markx.core.db import session_scope
+from markx.notifications import delivery, email, email_texts, texts
+from markx.notifications import service as notifications
+from markx.notifications.delivery import Reason
+from markx.notifications.models import (
+    FINAL_DELIVERY_STATUSES,
+    DeliveryChannel,
+    DeliveryStatus,
+    EmailPurpose,
+    EmailStatus,
+    Notification,
+    NotificationDelivery,
+    Outbox,
+)
+from markx.notifications.order_email_texts import NEW_ORDER, TEMPLATES, TOPIC
+from markx.orders import received
+from markx.orders.models import PaymentClaim, SellerOrder, SellerOrderStatus
+
+logger = logging.getLogger("markx.notifications.order_email")
+
+CHANNEL = DeliveryChannel.EMAIL
+# PROVISIONAL (P-166-3): how long the worker keeps trying a mail server that takes nothing.
+GIVE_UP = timedelta(hours=24)
+PROVIDER = "smtp"
+
+
+# -- whether it is still true ----------------------------------------------------------------
+
+_S = SellerOrderStatus
+# Where the part must stand for the news to be of use. A template that is not here is an answer
+# or a decision: it stays true.
+_WHILE: dict[str, frozenset[str]] = {
+    NEW_ORDER: frozenset({_S.PLACED}),
+    "order.approaching_response_deadline": frozenset({_S.PLACED}),
+    "order.cancelled_by_buyer": frozenset({_S.CANCELLED}),
+    "order.problem_reported_for_seller": frozenset({_S.DISPUTED}),
+    "order.digital_problem_for_seller": frozenset({_S.CONFIRMED}),
+    "order.digital_paid_for_seller": frozenset({_S.CONFIRMED}),
+    "order.rider_handed_over_for_seller": frozenset({_S.DELIVERED}),
+    "order.rider_did_not_deliver_for_seller": frozenset({_S.DELIVERY_FAILED}),
+    "order.placed": frozenset({_S.PLACED}),
+    "order.seller_confirmed": frozenset({_S.CONFIRMED, _S.READY}),
+    "order.digital_confirmed": frozenset({_S.CONFIRMED}),
+    "order.seller_declined": frozenset({_S.DECLINED}),
+    "order.seller_did_not_answer": frozenset({_S.EXPIRED}),
+    "order.ready_for_collection": frozenset({_S.READY}),
+    "order.out_for_delivery": frozenset({_S.OUT_FOR_DELIVERY}),
+    "order.delivery_failed": frozenset({_S.DELIVERY_FAILED}),
+    "order.delivery_failed_by_rider": frozenset({_S.DELIVERY_FAILED}),
+    "order.returned": frozenset({_S.RETURNED}),
+    "order.did_you_get_it": frozenset({_S.OUT_FOR_DELIVERY}),
+    "order.cancelled_not_fulfilled": frozenset({_S.CANCELLED}),
+    "order.digital_not_received": frozenset({_S.CONFIRMED}),
+    "order.problem_seller_replied": frozenset({_S.DISPUTED}),
+}
+_TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
+
+
+def _uuid(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+def still_true(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
+    """Whether the news of this order still says how it stands."""
+    part_id = _uuid(params.get("seller_order_id"))
+    statuses = _WHILE.get(template)
+    if part_id is None:
+        # The order as a whole, just placed: of use while no shop has answered.
+        order_id = _uuid(params.get("order_id"))
+        return order_id is not None and bool(
+            db.scalar(
+                select(
+                    exists().where(
+                        SellerOrder.order_id == order_id, SellerOrder.status.in_(statuses or ())
+                    )
+                )
+            )
+        )
+    part = db.get(SellerOrder, part_id, populate_existing=True)
+    if part is None or (statuses is not None and part.status not in statuses):
+        return False
+    if template in _TIME_TO_ANSWER:
+        return part.response_deadline > now
+    if template == "order.rider_handed_over_for_seller":
+        return part.paid_at is None  # it asks the shop to write the payment down
+    if template == "order.did_you_get_it":
+        question = received.latest(db, part.id)
+        return question is not None and question.answer is None and now < question.answer_until
+    if template == "order.digital_paid_for_seller":
+        return bool(
+            db.scalar(
+                select(
+                    exists().where(
+                        PaymentClaim.seller_order_id == part.id, PaymentClaim.answer.is_(None)
+                    )
+                )
+            )
+        )
+    return True
+
+
+# -- sending it ------------------------------------------------------------------------------
+
+
+def _link(params: dict[str, Any], language: str) -> str:
+    """The order's own page, which asks whoever is not signed in to sign in first."""
+    origin = f"{get_config().public_origin}/{language}"
+    if "seller_id" in params:
+        seller, part = (
+            uuid.UUID(str(params["seller_id"])),
+            uuid.UUID(str(params["seller_order_id"])),
+        )
+        return f"{origin}/seller/{seller}/orders/{part}"
+    return f"{origin}/orders/{uuid.UUID(str(params['order_id']))}"
+
+
+def _message(db: Session, notification: Notification, user: User) -> email.OutgoingEmail:
+    params: dict[str, Any] = dict(notification.params or {})
+    names = delivery._product_names(db, notification, user)
+    if names:
+        params[texts.PRODUCTS_PARAM] = names  # as in Telegram (F-26)
+    language = "en" if user.language == "en" else "am"
+    assert user.email is not None
+    return email_texts.order_email(
+        to=user.email,
+        language=language,
+        template=notification.template,
+        params=params,
+        link=_link(params, language),
+        connect=get_config().telegram_linking_ready and user.telegram_id is None,
+        contact=settings_store.get_text(db, "support.contact"),
+        origin=get_config().public_origin,
+    )
+
+
+def handle(db: Session, row: Outbox) -> None:
+    """The worker's handler for `email.order_news`: one notification, at most one email."""
+    notification = db.get(Notification, uuid.UUID(str(row.payload["notification_id"])))
+    user = db.get(User, notification.user_id) if notification is not None else None
+    if notification is None or user is None or notification.template not in TEMPLATES:
+        return  # the account and its messages were deleted
+    before = delivery._current(notification.id, CHANNEL)
+    if before is not None and before.status in FINAL_DELIVERY_STATUSES:
+        return
+    end = _Ending(notification)
+    if before is not None and before.status == DeliveryStatus.SENDING:
+        # The worker stopped after it had taken its place: it may have gone out.
+        end(DeliveryStatus.UNKNOWN, Reason.INTERRUPTED)
+        return
+    if (
+        not get_config().email_on
+        or user.status != UserStatus.ACTIVE
+        or user.email is None
+        or user.email_confirmed_at is None
+    ):
+        if before is not None:
+            end(DeliveryStatus.SKIPPED, Reason.NO_CONFIRMED_EMAIL)
+        return
+    refused = delivery.recipient_may_receive(db, notification, user)
+    if refused is not None:
+        end(DeliveryStatus.SKIPPED, refused)
+        return
+    now = datetime.now(UTC)
+    if not still_true(db, notification.template, dict(notification.params or {}), now):
+        end(DeliveryStatus.SKIPPED, Reason.NO_LONGER_TRUE)
+        return
+    deferred = int(row.payload.get("deferred", 0))
+
+    def later(when: datetime, why: str, *, deferred: int = deferred) -> None:
+        if when - notification.created_at > GIVE_UP:
+            end(DeliveryStatus.FAILED, Reason.EMAIL_GAVE_UP)
+            return
+        end(DeliveryStatus.RETRYING, why)
+        notifications.enqueue(
+            db, TOPIC, {"notification_id": str(notification.id), "deferred": deferred},
+            run_after=when,
+        )  # fmt: skip
+
+    wait = email.pause(db, now)
+    if wait is not None:
+        later(wait.until, "paused")
+        return
+    try:
+        message = _message(db, notification, user)
+    except texts.UnsafeText:
+        end(DeliveryStatus.FAILED, Reason.UNSAFE_TEXT)
+        return
+    # Both records are committed before the mail server is called (D-092, D-122).
+    with session_scope() as side:
+        record = email.reserve(
+            side, purpose=EmailPurpose.ORDER, address=message.to, user_id=user.id, now=now,
+            first=notification.template == NEW_ORDER,
+        )  # fmt: skip
+        if not isinstance(record, email.NoRoom):
+            record_id = record.id
+            delivery._write(
+                side, notification, CHANNEL, status=DeliveryStatus.SENDING, provider=PROVIDER,
+                new_attempt=True,
+            )  # fmt: skip
+    if isinstance(record, email.NoRoom):
+        end(DeliveryStatus.SKIPPED, Reason.EMAIL_PART_USED)
+        return
+    try:
+        email.send_reserved(record_id, email.get_email_sender(), message)
+    except email.EmailSendError as exc:
+        if exc.status is not EmailStatus.FAILED:
+            end(DeliveryStatus.UNKNOWN, exc.code.value)  # never a second one
+            return
+        again = email.when_again(db, exc.code, deferred)
+        if again is None:
+            end(DeliveryStatus.FAILED, exc.code.value)
+        else:
+            later(again.when, exc.code.value, deferred=again.deferred)
+        return
+    end(DeliveryStatus.ACCEPTED, None)
+
+
+class _Ending:
+    """How it stands with this email, committed at once and written to the log."""
+
+    def __init__(self, notification: Notification) -> None:
+        self._notification = notification
+
+    def __call__(self, status: DeliveryStatus, reason: str | None) -> None:
+        delivery._record(self._notification, CHANNEL, status=status, reason=reason)
+        delivery._log(self._notification, CHANNEL, status.value, reason)
+
+
+# -- for "Operations" ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class News:
+    """News of orders by email in the last 24 hours."""
+
+    sent: int
+    # How many the part of the day's total holds.
+    limit: int
+    # The part was used up: they stand in MarkX only.
+    no_room: int
+    # The mail server did not take them, or nobody knows whether it did.
+    not_taken: int
+
+
+def news(db: Session, now: datetime) -> News:
+    counted: Callable[..., Any] = func.count().filter
+    of = NotificationDelivery
+    not_taken = (DeliveryStatus.FAILED.value, DeliveryStatus.UNKNOWN.value)
+    row = db.execute(
+        select(
+            counted(of.status == DeliveryStatus.ACCEPTED.value),
+            counted(of.reason == Reason.EMAIL_PART_USED),
+            counted(of.status.in_(not_taken)),
+        ).where(of.channel == CHANNEL.value, of.updated_at > now - email.TOTAL_WINDOW)
+    ).one()
+    return News(
+        sent=int(row[0]), limit=email.parts(db).orders, no_room=int(row[1]), not_taken=int(row[2])
+    )
