@@ -15167,6 +15167,11 @@ deployed.** No migration, no new value, no new question.
 | With `email.daily_order_news` at 0 the guest was still offered the way by email | It is not offered |
 | Some sentences in `AGENTS.md`, the API description and comments were older than D-164 and D-167 | Made right |
 
+**A test that disturbed another** (found when every test ran once more): `test_d150_a_download_is_tried_again.py` plays a server
+that breaks connections, and its thread stayed after the test. It then took connections of the tests after it in the same run, so
+that one of them failed now and then. The thread ends with its test now. Measured in pairs with the test after it: 7 of 42 runs
+failed before, none of 63 now. Nothing that it checks has changed.
+
 **New tests:** three in `tests/api/test_d167_a_guest_keeps_the_order.py`, and the answer in Help in the journey `keep-order`. They
 fail on the code before. No existing test was changed.
 
