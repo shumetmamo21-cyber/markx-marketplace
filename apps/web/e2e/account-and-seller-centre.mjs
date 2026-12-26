@@ -186,11 +186,11 @@ try {
   await form.locator('input[name=phone]').fill('0911');
   await form.locator('select[name=area]').selectOption(area);
   await form.locator('input[name=landmark]').fill('Beside the demo bakery');
-  await form.getByRole('button').tap();
+  await form.getByRole('button', { name: 'Save address' }).tap();
   await main(page).getByRole('alert').filter({ hasText: 'Enter an Ethiopian mobile number.' }).waitFor();
   await until(page, () => document.activeElement?.name === 'phone', null, 'the buyer is not taken back to the number');
   await form.locator('input[name=phone]').fill(BUYER);
-  await form.getByRole('button').tap();
+  await form.getByRole('button', { name: 'Save address' }).tap();
   await main(page).locator('li', { hasText: 'Beside the demo bakery' }).waitFor();
   await readOut(page, 'Address saved.', 'after a new address');
   expect((await form.locator('input[name=recipient], input[name=landmark]').evaluateAll((fields) => fields.map((field) => field.value).join(''))) === '', 'the saved address still stands in the form, ready to be saved twice');

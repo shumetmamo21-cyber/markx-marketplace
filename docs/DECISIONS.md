@@ -14843,7 +14843,7 @@ a test holds the two to the same requests. The forms for an address carry only w
 | `test_d161_the_rider_gets_a_link.py` | After "It did not work" the buyer's message is the one that names the rider, and none names the shop |
 | `test_protection.py` | The two new columns with a rider are among those that nobody reads for figures |
 | `notifications.test.ts` | One message more |
-| The journey `setup-and-account` | Presses "Save address" by its name: the form has a second button now |
+| The journeys `setup-and-account` and `account-and-seller-centre` | Press "Save address" by its name: the form has a second button now |
 
 None checks less than before.
 
