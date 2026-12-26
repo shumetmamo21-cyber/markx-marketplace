@@ -239,7 +239,17 @@ try {
     await checked(lost, `I lost my order (${lang})`);
     await both(lost, 'lost', lang);
   }
+  for (const lang of LANGS) {
+    await lost.goto(`${BASE}/${lang}/help#help-lost-order`, { waitUntil: 'networkidle' });
+    const answer = main(lost).locator('#help-lost-order');
+    await answer.getByText(words[lang].help.lostOrderText).waitFor();
+    expect((await answer.getByRole('link').getAttribute('href')) === `/${lang}/lost-order`, 'Help does not lead to the lost order');
+    await checked(lost, `Help: I lost my order (${lang})`);
+    await both(lost, 'help', lang, answer);
+  }
   const l = words.en.lostOrder;
+  await main(lost).locator('#help-lost-order').getByRole('link').tap();
+  await lost.waitForURL(`${BASE}/en/lost-order`);
   await main(lost).getByRole('link', { name: l.telegramOpen }).waitFor();
   const shown = await says('/start kept');
   expect(same(buttons(shown).map((one) => one.text), [`Open order ${code}`]), `kept in this Telegram: ${JSON.stringify(buttons(shown))}`);

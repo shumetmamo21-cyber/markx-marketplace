@@ -45,7 +45,8 @@ def test_the_scanner_is_fetched_again_when_the_connection_breaks(tmp_path: Path)
     assert len(commands) == 2
     listener = socket.create_server(("127.0.0.1", 0))
     asked: list[str] = []
-    threading.Thread(target=_serve, args=(listener, asked), daemon=True).start()
+    server = threading.Thread(target=_serve, args=(listener, asked), daemon=True)
+    server.start()
     try:
         # Everything as the step has it, but for the wait between two tries.
         script = "\n".join(re.sub(r"--retry-delay \d+", "--retry-delay 1", c) for c in commands)
@@ -56,7 +57,12 @@ def test_the_scanner_is_fetched_again_when_the_connection_breaks(tmp_path: Path)
                  "GITLEAKS_VERSION": "1", "base": f"http://127.0.0.1:{listener.getsockname()[1]}"},
         )  # fmt: skip
     finally:
+        # `close` alone leaves the thread waiting, and it then takes, and resets, connections of
+        # the tests that come after this one (D-168). `shutdown` wakes it, and it ends.
+        listener.shutdown(socket.SHUT_RDWR)
+        server.join(timeout=10)
         listener.close()
+    assert not server.is_alive()
     assert done.returncode == 0, done.stderr
     assert len(asked) == 2 * (BREAKS + 1)
     assert {f.name: f.read_text() for f in tmp_path.iterdir()} == {

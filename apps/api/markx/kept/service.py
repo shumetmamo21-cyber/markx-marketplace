@@ -118,14 +118,17 @@ def _part_is_open() -> exists:  # type: ignore[valid-type]
 
 
 def is_open(db: Session, order: Order, now: datetime) -> bool:
-    """Whether something can still happen with it, and its link still works."""
-    return now < link_ends(order) and bool(
-        db.scalar(
-            select(
-                exists().where(SellerOrder.order_id == order.id, SellerOrder.status.not_in(OVER))
-            )
-        )
-    )
+    """Whether something can still happen with it, and its link still works: also while MarkX asks
+    "Did you get this order?" about goods that are back in the shop (D-134)."""
+    from markx.orders import received
+
+    if now >= link_ends(order):
+        return False
+    parts = db.scalars(select(SellerOrder).where(SellerOrder.order_id == order.id)).all()
+    if any(part.status not in OVER for part in parts):
+        return True
+    asked = [(received.latest(db, part.id), part.status) for part in parts]
+    return any(one is not None and received.may_answer(one, status, now) for one, status in asked)
 
 
 # -- what a page shows ---------------------------------------------------------------------------
@@ -174,15 +177,16 @@ def state(db: Session, order: Order, *, now: datetime | None = None) -> State:
     now = now or _now()
     here, there = of(db, order, KeptChannel.TELEGRAM), of(db, order, KeptChannel.EMAIL)
     going = is_open(db, order, now)
+    by_email = going and email_offered(db)
     return State(
         open=going,
         telegram_link=_bot(telegram_token(order, now)) if going and telegram_offered() else None,
         in_telegram=_heard(here),
-        email_offered=going and email_links.offered(db).on,
+        email_offered=by_email,
         email_to=masked(there.email)
-        if there is not None and there.email and _heard(there)
+        if by_email and there is not None and there.email and _heard(there)
         else None,
-        email_can_change=there is not None and there.corrected_at is None,
+        email_can_change=by_email and there is not None and there.corrected_at is None,
     )
 
 
@@ -302,11 +306,37 @@ def hear(db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None)
     db.flush()
 
 
+def hear_in_telegram(
+    db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None
+) -> None:
+    """The button under a message in Telegram. "Nothing more" ends the news of this order, also
+    those that would come by email instead (D-168); "again" brings back what it ended."""
+    now = now or _now()
+    there = db.scalar(
+        select(KeptOrder)
+        .where(KeptOrder.order_id == kept.order_id, KeptOrder.channel == KeptChannel.EMAIL.value)
+        .with_for_update()
+    )
+    together = (
+        there is not None
+        and there.stop_reason != KeptStop.NOT_MINE
+        and (there.stopped_at == kept.stopped_at if on else there.stopped_at is None)
+    )
+    hear(db, kept, on=on, now=now)
+    if there is not None and together:
+        hear(db, there, on=on, now=now)
+
+
 # -- email ----------------------------------------------------------------------------------------
 
 
+def email_offered(db: Session) -> bool:
+    """Not where staff give the news of orders no emails at all (P-166-1)."""
+    return email_links.offered(db).on and email.parts(db).orders > 0
+
+
 def _refuse_without_email(db: Session) -> None:
-    if not email_links.offered(db).on:
+    if not email_offered(db):
         raise AppError(
             "email_sending_off", "MarkX does not send email yet. Use another way.", status_code=403
         )
@@ -420,15 +450,17 @@ def end_by_email(
         if kept.stop_reason != KeptStop.NOT_MINE:
             hear(db, kept, on=True, now=now)
     elif found.group(1) == "n":
-        kept.stopped_at, kept.stop_reason = kept.stopped_at or now, KeptStop.NOT_MINE.value
+        kept.stopped_at, kept.stop_reason = now, KeptStop.NOT_MINE.value
         db.execute(
             insert(OrderEmailRefusal)
             .values(email_ref=kept.email_ref, refused_at=now)
             .on_conflict_do_update(index_elements=["email_ref"], set_={"refused_at": now})
         )
         db.flush()
-    else:
-        hear(db, kept, on=False, now=now)
+    elif kept.stop_reason != KeptStop.NOT_MINE:
+        # Its own word and time, also after a stop in Telegram: "again" there leaves it alone.
+        kept.stopped_at, kept.stop_reason = now, KeptStop.STOPPED.value
+        db.flush()
     return kept.stopped_at is None, kept.stop_reason != KeptStop.NOT_MINE
 
 
@@ -527,10 +559,17 @@ def forget(db: Session, now: datetime) -> int:
         )
     )
     db.execute(delete(OrderEmailRefusal).where(OrderEmailRefusal.refused_at < now - NOT_MINE_FOR))
-    done = db.execute(
-        update(KeptOrder)
+    # In the order in which the button in Telegram locks them (`hear_in_telegram`).
+    due = db.scalars(
+        select(KeptOrder.id)
         .where(KeptOrder.forgotten_at.is_(None), KeptOrder.order_id.in_(over))
+        .order_by(KeptOrder.order_id, KeptOrder.channel.desc())
+        .with_for_update()
+    ).all()
+    db.execute(
+        update(KeptOrder)
+        .where(KeptOrder.id.in_(due))
         .values(telegram_id=None, email=None, email_ref=None, forgotten_at=now)
         .execution_options(synchronize_session=False)
     )
-    return int(getattr(done, "rowcount", 0) or 0)
+    return len(due)
