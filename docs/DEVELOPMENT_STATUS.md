@@ -162,8 +162,9 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 ## The last check of D-160 to D-162 (26 December 2026, D-163)
 
-Branch `claude/inspiring-meitner-ct7ure-part4`, from `main` at `aac6be2`. Two repairs: another link opened in the same tab
-works also on a slow phone, and a parcel that is sent once more goes with whoever is named this time. No migration, one
+Branch `claude/inspiring-meitner-ct7ure-part4`, from `main` at `aac6be2`. Three repairs: another link opened in the same tab
+works also on a slow phone, a parcel that is sent once more goes with whoever is named this time, and the API keeps an
+idle connection longer than nginx does, so that no press is lost on one that just ends. No migration, one
 PROVISIONAL value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-163.
 
 ## How far MarkX is, on the founder's phone (25 December 2026, D-162)

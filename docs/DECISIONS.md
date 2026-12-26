@@ -14752,6 +14752,9 @@ with every test and every journey run once more and the main ways walked on the 
   rider on the small, slow phone found it, on `main` after the merge of D-162.
 - **A parcel that is sent once more** goes with whoever is named this time. The name and the number of the rider before
   do not stay, and the new link is offered to nobody of an earlier try.
+- **The API keeps an idle connection for 75 seconds** instead of 5: longer than nginx (60) and Node (5), which send the
+  next press on one of them. A press in the very moment in which the API ended one came back as an error. The journey on
+  the small, slow phone met it once. On the server it holds from the next deploy on.
 
 ### 2. PROVISIONAL value
 
@@ -14761,15 +14764,16 @@ with every test and every journey run once more and the main ways walked on the 
 
 ### 3. Tests
 
-`tests/api/test_d163_the_last_check.py`, four cases in `email-link.test.ts` and one step more in the journey
-`e2e/rider-link.mjs`. Both repairs fail in them on the code before D-163; the cases in which nothing was wrong pass there
+`tests/api/test_d163_the_last_check.py`, `tests/deployment/test_d163_idle_connections.py`, four cases in `email-link.test.ts` and one step more in the journey
+`e2e/rider-link.mjs`. All three repairs fail in them on the code before D-163; the cases in which nothing was wrong pass there
 too.
 
 One existing test was changed: in `test_d151_staff_change_their_own_keys.py` two tests ask for an authenticator code once
 and use that very code again. Before, each call took the code of its moment, and when the half minute ended between two
 calls the "used" code was a new one. They check the same, and now also across the turn of the half minute.
 
-**Where:** `orders/service.py` (`_dispatch`); `apps/web`: `components/EmailLinks.tsx`, `lib/email-link.ts`.
+**Where:** `orders/service.py` (`_dispatch`); `apps/web`: `components/EmailLinks.tsx`, `lib/email-link.ts`;
+`apps/api/Dockerfile`, `infra/production/compose.yaml`, `infra/production/nginx/nginx.conf`.
 
 ## Decisions that need the founder
 
