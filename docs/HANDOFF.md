@@ -107,9 +107,9 @@ Part 3 of the founder's request of 26 December 2026. Branch `claude/stoic-einste
 
 1. **A shop or a buyer without Telegram** hears of an order by email, once they have confirmed their address. Whoever has
    neither reads so on the page, with two buttons.
-2. **"Operations"** shows how many of these emails went out today, and how many could not. If any could not, call the shops
-   that have a new order.
-3. **What needs you:** the values P-166-1 to P-166-5.
+2. **"Operations"** shows how many of these emails went out today, how many could not, and
+   whether new orders are among them: call those shops.
+3. **What needs you:** the values P-166-1 to P-166-6.
 
 **For the next engineer:** news that shall also go by email needs a subject in `notifications/order_email_texts.py` and, in
 `notifications/order_email.py`, the states of the order in which it is still true. A test keeps the two in step. Emails for a

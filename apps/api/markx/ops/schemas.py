@@ -49,7 +49,13 @@ class NewsByEmailOut(BaseModel):
     no_room: int = Field(
         description="Not sent, because that part of the emails was used up. They stand in MarkX."
     )
-    not_taken: int = Field(description="Those the mail server did not take, or perhaps not.")
+    new_orders: int = Field(
+        description="Of `no_room`, a shop's new orders: these shops are to be called."
+    )
+    not_taken: int = Field(
+        description="Those the mail server did not take, or not before it was too late, or perhaps "
+        "not."
+    )
 
 
 class OpsStatusOut(BaseModel):

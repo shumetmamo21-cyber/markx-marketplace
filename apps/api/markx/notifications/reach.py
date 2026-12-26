@@ -4,10 +4,12 @@ neither way. The pages say it to the person themselves, where they wait for such
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from markx.accounts import recovery_codes
 from markx.accounts.models import User
 from markx.core.config import get_config
 from markx.notifications import email
@@ -34,7 +36,12 @@ def of(db: Session, user: User) -> Reach:
         by="telegram" if connected and not refuses else "email" if by_email else "none",
         telegram_refuses=refuses,
         can_connect_telegram=(
-            user.telegram_id is None and messages_there and config.telegram_linking_ready
+            user.telegram_id is None
+            and messages_there
+            and config.telegram_linking_ready
+            # Not while an old one is taken off, or just after the account was recovered.
+            and not recovery_codes.telegram_removal_waits(db, user.id)
+            and recovery_codes.telegram_blocked_until(db, user.id, datetime.now(UTC)) is None
         ),
         email_to_do=None if not emails or by_email else "add" if user.email is None else "confirm",
         bot_link=(

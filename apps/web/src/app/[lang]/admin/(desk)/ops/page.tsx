@@ -57,6 +57,7 @@ export default async function OpsPage({ params }: PageProps<"/[lang]/admin/ops">
           <p className="text-sm text-slate">{a.newsMailLead}</p>
           <p>{fill(a.newsMailSent, { sent: news.sent, limit: news.limit })}</p>
           {news.no_room ? <p className="font-bold text-clay">{fill(a.newsMailNoRoom, { count: news.no_room })}</p> : <p>{a.newsMailNoRoomNone}</p>}
+          {news.new_orders ? <p className="font-bold text-clay">{fill(a.newsMailCall, { count: news.new_orders })}</p> : null}
           {news.not_taken ? <p>{fill(a.newsMailNotTaken, { count: news.not_taken })}</p> : null}
         </section>
       ) : null}

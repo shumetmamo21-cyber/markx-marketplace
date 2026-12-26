@@ -45,6 +45,7 @@ from markx.core.storage import (
 )
 from markx.notifications import email
 from markx.notifications.models import (
+    DeliveryChannel,
     DeliveryStatus,
     EmailRecord,
     NotificationDelivery,
@@ -728,12 +729,6 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
             "people are told of such changes in MarkX and in Telegram only until some hours "
             "have passed",
         ),
-        (
-            "email.order_news", used.orders, part.orders,
-            "emails with news of orders which MarkX may send in 24 hours",
-            "whoever has no Telegram reads of an order only in MarkX until some hours have "
-            "passed. Call the shops that have a new order",
-        ),
     ):  # fmt: skip
         if limit <= 0 or sent < limit * SMS_WARNING_SHARE:
             continue
@@ -748,7 +743,35 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
                 details={"sent": sent, "limit": limit},
             )
         )
-    return findings
+    return findings + _order_news(used.orders, part)
+
+
+def _order_news(sent: int, part: email.Parts) -> list[Finding]:
+    """News of orders by email (D-166): first all but a shop's new orders stop, then these too."""
+    if part.orders <= 0 or sent < part.other_order_news:
+        return []
+    severity, words = (
+        (
+            "critical",
+            "used up. Until some hours have passed whoever has no Telegram reads of an order only "
+            "in MarkX. Call the shops that have a new order",
+        )
+        if sent >= part.orders
+        else (
+            "warning",
+            "used but for what is kept for the shops' new orders. Until some hours have passed "
+            "buyers without Telegram read of their orders only in MarkX",
+        )
+    )
+    return [
+        Finding(
+            key="email.order_news",
+            severity=severity,
+            summary="The emails with news of orders which MarkX may send in 24 hours are "
+            f"{words} ({sent} of {part.orders}).",
+            details={"sent": sent, "limit": part.orders},
+        )
+    ]
 
 
 def email_failures(db: Session, now: datetime) -> list[Finding]:
@@ -885,7 +908,8 @@ def notification_channel_unavailable(db: Session, now: datetime) -> list[Finding
             severity="warning",
             summary=f"{total} notification(s) in the last day could not leave the app because "
             f"no provider is configured ({', '.join(f'{c}: {n}' for c, n in by_channel.items())}"
-            "). They are in the in-app list only.",
+            "). They are in the in-app list; news of an order also went by email to whoever has "
+            "confirmed an address, while this server sends email.",
             details={"by_channel": by_channel},
         )
     ]
@@ -894,7 +918,8 @@ def notification_channel_unavailable(db: Session, now: datetime) -> list[Finding
 def stale_notification_deliveries(db: Session, now: datetime) -> list[Finding]:
     """Deliveries left half-done (D-092): `sending` or `retrying` for longer
     than `notifications.stale_alert_minutes`. A worker died mid-send, or the
-    outbox is not draining."""
+    outbox is not draining. An email that waits its turn is neither: the mail
+    server makes it wait up to two hours, and has an alert of its own (D-166)."""
     minutes = settings_store.get_int(db, "notifications.stale_alert_minutes")
     rows = db.execute(
         select(NotificationDelivery.channel, NotificationDelivery.status, func.count())
@@ -903,6 +928,10 @@ def stale_notification_deliveries(db: Session, now: datetime) -> list[Finding]:
                 (DeliveryStatus.SENDING.value, DeliveryStatus.RETRYING.value)
             ),
             NotificationDelivery.updated_at < now - timedelta(minutes=minutes),
+            or_(
+                NotificationDelivery.channel != DeliveryChannel.EMAIL.value,
+                NotificationDelivery.status == DeliveryStatus.SENDING.value,
+            ),
         )
         .group_by(NotificationDelivery.channel, NotificationDelivery.status)
         .order_by(NotificationDelivery.channel, NotificationDelivery.status)

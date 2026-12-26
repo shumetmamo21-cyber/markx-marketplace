@@ -43,8 +43,10 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.error import URLError
 
 from markx.core.config import get_config
 from markx.notifications import texts
@@ -81,6 +83,8 @@ class PushErrorCode(StrEnum):
     UNEXPECTED_STATUS = "unexpected_status"
     TIMEOUT = "timeout"  # no answer in time: it may have been sent
     CONNECTION_FAILED = "connection_failed"  # refused, DNS, TLS: nothing was sent
+    # It broke after the message was handed over, before the answer: it may have been sent.
+    CONNECTION_LOST = "connection_lost"
     REDIRECT_REFUSED = "redirect_refused"
     MALFORMED_RESPONSE = "malformed_response"  # 2xx but unreadable: it may have been sent
     UNSAFE_TEXT = "unsafe_text"  # the text would carry more than the order code
@@ -92,6 +96,7 @@ RETRYABLE_PUSH_ERRORS = frozenset(
         PushErrorCode.RATE_LIMITED,
         PushErrorCode.PROVIDER_UNAVAILABLE,
         PushErrorCode.CONNECTION_FAILED,
+        PushErrorCode.CONNECTION_LOST,
         PushErrorCode.TIMEOUT,
         PushErrorCode.MALFORMED_RESPONSE,
     }
@@ -211,6 +216,14 @@ def _is_timeout(exc: BaseException) -> bool:
     return isinstance(reason, TimeoutError)
 
 
+def _lost_after_sending(exc: BaseException) -> bool:
+    """`urllib` wraps whatever goes wrong until the request is written in a `URLError`. An error
+    of the connection that comes bare came while the answer was waited for."""
+    if isinstance(exc, (URLError, ConnectionRefusedError)):
+        return False
+    return isinstance(exc, (ConnectionError, HTTPException))
+
+
 class BotApiPushSender:
     """Telegram's Bot API `sendMessage`, and `sendPhoto` for a message with a
     product photo (D-092, D-113). Never run against Telegram: the founder has
@@ -294,6 +307,10 @@ class BotApiPushSender:
             if _is_timeout(exc):
                 raise self._fail(
                     PushErrorCode.TIMEOUT, idempotency_key, status=PushStatus.UNKNOWN
+                ) from exc
+            if _lost_after_sending(exc):
+                raise self._fail(
+                    PushErrorCode.CONNECTION_LOST, idempotency_key, status=PushStatus.UNKNOWN
                 ) from exc
             raise self._fail(PushErrorCode.CONNECTION_FAILED, idempotency_key) from exc
         if not 200 <= status < 300:

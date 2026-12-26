@@ -486,6 +486,7 @@
   "admin.navToCall": ["/admin","/admin/*","/admin/before-customers","/admin/more","/admin/shops-to-call"],
   "admin.navWithoutSale": ["/admin","/admin/*","/admin/more"],
   "admin.newLevel": ["/admin/bills/[id]","/admin/catalog","/admin/delivery","/admin/exports","/admin/fees","/admin/invitations","/admin/listings","/admin/orders","/admin/pictures","/admin/products/[id]","/admin/reports","/admin/reviews","/admin/search","/admin/sellers/[id]","/admin/settings","/admin/setup"],
+  "admin.newsMailCall": ["/admin/ops"],
   "admin.newsMailLead": ["/admin/ops"],
   "admin.newsMailNoRoom": ["/admin/ops"],
   "admin.newsMailNoRoomNone": ["/admin/ops"],

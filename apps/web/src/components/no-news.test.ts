@@ -72,11 +72,14 @@ describe("the figures of these emails on Operations", () => {
       answers = { "/api/v1/admin/ops/status": { open_alerts: [], jobs: [], outbox: [], notices: [], news_by_email }, "/api/v1/admin/ops/alerts": [] };
       return renderToStaticMarkup((await Page({ params: Promise.resolve({ lang }), searchParams: Promise.resolve({}) } as never)) as ReactElement).replaceAll("&#x27;", "'");
     };
-    const full = await page({ sent: 117, limit: 120, no_room: 7, not_taken: 2 });
+    const full = await page({ sent: 117, limit: 120, no_room: 7, new_orders: 3, not_taken: 2 });
     expect(full).toContain(fill(t.admin.newsMailSent, { sent: 117, limit: 120 }));
     expect(full).toContain(fill(t.admin.newsMailNoRoom, { count: 7 }));
+    expect(full).toContain(fill(t.admin.newsMailCall, { count: 3 }));
+    // Only buyers' news was held back: no shop has to be called for it.
+    expect(await page({ sent: 72, limit: 120, no_room: 7, new_orders: 0, not_taken: 0 })).not.toContain(fill(t.admin.newsMailCall, { count: 0 }));
     expect(full).toContain(fill(t.admin.newsMailNotTaken, { count: 2 }));
-    expect(await page({ sent: 1, limit: 120, no_room: 0, not_taken: 0 })).toContain(t.admin.newsMailNoRoomNone);
+    expect(await page({ sent: 1, limit: 120, no_room: 0, new_orders: 0, not_taken: 0 })).toContain(t.admin.newsMailNoRoomNone);
     expect(await page(null)).not.toContain(t.admin.newsMailTitle);
   });
 });

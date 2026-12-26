@@ -36,7 +36,7 @@ from markx.accounts.models import User, UserStatus
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
-from markx.notifications import delivery, email, email_texts, texts
+from markx.notifications import delivery, email, email_texts, reach, texts
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason
 from markx.notifications.models import (
@@ -58,6 +58,8 @@ logger = logging.getLogger("markx.notifications.order_email")
 CHANNEL = DeliveryChannel.EMAIL
 # PROVISIONAL (P-166-3): how long the worker keeps trying a mail server that takes nothing.
 GIVE_UP = timedelta(hours=24)
+# PROVISIONAL (P-166-6): news of orders one buyer gets by email in 24 hours.
+BUYER_A_DAY = 15
 PROVIDER = "smtp"
 
 
@@ -89,6 +91,7 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.cancelled_not_fulfilled": frozenset({_S.CANCELLED}),
     "order.digital_not_received": frozenset({_S.CONFIRMED}),
     "order.problem_seller_replied": frozenset({_S.DISPUTED}),
+    "order.problem_buyer_added": frozenset({_S.DISPUTED}),
 }
 _TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
@@ -126,17 +129,47 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     if template == "order.did_you_get_it":
         question = received.latest(db, part.id)
         return question is not None and question.answer is None and now < question.answer_until
-    if template == "order.digital_paid_for_seller":
-        return bool(
-            db.scalar(
-                select(
-                    exists().where(
-                        PaymentClaim.seller_order_id == part.id, PaymentClaim.answer.is_(None)
-                    )
-                )
-            )
-        )
+    said_paid = PaymentClaim.seller_order_id == part.id
+    if template == "order.digital_confirmed":
+        # "Now pay the shop": never to somebody who has said that they paid.
+        return not db.scalar(select(exists().where(said_paid)))
+    if template in ("order.digital_paid_for_seller", "order.digital_not_received"):
+        # The shop still has to look; or it has looked, and the buyer has not answered since.
+        waits = bool(db.scalar(select(exists().where(said_paid, PaymentClaim.answer.is_(None)))))
+        return waits == (template == "order.digital_paid_for_seller")
     return True
+
+
+def _nobody_answered(db: Session, notification: Notification) -> bool:
+    """A new order, or the reminder, that never reached a shop which then never answered."""
+    params: dict[str, Any] = notification.params or {}
+    part_id = _uuid(params.get("seller_order_id"))
+    part = db.get(SellerOrder, part_id) if part_id is not None else None
+    return (
+        notification.template in _TIME_TO_ANSWER
+        and part is not None
+        and part.status in (SellerOrderStatus.PLACED, SellerOrderStatus.EXPIRED)
+    )
+
+
+def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
+    """Whether a buyer has had their share of 24 hours. News for a shop has no such end."""
+    if "seller_id" in (notification.params or {}):
+        return False
+    of = NotificationDelivery
+    had = db.scalar(
+        select(func.count())
+        .select_from(of)
+        .join(Notification, Notification.id == of.notification_id)
+        .where(
+            Notification.user_id == notification.user_id,
+            ~Notification.params.has_key("seller_id"),
+            of.channel == CHANNEL.value,
+            of.status.in_((DeliveryStatus.ACCEPTED.value, DeliveryStatus.UNKNOWN.value)),
+            of.updated_at > now - email.TOTAL_WINDOW,
+        )
+    )
+    return int(had or 0) >= BUYER_A_DAY
 
 
 # -- sending it ------------------------------------------------------------------------------
@@ -167,7 +200,7 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         template=notification.template,
         params=params,
         link=_link(params, language),
-        connect=get_config().telegram_linking_ready and user.telegram_id is None,
+        connect=reach.of(db, user).can_connect_telegram,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,
     )
@@ -202,7 +235,14 @@ def handle(db: Session, row: Outbox) -> None:
         return
     now = datetime.now(UTC)
     if not still_true(db, notification.template, dict(notification.params or {}), now):
-        end(DeliveryStatus.SKIPPED, Reason.NO_LONGER_TRUE)
+        if before is not None and _nobody_answered(db, notification):
+            # It waited for the mail server until it was too late: "Operations" counts it.
+            end(DeliveryStatus.FAILED, Reason.EMAIL_TOO_LATE)
+        else:
+            end(DeliveryStatus.SKIPPED, Reason.NO_LONGER_TRUE)
+        return
+    if _has_had_enough(db, notification, now):
+        end(DeliveryStatus.SKIPPED, Reason.EMAIL_PERSON_LIMIT)
         return
     deferred = int(row.payload.get("deferred", 0))
 
@@ -278,7 +318,9 @@ class News:
     limit: int
     # The part was used up: they stand in MarkX only.
     no_room: int
-    # The mail server did not take them, or nobody knows whether it did.
+    # Of these, a shop's new orders.
+    new_orders: int
+    # The mail server did not take them, or not in time, or nobody knows whether it did.
     not_taken: int
 
 
@@ -290,9 +332,14 @@ def news(db: Session, now: datetime) -> News:
         select(
             counted(of.status == DeliveryStatus.ACCEPTED.value),
             counted(of.reason == Reason.EMAIL_PART_USED),
+            counted(of.reason == Reason.EMAIL_PART_USED, of.template == NEW_ORDER),
             counted(of.status.in_(not_taken)),
         ).where(of.channel == CHANNEL.value, of.updated_at > now - email.TOTAL_WINDOW)
     ).one()
     return News(
-        sent=int(row[0]), limit=email.parts(db).orders, no_room=int(row[1]), not_taken=int(row[2])
+        sent=int(row[0]),
+        limit=email.parts(db).orders,
+        no_room=int(row[1]),
+        new_orders=int(row[2]),
+        not_taken=int(row[3]),
     )

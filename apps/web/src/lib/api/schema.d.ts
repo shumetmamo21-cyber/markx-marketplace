@@ -9363,13 +9363,18 @@ export interface components {
              */
             limit: number;
             /**
+             * New Orders
+             * @description Of `no_room`, a shop's new orders: these shops are to be called.
+             */
+            new_orders: number;
+            /**
              * No Room
              * @description Not sent, because that part of the emails was used up. They stand in MarkX.
              */
             no_room: number;
             /**
              * Not Taken
-             * @description Those the mail server did not take, or perhaps not.
+             * @description Those the mail server did not take, or not before it was too late, or perhaps not.
              */
             not_taken: number;
             /** Sent */

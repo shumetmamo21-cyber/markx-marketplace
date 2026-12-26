@@ -608,13 +608,16 @@ def parts(db: DbSession) -> Parts:
     total = settings_store.get_int(db, "email.daily_total")
     notices = settings_store.get_int(db, "email.daily_notices")
     orders = min(settings_store.get_int(db, "email.daily_order_news"), total // 3)
-    others = orders + min(notices, total // 8) + total // 8
+    kept = total // 8
+    confirmations = min(
+        settings_store.get_int(db, "email.daily_confirmations"),
+        max(total - orders - min(notices, (total + 1) // 8) - kept, 0),
+    )
     return Parts(
         total=total,
-        confirmations=min(
-            settings_store.get_int(db, "email.daily_confirmations"), max(total - others, 0)
-        ),
-        notices=notices,
+        confirmations=confirmations,
+        # Whatever staff choose here: links for a forgotten password keep their place.
+        notices=min(notices, max(total - orders - confirmations - kept, 0)),
         orders=orders,
         other_order_news=min(orders, math.ceil(orders * OTHER_ORDER_NEWS_UNTIL)),
     )

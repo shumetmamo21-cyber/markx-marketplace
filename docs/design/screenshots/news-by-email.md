@@ -4,7 +4,7 @@ For whoever no message in Telegram reaches. All shops, products and orders are d
 
 ## Every email
 
-To the shop: a new order, its time is nearly over, the buyer cancelled, a problem (two), the buyer says they paid, and what the rider said (two). The others go to the buyer. Each in the language of the person's account.
+To the shop: a new order, its time is nearly over, the buyer cancelled, a problem (two), the buyer says they paid, the buyer wrote more, a new message, and what the rider said (two). The others go to the buyer. Each in the language of the person's account.
 
 <p><img src="news-by-email-every-mail-phone-en.png" width="48%" alt="Every email, phone, English">
 <img src="news-by-email-every-mail-phone-am.png" width="48%" alt="Every email, phone, Amharic"></p>
@@ -31,7 +31,7 @@ For whoever may answer orders.
 
 ## "Operations"
 
-How many went out, and how many could not be sent.
+How many went out, how many could not be sent, and how many new orders are among them.
 
 <p><img src="news-by-email-operations-phone-en.png" width="48%" alt=""Operations", phone, English">
 <img src="news-by-email-operations-phone-am.png" width="48%" alt=""Operations", phone, Amharic"></p>

@@ -49,6 +49,14 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "en": "The buyer of order {code} says they have paid",
         "am": "የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል",
     },
+    "order.problem_buyer_added": {
+        "en": "The buyer wrote about the problem with order {code}",
+        "am": "ገዢው ስለ ትዕዛዝ {code} ችግር ተጨማሪ ጽፈዋል",
+    },
+    "order.talk_for_seller": {
+        "en": "A new message about order {code}",
+        "am": "ስለ ትዕዛዝ {code} አዲስ መልዕክት",
+    },
     "order.rider_handed_over_for_seller": {
         "en": "The rider handed over order {code}",
         "am": "ሞተረኛው ትዕዛዝ {code}ን አስረክቧል",

@@ -8105,13 +8105,18 @@
             "title": "Limit",
             "type": "integer"
           },
+          "new_orders": {
+            "description": "Of `no_room`, a shop's new orders: these shops are to be called.",
+            "title": "New Orders",
+            "type": "integer"
+          },
           "no_room": {
             "description": "Not sent, because that part of the emails was used up. They stand in MarkX.",
             "title": "No Room",
             "type": "integer"
           },
           "not_taken": {
-            "description": "Those the mail server did not take, or perhaps not.",
+            "description": "Those the mail server did not take, or not before it was too late, or perhaps not.",
             "title": "Not Taken",
             "type": "integer"
           },
@@ -8124,6 +8129,7 @@
           "sent",
           "limit",
           "no_room",
+          "new_orders",
           "not_taken"
         ],
         "title": "NewsByEmailOut",

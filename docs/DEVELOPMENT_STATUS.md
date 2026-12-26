@@ -169,7 +169,7 @@ Part 3 of the founder's request of 26 December 2026. Branch `claude/stoic-einste
 Telegram certainly did not take a message about an order, the same news goes by email to a confirmed address: once, in the
 person's language, with one button to the order. These emails have a part of the day's total of their own, in which a shop's
 new order comes first, and "Operations" shows how many could not be sent. Whoever can be reached in neither way reads so on
-the order and in the Seller centre. One migration (`0060`), five PROVISIONAL values. **Nothing was deployed.** Details:
+the order and in the Seller centre. One migration (`0060`), six PROVISIONAL values. **Nothing was deployed.** Details:
 `docs/DECISIONS.md`, D-166.
 
 ## I see every order (26 December 2026, D-165)

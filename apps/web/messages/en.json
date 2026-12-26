@@ -1949,9 +1949,10 @@
     "newsMailTitle": "News of orders by email",
     "newsMailLead": "Since this hour yesterday, to people whom no message in Telegram reaches. A shop's new order goes first.",
     "newsMailSent": "Sent: {sent} of at most {limit}",
-    "newsMailNoRoom": "Could not be sent, because this part of the emails is used up: {count}. They stand in MarkX. Call the shops that have a new order.",
+    "newsMailNoRoom": "Could not be sent, because this part of the emails is used up: {count}. They stand in MarkX.",
     "newsMailNoRoomNone": "Could not be sent for want of room: none",
-    "newsMailNotTaken": "Not taken by the mail server, or perhaps not: {count}"
+    "newsMailNotTaken": "Not taken by the mail server, not in time, or perhaps not: {count}. Call the shops that have a new order.",
+    "newsMailCall": "Among them are new orders: {count}. Call these shops."
   },
   "labels": {
     "staffRole": {

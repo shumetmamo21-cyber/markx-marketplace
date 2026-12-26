@@ -152,6 +152,8 @@ class Reason:
     # Email (D-166): its part of the day's total is used up, or nobody took it for a day.
     EMAIL_PART_USED = "email_part_used"
     EMAIL_GAVE_UP = "email_gave_up"
+    EMAIL_TOO_LATE = "email_too_late"
+    EMAIL_PERSON_LIMIT = "email_person_daily_limit"
     NO_CONFIRMED_EMAIL = "no_confirmed_email"
 
 
@@ -161,6 +163,7 @@ _PERHAPS = frozenset(
         Reason.INTERRUPTED,
         Reason.SEND_ERROR,
         PushErrorCode.TIMEOUT.value,
+        PushErrorCode.CONNECTION_LOST.value,
         PushErrorCode.MALFORMED_RESPONSE.value,
     }
 )

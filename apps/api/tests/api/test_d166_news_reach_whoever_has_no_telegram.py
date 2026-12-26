@@ -40,6 +40,7 @@ from markx.sellers.models import SellerMember
 from markx.worker import outbox
 from markx.worker.outbox import drain
 from tests.api.test_d115_digital import KEY, Bought, _digital
+from tests.api.test_d132_paying_for_a_digital_item import _not_received, _say_paid
 from tests.api.test_d165_i_see_every_order import _as_it_stands, _order, _shop
 from tests.api.test_telegram_linking import _message, _webhook
 from tests.bazaar import A_PHONE, Bazaar
@@ -324,6 +325,7 @@ def test_telegrams_own_words_for_somebody_who_never_pressed_start() -> None:
         # It may have gone out: never a second one, whatever Telegram says later.
         ([(PushErrorCode.TIMEOUT, PERHAPS)], 0),
         ([(PushErrorCode.TIMEOUT, PERHAPS), (PushErrorCode.CONNECTION_FAILED, NO)], 0),
+        ([(PushErrorCode.CONNECTION_LOST, PERHAPS), (PushErrorCode.CONNECTION_FAILED, NO)], 0),
         ([(PushErrorCode.MALFORMED_RESPONSE, PERHAPS), (PushErrorCode.AUTH_FAILED, NO)], 0),
         # But a Telegram that refuses this person took nothing a moment before either.
         ([(PushErrorCode.TIMEOUT, PERHAPS), (PushErrorCode.RECIPIENT_BLOCKED, NO)], 1),
@@ -422,7 +424,7 @@ def test_every_news_says_when_it_is_of_use(db: DbSession) -> None:
     """Whatever may go by email has a place where it is true, or is an answer that stays true."""
     answers = {
         "dispute.decided", "order.refunded", "order.decided_delivered",
-        "order.decided_not_delivered", "order.ended_by_staff", "order.talk",
+        "order.decided_not_delivered", "order.ended_by_staff", "order.talk", "order.talk_for_seller",
         "order.digital_ended_unpaid", texts.DIGITAL_KEY_TEMPLATE,
     }  # fmt: skip
     assert set(order_email._WHILE) | answers == set(order_email_texts.TEMPLATES)
@@ -492,7 +494,7 @@ def test_a_forgotten_password_always_has_its_place(bazaar: Bazaar, db: DbSession
     the day's emails; and new accounts leave the part for orders."""
     part = email.parts(db)
     assert (part.total, part.orders, part.other_order_news) == (399, 120, 72)
-    assert part.total - part.confirmations - part.notices - part.orders >= 399 // 8 - 1
+    assert (part.confirmations, part.notices) == (180, 50)
     user, now = _user(db, A_PHONE), datetime.now(UTC)
     other = _user(db, _buyers_phone(_order(bazaar)))
     _used(db, EmailPurpose.CONFIRM, part.confirmations, other)
@@ -504,12 +506,18 @@ def test_a_forgotten_password_always_has_its_place(bazaar: Bazaar, db: DbSession
     assert email.has_room(db, EmailPurpose.RESET, now)
     # They take no place among the links of the account itself.
     assert email.account_has_room(db, user.id, now, known_browser=False)
-    # Whatever staff choose, new accounts never get the part for orders.
-    for total in (3, 20, 100, 399):
-        settings_store.set_setting(db, "email.daily_total", total)
-        db.commit()
-        part = email.parts(db)
-        assert part.confirmations + part.orders <= total
+    # Whatever staff choose, a part is free for it, and new accounts never get the one for orders.
+    for total in (2, 3, 7, 20, 100, 399):
+        for notices in (0, 50, 300, 399):
+            for confirmations in (0, 300, 399):
+                settings_store.set_setting(db, "email.daily_total", total)
+                settings_store.set_setting(db, "email.daily_notices", notices)
+                settings_store.set_setting(db, "email.daily_confirmations", confirmations)
+                part = email.parts(db)
+                given = part.confirmations + part.orders + part.notices
+                assert given + total // 8 <= total, (total, notices, confirmations)
+                assert min(part.confirmations, part.orders, part.notices) >= 0
+    db.rollback()
 
 
 def test_a_shops_new_order_comes_before_all_other_news_and_what_did_not_go_is_counted(
@@ -535,9 +543,22 @@ def test_a_shops_new_order_comes_before_all_other_news_and_what_did_not_go_is_co
     said = {f.key: f for f in checks.email_budget(db, datetime.now(UTC))}["email.order_news"]
     assert said.severity == "critical"
     assert "Call the shops" in said.summary
+    # An email that only waits its turn is not "half-sent": the mail server has its own alert.
+    waiting = db.scalars(
+        select(NotificationDelivery).where(NotificationDelivery.channel == "email")
+    ).first()
+    assert waiting is not None
+    waiting.status, waiting.reason = "retrying", "email_deferred"
+    waiting.updated_at, waiting.completed_at = now - timedelta(hours=2), None
+    db.flush()
+    assert checks.stale_notification_deliveries(db, now) == []
+    waiting.status = "sending"
+    db.flush()
+    assert len(checks.stale_notification_deliveries(db, now)) == 1
+    db.rollback()
 
     shown = bazaar.staff.get("/admin/ops/status").json()["news_by_email"]
-    assert shown == {"sent": 2, "limit": 5, "no_room": 2, "not_taken": 0}
+    assert shown == {"sent": 2, "limit": 5, "no_room": 2, "new_orders": 1, "not_taken": 0}
 
 
 def test_operations_says_nothing_of_emails_where_none_go_out(bazaar: Bazaar) -> None:
@@ -563,9 +584,55 @@ def test_a_mail_server_that_takes_nothing_is_tried_again_while_the_news_is_true(
     )
     db.commit()
     _work(datetime.now(UTC) + timedelta(minutes=30))
-    # The buyer hears it late; to the shop it is of no use any more.
+    # The buyer hears it late; to the shop it is of no use any more, and staff see that it
+    # never heard of the order.
     assert (_mails(email_on, SHOP), len(_mails(email_on, BUYER))) == ([], 1)
-    assert _by_email(db, "order.placed_for_seller")[0][1:] == ("skipped", "no_longer_true")
+    assert _by_email(db, "order.placed_for_seller")[0][1:] == ("failed", "email_too_late")
+    shown = bazaar.staff.get("/admin/ops/status").json()["news_by_email"]
+    assert (shown["sent"], shown["no_room"], shown["not_taken"]) == (1, 0, 1)
+
+
+def test_nobody_who_said_that_they_paid_is_told_to_pay(
+    db: DbSession, email_on: SmtpStandIn
+) -> None:
+    bazaar = Bazaar(db)
+    say_where_buyers_pay(bazaar.a, bazaar.a_id, "0911000999")
+    bought = Bought(bazaar, _digital(bazaar, "key")["offer_id"], phone="0911555077")
+    part = {"seller_order_id": bought.part()["id"], "order_id": bought.order_id}
+    now = datetime.now(UTC)
+
+    def true(template: str) -> bool:
+        db.rollback()
+        return order_email.still_true(db, template, part, now)
+
+    assert true("order.digital_confirmed")
+    assert not true("order.digital_paid_for_seller")
+    assert _say_paid(bought).status_code == 200
+    assert not true("order.digital_confirmed")
+    assert true("order.digital_paid_for_seller")
+    assert _not_received(bought).status_code == 200
+    assert true("order.digital_not_received")
+    # Corrected: now the shop has to look once more.
+    assert _say_paid(bought, "TESTONLY02").status_code == 200
+    assert not true("order.digital_not_received")
+    assert not true("order.digital_confirmed")
+
+
+def test_one_buyer_gets_only_so_many_and_a_shop_all_of_them(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(order_email, "BUYER_A_DAY", 1)
+    order = _with_addresses(db, bazaar)
+    _work()
+    _shop(bazaar, order, "confirm")
+    _work()
+    assert len(_mails(email_on, BUYER)) == 1
+    assert _by_email(db, "order.seller_confirmed") == [
+        ("order.seller_confirmed", "skipped", "email_person_daily_limit")
+    ]
+    _order(bazaar)
+    _work()
+    assert len(_mails(email_on, SHOP)) == 2
 
 
 def test_after_a_day_nobody_tries_any_more(
