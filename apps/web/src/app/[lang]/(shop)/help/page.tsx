@@ -45,6 +45,7 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
           <li key={answer.id} id={`help-${answer.id}`} className={`${CARD} scroll-mt-28 p-4`}>
             <h2 className="font-bold">{answer.title}</h2>
             {answer.lines.map((line) => <p key={line} className="text-slate">{line}</p>)}
+            {answer.id === "lost-order" ? <p><PageLink href={`/${lang}/lost-order`} className={LINK}>{t.lostOrder.link}</PageLink></p> : null}
             {answer.id === "sell" ? (
               <div className="mt-2 flex flex-wrap gap-x-6">
                 <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>

@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { browserApi, errorCode } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
+import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
+import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
+
+import { DoneLine } from "./DoneLine";
+import { ProblemNotice } from "./Resilience";
+
+const GOOD = "font-semibold text-highland wrap-anywhere";
+type Keep = components["schemas"]["KeepOut"];
+
+/** The order's own link, taken apart: whoever has it may keep the order. */
+export type OrderLink = { id: string; expires: number; signature: string; href: string; code: string };
+
+/** "Keep your order" (D-167), for a buyer without an account: in a Telegram, by email, or with what
+ * the phone itself shares with. The checkout loads it only once the order is placed. Where MarkX
+ * does not answer, or this server has neither a bot nor a mailbox, the link stays, as before. */
+export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; copy?: boolean; lang: Locale; t: ErrorTexts & Pick<Messages, "keep"> }) {
+  const k = t.keep;
+  const [keep, setKeep] = useState<Keep | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [shares, setShares] = useState(false);
+  const [sent, setSent] = useState(false);
+  const { id, expires, signature } = link;
+  const at = { path: { order_id: id }, query: { expires, signature } };
+
+  useEffect(() => {
+    let here = true;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      void browserApi.GET("/api/v1/track/{order_id}/keep", { params: { path: { order_id: id }, query: { expires, signature } } }).then(({ data }) => {
+        if (!here || !data) return;
+        setKeep(data);
+        setShares(typeof navigator.share === "function");
+      });
+    };
+    read();
+    // Back from Telegram: the order may be kept there now. And the button there works for an hour.
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      here = false;
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [id, expires, signature]);
+
+  if (!keep?.open) return null;
+  const address = `${window.location.origin}${link.href}`;
+  const goesTo = keep.email_to ? fill(keep.in_telegram ? k.emailToBoth : k.emailTo, { address: keep.email_to }) : "";
+  return (
+    <div role="region" aria-labelledby="keep-order" className="space-y-3 border-t border-line pt-3" data-keep-order="">
+      <h2 id="keep-order" className={HEADING}>{k.title}</h2>
+      <p>{k.lead}</p>
+      <div className="flex flex-wrap gap-3">
+        {keep.telegram_link && !keep.in_telegram ? <a href={keep.telegram_link} target="_blank" rel="noopener noreferrer" className={BUTTON} aria-describedby="keep-telegram">{k.telegram}</a> : null}
+        {keep.email_offered && !keep.email_to ? <button type="button" className={BUTTON} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.email}</button> : null}
+        {shares ? <button type="button" className={BUTTON_QUIET} onClick={() => void navigator.share({ title: fill(k.shareText, { code: link.code }), url: address }).catch(() => {})}>{k.share}</button> : null}
+        {copy ? <button type="button" className={BUTTON_QUIET} onClick={() => void navigator.clipboard?.writeText(address).then(() => setSaid(k.copied), () => {})}>{k.copy}</button> : null}
+      </div>
+      {keep.in_telegram ? <p role="status" className="font-semibold text-highland">{k.inTelegram}</p> : keep.telegram_link ? <p id="keep-telegram" className="text-sm text-slate">{k.telegramHow}</p> : null}
+      {keep.email_to ? (
+        <>
+          {/* Read out right after it was sent, and not each time the page opens. */}
+          {sent ? <DoneLine key={keep.email_to} words={goesTo} className={GOOD} /> : <p className={GOOD}>{goesTo}</p>}
+          {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
+        </>
+      ) : null}
+      {typing ? (
+        <form
+          method="post"
+          className="space-y-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const email = String(new FormData(event.currentTarget).get("email") ?? "");
+            setBusy(true);
+            setProblem(null);
+            const { data, error } = await browserApi.POST("/api/v1/track/{order_id}/keep/email", { params: at, body: { email, language: lang } });
+            setBusy(false);
+            if (!data) {
+              const code = errorCode(error);
+              return setProblem({ code, text: apiErrorText(t, code) });
+            }
+            setTyping(false);
+            setSent(true);
+            setKeep(data);
+          }}
+        >
+          <label className="block space-y-1">
+            <span className="block text-sm font-semibold">{k.address}</span>
+            <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} className={FIELD} />
+          </label>
+          {keep.email_can_change ? <p className="text-sm">{k.first}</p> : null}
+          {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
+          <button type="submit" disabled={busy} className={BUTTON}>{busy ? k.sending : k.send}</button>
+        </form>
+      ) : null}
+      {said ? <p role="status" className="text-sm font-semibold text-highland">{said}</p> : null}
+      <p className="text-sm text-slate">{k.yours}</p>
+    </div>
+  );
+}

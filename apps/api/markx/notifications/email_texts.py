@@ -13,7 +13,7 @@ a shop's own news of an order also names the shop's own products.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -498,20 +498,25 @@ def _as_text(words: _Words, link: str | None, footer: tuple[str, str]) -> str:
     return "\n\n".join(parts)
 
 
+def _button(language: str, label: str, link: str) -> str:
+    """A link as a button, and its address below for whoever has to copy it."""
+    address = escape(link, quote=True)
+    return (
+        f'<p style="margin:0 0 14px"><a href="{address}" style="display:inline-block;'
+        f"padding:12px 20px;border-radius:8px;background:{_GREEN};color:#ffffff;"
+        f'font-weight:bold;text-decoration:none">{escape(label)}</a></p>'
+        f'<p style="margin:0 0 6px;font-size:13px;color:{_SOFT}">{escape(_COPY[language])}</p>'
+        f'<p style="margin:0 0 14px;font-size:13px;word-break:break-all">'
+        f'<a href="{address}" style="color:{_GREEN}">{address}</a></p>'
+    )
+
+
 def _as_html(language: str, words: _Words, link: str | None, footer: tuple[str, str]) -> str:
     paragraph = f'<p style="margin:0 0 14px;color:{_INK}">'
     small = f'<p style="margin:0 0 6px;font-size:13px;color:{_SOFT}">'
     parts = [f"{paragraph}{escape(line)}</p>" for line in words.before]
     if link is not None and words.button is not None:
-        address = escape(link, quote=True)
-        parts.append(
-            f'<p style="margin:0 0 14px"><a href="{address}" style="display:inline-block;'
-            f"padding:12px 20px;border-radius:8px;background:{_GREEN};color:#ffffff;"
-            f'font-weight:bold;text-decoration:none">{escape(words.button)}</a></p>'
-            f"{small}{escape(_COPY[language])}</p>"
-            f'<p style="margin:0 0 14px;font-size:13px;word-break:break-all">'
-            f'<a href="{address}" style="color:{_GREEN}">{address}</a></p>'
-        )
+        parts.append(_button(language, words.button, link))
     parts += [f"{paragraph}{escape(line)}</p>" for line in words.after]
     parts += [f"{small}{escape(line)}</p>" for line in footer]
     return f'<div lang="{language}">{"".join(parts)}</div>'
@@ -535,17 +540,23 @@ def _compose(
     texts = [_as_text(words[code], link[code], footers[code]) for code in order]
     blocks = [_as_html(code, words[code], link[code], footers[code]) for code in order]
     rule = f'<hr style="border:0;border-top:1px solid {_GREEN};margin:22px 0">'
+    subject = " / ".join(words[code].subject for code in order)
+    return _letter(to, first, subject, "\n\n----------\n\n".join(texts), rule.join(blocks))
+
+
+def _letter(to: str, language: str, subject: str, text: str, blocks: str) -> OutgoingEmail:
+    """MarkX's name above, and the page around it, for the text and for the HTML."""
     return OutgoingEmail(
         to=to,
-        subject="MarkX: " + " / ".join(words[code].subject for code in order),
-        text="MarkX\n\n" + "\n\n----------\n\n".join(texts) + "\n",
+        subject=f"MarkX: {subject}",
+        text=f"MarkX\n\n{text}\n",
         html=(
-            f'<!doctype html><html lang="{first}"><head><meta charset="utf-8">'
+            f'<!doctype html><html lang="{language}"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<title>MarkX</title></head><body style="margin:0;padding:20px;background:#ffffff">'
             '<div style="max-width:520px;margin:0 auto;font-family:sans-serif;font-size:16px;'
             f'line-height:1.55"><p style="margin:0 0 18px;font-size:22px;font-weight:bold;'
-            f'color:{_GREEN}">MarkX</p>{rule.join(blocks)}</div></body></html>'
+            f'color:{_GREEN}">MarkX</p>{blocks}</div></body></html>'
         ),
     )
 
@@ -678,6 +689,40 @@ def order_email(
         to=to, language=language, words={language: words}, links={language: link},
         contact=contact, origin=origin, alone=True,
     )  # fmt: skip
+
+
+def guest_email(
+    *, to: str, language: str, subject: str, before: Sequence[str],
+    buttons: Sequence[tuple[str, str]], after: Sequence[str], ends: Sequence[tuple[str, str]],
+    contact: str, origin: str,
+) -> OutgoingEmail:  # fmt: skip
+    """To somebody without an account, who typed this address, or whose address somebody typed
+    (D-167): one language, a button for each order, and below it the links that end these emails.
+    What anybody typed is never in it."""
+    footer = _footer(language, contact, origin)
+    text = [
+        *before,
+        *(f"{label}:\n{url}" for label, url in buttons),
+        *after,
+        *(f"{label}:\n{url}" for label, url in ends),
+        "\n".join(footer),
+    ]
+    paragraph = f'<p style="margin:0 0 14px;color:{_INK}">'
+    small = f'<p style="margin:0 0 10px;font-size:13px;color:{_SOFT}">'
+    html = "".join(
+        [
+            *(f"{paragraph}{escape(line)}</p>" for line in before),
+            *(_button(language, label, url) for label, url in buttons),
+            *(f"{paragraph}{escape(line)}</p>" for line in after),
+            *(
+                f'<p style="margin:0 0 4px"><a href="{escape(url, quote=True)}" '
+                f'style="display:inline-block;padding:8px 0;color:{_GREEN}">{escape(label)}</a></p>'
+                for label, url in ends
+            ),
+            *(f"{small}{escape(line)}</p>" for line in footer),
+        ]
+    )
+    return _letter(to, language, subject, "\n\n".join(text), f'<div lang="{language}">{html}</div>')
 
 
 def staff_email(

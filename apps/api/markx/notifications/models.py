@@ -188,7 +188,11 @@ class EmailRecord(UUIDPrimaryKey, Base):
         in_check("purpose", EmailPurpose),
         in_check("status", EmailStatus),
         CheckConstraint("octet_length(email_ref) = 32", name="email_ref_is_a_keyed_hash"),
-        CheckConstraint("(purpose = 'test') = (user_id is null)", name="a_test_has_no_account"),
+        CheckConstraint(
+            "case purpose when 'test' then user_id is null when 'order' then true"
+            " else user_id is not null end",
+            name="a_test_has_no_account",
+        ),
         CheckConstraint(
             "(status in ('failed', 'unknown')) = (error_code is not null)",
             name="failure_has_an_error_code",
@@ -202,7 +206,8 @@ class EmailRecord(UUIDPrimaryKey, Base):
     )
 
     purpose: Mapped[str] = mapped_column(Text, nullable=False)
-    # Whose account the email is about; empty for a test email.
+    # Whose account the email is about; empty for a test email, and for news of an order to a
+    # buyer without an account (D-167).
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
     )

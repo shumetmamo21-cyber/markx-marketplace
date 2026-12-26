@@ -1,0 +1,536 @@
+"""A buyer without an account keeps the order (the founder's change of C-07, D-167).
+
+Until now a guest got the order's secure link once, on the page after the order. From now on it
+reaches them where they choose: in their Telegram, at an email address, or through what their
+phone shares with. Whoever chose Telegram or email also hears there what becomes of this order,
+until it has ended (`news`).
+
+**What stays as it was (D-108).** No account is made, opened, joined or revealed: a row here
+belongs to one order and to nobody. A Telegram account or an address that a MarkX account has as
+well says nothing about that account, and nothing of the account is shown here. The number typed
+for the delivery stays unconfirmed. The shop sees nothing of it.
+
+* **The order's own link is the key.** Whoever has it may keep the order (`state`,
+  `keep_by_email`), as they may already see it and cancel it.
+* **The link that is sent again ends when the first one did:** 60 days after the order was placed
+  (`link_of`), and not 60 days after it was sent.
+* **Telegram:** the page has a link to MarkX's bot with a token (`telegram_token`): which order,
+  until when, and a signature. Nothing is stored for it. "Start" brings the Telegram account, as
+  Telegram says it is, and the order is kept there (`keep_in_telegram`). One Telegram account for
+  one order; the last one that opened such a link.
+* **Email:** one address for one order, which can be corrected once. Anybody can type somebody
+  else's address, so there are limits for one address, one browser and one network, and every
+  email has a link that ends it (`end_by_email`). Whoever says "This is not mine" gets no email of
+  this kind for a while, whoever orders (`NOT_MINE_FOR`).
+* **"I lost my order"** (`lost`) sends the links of the open orders of an address there, and says
+  the same whether there are any.
+* **Forgotten** 30 days after the order has ended (`forget`, the daily clean-up).
+"""
+
+from __future__ import annotations
+
+import base64
+import hmac
+import re
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import and_, delete, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from markx.accounts import email_links, passwords
+from markx.core import ratelimit
+from markx.core.botcheck import LOST_ORDER_ACTION, get_bot_check
+from markx.core.config import get_config
+from markx.core.errors import AppError, Conflict, NotFound, PermissionDenied, RateLimited
+from markx.core.ids import uuid7
+from markx.core.security import constant_time_equal, keyed_hash
+from markx.notifications import email
+from markx.notifications import service as notifications
+from markx.notifications.models import EmailPurpose
+from markx.notifications.push import get_push_sender
+from markx.orders.models import (
+    KeptChannel,
+    KeptOrder,
+    KeptOrderNews,
+    KeptStop,
+    Order,
+    OrderEmailRefusal,
+    OrderStatusEvent,
+    SellerOrder,
+    SellerOrderStatus,
+)
+
+TOPIC_TELEGRAM = "guest.telegram"
+TOPIC_EMAIL = "email.guest"
+TOPIC_LOST = "email.guest_lost"
+# The order's own link, as the first message; its words are in `texts`.
+LINK = "kept.link"
+
+# PROVISIONAL (P-167-1): how long the button "In my Telegram" works on the page that shows it.
+TELEGRAM_TOKEN_LIVES = timedelta(hours=1)
+# PROVISIONAL (P-167-2): addresses that one browser may type for its orders in 24 hours.
+ADDRESSES_PER_BROWSER_PER_DAY = 5
+# PROVISIONAL (P-167-3): emails about orders without an account that one address gets in 24 hours.
+EMAILS_PER_ADDRESS_PER_DAY = 15
+# PROVISIONAL (P-167-4): how long nothing of this kind goes to an address after "This is not mine".
+NOT_MINE_FOR = timedelta(days=30)
+# PROVISIONAL (P-167-5, named by the founder): how long the Telegram number and the address are
+# kept after the order has ended. An order that never ends counts as over once its link is.
+FORGET_AFTER = timedelta(days=30)
+
+OVER = (
+    SellerOrderStatus.COMPLETED,
+    SellerOrderStatus.DECLINED,
+    SellerOrderStatus.EXPIRED,
+    SellerOrderStatus.CANCELLED,
+    SellerOrderStatus.RETURNED,
+    SellerOrderStatus.REFUNDED,
+)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+# -- the link ------------------------------------------------------------------------------------
+
+
+def link_ends(order: Order) -> datetime:
+    from markx.orders.service import TRACKING_LINK_SECONDS
+
+    return order.created_at + timedelta(seconds=TRACKING_LINK_SECONDS)
+
+
+def link_of(order: Order, language: str) -> str:
+    """The order's page, for whoever keeps it. It ends when the guest's first link did."""
+    from markx.orders.service import issue_tracking_link
+
+    path = issue_tracking_link(order, now=order.created_at).path.removeprefix("/api/v1/")
+    return f"{get_config().public_origin.rstrip('/')}/{language}/{path}"
+
+
+def _part_is_open() -> exists:  # type: ignore[valid-type]
+    return exists().where(SellerOrder.order_id == Order.id, SellerOrder.status.not_in(OVER))
+
+
+def is_open(db: Session, order: Order, now: datetime) -> bool:
+    """Whether something can still happen with it, and its link still works."""
+    return now < link_ends(order) and bool(
+        db.scalar(
+            select(
+                exists().where(SellerOrder.order_id == order.id, SellerOrder.status.not_in(OVER))
+            )
+        )
+    )
+
+
+# -- what a page shows ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class State:
+    open: bool
+    telegram_link: str | None
+    in_telegram: bool
+    email_offered: bool
+    email_to: str | None
+    email_can_change: bool
+
+
+def of(db: Session, order: Order, channel: KeptChannel) -> KeptOrder | None:
+    return db.scalar(
+        select(KeptOrder).where(KeptOrder.order_id == order.id, KeptOrder.channel == channel.value)
+    )
+
+
+def _heard(kept: KeptOrder | None) -> bool:
+    return kept is not None and kept.stopped_at is None and kept.forgotten_at is None
+
+
+def masked(address: str) -> str:
+    """Enough to see a typing mistake in one's own address, too little to learn somebody's."""
+    name, _, domain = address.partition("@")
+    return f"{name[:1]}•••{name[-1:] if len(name) > 2 else ''}@{domain}"
+
+
+def telegram_offered() -> bool:
+    return get_config().telegram_linking_ready and get_push_sender() is not None
+
+
+def _bot(payload: str) -> str:
+    return f"https://t.me/{get_config().telegram_bot_username}?start={payload}"
+
+
+def bot_link() -> str | None:
+    """The bot, where one press shows the orders kept in this Telegram."""
+    return _bot(SHOW_KEPT) if telegram_offered() else None
+
+
+def state(db: Session, order: Order, *, now: datetime | None = None) -> State:
+    now = now or _now()
+    here, there = of(db, order, KeptChannel.TELEGRAM), of(db, order, KeptChannel.EMAIL)
+    going = is_open(db, order, now)
+    return State(
+        open=going,
+        telegram_link=_bot(telegram_token(order, now)) if going and telegram_offered() else None,
+        in_telegram=_heard(here),
+        email_offered=going and email_links.offered(db).on,
+        email_to=masked(there.email)
+        if there is not None and there.email and _heard(there)
+        else None,
+        email_can_change=there is not None and there.corrected_at is None,
+    )
+
+
+# -- Telegram ------------------------------------------------------------------------------------
+
+SHOW_KEPT = "kept"
+_TOKEN = re.compile(r"ko-([A-Za-z0-9_-]{48})")
+_MAC = 16
+
+
+def _signed(raw: bytes) -> bytes:
+    return keyed_hash("kept-order-telegram", raw.hex())[:_MAC]
+
+
+def telegram_token(order: Order, now: datetime) -> str:
+    raw = order.id.bytes + int((now + TELEGRAM_TOKEN_LIVES).timestamp()).to_bytes(4, "big")
+    return "ko-" + base64.urlsafe_b64encode(raw + _signed(raw)).decode()
+
+
+def is_token(payload: str) -> bool:
+    return _TOKEN.fullmatch(payload) is not None
+
+
+def _order_of(db: Session, payload: str, now: datetime) -> Order | None:
+    found = _TOKEN.fullmatch(payload)
+    if found is None:
+        return None
+    whole = base64.urlsafe_b64decode(found.group(1))
+    raw, mac = whole[:-_MAC], whole[-_MAC:]
+    if not hmac.compare_digest(mac, _signed(raw)):
+        return None
+    if int.from_bytes(raw[16:], "big") < now.timestamp():
+        return None
+    order = db.get(Order, uuid.UUID(bytes=raw[:16]))
+    if order is None or order.buyer_user_id is not None or now >= link_ends(order):
+        return None
+    return order
+
+
+def keep_in_telegram(
+    db: Session, payload: str, telegram_id: int, *, now: datetime | None = None
+) -> tuple[KeptOrder, Order] | None:
+    """ "Start" with the page's token: the order is kept in the Telegram account that pressed it.
+    None: the token is not one, or too old. It looks up no MarkX account."""
+    now = now or _now()
+    order = _order_of(db, payload, now)
+    if order is None:
+        return None
+    kept = _keep(db, order, KeptChannel.TELEGRAM, order.language, now, telegram_id=telegram_id)
+    return (kept, order) if kept is not None else None
+
+
+def kept_already(db: Session, payload: str, telegram_id: int) -> tuple[KeptOrder, Order] | None:
+    order = _order_of(db, payload, _now())
+    kept = of(db, order, KeptChannel.TELEGRAM) if order is not None else None
+    if order is None or kept is None or kept.telegram_id != telegram_id:
+        return None
+    return kept, order
+
+
+def _keep(
+    db: Session, order: Order, channel: KeptChannel, language: str, now: datetime, **where: object
+) -> KeptOrder | None:
+    """The one row of this order and channel, with this place, telling again. None once the clean-up
+    has been here."""
+    db.execute(
+        insert(KeptOrder)
+        .values(
+            id=uuid7(), order_id=order.id, channel=channel.value, language=language,
+            created_at=now, **where,
+        )
+        .on_conflict_do_nothing(index_elements=["order_id", "channel"])
+    )  # fmt: skip
+    kept = db.scalar(
+        select(KeptOrder)
+        .where(KeptOrder.order_id == order.id, KeptOrder.channel == channel.value)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if kept is None or kept.forgotten_at is not None:
+        return None
+    for name, value in where.items():
+        setattr(kept, name, value)
+    kept.language = language
+    kept.stopped_at = kept.stop_reason = None
+    db.flush()
+    return kept
+
+
+def kept_here(db: Session, telegram_id: int, *, now: datetime | None = None) -> Sequence[Order]:
+    """The orders kept in this Telegram account whose link still works, the newest first. Never an
+    order of the MarkX account that may have the same Telegram."""
+    now = now or _now()
+    orders = db.scalars(
+        select(Order)
+        .join(KeptOrder, KeptOrder.order_id == Order.id)
+        .where(KeptOrder.telegram_id == telegram_id)
+        .order_by(Order.created_at.desc(), Order.id)
+    ).all()
+    return [order for order in orders if now < link_ends(order)]
+
+
+def in_this_telegram(db: Session, kept_id: uuid.UUID, telegram_id: int) -> KeptOrder | None:
+    return db.scalar(
+        select(KeptOrder)
+        .where(KeptOrder.id == kept_id, KeptOrder.telegram_id == telegram_id)
+        .with_for_update()
+    )
+
+
+def hear(db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None) -> None:
+    """Whoever keeps it hears of it, or nothing more. The link works on either way."""
+    if on:
+        kept.stopped_at = kept.stop_reason = None
+    elif kept.stopped_at is None:
+        kept.stopped_at, kept.stop_reason = now or _now(), KeptStop.STOPPED.value
+    db.flush()
+
+
+# -- email ----------------------------------------------------------------------------------------
+
+
+def _refuse_without_email(db: Session) -> None:
+    if not email_links.offered(db).on:
+        raise AppError(
+            "email_sending_off", "MarkX does not send email yet. Use another way.", status_code=403
+        )
+
+
+def inbox_ref(address: str) -> bytes:
+    """Whose inbox it is, for the counts and for "This is not mine": `name+anything@` is `name@`."""
+    return email.address_reference(email_links.inbox_of(address))
+
+
+def refused_lately(db: Session, ref: bytes, now: datetime) -> bool:
+    """Whether somebody said "This is not mine" at this address a while ago, of any order."""
+    refused_at = db.scalar(
+        select(OrderEmailRefusal.refused_at).where(OrderEmailRefusal.email_ref == ref)
+    )
+    return refused_at is not None and refused_at > now - NOT_MINE_FOR
+
+
+def keep_by_email(
+    db: Session, order: Order, *, raw_email: str, language: str, ip: str | None,
+    now: datetime | None = None,
+) -> None:  # fmt: skip
+    """The order's link, and what becomes of it, to this address from now on. Another address
+    corrects the first one, once. The answer never says what is known about an address."""
+    now = now or _now()
+    _refuse_without_email(db)
+    if not is_open(db, order, now):
+        raise Conflict("kept_order_over", "This order has ended: nothing more is told about it.")
+    address = passwords.parse_email(raw_email)
+    there = db.scalar(
+        select(KeptOrder)
+        .where(KeptOrder.order_id == order.id, KeptOrder.channel == KeptChannel.EMAIL.value)
+        .with_for_update()
+    )
+    if there is not None and there.email == address and _heard(there):
+        return  # it goes there already; a second press sends nothing
+    another = there is not None and there.email != address
+    if there is not None and another and there.corrected_at is not None:
+        raise Conflict(
+            "kept_email_corrected", "The address of this order was corrected once already."
+        )
+    _count_browser(order)
+    email_links.count_for_a_guest(db, "keep", address, ip)
+    email_links.refuse_while_none_goes_out(db, EmailPurpose.ORDER, now)
+    kept = _keep(
+        db, order, KeptChannel.EMAIL, language, now,
+        email=address, email_ref=inbox_ref(address),
+    )  # fmt: skip
+    if kept is None:
+        return
+    if another:
+        # What still waits was for the first address, and is not sent (`news`).
+        kept.corrected_at = now
+    # Whether it goes out is decided when it is sent (`refused_lately`), and said to nobody.
+    tell(db, kept, LINK, None, now)
+
+
+def _count_browser(order: Order) -> None:
+    assert order.guest_browser_hash is not None
+    try:
+        ratelimit.hit(
+            f"guest-keep:browser:{order.guest_browser_hash.hex()}",
+            ADDRESSES_PER_BROWSER_PER_DAY,
+            timedelta(days=1),
+        )
+    except RateLimited as exc:
+        raise RateLimited(
+            "email_requests_paused",
+            "Too many emails were asked for from here. Please wait and try again.",
+            details=exc.details,
+        ) from exc
+
+
+def _email_signature(kept: KeptOrder) -> str:
+    return keyed_hash("kept-order-email", f"{kept.id}:{kept.email}").hex()
+
+
+def end_link(kept: KeptOrder, language: str, *, not_mine: bool = False) -> str:
+    """The page behind an email where one press on a button ends these emails. What stands after the "#" is never
+    sent to a server on the way (D-122)."""
+    token = f"{'n' if not_mine else 's'}.{kept.id.hex}.{_email_signature(kept)}"
+    return f"{get_config().public_origin.rstrip('/')}/{language}/order-emails#{token}"
+
+
+_END = re.compile(r"([sn])\.([0-9a-f]{32})\.([0-9a-f]{64})")
+
+
+def end_by_email(
+    db: Session, *, token: str, again: bool, ip: str | None, now: datetime | None = None
+) -> tuple[bool, bool]:
+    """One press on the page behind an email: nothing more of this order goes to this
+    address; `again` takes a "stop" back. "This is not mine" stays. Returns whether emails go there
+    now, and whether that can be taken back. A link to an address that was corrected since does nothing any more."""
+    now = now or _now()
+    found = _END.fullmatch(token)
+    kept = (
+        db.scalar(
+            select(KeptOrder)
+            .where(KeptOrder.id == uuid.UUID(found.group(2)), KeptOrder.email.is_not(None))
+            .with_for_update()
+        )
+        if found is not None
+        else None
+    )
+    if found is None or kept is None or not constant_time_equal(
+        found.group(3), _email_signature(kept)
+    ):  # fmt: skip
+        ratelimit.hit(f"kept-order:end:{ip or 'unknown'}", 60, timedelta(hours=1))
+        raise NotFound("kept_link_invalid", "This link does not work any more.")
+    if again:
+        if kept.stop_reason != KeptStop.NOT_MINE:
+            hear(db, kept, on=True, now=now)
+    elif found.group(1) == "n":
+        kept.stopped_at, kept.stop_reason = kept.stopped_at or now, KeptStop.NOT_MINE.value
+        db.execute(
+            insert(OrderEmailRefusal)
+            .values(email_ref=kept.email_ref, refused_at=now)
+            .on_conflict_do_update(index_elements=["email_ref"], set_={"refused_at": now})
+        )
+        db.flush()
+    else:
+        hear(db, kept, on=False, now=now)
+    return kept.stopped_at is None, kept.stop_reason != KeptStop.NOT_MINE
+
+
+# -- "I lost my order" ----------------------------------------------------------------------------
+
+
+def lost(
+    db: Session, *, raw_email: str, language: str, ip: str | None, bot_token: str | None,
+    now: datetime | None = None,
+) -> None:  # fmt: skip
+    """The links of this address's open orders go there once more, in one email. The same nothing
+    comes back, after the same work, whether or not there is such an order; the limits are those
+    of "Forgot password?"."""
+    now = now or _now()
+    _refuse_without_email(db)
+    if not get_bot_check(LOST_ORDER_ACTION).verify(bot_token, ip):
+        raise PermissionDenied("bot_check_failed", "We could not confirm you are a person.")
+    try:
+        address = passwords.parse_email(raw_email)
+    except AppError:
+        email_links.count_for_a_guest(db, "lost", None, ip)
+        raise
+    email_links.count_for_a_guest(db, "lost", address, ip)
+    email_links.refuse_while_none_goes_out(db, EmailPurpose.ORDER, now)
+    found = [
+        str(one)
+        for one in db.scalars(
+            select(KeptOrder.id)
+            .where(KeptOrder.email == address)
+            .order_by(KeptOrder.created_at.desc(), KeptOrder.id)
+        )
+    ]
+    notifications.enqueue(
+        db, TOPIC_LOST, {"kept_ids": found, "language": language, "deferred": 0,
+                         "asked_at": now.isoformat()},
+    )  # fmt: skip
+
+
+# -- what becomes of the order ---------------------------------------------------------------------
+
+
+def tell(
+    db: Session, kept: KeptOrder, template: str, seller_order_id: uuid.UUID | None, now: datetime
+) -> None:
+    news = KeptOrderNews(
+        kept_order_id=kept.id, template=template, seller_order_id=seller_order_id,
+        created_at=now, updated_at=now,
+    )  # fmt: skip
+    db.add(news)
+    db.flush()
+    topic = TOPIC_TELEGRAM if kept.channel == KeptChannel.TELEGRAM else TOPIC_EMAIL
+    notifications.enqueue(db, topic, {"news_id": str(news.id), "deferred": 0})
+
+
+def tell_whoever_keeps(
+    db: Session,
+    order: Order,
+    template: str,
+    seller_order_id: uuid.UUID,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """In the transaction of the change: the same news as a buyer with an account gets (D-166), in
+    Telegram or by email, never in both. Email only where the order is not kept in Telegram, or
+    when Telegram certainly did not take it (`news`)."""
+    from markx.kept.texts import TEMPLATES
+
+    if template not in TEMPLATES:
+        return
+    for channel in (KeptChannel.TELEGRAM, KeptChannel.EMAIL):
+        kept = of(db, order, channel)
+        if kept is not None and _heard(kept):
+            tell(db, kept, template, seller_order_id, now or _now())
+            return
+
+
+# -- the daily clean-up ------------------------------------------------------------------------------
+
+
+def forget(db: Session, now: datetime) -> int:
+    """Takes the Telegram number and the address off every order that ended `FORGET_AFTER` ago, or
+    whose link has been over for as long; and what was said at an address once its time is over."""
+    from markx.orders.service import TRACKING_LINK_SECONDS
+
+    last = (
+        select(func.max(OrderStatusEvent.occurred_at))
+        .join(SellerOrder, SellerOrder.id == OrderStatusEvent.seller_order_id)
+        .where(SellerOrder.order_id == Order.id)
+        .correlate(Order)
+        .scalar_subquery()
+    )
+    over = select(Order.id).where(
+        or_(
+            and_(~_part_is_open(), last < now - FORGET_AFTER),  # type: ignore[operator]
+            Order.created_at < now - FORGET_AFTER - timedelta(seconds=TRACKING_LINK_SECONDS),
+        )
+    )
+    db.execute(delete(OrderEmailRefusal).where(OrderEmailRefusal.refused_at < now - NOT_MINE_FOR))
+    done = db.execute(
+        update(KeptOrder)
+        .where(KeptOrder.forgotten_at.is_(None), KeptOrder.order_id.in_(over))
+        .values(telegram_id=None, email=None, email_ref=None, forgotten_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(done, "rowcount", 0) or 0)

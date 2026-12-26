@@ -1032,8 +1032,8 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     P-108-7, to be confirmed before going live): the link is a guest's only
     page, so it shows the code as the signed-in page does, from `ready`
     until the handover, or the guest could never receive the goods.
-    A guest's link is never sent anywhere (no Telegram, no SMS, no in-app
-    message); it is handed only to the browser that placed the order. A
+    A guest's link is handed to the browser that placed the order, and sent
+    only where that browser asked for it (D-167: a Telegram, an address). A
     signed-in buyer's link never shows it (D-048).
 
     Nor does a signed-in buyer's link say why a part ended, why a delivery

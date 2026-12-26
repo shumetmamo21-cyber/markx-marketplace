@@ -96,7 +96,10 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {guest?.enabled ? (
             <section aria-labelledby="guest-order" className="space-y-2 pt-2">
               <h2 id="guest-order" className={HEADING}>{t.guest.noTelegram}</h2>
-              <PageLink href={`/${lang}/checkout/guest`} className={BUTTON_QUIET}>{t.guest.orderAsGuest}</PageLink>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <PageLink href={`/${lang}/checkout/guest`} className={BUTTON_QUIET}>{t.guest.orderAsGuest}</PageLink>
+                <PageLink href={`/${lang}/lost-order`} className={LINK}>{t.lostOrder.link}</PageLink>
+              </div>
             </section>
           ) : null}
         </>

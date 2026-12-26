@@ -17,6 +17,8 @@ export const GUEST_CHECKOUT_ACTION = "guest_checkout"; // must match markx/core/
 export const REGISTER_ACTION = "register"; // must match markx/core/botcheck.py
 // "Forgot password?" by email (D-122).
 export const FORGOT_PASSWORD_ACTION = "forgot_password"; // must match markx/core/botcheck.py
+/** "I lost my order" by email (D-167). */
+export const LOST_ORDER_ACTION = "lost_order"; // must match markx/core/botcheck.py
 
 type RenderOptions = {
   sitekey: string;

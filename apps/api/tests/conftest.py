@@ -292,6 +292,7 @@ def telegram_linking(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     from markx.accounts import telegram_link
     from markx.core.config import get_config
+    from markx.kept import service as kept
 
     config = get_config().model_copy(
         update={
@@ -300,7 +301,8 @@ def telegram_linking(monkeypatch: pytest.MonkeyPatch) -> Any:
             "telegram_webhook_secret": SecretStr(TEST_WEBHOOK_SECRET),
         }
     )
-    monkeypatch.setattr(telegram_link, "get_config", lambda: config)
+    for module in (telegram_link, kept):
+        monkeypatch.setattr(module, "get_config", lambda: config)
     return config
 
 
@@ -359,6 +361,7 @@ def email_on(
 
     from markx.accounts import email_links, passwords, telegram_removal
     from markx.core.config import get_config
+    from markx.kept import news as kept_news
     from markx.notifications import delivery, email, order_email, reach, security
     from markx.offers import reminders
     from markx.ops import checks, email_test, retention, staff_news
@@ -378,7 +381,7 @@ def email_on(
     )
     modules = (
         email, email_links, passwords, security, checks, email_test, retention, telegram_removal,
-        reminders, staff_news, delivery, order_email, reach, ops_router,
+        reminders, staff_news, delivery, order_email, reach, ops_router, kept_news,
     )  # fmt: skip
     for module in modules:
         monkeypatch.setattr(module, "get_config", lambda: config)

@@ -1,5 +1,5 @@
 import { CHECKOUT_ERRORS } from "./checkout-errors";
-import type { Messages } from "./i18n";
+import type { ErrorTexts, Messages } from "./i18n";
 
 // The refusals that three more pages can get (D-153), which stand at the limit of what a page
 // may weigh: as checkout, they carry those and no others. `page-errors.test.ts` holds both
@@ -143,6 +143,26 @@ export const SHOP_ERRORS = [
   "verification_requirements_unmet",
   "zone_not_found",
 ] as const satisfies readonly Code[];
+
+/** "Keep your order" (D-167), beside what the page of a guest's checkout carries. */
+export const KEEP_ERRORS = [
+  "email_address_paused",
+  "email_invalid",
+  "email_requests_paused",
+  "email_sending_off",
+  "email_unavailable_now",
+  "kept_email_corrected",
+  "kept_order_over",
+  "network_unavailable",
+  "order_not_found",
+  "server_unavailable",
+  "unknown",
+  "validation_failed",
+] as const satisfies readonly Code[];
+
+export function keepErrors(t: Pick<Messages, "apiErrors">): ErrorTexts["apiErrors"] {
+  return Object.fromEntries(KEEP_ERRORS.map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"];
+}
 
 /** All texts of the page, its refusals cut down to `codes`. Any other code reads as `unknown`
  * does (`apiErrorText`), which the test sees to that it never has to. */

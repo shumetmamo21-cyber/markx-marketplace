@@ -73,7 +73,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
     answers.push(["guest", h.guestTitle, [
       h.guestText, rules.guests_may_collect ? h.guestCollect : h.guestDoor,
       say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), orders: rules.guest_open_orders }), h.guestLink,
-    ]]);
+    ]], ["lost-order", h.lostOrderTitle, [h.lostOrderText]]);
   }
   answers.push(["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
   if (rules) {

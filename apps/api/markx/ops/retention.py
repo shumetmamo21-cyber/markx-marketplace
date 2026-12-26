@@ -90,6 +90,11 @@ LIVE. They are settings, so changing them needs no code.
   P-140-3) after staff's answer, and so is one they wrote among their words. The
   request stays, without it.
 
+* `kept_orders` (D-167): the Telegram number and the email address where a buyer without an account
+  kept an order are taken off `FORGET_AFTER` (30 days, PROVISIONAL P-167-5) after the order ended,
+  or after its link stopped working when it never did. The order stays, without them.
+  `order_email_refusals`: that somebody said "This is not mine", `NOT_MINE_FOR` (30 days, P-167-4).
+
 **Never deleted:** orders, bills and everything about money, reviews, a shop's papers with
 those that were replaced (D-156), the published rules of MarkX and who accepted which (D-153),
 what readers said of the Amharic and their links (D-157), and the audit log.
@@ -126,6 +131,7 @@ from markx.audit.service import Actor, record_by
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.models import RateLimitCounter
+from markx.kept import service as kept
 from markx.notifications import email
 from markx.notifications.models import (
     EmailRecord,
@@ -302,11 +308,21 @@ def prune(db: DbSession, now: datetime) -> int:
     request_numbers = product_requests.forget_numbers(
         db, now - timedelta(days=settings_store.get_int(db, "retention.request_numbers_days")), now
     )
+    # D-167: where a buyer without an account kept an order that ended long ago.
+    kept_orders = kept.forget(db, now)
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
-    if total or ended or keys_given_up or corrections or codes_given_up or request_numbers:
+    if (
+        total
+        or ended
+        or keys_given_up
+        or corrections
+        or codes_given_up
+        or request_numbers
+        or kept_orders
+    ):
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
             after={
@@ -322,6 +338,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "email_corrections_dropped": corrections,
                 "telegram_codes_given_up": codes_given_up,
                 "request_numbers_taken_off": request_numbers,
+                "kept_orders_forgotten": kept_orders,
                 "otp_challenges": codes, "sessions": sessions, "sms_messages": sms,
                 "notification_deliveries": deliveries, "notifications_read": messages,
             },

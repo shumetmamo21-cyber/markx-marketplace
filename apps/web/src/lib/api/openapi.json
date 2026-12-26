@@ -5608,6 +5608,48 @@
         "title": "EmailSignInIn",
         "type": "object"
       },
+      "EndOrderEmailsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "default": false,
+            "description": "Takes “no more emails” back.",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "token": {
+            "maxLength": 200,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EndOrderEmailsIn",
+        "type": "object"
+      },
+      "EndOrderEmailsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "can_undo": {
+            "description": "False after “This is not mine”.",
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "emails": {
+            "description": "Whether emails about this order go to this address now.",
+            "title": "Emails",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "emails",
+          "can_undo"
+        ],
+        "title": "EndOrderEmailsOut",
+        "type": "object"
+      },
       "FeeReversalIn": {
         "additionalProperties": false,
         "properties": {
@@ -6143,7 +6185,7 @@
       },
       "GuestOrderOut": {
         "additionalProperties": false,
-        "description": "All a guest gets (C-07, D-108): the order's code and its secure\ntracking link. Nothing is sent to the guest afterwards, so the link is\nthe only way back to the order.",
+        "description": "All a guest gets (C-07, D-108): the order's code and its secure\ntracking link, the way back to the order. With it the guest may keep the\norder in Telegram or by email (D-167).",
         "properties": {
           "order_code": {
             "title": "Order Code",
@@ -6979,6 +7021,87 @@
         "title": "JobOut",
         "type": "object"
       },
+      "KeepByEmailIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "am",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "language"
+        ],
+        "title": "KeepByEmailIn",
+        "type": "object"
+      },
+      "KeepOut": {
+        "additionalProperties": false,
+        "description": "Where the buyer without an account can keep this order, and where it is kept (D-167). Said\nto whoever has the order's own link.",
+        "properties": {
+          "email_can_change": {
+            "default": false,
+            "description": "The address may still be corrected: once for each order.",
+            "title": "Email Can Change",
+            "type": "boolean"
+          },
+          "email_offered": {
+            "default": false,
+            "title": "Email Offered",
+            "type": "boolean"
+          },
+          "email_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the news go by email, all but a few letters hidden.",
+            "title": "Email To"
+          },
+          "in_telegram": {
+            "default": false,
+            "description": "News of the order go to a Telegram.",
+            "title": "In Telegram",
+            "type": "boolean"
+          },
+          "open": {
+            "description": "Something can still happen with the order: it can be kept.",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "telegram_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opens MarkX's bot, where “Start” keeps the order in that Telegram. Works for an hour. Null where this server has no bot.",
+            "title": "Telegram Link"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "KeepOut",
+        "type": "object"
+      },
       "LaunchFactOut": {
         "description": "What MarkX reads itself (D-162). `yes` is null when it cannot tell.",
         "properties": {
@@ -7523,6 +7646,71 @@
           }
         },
         "title": "ListingUpdateIn",
+        "type": "object"
+      },
+      "LostOrderIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bot_token": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Token"
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "am",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "language"
+        ],
+        "title": "LostOrderIn",
+        "type": "object"
+      },
+      "LostOrderWaysOut": {
+        "additionalProperties": false,
+        "description": "How a buyer without an account finds an order again (D-167).",
+        "properties": {
+          "email": {
+            "description": "MarkX can email the links of an address's open orders.",
+            "title": "Email",
+            "type": "boolean"
+          },
+          "telegram_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MarkX's bot, which shows the orders kept in that Telegram.",
+            "title": "Telegram Link"
+          }
+        },
+        "required": [
+          "telegram_link",
+          "email"
+        ],
+        "title": "LostOrderWaysOut",
         "type": "object"
       },
       "MeOut": {
@@ -28179,6 +28367,109 @@
         ]
       }
     },
+    "/api/v1/guest-orders/emails": {
+      "post": {
+        "description": "One press in an email about an order without an account: nothing more of it goes to this\naddress (D-167).",
+        "operationId": "end_the_emails_of_an_order_api_v1_guest_orders_emails_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndOrderEmailsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndOrderEmailsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End The Emails Of An Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/guest-orders/lost": {
+      "get": {
+        "operationId": "how_a_guest_finds_an_order_again_api_v1_guest_orders_lost_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LostOrderWaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "How A Guest Finds An Order Again",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "The links of the open orders kept at this address go there once more (D-167). The answer is\nthe same whether there is such an order or not.",
+        "operationId": "guest_lost_an_order_api_v1_guest_orders_lost_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LostOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Lost An Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/healthz": {
       "get": {
         "description": "Used by uptime monitors. Reports the API and the database.",
@@ -37142,6 +37433,146 @@
           }
         },
         "summary": "Track Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep": {
+      "get": {
+        "description": "\"Keep your order\" (D-167): in Telegram, or by email.",
+        "operationId": "where_a_guest_keeps_the_order_api_v1_track__order_id__keep_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Where A Guest Keeps The Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/email": {
+      "post": {
+        "description": "The order's link, and what becomes of the order, go to this address. Another address\ncorrects the first one, once.",
+        "operationId": "guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepByEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Keeps The Order By Email",
         "tags": [
           "orders"
         ]

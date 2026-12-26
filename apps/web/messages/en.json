@@ -57,7 +57,7 @@
     "guestDoor": "The shop brings the order to your door and you pay there.",
     "guestCollect": "The shop brings the order to your door, or you collect it where the shop offers that, and you pay when you get it.",
     "guestLimits": "At most {amount} for one order, and at most {orders} orders open at a time.",
-    "guestLink": "Save the link you get: it is the only way to see how the order stands, and your code. For a digital product you need an account.",
+    "guestLink": "Keep the order on the page that follows: in your Telegram, by email, or its link. There you see how it stands, and your code. For a digital product you need an account.",
     "codeTitle": "The code at the door",
     "codeText": "When the shop has packed your order, the page of your order shows a code of six digits. Look at the goods first. When everything is right, give the code to whoever brings them, or to the shop when you collect them. It says that you got the order, so give it to nobody before that. MarkX never asks you for it.",
     "noAnswerTitle": "A shop that does not answer",
@@ -89,7 +89,9 @@
     "signInText": "Sign in with your email address and password, or with Telegram. Forgot your password? Open “Forgot password?” on the sign-in page.",
     "contactTitle": "Contact MarkX",
     "contactLead": "Reach MarkX support here:",
-    "contactNone": "MarkX's support contact is not published yet."
+    "contactNone": "MarkX's support contact is not published yet.",
+    "lostOrderTitle": "I lost my order",
+    "lostOrderText": "Did you order without an account? MarkX finds the order again where you kept it: in your Telegram, or with your email address."
   },
   "search": {
     "label": "Search products",
@@ -429,7 +431,7 @@
     "step4": "4. Review and place the order",
     "botCheck": "Please complete the check above, then place the order.",
     "placed": "Your order {code} is placed.",
-    "saveLink": "Save this link now. It is the only way to follow your order and to see your handover code: MarkX cannot send it to you again.",
+    "saveLink": "Keep your order. Without its link you cannot follow it or see the code for the door.",
     "openOrder": "Open your order page",
     "copyLink": "Copy the link",
     "copied": "Link copied.",
@@ -466,7 +468,7 @@
     "trackingHint": "Anyone with this link can follow the order, but cannot see your code or your address details.",
     "handoverTitle": "Your handover code",
     "handoverWarning": "Give this code only after you have inspected the goods and they are right. MarkX will never ask you for it.",
-    "guestNote": "You ordered as a guest. This link is the only way back to your order: keep it. MarkX cannot send it again.",
+    "guestNote": "You ordered as a guest. This link is the way back to your order.",
     "sellerContact": "Shop's phone: {phone}",
     "shopAddress": "Shop: {address}",
     "rider": "Rider: {name} {phone}",
@@ -962,7 +964,10 @@
     "launch_note_missing": "Write a short note.",
     "launch_note_secret": "This looks like a password, a key or a long number. Write the note without it.",
     "launch_said_already": "Somebody has said this already. Load the page again to see it.",
-    "launch_changed": "Something else was said here meanwhile. Load the page again to see it."
+    "launch_changed": "Something else was said here meanwhile. Load the page again to see it.",
+    "kept_email_corrected": "The address of this order was corrected once already. Keep the link itself, or keep the order in Telegram.",
+    "kept_order_over": "This order has ended: nothing more is told about it.",
+    "kept_link_invalid": "This link does not work any more."
   },
   "seller": {
     "title": "Seller centre",
@@ -3643,5 +3648,53 @@
     "addEmail": "Add an email address",
     "connect": "Connect Telegram",
     "openBot": "Open MarkX's bot"
+  },
+  "keep": {
+    "title": "Keep your order",
+    "lead": "Choose where you find it again, and where MarkX tells you what happens with it.",
+    "telegram": "In my Telegram",
+    "telegramHow": "Opens MarkX's bot: press Start there. It asks for no number and makes no account.",
+    "inTelegram": "This order is kept in your Telegram.",
+    "email": "By email",
+    "address": "Your email address",
+    "send": "Send me the link",
+    "sending": "Sending…",
+    "emailTo": "The link and the news of this order go to {address}. Look in the spam folder too.",
+    "correct": "Wrong address? Correct it once",
+    "share": "Send it to myself",
+    "shareText": "My order {code} on MarkX",
+    "copy": "Copy the link",
+    "copied": "Link copied.",
+    "yours": "Whoever has the link can see the order and cancel it: give it to nobody.",
+    "first": "If the first email has gone out, whoever got it still has the link. If you do not know who that is, cancel the order while you can, and order again.",
+    "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too."
+  },
+  "lostOrder": {
+    "title": "I lost my order",
+    "lead": "For an order without an account. Where did you keep it?",
+    "telegramTitle": "In my Telegram",
+    "telegramText": "MarkX's bot shows every order that you kept there.",
+    "telegramOpen": "Show my orders in Telegram",
+    "emailTitle": "By email",
+    "emailText": "MarkX sends the links of the open orders that are kept at your address there once more.",
+    "send": "Send me the links",
+    "sent": "If an open order is kept at this address, an email with its link is on the way. Look in the spam folder too.",
+    "nowhereTitle": "I kept it nowhere",
+    "nowhereText": "Then only the browser you ordered with may still know the page: look for “MX-” in its history. The shop has your number and calls you when it comes.",
+    "account": "Did you order with an account? Sign in: your orders are there.",
+    "link": "I lost my order",
+    "robot": "Please complete the check above first."
+  },
+  "orderEmails": {
+    "title": "Emails about an order",
+    "ended": "Done. MarkX writes nothing more about this order to your address. The link of the order still works.",
+    "undo": "Write to me again",
+    "again": "MarkX writes to you again about this order.",
+    "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
+    "none": "This page is opened from an email about an order.",
+    "stopAsk": "Shall MarkX write nothing more about this order to your address?",
+    "stop": "No more emails",
+    "notMineAsk": "Did somebody else type your address for an order?",
+    "notMineButton": "This is not mine"
   }
 }

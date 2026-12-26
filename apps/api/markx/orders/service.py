@@ -76,6 +76,7 @@ from markx.delivery.models import (
     TrackingEvent,
 )
 from markx.delivery.selectors import active_rates_for_zone
+from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.offers import digital as digital_items
 from markx.offers import selectors as offer_selectors
@@ -1056,8 +1057,9 @@ def _notify_buyer(
     db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
 ) -> None:
     if order.buyer_user_id is None:
-        # A guest gets the tracking link and nothing more (C-07, D-108): no
-        # message, and above all none to the account that has the number.
+        # Never to the account that has the number (C-07, D-108): only where the
+        # guest chose to keep this order (D-167).
+        kept.tell_whoever_keeps(db, order, template, seller_order.id)
         return
     notifications.notify(
         db, order.buyer_user_id, template,
@@ -1090,7 +1092,7 @@ def _suggest_next_best(db: Session, seller_order: SellerOrder, order: Order) -> 
     offer for each line (C-26). Identifiers only; the page reads the live
     price, which may have changed by the time the buyer looks."""
     if order.buyer_user_id is None:
-        return  # a guest is told nothing except by the tracking link (D-108)
+        return  # a guest finds the offers on the order's own page (D-108)
     for found in next_best_offers(db, seller_order, order):
         notifications.notify(
             db, order.buyer_user_id, "order.next_best_offer",
@@ -1731,8 +1733,9 @@ def _write_order(
 #   only once operations allow it), never paid in advance.
 # - The buying limits and the bot check apply, counted per phone number and
 #   per network address; a guest always counts as a brand-new buyer (AD-13).
-# - The guest gets the secure tracking link and nothing more: no session, no
-#   order list, no cancelling, no problem report, no review.
+# - The guest gets the secure tracking link, and may keep the order in Telegram
+#   or at an email address (`kept`, D-167): no session, no order list, no
+#   problem report, no review.
 # - The shop sees exactly what it sees for a signed-in buyer.
 #
 # PROVISIONAL P-108-6, to be confirmed before going live: the per-number and
@@ -1873,7 +1876,7 @@ def guest_order_again(
 ) -> Order:
     """The order a guest placed a moment ago, for a page that was loaded
     again, or whose answer was lost with the connection (D-128). The link is
-    the only way to it, and MarkX cannot send it.
+    the only way to it, until the guest keeps the order somewhere (D-167).
 
     It takes two things together: this browser's cart cookie, which no script
     can read, and the key the order was placed with, which only the tab that

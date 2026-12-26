@@ -14,6 +14,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getGuestCheckoutTerms, getMe } from "@/lib/session";
 import { isLite } from "@/lib/lite-server";
+import { keepErrors } from "@/lib/page-errors";
 import { titled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
 import { areasToChoose } from "@/lib/zones";
@@ -45,7 +46,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("guest", t.digital), steps: t.steps, place: t.place }}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, place: t.place, keep: t.keep }}
         zones={areasToChoose(zones)}
         terms={terms}
         lite={lite}
