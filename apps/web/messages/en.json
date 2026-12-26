@@ -3596,6 +3596,7 @@
     "away": "Take the place away",
     "gone": "The place is taken away.",
     "failed": "The phone gave no place. Allow it in the phone’s settings and press again, or go on without it.",
-    "inexact": "The phone does not know exactly enough where you are. Go outside and press again, or go on without it."
+    "inexact": "The phone does not know exactly enough where you are. Go outside and press again, or go on without it.",
+    "without": "Go on without it"
   }
 }

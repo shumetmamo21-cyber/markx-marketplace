@@ -7,7 +7,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 # What MarkX keeps, and why
 
 - **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders.
-- **Your places of delivery:** names, up to two phone numbers, the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again. It is there so that your goods find you.
+- **Your places of delivery:** names, up to two phone numbers, the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again; an order that you have placed keeps the point it was placed with. It is there so that your goods find you.
 - **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it. For an order as a guest the same, with the name and phone number you gave.
 - **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.

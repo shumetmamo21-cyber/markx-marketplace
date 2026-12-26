@@ -14790,6 +14790,8 @@ since now, the point on the map.
 
 - **One button, "Use the place where I am now",** where a buyer types an address, on the account and at checkout, and where
   a guest does. One line says when to press it. The phone is asked only after that press. Nobody types or reads a number.
+- **While the phone looks,** nothing goes on without it: whoever saves or reviews then is led back, or presses "Go on without
+  it". A point does not stay when another area is chosen.
 - **It can be taken away again:** before the address is saved, and afterwards on the saved address. An order keeps the
   point that it was placed with, as it keeps the rest of its address.
 - **"Open the map"** stands on the shop's page of an order from the moment the landmark does, and on the rider's page as
@@ -14830,7 +14832,7 @@ a test holds the two to the same requests. The forms for an address carry only w
 
 | Id | Value | Why |
 | --- | --- | --- |
-| P-164-1 | A point that is more than 150 m off by the phone's own word is not taken; the phone may look for 20 seconds | A wrong point sends the rider to a wrong door; no point does not |
+| P-164-1 | A point that is more than 150 m off by the phone's own word is not taken; the phone may look for 20 seconds after its first rough answer | A wrong point sends the rider to a wrong door; no point does not |
 | P-164-2 | The press for the same rider fills in the form and sends nothing; in the bot it sends | The number is seen before the link goes to it |
 | P-164-3 | On a computer the map is OpenStreetMap | As for a shop's own place |
 
@@ -14841,6 +14843,7 @@ a test holds the two to the same requests. The forms for an address carry only w
 | `test_d161_the_rider_gets_a_link.py` | After "It did not work" the buyer's message is the one that names the rider, and none names the shop |
 | `test_protection.py` | The two new columns with a rider are among those that nobody reads for figures |
 | `notifications.test.ts` | One message more |
+| The journey `setup-and-account` | Presses "Save address" by its name: the form has a second button now |
 
 None checks less than before.
 
@@ -14850,8 +14853,14 @@ None checks less than before.
 `zones.test.ts` and `guest-checkout.test.ts`, and the journey `e2e/the-door.mjs`, in Chromium and in the engines of Safari
 and Firefox. They fail on the code before D-164.
 
+**The independent review** found no way for a place or a rider's name to reach somebody it is not for, and nothing wrong with
+orders. It found, and this part repairs: an address could be saved while the phone was still looking, and went without its
+point; at checkout a form that held only the point was passed over; the time ran while the phone's owner still read the
+question; the draft of the privacy notice did not say that a placed order keeps its point.
+
 ### 10. What remains
 
+- **No page asks a buyer for a second number.** The API takes one, and the shop's page shows it when it is there.
 - **UNKNOWN:** how exact each phone's own answer is in Addis Ababa, and whether every phone opens its map from inside
   Telegram's own browser: no real phone was tried.
 - A native speaker's look at the Amharic.

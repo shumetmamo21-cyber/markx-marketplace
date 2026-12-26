@@ -44,7 +44,7 @@ describe("the shop's page of an order (D-164)", () => {
     answers = { [shopPage]: ORDER };
     for (const [lang, t] of both) {
       const shown = await draw(SellerOrderPage, lang);
-      for (const [phone, words] of [["+251900000000", t.rider.callBuyer], ["+251900000009", t.rider.callSecond]]) expect(shown).toMatch(new RegExp(`<a href="tel:\\${phone}" class="[^"]*min-h-12[^"]*"><span>${words} `));
+      for (const [phone, words] of [["+251900000000", t.rider.callBuyer], ["+251900000009", t.rider.callSecond]]) expect(shown).toMatch(new RegExp(`<a href="tel:\\${phone}" class="[^"]*min-h-12[^"]*"><span class="[^"]*wrap-anywhere">${words} `));
     }
     answers = { [shopPage]: { ...ORDER, buyer: { ...ORDER.buyer, phone2: null } } };
     expect(await draw(SellerOrderPage, "en")).not.toContain(en.rider.callSecond);

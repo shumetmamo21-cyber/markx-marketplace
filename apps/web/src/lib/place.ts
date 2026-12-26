@@ -7,36 +7,46 @@ export type Place = { latitude: number; longitude: number };
  * that is asked indoors, or that gives only the part of the town, may be two kilometres off: a
  * wrong point sends the rider to a wrong door, and no point does not. */
 export const EXACT_ENOUGH_M = 150;
-/** So long the phone may look for a better answer. */
+/** So long the phone may go on looking once it has said roughly where it is, or by its own count
+ * (which leaves out the time in which its owner reads the question whether it may). */
 const PATIENCE_MS = 20_000;
+/** And at the most: some phones say nothing at all when they may not. */
+const AT_MOST_MS = 90_000;
 
-/** Where the phone is now, or why there is no point: it gave none, or not exactly enough. The
- * first answer is often a rough one, so it is asked until one is good enough or the time is over. */
-export function askThePhone(phone: Geolocation | undefined = navigator.geolocation): Promise<Place | "failed" | "inexact"> {
+export type Answer = Place | "failed" | "inexact" | "stopped";
+
+/** Where the phone is now, or why there is no point: it gave none, not exactly enough, or whoever
+ * asked goes on without it (`stop`). The first answer is often a rough one, so it is asked until one
+ * is good enough or the time is over. */
+export function askThePhone(stop: AbortSignal, phone: Geolocation | undefined = navigator.geolocation): Promise<Answer> {
   return new Promise((answer) => {
     if (!phone) return answer("failed");
-    let rough = false;
     const watch: { id?: number } = {};
     let over = false;
-    const end = (what: Place | "failed" | "inexact") => {
+    let rough = false;
+    const end = (what: Answer) => {
       if (over) return;
       over = true;
       clearTimeout(late);
       if (watch.id !== undefined) phone.clearWatch(watch.id);
       answer(what);
     };
-    const late = setTimeout(() => end(rough ? "inexact" : "failed"), PATIENCE_MS);
+    const tooLate = () => end(rough ? "inexact" : "failed");
+    let late = setTimeout(tooLate, AT_MOST_MS);
+    stop.addEventListener("abort", () => end("stopped"), { once: true });
     watch.id = phone.watchPosition(
       ({ coords }) => {
-        if (!(coords.accuracy <= EXACT_ENOUGH_M)) {
-          rough = true;
-          return;
+        if (coords.accuracy <= EXACT_ENOUGH_M) return end({ latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) });
+        if (!rough) {
+          clearTimeout(late);
+          late = setTimeout(tooLate, PATIENCE_MS);
         }
-        end({ latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) });
+        rough = true;
       },
-      // Not allowed: asking on is of no use. Anything else may still come right.
-      (error) => {
-        if (error.code === 1) end("failed");
+      // 1: it may not; 3: its time is over. Anything else may still come right.
+      ({ code }) => {
+        if (code === 1) end("failed");
+        else if (code === 3 && !rough) end("failed");
       },
       { enableHighAccuracy: true, timeout: PATIENCE_MS, maximumAge: 0 },
     );

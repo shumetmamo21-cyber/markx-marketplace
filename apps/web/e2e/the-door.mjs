@@ -15,12 +15,12 @@
 //    sends it again with one press for the same rider; the history keeps who it was each time, and
 //    staff read it in Amharic.
 //
-// English and Amharic, axe on every page that changed, 320 pixels. Names, numbers and places are made up.
+// English and Amharic, axe on every page that changed, 320 pixels, letters twice as large. Names, numbers and places are made up.
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, findOffers, fits, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
 
 const { chromium, webkit, firefox } = createRequire(import.meta.url)('playwright');
 const engine = { chromium, webkit, firefox }[process.env.MARKX_BROWSER || 'chromium'];
@@ -56,6 +56,12 @@ try {
     const was = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 640 });
     await fits(page, `${label}, 320 pixels`);
+    if (engine === chromium) {
+      await page.setViewportSize(PHONE.viewport);
+      await letters(page, 2);
+      await fits(page, `${label}, letters twice as large`);
+      await letters(page, 1);
+    }
     await page.setViewportSize(was);
   };
   const shot = async (page, name, lang, part) => {
@@ -108,6 +114,13 @@ try {
     await place(buyer).getByRole('button', { name: p.now }).tap();
     await became(buyer, 'asking');
     await buyer.getByText(p.asking).waitFor();
+    // Whoever saves now is led back: the address would go without its place.
+    await main(buyer).getByRole('button', { name: words.en.checkout.saveAddress }).tap();
+    expect(await buyer.evaluate(() => document.activeElement?.getAttribute('data-place')) === 'asking' && (await done(caller(buyer)('GET', '/api/v1/me/addresses'), 'the addresses')).length === 0, 'an address was saved while the phone was still looking');
+    await checked(buyer, 'the phone looks for the place');
+    await place(buyer).getByRole('button', { name: p.without }).tap();
+    await became(buyer, 'none');
+    await place(buyer).getByRole('button', { name: p.now }).tap();
     await became(buyer, 'inexact');
     await buyer.getByText(p.inexact).waitFor();
   }
@@ -120,6 +133,11 @@ try {
   await place(buyer).getByRole('button', { name: p.away }).tap();
   await became(buyer, 'away');
   await buyer.getByText(p.gone).waitFor();
+  await place(buyer).getByRole('button', { name: p.now }).tap();
+  await became(buyer, 'taken');
+  // Another part of the town: the point does not go with it.
+  await buyer.selectOption('select[name=area]', { index: 2 });
+  await became(buyer, 'away');
   await place(buyer).getByRole('button', { name: p.now }).tap();
   await became(buyer, 'taken');
   await main(buyer).getByRole('button', { name: words.en.checkout.saveAddress }).tap();

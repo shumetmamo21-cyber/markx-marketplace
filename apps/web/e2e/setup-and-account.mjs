@@ -425,7 +425,7 @@ let browser;
   await addressForm.locator('input[name=phone]').fill(BUYER);
   await addressForm.locator('select[name=area]').selectOption({ index: 1 });
   await addressForm.locator('input[name=landmark]').fill('Next to the demo bank');
-  await addressForm.getByRole('button').click();
+  await addressForm.getByRole('button', { name: 'Save address' }).click();
   const added = buyer.locator('section[aria-labelledby=addresses] li', { hasText: `Demo Office ${RUN}` });
   await added.waitFor();
   await added.getByRole('button', { name: 'Remove this address' }).click();

@@ -269,7 +269,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               {/* Both numbers that the buyer gave, and the point on the map, each with one press (D-164). */}
               <div className="flex flex-wrap gap-2 pt-2 empty:hidden">
                 {([[order.buyer.phone, t.rider.callBuyer], [order.buyer.phone2, t.rider.callSecond]] as const).map(([phone, words]) => phone ? (
-                  <a key={words} href={`tel:${phone}`} className={BUTTON_QUIET}><span>{words} <bdi dir="ltr">{phone}</bdi></span></a>
+                  <a key={words} href={`tel:${phone}`} className={`${BUTTON_QUIET} max-w-full`}><span className="min-w-0 text-center wrap-anywhere">{words} <bdi dir="ltr">{phone}</bdi></span></a>
                 ) : null)}
                 {place ? <a href={mapHref(place, agent, t.rider.mapName)} rel="noopener noreferrer" className={BUTTON_QUIET} data-map="">{t.rider.openMap}</a> : null}
               </div>

@@ -23,7 +23,7 @@ import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
-import { PlaceNow } from "./PlaceNow";
+import { backToThePlace, PlaceNow } from "./PlaceNow";
 import { ProblemNotice } from "./Resilience";
 import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
 
@@ -171,6 +171,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   // "try again" never sends a token an earlier attempt used up.
   const token = useRef<string | null>(null);
   const phone = useRef<HTMLInputElement>(null);
+  const [asking, setAsking] = useState(false);
   const [botReset, setBotReset] = useState(0);
   const [placed, setPlaced] = useState<Placed | null>(null);
 
@@ -213,9 +214,12 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
 
   const edit = (field: Exclude<keyof GuestForm, "place">) => (event: { target: { value: string } }) => {
     const value = event.target.value;
-    setForm((current) => ({ ...current, [field]: value }));
+    // Another part of the town is not where the point is.
+    setForm((current) => ({ ...current, [field]: value, ...(field === "area" && current.area ? { place: null } : {}) }));
     change();
   };
+  // While the phone looks for the place nothing goes on without it, and nothing is taken back later.
+  const lookOnce = () => (asking ? backToThePlace(document) : look());
   const order = () => (siteKey && !token.current ? setProblem({ code: "bot_check", text: g.botCheck }) : send());
 
   if (placed) return <PlacedOrder placed={placed} empty={empty} t={t} />;
@@ -256,7 +260,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const stuck = cart !== null && !cart.can_check_out;
   // Right above the button it answers. After a dropped connection its "Try
   // again" does what that button does.
-  const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? order : look} busy={busy} lang={lang} t={t} /> : null;
+  const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? order : lookOnce} busy={busy} lang={lang} t={t} /> : null;
   const side = !cart ? null : review ? (
     <ReviewStep
       id="guest-step4"
@@ -289,7 +293,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
       {stuck ? (
         <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} tried={tried} lang={lang} t={t} />
       ) : ready ? (
-        <GoOn busy={busy} onClick={look} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
+        <GoOn busy={busy} onClick={lookOnce} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
       ) : area ? null : (
         <NextNeeded>{g.chooseAreaFirst}</NextNeeded>
       )}
@@ -333,6 +337,10 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             onPlace={(place) => {
               setForm((current) => ({ ...current, place }));
               change();
+            }}
+            onAsking={(now) => {
+              setAsking(now);
+              if (now) change();
             }}
           />
           <label className="block space-y-1">
