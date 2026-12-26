@@ -15024,7 +15024,7 @@ somebody (`users.telegram_refused_at`), until it takes a message again or the pe
 | P-166-3 | A mail server that takes nothing is tried for 24 hours, as long as the news is true | As the other notices |
 | P-166-4 | An email says why it came by email, and that Telegram can be connected | So that nobody wonders |
 | P-166-5 | The same for a digital order: pay now, the item is ready, the shop did not find the money, the buyer says they paid; and a new message about an order, or about its problem | Without it nobody hears that the other side waits |
-| P-166-6 | One buyer gets at most 15 of them in 24 hours; a shop has no such limit | So that there is room for everybody |
+| P-166-6 | One buyer gets at most 15 of them in 24 hours; somebody of a shop 5 of one order, besides the new order and its reminder | So that there is room for everybody |
 
 ### 6. The existing tests that were changed
 

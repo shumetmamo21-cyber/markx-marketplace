@@ -9364,7 +9364,7 @@ export interface components {
             limit: number;
             /**
              * New Orders
-             * @description Of `no_room`, a shop's new orders: these shops are to be called.
+             * @description Of `no_room` and `not_taken`, a shop's new orders: these shops are to be called.
              */
             new_orders: number;
             /**

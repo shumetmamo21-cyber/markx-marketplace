@@ -402,6 +402,7 @@ def test_the_bot_api_adapter_sends_only_the_order_code() -> None:
         (URLError(ConnectionResetError()), PushErrorCode.CONNECTION_FAILED, PushStatus.FAILED),
         # Broken after the message was handed over: it may have gone out (D-166).
         (ConnectionResetError(), PushErrorCode.CONNECTION_LOST, PushStatus.UNKNOWN),
+        (OSError(113, "no route"), PushErrorCode.CONNECTION_LOST, PushStatus.UNKNOWN),
         (RemoteDisconnected(), PushErrorCode.CONNECTION_LOST, PushStatus.UNKNOWN),
     ],
 )

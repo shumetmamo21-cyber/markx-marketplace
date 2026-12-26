@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User, UserStatus
@@ -58,8 +58,10 @@ logger = logging.getLogger("markx.notifications.order_email")
 CHANNEL = DeliveryChannel.EMAIL
 # PROVISIONAL (P-166-3): how long the worker keeps trying a mail server that takes nothing.
 GIVE_UP = timedelta(hours=24)
-# PROVISIONAL (P-166-6): news of orders one buyer gets by email in 24 hours.
+# PROVISIONAL (P-166-6): news one person gets by email in 24 hours: a buyer of all their orders;
+# somebody of a shop of one order, but for the new order itself and its reminder.
 BUYER_A_DAY = 15
+SHOP_AN_ORDER_A_DAY = 5
 PROVIDER = "smtp"
 
 
@@ -153,23 +155,32 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 
 
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
-    """Whether a buyer has had their share of 24 hours. News for a shop has no such end."""
-    if "seller_id" in (notification.params or {}):
+    """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
+    of a shop of this one order. A new order, and the reminder of it, have no such end."""
+    if notification.template in _TIME_TO_ANSWER:
         return False
-    of = NotificationDelivery
+    params: dict[str, Any] = notification.params or {}
+    to_shop = "seller_id" in params
+    of, of_a_shop = NotificationDelivery, Notification.params.has_key("seller_id")
+    share = (
+        (Notification.params["seller_order_id"].astext == str(params.get("seller_order_id")),
+         of_a_shop, of.template.not_in(_TIME_TO_ANSWER))
+        if to_shop
+        else (~of_a_shop,)
+    )  # fmt: skip
     had = db.scalar(
         select(func.count())
         .select_from(of)
         .join(Notification, Notification.id == of.notification_id)
         .where(
             Notification.user_id == notification.user_id,
-            ~Notification.params.has_key("seller_id"),
+            *share,
             of.channel == CHANNEL.value,
             of.status.in_((DeliveryStatus.ACCEPTED.value, DeliveryStatus.UNKNOWN.value)),
             of.updated_at > now - email.TOTAL_WINDOW,
         )
     )
-    return int(had or 0) >= BUYER_A_DAY
+    return int(had or 0) >= (SHOP_AN_ORDER_A_DAY if to_shop else BUYER_A_DAY)
 
 
 # -- sending it ------------------------------------------------------------------------------
@@ -318,10 +329,10 @@ class News:
     limit: int
     # The part was used up: they stand in MarkX only.
     no_room: int
-    # Of these, a shop's new orders.
-    new_orders: int
     # The mail server did not take them, or not in time, or nobody knows whether it did.
     not_taken: int
+    # Of both, a shop's new orders.
+    new_orders: int
 
 
 def news(db: Session, now: datetime) -> News:
@@ -332,14 +343,17 @@ def news(db: Session, now: datetime) -> News:
         select(
             counted(of.status == DeliveryStatus.ACCEPTED.value),
             counted(of.reason == Reason.EMAIL_PART_USED),
-            counted(of.reason == Reason.EMAIL_PART_USED, of.template == NEW_ORDER),
             counted(of.status.in_(not_taken)),
+            counted(
+                of.template == NEW_ORDER,
+                or_(of.reason == Reason.EMAIL_PART_USED, of.status.in_(not_taken)),
+            ),
         ).where(of.channel == CHANNEL.value, of.updated_at > now - email.TOTAL_WINDOW)
     ).one()
     return News(
         sent=int(row[0]),
         limit=email.parts(db).orders,
         no_room=int(row[1]),
-        new_orders=int(row[2]),
-        not_taken=int(row[3]),
+        not_taken=int(row[2]),
+        new_orders=int(row[3]),
     )

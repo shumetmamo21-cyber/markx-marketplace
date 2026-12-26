@@ -1951,8 +1951,8 @@
     "newsMailSent": "የተላኩ፦ {sent}፣ ቢበዛ {limit}",
     "newsMailNoRoom": "ይህ የኢሜይሎች ክፍል ስላለቀ ሊላኩ ያልቻሉ፦ {count}። በማርክኤክስ ውስጥ አሉ።",
     "newsMailNoRoomNone": "ቦታ በማጣት ሳይላክ የቀረ፦ የለም",
-    "newsMailNotTaken": "የኢሜይል ሰርቨሩ ያልተቀበላቸው፣ በጊዜው ያልተቀበላቸው፣ ወይም ምናልባት ያልተቀበላቸው፦ {count}። አዲስ ትዕዛዝ ላላቸው ሱቆች ይደውሉ።",
-    "newsMailCall": "ከእነሱ መካከል አዲስ ትዕዛዞች፦ {count}። ለእነዚህ ሱቆች ይደውሉ።"
+    "newsMailNotTaken": "የኢሜይል ሰርቨሩ ያልተቀበላቸው፣ በጊዜው ያልተቀበላቸው፣ ወይም ምናልባት ያልተቀበላቸው፦ {count}። በማርክኤክስ ውስጥ አሉ።",
+    "newsMailCall": "ከእነዚህ ውስጥ አዲስ ትዕዛዞች፦ {count}። ለእነዚህ ሱቆች ይደውሉ።"
   },
   "labels": {
     "staffRole": {

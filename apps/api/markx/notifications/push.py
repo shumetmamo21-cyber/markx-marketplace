@@ -221,7 +221,7 @@ def _lost_after_sending(exc: BaseException) -> bool:
     of the connection that comes bare came while the answer was waited for."""
     if isinstance(exc, (URLError, ConnectionRefusedError)):
         return False
-    return isinstance(exc, (ConnectionError, HTTPException))
+    return isinstance(exc, (OSError, HTTPException))
 
 
 class BotApiPushSender:

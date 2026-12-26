@@ -8106,7 +8106,7 @@
             "type": "integer"
           },
           "new_orders": {
-            "description": "Of `no_room`, a shop's new orders: these shops are to be called.",
+            "description": "Of `no_room` and `not_taken`, a shop's new orders: these shops are to be called.",
             "title": "New Orders",
             "type": "integer"
           },

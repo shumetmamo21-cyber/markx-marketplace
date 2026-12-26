@@ -76,8 +76,8 @@ describe("the figures of these emails on Operations", () => {
     expect(full).toContain(fill(t.admin.newsMailSent, { sent: 117, limit: 120 }));
     expect(full).toContain(fill(t.admin.newsMailNoRoom, { count: 7 }));
     expect(full).toContain(fill(t.admin.newsMailCall, { count: 3 }));
-    // Only buyers' news was held back: no shop has to be called for it.
-    expect(await page({ sent: 72, limit: 120, no_room: 7, new_orders: 0, not_taken: 0 })).not.toContain(fill(t.admin.newsMailCall, { count: 0 }));
+    // Only buyers' news did not go: no shop has to be called for it.
+    expect(await page({ sent: 72, limit: 120, no_room: 7, new_orders: 0, not_taken: 2 })).not.toContain(fill(t.admin.newsMailCall, { count: 0 }));
     expect(full).toContain(fill(t.admin.newsMailNotTaken, { count: 2 }));
     expect(await page({ sent: 1, limit: 120, no_room: 0, new_orders: 0, not_taken: 0 })).toContain(t.admin.newsMailNoRoomNone);
     expect(await page(null)).not.toContain(t.admin.newsMailTitle);

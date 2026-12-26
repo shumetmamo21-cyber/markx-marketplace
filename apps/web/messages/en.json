@@ -1951,8 +1951,8 @@
     "newsMailSent": "Sent: {sent} of at most {limit}",
     "newsMailNoRoom": "Could not be sent, because this part of the emails is used up: {count}. They stand in MarkX.",
     "newsMailNoRoomNone": "Could not be sent for want of room: none",
-    "newsMailNotTaken": "Not taken by the mail server, not in time, or perhaps not: {count}. Call the shops that have a new order.",
-    "newsMailCall": "Among them are new orders: {count}. Call these shops."
+    "newsMailNotTaken": "Not taken by the mail server, not in time, or perhaps not: {count}. They stand in MarkX.",
+    "newsMailCall": "Of these, new orders: {count}. Call these shops."
   },
   "labels": {
     "staffRole": {

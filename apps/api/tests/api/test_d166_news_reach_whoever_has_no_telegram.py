@@ -33,6 +33,7 @@ from markx.notifications.push import (
     _no_chat,
     read_dev_push_outbox,
 )
+from markx.notifications.service import notify
 from markx.ops import checks
 from markx.orders import service
 from markx.orders.models import SellerOrder
@@ -589,7 +590,7 @@ def test_a_mail_server_that_takes_nothing_is_tried_again_while_the_news_is_true(
     assert (_mails(email_on, SHOP), len(_mails(email_on, BUYER))) == ([], 1)
     assert _by_email(db, "order.placed_for_seller")[0][1:] == ("failed", "email_too_late")
     shown = bazaar.staff.get("/admin/ops/status").json()["news_by_email"]
-    assert (shown["sent"], shown["no_room"], shown["not_taken"]) == (1, 0, 1)
+    assert shown == {"sent": 1, "limit": 120, "no_room": 0, "not_taken": 1, "new_orders": 1}
 
 
 def test_nobody_who_said_that_they_paid_is_told_to_pay(
@@ -630,9 +631,25 @@ def test_one_buyer_gets_only_so_many_and_a_shop_all_of_them(
     assert _by_email(db, "order.seller_confirmed") == [
         ("order.seller_confirmed", "skipped", "email_person_daily_limit")
     ]
-    _order(bazaar)
+    # A shop hears of every new order; of one order only so much more.
+    monkeypatch.setattr(order_email, "SHOP_AN_ORDER_A_DAY", 1)
+    for _ in range(2):
+        _order(bazaar)
     _work()
-    assert len(_mails(email_on, SHOP)) == 2
+    assert len(_mails(email_on, SHOP)) == 3
+    part = {"seller_id": str(bazaar.a_id), "seller_order_id": order["part"]}
+    for _ in range(2):
+        notify(
+            db,
+            _user(db, A_PHONE).id,
+            "order.talk_for_seller",
+            {**part, "order_code": order["code"]},
+        )
+        db.commit()
+        _work()
+    assert [r for _, _, r in _by_email(db, "order.talk_for_seller")] == [
+        None, "email_person_daily_limit",
+    ]  # fmt: skip
 
 
 def test_after_a_day_nobody_tries_any_more(
