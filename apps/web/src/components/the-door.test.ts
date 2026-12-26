@@ -23,7 +23,6 @@ import OrdersDeskPage from "../app/[lang]/admin/(desk)/orders/page";
 import { fill, type Messages } from "@/lib/i18n";
 import { actorWords } from "@/lib/labels";
 import { ReceivedPart, ShopReceived } from "./ReceivedPart";
-import { SellerOrderActions } from "./SellerOrderActions";
 
 const both = [["en", en], ["am", am]] as unknown as ["en" | "am", Messages][];
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -68,11 +67,6 @@ describe("the shop's page of an order (D-164)", () => {
       expect(shown.split(riders[0]!)).toHaveLength(2);
       expect(shown.indexOf(riders[0]!)).toBeLessThan(shown.indexOf(riders[1]!));
     }
-  });
-  it("offers the rider of before only for a parcel that goes out once more", () => {
-    const actions = (order: object) => renderToStaticMarkup(createElement(SellerOrderActions, { lang: "en", sellerId: ID, order, done: "", movedOn: "", trades: true, t: en } as never));
-    // The form opens with a press: the button itself is in e2e/the-door.mjs.
-    expect(actions(ORDER)).toContain(en.seller.dispatch);
   });
 });
 
