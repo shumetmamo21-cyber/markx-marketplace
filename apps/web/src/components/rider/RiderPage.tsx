@@ -7,6 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { forgetLink } from "@/lib/email-link";
 import { formatPrice } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
+import { mapHref, placeOf } from "@/lib/place";
 import { payWords, RIDER_REASONS, type RiderWords } from "@/lib/rider-words";
 import { sendOnce } from "@/lib/send-once";
 
@@ -100,6 +101,7 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
   if (view?.of !== token) return <p className="text-lg" role="status">{t.waits}</p>;
   const { is } = view;
   const { shop, delivery } = is;
+  const place = placeOf(delivery?.place);
   if (!delivery) return <Ended state={is.state} shop={shop} t={t} />;
   return (
     <div className="space-y-4" data-rider="open">
@@ -120,6 +122,7 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
             <div key={name}><dt className="text-base font-semibold">{name}</dt><dd className="whitespace-pre-line text-xl font-bold wrap-anywhere">{words}</dd></div>
           ) : null)}
         </dl>
+        {place ? <a href={mapHref(place, navigator.userAgent, r.mapName)} className={WHITE} data-map="">{r.openMap}</a> : null}
         {delivery.buyer.phone ? <Call phone={delivery.buyer.phone} words={r.callBuyer} look={GREEN} /> : null}
         {delivery.buyer.phone2 ? <Call phone={delivery.buyer.phone2} words={r.callSecond} look={WHITE} /> : null}
         {delivery.has_gate_photo ? <Gate token={token} t={t} /> : null}

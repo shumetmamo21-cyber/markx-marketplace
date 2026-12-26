@@ -198,6 +198,9 @@ class TrackingEvent(UUIDPrimaryKey, Base):
     __table_args__ = (
         in_check("status", ShipmentStatus),
         in_check("source", ("buyer", "seller", "rider", "staff", "system")),
+        CheckConstraint(
+            f"rider_phone is null or rider_phone ~ '{PHONE_PATTERN}'", name="rider_phone_format"
+        ),
         Index("ix_tracking_events_shipment_occurred", "shipment_id", "occurred_at"),
     )
 
@@ -208,6 +211,9 @@ class TrackingEvent(UUIDPrimaryKey, Base):
     note: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(Text, nullable=False)
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Who the parcel went out with that time (D-164): the shipment itself keeps only the last.
+    rider_name: Mapped[str | None] = mapped_column(Text)
+    rider_phone: Mapped[str | None] = mapped_column(Text)
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

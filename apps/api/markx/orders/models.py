@@ -567,6 +567,7 @@ class ReceivedQuestion(UUIDPrimaryKey, Base):
         in_check("cause", ReceivedCause),
         in_check("answer", ReceivedAnswer),
         in_check("decision", ReceivedDecision),
+        in_check("said_by", ("seller", "rider")),
         CheckConstraint("number > 0", name="number_positive"),
         CheckConstraint("answer_until > asked_at", name="time_to_answer"),
         CheckConstraint("(answer is null) = (answered_at is null)", name="answer_and_its_time"),
@@ -598,6 +599,8 @@ class ReceivedQuestion(UUIDPrimaryKey, Base):
     )
     number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     cause: Mapped[str] = mapped_column(Text, nullable=False)
+    # Who said that the delivery did not work (D-164); of a question from before, nobody knows.
+    said_by: Mapped[str | None] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     answer_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     answer: Mapped[str | None] = mapped_column(Text)

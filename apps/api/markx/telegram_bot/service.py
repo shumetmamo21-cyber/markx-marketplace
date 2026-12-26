@@ -289,6 +289,7 @@ class _OrderView:
     items: int
     collection: bool
     products: str  # the product names (F-26, D-104); "" if none
+    rider_known: bool  # whether somebody is named for the last time it went out
 
 
 def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) -> list[_OrderView]:
@@ -309,19 +310,19 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
             .group_by(OrderItem.seller_order_id)
         ).all()
     )
-    modes = dict(
-        db.execute(
-            select(Shipment.seller_order_id, Shipment.mode).where(Shipment.seller_order_id.in_(ids))
-        ).all()
-    )
+    parcels = {
+        parcel.seller_order_id: parcel
+        for parcel in db.scalars(select(Shipment).where(Shipment.seller_order_id.in_(ids)))
+    }
     names = products.for_seller_orders(db, ids, language)
     return [
         _OrderView(
             seller_order=s,
             code=codes[s.id],
             items=int(items.get(s.id) or 0),
-            collection=modes.get(s.id) == DeliveryMode.SHOP_COLLECTION,
+            collection=parcels[s.id].mode == DeliveryMode.SHOP_COLLECTION,
             products=names.get(s.id, ""),
+            rider_known=bool(parcels[s.id].rider_name or parcels[s.id].rider_phone),
         )
         for s in seller_orders
     ]
@@ -359,7 +360,10 @@ def _next_steps(view: _OrderView, language: str, now: datetime) -> list[list[dic
         status in (SellerOrderStatus.READY, SellerOrderStatus.DELIVERY_FAILED)
         and not view.collection
     ):
-        return [kb.sent_row(language, seller_order.id)]
+        rows = [kb.sent_row(language, seller_order.id)]
+        if status == SellerOrderStatus.DELIVERY_FAILED and view.rider_known:
+            rows.append(kb.same_rider_row(language, seller_order.id))
+        return rows
     return []
 
 
@@ -412,7 +416,13 @@ def _inbox(db: Session, press: Press) -> dict[str, Any]:
     return _reply(press, "\n".join(lines), kb.markup(rows))
 
 
-_DONE = {"a": "done_accepted", "dr": "done_declined", "r": "done_ready", "x": "done_sent"}
+_DONE = {
+    "a": "done_accepted",
+    "dr": "done_declined",
+    "r": "done_ready",
+    "x": "done_sent",
+    "y": "done_sent",
+}
 
 
 def _order_action(
@@ -460,14 +470,16 @@ def _order_action(
                 elif verb == "r":
                     orders.mark_ready(db, seller, member, seller_order.id)
                 else:
-                    orders.seller_dispatch(db, seller, member, seller_order.id)
+                    orders.seller_dispatch(
+                        db, seller, member, seller_order.id, same_rider=verb == "y"
+                    )
         except AppError as exc:
             logger.info("telegram bot action refused", extra={"outcome": exc.code})
             headline = error_text(exc.code, language, code)
         else:
             logger.info("telegram bot action", extra={"outcome": verb})
             headline = say(_DONE[verb], language, code=code)
-            if verb == "x" and rider_link.queue(db, press.user, member, seller_order.id):
+            if verb in ("x", "y") and rider_link.queue(db, press.user, member, seller_order.id):
                 headline = say("done_sent_with_link", language, code=code)
     db.refresh(seller_order)
     return _card(db, press, seller_order, headline)

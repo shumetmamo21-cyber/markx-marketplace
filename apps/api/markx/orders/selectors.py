@@ -26,7 +26,13 @@ from markx.catalog.models import ProductTranslation
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.core.money import Money
-from markx.delivery.models import MAX_HANDOVER_ATTEMPTS, DeliveryZone, Shipment, TrackingEvent
+from markx.delivery.models import (
+    MAX_HANDOVER_ATTEMPTS,
+    DeliveryZone,
+    Shipment,
+    ShipmentStatus,
+    TrackingEvent,
+)
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
@@ -418,6 +424,33 @@ def _tracking(
     return by_shipment
 
 
+def _name_the_riders(
+    db: Session,
+    events: dict[uuid.UUID, list[dict[str, Any]]],
+    shipments: dict[uuid.UUID, Shipment],
+) -> None:
+    """With whom the parcel went out each time (D-164), written beside "On its way" in the
+    history that the shop and staff read. The buyer's never says it."""
+    went: dict[uuid.UUID, list[tuple[str | None, str | None]]] = {}
+    for shipment_id, name, phone in db.execute(
+        select(TrackingEvent.shipment_id, TrackingEvent.rider_name, TrackingEvent.rider_phone)
+        .where(
+            TrackingEvent.shipment_id.in_([shipment.id for shipment in shipments.values()]),
+            TrackingEvent.status == ShipmentStatus.OUT_FOR_DELIVERY,
+        )
+        .order_by(TrackingEvent.occurred_at, TrackingEvent.id)
+    ):
+        went.setdefault(shipment_id, []).append((name, phone))
+    for part_id, shipment in shipments.items():
+        riders = went.get(shipment.id, [])
+        if riders and riders[-1] == (None, None):
+            # It went out before the history kept this: the last one stands on the parcel.
+            riders[-1] = (shipment.rider_name, shipment.rider_phone)
+        sent = [e for e in events.get(part_id, []) if e["to_status"] == "out_for_delivery"]
+        for event, (name, phone) in zip(reversed(sent), reversed(riders), strict=False):
+            event["rider_name"], event["rider_phone"] = name, phone
+
+
 def _shipment_out(
     shipment: Shipment, events: list[dict[str, Any]], *, show_rider: bool
 ) -> dict[str, Any]:
@@ -473,6 +506,8 @@ def _buyer_order_out(
     thumbs = _thumbs(db, items)
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
+    if for_staff:
+        _name_the_riders(db, events, shipments)
     problems = _problems(db, ids)
     now = datetime.now(UTC)
     # Where the buyer pays, and what they said of it (D-132): in full only on
@@ -822,6 +857,7 @@ def seller_orders(
     thumbs = _thumbs(db, items)
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
+    _name_the_riders(db, events, shipments)
     problems = _problems(db, ids)
     reversed_fees = _reversed_fees(db, ids)
     free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
@@ -860,11 +896,12 @@ def seller_order(
         raise NotFound("order_not_found", "That order was not found.")
     found, order = row
     ids = [found.id]
-    shipments, items = _shipments(db, ids), _items(db, ids)
+    shipments, items, events = _shipments(db, ids), _items(db, ids), _events(db, ids)
+    _name_the_riders(db, events, shipments)
     payments, missing = _digital_payments(db, seller_id, [(found, order)])
     asked, talks = _asked_and_said(db, [found])
     return _seller_order_out(
-        order, found, items.get(found.id, []), _events(db, ids).get(found.id, []),
+        order, found, items.get(found.id, []), events.get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
         problem=_problems(db, ids).get(found.id), thumbs=_thumbs(db, items),

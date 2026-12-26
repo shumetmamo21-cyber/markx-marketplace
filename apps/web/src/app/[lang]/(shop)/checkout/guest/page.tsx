@@ -16,7 +16,7 @@ import { getGuestCheckoutTerms, getMe } from "@/lib/session";
 import { isLite } from "@/lib/lite-server";
 import { titled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
-import { zonesWithAreas } from "@/lib/zones";
+import { areasToChoose } from "@/lib/zones";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout/guest">) => titled(params, (t) => t.guest.title);
 
@@ -45,8 +45,8 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("guest", t.digital), steps: t.steps }}
-        zones={zonesWithAreas(zones)}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("guest", t.digital), steps: t.steps, place: t.place }}
+        zones={areasToChoose(zones)}
         terms={terms}
         lite={lite}
         intro={

@@ -15,7 +15,7 @@ import { paymentLabels } from "@/lib/labels";
 import { tellNextPage } from "@/lib/next-page";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { CHOICE, LINK } from "@/lib/ui";
-import { zoneOf } from "@/lib/zones";
+import { type ZoneChoice, zoneOf } from "@/lib/zones";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextNeeded, PaymentChoices, ReviewStep, SignInAgain, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
@@ -26,7 +26,6 @@ import { ProblemNotice } from "./Resilience";
 
 type Schemas = components["schemas"];
 type Address = Schemas["AddressOut"];
-type Zone = Schemas["ZoneOut"];
 type Payment = Schemas["CheckoutIn"]["payment_method"];
 
 const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
@@ -37,7 +36,7 @@ const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 // paid to the shop before release, so never in cash, and the review step shows
 // the digital order notice the API sends. `empty`: what the page says while
 // nothing is in the cart.
-export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: Zone[]; empty: ReactNode; lite?: boolean }) {
+export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "place"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: ZoneChoice[]; empty: ReactNode; lite?: boolean }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();

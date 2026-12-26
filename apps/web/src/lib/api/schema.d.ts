@@ -3559,6 +3559,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/addresses/{address_id}/map-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take Map Point Away
+         * @description The address stays, without its point on the map. Orders that were placed keep theirs.
+         */
+        delete: operations["take_map_point_away_api_v1_me_addresses__address_id__map_point_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/data-requests": {
         parameters: {
             query?: never;
@@ -9773,6 +9793,13 @@ export interface components {
              */
             to_time: string;
         };
+        /** PlaceOnTheMap */
+        PlaceOnTheMap: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
         /** PriceChangeOut */
         PriceChangeOut: {
             /**
@@ -10674,6 +10701,11 @@ export interface components {
              * Format: date-time
              */
             asked_at: string;
+            /**
+             * By Rider
+             * @default false
+             */
+            by_rider: boolean;
             /** Can Answer */
             can_answer: boolean;
             /**
@@ -11045,6 +11077,8 @@ export interface components {
             payment_method: string | null;
             /** Payment Reference */
             payment_reference: string;
+            /** @description Where the buyer was when they pressed the button for it, for the phone's own map. */
+            place: components["schemas"]["PlaceOnTheMap"] | null;
             /** To Pay Santim */
             to_pay_santim: number;
             /** Zone */
@@ -12492,6 +12526,10 @@ export interface components {
             occurred_at: string;
             /** Reason */
             reason: string | null;
+            /** Rider Name */
+            rider_name?: string | null;
+            /** Rider Phone */
+            rider_phone?: string | null;
             /** To Status */
             to_status: string;
         };
@@ -19384,6 +19422,37 @@ export interface operations {
         };
     };
     remove_my_gate_photo_api_v1_me_addresses__address_id__gate_photo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_map_point_away_api_v1_me_addresses__address_id__map_point_delete: {
         parameters: {
             query?: never;
             header?: never;

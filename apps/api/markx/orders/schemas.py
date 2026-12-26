@@ -339,6 +339,9 @@ class StatusEventOut(ApiModel):
     actor_type: str
     reason: str | None
     occurred_at: datetime
+    # With whom the parcel went out that time (D-164): for the shop and for staff only.
+    rider_name: str | None = None
+    rider_phone: str | None = None
 
 
 class SellerContactOut(ApiModel):
@@ -453,6 +456,8 @@ class ReceivedOut(ApiModel):
     decision: Literal["delivered", "not_delivered"] | None
     decision_reason: str | None
     decided_at: datetime | None
+    # Whether it was the rider who said that the delivery did not work (D-164).
+    by_rider: bool = False
 
 
 class OrderMessageOut(ApiModel):

@@ -3,6 +3,7 @@
 // what it allows and sends the guest's choices.
 
 import { type ErrorTexts, apiErrorText, type Locale, type Messages } from "./i18n";
+import type { Place } from "./place";
 
 /** A refusal in words for the guest's page: the guest checkout's own words
  * first (kept in its own section, so no other page carries them, D-107's
@@ -40,6 +41,8 @@ export type GuestForm = {
   area: string;
   landmark: string;
   notes: string;
+  /** The point on the map, taken with a press (D-164). */
+  place?: Place | null;
 };
 
 /** The guest's details as the API reads them (`GuestDetailsIn`): trimmed,
@@ -52,5 +55,6 @@ export function guestDetails(form: GuestForm) {
     delivery_area_id: form.area,
     landmark: form.landmark.trim(),
     driver_notes: notes || null,
+    ...form.place,
   };
 }

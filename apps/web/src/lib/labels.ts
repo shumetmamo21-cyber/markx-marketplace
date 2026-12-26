@@ -35,6 +35,12 @@ export function codeLabel<Group extends LabelGroup>(t: { labels: Pick<Messages["
   return labels[code] ?? code;
 }
 
+/** Who moved an order, in the staff's history of it (D-164). */
+export function actorWords(t: Pick<Messages, "labels"> & { orders: Pick<Messages["orders"], "byRider"> }, actor: string): string {
+  if (actor === "rider") return t.orders.byRider;
+  return codeLabel(t, actor === "system" ? "actorType" : "author", actor);
+}
+
 /** How a closed shop ended, for staff: refused; closed before MarkX had decided, so that its
  * "waiting for review" is over (D-155); or closed after it had been approved. */
 export function closedAs(t: { admin: Pick<Messages["admin"], "closedUndecided">; labels: Pick<Messages["labels"], "reviewState" | "sellerStatus"> }, reviewState: string): string {

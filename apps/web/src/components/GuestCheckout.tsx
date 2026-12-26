@@ -16,17 +16,18 @@ import { type Method, useOrdering } from "@/lib/ordering";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
+import type { ZoneChoice } from "@/lib/zones";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
+import { PlaceNow } from "./PlaceNow";
 import { ProblemNotice } from "./Resilience";
 import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
 
 type Schemas = components["schemas"];
-type Zone = Schemas["ZoneOut"];
 type Terms = Schemas["GuestCheckoutTermsOut"];
 type Payment = Schemas["GuestCheckoutIn"]["payment_method"];
 
@@ -154,8 +155,8 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps"> & { digital: DigitalWords<"guest"> };
-  zones: Zone[];
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "place"> & { digital: DigitalWords<"guest"> };
+  zones: ZoneChoice[];
   terms: Terms;
   intro: ReactNode;
   empty: ReactNode;
@@ -210,7 +211,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
     },
   });
 
-  const edit = (field: keyof GuestForm) => (event: { target: { value: string } }) => {
+  const edit = (field: Exclude<keyof GuestForm, "place">) => (event: { target: { value: string } }) => {
     const value = event.target.value;
     setForm((current) => ({ ...current, [field]: value }));
     change();
@@ -314,8 +315,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             <select name="area" required value={area} onChange={edit("area")} className={FIELD}>
               <option value="" disabled>{c.chooseArea}</option>
               {zones.map((zone) => (
-                <optgroup key={zone.id} label={lang === "am" ? zone.name_am : zone.name_en}>
-                  {zone.areas.filter((a) => a.is_active).map((a) => (
+                <optgroup key={zone.code} label={lang === "am" ? zone.name_am : zone.name_en}>
+                  {zone.areas.filter((a) => a.is_active !== false).map((a) => (
                     <option key={a.id} value={a.id}>{lang === "am" ? a.name_am : a.name_en}</option>
                   ))}
                 </optgroup>
@@ -326,6 +327,14 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             <span className="block text-sm font-semibold">{c.landmark}</span>
             <input name="landmark" required minLength={3} value={form.landmark} onChange={edit("landmark")} className={FIELD} />
           </label>
+          <PlaceNow
+            words={t.place}
+            place={form.place ?? null}
+            onPlace={(place) => {
+              setForm((current) => ({ ...current, place }));
+              change();
+            }}
+          />
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{c.notes}</span>
             <input name="notes" value={form.notes} onChange={edit("notes")} className={FIELD} />

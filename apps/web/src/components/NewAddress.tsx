@@ -8,24 +8,29 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, type Locale } from "@/lib/i18n";
 import { refusedNumber } from "@/lib/phone";
+import type { Place } from "@/lib/place";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import type { ZoneChoice } from "@/lib/zones";
 
 import { useSay } from "./Notices";
 import { PageLink } from "./PageLink";
+import { PlaceNow } from "./PlaceNow";
 import { ProblemNotice } from "./Resilience";
 
 type Address = components["schemas"]["AddressOut"];
-type Zone = components["schemas"]["ZoneOut"];
 
 /** A new saved address (C-08), on the account page and, where `onSaved` takes
  * it, at checkout. `next`: the page it is on, for whoever has to sign in again
  * first. `onClose`: it was opened beside addresses that are there already, and
  * can be closed again. */
-export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { lang: Locale; t: AddressTexts; zones: Zone[]; form?: Ref<HTMLFormElement>; next: string; onSaved?: (address: Address) => void; onClose?: () => void }) {
+export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { lang: Locale; t: AddressTexts; zones: ZoneChoice[]; form?: Ref<HTMLFormElement>; next: string; onSaved?: (address: Address) => void; onClose?: () => void }) {
   const c = t.checkout;
   const { busy, act } = useActing({ reads: !onSaved });
   const say = useSay();
   const [failed, setFailed] = useState<{ code: string; text: string } | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  // Each address that was saved: the next one begins without the point of the one before.
+  const [saved, setSaved] = useState(0);
   return (
     <form
       ref={form}
@@ -49,6 +54,7 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
               delivery_area_id: text("area"),
               landmark: text("landmark"),
               driver_notes: text("notes") || null,
+              ...place,
             },
           });
           if (error || !data) {
@@ -60,6 +66,8 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
           }
           // The same address is not saved twice.
           element.reset();
+          setPlace(null);
+          setSaved((n) => n + 1);
           if (onSaved) onSaved(data);
           else say?.(c.addressSaved);
           return true;
@@ -80,8 +88,8 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
         <select name="area" required defaultValue="" className={FIELD}>
           <option value="" disabled>{c.chooseArea}</option>
           {zones.map((zone) => (
-            <optgroup key={zone.id} label={lang === "am" ? zone.name_am : zone.name_en}>
-              {zone.areas.filter((a) => a.is_active).map((a) => (
+            <optgroup key={zone.code} label={lang === "am" ? zone.name_am : zone.name_en}>
+              {zone.areas.filter((a) => a.is_active !== false).map((a) => (
                 <option key={a.id} value={a.id}>{lang === "am" ? a.name_am : a.name_en}</option>
               ))}
             </optgroup>
@@ -92,6 +100,7 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
         <span className="block text-sm font-semibold">{c.landmark}</span>
         <input name="landmark" required minLength={3} className={FIELD} />
       </label>
+      <PlaceNow key={saved} words={t.place} place={place} onPlace={setPlace} />
       <label className="space-y-1">
         <span className="block text-sm font-semibold">{c.notes}</span>
         <input name="notes" className={FIELD} />

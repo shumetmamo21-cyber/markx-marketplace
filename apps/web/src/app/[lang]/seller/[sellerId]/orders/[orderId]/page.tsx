@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
@@ -21,8 +22,9 @@ import { getMessages } from "@/lib/messages";
 import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { sellerOrderWords } from "@/lib/order-words";
+import { mapHref, placeOf } from "@/lib/place";
 import { passOnWords } from "@/lib/rider-words";
-import { CARD, HEADING, LINK } from "@/lib/ui";
+import { BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPayPart";
 import { Note } from "@/components/Note";
@@ -33,6 +35,7 @@ import { ProductThumb } from "@/components/ProductThumb";
 import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { RiderLink } from "@/components/seller/RiderLink";
+import { RiderThen } from "@/components/RiderThen";
 import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
 import { shopRefuses } from "@/lib/session";
@@ -58,6 +61,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const order = allowed(await readOrder(lang, sellerId, orderId));
   if (!order) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
+  const place = placeOf(order.buyer);
+  const agent = place ? ((await headers()).get("user-agent") ?? "") : "";
   const trades = (await shopRefuses(sellerId, "handle_orders", true)) !== "seller_not_active";
   // Undefined when they could not be read: the page then says so.
   const photos = order.problem
@@ -259,9 +264,15 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           {order.buyer ? (
             <>
               {order.buyer.recipient_name ? <p className="wrap-anywhere">{fill(s.recipient, { name: order.buyer.recipient_name })}</p> : null}
-              {order.buyer.phone ? <p><a href={`tel:${order.buyer.phone}`} className={`${LINK} underline`}>{fill(s.buyerPhone, { phone: order.buyer.phone })}</a></p> : null}
               {order.buyer.landmark ? <p className="wrap-anywhere">{fill(s.landmark, { landmark: order.buyer.landmark })}</p> : null}
               {order.buyer.driver_notes ? <p className="whitespace-pre-line wrap-anywhere">{fill(s.notes, { notes: order.buyer.driver_notes })}</p> : null}
+              {/* Both numbers that the buyer gave, and the point on the map, each with one press (D-164). */}
+              <div className="flex flex-wrap gap-2 pt-2 empty:hidden">
+                {([[order.buyer.phone, t.rider.callBuyer], [order.buyer.phone2, t.rider.callSecond]] as const).map(([phone, words]) => phone ? (
+                  <a key={words} href={`tel:${phone}`} className={BUTTON_QUIET}><span>{words} <bdi dir="ltr">{phone}</bdi></span></a>
+                ) : null)}
+                {place ? <a href={mapHref(place, agent, t.rider.mapName)} rel="noopener noreferrer" className={BUTTON_QUIET} data-map="">{t.rider.openMap}</a> : null}
+              </div>
             </>
           ) : null}
           {gate ? (
@@ -285,6 +296,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
                 <li key={index}>
                   <span className="font-semibold">{statusLabel(t, event.to_status, order.delivery_method)}</span>
                   <span className="text-slate"> · {formatDateTime(event.occurred_at, lang)}{event.actor_type === "rider" ? ` · ${t.orders.byRider}` : null}</span>
+                  <RiderThen event={event} t={t.orders} />
                   {reason ? <span className="block break-words text-slate">{reason}</span> : null}
                 </li>
               );

@@ -9297,6 +9297,25 @@
         "title": "PerformanceOut",
         "type": "object"
       },
+      "PlaceOnTheMap": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "PlaceOnTheMap",
+        "type": "object"
+      },
       "PriceChangeOut": {
         "additionalProperties": false,
         "properties": {
@@ -11705,6 +11724,11 @@
             "title": "Asked At",
             "type": "string"
           },
+          "by_rider": {
+            "default": false,
+            "title": "By Rider",
+            "type": "boolean"
+          },
           "can_answer": {
             "title": "Can Answer",
             "type": "boolean"
@@ -12561,6 +12585,17 @@
             "title": "Payment Reference",
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceOnTheMap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the buyer was when they pressed the button for it, for the phone's own map."
+          },
           "to_pay_santim": {
             "title": "To Pay Santim",
             "type": "integer"
@@ -12585,6 +12620,7 @@
           "landmark",
           "notes",
           "has_gate_photo",
+          "place",
           "paid",
           "to_pay_santim",
           "payment_method",
@@ -16536,6 +16572,28 @@
               }
             ],
             "title": "Reason"
+          },
+          "rider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name"
+          },
+          "rider_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Phone"
           },
           "to_status": {
             "title": "To Status",
@@ -28144,6 +28202,50 @@
         "summary": "Set My Gate Photo",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{address_id}/map-point": {
+      "delete": {
+        "description": "The address stays, without its point on the map. Orders that were placed keep theirs.",
+        "operationId": "take_map_point_away_api_v1_me_addresses__address_id__map_point_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Address Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Map Point Away",
+        "tags": [
+          "me"
         ]
       }
     },

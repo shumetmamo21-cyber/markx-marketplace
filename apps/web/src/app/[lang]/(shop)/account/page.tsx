@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, MessageLanguageForm, NameForm, RemoveAddress, SignOutEverywhere } from "@/components/AccountForms";
+import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, MessageLanguageForm, NameForm, RemoveAddress, SignOutEverywhere, TakePlaceAway } from "@/components/AccountForms";
 import { AddEmailForm, ChangePasswordForm, CorrectEmailForm, SendConfirmation } from "@/components/EmailSettings";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
@@ -31,7 +31,8 @@ import { openShop } from "@/lib/shops";
 import { telegramOffWords } from "@/lib/telegram-off-words";
 import { titled } from "@/lib/title";
 import { BADGE, BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
-import { zonesWithAreas } from "@/lib/zones";
+import { placeOf } from "@/lib/place";
+import { areasToChoose } from "@/lib/zones";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/account">) {
   const view = accountView((await searchParams).show);
@@ -216,6 +217,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                       {address.driver_notes ? <p className="text-sm text-slate">{address.driver_notes}</p> : null}
                     </div>
                   </div>
+                  {placeOf(address) ? <TakePlaceAway addressId={address.id} t={text} /> : null}
                   <RemoveAddress addressId={address.id} t={text} />
                   <GatePhoto addressId={address.id} url={address.gate_photo_url ?? null} landmark={address.landmark} open={view === "all"} t={text} />
                 </li>
@@ -223,7 +225,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             </ul>
             <details className={`${CARD} px-4 pb-4 pt-2`} open={view !== "all" && saved === 0}>
               <FoldTitle>{a.addressAdd}</FoldTitle>
-              {zones.data ? <NewAddress lang={lang} next={accountHref(lang, "addresses")} zones={zonesWithAreas(zones.data)} t={{ checkout: addressWords(t.checkout), apiErrors }} /> : <NotLoaded t={t} />}
+              {zones.data ? <NewAddress lang={lang} next={accountHref(lang, "addresses")} zones={areasToChoose(zones.data)} t={{ checkout: addressWords(t.checkout), place: t.place, apiErrors }} /> : <NotLoaded t={t} />}
             </details>
           </Notices>
         </section>
