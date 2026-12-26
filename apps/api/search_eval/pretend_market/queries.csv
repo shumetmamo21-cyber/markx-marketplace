@@ -1,0 +1,301 @@
+query,expected,kind,mistake,source
+samsung phone,samsung-a15-128gb,english,no,made up
+keypad phone,button-phone-dual-sim|itel-torch-phone|big-button-senior-phone,english,no,made up
+phone cases,clear-cover-samsung-a15|iphone-14-wallet-case,english,no,made up
+screen protecter,glass-protector-iphone-13,english,yes,made up
+office telephone,cordless-home-telephone|office-corded-phone,english,no,made up
+phone holder,metal-desk-phone-stand|car-phone-holder,english,no,made up
+tablet for kids,kids-tablet-7-inch,english,no,made up
+labtop,hp-15-core-i5|used-dell-latitude|macbook-air-m1,english,yes,made up
+used laptop,used-dell-latitude,english,no,made up
+keyboard,amharic-keyboard-usb,english,no,made up
+printer ink,black-ink-cartridge,english,no,made up
+wifi ruter,wifi-router-4-antenna,english,yes,made up
+scanner,document-scanner-a4,english,no,made up
+hard drive,external-hard-disk-1tb|ssd-512gb-internal,english,no,made up
+televison,smart-tv-43-android|led-tv-32-inch|qled-tv-55-4k,english,yes,made up
+tv remote,samsung-tv-remote,english,no,made up
+projecter,home-office-projector,english,yes,made up
+satellite dish,satellite-dish-90cm,english,no,made up
+bluetooth speeker,waterproof-bluetooth-speaker,english,yes,made up
+phone charger,fast-charger-25w|solar-phone-charger|wireless-charging-pad|car-charger-two-usb,english,no,made up
+laptop charger,hp-laptop-charger,english,no,made up
+powerbank,power-bank-20000,english,no,made up
+earphones,white-wired-earphones|bluetooth-earbuds-case|noise-cancel-headphones,english,no,made up
+flashlight,rechargeable-torch,english,no,made up
+selfi stick,selfie-stick-remote,english,yes,made up
+white shirt,mens-white-shirt-l,english,no,made up
+black dress,black-evening-dress|black-abaya-long,english,no,made up
+jeans for women,high-waist-womens-jeans,english,no,made up
+mens socks,mens-socks-6-pairs,english,no,made up
+underwear for women,cotton-bra-36b|womens-panties-5,english,no,made up
+lether belt,mens-black-leather-belt,english,yes,made up
+baseball cap,black-baseball-cap,english,no,made up
+hijab scarf,hijab-assorted-colours,english,no,made up
+womens jacket,womens-winter-coat|womens-denim-jacket|womens-short-jacket,english,no,made up
+sweater,grey-hoodie|green-school-jumper|mens-wool-sweater,english,no,made up
+wedding dress,white-wedding-gown,english,no,made up
+ladies sandals,womens-flat-sandals|wedge-sandals-strap,english,no,made up
+white sneekers,white-sneakers-unisex,english,yes,made up
+school shoes,kids-black-school-shoes,english,no,made up
+women shoes,womens-leather-shoes-38|womens-flat-sandals|red-high-heels-37|white-sneakers-unisex|womens-ankle-boots|beige-ballet-flats|gold-heeled-shoes|wedge-sandals-strap,english,no,made up
+shoe laces,black-shoelaces,english,no,made up
+mens wallet,mens-leather-wallet,english,no,made up
+leather handbag,womens-leather-handbag,english,no,made up
+silver ring,womens-silver-ring,english,no,made up
+ladies watch,gold-ladies-watch,english,no,made up
+neckless,gold-plated-necklace|silver-cross-necklace,english,yes,made up
+travel bag,large-wheeled-suitcase|travel-duffel-50l|hiking-backpack-40l,english,no,made up
+ethiopian traditional dress,embroidered-habesha-kemis|girls-habesha-dress-6y|oromo-dress-beads|couple-habesha-set|gurage-traditional-dress|tigray-tilfi-dress,english,no,made up
+habesha clothes for men,mens-habesha-outfit|mens-white-kuta|couple-habesha-set|mens-embroidered-suit-eth,english,no,made up
+bride cape,bridal-kaba-cape,english,no,made up
+dining table,dining-table-six-chairs,english,no,made up
+couch,l-shaped-grey-sofa|sofa-3-2-1-brown|folding-sofa-bed,english,no,made up
+matress,foam-mattress-120|double-sponge-mattress,english,yes,made up
+shoe rack,shoe-rack-5-level,english,no,made up
+stool,adjustable-bar-stool|small-wooden-stool,english,no,made up
+book shelf,wooden-bookshelf,english,no,made up
+refrigirator,fridge-200-litre|double-door-fridge,english,yes,made up
+dinner plates,ceramic-plates-6,english,no,made up
+spoons and forks,steel-spoons-forks,english,no,made up
+coffee grinder,electric-coffee-grinder,english,no,made up
+electric stove,electric-stove-two-plate,english,no,made up
+clay coffee pot,clay-jebena,english,no,made up
+carpet for living room,living-room-carpet,english,no,made up
+wall mirror,round-wall-mirror,english,no,made up
+baby blankit,soft-baby-blanket,english,yes,made up
+sofa cover,stretch-sofa-cover,english,no,made up
+face cream,oily-skin-face-cream,english,no,made up
+tooth brush,toothbrush-4-pack,english,no,made up
+hair conditoner,hair-conditioner,english,yes,made up
+perfume for women,womens-floral-perfume,english,no,made up
+incense,frankincense-250g|incense-sticks-10,english,no,made up
+car battery,car-battery-70ah,english,no,made up
+shock absorbers,front-shock-absorber,english,no,made up
+car seat cover,car-seat-covers,english,no,made up
+motorcycle,motorbike-125cc|electric-motorbike,english,no,made up
+bike for kids,kids-bike-training-wheels|kids-tricycle,english,no,made up
+straw basket,handwoven-mesob-large|handmade-straw-basket,english,no,made up
+amharic novel,amharic-novel-paperback|amharic-novel-ebook,english,no,made up
+childrens story book,childrens-story-book,english,no,made up
+blue pen,blue-pens-box-50,english,no,made up
+printer paper,a4-paper-ream,english,no,made up
+dumbell,dumbbells-10kg-pair,english,yes,made up
+ping pong,table-tennis-set,english,no,made up
+goalkeeper glovs,goalkeeper-gloves,english,yes,made up
+baby stroler,folding-baby-stroller,english,yes,made up
+baby crib,baby-cot-net,english,no,made up
+teddy bear,big-teddy-bear,english,no,made up
+cooking oil,cooking-oil-5l,english,no,made up
+laundry detergent,washing-powder-3kg,english,no,made up
+toilet papper,toilet-paper-10,english,yes,made up
+broom,long-handle-broom,english,no,made up
+air conditoner,air-conditioner-12000,english,yes,made up
+spaghetti,spaghetti-500g,english,no,made up
+clothes iron,steam-iron,english,no,made up
+driving licence questions,driving-test-questions,english,no,made up
+learn english,learn-english-pdf,english,no,made up
+wedding invitation card,wedding-invitation-design,english,no,made up
+gospel songs,gospel-mezmur-album,english,no,made up
+microsoft ofice,microsoft-office-licence,english,yes,made up
+itunes card,itunes-gift-card,english,no,made up
+ቴክኖ ስልክ,tecno-spark-20,amharic,no,made up
+ጎግል ፒክስል,pixel-7a-unlocked,amharic,no,made up
+ቁልፍ ያለው ስልክ,button-phone-dual-sim|itel-torch-phone|big-button-senior-phone,amharic,no,made up
+የአይፎን ከቨር,iphone-14-wallet-case,amharic,no,made up
+የቤት ስልክ,cordless-home-telephone|office-corded-phone,amharic,no,made up
+የልጆች ታብሌት,kids-tablet-7-inch,amharic,no,made up
+ላፕቶብ,hp-15-core-i5|used-dell-latitude|macbook-air-m1,amharic,yes,made up
+ዴስክቶፕ ኮምፒውተር,desktop-set-22-monitor|gaming-pc-ryzen-5,amharic,no,made up
+ሞኒተር,monitor-24-full-hd,amharic,no,made up
+ሃርድ ዲስክ,external-hard-disk-1tb|ssd-512gb-internal,amharic,no,made up
+የላፕቶፕ ማቀዝቀዣ,laptop-cooling-pad,amharic,no,made up
+ፕሪተር,laser-printer-mono,amharic,yes,made up
+ቲቪ,smart-tv-43-android|led-tv-32-inch|qled-tv-55-4k,amharic,no,made up
+43 ኢንች ቴሌቪዥን,smart-tv-43-android,amharic,no,made up
+ሪሲቨር,hd-satellite-receiver,amharic,no,made up
+የቲቪ መስቀያ,tv-wall-bracket,amharic,no,made up
+ዲቪዲ ማጫወቻ,dvd-player-usb,amharic,no,made up
+ስፒከሮች,waterproof-bluetooth-speaker|home-theatre-5-1|soundbar-subwoofer,amharic,no,made up
+የሞባይል ቻርጀር,fast-charger-25w|solar-phone-charger|wireless-charging-pad|car-charger-two-usb,amharic,no,made up
+ታይፕ ሲ ገመድ,usb-c-cable-2m,amharic,no,made up
+የጆሮ ማዳመጫ,white-wired-earphones|bluetooth-earbuds-case|noise-cancel-headphones,amharic,no,made up
+ፎቶ ካሜራ,digital-camera-20mp,amharic,no,made up
+የባትሪ ድንጋይ,aa-batteries-8,amharic,no,made up
+የሚያነቃ ሰዓት,led-alarm-clock,amharic,no,made up
+ገመድ አልባ ቻርጀር,wireless-charging-pad,amharic,no,made up
+ቲሸርቶች,plain-cotton-tshirt|polo-shirt-collar,amharic,no,made up
+የቆዳ ጃኬት,mens-brown-leather-jacket,amharic,no,made up
+የወንድ ሙሉ ልብስ,navy-suit-slim-fit|mens-habesha-outfit|mens-embroidered-suit-eth,amharic,no,made up
+ቬሎ,white-wedding-gown,amharic,no,made up
+የዝናብ ልብስ,yellow-raincoat,amharic,no,made up
+የአንገት ልብስ,burgundy-wool-scarf,amharic,no,made up
+የወንድ ሱሪ,mens-blue-jeans-32|khaki-cargo-trousers|grey-formal-trousers,amharic,no,made up
+ሹርብ,grey-hoodie|green-school-jumper|mens-wool-sweater,amharic,yes,made up
+የነፍሰ ጡር ቀሚስ,maternity-dress-cotton,amharic,no,made up
+ካናቴራ,plain-cotton-tshirt|mens-white-vest,amharic,no,made up
+የሩጫ ጫማ,mens-running-shoes-42,amharic,no,made up
+ሂል ጫማ,red-high-heels-37|gold-heeled-shoes,amharic,no,made up
+ታኬታ ጫማ,football-boots-studs,amharic,no,made up
+ሸራ ጫም,navy-canvas-shoes|kids-canvas-shoes,amharic,yes,made up
+የዝናብ ቦት,knee-high-rubber-boots,amharic,no,made up
+የጫማ ቀለም,black-shoe-polish,amharic,no,made up
+የትምህርት ቤት ቦርሳ,blue-school-backpack,amharic,no,made up
+የአንገት ሃብል,gold-plated-necklace|silver-cross-necklace,amharic,no,made up
+የወንድ የእጅ ሰአት,steel-wrist-watch-men,amharic,no,made up
+የጋብቻ ቀለበት,wedding-ring-pair,amharic,no,made up
+የቁልፍ መያዣ,leather-key-ring,amharic,no,made up
+ሻንታ,large-wheeled-suitcase|travel-duffel-50l,amharic,yes,made up
+የሀበሻ ቀሚሶች,embroidered-habesha-kemis|girls-habesha-dress-6y|oromo-dress-beads|couple-habesha-set|gurage-traditional-dress|tigray-tilfi-dress,amharic,no,made up
+የኦሮሞ ባህል ልብስ,oromo-dress-beads,amharic,no,made up
+የትግራይ ቀሚስ,tigray-tilfi-dress,amharic,no,made up
+ለጥንዶች የሀበሻ ልብስ,couple-habesha-set,amharic,no,made up
+ፍራሾች,foam-mattress-120|double-sponge-mattress,amharic,no,made up
+የሳሎን ሶፋ,l-shaped-grey-sofa|sofa-3-2-1-brown|folding-sofa-bed,amharic,no,made up
+የቢሮ ጠረፔዛ,office-desk-drawers,amharic,yes,made up
+ፋይል ማስቀመጫ ካቢኔት,steel-filing-cabinet,amharic,no,made up
+ተወዛዋዥ ወንበር,wooden-rocking-chair,amharic,no,made up
+የልጆች ማጥኛ ጠረጴዛ,kids-study-table,amharic,no,made up
+ፍሪጆች,fridge-200-litre|double-door-fridge,amharic,no,made up
+መጥበሻ,nonstick-frying-pan-28|small-egg-pan,amharic,no,made up
+ቢላዋ,knife-set-wood-block,amharic,no,made up
+የእንጀራ ምጣድ,electric-injera-mitad,amharic,no,made up
+የጋዝ ምድጃ,gas-stove-4-burner,amharic,no,made up
+የልብስ ማጠብያ ማሽን,washing-machine-7kg,amharic,yes,made up
+ፔርሙዝ,thermos-flask-2l,amharic,no,made up
+የውሃ ብርጭቆ,drinking-glasses-6,amharic,no,made up
+ፎቶ ፍሬም,picture-frame-a4,amharic,no,made up
+የጠረጴዛ መብራት,fabric-table-lamp,amharic,no,made up
+ሰው ሰራሽ አበባ,artificial-flowers-vase,amharic,no,made up
+የጥርስ ሳሙ,mint-toothpaste,amharic,yes,made up
+ሊፕስቲክ,matte-red-lipstick,amharic,no,made up
+የፀጉር ማድርቂያ,hair-dryer-2000w,amharic,yes,made up
+ሎሽን,shea-body-lotion,amharic,no,made up
+ምላጭ,razors-5-pack,amharic,no,made up
+የሽቶ ስጦታ,perfume-gift-set,amharic,no,made up
+የወንድ ሺቶ,mens-perfume-100ml,amharic,yes,made up
+የሞተር ዘይት,engine-oil-5w30,amharic,no,made up
+የመኪና ምጣፍ,rubber-car-mats,amharic,yes,made up
+ጎማ መንፊያ,tyre-inflator-12v|bicycle-hand-pump,amharic,no,made up
+ሄሜት,full-face-helmet,amharic,yes,made up
+ብስክሌቶች,mountain-bike-26|kids-bike-training-wheels|kids-tricycle,amharic,no,made up
+መሶብ,handwoven-mesob-large,amharic,no,made up
+የእንጨት መስቀል,carved-lalibela-cross,amharic,no,made up
+መዝገበ ቃላ,amharic-english-dictionary,amharic,yes,made up
+እርሳስ,pencils-eraser-12|colour-pencils-24,amharic,no,made up
+ቅርጫት ኳሥ,basketball-size-7,amharic,yes,made up
+መሮጫ ማሽን,folding-treadmill,amharic,no,made up
+የህጻን ጡጦ,baby-bottle-250ml,amharic,no,made up
+የልጆች መጫዎቻ,girls-doll|remote-control-car|building-blocks-100|kids-puzzle-60|big-teddy-bear,amharic,yes,made up
+የምሳ እቃ,school-lunch-box,amharic,no,made up
+ሩዝ,basmati-rice-5kg,amharic,no,made up
+የተቆላ ቡን,roasted-coffee-1kg,amharic,yes,made up
+የእቃ ማጠቢያ ሳሙና,lemon-dish-liquid,amharic,no,made up
+የውሻ ምግም,dry-dog-food-10kg,amharic,yes,made up
+ጓጉንቸር,padlock-3-keys,amharic,no,made up
+ሲቪ ናሙና,cv-template-word,amharic,no,made up
+የቤት ኪራይ ውል,house-rental-contract,amharic,no,made up
+ሎጎ ዲዛን,vector-logo-pack,amharic,yes,made up
+ኢትዮ ጃዝ ሙዚቃ,ethio-jazz-album-mp3,amharic,no,made up
+አንቲቫይርስ,antivirus-1-year,amharic,yes,made up
+ፕሌስቴሽን ካርድ,playstation-gift-card,amharic,yes,made up
+yetecno silk,tecno-spark-20,latin_amharic,no,made up
+yagelegele iphone,iphone-13-used,latin_amharic,no,made up
+yesilk shifan,clear-cover-samsung-a15|iphone-14-wallet-case,latin_amharic,no,made up
+yebiro slk,office-corded-phone,latin_amharic,no,made up
+yelijoch tablet,kids-tablet-7-inch,latin_amharic,no,made up
+yesilk maskemecha lemekina,car-phone-holder,latin_amharic,no,made up
+yagelegele labtop,used-dell-latitude,latin_amharic,no,made up
+yekompiter kibord,amharic-keyboard-usb,latin_amharic,no,made up
+yeprinter qelem,black-ink-cartridge,latin_amharic,no,made up
+televijin,smart-tv-43-android|led-tv-32-inch|qled-tv-55-4k,latin_amharic,no,made up
+yetv rimot,samsung-tv-remote,latin_amharic,no,made up
+radyo,solar-hand-radio,latin_amharic,no,made up
+yesilk charjer,fast-charger-25w|solar-phone-charger|wireless-charging-pad|car-charger-two-usb,latin_amharic,no,made up
+yemekina charjer,car-charger-two-usb,latin_amharic,no,made up
+yejoro madamcha,white-wired-earphones|bluetooth-earbuds-case|noise-cancel-headphones,latin_amharic,yes,made up
+yeij batri,rechargeable-torch,latin_amharic,no,made up
+yecamera makomia,tall-camera-tripod,latin_amharic,no,made up
+yewond shemiz,mens-white-shirt-l,latin_amharic,no,made up
+yemata kemis,black-evening-dress,latin_amharic,no,made up
+jins suri,mens-blue-jeans-32|high-waist-womens-jeans,latin_amharic,no,made up
+yeset pant,womens-panties-5,latin_amharic,no,made up
+yewond qebeto,mens-black-leather-belt,latin_amharic,no,made up
+yewend kumta,mens-sport-shorts,latin_amharic,no,made up
+yeset jaket,womens-winter-coat|womens-denim-jacket|womens-short-jacket,latin_amharic,no,made up
+qoda jacket,mens-brown-leather-jacket,latin_amharic,no,made up
+yezinab libs,yellow-raincoat,latin_amharic,no,made up
+yelijoch tuta,kids-winter-tracksuit,latin_amharic,no,made up
+yeset chama,womens-leather-shoes-38|womens-flat-sandals|red-high-heels-37|white-sneakers-unisex|womens-ankle-boots|beige-ballet-flats|gold-heeled-shoes|wedge-sandals-strap,latin_amharic,no,made up
+yelijoch cahma,kids-black-school-shoes|soft-baby-shoes|kids-canvas-shoes,latin_amharic,yes,made up
+netela chama,house-slippers|rubber-shower-slippers|mens-flip-flops,latin_amharic,no,made up
+nech sniker,white-sneakers-unisex,latin_amharic,no,made up
+yechama kir,black-shoelaces,latin_amharic,no,made up
+yerucha chama,mens-running-shoes-42,latin_amharic,no,made up
+yeset borsa,womens-leather-handbag|silver-glitter-clutch|canvas-tote-bag,latin_amharic,no,made up
+yekis borsa,mens-leather-wallet,latin_amharic,no,made up
+yetmhrt bet borsa,blue-school-backpack,latin_amharic,no,made up
+yebir qelebet,womens-silver-ring,latin_amharic,no,made up
+yanget habll,gold-plated-necklace|silver-cross-necklace,latin_amharic,yes,made up
+yeset seat werk,gold-ladies-watch,latin_amharic,no,made up
+yehabesha qemis,embroidered-habesha-kemis|girls-habesha-dress-6y|oromo-dress-beads|couple-habesha-set|gurage-traditional-dress|tigray-tilfi-dress,latin_amharic,no,made up
+yewond habesha libs,mens-habesha-outfit|mens-white-kuta|couple-habesha-set|mens-embroidered-suit-eth,latin_amharic,no,made up
+netela,netela-with-tibeb|netela-shawl-green,latin_amharic,no,made up
+yegurage kemis,gurage-traditional-dress,latin_amharic,no,made up
+yebiro wenber,swivel-office-chair,latin_amharic,no,made up
+wenebr,swivel-office-chair|dining-table-six-chairs|white-plastic-chair|adjustable-bar-stool|wooden-rocking-chair|balcony-bench|baby-high-chair,latin_amharic,yes,made up
+yemigib terepeza,dining-table-six-chairs,latin_amharic,no,made up
+sofa alga,folding-sofa-bed,latin_amharic,no,made up
+yenchet alga,wooden-bed-150cm,latin_amharic,no,made up
+frash,foam-mattress-120|double-sponge-mattress,latin_amharic,no,made up
+yebiro terepzea,office-desk-drawers,latin_amharic,yes,made up
+yechama mederderya,shoe-rack-5-level,latin_amharic,no,made up
+makezkeza,fridge-200-litre|double-door-fridge|chest-freezer-300l,latin_amharic,no,made up
+frij,fridge-200-litre|double-door-fridge,latin_amharic,no,made up
+yejus mefcha,juice-blender,latin_amharic,no,made up
+yebuna sini,coffee-cups-12,latin_amharic,no,made up
+yebuna mefhca,electric-coffee-grinder,latin_amharic,yes,made up
+yegaz midja,gas-stove-4-burner,latin_amharic,no,made up
+yeinjera mitad,electric-injera-mitad,latin_amharic,no,made up
+bilawa,knife-set-wood-block,latin_amharic,no,made up
+bircihko,drinking-glasses-6|tea-glasses-12,latin_amharic,yes,made up
+mankiya ena shuka,steel-spoons-forks,latin_amharic,no,made up
+yesalon mintaf,living-room-carpet,latin_amharic,no,made up
+wefram bird libs,thick-blanket,latin_amharic,no,made up
+megaerja,living-room-curtain-3m,latin_amharic,yes,made up
+yegidgida seat,wooden-wall-clock,latin_amharic,no,made up
+yefit kirem,oily-skin-face-cream,latin_amharic,no,made up
+yetirs samuna,mint-toothpaste,latin_amharic,no,made up
+yetirs brsh,toothbrush-4-pack,latin_amharic,no,made up
+yetsegur maderkia,hair-dryer-2000w,latin_amharic,no,made up
+yeset shtio,womens-floral-perfume,latin_amharic,yes,made up
+yemekina shito,lemon-car-freshener,latin_amharic,no,made up
+yemekina batir,car-battery-70ah,latin_amharic,yes,made up
+yemekina gmoa,car-tyre-195-65-r15,latin_amharic,yes,made up
+yemotor zeyt,engine-oil-5w30,latin_amharic,no,made up
+motor syakl,motorbike-125cc|electric-motorbike,latin_amharic,yes,made up
+yelijoch saykl,kids-bike-training-wheels|kids-tricycle,latin_amharic,no,made up
+masinqo,masinko-beginner,latin_amharic,no,made up
+yesinde kirchta,handwoven-mesob-large|handmade-straw-basket,latin_amharic,yes,made up
+yamargna lib weled,amharic-novel-paperback|amharic-novel-ebook,latin_amharic,no,made up
+eskirpto,blue-pens-box-50,latin_amharic,yes,made up
+yetemari debter,exercise-books-12,latin_amharic,no,made up
+egir kwas,football-size-5,latin_amharic,no,made up
+yetiopia maliya,ethiopia-team-jersey,latin_amharic,yes,made up
+yehitsan gari,folding-baby-stroller,latin_amharic,no,made up
+yehtsan tuto,baby-bottle-250ml,latin_amharic,no,made up
+yelijoch mechawecha,girls-doll|remote-control-car|building-blocks-100|kids-puzzle-60|big-teddy-bear,latin_amharic,no,made up
+yemigb zeyt,cooking-oil-5l,latin_amharic,no,made up
+sikuar,white-sugar-1kg,latin_amharic,no,made up
+ruz 5 kilo,basmati-rice-5kg,latin_amharic,no,made up
+yesift wereket,toilet-paper-10,latin_amharic,yes,made up
+metergiya,long-handle-broom,latin_amharic,yes,made up
+yelibs samna,washing-powder-3kg,latin_amharic,yes,made up
+yewusha migib,dry-dog-food-10kg,latin_amharic,no,made up
+menja fikad fetena,driving-test-questions,latin_amharic,no,made up
+yebet kiray wul,house-rental-contract,latin_amharic,no,made up
+yeserg tiri kard,wedding-invitation-design,latin_amharic,no,made up
+yelidte kard,birthday-card-design,latin_amharic,yes,made up
+yemezmru album,gospel-mezmur-album,latin_amharic,yes,made up
+yeserg zefen,wedding-songs-mix,latin_amharic,no,made up
+yamargna metsafiya software,amharic-typing-software,latin_amharic,no,made up

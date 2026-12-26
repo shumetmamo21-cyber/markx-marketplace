@@ -292,9 +292,8 @@ def _described(
         says = says or named
     if not kinds and says:
         return tsv, None, spoken
-    if not kinds:
-        for name in own:
-            kinds |= words.kinds_of(name)[0]
+    by_category = {code for name in own for code in words.kinds_of(name)[0]}
+    kinds |= words.together_with(kinds, by_category) if kinds else by_category
     return tsv, kinds or None, spoken
 
 

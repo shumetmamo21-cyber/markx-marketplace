@@ -37,7 +37,7 @@ def _key(term: str) -> tuple[str, ...]:
 
 def of_staff(row: SearchWords) -> Meaning:
     return Meaning(
-        row.code, row.what, row.category, row.broader, tuple(row.english), tuple(row.amharic),
+        row.code, row.what, row.category, tuple(row.broader), tuple(row.english), tuple(row.amharic),
         tuple(row.latin), row.is_active,
     )  # fmt: skip
 
@@ -71,8 +71,8 @@ def current(db: Session) -> Words:
         written = [of_staff(row) for row in db.scalars(select(SearchWords))]
         synonyms = db.execute(
             select(SearchSynonym.term_normalized, SearchSynonym.expansion_normalized)
-        ).tuples()
-        also = dict(synonyms.all())
+        ).all()
+        also = dict(synonyms)
         words = Words(together(written) if written else shipped(), also)
         _kept = (stamp, words)
     return words

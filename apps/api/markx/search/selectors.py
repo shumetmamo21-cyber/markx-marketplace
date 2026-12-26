@@ -545,9 +545,11 @@ def search(
     fits: Any = literal(1, Integer)
     around: Any = literal(0, Integer)
     how_well: Any = literal(0, Integer)
+    exactly: Any = literal(0, Integer)
     if asked is not None:
         statement = statement.where(asked.is_there())
         fits, around, how_well = asked.fits(), asked.around(), asked.how_well()
+        exactly = asked.is_exactly()
 
     path = _category_path(db, category)
     if path is not None:
@@ -634,7 +636,7 @@ def search(
     # Without words, the order of the home page's "Popular" (P-123-2).
     relevance = (
         *(
-            (fits.desc(), around.desc(), how_well.desc(), in_stock.desc())
+            (fits.desc(), around.desc(), how_well.desc(), exactly.desc(), in_stock.desc())
             if normalized
             else (
                 SearchDocument.popularity.desc(),

@@ -23,7 +23,7 @@ from __future__ import annotations
 import csv
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import product
@@ -34,8 +34,10 @@ from markx.core.ethiopic import detect_script, is_ethiopic_char, normalize_text
 GOODS = "goods"
 # What stands around the goods: said of them, never sold by itself.
 AROUND = ("who", "colour", "material", "size", "condition")
+# A name that must be there, as people write it in both letters.
+BRAND = "brand"
 FILLER, HEAD = "filler", "head"
-WHAT = (GOODS, *AROUND, FILLER, HEAD)
+WHAT = (GOODS, *AROUND, BRAND, FILLER, HEAD)
 ENGLISH, AMHARIC, LATIN = "en", "am", "la"
 
 LONGEST_TERM = 5
@@ -70,7 +72,10 @@ def _amharic_end(word: str) -> str:
     last, rest = word[-1], word[:-1]
     # What stays must be a word: ቡና is coffee, and so is it in የቡና.
     stays = len(rest) - (rest[0] in _BEGINNINGS)
-    if last in "ንና" and stays >= 2:  # the object; "and"
+    if last == "ና" and stays >= 2:  # "and"
+        return rest
+    # The object: only behind another ending, for ፍሬን is a brake and ፍሬ a fruit.
+    if last == "ን" and (rest[-1] in "ውችዎ" or _order(rest[-1]) == 1) and stays >= 2:
         return rest
     if last == "ቹ":  # the shoes: ጫማዎቹ
         return rest + "ች"
@@ -202,6 +207,12 @@ def near_keys(word: str) -> list[str]:
     keys = {bare}
     if len(bare) >= 3:
         keys.update(bare[:i] + bare[i + 1 :] for i in range(len(bare)))
+    if word.isascii():
+        # Two letters that make one sound may stand apart: cahma, for chama.
+        plain = "".join(char for char in word if char not in _VOWEL)
+        keys.add(f"#{plain}")
+        if len(plain) >= 4:
+            keys.update(f"#{plain[:i]}{plain[i + 1 :]}" for i in range(len(plain)))
     return sorted(keys)
 
 
@@ -250,29 +261,46 @@ def _letters(a: str, b: str) -> int:
     return row[-1]
 
 
-def distance(typed: str, meant: str) -> float:
-    """How far apart two words are: 0 when they sound the same, 1 for one other consonant."""
+def distance(typed: str, meant: str, *, by_letters: bool = False) -> float:
+    """How far apart two words are: 0 when they sound the same, about 1 for one other
+    consonant; `FAR` when nobody would mean the one by the other. `by_letters`: both are
+    English, where another sound is another word ("learn", "yarn")."""
     a, b = sound(typed), sound(meant)
-    far = _weighted(a, b)
+    alike = _weighted(a, b) + (0.25 if a[:1] != b[:1] else 0.0)
+    far = alike if alike <= (0.4 if by_letters else 0.1 + 0.15 * len(a)) else FAR
     if detect_script(typed) == detect_script(meant):
         # A slip of the finger does not follow the sound.
-        far = min(far, _letters(typed, meant) * 0.95)
-    return far + (0.25 if a[:1] != b[:1] else 0.0)
+        slips = _letters(typed, meant)
+        # One Amharic letter is a whole syllable.
+        if slips <= (1 if len(typed) < 8 else 2) and len(typed) >= (3 if typed.isascii() else 2):
+            far = min(far, slips * 0.7)
+        return far
+    return far + 0.2
 
 
-def farthest(typed: str) -> float:
-    """How far a word may be from what somebody typed and still be meant."""
-    return min(0.2 + 0.2 * len(sound(typed)), 2.0)
+FAR = 9.0
+# Two words that are about as near as each other may both have been meant.
+MARGIN = 0.15
 
 
-def nearest(typed: str, words: Iterable[str], most: int = 4) -> list[tuple[str, float]]:
+def nearest(
+    typed: str,
+    words: Iterable[str],
+    most: int = 4,
+    margin: float = MARGIN,
+    english: Container[str] = (),
+) -> list[tuple[str, float]]:
     """The words that were meant, the nearest first: none that is much farther than the best."""
-    limit = farthest(typed)
-    found = sorted((far, word) for word in words if (far := distance(typed, word)) <= limit)
+    latin = typed.isascii()
+    found = sorted(
+        (far, word)
+        for word in words
+        if (far := distance(typed, word, by_letters=latin and word in english)) < FAR
+    )
     if not found:
         return []
     best = found[0][0]
-    return [(word, far) for far, word in found if far <= best + 0.25][:most]
+    return [(word, far) for far, word in found if far <= best + margin][:most]
 
 
 # -- the list ------------------------------------------------------------------------------
@@ -283,7 +311,7 @@ class Meaning:
     code: str
     what: str
     category: str | None
-    broader: str | None
+    broader: tuple[str, ...]
     english: tuple[str, ...]
     amharic: tuple[str, ...]
     latin: tuple[str, ...]
@@ -311,7 +339,7 @@ def shipped() -> dict[str, Meaning]:
         rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
     return {
         row["code"]: Meaning(
-            row["code"], row["what"], row["category"] or None, row["broader"] or None,
+            row["code"], row["what"], row["category"] or None, _several(row["broader"]),
             _several(row["english"]), _several(row["amharic"]), _several(row["latin"]),
         )
         for row in rows
@@ -332,15 +360,31 @@ class Unit:
     opens_rest: bool = False
     # What staff added for exactly these words (AD-07).
     also: tuple[str, ...] = ()
+    is_brand: bool = False
 
     @property
     def roots(self) -> tuple[str, ...]:
         return tuple(root(word) for word in self.words)
 
 
-_OPENS_REST = frozenset(
-    {"for", "with", "without", "in", "from", "ያለው", "ያላቸው", "ያለ", "yale", "yalew"}
-)
+_OPENS_REST = frozenset({"for", "with", "without", "in", "from", "ባለ", "bale"})
+# "having": what stands before it is said of the goods. የሴቶች ሽቶ የአበባ መዓዛ ያለው is a perfume.
+_HAVING = frozenset({"ያለው", "ያላቸው", "ያላት", "yalew", "yale"})
+# How much of the goods, and not what: a pair of shoes, a box of chocolates.
+_MEASURES_OF = frozenset({"pair", "set", "box", "pack", "packet", "bag", "bottle", "carton", "piece",
+                          "jar", "can", "sack", "roll", "bundle", "cup", "tin", "basket"})  # fmt: skip
+# Where a name goes on to something else.
+_PARTS_OF_A_NAME = re.compile(r"[,;:()\[\]|/፣፤፡።•]|\s[-–—]\s")
+_COVERS = frozenset({"cover", "covers", "case", "cases", "ከቨር", "ሽፋን", "kever", "shifan"})
+# What stands behind a number: how much, and not what.
+UNITS_OF_MEASURE = frozenset({
+    "gb", "tb", "mb", "ml", "l", "kg", "g", "gm", "gram", "grams", "cm", "mm", "m", "w", "watt", "v",
+    "volt", "mah", "inch", "inches", "in", "pcs", "pc", "pieces", "piece", "x", "k", "hz", "a", "ah",
+    "litre", "litres", "liter", "liters", "kilo", "kilos", "meter", "meters", "metre", "metres", "years",
+    "year", "months", "month", "pages", "page", "sheets", "sheet", "pack", "person", "people", "size",
+    "hours", "ኪሎ", "ኪ", "ግራም", "ግ", "ሊትር", "ሊ", "ሚሊ", "ሜትር", "ሜ", "ሳ", "ሴሜ", "ሳሜ", "ኢንች", "ፍሬ", "ጂቢ", "ጊባ",
+    "ቴራ", "ዋት", "ቮልት", "ገጽ", "ዓመት", "አመት", "ወር", "ሰው", "ሰዎች", "ጥቅል", "ጥንድ", "እሽግ", "ፓኬት", "ቁጥር", "ሳይዝ", "ሰዓት",
+})  # fmt: skip
 _JOINS = frozenset({"and", "plus", "or", "እና", "ena", "ina"})
 
 
@@ -352,12 +396,17 @@ class Words:
     _index: dict[tuple[str, ...], dict[str, set[str]]] = field(init=False)
     _joined: dict[str, tuple[str, ...]] = field(init=False)
     _tokens: dict[str, None] = field(init=False)
+    # Words of the list as they are written there, and those that are English alone.
+    _written: set[str] = field(init=False)
+    _english: set[str] = field(init=False)
     _near: dict[str, list[str]] = field(init=False)
     _above: dict[str, frozenset[str]] = field(init=False)
     _classes: frozenset[str] = field(init=False)
 
     def __post_init__(self) -> None:
         self._index, self._joined, self._tokens, self._near = {}, {}, {}, defaultdict(list)
+        self._written, self._english = set(), set()
+        latin: set[str] = set()
         for one in self.meanings.values():
             if not one.is_active:
                 continue
@@ -370,15 +419,24 @@ class Words:
                     self._joined.setdefault("".join(key), key)
                 for word in split(term):
                     self._tokens.setdefault(root(word))
+                    self._written.add(word)
+                    if language == ENGLISH:
+                        self._english.add(root(word))
+                    elif language == LATIN:
+                        latin.add(root(word))
+        self._english -= latin
         for token in self._tokens:
             for near in near_keys(token):
                 self._near[near].append(token)
         self._above = {}
         for code in self.meanings:
-            chain, at = [], self.meanings[code].broader
-            while at and at in self.meanings and at not in chain and at != code:
-                chain.append(at)
-                at = self.meanings[at].broader
+            chain: dict[str, None] = {}
+            waiting = list(self.meanings[code].broader)
+            while waiting:
+                at = waiting.pop()
+                if at in self.meanings and at != code and at not in chain:
+                    chain[at] = None
+                    waiting += self.meanings[at].broader
             self._above[code] = frozenset(chain)
         self._classes = frozenset(code for chain in self._above.values() for code in chain)
 
@@ -415,30 +473,36 @@ class Words:
     def knows(self, word: str) -> bool:
         return root(word) in self._tokens
 
-    def _forms(self, word: str, near: bool) -> list[tuple[str, bool]]:
-        """The roots a word may stand for, and whether each was typed or only meant."""
+    def _forms(self, word: str, near: bool) -> list[tuple[str, int]]:
+        """The roots a word may stand for: 0 as it was typed, 1 as it may have been meant, and
+        more for what counts only within a longer word: another way to read a word that is right
+        as it is, or one that is farther away."""
         plain = [root(word)]
         if word[0].isascii():
             plain += [root(form) for form in _latin_forms(word)]
-        known = [form for form in dict.fromkeys(plain) if form in self._tokens]
-        if known or not near or any(char.isdigit() for char in word) or len(sound(word)) < 3:
-            return [(form, False) for form in known or plain[:1]]
+        plain = list(dict.fromkeys(plain))
+        known = [form for form in plain if form in self._tokens]
+        typed = [(form, 0) for form in known or plain[:1]]
+        if not near or any(char.isdigit() for char in word) or len(sound(word)) < 3:
+            return typed
         candidates = {
-            token
-            for form in dict.fromkeys(plain)
-            for key in near_keys(form)
-            for token in self._near.get(key, ())
+            token for form in plain for key in near_keys(form) for token in self._near.get(key, ())
         }
         found: dict[str, float] = {}
-        for form in dict.fromkeys(plain):
-            for token, far in nearest(form, candidates):
-                found[token] = min(far, found.get(token, 9.0))
-        if found:
-            best = min(found.values())
-            meant = [token for token, far in sorted(found.items(), key=lambda one: (one[1], one[0]))
-                     if far <= best + 0.25]  # fmt: skip
-            return [(plain[0], False), *((token, True) for token in meant[:6])]
-        return [(plain[0], False)]
+        for form in plain:
+            for token, far in nearest(form, candidates, most=12, margin=FAR, english=self._english):
+                found[token] = min(far, found.get(token, FAR))
+        ranked = sorted(((far, token) for token, far in found.items() if token not in known))
+        if not ranked:
+            return typed
+        best = ranked[0][0]
+        return [
+            *typed,
+            *(
+                (token, 1 if not known and far <= best + MARGIN and place < 6 else 3)
+                for place, (far, token) in enumerate(ranked[:12])
+            ),
+        ]
 
     def begins(self, word: str) -> list[str]:
         """Meanings with a word that begins like this one: somebody is still typing."""
@@ -452,26 +516,41 @@ class Words:
                         codes.setdefault(code)
         return list(codes)[:12]
 
+    def together_with(self, kinds: set[str], category: Iterable[str]) -> set[str]:
+        """What a category says of goods whose name says what they are: a dress among the
+        traditional clothes is one of them. A speaker beside the TVs is none."""
+        theirs = self.above(code for code in kinds if not code.startswith("="))
+        return {
+            code
+            for one in category
+            if not one.startswith("=") and self._above.get(one, frozenset()) & theirs
+            for code in self.above([one])
+        }
+
     # -- reading ---------------------------------------------------------------------------
 
     def read(
         self, text: str, *, near: bool = False, as_they_are: frozenset[str] = frozenset()
     ) -> list[Unit]:
-        """`near`: also what was typed with a mistake. `as_they_are`: words that name something
-        else in this shop, a brand; and words of goods that need no other reading."""
+        """`near`: also what was typed with a mistake. `as_they_are`: the brands here. One that is
+        also the name of goods (Apple) names no goods."""
         words = split(text)
+        as_they_are = frozenset(word for word in as_they_are if self._names_goods(word))
         units: list[Unit] = []
         forms = [
-            [(root(word), False)] if word in as_they_are else self._forms(word, near)
-            for word in words
+            [(root(word), 0)] if word in as_they_are else self._forms(word, near) for word in words
         ]
         at = 0
         while at < len(words):
             unit = None
+            if at and words[at] in UNITS_OF_MEASURE and words[at - 1][-1].isdigit():
+                units.append(Unit((words[at],), what=FILLER))
+                at += 1
+                continue
             for length in range(min(LONGEST_TERM, len(words) - at), 0, -1):
                 if any(word in as_they_are for word in words[at : at + length]):
                     if length == 1:
-                        unit = Unit((words[at],), also=self._also((words[at],)))
+                        unit = Unit((words[at],), also=self._also((words[at],)), is_brand=True)
                     continue
                 unit = self._unit(tuple(words[at : at + length]), forms[at : at + length])
                 if unit is not None:
@@ -482,19 +561,28 @@ class Words:
         self._decide(units)
         return units
 
+    def _names_goods(self, word: str) -> bool:
+        return any(self.meanings[code].what == GOODS for code in self._index.get((root(word),), ()))
+
     def _also(self, words: tuple[str, ...]) -> tuple[str, ...]:
         found = self.also.get(" ".join(words))
         return (found,) if found else ()
 
     def _unit(
-        self, words: tuple[str, ...], forms: Sequence[Sequence[tuple[str, bool]]]
+        self, words: tuple[str, ...], forms: Sequence[Sequence[tuple[str, int]]]
     ) -> Unit | None:
         codes: dict[str, None] = {}
         meant: tuple[str, ...] = ()
-        # What was typed comes before what may have been meant.
-        ways = sorted(product(*forms), key=lambda way: sum(is_meant for _, is_meant in way))
+        # What was typed comes before what may have been meant, and one slip before two.
+        most = 13 if len(words) <= 2 else 4
+        ways = sorted(
+            product(*(form[:most] for form in forms)),
+            key=lambda way: sum(slip for _, slip in way),
+        )
         for way in ways:
-            guessed = any(is_meant for _, is_meant in way)
+            guessed = any(slip for _, slip in way)
+            if (len(way) == 1 and way[0][1] == 3) or sum(slip > 0 for _, slip in way) > 1:
+                continue
             if codes and guessed and not meant:
                 break
             key = tuple(form for form, _ in way)
@@ -544,55 +632,93 @@ class Words:
                 unit.codes = tuple(c for c in unit.codes if self.meanings[c].what == GOODS)
                 unit.what = GOODS
             elif whats:
-                unit.what = next(what for what in (*AROUND, FILLER, HEAD) if what in whats)
+                unit.what = next(w for w in (BRAND, *AROUND, FILLER, HEAD) if w in whats)
                 unit.codes = tuple(c for c in unit.codes if self.meanings[c].what == unit.what)
             if unit.what in (FILLER, HEAD):
                 unit.codes = ()
-            first = unit.words[0]
-            unit.opens_rest = first in _OPENS_REST or (
-                # ቻርጀር ለስልክ: a charger for a phone.
-                first[0] == "ለ" and len(unit.words) == 1 and len(first) >= 3 and bool(unit.codes)
-                and root(first) == root(first[1:]) and root(first) != first
-            )  # fmt: skip
+            unit.opens_rest = unit.words[0] in _OPENS_REST or self._leans_on(unit)
+
+    def _leans_on(self, unit: Unit) -> bool:
+        """ለስልክ, ከወይራ ዘይት, lemekina: written together with "for", "from" or "with"."""
+        first = unit.words[0]
+        if first in self._written and unit.what not in AROUND:
+            return False
+        if first[0] in "ለከበ":
+            return len(first) >= 3 and root(first) in self._tokens
+        return first.startswith("le") and len(first) >= 6 and root(first[2:]) in self._tokens
 
     def _heads(self, units: Sequence[Unit]) -> list[Unit]:
         """The units that say what it is: the last goods of each part that "and" joins, before
         the first "for"."""
+        units = self._without_having(units)
         heads: list[Unit] = []
         last: Unit | None = None
         for number, unit in enumerate(units):
-            if unit.opens_rest and (last is not None or heads):
-                if (
-                    unit.what != GOODS
-                    or number + 1 == len(units)
-                    or not any(
-                        one.what == GOODS and not one.opens_rest for one in units[number + 1 :]
-                    )
-                ):
-                    break
-                # ለስልክ ቻርጀር: what it is for stands first.
-                continue
-            if len(unit.words) == 1 and unit.words[0] in _JOINS:
+            words = unit.words
+            before = last is not None or bool(heads)
+            if words == ("of",) and last is not None and last.words[-1] not in _MEASURES_OF:
+                break
+            # ከ6 ወንበሮች ጋር: together with six chairs.
+            with_it = words[0][:1] == "ከ" and any("ጋር" in one.words for one in units[number:])
+            if before and (unit.opens_rest or with_it):
+                break
+            if len(words) == 1 and words[0] in _JOINS:
                 if last is not None:
                     heads.append(last)
                 last = None
-            elif unit.what == GOODS and not unit.opens_rest:
-                last = unit
-            elif unit.what == HEAD and last is not None:
-                last = Unit(unit.words)  # another thing, and not in the list
+            elif unit.what == GOODS and not (unit.opens_rest and len(words) == 1):
+                last = self._of_two(last, unit)
+                if words[-1][-1] == "ና" and words[-1] not in self._written:
+                    heads.append(last)  # ራኬቶችና ኳሶች: rackets and balls
+                    last = None
+            elif last is not None and (
+                unit.what == HEAD
+                or (unit.what is None and words[0].isascii() and words[0].isalpha()
+                    and len(words[0]) > 2 and last.words[-1].isascii() and not unit.is_brand)
+            ):  # fmt: skip
+                # Another thing, and not in the list: a TV bracket. In Amharic what stands
+                # behind the goods tells how they are: ወንበር ተሽከርካሪ.
+                last = Unit(words)
         if last is not None:
             heads.append(last)
         return heads
 
-    def head(self, units: Sequence[Unit]) -> Unit | None:
-        """What somebody looks for; None when the list does not say."""
+    def _of_two(self, last: Unit | None, unit: Unit) -> Unit:
+        """Two things side by side: the second is what it is, unless it only says once more, and
+        in a wider word, what the first said ("a novel book"), or is one of the words that
+        make another thing of anything ("a sofa cover")."""
+        if last is None or not last.codes:
+            return unit
+        if set(unit.codes) & self.above(last.codes):
+            return last
+        if len(unit.words) == 1 and unit.words[0] in _COVERS:
+            return Unit(unit.words)
+        return unit
+
+    def _without_having(self, units: Sequence[Unit]) -> list[Unit]:
+        out: list[Unit] = []
+        for unit in units:
+            if len(unit.words) == 1 and unit.words[0] in _HAVING and len(out) > 1:
+                said_of = out.pop()
+                while len(out) > 1 and out[-1].words[0][0] == "የ" and said_of.what != "who":
+                    out.pop()
+            else:
+                out.append(unit)
+        return out
+
+    def heads(self, units: Sequence[Unit]) -> list[Unit]:
+        """What somebody looks for, one or several ("cup and saucer"); nothing when the list
+        does not say."""
         heads = self._heads(units)
-        return heads[-1] if heads and heads[-1].codes else None
+        return heads if all(one.codes for one in heads) else []
 
     def kinds_of(self, name: str, brand: str | None = None) -> tuple[set[str], bool]:
-        """What a thing with this name is, with every broader meaning; and whether the name
-        says it. A name that says something the list does not know gives nothing, and True."""
+        """What a thing with this name is ("=shoe") and every broader meaning ("shoe"); and
+        whether the name says it. A name that says something the list does not know gives nothing, and True."""
         branded = frozenset(split(brand)) if brand else frozenset()
-        heads = self._heads(self.read(name, as_they_are=branded))
-        codes = {code for unit in heads for code in unit.codes}
-        return self.above(codes), bool(heads)
+        for part in _PARTS_OF_A_NAME.split(name):
+            heads = self._heads(self.read(part, as_they_are=branded))
+            if heads:
+                own = {code for unit in heads for code in unit.codes}
+                return self.above(own) | {f"={code}" for code in own}, True
+        return set(), False

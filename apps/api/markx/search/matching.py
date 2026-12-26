@@ -17,7 +17,7 @@ the search has no result, and shows it under "goods that are near".
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sqlalchemy import Integer, Text, and_, case, cast, false, func, literal, or_, select, true
@@ -28,9 +28,12 @@ from markx.catalog.models import Brand, Category
 from markx.search.models import SearchDocument, SearchShopWord
 from markx.search.vocabulary import current
 from markx.search.words import (
+    BRAND,
     FILLER,
     GOODS,
+    HEAD,
     OPPOSITE,
+    UNITS_OF_MEASURE,
     Unit,
     Words,
     distance,
@@ -44,6 +47,7 @@ TYPED, SAME, KIND, BEGINS, ALIKE, OF_CATEGORY = 6, 5, 4, 3, 2, 1
 _OWN = "AB"
 # So many words of the shops are compared with one that was typed with a mistake.
 _COMPARED = 500
+_SAME_NAME = 0.6
 
 
 def _lexeme(word: str) -> str:
@@ -65,11 +69,13 @@ def _meets(parts: Iterable[str]) -> Any:
     text = " | ".join(dict.fromkeys(parts))
     if not text:
         return false()
-    return SearchDocument.tsv.op("@@")(cast(literal(text, type_=Text), TSQUERY))
+    return SearchDocument.tsv.bool_op("@@")(cast(literal(text, type_=Text), TSQUERY))
 
 
 def _one_of(codes: Iterable[str]) -> Any:
-    return SearchDocument.kinds.op("&&")(cast(literal(sorted(codes), ARRAY(Text)), ARRAY(Text)))
+    return SearchDocument.kinds.bool_op("&&")(
+        cast(literal(sorted(codes), ARRAY(Text)), ARRAY(Text))
+    )
 
 
 @dataclass(slots=True)
@@ -129,9 +135,15 @@ class Plan:
     must: list[_Wanted]
     may: list[_Wanted]
     head: tuple[str, ...]
+    # Words that no goods here have, beside goods that are found without them.
+    without: list[str]
 
     def is_there(self) -> Any:
         return and_(true(), *(one.is_there() for one in self.must))
+
+    def is_exactly(self) -> Any:
+        """Of two that fit, a camera before a webcam for who looks for a camera."""
+        return case((_one_of([f"={code}" for code in self.head]), 1), else_=0)
 
     def fits(self) -> Any:
         """2: the goods that were asked for. 1: nobody can tell. 0: goods of another kind."""
@@ -192,6 +204,13 @@ def _brands_among(db: Session, words: Sequence[str]) -> frozenset[str]:
     )
 
 
+def _bare(word: str) -> str:
+    """Without "of": የትግራይ, yetecno."""
+    if word.startswith("ye") and len(word) >= 6:
+        return word[2:]
+    return root(word) if word[0] == "የ" else word
+
+
 def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list[str]]]:
     """For each word: whether some product has it, and else which of their words were meant."""
     out: dict[str, tuple[bool, list[str]]] = {}
@@ -201,8 +220,8 @@ def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list
             .where(
                 or_(
                     SearchShopWord.word == word,
-                    SearchShopWord.near.op("&&")(
-                        cast(literal(near_keys(word), ARRAY(Text)), ARRAY(Text))
+                    SearchShopWord.near.bool_op("&&")(
+                        cast(literal(near_keys(_bare(word)), ARRAY(Text)), ARRAY(Text))
                     ),
                 )
             )
@@ -251,40 +270,57 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
         begins: list[str] = []
         if len(unit.words) == 1 and (not unit.codes or unit.meant or (typing and is_last)):
             begins = [unit.words[0]] if len(unit.words[0]) > 1 or typing else []
-            if not unit.codes and not is_theirs and not alike and is_last:
+            if typing and not unit.codes and not is_theirs and not alike and is_last:
                 codes = words.begins(unit.words[0])
                 if codes:
                     unit.codes, unit.what = tuple(codes), GOODS
         also = [tuple(root(word) for word in one.split(" ")) for one in unit.also]
-        for one in unit.also:
-            more = [found for found in words.read(one) if found.codes and found.what == GOODS]
+        for expansion in unit.also:
+            more = [found for found in words.read(expansion) if found.codes and found.what == GOODS]
             if len(more) == 1:
                 unit.codes, unit.what = (*unit.codes, *more[0].codes), GOODS
         same = words.same(unit.codes)
         same += [("".join(one),) for one in same if len(one) == 2]
         wanted.append(_Wanted(unit, same, begins, [root(one) for one in alike], also))
 
-    head_unit = words.head(units)
-    head = head_unit.codes if head_unit is not None else ()
-    must = [one for one in wanted if one.unit is head_unit
-            or (one.unit.what in (None, "head") and not one.unit.codes and not _is_number(one.unit))
-            or (one.unit.what == GOODS and head_unit is None)]  # fmt: skip
+    heads = words.heads(units)
+    head = tuple(dict.fromkeys(code for unit in heads for code in unit.codes))
+    without: list[str] = []
+    must: list[_Wanted] = []
+    behind = False
+    for one in wanted:
+        unit = one.unit
+        if any(unit is other for other in heads):
+            behind = True
+            if unit is heads[-1]:
+                if len(heads) > 1:  # a spoon and a fork: either is an answer
+                    one.unit = replace(unit, codes=head)
+                    one.same = [*words.same(head), *one.same]
+                must.append(one)
+        elif unit.what == BRAND or (unit.what == GOODS and not heads):
+            must.append(one)
+        elif unit.what == HEAD and heads and not behind:
+            continue  # a filing cabinet: what it is comes after
+        elif unit.what in (None, HEAD) and not unit.codes and not _is_number(unit):
+            word = unit.words[0]
+            is_theirs, alike = theirs.get(word, (True, []))
+            if not heads or is_theirs or unit.also:
+                must.append(one)
+            elif not alike and word[0] != "የ" and not word.startswith("ye"):
+                # A brand that nobody sells: the goods are shown, and that it is missing.
+                without.append(word)
     if not must:
         must = wanted
     may = [one for one in wanted if not any(one is other for other in must)]
-    return Plan(words, must, may, head)
+    return Plan(words, must, may, head, without)
 
 
 def _has_digit(word: str) -> bool:
     return any(char.isdigit() for char in word)
 
 
-_MEASURES = frozenset({"gb", "tb", "mb", "ml", "l", "kg", "g", "cm", "mm", "m", "w", "v", "mah",
-                       "inch", "in", "pcs", "x", "k", "hz", "a", "ah", "ኪሎ", "ሊትር", "ኢንች"})  # fmt: skip
-
-
 def _is_number(unit: Unit) -> bool:
     """13, 42, 128gb, 20w: it says which one, and not what."""
     word = unit.words[0]
     rest = word.lstrip("0123456789")
-    return len(unit.words) == 1 and rest != word and (not rest or rest in _MEASURES)
+    return len(unit.words) == 1 and rest != word and (not rest or rest in UNITS_OF_MEASURE)

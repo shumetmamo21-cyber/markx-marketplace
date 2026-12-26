@@ -1,11 +1,11 @@
 what	code	category	broader	english	amharic	latin
-goods	phone	phones		phone; mobile; mobile phone; smartphone; smart phone; cell phone; cellphone; handset; telephone	ስልክ; ሞባይል; ሞባይል ስልክ; ስማርት ስልክ; ስማርትፎን; ስማርት ፎን; የእጅ ስልክ; ተንቀሳቃሽ ስልክ	silk; selk; slk; silik; mobayl; mobile silk; smart silk; yeij silk
+goods	phone	phones		phone; mobile; mobile phone; smartphone; smart phone; cell phone; cellphone; handset	ስልክ; ሞባይል; ሞባይል ስልክ; ስማርት ስልክ; ስማርትፎን; ስማርት ፎን; የእጅ ስልክ; ተንቀሳቃሽ ስልክ	silk; selk; slk; silik; mobayl; mobile silk; smart silk; yeij silk
 goods	feature-phone	phones	phone	feature phone; button phone; keypad phone	ባለ ቁልፍ ስልክ; ቁልፍ ስልክ	bale kulf silk; kulf silk
 goods	tablet	phones		tablet; tablet pc; ipad	ታብሌት; ታብሌት ኮምፒውተር; አይፓድ	tablet; tablat; aypad
 goods	smartwatch	phones	timepiece	smart watch; smartwatch; fitness band; fitness tracker; smart band	ስማርት ሰዓት; ስማርት ዋች	smart seat; smart sahat
 goods	sim-card	phones		sim card; sim	ሲም ካርድ; ሲም	sim kard
 goods	phone-case	electronics-accessories		phone case; phone cover; case; cover; back cover; mobile case; mobile cover; silicone case; phone casing	የስልክ ሽፋን; የስልክ ከቨር; ከቨር; የስልክ ኬዝ; ኬዝ; ስልክ መሸፈኛ; የሞባይል ሽፋን; የስልክ መሸፈኛ	yesilk shifan; yesilk kever; kever; keyz; yesilk case; yesilk meshefegna
-goods	screen-protector	electronics-accessories		screen protector; screen guard; tempered glass; screen glass	የስክሪን መከላከያ; ስክሪን ፕሮቴክተር; የስክሪን መስታወት; የስልክ መስታወት; ቴምፐርድ ግላስ	skrin protekter; yesilk mestawet; yeskrin mestawet
+goods	screen-protector	electronics-accessories		screen protector; screen guard; tempered glass; screen glass	የስክሪን መከላከያ; ስክሪን ፕሮቴክተር; የስክሪን መስታወት; የስልክ መስታወት; ቴምፐርድ ግላስ; የስክሪን መከላከያ መስታወት; የስልክ መከላከያ መስታወት	skrin protekter; yesilk mestawet; yeskrin mestawet
 goods	charger	electronics-accessories		charger; phone charger; fast charger; mobile charger; charging adapter; wall charger; charger adapter; charging head	ቻርጀር; የስልክ ቻርጀር; ቻርጅር; ቻርጀ; ቻርጅ ማድረጊያ; የሞባይል ቻርጀር; ፈጣን ቻርጀር; ባትሪ መሙያ	charjer; charger; yesilk charger; yesilk charjer; charj madregiya; batri memuya
 goods	wireless-charger	electronics-accessories	charger	wireless charger; charging pad	ዋየርለስ ቻርጀር; ገመድ አልባ ቻርጀር; ያለ ገመድ ቻርጀር	wayerles charjer; gemed alba charger
 goods	car-charger	electronics-accessories	charger	car charger	የመኪና ቻርጀር	yemekina charger; yemekina charjer
@@ -28,17 +28,17 @@ goods	battery	electronics-accessories		battery; batteries; aa battery; rechargea
 goods	adapter	electronics-accessories		adapter; adaptor; converter; plug adapter	አዳፕተር; አዳብተር; መቀየሪያ	adapter; adapter mekeyeria
 goods	extension-cord	electronics-accessories		extension cord; power strip; extension cable; socket extension; extension; multi socket; surge protector	ማራዘሚያ; ኤክስቴንሽን; የኤሌክትሪክ ማራዘሚያ; የሶኬት ማራዘሚያ; ኤክስቴንሽን ኬብል	marazemiya; ekstenshin; extenshin
 goods	solar-panel	electronics-accessories		solar panel; solar	ሶላር ፓናል; የፀሐይ ፓኔል; ሶላር; የፀሐይ ኃይል ማመንጫ	solar panel; soler
-goods	laptop	computers	computer	laptop; notebook computer; laptop computer; macbook; lap top	ላፕቶፕ; ላብቶፕ; ላፕ ቶፕ; ላፕቶፕ ኮምፒውተር; ማክቡክ	laptop; labtop; laptob
+goods	laptop	computers	computer	laptop; notebook computer; laptop computer; lap top	ላፕቶፕ; ላብቶፕ; ላፕ ቶፕ; ላፕቶፕ ኮምፒውተር	laptop; labtop; laptob
 goods	computer	computers		computer; pc; desktop computer; desktop; desktop pc; all in one pc	ኮምፒውተር; ኮምፒዩተር; ኮምፕዩተር; ዴስክቶፕ; ዴስክቶፕ ኮምፒውተር; የጠረጴዛ ኮምፒውተር	kompiter; komputer; compiuter; desktop; komputar
 goods	monitor	computers		monitor; computer monitor; computer screen; led monitor	ሞኒተር; የኮምፒውተር ስክሪን; የኮምፒውተር ሞኒተር; ስክሪን	moniter; yekomputer skrin; skrin
 goods	keyboard	computers		keyboard; computer keyboard; wireless keyboard; gaming keyboard	ኪቦርድ; ኪይቦርድ; የኮምፒውተር ኪቦርድ	kibord; keybord
 goods	mouse	computers		mouse; computer mouse; wireless mouse; gaming mouse	ማውስ; ማውዝ; የኮምፒውተር ማውስ; ዋየርለስ ማውስ	maus; mawus; mawz
 goods	mouse-pad	computers		mouse pad; mousepad; mouse mat	ማውስ ፓድ; የማውስ ምንጣፍ	maus pad
 goods	printer	computers		printer; laser printer; inkjet printer	ፕሪንተር; ማተሚያ; ማተሚያ ማሽን; ሌዘር ፕሪንተር	printer; pirinter; matemiya
-goods	printer-ink	computers		printer ink; ink cartridge; toner; toner cartridge; cartridge	የፕሪንተር ቀለም; ቶነር; ካርትሪጅ; የማተሚያ ቀለም	yeprinter kelem; toner
+goods	printer-ink	computers		printer ink; ink cartridge; toner; toner cartridge; cartridge	የፕሪንተር ቀለም; ቶነር; ካርትሪጅ; የማተሚያ ቀለም; ካርትሬጅ; የፕሪንተር ቀለም ካርትሬጅ	yeprinter kelem; toner
 goods	scanner	computers		scanner; document scanner	ስካነር; ሰነድ ስካነር	skaner; scaner
 goods	router	computers		router; wifi router; wi fi router; modem; wifi; mifi; pocket wifi; access point	ራውተር; ዋይፋይ ራውተር; ዋይፋይ; ሞደም; ዋይ ፋይ; ማይፋይ	rawter; wayfay; wifi; modem
-goods	webcam	computers	camera	webcam; web camera; web cam	ዌብካም; ዌብ ካሜራ	webkam
+goods	webcam	computers	camera	webcam; web camera; web cam	ዌብካም; ዌብ ካሜራ; የኮምፒውተር ካሜራ	webkam
 goods	ram	computers		ram; computer memory; laptop ram	ራም; የኮምፒውተር ራም	ram
 goods	laptop-bag	computers	bag	laptop bag; laptop backpack; laptop sleeve; computer bag	የላፕቶፕ ቦርሳ; የኮምፒውተር ቦርሳ	yelaptop borsa; yekomputer borsa
 goods	laptop-stand	computers		laptop stand; laptop table; laptop holder; cooling pad	የላፕቶፕ ማስቀመጫ; የላፕቶፕ መቆሚያ; የላፕቶፕ ማቆሚያ; ላፕቶፕ ማቀዝቀዣ	yelaptop makomiya; yelaptop maskemecha
@@ -50,12 +50,12 @@ goods	game-console	tv-and-audio		game console; playstation; ps4; ps5; xbox; vide
 goods	game-controller	tv-and-audio		game controller; gamepad; joystick; ps4 controller; ps5 controller	ጆይስቲክ; የጌም መቆጣጠሪያ; ጌም ፓድ	joystik; joystick
 goods	tv	tv-and-audio		tv; television; smart tv; led tv; flat screen tv; android tv	ቴሌቪዥን; ቲቪ; ቲቪ ስክሪን; ስማርት ቲቪ; ቴሌቭዥን; ቴሌቢዥን	tv; tivi; televijn; smart tivi; televizhn; telvijin
 goods	tv-stand	furniture	shelf	tv stand; tv table; tv cabinet; tv unit	የቲቪ ማስቀመጫ; የቴሌቪዥን ማስቀመጫ; የቲቪ ጠረጴዛ; የቲቪ ስታንድ; ቲቪ ስታንድ	yetv maskemecha; yetv stand; yetv terepeza
-goods	tv-mount	tv-and-audio		tv mount; tv bracket; wall mount; tv wall mount	የቲቪ መስቀያ; የቲቪ ግድግዳ መስቀያ	yetv meskeya; yetv mesqeya
+goods	tv-mount	tv-and-audio		tv mount; tv bracket; wall mount; tv wall mount; tv wall bracket; tv holder; wall bracket	የቲቪ መስቀያ; የቲቪ ግድግዳ መስቀያ	yetv meskeya; yetv mesqeya
 goods	remote-control	tv-and-audio		remote control; remote; tv remote	ሪሞት; ሪሞት ኮንትሮል; የቲቪ ሪሞት	rimot; remot; yetv rimot
 goods	speaker	tv-and-audio		speaker; bluetooth speaker; wireless speaker; loudspeaker; speakers; sound system; home theater; home theatre; soundbar; sound bar; subwoofer	ስፒከር; ድምፅ ማጉያ; ብሉቱዝ ስፒከር; የድምፅ ማጉያ; ሳውንድ ሲስተም; ሳውንድ ባር	spiker; blutuz spiker; dimts maguya; demts maguya; speker
 goods	radio	tv-and-audio		radio; fm radio	ሬዲዮ; ራዲዮ; ኤፍኤም ሬዲዮ	rediyo; radyo; redio
 goods	microphone	tv-and-audio		microphone; mic; wireless microphone	ማይክሮፎን; ማይክ; ድምፅ መቅረጫ ማይክ	mayk; maykrofon; mikrofon
-goods	satellite-dish	tv-and-audio		satellite dish; dish; tv dish	ዲሽ; ሳተላይት ዲሽ	dish
+goods	satellite-dish	tv-and-audio		satellite dish; dish; tv dish	ዲሽ; ሳተላይት ዲሽ; የሳተላይት ዲሽ ሳህን	dish
 goods	camera	tv-and-audio		camera; digital camera; dslr camera; dslr; photo camera; video camera; camcorder	ካሜራ; ዲጂታል ካሜራ; የፎቶ ካሜራ; ቪዲዮ ካሜራ; ፎቶ ማንሻ	kamera; camara; yefoto kamera; foto mansha
 goods	security-camera	tv-and-audio	camera	security camera; cctv; cctv camera; surveillance camera; ip camera	የደህንነት ካሜራ; ሲሲቲቪ; ሲሲቲቪ ካሜራ; የጥበቃ ካሜራ	yedehninet kamera; cctv kamera
 goods	tripod	tv-and-audio		tripod; camera stand	ትራይፖድ; የካሜራ ማቆሚያ	traypod; kamera makomiya
@@ -63,7 +63,7 @@ goods	drone	tv-and-audio		drone; camera drone	ድሮን; ባለ ካሜራ ድሮ
 goods	dvd-player	tv-and-audio		dvd player; dvd	ዲቪዲ ማጫወቻ; ዲቪዲ	dvd machawecha
 goods	clothes	clothing		clothes; clothing; garment; apparel; outfit; wear	ልብስ; አልባሳት; ልብሶች	libs; lebs; albasat; lbs
 goods	dress	clothing	clothes	dress; gown; frock; maxi dress; summer dress	ቀሚስ; የሴቶች ቀሚስ; ረጅም ቀሚስ; አጭር ቀሚስ	kemis; qemis; kemise
-goods	evening-dress	clothing	dress	evening dress; party dress; cocktail dress; evening gown; prom dress	የምሽት ቀሚስ; የእራት ልብስ; የእራት ቀሚስ; የፓርቲ ቀሚስ; የግብዣ ቀሚስ	yemishit kemis; yerat libs; yeparti kemis
+goods	evening-dress	clothing	dress	evening dress; party dress; cocktail dress; evening gown; prom dress	የምሽት ቀሚስ; የእራት ልብስ; የእራት ቀሚስ; የፓርቲ ቀሚስ; የግብዣ ቀሚስ; የማታ ቀሚስ; የማታ ልብስ	yemishit kemis; yerat libs; yeparti kemis; yemata kemis; yemata libs
 goods	wedding-dress	clothing	dress	wedding dress; bridal dress; wedding gown; bridal gown	የሰርግ ቀሚስ; የሙሽራ ቀሚስ; ቬሎ; የሙሽራ ልብስ; የሰርግ ልብስ	yeserg kemis; yemushira kemis; velo; yemushra libs; vello
 goods	skirt	clothing	clothes	skirt; mini skirt; long skirt	ጉርድ; ጉርድ ቀሚስ; ስከርት	gurd; gurd kemis; skert
 goods	shirt	clothing	clothes	shirt; dress shirt; mens shirt; button shirt; formal shirt	ሸሚዝ; የወንዶች ሸሚዝ; ሸሚዞች	shemiz; shemez; yewendoch shemiz
@@ -91,7 +91,7 @@ goods	bathrobe	clothing	clothes	bathrobe; bath robe; robe; dressing gown	የገ�
 goods	swimsuit	clothing	clothes	swimsuit; swimwear; bikini; swimming suit; swim trunks; swimming costume	የዋና ልብስ; ቢኪኒ; የመዋኛ ልብስ	yewana libs; yemewagna libs; bikini
 goods	uniform	clothing	clothes	uniform; school uniform; work uniform; workwear; overall; overalls; apron uniform	ዩኒፎርም; የትምህርት ቤት ዩኒፎርም; የሥራ ልብስ	yuniform; yesra libs; yetimhirt bet uniform
 goods	hat	clothing		hat; cap; baseball cap; beanie; sun hat; snapback; woolen hat	ኮፍያ; ባርኔጣ; ቆብ; ኮፊያ	kofiya; kofya; barneta; kob
-goods	scarf	clothing		scarf; shawl; head scarf; hijab; wrap; scarves; pashmina; headscarf	ሻርፕ; ሻሽ; ሂጃብ; ስካርፍ; ሻውል	sharp; sharb; shash; hijab; skarf
+goods	scarf	clothing		scarf; shawl; head scarf; hijab; wrap; scarves; pashmina; headscarf	ሻርፕ; ሻሽ; ሂጃብ; ስካርፍ; ሻውል; የአንገት ልብስ	sharp; sharb; shash; hijab; skarf; yanget libs
 goods	glove	clothing		gloves; glove; winter gloves; leather gloves	ጓንት; የእጅ ጓንት; ጓንቶች	guant; gwant; guwant
 goods	belt	clothing		belt; leather belt; waist belt	ቀበቶ; የወገብ ቀበቶ; የቆዳ ቀበቶ	kebeto; qebeto; yekoda kebeto
 goods	tie	clothing		tie; necktie; bow tie; neck tie	ከረባት; ክራባት; ከረቫት; ቦው ታይ	kerebat; kirabat; kerevat
@@ -99,20 +99,20 @@ goods	umbrella	bags-and-jewellery		umbrella; rain umbrella; parasol; sun umbrell
 goods	sunglasses	bags-and-jewellery	eyewear	sunglasses; sun glasses; shades; sunglass	የፀሐይ መነጽር	yetsehay menetsir; yesehay menetser; yetsehay meneser
 goods	eyewear	bags-and-jewellery		eyeglasses; reading glasses; spectacles; eyewear; glasses; glasses frame; eye glasses	መነጽር; የንባብ መነጽር; የዓይን መነጽር	menetsir; menetser; meneser; menetsr
 goods	handkerchief	clothing		handkerchief; hanky; bandana	መሀረብ	mehareb
-goods	habesha-dress	traditional-clothing	dress	habesha dress; habesha kemis; ethiopian dress; traditional dress; ethiopian traditional dress; zuria; habesha kemise	የሐበሻ ቀሚስ; ሐበሻ ቀሚስ; የባህል ቀሚስ; የአበሻ ቀሚስ; ጥበብ ቀሚስ; ዙሪያ ቀሚስ	habesha kemis; yehabesha kemis; yebahil kemis; habesha qemis; habsha kemis
+goods	habesha-dress	traditional-clothing	dress; traditional-clothes	habesha dress; habesha kemis; ethiopian dress; traditional dress; ethiopian traditional dress; zuria; habesha kemise	የሐበሻ ቀሚስ; ሐበሻ ቀሚስ; የባህል ቀሚስ; የአበሻ ቀሚስ; ጥበብ ቀሚስ; ዙሪያ ቀሚስ	habesha kemis; yehabesha kemis; yebahil kemis; habesha qemis; habsha kemis
 goods	traditional-clothes	traditional-clothing	clothes	traditional clothes; traditional clothing; habesha clothes; ethiopian clothes; cultural clothes; traditional outfit; habesha libs; cultural dress	የባህል ልብስ; የሐበሻ ልብስ; ባህላዊ ልብስ; የአበሻ ልብስ; የባህል አልባሳት	yebahil libs; habesha libs; yehabesha libs; bahlawi libs
-goods	netela	traditional-clothing	traditional-clothes	netela; netsela; ethiopian shawl; netella; ethiopian scarf	ነጠላ; ነጠላ ልብስ	netela; netella; netala
+goods	netela	traditional-clothing	traditional-clothes	netela; netsela; ethiopian shawl; netella; ethiopian scarf; netela shawl	ነጠላ; ነጠላ ልብስ	netela; netella; netala
 goods	gabi	traditional-clothing	traditional-clothes	gabi; ethiopian blanket; cotton gabi; buluko	ጋቢ; ቡልኮ; ኩታ	gabi; gaby; bulko; kuta
 goods	traditional-suit	traditional-clothing	traditional-clothes	habesha suit; mens traditional clothes; ethiopian mens outfit; traditional shirt; habesha shirt	የወንዶች የባህል ልብስ; የሐበሻ ሸሚዝ; የባህል ሸሚዝ; እጀ ጠባብ; የባህል ሙሉ ልብስ	yewendoch yebahil libs; habesha shemiz; ije tebab; yebahil shemiz
 goods	tibeb	traditional-clothing		tibeb; tilet; tibeb fabric; embroidery trim	ጥበብ; ጥለት	tibeb; tilet
 goods	fabric	clothing		fabric; cloth material; textile; sewing fabric; cotton fabric	ጨርቅ; ጨርቃ ጨርቅ; የልብስ ጨርቅ; ሸማ	cherk; chark; cherq; shema
 goods	shoe	shoes		shoes; shoe; footwear; leather shoes; formal shoes; loafers; moccasins; flats; oxfords; dress shoes	ጫማ; ጫማዎች; የቆዳ ጫማ; ሎፈር; ሽፍን ጫማ	chama; chamma; tchama; yekoda chama; chamawoch
-goods	sneaker	shoes	shoe	sneakers; sneaker; trainers; running shoes; sport shoes; sports shoes; tennis shoes; canvas shoes; gym shoes	ስኒከር; የስፖርት ጫማ; የሩጫ ጫማ; ስኒከርስ; ሸራ ጫማ	sniker; snikers; yesport chama; yerucha chama; shera chama
+goods	sneaker	shoes	shoe	sneakers; sneaker; trainers; sport shoes; sports shoes; tennis shoes; gym shoes	ስኒከር; የስፖርት ጫማ; ስኒከርስ	sniker; snikers; yesport chama
 goods	sandal	shoes	shoe	sandals; sandal; open shoes; summer sandals	ሳንዳል; ክፍት ጫማ; ነጠላ ጫማ; ሰንደል ጫማ	sandal; kift chama; netela chama
 goods	slipper	shoes	shoe	slippers; slipper; flip flops; flip flop; house shoes; slides; crocs; bathroom slippers	ሲሊፐር; ነጠላ ጫማ; የቤት ጫማ; ስሊፐር; ሸበጥ	siliper; sliper; netela chama; yebet chama; shebet
-goods	boot	shoes	shoe	boots; boot; ankle boots; leather boots; winter boots	ቡት; ቡትስ; ቦት ጫማ; ቡት ጫማ; ቡቲ	bot; buts; bot chama; but chama
-goods	rain-boot	shoes	boot	rain boots; rubber boots; gumboots; gum boots; wellington boots	የዝናብ ጫማ; የጎማ ቡት; ቦት ጎማ; የጎማ ጫማ	yeznab chama; yegoma chama
-goods	high-heel	shoes	shoe	high heels; high heel; heels; stilettos; high heel shoes; pumps; wedge shoes; heeled shoes	ሂል ጫማ; ባለ ተረከዝ ጫማ; ታኮ ጫማ; ባለ ታኮ ጫማ; ታኮ; ረጅም ታኮ; ሂል	taco chama; tako chama; hil chama; tako
+goods	boot	shoes	shoe	boots; boot; ankle boots; leather boots; winter boots	ቡት; ቡትስ; ቦት ጫማ; ቡት ጫማ; ቡቲ; ቦት	bot; buts; bot chama; but chama
+goods	rain-boot	shoes	boot	rain boots; rubber boots; gumboots; gum boots; wellington boots	የዝናብ ጫማ; የጎማ ቡት; ቦት ጎማ; የጎማ ጫማ; የዝናብ ቦት; የዝናብ ቡትስ	yeznab chama; yegoma chama; yeznab bot
+goods	high-heel	shoes	shoe	high heels; high heel; heels; stilettos; high heel shoes; wedge shoes; heeled shoes	ሂል ጫማ; ባለ ተረከዝ ጫማ; ታኮ ጫማ; ባለ ታኮ ጫማ; ታኮ; ረጅም ታኮ; ሂል	taco chama; tako chama; hil chama; tako
 goods	football-boot	sports-and-outdoors	shoe	football boots; soccer cleats; football shoes; soccer shoes; cleats; football cleats	የኳስ ጫማ; የእግር ኳስ ጫማ; ታኬታ; ታኬታ ጫማ	yekuas chama; taketa; yekwas chama
 goods	safety-shoe	shoes	shoe	safety shoes; work shoes; safety boots; work boots	የደህንነት ጫማ; የሥራ ጫማ; ሴፍቲ ጫማ	sefti chama; yesra chama; safety chama
 goods	kids-shoe	shoes	shoe	kids shoes; children shoes; baby shoes; school shoes; toddler shoes	የልጆች ጫማ; የሕፃናት ጫማ; የትምህርት ቤት ጫማ; የህፃን ጫማ	yelijoch chama; yehitsan chama; yelij chama
@@ -120,7 +120,7 @@ goods	shoe-polish	shoes		shoe polish; shoe cream; shoe brush; shoe shine; shoe c
 goods	insole	shoes		insoles; shoe insole; insole	የጫማ ሶል; ሶል	yechama sol
 goods	bag	bags-and-jewellery		bag; bags	ቦርሳ; ቦርሳዎች	borsa; bursa; borssa
 goods	handbag	bags-and-jewellery	bag	handbag; hand bag; purse; ladies bag; womens bag; shoulder bag; tote bag; tote; clutch; crossbody bag; leather handbag; clutch bag; sling bag	የእጅ ቦርሳ; የሴቶች ቦርሳ; የሴት ቦርሳ; የትከሻ ቦርሳ; የጎን ቦርሳ	yeij borsa; yesetoch borsa; yeset borsa; yetkesha borsa; yegon borsa
-goods	backpack	bags-and-jewellery	bag	backpack; back pack; school bag; rucksack; schoolbag; student bag; travel backpack	የጀርባ ቦርሳ; የትምህርት ቤት ቦርሳ; የተማሪ ቦርሳ; የጀርባ ሻንጣ; ባክፓክ	yejerba borsa; yetimhirt bet borsa; yetemari borsa; bakpak
+goods	backpack	bags-and-jewellery	bag	backpack; back pack; school bag; rucksack; schoolbag; student bag; travel backpack	የጀርባ ቦርሳ; የትምህርት ቤት ቦርሳ; የተማሪ ቦርሳ; የጀርባ ሻንጣ; ባክፓክ	yejerba borsa; yetimhirt bet borsa; yetemari borsa; bakpak; timhirt bet borsa
 goods	suitcase	bags-and-jewellery	bag	suitcase; luggage; travel bag; trolley bag; duffel bag; suit case; travel luggage; suitcases; carry on; gym bag	ሻንጣ; የጉዞ ሻንጣ; የጉዞ ቦርሳ; ባለ ጎማ ሻንጣ; ሻንጣዎች	shanta; yeguzo shanta; yeguzo borsa; shantta; shant'a
 goods	wallet	bags-and-jewellery		wallet; mens wallet; leather wallet; card holder; coin purse	የኪስ ቦርሳ; ዋሌት; የገንዘብ ቦርሳ; የካርድ መያዣ	yekis borsa; walet; yegenzeb borsa
 goods	jewellery	bags-and-jewellery		jewellery; jewelry; jewels; accessories jewelry; gold jewelry	ጌጣጌጥ; ጌጣ ጌጥ; ጌጥ; የወርቅ ጌጥ	getaget; geta get; get; yework get
@@ -143,11 +143,11 @@ goods	sofa	furniture	furniture	sofa; couch; sofa set; settee; l shape sofa; sect
 goods	table	furniture	furniture	table; tables; wooden table; folding table; plastic table; side table; end table	ጠረጴዛ; ጠረጴዛዎች; የእንጨት ጠረጴዛ; ታጣፊ ጠረጴዛ	terepeza; terapeza; tereppeza; tarapeza; terebeza
 goods	dining-table	furniture	table	dining table; dining set; dining table set; dinner table; dinning table	የምግብ ጠረጴዛ; የመመገቢያ ጠረጴዛ; የእራት ጠረጴዛ; ዳይኒንግ ቴብል	yemegeb terepeza; yemigib terepeza; yememegebiya terepeza
 goods	coffee-table	furniture	table	coffee table; center table; centre table; tea table; living room table	የሳሎን ጠረጴዛ; የቡና ጠረጴዛ; የመሃል ጠረጴዛ; የሶፋ ጠረጴዛ	yesalon terepeza; yebuna terepeza; yesofa terepeza
-goods	desk	furniture	table	desk; office desk; study desk; computer desk; office table; study table; computer table; writing desk; reading table; school desk	የቢሮ ጠረጴዛ; የጥናት ጠረጴዛ; የኮምፒውተር ጠረጴዛ; ዴስክ; የማንበቢያ ጠረጴዛ; የጽሕፈት ጠረጴዛ	yebiro terepeza; yetinat terepeza; yekomputer terepeza; desk
+goods	desk	furniture	table	desk; office desk; study desk; computer desk; office table; study table; computer table; writing desk; reading table; school desk	የቢሮ ጠረጴዛ; የጥናት ጠረጴዛ; የኮምፒውተር ጠረጴዛ; ዴስክ; የማንበቢያ ጠረጴዛ; የጽሕፈት ጠረጴዛ; የማጥኛ ጠረጴዛ; ማጥኛ ጠረጴዛ	yebiro terepeza; yetinat terepeza; yekomputer terepeza; desk
 goods	bed	furniture	furniture	bed; beds; double bed; single bed; bed frame; king size bed; queen bed; bunk bed; wooden bed; metal bed	አልጋ; አልጋዎች; የእንጨት አልጋ; የብረት አልጋ; ድርብ አልጋ; ተደራራቢ አልጋ	alga; alega; yenchet alga; yebret alga; alegga
 goods	mattress	furniture	furniture	mattress; foam mattress; spring mattress; mattresses; foam	ፍራሽ; ስፕሪንግ ፍራሽ; የአልጋ ፍራሽ; ስፖንጅ ፍራሽ; ፍራሾች	frash; firash; ferash; yalga frash; frashe
 goods	wardrobe	furniture	furniture	wardrobe; closet; cupboard; clothes cabinet; armoire; wardrobe closet; clothes cupboard	ቁምሳጥን; ቁም ሳጥን; የልብስ ቁምሳጥን; የልብስ ሳጥን; የልብስ ቁም ሳጥን	kumsatin; kum satin; qumsatin; kumsaten; kumsatn
-goods	cabinet	furniture	furniture	cabinet; filing cabinet; sideboard; chest of drawers; drawer; drawers; buffet; display cabinet; dresser; nightstand; bedside table; dressing table; file cabinet	ካቢኔት; መሳቢያ; ኮመዲኖ; ቡፌ; የፋይል ካቢኔት; ኮሞዲኖ; የመኳኳያ ጠረጴዛ; ባለ መሳቢያ ሳጥን	kabinet; mesabiya; komedino; bufe; commodino; comodino
+goods	cabinet	furniture	furniture	cabinet; sideboard; display cabinet; storage cabinet	ካቢኔት; የዕቃ ካቢኔት	kabinet
 goods	shelf	furniture	furniture	shelf; bookshelf; shelves; bookcase; wall shelf; book shelf; rack; storage rack; shelving; display shelf	መደርደሪያ; የመጽሐፍ መደርደሪያ; ሼልፍ; የግድግዳ መደርደሪያ; ሸልፍ	mederderiya; yemetsihaf mederderiya; shelf; medirderya; mederderya
 goods	shoe-rack	furniture	shelf	shoe rack; shoe shelf; shoe cabinet; shoe stand; shoe organizer	የጫማ መደርደሪያ; የጫማ ማስቀመጫ; የጫማ ሳጥን	yechama mederderiya; yechama maskemecha
 goods	coat-rack	furniture		coat rack; clothes rack; coat hanger stand; clothes stand; garment rack; clothes hanger; hangers; hanger; coat hanger	የልብስ መስቀያ; ልብስ መስቀያ; ማንጠልጠያ; የልብስ ማንጠልጠያ; የካፖርት መስቀያ	yelibs meskeya; yelibs meseqeya; mantelteya; libs meskeya
@@ -161,7 +161,7 @@ goods	pressure-cooker	kitchen	cookware	pressure cooker	ፕሬዠር ኩከር; �
 goods	rice-cooker	kitchen	appliance	rice cooker; slow cooker; multi cooker	የሩዝ ማብሰያ; ሩዝ ማብሰያ; ሩዝ ኩከር	yeruz mabseya; ruz mabseya
 goods	clay-pot	kitchen	cookware	clay pot; earthen pot; clay cooking pot	ማሰሮ; የሸክላ ድስት; የሸክላ ማሰሮ; ሸክላ ድስት	yeshekla dist; masero; shekla dist
 goods	injera-pan	kitchen	appliance	injera mitad; mitad; injera pan; electric mitad; injera maker; injera stove; injera baking pan; mtad; injera cooker	ምጣድ; የእንጀራ ምጣድ; የኤሌክትሪክ ምጣድ; የእንጀራ መጋገሪያ; ኤሌክትሪክ ምጣድ	mitad; mtad; yenjera mitad; yeelektrik mitad; metad; injera mitad
-goods	mesob	kitchen		mesob; injera basket; mosob; injera container; injera table	መሶብ; የእንጀራ መሶብ; ሞሰብ; መሶብ ወርቅ	mesob; mosob; yenjera mesob; mesobe
+goods	mesob	kitchen		mesob; injera basket; mosob; injera container; injera table; mesob basket; mesob table; mesob basket table	መሶብ; የእንጀራ መሶብ; ሞሰብ; መሶብ ወርቅ	mesob; mosob; yenjera mesob; mesobe
 goods	jebena	kitchen		jebena; coffee pot; ethiopian coffee pot; clay coffee pot; jabena; traditional coffee pot	ጀበና; የቡና ጀበና; ጀበናዎች; የሸክላ ጀበና	jebena; jabena; yebuna jebena; gebena
 goods	rekebot	kitchen		rekebot; coffee table tray; coffee ceremony set; coffee cup tray; ethiopian coffee set; coffee ceremony table; coffee tray	ረከቦት; የቡና ረከቦት; የሲኒ ማስቀመጫ; የቡና ስነ ስርዓት ዕቃ	rekebot; yebuna rekebot; rekebott; yesini maskemecha
 goods	coffee-cup	kitchen	cup	coffee cup; coffee cups; espresso cup; tea cup; teacup; cup and saucer; small cups; tea cups; demitasse	ሲኒ; ስኒ; የቡና ሲኒ; የሻይ ሲኒ; የቡና ስኒ; ሲኒዎች; የሻይ ብርጭቆ	sini; yebuna sini; yeshay sini; seni; yebuna sni
@@ -173,7 +173,7 @@ goods	tray	kitchen		tray; serving tray; trays	ትሪ; ማቅረቢያ ትሪ; �
 goods	spoon	kitchen	cutlery	spoon; spoons; teaspoon; tablespoon; ladle; serving spoon; wooden spoon; tea spoon; table spoon	ማንኪያ; ማንኪያዎች; የሻይ ማንኪያ; የሾርባ ማንኪያ; ጭልፋ; የእንጨት ማንኪያ	mankiya; mankia; chilfa; mankya; yeshay mankiya; yenchet mankiya
 goods	fork	kitchen	cutlery	fork; forks; table fork	ሹካ; ሹካዎች; የምግብ ሹካ	shuka; shukka
 goods	knife	kitchen	cutlery	knife; kitchen knife; knives; chef knife; knife set; butter knife; bread knife	ቢላዋ; ቢላ; የማእድ ቤት ቢላዋ; ቢላዎች; የወጥ ቤት ቢላዋ; ቢለዋ	bilawa; bila; billa; bilewa; yekushina bila
-goods	cutlery	kitchen	kitchenware	cutlery; cutlery set; spoon and fork set; silverware; flatware; spoon and fork; fork and spoon	ማንኪያና ሹካ; የማንኪያ ሴት; ሹካና ማንኪያ; የማንኪያና ሹካ ስብስብ; ማንኪያ እና ሹካ	mankiyana shuka; shukana mankiya
+goods	cutlery	kitchen	kitchenware	cutlery; cutlery set; spoon and fork set; silverware; flatware; spoon and fork; fork and spoon; spoons and forks; forks and spoons	ማንኪያና ሹካ; የማንኪያ ሴት; ሹካና ማንኪያ; የማንኪያና ሹካ ስብስብ; ማንኪያ እና ሹካ	mankiyana shuka; shukana mankiya; mankiya ena shuka; shuka ena mankiya
 goods	cutting-board	kitchen	kitchenware	cutting board; chopping board	መክተፊያ; የመክተፊያ ጣውላ; የአትክልት መክተፊያ; የሽንኩርት መክተፊያ	mektefiya; yeshinkurt mektefiya; mektefia
 goods	food-container	kitchen		food container; lunch box; food storage container; lunchbox; plastic container; storage container; tupperware; containers; food box; airtight container; spice jar; jar	ምሳ ዕቃ; የምሳ ዕቃ; የምግብ ማስቀመጫ; የፕላስቲክ ዕቃ; የቅመም ማስቀመጫ; የምሳ ሳጥን; የምግብ ዕቃ	misa eka; yemisa eka; yemegeb maskemecha; msa eka
 goods	thermos	kitchen		thermos; vacuum flask; thermos flask; flask; tea thermos; coffee thermos	ፔርሙዝ; ቴርሞስ; ፔርሙስ; የሻይ ፔርሙዝ; ፐርሙስ	permuz; permus; termos; permuze
@@ -219,7 +219,7 @@ goods	lighting	home-decor		light; lights; lighting; led light; ceiling light; le
 goods	light-bulb	home-decor	lighting	light bulb; bulb; led bulb; bulbs; energy saving bulb; light bulbs; lamp bulb; fluorescent tube	አምፖል; አምፑል; ኤልኢዲ አምፖል; የመብራት አምፖል; አምፖሎች	ampol; ampul; led ampol; ampoul
 goods	flashlight	home-decor	lighting	flashlight; torch; headlamp; solar light; solar lamp; rechargeable light; emergency light; camping light; solar lantern; lantern; head torch	ባትሪ መብራት; የእጅ ባትሪ; የእጅ መብራት; ሶላር መብራት; ፋኖስ; የሶላር መብራት; የፀሐይ መብራት; ባውዛ	yeij batri; yeij mebrat; fanos; batri mebrat; solar mebrat; bawza
 goods	candle	home-decor		candle; candles; scented candle; candle holder; candle stand; tea lights	ሻማ; ሻማዎች; የሻማ ማስቀመጫ; ሽታ ያለው ሻማ; ጧፍ; የሻማ ማቆሚያ	shama; yeshama maskemecha; shamma; tuaf
-goods	wall-clock	home-decor	timepiece	wall clock; clock; alarm clock; table clock; digital clock; desk clock	የግድግዳ ሰዓት; የጠረጴዛ ሰዓት; የማንቂያ ሰዓት; ደወል ሰዓት	yegidgida seat; yegdgda seat; yegidgida sahat; yegidgida saat
+goods	wall-clock	home-decor	timepiece	wall clock; clock; alarm clock; table clock; digital clock; desk clock	የግድግዳ ሰዓት; የጠረጴዛ ሰዓት; የማንቂያ ሰዓት; ደወል ሰዓት; የሚያነቃ ሰዓት; የሚቀሰቅስ ሰዓት	yegidgida seat; yegdgda seat; yegidgida sahat; yegidgida saat
 goods	mirror	home-decor		mirror; wall mirror; makeup mirror; full length mirror; standing mirror; mirrors	መስታወት; መስተዋት; የግድግዳ መስታወት; መስታዎት; ባለ ቁመት መስታወት; የመዋቢያ መስታወት	mestawet; mestewat; mestayet; mestawot; yegidgida mestawet
 goods	picture-frame	home-decor		picture frame; photo frame; frame; frames; picture frames	የፎቶ ፍሬም; ፍሬም; የስዕል ፍሬም; የምስል ፍሬም; የፎቶ ማስቀመጫ	frem; yefoto frem; freym
 goods	wall-art	home-decor		wall art; painting; canvas art; poster; wall decor; canvas painting; paintings; wall picture; wall hanging; artwork; posters; oil painting; wall decoration	ስዕል; የግድግዳ ስዕል; ፖስተር; የግድግዳ ጌጥ; የግድግዳ ማስዋቢያ; የዘይት ቅብ; ስዕሎች	siel; sil; yegidgida siel; poster; se'el; yegidgida get
@@ -227,7 +227,7 @@ goods	wall-sticker	home-decor		wallpaper; wall sticker; wall paper; stickers; st
 goods	vase	home-decor		vase; flower vase; vases	የአበባ ማስቀመጫ; ቫዝ; የአበባ ዕቃ	yeabeba maskemecha; yabeba maskemecha; vaz
 goods	artificial-flower	home-decor	flower	artificial flowers; artificial flower; artificial plant; plastic flowers; fake flowers; silk flowers	አርቴፊሻል አበባ; ሰው ሰራሽ አበባ; የፕላስቲክ አበባ; አርቲፊሻል አበባ	artifishal abeba; yeplastik abeba
 goods	flower	home-decor		flower; flowers; bouquet; roses; rose; flower bouquet; fresh flowers	አበባ; አበቦች; ጽጌረዳ; የአበባ እቅፍ; እቅፍ አበባ	abeba; abebba; tsigereda; ababa abeba
-goods	storage-box	home-decor		storage box; organizer; storage basket; laundry basket; box; storage boxes; basket; plastic box; closet organizer; drawer organizer; baskets	ሳጥን; የማስቀመጫ ሳጥን; ዘንቢል; የልብስ ቅርጫት; ቅርጫት; የፕላስቲክ ሳጥን; ካርቶን; የልብስ ማስቀመጫ	zenbil; kirchat; yelibs kirchat; karton; yelibs maskemecha
+goods	storage-box	home-decor		storage box; organizer; storage basket; laundry basket; box; storage boxes; plastic box; closet organizer; drawer organizer	ሳጥን; የማስቀመጫ ሳጥን; የልብስ ቅርጫት; የፕላስቲክ ሳጥን; ካርቶን; የልብስ ማስቀመጫ	yelibs kirchat; karton; yelibs maskemecha
 goods	home-decoration	home-decor		home decor; decoration; decorations; decor; ornament; home decoration; decorative items; showpiece	የቤት ማስዋቢያ; ማስዋቢያ; ጌጥ ዕቃ; የቤት ጌጥ; ዲኮር	maswabiya; yebet maswabiya; yebet get; dekor
 goods	christmas-tree	home-decor		christmas tree; christmas decoration; christmas lights; christmas decorations	የገና ዛፍ; የገና ጌጥ; የገና መብራት; የገና ማስዋቢያ	yegena zaf; yegena get; gena zaf
 goods	bathroom-set	home-decor		bathroom set; bathroom accessories; toilet seat; sink	የሻወር ዕቃ; የመታጠቢያ ቤት ዕቃ	
@@ -263,7 +263,7 @@ goods	foundation	skin-and-hair-care	cosmetics	foundation; face powder; powder ma
 goods	mascara	skin-and-hair-care	cosmetics	mascara	ማስካራ	maskara; ayline
 goods	nail-polish	skin-and-hair-care	cosmetics	nail polish; nail varnish; gel polish; nail art; nail kit; nail color; nail polish remover	የጥፍር ቀለም; የጥፍር ማስዋቢያ; ኩቴክስ	yetifir kelem; yetfr kelem; kuteks; cutex; yetifr kelem
 goods	makeup-brush	skin-and-hair-care		makeup brush; makeup brushes; makeup sponge; makeup bag; brush set makeup; beauty blender; cosmetic bag; makeup brush set	የሜካፕ ብሩሽ; የሜካፕ ቦርሳ; የመዋቢያ ብሩሽ; የሜካፕ ስፖንጅ; የሜካፕ ቡርሽ; የሜካፕ ብሩሾች	yemeykap brush; yemekap borsa; yemekap brush
-goods	toothpaste	skin-and-hair-care		toothpaste; tooth paste; mouthwash; dental floss	የጥርስ ሳሙና; የጥርስ ማጽጃ; ኮልጌት; የአፍ መጉመጥመጫ; የጥርስ ሳሙናዎች	yetirs samuna; yetrs samuna; kolget; yeters samuna
+goods	toothpaste	skin-and-hair-care		toothpaste; tooth paste; mouthwash; dental floss	የጥርስ ሳሙና; የጥርስ ማጽጃ; የአፍ መጉመጥመጫ; የጥርስ ሳሙናዎች	yetirs samuna; yetrs samuna; yeters samuna
 goods	toothbrush	skin-and-hair-care		toothbrush; tooth brush; electric toothbrush; toothbrushes; miswak	የጥርስ ብሩሽ; የጥርስ ቡርሽ; የጥርስ መፋቂያ; መፋቂያ; ኤሌክትሪክ የጥርስ ብሩሽ	yetirs brush; yetirs burush; mefakiya; yetrs brush; yetirs mefakiya
 goods	sanitary-pad	skin-and-hair-care		sanitary pads; sanitary pad; menstrual pads; pads; pantyliner; tampons; sanitary napkin; reusable pads; eve pads	የንፅህና መጠበቂያ; ሞዴስ; የሴቶች ንፅህና መጠበቂያ; የወር አበባ መጠበቂያ; የወር አበባ ሞዴስ; ፓድ	modes; yewer abeba modes; yesetoch modes; pad; yenitsihna metebekiya
 goods	massager	skin-and-hair-care		massager; massage gun; foot massager; massage machine; neck massager	ማሳጅ ማሽን; የእግር ማሳጅ; የማሳጅ ማሽን; ማሳጅ	masaj mashin; masaj; yemasaj mashin
@@ -284,11 +284,11 @@ goods	wiper	car-parts	car-part	wiper; wiper blade; windshield wiper; wiper blade
 goods	car-mirror	car-parts	car-part	side mirror; rear view mirror; car mirror; wing mirror; car side mirror; car door handle	የመኪና መስታወት; ስፔኪዮ; የጎን መስታወት; ስፔኪዎ	spekiyo; yemekina mestawet; spekio
 goods	car-seat-cover	car-parts		car seat cover; seat covers; seat cover; car seat covers; dashboard cover; car cushion	የመኪና ወንበር ልብስ; የወንበር ልብስ; የመኪና ወንበር ሽፋን; የመኪና መቀመጫ ሽፋን	yemekina wenber libs
 goods	car-audio	car-parts		car stereo; car radio; car speaker; car dvd; car mp3; fm transmitter; car player; car audio; car android player; car screen; car bluetooth	የመኪና ቴፕ; የመኪና ሬዲዮ; የመኪና ስፒከር; የመኪና ዲቪዲ; የመኪና ስክሪን; የመኪና ማጫወቻ; የመኪና ብሉቱዝ	yemekina teyp; yemekina radyo; yemekina spiker; yemekina rediyo; yemekina tep
-goods	dash-cam	car-parts	camera	dash cam; dashcam; dash camera; reverse camera; parking camera; car camera; parking sensor; rear camera	የመኪና ካሜራ; ዳሽ ካሜራ; የኋላ ካሜራ; የፓርኪንግ ካሜራ	yemekina kamera; dash kamera; yehuala kamera
+goods	dash-cam	car-parts	camera	dash cam; dashcam; dash camera; reverse camera; reversing camera; parking camera; car camera; parking sensor; rear camera	የመኪና ካሜራ; ዳሽ ካሜራ; የኋላ ካሜራ; የፓርኪንግ ካሜራ	yemekina kamera; dash kamera; yehuala kamera
 goods	car-jack	car-parts		car jack; jack; car tool kit; car first aid kit; hydraulic jack	ክሪክ; የመኪና ክሪክ; የመኪና ጃክ; የጎማ ማንሻ	krik; yemekina krik; kric
 goods	car-wash	car-parts		car wash shampoo; car polish; car cleaner; car wax; car vacuum; car shampoo; car cleaning kit; car vacuum cleaner; car care kit	የመኪና ማጠቢያ; የመኪና ሻምፖ; የመኪና ማጽጃ; የመኪና ፖሊሽ; የመኪና ሰም; የመኪና ቫኪዩም	yemekina matebiya; yemekina shampo; yemekina matsja; yemekina polish
 goods	baby-car-seat	baby-and-kids		baby car seat; child car seat; car seat; infant car seat; booster seat; kids car seat	የሕፃን የመኪና ወንበር; የልጅ የመኪና መቀመጫ; የልጆች የመኪና ወንበር; የህፃን የመኪና መቀመጫ; የህፃን መኪና ወንበር; የመኪና የልጅ ወንበር	yehitsan yemekina wenber; yelij yemekina wenber; yemekina yelij wenber
-goods	basket	handmade-and-crafts		handwoven basket; woven basket; wicker basket; ethiopian basket; traditional basket; straw basket; handmade basket	ሰፌድ; የስፌት ቅርጫት; ሙዳይ; አገልግል; የእጅ ስራ ቅርጫት; የስንደዶ ዕቃ; በእጅ የተሰራ ቅርጫት; የስፌት ዕቃ	sefed; muday; agelgil; yesifet kirchat; agelgl
+goods	basket	handmade-and-crafts	storage-box	handwoven basket; woven basket; wicker basket; ethiopian basket; traditional basket; straw basket; handmade basket; basket; baskets; straw baskets	ሰፌድ; የስፌት ቅርጫት; ሙዳይ; አገልግል; የእጅ ስራ ቅርጫት; የስንደዶ ዕቃ; በእጅ የተሰራ ቅርጫት; የስፌት ዕቃ; ቅርጫት; ዘንቢል; የስንደዶ ቅርጫት	sefed; muday; agelgil; yesifet kirchat; agelgl; kirchat; zenbil; yesinde kirchat
 goods	pottery	handmade-and-crafts		pottery; clay; ceramics; ceramic; handmade pottery; clay jar; clay vase; clay cup	ሸክላ; የሸክላ ዕቃ; የሸክላ ስራ; እንስራ; ሴራሚክ; የሸክላ ማስቀመጫ	shekla; yeshekla eka; yeshekla sira; ensra; seramik
 goods	wood-carving	handmade-and-crafts		wood carving; wooden carving; carved wood; wooden sculpture; wooden statue; carving; handcrafted wood; wooden craft	የእንጨት ቅርፃ ቅርጽ; የእንጨት ቅርጽ; ቅርጻ ቅርጽ; የእንጨት ስራ; የእንጨት ሐውልት; የተቀረጸ እንጨት; ቅርፃቅርጽ	yenchet kirtsa; yenchet sira; kirsa kirs; yenchet kirs
 goods	cross	handmade-and-crafts		cross; ethiopian cross; lalibela cross; cross pendant; wooden cross; silver cross; orthodox cross; cross necklace	መስቀል; የአንገት መስቀል; የላሊበላ መስቀል; የብር መስቀል; የእንጨት መስቀል; ማተብ; መስቀሎች	meskel; yelalibela meskel; yanget meskel; mesqel; mateb; yebir meskel
@@ -322,7 +322,7 @@ goods	calendar	books-and-stationery		calendar; wall calendar; ethiopian calendar
 goods	greeting-card	books-and-stationery		greeting card; birthday card; wedding card; invitation card; postcard; gift card paper; invitation cards; thank you card; greeting cards; holiday card; postcards	የመልካም ምኞት ካርድ; የሰርግ ካርድ; የግብዣ ካርድ; የልደት ካርድ; ፖስትካርድ; የበዓል ካርድ; የሠርግ ጥሪ ካርድ; የጥሪ ካርድ; ፖስት ካርድ	yemelkam mignot kard; yeserg kard; yelidet kard; yegibzha kard; yetiri kard
 goods	magazine	books-and-stationery		magazine; newspaper; comic; magazines; comic book; comics	መጽሔት; ጋዜጣ; ኮሚክ	metsihet; gazeta; metshet; gazetta
 goods	ball	sports-and-outdoors		ball; balls; rugby ball	ኳስ; ኳሶች	kuas; kwas; kuwas; quas; kuaas
-goods	football	sports-and-outdoors	ball	football; soccer ball; soccer; football ball	የእግር ኳስ; እግር ኳስ; ፉትቦል	yegir kuas; egir kuas; igir kuas; egr kuas; futbol
+goods	football	sports-and-outdoors	ball	football; soccer ball; soccer; football ball	የእግር ኳስ; እግር ኳስ; ፉትቦል	yegir kuas; egir kuas; igir kuas; egr kuas; futbol; egir kwas; yegir kwas; egr kwas; igir kwas
 goods	basketball	sports-and-outdoors	ball	basketball; basket ball; basketball hoop	የቅርጫት ኳስ; ቅርጫት ኳስ; ባስኬት ቦል	yekirchat kuas; basketbol; kirchat kuas
 goods	dumbbell	sports-and-outdoors	gym-equipment	dumbbell; dumbbells; weights; barbell; kettlebell; weight plates; dumbell; weight set; dumbbell set	ክብደት ማንሻ; ዳምቤል; ዱምቤል; የክብደት ማንሻ; ክብደት; ባርቤል; ዳምብል	dambel; dumbel; kibdet mansha; dambell
 goods	gym-equipment	sports-and-outdoors		gym equipment; exercise equipment; fitness equipment; home gym; pull up bar; push up bar; ab roller; exercise machine; fitness; workout equipment; sport equipment; sports equipment	የስፖርት መሣሪያ; የጂም ዕቃ; የስፖርት ዕቃ; የጂም መሳሪያ; የአካል ብቃት መሳሪያ	yesport eka; yejim eka; yesport mesariya; yejim mesariya
@@ -344,7 +344,7 @@ goods	trophy	sports-and-outdoors		trophy; medal; medals; trophies; award	ሽል�
 goods	baby-clothes	baby-and-kids	kids-clothes	baby clothes; baby clothing; baby romper; onesie; romper; newborn clothes; baby bodysuit; baby outfit; bodysuit; infant clothes; baby set; newborn set	የሕፃን ልብስ; የህፃናት ልብስ; የጨቅላ ልብስ; የአራስ ልጅ ልብስ; ሮምፐር; የጨቅላ ህፃን ልብስ	yehitsan libs; yehitsanat libs; yehisan libs; yeras lij libs; yehtsan libs
 goods	kids-clothes	baby-and-kids	clothes	kids clothes; children clothes; childrens clothing; kids clothing; boys clothes; girls clothes; toddler clothes; kids dress; girls dress; kids wear; kids outfit; boys suit; girl dress; baby dress; kids suit; children wear	የልጆች ልብስ; የልጅ ልብስ; የሴት ልጅ ቀሚስ; የወንድ ልጅ ልብስ; የልጆች ቀሚስ; የሴት ልጅ ልብስ; የልጆች አልባሳት; የልጅ ቀሚስ; የልጆች ሙሉ ልብስ	yelijoch libs; yelij libs; yelijoch kemis; yeset lij kemis; yelijoch lebs; yelij kemis
 goods	diaper	baby-and-kids		diaper; diapers; nappy; nappies; pampers; baby diapers; disposable diapers; diper; cloth diaper; diper pampers; daiper	ዳይፐር; ፓምፐርስ; የሕፃን ዳይፐር; የሽንት ጨርቅ; ዳይፐሮች; ፓምፐር; የህጻን የሽንት ጨርቅ	dayper; pampers; pamper; yehitsan dayper; yeshint cherk; daiper; dayiper
-goods	baby-wipe	baby-and-kids		baby wipes; wet wipes; wipes; wet tissue; wet wipe	እርጥብ ሶፍት; ዋይፕስ; እርጥብ መሐረብ; የህፃን ዋይፕስ; እርጥብ ዋይፕስ; እርጥብ ሶፍት የህፃን; የሕፃን መጥረጊያ	wayps; ertib soft; irtib soft; irtb soft; wayips
+goods	baby-wipe	baby-and-kids		baby wipes; wet wipes; wipes; wet tissue; wet wipe	እርጥብ ሶፍት; ዋይፕስ; እርጥብ መሐረብ; የህፃን ዋይፕስ; እርጥብ ዋይፕስ; እርጥብ ሶፍት የህፃን; የሕፃን መጥረጊያ; እርጥብ መጥረጊያ; የህፃን እርጥብ መጥረጊያ	wayps; ertib soft; irtib soft; irtb soft; wayips
 goods	baby-bottle	baby-and-kids		baby bottle; feeding bottle; milk bottle; baby feeding bottle; baby spoon; bottle sterilizer; sippy cup; baby feeding set; nipple bottle	የሕፃን ጡጦ; ጡጦ; የወተት ጡጦ; ማጥቢያ; የእናት ጡጦ; ጡጦዎች	tuto; yehitsan tuto; tutto; yewetet tuto; yehtsan tuto
 goods	baby-milk	baby-and-kids		baby milk; infant formula; baby formula; formula milk; baby food; baby cereal; cerelac; powder baby milk; follow on formula	የሕፃን ወተት; የህፃናት ምግብ; የህፃን ምግብ; የሕፃናት ዱቄት ወተት; ሴሪላክ; የህፃናት ወተት; ናን ወተት	yehitsan wetet; yehitsan migib; serilak; yehitsan megeb; cerelac
 goods	stroller	baby-and-kids		stroller; pram; baby stroller; pushchair; baby carriage; buggy; push chair; baby pram	የሕፃን ጋሪ; ጋሪ; የልጅ ጋሪ; የህፃን መንጃ; የህፃናት ጋሪ; ስትሮለር	gari; yehitsan gari; yelij gari; stroler; yehisan gari
@@ -357,8 +357,8 @@ goods	doll	baby-and-kids	toy	doll; barbie; dolls; barbie doll; doll house; puppe
 goods	building-block	baby-and-kids	toy	building blocks; lego; blocks; block set; magnetic tiles; building toys; toy blocks; wooden blocks; cube	የግንባታ መጫወቻ; ሌጎ; ብሎክ መጫወቻ; መገጣጠሚያ መጫወቻ; የመገጣጠሚያ መጫወቻ; የእንጨት ብሎክ	lego; pezl; block mechawecha; megetatemiya
 goods	kids-tricycle	baby-and-kids	bicycle	tricycle; kids scooter; balance bike; baby bike; kids tricycle; push bike; baby tricycle; children scooter	ባለ ሶስት ጎማ ብስክሌት; የልጆች ስኩተር; የህፃን ብስክሌት; ሶስት እግር ብስክሌት; የልጅ ብስክሌት; ባለ ሶስት እግር ብስክሌት; የልጅ ሳይክል; የህፃን ሳይክል	yelij bisklet; bale sost goma bisklet; yelijoch skuter; yelij saykl
 goods	swing	baby-and-kids		swing; baby swing; playground; kids table and chair; rocking chair baby	ዥዋዥዌ; የልጆች መጫወቻ ቦታ; ዥዋ ዥዌ; የህፃን ዥዋዥዌ; የልጅ ዥዋዥዌ	jiwajiwe; zhiwazhiwe; juwajuwe
-goods	maternity-wear	baby-and-kids	clothes	maternity dress; maternity clothes; nursing bra; pregnancy pillow; maternity; breastfeeding pillow; maternity wear; nursing pillow; pregnancy dress; nursing cover	የእርጉዝ ልብስ; የእርጉዝ ቀሚስ; የነፍሰ ጡር ልብስ; የነፍሰጡር ልብስ; የእርጉዝ ትራስ; የነፍሰጡር ቀሚስ; የማጥቢያ ትራስ	yerguz libs; yenefse tur libs; yirguz libs; yerguz kemis; yenefsetur libs
-goods	coffee	other	drink	coffee; coffee beans; ground coffee; roasted coffee; ethiopian coffee; raw coffee; instant coffee; green coffee; bunna; nescafe; roast coffee; coffee powder; yirgacheffe coffee	ቡና; የተቆላ ቡና; የተፈጨ ቡና; ጥሬ ቡና; የይርጋጨፌ ቡና; የቡና ፍሬ; ኔስካፌ; የሐረር ቡና; የሲዳማ ቡና; የተፈጨ የቡና ዱቄት	buna; bunna; yetefecha buna; yetekola buna; bunaa; tire buna
+goods	maternity-wear	baby-and-kids	clothes	maternity dress; maternity clothes; nursing bra; pregnancy pillow; maternity; breastfeeding pillow; maternity wear; nursing pillow; pregnancy dress; nursing cover	የእርጉዝ ልብስ; የእርጉዝ ቀሚስ; የነፍሰ ጡር ልብስ; የነፍሰጡር ልብስ; የእርጉዝ ትራስ; የነፍሰጡር ቀሚስ; የማጥቢያ ትራስ; የነፍሰ ጡር ቀሚስ	yerguz libs; yenefse tur libs; yirguz libs; yerguz kemis; yenefsetur libs; yenefsetur kemis
+goods	coffee	other	drink	coffee; coffee beans; ground coffee; roasted coffee; ethiopian coffee; raw coffee; instant coffee; green coffee; bunna; nescafe; roast coffee; coffee powder; yirgacheffe coffee; roasted coffee beans; ground coffee beans	ቡና; የተቆላ ቡና; የተፈጨ ቡና; ጥሬ ቡና; የይርጋጨፌ ቡና; የቡና ፍሬ; ኔስካፌ; የሐረር ቡና; የሲዳማ ቡና; የተፈጨ የቡና ዱቄት	buna; bunna; yetefecha buna; yetekola buna; bunaa; tire buna
 goods	tea	other	drink	tea; tea leaves; black tea; green tea; herbal tea; tea bags; ginger tea; tea bag; teabags; spiced tea; loose tea	ሻይ; የሻይ ቅጠል; አረንጓዴ ሻይ; ሻይ ቅጠል; ጥቁር ሻይ; የቅመም ሻይ; የዝንጅብል ሻይ	shay; shai; yeshay kitel; shay kitel; shayi; shay qitel; shy
 goods	food	other		food; groceries; grocery; foodstuff; snack; snacks; food items; grocery items	ምግብ; የምግብ ሸቀጥ; የምግብ ዕቃዎች; አስቤዛ; ሸቀጣ ሸቀጥ; መክሰስ; የታሸገ ምግብ	migib; megeb; asbeza; mgb; mgib; megib; mekses
 goods	drink	other		drink; drinks; beverage; beverages; malt; pepsi; sprite	መጠጥ	metet
@@ -369,17 +369,17 @@ goods	spice	other	food	spice; spices; mekelesha; chili; chilli; spice mix; seaso
 goods	shiro	other	food	shiro; shiro powder; chickpea flour; shiro flour; pulses; mitten shiro	ሽሮ; የሽሮ ዱቄት; ምጥን ሽሮ; ጥራጥሬ; ሚጥን ሽሮ	shiro; yeshiro duket; mitin shiro; tiratire; shro
 goods	flour	other	food	flour; sorghum; bulgur	ዱቄት; ማሽላ	duket; dukete
 goods	injera	other	food	injera; enjera; teff injera	እንጀራ; የጤፍ እንጀራ; ቅንጬ	injera; enjera; injara; yetef injera; kinche
-goods	rice	other	food	rice; basmati rice; white rice; basmati; couscous	ሩዝ; ባስማቲ ሩዝ; ፓስታ ስፓጌቲ	ruz
+goods	rice	other	food	rice; basmati rice; white rice; basmati; couscous	ሩዝ; ባስማቲ ሩዝ	ruz
 goods	cooking-oil	other	food	cooking oil; edible oil; sunflower oil; vegetable oil; olive oil; food oil; sesame oil; palm oil; niger seed oil; oil; niger oil; soybean oil	የምግብ ዘይት; ዘይት; የሱፍ ዘይት; የወይራ ዘይት; የአኩሪ አተር ዘይት; የኑግ ዘይት; ፓልም ዘይት; የሰሊጥ ዘይት; የሱፍ አበባ ዘይት	yemegeb zeyt; zeyt; zeit; yesuf zeyt; yeweyra zeyt; yemigib zeyt; yenug zeyt; zayt
 goods	butter	other	food	butter; ghee; ethiopian butter; spiced butter; niter kibbeh; margarine	ቅቤ; የገበታ ቅቤ; የሸኖ ቅቤ; ንጥር ቅቤ; የሸኖ ለጋ ቅቤ; ሸኖ ቅቤ	kibe; qibe; kbe; sheno kibe; kibbe
 goods	biscuit	other	food	biscuit; biscuits; cookies; cookie; wafer; crackers	ብስኩት; ኩኪስ; ኩኪ; ብስኩቶች; ዋፈር	biskut; bskut
 goods	fruit	other	food	fruit; fruits; fresh fruit; green pepper	ፍራፍሬ	firafire; frafre
 goods	sauce	other	food	canned food; hot sauce; soy sauce; chocolate spread; nutella	ሶስ	sos
 goods	egg	other	food	egg; eggs; fresh eggs	እንቁላል; እንቁላሎች; የሀበሻ እንቁላል	inkulal; enkulal; iinqulal; enqulal; enkulale
-goods	detergent	other	cleaning-supply	detergent; washing powder; laundry detergent; laundry soap; powder soap; liquid detergent; laundry powder; omo; ariel; washing liquid	የልብስ ሳሙና; ኦሞ; የዱቄት ሳሙና; ዲተርጀንት; አጃክስ; የልብስ ማጠቢያ ሳሙና; የልብስ ማጠቢያ ዱቄት; ዱቄት ሳሙና; የእቃ ማጠቢያ; የልብስ ዱቄት ሳሙና; ፈሳሽ የልብስ ሳሙና	omo; yelibs samuna; yeduket samuna; yelebs samuna; ajaks; duket samuna
+goods	detergent	other	cleaning-supply	detergent; washing powder; laundry detergent; laundry soap; powder soap; liquid detergent; laundry powder; omo; ariel; washing liquid	የልብስ ሳሙና; ኦሞ; የዱቄት ሳሙና; ዲተርጀንት; አጃክስ; የልብስ ማጠቢያ ሳሙና; የልብስ ማጠቢያ ዱቄት; ዱቄት ሳሙና; የእቃ ማጠቢያ; የልብስ ዱቄት ሳሙና; ፈሳሽ የልብስ ሳሙና; የልብስ ማጠቢያ ዱቄት ሳሙና	omo; yelibs samuna; yeduket samuna; yelebs samuna; ajaks; duket samuna
 goods	cleaning-supply	other		cleaner; disinfectant; cleaning supplies; multi surface cleaner; cleaning products; surface cleaner; cleaning liquid; cleaning product; kitchen cleaner; bathroom cleaner; degreaser; cleaning set	የቤት ማጽጃ; ማጽጃ; ዲቶል; የጽዳት ዕቃ; ፀረ ተባይ ማጽጃ; የቤት ፅዳት; የንጽህና ዕቃ	yebet matsja; mastsja; yetsidat eka; detol; matsja; matseja
 goods	broom	other	cleaning-supply	broom; dustpan; squeegee; brooms; broom and dustpan	መጥረጊያ; የቤት መጥረጊያ; መወልወያዎች	metregiya; metregia; metrgiya
-goods	tissue	other		tissue; toilet paper; toilet roll; tissue paper; paper towel; napkins; soft tissue; tissues; facial tissue; kitchen roll; kitchen towel paper; toilet tissue; paper towels; soft; napkin	ሶፍት; የሽንት ቤት ወረቀት; ናፕኪን; የወረቀት ፎጣ; የመጸዳጃ ወረቀት; ሶፍት ወረቀት; የመፀዳጃ ቤት ወረቀት; ቲሹ; ሶፍቶች	soft; yeshint bet wereket; napkin; tishu; sofft; softt
+goods	tissue	other		tissue; toilet paper; toilet roll; tissue paper; paper towel; napkins; soft tissue; tissues; facial tissue; kitchen roll; kitchen towel paper; toilet tissue; paper towels; soft; napkin	ሶፍት; የሽንት ቤት ወረቀት; ናፕኪን; የወረቀት ፎጣ; የመጸዳጃ ወረቀት; ሶፍት ወረቀት; የመፀዳጃ ቤት ወረቀት; ቲሹ; ሶፍቶች	soft; yeshint bet wereket; napkin; tishu; sofft; softt; soft wereket; yesoft wereket
 goods	hand-sanitizer	other		hand sanitizer; sanitizer; alcohol gel; hand sanitiser; hand gel	ሳኒታይዘር; የእጅ ሳኒታይዘር; አልኮል ጄል; የእጅ ማጽጃ	sanitayzer; alkol jel; yeij sanitayzer
 goods	insecticide	other		insecticide; insect killer; mosquito repellent; bug spray; roach killer; insect spray; mosquito spray; mosquito killer; ant killer; mosquito coil; repellent; pest spray; cockroach killer; bug killer	የነፍሳት ማጥፊያ; ፀረ ተባይ; የትንኝ ማጥፊያ; የበረሮ መግደያ; ሮች; ባይጎን; የትኋን ማጥፊያ; የወባ ትንኝ ማጥፊያ; የበረሮ ማጥፊያ; ፍሊት; የዝንብ ማጥፊያ	baygon; tsere tebay; yenefsat matfiya; yetinign matfiya; flit; yeberero matfiya
 goods	tool	other		tool; tools; tool set; hand tools; toolbox; tool kit; tool box; toolkit; hand tool; repair kit; hardware	የሥራ መሣሪያ; የጥገና ዕቃ; የመሳሪያ ሳጥን; መሳሪያ; የእጅ መሳሪያ; የጥገና መሳሪያ; የመሳሪያ ስብስብ	mesariya; yesra mesariya; yetigena eka; mesaria; yemesariya satin
@@ -408,14 +408,14 @@ goods	digital-pattern	ebooks-and-documents		pattern pdf	የአሰራር መመ�
 goods	digital-photo	digital-photos-and-art		stock photo; photo; digital photo; photos; stock photos; photo pack; photography; picture; image; pictures; images; landscape photo; stock images; photograph; photo bundle; stock image; high resolution photo; photographs; photo collection	ፎቶ; ዲጂታል ፎቶ; ፎቶዎች; ፎቶግራፍ; ምስል; የተፈጥሮ ፎቶ; የፎቶ ስብስብ; ስቶክ ፎቶ; ምስሎች; ፎቶግራፎች; የፎቶ ጥቅል; ስዕላዊ ምስል	foto; dijital foto; fotograf; misil; fotowoch; photo; msil; yefoto sibsib
 goods	digital-art	digital-photos-and-art		digital art; printable art; clipart; vector; illustration; printable; vector art; digital illustration; icon pack; icons; graphic design; digital painting; clip art; digital print; svg; digital drawing; drawing; wall art printable; graphics; mockup	ዲጂታል ስዕል; ዲጂታል ጥበብ; ግራፊክስ; ዲዛይን; ኢላስትሬሽን; አይኮን; ቬክተር; የግራፊክስ ዲዛይን; የዲጂታል ስዕል	dijital siel; dizayn; dijital art; digital siel; grafiks; dijital sil
 goods	music	music-and-audio		music; song; songs; album; mp3; audio track; music album; music track; mp3 songs; cd; music cd; ethiopian music; amharic music; background music; amharic songs; traditional music; audio; remix; audio recording; meditation music; relaxing music; masinko music; krar music	ሙዚቃ; ዘፈን; ዘፈኖች; አልበም; የሙዚቃ አልበም; የአማርኛ ሙዚቃ; ኤምፒ3; ሙዚቃዎች; የባህል ሙዚቃ; ክላሲካል; ክላሲካል ሙዚቃ; የማሲንቆ ሙዚቃ; የክራር ሙዚቃ; የድምፅ ቅጂ; ቅንብር; የማስታገሻ ሙዚቃ	muzika; zefen; musika; albem; zefenoch; musiqa; yeamarigna muzika; muziqa
-goods	software	software-keys-and-codes		software; license key; software license; product key; activation key; software key; licence key; app; subscription; serial key; program; canva; canva pro; licence; license	ሶፍትዌር; የሶፍትዌር ቁልፍ; ኦፊስ; ፕሮግራም; የሶፍትዌር ፈቃድ; አክቲቬሽን ቁልፍ; አፕሊኬሽን	softwer; softwear; ofis; softweyr; softwere
+goods	software	software-keys-and-codes		software; license key; software license; product key; activation key; software key; licence key; app; subscription; serial key; program; canva; canva pro; licence; license; software licence	ሶፍትዌር; የሶፍትዌር ቁልፍ; ኦፊስ; ፕሮግራም; የሶፍትዌር ፈቃድ; አክቲቬሽን ቁልፍ; አፕሊኬሽን	softwer; softwear; ofis; softweyr; softwere
 goods	game-code	software-keys-and-codes		game key; game code; gift code; game credit; free fire diamonds; pubg uc; pc game; game; games; voucher; digital gift card; xbox gift card; coupon code; voucher code; game top up; diamonds; uc; amazon gift card; video game code; computer game	የጌም ኮድ; የጌም ካርድ; ጌም; የስጦታ ኮድ; የኮምፒውተር ጌም; የጌም ቁልፍ; ጌሞች; ቫውቸር; ዲጂታል የስጦታ ካርድ; የጨዋታ ኮድ; የፓብጂ ዩሲ	geym; yegeym kod; geym kard; gem; yegeym card; vawcher; gem kod
 goods	receiver	tv-and-audio	satellite-dish	receiver; satellite receiver; decoder	ሪሲቨር; ዲኮደር; ሳተላይት ሪሲቨር	risiver; resiver; dikoder
 goods	tv-box	tv-and-audio		tv box; android box; tv stick	ቲቪ ቦክስ; አንድሮይድ ቦክስ	tv boks; android boks
 goods	stabilizer	computers	ups	stabilizer; voltage stabilizer; voltage regulator	ስታብላይዘር; ስታቢላይዘር; የኤሌክትሪክ ኃይል ማስተካከያ	stabilayzer
 goods	inverter	computers	ups	inverter; power inverter	ኢንቨርተር	inverter; enverter
 goods	ring-light	tv-and-audio	lighting	ring light; ring light stand; selfie light	ሪንግ ላይት; የሪንግ ላይት ማቆሚያ	ring layt
-goods	shoelace	shoes		shoe laces; shoelaces; shoe lace; laces	የጫማ ማሰሪያ; የጫማ ገመድ; የጫማ ክር	yechama maseriya; yechama gemed
+goods	shoelace	shoes		shoe laces; shoelaces; shoe lace; laces	የጫማ ማሰሪያ; የጫማ ገመድ; የጫማ ክር	yechama maseriya; yechama gemed; yechama kir
 goods	peeler	kitchen	grater	peeler; vegetable peeler; potato peeler	የአትክልት መላጫ; የድንች መላጫ	yeatkilt melacha; yedinich melacha
 goods	bottle-opener	kitchen	grater	can opener; bottle opener; tin opener; corkscrew	የቆርቆሮ መክፈቻ; የጠርሙስ መክፈቻ	yetermus mekfecha; yekorkoro mekfecha
 goods	sieve	kitchen	grater	sieve; strainer; colander; tea strainer; flour sifter	ወንፊት; ማጥለያ; የሻይ ማጥለያ; የዱቄት ወንፊት	wenfit; mateleya; matleya; yeshay mateleya
@@ -532,7 +532,7 @@ goods	tennis-ball	sports-and-outdoors	ball	tennis ball; tennis balls	የቴኒ�
 goods	resistance-band	sports-and-outdoors	gym-equipment	resistance band; resistance bands; exercise band	የስፖርት ላስቲክ; የመለጠጫ ላስቲክ	yesport lastik
 goods	exercise-bike	sports-and-outdoors	gym-equipment	exercise bike; stationary bike	የስፖርት ብስክሌት; የቤት ውስጥ ብስክሌት	yesport bisklet
 goods	punching-bag	sports-and-outdoors	gym-equipment	punching bag; boxing bag	የቦክስ ከረጢት; የቦክስ ቦርሳ	yeboks kerechit
-goods	table-tennis	sports-and-outdoors	racket	table tennis; ping pong; ping pong table; table tennis racket	የጠረጴዛ ቴኒስ; ፒንግ ፖንግ	yeterepeza tenis; ping pong
+goods	table-tennis	sports-and-outdoors	racket	table tennis; ping pong; ping pong table; table tennis racket	የጠረጴዛ ቴኒስ; ፒንግ ፖንግ; የጠረጴዛ ቴኒስ ራኬት	yeterepeza tenis; ping pong
 goods	badminton	sports-and-outdoors	racket	badminton; badminton racket; badminton set	ባድሜንተን	badminten
 goods	sleeping-bag	sports-and-outdoors	camping-gear	sleeping bag	የመኝታ ከረጢት; ስሊፒንግ ባግ; የመኝታ ቦርሳ	slipping bag; yemegnta kerechit
 goods	binoculars	sports-and-outdoors		binoculars; telescope	ባይኖኩላር; አጉሊ መነጽር; የሩቅ ማያ	baynokular
@@ -564,7 +564,7 @@ goods	play-mat	baby-and-kids	toy	play mat; baby play mat	የህፃን መጫወ�
 goods	baby-powder	baby-and-kids	baby-lotion	baby powder	የህፃን ፓውደር; የህፃን ዱቄት	yehitsan pawder
 goods	rattle	baby-and-kids	toy	rattle; baby rattle	የህፃን ማንቋቋቻ; ቅጭልጭል	kichilchil
 goods	puzzle	baby-and-kids	toy	puzzle; jigsaw; puzzles; jigsaw puzzle; rubiks cube	ፐዝል; የእንቆቅልሽ መጫወቻ; ኩብ	pazil; pazl; puzel
-goods	teddy-bear	baby-and-kids	toy	teddy bear; stuffed toy; soft toy; teddy; plush toy; stuffed animal; plush; teddybear	ቴዲ ቤር; ቴዲቤር; የድብ አሻንጉሊት; የድብ መጫወቻ	teddy ber; teddyber
+goods	teddy-bear	baby-and-kids	toy	teddy bear; stuffed toy; soft toy; teddy; plush toy; stuffed animal; plush; teddybear	ቴዲ ቤር; ቴዲቤር; የድብ አሻንጉሊት; የድብ መጫወቻ; ቴዲ ድብ; ድብ	teddy ber; teddyber
 goods	juice	other	drink	juice; fruit juice; mango juice; orange juice; apple juice	ጭማቂ; ጁስ; የፍራፍሬ ጭማቂ; የማንጎ ጭማቂ; የብርቱካን ጭማቂ	chimaki; jus; chemaki
 goods	soft-drink	other	drink	soft drink; soda; soft drinks; coca cola; coke; energy drink	ለስላሳ መጠጥ; ለስላሳ; ኮካ ኮላ; ኮካ; ኢነርጂ ድሪንክ	leslasa; koka; leslassa; koka kola
 goods	water	other	drink	water; mineral water; bottled water; drinking water	ውሃ; የታሸገ ውሃ; አምቦ ውሃ	wuha; wiha; yetashege wuha; ambo wuha
@@ -596,7 +596,7 @@ goods	corn	other	flour	corn; corn flour; maize; maize flour	በቆሎ; የበቆ
 goods	oats	other	flour	oats; oatmeal	አጃ; የአጃ ቅንጬ; ኦትስ	aja; ots
 goods	quanta	other	food	quanta; beef jerky; kwanta; dried meat	ቋንጣ	kuanta; quanta; kwanta
 goods	dirkosh	other	injera	dirkosh; dry injera; dried injera	ድርቆሽ; ደረቅ እንጀራ	dirkosh; derek injera
-goods	pasta	other	food	pasta; spaghetti; macaroni; vermicelli	ፓስታ; ስፓጌቲ; መኮሮኒ; ማካሮኒ; መኮረኒ	pasta; spageti; mekoroni; makaroni; mekeroni
+goods	pasta	other	food	pasta; spaghetti; macaroni; vermicelli	ፓስታ; ስፓጌቲ; መኮሮኒ; ማካሮኒ; መኮረኒ; ፓስታ ስፓጌቲ	pasta; spageti; mekoroni; makaroni; mekeroni
 goods	noodles	other	food	noodles; indomie; instant noodles	ኢንዶሚ; ኑድልስ	indomie; endomi; indomi
 goods	milk	other	food	milk; fresh milk; long life milk	ወተት; ትኩስ ወተት	wetet; woteet; wotet
 goods	milk-powder	other	milk	milk powder; powdered milk; powder milk	የዱቄት ወተት; ዱቄት ወተት	yeduket wetet; duket wetet
@@ -683,7 +683,7 @@ goods	dog-house	other	pet-supply	dog house; kennel; dog kennel; dog cage	የው�
 goods	pet-bed	other	pet-supply	dog bed; cat bed; pet bed	የውሻ አልጋ; የድመት አልጋ	yewusha alga; yedimet alga
 goods	aquarium	other	pet-supply	aquarium; fish tank	የዓሣ ገንዳ; አኳሪየም	akuariyem; yeasa genda
 goods	bird-cage	other	pet-supply	bird cage; chicken cage	የወፍ ጎጆ; የወፍ ቤት; የዶሮ ቤት; የዶሮ ጎጆ	yewof gojo; yewof bet; yedoro bet
-goods	hose	other	garden-tool	garden hose; hose; water hose; hosepipe	የውሃ ጎማ; የውሃ ቱቦ; የአትክልት ጎማ	yewuha goma; yewuha tubo
+goods	hose	other	garden-tool	garden hose; hose; water hose; hosepipe	የውሃ ጎማ; የውሃ ቱቦ; የአትክልት ጎማ; የአትክልት ውሃ ማጠጫ ጎማ	yewuha goma; yewuha tubo
 goods	shovel	other	garden-tool	shovel; spade	አካፋ	akafa
 goods	hoe	other	garden-tool	hoe; rake; pickaxe	ዶማ; መኮትኮቻ; መቆፈሪያ	doma; mekotkocha
 goods	watering-can	other	garden-tool	watering can	የአትክልት ውሃ ማጠጫ; ውሃ ማጠጫ; የውሃ ማጠጫ	wuha matecha
@@ -740,7 +740,7 @@ goods	podcast	music-and-audio	music	podcast	ፖድካስት	podkast
 goods	children-song	music-and-audio	music	children songs; kids songs; lullaby; lullabies	የልጆች መዝሙር; የልጆች ዘፈን; እሹሩሩ	yelijoch mezmur; yelijoch zefen; ishururu
 goods	jazz	music-and-audio	music	jazz; ethio jazz	ጃዝ; ኢትዮ ጃዝ	jaz; ityo jaz
 goods	sample-pack	music-and-audio	music	loops; samples; sample pack; drum loops; drum kit samples	የድምፅ ናሙና; የድራም ናሙና	sampl pak
-goods	antivirus	software-keys-and-codes	software	antivirus; antivirus software; antivirus license; antivirus key; kaspersky	አንቲቫይረስ; የአንቲቫይረስ ቁልፍ; ፀረ ቫይረስ; አንቲ ቫይረስ	antivayres; antivirus; antivairus
+goods	antivirus	software-keys-and-codes	software	antivirus; antivirus software; antivirus license; antivirus key; kaspersky; antivirus licence	አንቲቫይረስ; የአንቲቫይረስ ቁልፍ; ፀረ ቫይረስ; አንቲ ቫይረስ	antivayres; antivirus; antivairus
 goods	windows-key	software-keys-and-codes	software	windows key; windows license; windows 11 key; windows 10; windows 10 key; windows 11	የዊንዶውስ ቁልፍ; ዊንዶውስ; የዊንዶውስ ፈቃድ; ዊንዶውስ ቁልፍ	windows kulf; yewindows kulf
 goods	office-key	software-keys-and-codes	software	office key; microsoft office; office 365; microsoft 365	ማይክሮሶፍት ኦፊስ; የኦፊስ ቁልፍ; ኦፊስ ቁልፍ	ofis kulf; maykrosoft ofis
 goods	vpn	software-keys-and-codes	software	vpn; vpn subscription; vpn key	ቪፒኤን; የቪፒኤን ቁልፍ	viipien; vipien
@@ -751,12 +751,27 @@ goods	spotify	software-keys-and-codes	game-code	spotify; spotify premium	ስፖ�
 goods	steam-card	software-keys-and-codes	game-code	steam key; steam gift card; steam wallet; steam card; steam	ስቲም ካርድ; የስቲም ካርድ	stim kard
 goods	google-play-card	software-keys-and-codes	game-code	google play card; google play gift card	የጎግል ፕሌይ ካርድ; ጎግል ፕሌይ ካርድ	google play kard
 goods	playstation-card	software-keys-and-codes	game-code	playstation card; playstation gift card; psn card	ፕሌይስቴሽን ካርድ; የፕሌይስቴሽን ካርድ	pleysteshin kard
-goods	itunes-card	software-keys-and-codes	game-code	itunes card; itunes gift card; apple gift card	አይቱንስ ካርድ	aytuns kard
+goods	itunes-card	software-keys-and-codes	game-code	itunes card; itunes gift card; apple gift card	አይቱንስ ካርድ; አይቲዩንስ ካርድ; የአይቲዩንስ ስጦታ ካርድ; የአይቱንስ ስጦታ ካርድ	aytuns kard
 goods	papaya	other	fruit	papaya; papayas	ፓፓያ	papaya
 goods	pineapple	other	fruit	pineapple; pineapples	አናናስ	ananas
 goods	watermelon	other	fruit	watermelon	ሐብሐብ	habhab
 goods	grape	other	fruit	grape; grapes	የወይን ፍሬ	yeweyn fre
 goods	strawberry	other	fruit	strawberry; strawberries	እንጆሪ	enjori
+goods	running-shoe	shoes	sneaker	running shoes; running shoe; jogging shoes	የሩጫ ጫማ; የመሮጫ ጫማ	yerucha chama
+goods	canvas-shoe	shoes	sneaker	canvas shoes; canvas shoe	ሸራ ጫማ; የሸራ ጫማ	shera chama
+goods	sofa-cover	home-decor		sofa cover; couch cover; sofa covers; chair cover	የሶፋ ልብስ; የሶፋ ሽፋን; የወንበር ሽፋን	yesofa libs; yesofa shifan
+goods	cape	traditional-clothing	traditional-clothes	cape; kaba; bernos; cloak	ካባ; በርኖስ	kaba; bernos
+goods	cordless-phone	phones	phone	telephone; landline phone; desk phone; cordless telephone; home telephone; office phone	የቢሮ ስልክ; የጠረጴዛ ስልክ; የመስመር ስልክ; የቤት ስልክ	yebiro silk; yebet silk
+goods	language-book	ebooks-and-documents	book	language book; phrasebook; learn english; english learning book	የቋንቋ መማሪያ; እንግሊዝኛ መማሪያ; ቋንቋ መማሪያ	englizegna memariya; yekuankua memariya
+goods	driving-licence-exam	ebooks-and-documents	exam	driving licence questions; driving test; driving exam; driving licence exam	የመንጃ ፈቃድ ፈተና; የመንጃ ፈቃድ ጥያቄ; መንጃ ፈቃድ	menja fikad; yemenja fikad fetena
+goods	rental-contract	ebooks-and-documents	contract-template	rental contract; house rent contract; lease agreement; rental agreement; rent agreement	የኪራይ ውል; የቤት ኪራይ ውል; የቤት ኪራይ ውል ናሙና	yekiray wul; yebet kiray wul
+goods	filing-cabinet	furniture	cabinet	filing cabinet; file cabinet	የፋይል ካቢኔት; የፋይል ማስቀመጫ ካቢኔት; የፋይል ማስቀመጫ; ፋይል ካቢኔት	yefayl kabinet
+goods	chest-of-drawers	furniture	cabinet	chest of drawers; drawer; drawers; dresser; chest of four drawers	መሳቢያ; ባለ መሳቢያ ሳጥን; የልብስ መሳቢያ	mesabiya
+goods	bedside-table	furniture	cabinet	bedside table; nightstand; night stand; bedside cabinet	ኮመዲኖ; ኮሞዲኖ; የአልጋ ጎን ጠረጴዛ	komedino; commodino; comodino
+goods	dressing-table	furniture	cabinet	dressing table; vanity table; makeup table	የመኳኳያ ጠረጴዛ; የመዋቢያ ጠረጴዛ	yemekuakuaya terepeza
+goods	buffet	furniture	cabinet	buffet; buffet cabinet	ቡፌ	bufe
+goods	rocking-chair	furniture	chair	rocking chair	ተወዛዋዥ ወንበር; የሚወዛወዝ ወንበር	tewezawazh wenber
+goods	digital-card	digital-photos-and-art	digital-art; greeting-card	card design; wedding card design; birthday card design; wedding invitation design; invitation card design; digital card	የካርድ ዲዛይን; የሠርግ ጥሪ ካርድ ዲዛይን; የልደት ካርድ ዲዛይን; የልደት ካርድ ዲጂታል ዲዛይን; የሰርግ ካርድ ዲዛይን; ዲጂታል ካርድ	yekard dizayn
 who	women			women; woman; womens; ladies; lady; female; ladys; for her	ሴት; ሴቶች; የሴቶች; የሴት; እመቤት; ለሴቶች	set; setoch; yeset; yesetoch; lesetoch; siet; yeseit; yesietoch
 who	men			men; man; mens; gents; gentlemen; male; mans; for him	ወንድ; ወንዶች; የወንዶች; የወንድ; ለወንዶች	wend; wond; wendoch; yewend; yewendoch; yewond; yewondoch; lewendoch
 who	children			children; child; childrens; kids; kid; childs; toddler; junior	ልጅ; ልጆች; የልጆች; የልጅ; ለልጆች; ታዳጊ	lij; lijoch; yelij; yelijoch; lelijoch; lej; lijj
@@ -816,7 +831,7 @@ size	casual			casual; everyday	የዘወትር; የዕለት ተዕለት	yezewe
 size	traditional			traditional; ethiopian; habesha; cultural	የባህል; ባህላዊ; ሐበሻ; የሐበሻ; የኢትዮጵያ	yebahil; bahlawi; habesha; yehabesha; yeityopya; abesha
 size	modern			modern; stylish; fashionable	ዘመናዊ; ሞደርን	zemenawi; modern
 size	handmade-style			hand made; handwoven; hand woven; handcrafted	በእጅ የተሠራ	beij yetesera
-size	wedding			wedding; bridal	ሰርግ; የሰርግ; ሙሽራ	serg; yeserg; mushira
+size	wedding			wedding; bridal; bride; brides; groom	ሰርግ; የሰርግ; ሙሽራ	serg; yeserg; mushira
 size	party			party; birthday	ፓርቲ; ልደት; የልደት	parti; yelidet; lidet
 size	school			school; student; students	ትምህርት ቤት; የትምህርት ቤት; ተማሪ	timhirt bet; yetimhirt bet; temari; yetemari
 size	office			office	ቢሮ; የቢሮ	biro; yebiro
@@ -833,5 +848,40 @@ condition	used			used; second hand; secondhand; refurbished; slightly used	ያ�
 condition	original			original; genuine; authentic; good quality; quality; high quality	ኦሪጅናል; ኦርጅናል; ጥራት ያለው; ትክክለኛ	original; orjinal; orijinal; tirat yalew
 condition	best			best; good; nice; beautiful; cute; pretty	ቆንጆ; ጥሩ; ምርጥ; አሪፍ	konjo; tiru; mirt; arif; qonjo
 condition	cheap			cheap; affordable; low price; discount; sale; offer	ርካሽ; ቅናሽ; ተመጣጣኝ	rikash; rkash; kinash
+condition	oromo			oromo; oromia	ኦሮሞ; የኦሮሞ	yeoromo; oromo
+condition	amharic-language			amharic	አማርኛ; በአማርኛ; የአማርኛ	amarigna; amargna; yamarigna; yamargna; amharigna
+condition	english-language			english	እንግሊዝኛ; በእንግሊዝኛ	englizegna; inglizegna; engilizegna
+brand	iphone			iphone; i phone	አይፎን; አይ ፎን	ayfon; aifon
+brand	apple-brand			macbook	ማክቡክ	makbuk
+brand	samsung			samsung	ሳምሰንግ; ሳምሱንግ	samseng; samsong
+brand	galaxy			galaxy	ጋላክሲ	galaksi
+brand	tecno			tecno; techno	ቴክኖ	tekno
+brand	itel			itel	አይቴል; አይቲል	aytel
+brand	infinix			infinix	ኢንፊኒክስ	infiniks
+brand	huawei			huawei	ሁዋዌ; ሁዋዊ	huawe
+brand	xiaomi			xiaomi; redmi	ሻኦሚ; ሬድሚ	shaomi
+brand	oppo			oppo	ኦፖ	opo
+brand	nokia			nokia	ኖኪያ	nokiya
+brand	hp			hp; hewlett packard	ኤችፒ; ኤች ፒ	ech pi
+brand	dell			dell	ዴል	del
+brand	lenovo			lenovo	ሌኖቮ	lenovo
+brand	toshiba			toshiba	ቶሺባ	toshiba
+brand	lg			lg	ኤልጂ; ኤል ጂ	el ji
+brand	sony			sony	ሶኒ	soni
+brand	hisense			hisense	ሃይሴንስ	haysens
+brand	canon			canon	ካኖን	kanon
+brand	epson			epson	ኤፕሰን	epsen
+brand	nike			nike	ናይክ; ናይኪ	nayk; nayki
+brand	adidas			adidas	አዲዳስ	adidas
+brand	puma			puma	ፑማ	puma
+brand	gucci			gucci	ጉቺ	guchi
+brand	toyota			toyota	ቶዮታ	toyota
+brand	hyundai			hyundai	ሁንዳይ; ሃዩንዳይ	hunday
+brand	suzuki			suzuki	ሱዙኪ	suzuki
+brand	colgate			colgate	ኮልጌት	kolget
+brand	nivea			nivea	ኒቪያ; ኒቪአ	niviya
+brand	dove			dove	ዶቭ	dov
+brand	microsoft			microsoft	ማይክሮሶፍት	maykrosoft
+brand	google			google	ጎግል	gugl
 filler	filler			for; with; the; a; an; of; and; or; in; to; on; by; from; my; me; i; want; need; buy; sell; price; prices; cost; how much; shop; store; online; ethiopia; addis ababa; near me; where; please; looking; search	እና; ወይም; ዋጋ; ስንት; ስንት ነው; ለ; የ; በ; ከ; ጋር; ያለው; ያለ; የሚሆን; መግዛት; እፈልጋለሁ; ፈልጌ; የሚሸጥ; ሽያጭ; ሱቅ; አዲስ አበባ; ነው; ያላቸው; ለመግዛት	waga; ena; ina; yale; yalew; lemegzat; megzat; efelgalehu; felige; yemishet; suk; gar; sint; sint new; yemihon
 head	head			stand; holder; cover; case; box; bag; rack; cleaner; machine; organizer; protector; hook; remover; tray; brush; polish; cutter; maker; opener; filter; pump; repair; accessory; accessories; parts; part; frame; pattern; poster; sticker; book; paper; oil; spray; seat; cushion; mat; clip; strap; belt; toy; game; pen	ማስቀመጫ; መያዣ; ሽፋን; ማጽጃ; መስቀያ; ማሽን; ማቆሚያ; መቆሚያ; ሳጥን; መደርደሪያ; ማንጠልጠያ; መጠቅለያ; ማስዋቢያ; መለዋወጫ; መሸፈኛ; መቁረጫ; መክፈቻ; መጥረጊያ; ማስተካከያ	maskemecha; meyaza; shifan; matsja; meskeya; mashin; makomiya; satin; mederderiya; meshefegna

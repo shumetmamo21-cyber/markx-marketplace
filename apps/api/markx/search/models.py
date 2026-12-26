@@ -126,7 +126,7 @@ class SearchWords(CreatedAt, Base):
     __table_args__ = (
         CheckConstraint(f"code ~ '{SLUG_PATTERN}'", name="code_format"),
         in_check("what", WHAT),
-        CheckConstraint("broader <> code", name="not_broader_than_itself"),
+        CheckConstraint("not (code = any(broader))", name="not_broader_than_itself"),
         CheckConstraint(
             "cardinality(english) + cardinality(amharic) + cardinality(latin) between 1 and 200",
             name="has_words",
@@ -137,7 +137,7 @@ class SearchWords(CreatedAt, Base):
     what: Mapped[str] = mapped_column(Text, nullable=False)
     # The slug of the category where such goods stand, for what is near.
     category: Mapped[str | None] = mapped_column(Text)
-    broader: Mapped[str | None] = mapped_column(Text)
+    broader: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
     english: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
     amharic: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
     latin: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")

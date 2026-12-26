@@ -33,7 +33,7 @@ def upgrade() -> None:
         sa.Column("code", sa.Text(), nullable=False),
         sa.Column("what", sa.Text(), nullable=False),
         sa.Column("category", sa.Text(), nullable=True),
-        sa.Column("broader", sa.Text(), nullable=True),
+        _words("broader"),
         _words("english"),
         _words("amharic"),
         _words("latin"),
@@ -47,10 +47,10 @@ def upgrade() -> None:
             "code ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name=op.f("ck_search_words_code_format")
         ),
         sa.CheckConstraint(
-            "what in ('goods', 'who', 'colour', 'material', 'size', 'condition', 'filler', 'head')",
+            "what in ('goods', 'who', 'colour', 'material', 'size', 'condition', 'brand', 'filler', 'head')",
             name=op.f("ck_search_words_what_allowed"),
         ),
-        sa.CheckConstraint("broader <> code", name=op.f("ck_search_words_not_broader_than_itself")),
+        sa.CheckConstraint("not (code = any(broader))", name=op.f("ck_search_words_not_broader_than_itself")),
         sa.CheckConstraint(
             "cardinality(english) + cardinality(amharic) + cardinality(latin) between 1 and 200",
             name=op.f("ck_search_words_has_words"),
