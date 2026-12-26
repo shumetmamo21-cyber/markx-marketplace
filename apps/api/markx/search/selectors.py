@@ -63,8 +63,6 @@ SHELF_SIZE = 12
 # word_similarity() at or above this counts as a typo-level match. Chosen on
 # the test catalogue; the golden set of real queries (P8) will tune it.
 LETTER_MATCH = 0.45
-# PROVISIONAL (P-169-3): while the rows share out few goods, a row has at least so many.
-SMALLEST_SHELF = 4
 # PROVISIONAL (P-169-2): how many goods that are near a search without a result shows.
 NEAR_SHOWN = 6
 
@@ -456,7 +454,24 @@ def card_facts(
     return facts
 
 
-def shelves(db: Session, language: str) -> dict[str, Any]:
+def _in_turn(rows: dict[str, list[SearchDocument]]) -> dict[str, list[SearchDocument]]:
+    """While MarkX has few goods each stands in one row only (D-169; PROVISIONAL P-169-3). The
+    rows choose in turn, so that each begins with its own best."""
+    out: dict[str, list[SearchDocument]] = {name: [] for name in rows}
+    taken: set[uuid.UUID] = set()
+    waiting = {name: iter(found) for name, found in rows.items()}
+    while waiting:
+        for name in tuple(waiting):
+            doc = next((one for one in waiting[name] if one.product_id not in taken), None)
+            if doc is None:
+                del waiting[name]
+            else:
+                taken.add(doc.product_id)
+                out[name].append(doc)
+    return out
+
+
+def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]:
     """The home page's rows (D-123), each of products that can be ordered now:
 
     - popular: the most sold first (completed orders); where as many were
@@ -467,6 +482,8 @@ def shelves(db: Session, language: str) -> dict[str, Any]:
     - best prices: the lowest price first, where the shop that asks it has
       confirmed it lately (PROVISIONAL P-123-3: a price that has sunk is not
       called a best one, and another shop's fresh price does not refresh it).
+
+    `once`: while there are few goods, each in one row only (`_in_turn`).
 
     One call instead of three searches: many phones share one network
     address here, and the search limit counts per address (D-059)."""
@@ -503,25 +520,14 @@ def shelves(db: Session, language: str) -> dict[str, Any]:
             SearchDocument.product_id,
         ),
     }
-    few = db.scalar(
-        select(func.count()).select_from(in_stock.limit(len(rows) * SHELF_SIZE).subquery())
-    )
-    cards: dict[str, list[dict[str, Any]]] = {}
-    if few is not None and few < len(rows) * SHELF_SIZE:
-        # While MarkX has few goods each stands in one row only (D-169).
-        each = max(SMALLEST_SHELF, -(-few // len(rows)))
-        shown: list[uuid.UUID] = []
-        for name, statement in rows.items():
-            docs = list(
-                db.scalars(statement.where(SearchDocument.product_id.not_in(shown)).limit(each))
-            )
-            shown += [doc.product_id for doc in docs]
-            cards[name] = _cards(db, docs, language)
-    else:
-        cards = {
-            name: _cards(db, list(db.scalars(statement.limit(SHELF_SIZE))), language)
-            for name, statement in rows.items()
-        }
+    few = len(rows) * SHELF_SIZE
+    docs = {
+        name: list(db.scalars(statement.limit(few if once else SHELF_SIZE)))
+        for name, statement in rows.items()
+    }
+    if once and len(docs["popular"]) < few:
+        docs = _in_turn(docs)
+    cards = {name: _cards(db, found[:SHELF_SIZE], language) for name, found in docs.items()}
     return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
 
 

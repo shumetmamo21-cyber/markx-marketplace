@@ -4907,7 +4907,8 @@ export interface paths {
          * Home Shelves
          * @description The home page's rows of products that can be ordered now (D-123):
          *     popular (most sold), newly added (first offered last) and the best prices
-         *     (the lowest that a shop confirmed lately), at most twelve each.
+         *     (the lowest that a shop confirmed lately), at most twelve each. With `once`, while there
+         *     are fewer than 36 of them, each product stands in one row only (D-169).
          */
         get: operations["home_shelves_api_v1_search_shelves_get"];
         put?: never;
@@ -22222,6 +22223,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                once?: boolean;
             };
             header?: never;
             path?: never;

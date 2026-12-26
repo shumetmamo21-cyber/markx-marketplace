@@ -191,10 +191,10 @@ def test_categories_with_goods_come_first(shelf: DbSession, db: DbSession) -> No
 
 
 def test_with_few_goods_no_row_repeats_another(shelf: DbSession) -> None:
-    rows = selectors.shelves(shelf, "en")
+    rows = selectors.shelves(shelf, "en", once=True)
     shown = [card["slug"] for name in ("popular", "newest", "best_prices") for card in rows[name]]
     assert len(shown) == len(set(shown)) == 10
-    assert [len(rows[name]) for name in ("popular", "newest", "best_prices")] == [4, 4, 2]
+    assert [len(rows[name]) for name in ("popular", "newest", "best_prices")] == [4, 3, 3]
 
 
 # -- the list belongs to staff ---------------------------------------------------------------

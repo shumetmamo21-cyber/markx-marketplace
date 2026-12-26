@@ -138,13 +138,16 @@ def search_products(
 
 
 @router.get("/search/shelves", response_model=ShelvesOut)
-def home_shelves(db: Db, request: Request, lang: LangQuery = "am") -> ShelvesOut:
+def home_shelves(
+    db: Db, request: Request, lang: LangQuery = "am", once: bool = False
+) -> ShelvesOut:
     """The home page's rows of products that can be ordered now (D-123):
     popular (most sold), newly added (first offered last) and the best prices
-    (the lowest that a shop confirmed lately), at most twelve each."""
+    (the lowest that a shop confirmed lately), at most twelve each. With `once`, while there
+    are fewer than 36 of them, each product stands in one row only (D-169)."""
     # One request of the searching limit, as the home page's one search was.
     _throttle(db, request, "search", "search.requests_per_ip_per_minute")
-    return ShelvesOut.model_validate(selectors.shelves(db, lang))
+    return ShelvesOut.model_validate(selectors.shelves(db, lang, once=once))
 
 
 @router.get("/search/suggest", response_model=list[SuggestionOut])

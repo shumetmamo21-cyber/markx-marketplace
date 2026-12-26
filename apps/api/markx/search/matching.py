@@ -274,6 +274,12 @@ def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list
     return out
 
 
+def _begins_one_of_theirs(db: Session, word: str) -> bool:
+    return len(word) >= 3 and bool(
+        db.scalar(select(SearchShopWord.word).where(SearchShopWord.word.startswith(word)).limit(1))
+    )
+
+
 def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
     """`typing`: the last word may be only its beginning."""
     words = current(db)
@@ -298,7 +304,11 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
         is_theirs, alike = (
             theirs.get(unit.words[0], (False, [])) if unit in guessed else (False, [])
         )
-        if unit.meant and is_theirs:
+        completes = any(one.startswith(unit.words[0]) for one in unit.meant)
+        if unit.meant and (
+            is_theirs or (not completes and _begins_one_of_theirs(db, unit.words[0]))
+        ):
+            # "sams" is the beginning of a name that is here, and no slip for "sim".
             unit.codes, unit.meant, unit.what = (), (), None
         elif unit.meant and alike:
             by_list = min(distance(unit.words[0], one) for one in unit.meant)
@@ -307,18 +317,18 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
                 unit.codes, unit.meant, unit.what = (), (), None
         is_last = unit is units[-1]
         begins: list[str] = []
+        becomes: list[str] = []
         if len(unit.words) == 1 and (not unit.codes or unit.meant or (typing and is_last)):
             begins = [unit.words[0]] if len(unit.words[0]) > 1 or typing else []
             if typing and not unit.codes and not is_theirs and not alike and is_last:
-                codes = words.begins(unit.words[0])
-                if codes:
-                    unit.codes, unit.what = tuple(codes), GOODS
+                # "charg": what it may become. Nobody has said yet what they look for.
+                becomes = words.begins(unit.words[0])
         also = [tuple(root(word) for word in one.split(" ")) for one in unit.also]
         for expansion in unit.also:
             more = [found for found in words.read(expansion) if found.codes and found.what == GOODS]
             if len(more) == 1:
                 unit.codes, unit.what = (*unit.codes, *more[0].codes), GOODS
-        same = words.same(unit.codes)
+        same = words.same([*unit.codes, *becomes])
         same += [("".join(one),) for one in same if len(one) == 2]
         wanted.append(_Wanted(unit, same, begins, [root(one) for one in alike], also))
 

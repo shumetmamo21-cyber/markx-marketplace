@@ -43,7 +43,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const api = await serverApi();
   const [categories, found] = await Promise.all([
     api.GET("/api/v1/catalog/categories", { params: { query: { lang, goods_first: true } } }),
-    api.GET("/api/v1/search/shelves", { params: { query: { lang } } }),
+    api.GET("/api/v1/search/shelves", { params: { query: { lang, once: true } } }),
   ]);
   // The broad categories only (D-114): each category's own page lists the
   // ones inside it (Electronics, then Phones). They are not fetched ahead

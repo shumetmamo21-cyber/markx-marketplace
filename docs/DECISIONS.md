@@ -15233,7 +15233,7 @@ than 0.12 seconds on the machine that built this; the test asks for 0.3.
 | --- | --- | --- |
 | P-169-1 | Goods of another kind that hold the word are no result where nothing fits: they stand under "Goods that are near" | "Goods of quite another kind never stand on top" |
 | P-169-2 | At most 6 goods that are near | One look on a phone |
-| P-169-3 | Below 36 products each stands in one row, at least 4 to a row | "Not the same ones again and again" |
+| P-169-3 | Below 36 products each stands in one row of the home page; the rows choose in turn, each its own best first | "Not the same ones again and again" |
 | P-169-4 | A word that no goods have is named, the rest is shown, and the search counts as one that found nothing | So that staff learn which brands are missed |
 | P-169-5 | The list is for the roles that open the page "Search": catalogue staff and the super administrator | As before (AD-07) |
 
@@ -15244,6 +15244,7 @@ than 0.12 seconds on the machine that built this; the test asks for 0.3.
 | `test_search.py` | The word that nobody knows is another one, for MarkX knows ሞባይል now. The test of the index for small mistakes asks the same of the function that uses it today |
 | `test_d157_the_list_of_the_amharic.py`, `test_d157_somebody_reads_all_the_amharic.py` | The list of texts has one file and one part more |
 | `test_protection.py` | The two new tables are among those that are read for figures |
+| The journey `browsing` | A row of the home page may have a single product while there are few; no product stands in two rows |
 | `product-results.test.ts` | The answer of a search has three fields more |
 
 None checks less than before.

@@ -32566,7 +32566,7 @@
     },
     "/api/v1/search/shelves": {
       "get": {
-        "description": "The home page's rows of products that can be ordered now (D-123):\npopular (most sold), newly added (first offered last) and the best prices\n(the lowest that a shop confirmed lately), at most twelve each.",
+        "description": "The home page's rows of products that can be ordered now (D-123):\npopular (most sold), newly added (first offered last) and the best prices\n(the lowest that a shop confirmed lately), at most twelve each. With `once`, while there\nare fewer than 36 of them, each product stands in one row only (D-169).",
         "operationId": "home_shelves_api_v1_search_shelves_get",
         "parameters": [
           {
@@ -32578,6 +32578,16 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Once",
+              "type": "boolean"
             }
           }
         ],
