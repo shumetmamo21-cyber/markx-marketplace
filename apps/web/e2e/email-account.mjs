@@ -29,10 +29,11 @@
 //
 // Each run makes one new account, with an address at example.com that never
 // receives anything (MarkX sends no email), and one new demo shop.
-import { createHmac, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -68,18 +69,6 @@ function watch(page, who) {
   page.on('pageerror', (e) => errors.push(`${who}: ${e.message.slice(0, 160)}`));
 }
 
-/** RFC 6238: the current six-digit code for a base-32 secret. */
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
-}
-
 /** The API, called from the page as the web app calls it (cookie and CSRF). */
 function caller(page) {
   return (method, path, body) => page.evaluate(async ([m, p, b]) => {
@@ -109,16 +98,8 @@ async function staffSignIn(page) {
   await page.fill('input[name=phone]', '0911000900');
   await page.fill('input[name=password]', 'demo-only-staff-password-1');
   refusalExpected = true;
-  // A code is accepted once (replay protection), and the journey before
-  // this one may have signed in with this half-minute's code: then this
-  // attempt would be refused, and that refusal would count towards the
-  // lock of this staff account for this network address (5 in 15 minutes,
-  // P-101-4), with the refusals of the journeys before it. In CI that was
-  // the fifth, so the retry was locked out (Browser journeys #95). So the
-  // first attempt waits for a code no one has used yet.
-  await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   for (let attempt = 1; ; attempt++) {
-    await page.fill('input[name=totp]', totp(SECRET));
+    await page.fill('input[name=totp]', await unusedCode(SECRET));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([

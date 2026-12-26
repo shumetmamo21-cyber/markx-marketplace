@@ -20,7 +20,8 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -156,7 +157,7 @@ try {
   let refusals = 0;
   // A code already taken in this half minute is refused once (replay protection).
   for (;;) {
-    await staff.fill('input[name=totp]', totp(TOTP));
+    await staff.fill('input[name=totp]', await unusedCode(TOTP));
     await staff.getByRole('button', { name: 'Sign in' }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;

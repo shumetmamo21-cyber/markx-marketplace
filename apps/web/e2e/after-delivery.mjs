@@ -23,7 +23,8 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -145,7 +146,7 @@ try {
   // A code opens one session; another journey may have used this half minute's.
   let refusals = 0;
   for (; refusals < 3; refusals += 1) {
-    await staff.fill('input[name=totp]', totp(TOTP));
+    await staff.fill('input[name=totp]', await unusedCode(TOTP));
     await staff.getByRole('button', { name: 'Sign in' }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     await staff.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);

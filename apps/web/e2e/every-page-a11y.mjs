@@ -11,10 +11,10 @@
 // included, D-100), nothing is drawn in the old yellow, and every filled
 // button is green, white or light green, or red (danger only, D-113). The
 // journey changes nothing but the buyer's cart, which it empties again.
-import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -36,18 +36,6 @@ const OLD_YELLOW = 'rgb(245, 183, 0)';
 
 function expect(condition, message) {
   if (!condition) throw new Error(message);
-}
-
-/** RFC 6238: the current six-digit code for a base-32 secret. */
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
 function caller(page) {
@@ -78,7 +66,7 @@ async function staffSignIn(page) {
   await page.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
-    await page.fill('input[name=totp]', totp(SECRET));
+    await page.fill('input[name=totp]', await unusedCode(SECRET));
     await page.getByRole('button', { name: 'Sign in' }).click();
     // A code already used in this 30-second step (by an earlier journey) is
     // refused once as a replay; the next one is then tried.

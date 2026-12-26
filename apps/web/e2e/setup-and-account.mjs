@@ -23,8 +23,10 @@
 //
 // Each run signs the demo buyer and one new demo phone in by code once.
 import { spawnSync } from 'node:child_process';
-import { createHmac, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
+
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -44,18 +46,6 @@ let signingIn = false;
 
 function expect(condition, message) {
   if (!condition) throw new Error(message);
-}
-
-/** RFC 6238: the current six-digit code for a base-32 secret. */
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
 function caller(page) {
@@ -85,7 +75,7 @@ async function staffSignIn(page) {
   await page.fill('input[name=password]', 'demo-only-staff-password-1');
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
-    await page.fill('input[name=totp]', totp(SECRET));
+    await page.fill('input[name=totp]', await unusedCode(SECRET));
     await page.getByRole('button', { name: 'Sign in' }).click();
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([

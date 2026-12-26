@@ -24,7 +24,8 @@ import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, watch } from './phone.mjs';
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -117,7 +118,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
   // A code already taken in this half minute is refused once (replay protection).
   let refusals = 0;
   for (;;) {
-    await staff.fill('input[name=totp]', totp(TOTP));
+    await staff.fill('input[name=totp]', await unusedCode(TOTP));
     await staff.getByRole('button', { name: 'Sign in' }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;

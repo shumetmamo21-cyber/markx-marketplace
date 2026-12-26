@@ -22,10 +22,11 @@
 // fourth review of one shop in 30 days is held for staff, so the run picks the
 // shop the buyer has reviewed least, and stops if every shop is at the limit.
 import { execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -39,18 +40,6 @@ const TAG = `run ${Date.now().toString(36)}`;
 // A 120 x 90 PNG, as a phone might send it.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC', 'base64');
 const photo = (name) => ({ name, mimeType: 'image/png', buffer: PNG });
-
-/** RFC 6238: the current six-digit code for a base-32 secret. */
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
-}
 
 const render = () => execFileSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: API_DIR, stdio: 'ignore' });
 
@@ -129,7 +118,7 @@ async function staffSignIn(page) {
   await page.fill('input[name=password]', 'demo-only-staff-password-1');
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
-    await page.fill('input[name=totp]', totp(SECRET));
+    await page.fill('input[name=totp]', await unusedCode(SECRET));
     await page.getByRole('button', { name: 'Sign in' }).click();
     // The form's own refusal, not Next.js's route announcer (also an alert).
     const refusal = page.locator('form [role=alert]');
