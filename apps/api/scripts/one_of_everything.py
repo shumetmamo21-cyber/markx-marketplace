@@ -73,6 +73,11 @@ ROWS: dict[str, dict[str, Any]] = {
         "shipment_id": A_PARENT, "made_by": "seller", "created_at": WHEN, "expires_at": LATER,
         "opened_at": LATER, "ended_at": LATER, "ended": "handed_over",
     },
+    # Kept by email: corrected once, and ended with one press.
+    "kept_orders": {
+        "channel": "email", "email": "example@example.com", "email_ref": HASH, "language": "am",
+        "corrected_at": LATER, "stopped_at": LATER, "stop_reason": "stopped",
+    },
     "orders": {
         "code": "MX-34679A", "buyer_user_id": A_PARENT, "delivery_zone_id": A_PARENT,
         "currency": "ETB", "items_total_santim": 100, "delivery_total_santim": 25,
