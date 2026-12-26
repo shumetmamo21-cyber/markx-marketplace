@@ -306,8 +306,19 @@ try {
   expect(payout.status === 200 || payout.status === 201, `payout account: ${payout.status} ${JSON.stringify(payout.body)}`);
   // Sent for review from the phone.
   await page.reload();
+  // The page reads itself again at once, and the form goes, with the words beside its button:
+  // they stand for less than a tenth of a second, so the page itself notes that they came.
+  await page.evaluate((words) => {
+    const look = () => {
+      window.saidSent ||= document.body.innerText.includes(words);
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, 'Sent. MarkX will review your shop and tell you.');
   await page.getByRole('button', { name: 'Send my application for review' }).tap();
-  await page.getByText('Sent. MarkX will review your shop and tell you.').waitFor();
+  // What stays: what comes next, and where the application stands, without loading the page anew.
+  await page.getByRole('heading', { name: 'Your application is with MarkX' }).waitFor();
+  await page.getByText('Application: Waiting for review').waitFor();
+  expect(await page.evaluate(() => window.saidSent) === true, 'the page never said that the application was sent');
   await page.reload();
   await page.getByText('Application: Waiting for review').waitFor();
   await checkAccessibility(page, 'the application, sent (en)');
