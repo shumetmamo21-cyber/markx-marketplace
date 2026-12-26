@@ -25,7 +25,7 @@ export function StaffReceived({ part, guest, decides, lang, t }: { part: Part; g
       {asked ? (
         <>
           {asked.answer === "yes" ? <h3 className="text-base font-bold">{a.afterAllTitle}</h3> : null}
-          <p>{fill(a[`afterAllShop_${asked.cause}`], { date: at(asked.asked_at) })}</p>
+          <p>{fill(asked.by_rider ? a.afterAllShop_failed_rider : a[`afterAllShop_${asked.cause}`], { date: at(asked.asked_at) })}</p>
           <p className="font-semibold">
             {asked.answer
               ? fill(asked.answer === "yes" ? a.afterAllBuyer : a.afterAllBuyerNo, { date: at(asked.answered_at) })

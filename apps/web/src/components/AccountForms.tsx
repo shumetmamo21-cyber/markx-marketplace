@@ -98,6 +98,15 @@ export function RemoveAddress({ addressId, t }: { addressId: string; t: T }) {
   );
 }
 
+/** An address with a point on the map (D-164) says so, and it can be taken away again. */
+export function TakePlaceAway({ addressId, t }: { addressId: string; t: T }) {
+  return (
+    <AccountForm t={t} leaves button={BUTTON_DANGER} label={t.account.placeAway} done={t.account.placeGone} onSubmit={() => browserApi.DELETE("/api/v1/me/addresses/{address_id}/map-point", { params: { path: { address_id: addressId } } })}>
+      <p className="text-sm">{t.account.placeThere}</p>
+    </AccountForm>
+  );
+}
+
 // The gate photo on one saved address (C-08; D-107), folded away unless `open`
 // says otherwise: its title says that there is one, and it is fetched when it
 // is looked at. The API keeps it privately without its location data; only the

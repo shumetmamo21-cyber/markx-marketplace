@@ -16,17 +16,18 @@ import { type Method, useOrdering } from "@/lib/ordering";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
+import type { ZoneChoice } from "@/lib/zones";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
+import { backToThePlace, PlaceNow } from "./PlaceNow";
 import { ProblemNotice } from "./Resilience";
 import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
 
 type Schemas = components["schemas"];
-type Zone = Schemas["ZoneOut"];
 type Terms = Schemas["GuestCheckoutTermsOut"];
 type Payment = Schemas["GuestCheckoutIn"]["payment_method"];
 
@@ -154,8 +155,8 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps"> & { digital: DigitalWords<"guest"> };
-  zones: Zone[];
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "place"> & { digital: DigitalWords<"guest"> };
+  zones: ZoneChoice[];
   terms: Terms;
   intro: ReactNode;
   empty: ReactNode;
@@ -170,6 +171,9 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   // "try again" never sends a token an earlier attempt used up.
   const token = useRef<string | null>(null);
   const phone = useRef<HTMLInputElement>(null);
+  const [asking, setAsking] = useState(false);
+  // Each change of the area while the phone was looking: its answer is nothing for the new one.
+  const [round, setRound] = useState(0);
   const [botReset, setBotReset] = useState(0);
   const [placed, setPlaced] = useState<Placed | null>(null);
 
@@ -210,11 +214,18 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
     },
   });
 
-  const edit = (field: keyof GuestForm) => (event: { target: { value: string } }) => {
+  const edit = (field: Exclude<keyof GuestForm, "place">) => (event: { target: { value: string } }) => {
     const value = event.target.value;
-    setForm((current) => ({ ...current, [field]: value }));
+    // Another part of the town is not where the point is.
+    if (field === "area" && form.area && asking) {
+      setAsking(false);
+      setRound((n) => n + 1);
+    }
+    setForm((current) => ({ ...current, [field]: value, ...(field === "area" && current.area ? { place: null } : {}) }));
     change();
   };
+  // While the phone looks for the place nothing goes on without it, and nothing is taken back later.
+  const lookOnce = () => (asking ? backToThePlace(document) : look());
   const order = () => (siteKey && !token.current ? setProblem({ code: "bot_check", text: g.botCheck }) : send());
 
   if (placed) return <PlacedOrder placed={placed} empty={empty} t={t} />;
@@ -255,7 +266,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const stuck = cart !== null && !cart.can_check_out;
   // Right above the button it answers. After a dropped connection its "Try
   // again" does what that button does.
-  const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? order : look} busy={busy} lang={lang} t={t} /> : null;
+  const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? order : lookOnce} busy={busy} lang={lang} t={t} /> : null;
   const side = !cart ? null : review ? (
     <ReviewStep
       id="guest-step4"
@@ -288,7 +299,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
       {stuck ? (
         <CartFirst cart={cart} said={problem !== null && cartChanged(problem.code)} tried={tried} lang={lang} t={t} />
       ) : ready ? (
-        <GoOn busy={busy} onClick={look} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
+        <GoOn busy={busy} onClick={lookOnce} className="basis-40 lg:w-full">{busy ? c.reviewing : c.review}</GoOn>
       ) : area ? null : (
         <NextNeeded>{g.chooseAreaFirst}</NextNeeded>
       )}
@@ -314,8 +325,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             <select name="area" required value={area} onChange={edit("area")} className={FIELD}>
               <option value="" disabled>{c.chooseArea}</option>
               {zones.map((zone) => (
-                <optgroup key={zone.id} label={lang === "am" ? zone.name_am : zone.name_en}>
-                  {zone.areas.filter((a) => a.is_active).map((a) => (
+                <optgroup key={zone.code} label={lang === "am" ? zone.name_am : zone.name_en}>
+                  {zone.areas.filter((a) => a.is_active !== false).map((a) => (
                     <option key={a.id} value={a.id}>{lang === "am" ? a.name_am : a.name_en}</option>
                   ))}
                 </optgroup>
@@ -326,6 +337,19 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             <span className="block text-sm font-semibold">{c.landmark}</span>
             <input name="landmark" required minLength={3} value={form.landmark} onChange={edit("landmark")} className={FIELD} />
           </label>
+          <PlaceNow
+            key={round}
+            words={t.place}
+            place={form.place ?? null}
+            onPlace={(place) => {
+              setForm((current) => ({ ...current, place }));
+              change();
+            }}
+            onAsking={(now) => {
+              setAsking(now);
+              if (now) change();
+            }}
+          />
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{c.notes}</span>
             <input name="notes" value={form.notes} onChange={edit("notes")} className={FIELD} />

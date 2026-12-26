@@ -17,8 +17,8 @@ problem photos (C-16):
   handles orders and sees buyers' contacts (owner, manager, orders; C.3),
   while the shop is delivering it to the door: confirmed and not yet handed
   over (`DELIVERING`), by the shop's rider or the partner courier, never for
-  collection at the shop. Staff never see it: they do not deliver, and the
-  dispatch board shows no address. Every view by a shop is audited.
+  collection at the shop. No page of the staff area shows it: they do not
+  deliver, and the dispatch board shows no address. Every view by a shop is audited.
 - **And by its rider,** with the link of that one delivery and only while the
   parcel is on its way (S-15, D-161): the file itself comes, no link to it, and
   that is written down too. Staff who pass that link on (P-161-3) could open it

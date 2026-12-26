@@ -152,7 +152,7 @@ def test_the_rider_sees_what_the_errand_needs_and_nothing_the_shop_does_not_see(
         assert errand["area"] == shop["delivery_area"][f"area_name_{lang}"]
         assert (errand["to_pay_santim"], errand["paid"]) == (shop["total_santim"], False)
         assert errand["payment_method"] == shop["payment_method"]
-        # Neither the code, nor the map point, nor what the shop earns, nor another shop's part.
+        # Neither the code, nor a map point that the buyer did not give (D-164), nor what the shop earns, nor another shop's part.
         for never in (road.code, "latitude", "fee", "Beta", str(bazaar_beta(road))):
             assert never not in seen.text, never
     assert road.bazaar.a.get(f"{road.base}/rider-link").json()["opened_at"] is not None
@@ -403,7 +403,9 @@ def test_a_reason_counts_like_the_shops_own_and_the_shop_hears_at_once(
     assert (shop["events"][-1]["actor_type"], shop["events"][-1]["reason"]) == ("rider", reason)
     assert _told_the_shop(db, road.part) == ["order.rider_did_not_deliver_for_seller"]
     templates = Counter(db.scalars(select(Notification.template)))
-    assert templates["order.delivery_failed"] == 1  # the buyer, as when the shop says it
+    # The buyer once, in words that say who said it (D-164), and nothing in the shop's name.
+    assert templates["order.delivery_failed_by_rider"] == 1
+    assert templates["order.delivery_failed"] == 0
     assert road.buyer.get(f"/me/orders/{road.order['id']}").json()  # and is asked (D-134)
     assert _part(_mine(road.buyer, road.order["id"]), "alpha")["received"] is not None
 

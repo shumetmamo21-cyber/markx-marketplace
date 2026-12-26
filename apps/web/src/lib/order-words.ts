@@ -15,7 +15,7 @@ export const buyerOrderWords = (orders: Messages["orders"]): BuyerOrderWords => 
 // of them (page weight, D-084, D-134).
 const SELLER = [
   "actionFailed", "attemptsLeft", "codeLabel", "codeLocked", "codeWrong", "confirm", "decline", "declineReason", "deliveryFailed", "dispatch", "failedReason", "formBack", "handover", "handoverHint",
-  "markReady", "paymentMethod", "problemReply", "readyBy", "readyByLead", "recordPayment", "returnReason", "returned", "riderName", "riderPhone", "send", "toDo",
+  "markReady", "paymentMethod", "problemReply", "readyBy", "readyByLead", "recordPayment", "returnReason", "returned", "riderName", "riderPhone", "riderSame", "send", "toDo",
 ] as const satisfies readonly (keyof Messages["seller"])[];
 const DIGITAL = ["keyFor", "keyHint", "release", "releaseLead"] as const satisfies readonly (keyof Messages["digital"])[];
 const DIGITAL_PAY = ["sayNotReceived", "sayNotReceivedLead", "endOrder", "endOrderLead"] as const satisfies readonly (keyof Messages["digitalPay"])[];

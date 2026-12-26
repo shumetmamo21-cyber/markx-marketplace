@@ -48,6 +48,11 @@ describe("a guest's details", () => {
       driver_notes: null,
     });
   });
+  it("carry the point on the map once it was taken, and not after it was taken away (D-164)", () => {
+    const form = { recipient: "Sara", phone: "0911 777 001", area: "a1", landmark: "Blue gate", notes: "" };
+    expect(guestDetails({ ...form, place: { latitude: 9.01, longitude: 38.76 } })).toMatchObject({ latitude: 9.01, longitude: 38.76 });
+    expect(guestDetails({ ...form, place: null })).not.toHaveProperty("latitude");
+  });
 });
 
 describe("the refusals a guest may meet are words in both languages", () => {

@@ -63,6 +63,11 @@ class RiderItemOut(ApiModel):
     quantity: int
 
 
+class PlaceOnTheMap(ApiModel):
+    latitude: float
+    longitude: float
+
+
 class RiderDeliveryOut(ApiModel):
     items: list[RiderItemOut]
     buyer: RiderBuyerOut
@@ -71,6 +76,9 @@ class RiderDeliveryOut(ApiModel):
     landmark: str | None
     notes: str | None
     has_gate_photo: bool
+    place: PlaceOnTheMap | None = Field(
+        description="Where the buyer was when they pressed the button for it, for the phone's own map."
+    )
     paid: bool
     to_pay_santim: int
     payment_method: str | None

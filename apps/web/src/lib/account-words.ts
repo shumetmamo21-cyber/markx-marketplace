@@ -89,7 +89,7 @@ export function accountErrors(t: Pick<Messages, "apiErrors">): AccountErrors {
 }
 
 const FORMS = [
-  "name", "language", "languageAm", "languageEn", "save", "saved", "addressRemove", "markRead", "requestKind", "requestNote", "requestSend", "requestSent", "signOutEverywhere", "telegram", "gateTitle", "gateLead", "gateChoose", "gateUpload", "gateSaved", "gateRemove", "gateRemoved", "gateAlt", "recoveryCancel", "recoveryCancelled", "gateThere", "addressRemoved", "allRead",
+  "name", "language", "languageAm", "languageEn", "save", "saved", "addressRemove", "markRead", "requestKind", "requestNote", "requestSend", "requestSent", "signOutEverywhere", "telegram", "gateTitle", "gateLead", "gateChoose", "gateUpload", "gateSaved", "gateRemove", "gateRemoved", "gateAlt", "recoveryCancel", "recoveryCancelled", "gateThere", "addressRemoved", "allRead", "placeThere", "placeAway", "placeGone",
 ] as const satisfies readonly (keyof Messages["account"])[];
 export type AccountFormTexts = ErrorTexts & { account: Pick<Messages["account"], (typeof FORMS)[number]> };
 
@@ -98,7 +98,7 @@ export function accountWords(account: Messages["account"]): AccountFormTexts["ac
 }
 
 const ADDRESS = ["recipient", "phone", "area", "chooseArea", "landmark", "notes", "saveAddress", "addressSaved", "useSaved", "signIn"] as const satisfies readonly (keyof Messages["checkout"])[];
-export type AddressTexts = ErrorTexts & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
+export type AddressTexts = ErrorTexts & Pick<Messages, "place"> & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
 
 /** The words of the form for a new address. */
 export function addressWords(c: Messages["checkout"]): AddressTexts["checkout"] {

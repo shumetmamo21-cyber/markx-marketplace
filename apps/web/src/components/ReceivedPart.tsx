@@ -43,7 +43,7 @@ export function ReceivedPart({ part, whose, lang, t }: { part: Asked; whose: Who
       {asked && (asked.can_answer || asked.answer) ? (
         <Note as="section" tone={asked.can_answer && !asked.answer ? "ask" : "plain"} className="space-y-3 text-sm" data-received="">
           <h3 className="text-base font-bold">{w.title}</h3>
-          <p>{w[`why_${asked.cause}`]}</p>
+          <p>{asked.by_rider ? w.why_failed_rider : w[`why_${asked.cause}`]}</p>
           {asked.answer ? <p className="font-semibold">{asked.answer === "yes" ? w.saidYes : w.saidNo}</p> : null}
           {asked.waits_for_staff ? <p>{w.staffLook}</p> : null}
           {asked.decision ? (
@@ -81,7 +81,7 @@ export function ShopReceived({ part, whose, t }: { part: Asked; whose: Whose; t:
   return (
     <Note as="section" tone={asked.waits_for_staff ? "problem" : "plain"} className="space-y-2 text-sm" data-shop-received="">
       <h2 className="text-base font-bold">{w.shopTitle}</h2>
-      <p>{w[`shopSaid_${asked.cause}`]}</p>
+      <p>{asked.by_rider ? w.shopSaid_failed_rider : w[`shopSaid_${asked.cause}`]}</p>
       {asked.waits_for_staff ? <p>{w.shopWaits}</p> : null}
       {asked.decision ? (
         <>

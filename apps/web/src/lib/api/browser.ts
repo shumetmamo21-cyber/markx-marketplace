@@ -1,6 +1,6 @@
 "use client";
 
-import createClient, { type Middleware } from "openapi-fetch";
+import type { Client } from "openapi-fetch";
 
 import { errorCode } from "./code";
 import type { paths } from "./schema";
@@ -20,19 +20,13 @@ function readCookie(name: string): string | undefined {
  * undefined while nobody is. */
 export const sessionMark = (): string | undefined => readCookie(CSRF_COOKIE);
 
-// The API refuses a change without the app's header, and a signed-in change
-// without the session's CSRF token (docs/ARCHITECTURE.md). Both go on every
-// request that changes something.
-const markxHeaders: Middleware = {
-  onRequest({ request }) {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      request.headers.set("X-MarkX-Client", "web");
-      const csrf = readCookie(CSRF_COOKIE);
-      if (csrf) request.headers.set("X-CSRF-Token", decodeURIComponent(csrf));
-    }
-    return request;
-  },
-};
+/** The API refuses a change without the app's header, and a signed-in change
+ * without the session's CSRF token (docs/ARCHITECTURE.md). Both go on every
+ * request that changes something. */
+function changing(): Record<string, string> {
+  const csrf = readCookie(CSRF_COOKIE);
+  return { "X-MarkX-Client": "web", ...(csrf ? { "X-CSRF-Token": decodeURIComponent(csrf) } : {}) };
+}
 
 // -- resilience (D-100) ----------------------------------------------------------
 //
@@ -121,42 +115,49 @@ async function normalisedFailure(response: Response): Promise<Response | undefin
   return failureResponse(response.status === 429 ? TOO_MANY : SERVER_FAILED, response.status);
 }
 
-const serverFailures: Middleware = {
-  async onResponse({ response }) {
-    return normalisedFailure(response);
-  },
-};
+type Given = { params?: { path?: object; query?: object }; body?: unknown; parseAs?: "json" | "blob" } & Pick<RequestInit, "signal" | "cache" | "keepalive">;
 
-/** Wraps one client method so that it never throws: a network failure, a
- * time-out or an unreadable answer becomes `network_unavailable`. */
-function guard<M extends (...args: never[]) => Promise<unknown>>(method: M): M {
-  return (async (...args: Parameters<M>) => {
+/** The route with what is asked for in it: `{order_id}` filled in, and the query behind it, a list as
+ * the same name several times; nothing for what is missing. */
+function addressOf(route: string, { path = {}, query = {} }: NonNullable<Given["params"]>): string {
+  const place = route.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value: unknown = (path as Record<string, unknown>)[name];
+    return value === undefined || value === null ? whole : encodeURIComponent(String(value));
+  });
+  const asked = Object.entries(query).flatMap(([name, value]) =>
+    [value].flat().filter((one) => one !== undefined && one !== null).map((one) => `${name}=${encodeURIComponent(String(one))}`),
+  );
+  return asked.length ? `${place}?${asked.join("&")}` : place;
+}
+
+/** The browser's API client, on the page's own origin: one call never throws. A network
+ * failure, a time-out or an unreadable answer becomes `network_unavailable`. It is typed as
+ * `openapi-fetch`, which the server side uses, and is a tenth of its size: every page carries it
+ * (page weight, D-164). Exported for the tests, which give it a short time limit and (Node has no
+ * page) an origin. */
+export function createBrowserApi(timeoutMs = REQUEST_TIMEOUT_MS, baseUrl = "") {
+  const caller = (method: string) => async (route: string, { params = {}, body, parseAs, ...init }: Given = {}) => {
     try {
-      return await method(...args);
+      const headers = { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(method === "GET" ? {} : changing()) };
+      const request = new Request(baseUrl + addressOf(route, params), { ...init, method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
+      const answer = await fetchWithin(request, undefined, timeoutMs);
+      const response = (await normalisedFailure(answer)) ?? answer;
+      if (response.ok && parseAs === "blob") return { data: await response.blob(), response };
+      const text = await response.text();
+      if (response.ok) return { data: text ? (JSON.parse(text) as unknown) : undefined, response };
+      let error: unknown = text;
+      try {
+        error = JSON.parse(text);
+      } catch {
+        // not the API's own words: `errorCode` says "unknown"
+      }
+      return { error, response };
     } catch {
       return { data: undefined, error: failureBody(NETWORK_FAILED), response: failureResponse(NETWORK_FAILED) };
     }
-  }) as M;
-}
-
-/** The browser's API client, on the page's own origin. Exported for the
- * tests, which give it a short time limit and (Node has no page) an origin. */
-export function createBrowserApi(timeoutMs = REQUEST_TIMEOUT_MS, baseUrl = "") {
-  const client = createClient<paths>({
-    baseUrl,
-    credentials: "same-origin",
-    fetch: (request: Request) => fetchWithin(request, undefined, timeoutMs),
-  });
-  client.use(markxHeaders);
-  client.use(serverFailures);
-  return {
-    ...client,
-    GET: guard(client.GET),
-    POST: guard(client.POST),
-    PUT: guard(client.PUT),
-    PATCH: guard(client.PATCH),
-    DELETE: guard(client.DELETE),
   };
+  const ways = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+  return Object.fromEntries(ways.map((way) => [way, caller(way)])) as unknown as Pick<Client<paths>, (typeof ways)[number]>;
 }
 
 export const browserApi = createBrowserApi();
@@ -164,11 +165,8 @@ export const browserApi = createBrowserApi();
 /** A multipart upload (a photo) with the same headers as every other change.
  * The browser sets the multipart boundary itself. Never throws (D-100). */
 export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_TIMEOUT_MS): Promise<{ ok: boolean; status: number; body: unknown }> {
-  const headers: Record<string, string> = { "X-MarkX-Client": "web" };
-  const csrf = readCookie(CSRF_COOKIE);
-  if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
   try {
-    const response = await fetchWithin(path, { method: "POST", body: form, headers, credentials: "same-origin" }, timeoutMs);
+    const response = await fetchWithin(path, { method: "POST", body: form, headers: changing(), credentials: "same-origin" }, timeoutMs);
     const answer = (await normalisedFailure(response)) ?? response;
     const body: unknown = await answer.json().catch(() => null);
     return { ok: answer.ok, status: answer.status, body };

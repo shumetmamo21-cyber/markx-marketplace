@@ -106,6 +106,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_decline": {"en": "✖ Decline", "am": "✖ አትቀበል"},
     "btn_ready": {"en": "📦 Packed and ready", "am": "📦 ታሽጓል፣ ዝግጁ ነው"},
     "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
+    # A parcel that goes out once more (D-164). The rider's name does not stand in Telegram.
+    "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
     "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
     "btn_open": {"en": "Open in MarkX", "am": "በማርክኤክስ ክፈት"},
     "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},

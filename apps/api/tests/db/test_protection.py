@@ -443,7 +443,7 @@ HIDDEN_COLUMNS = {
         "shop_longitude", "review_note",
     },
     "shipments": {"rider_name", "rider_phone"},
-    "tracking_events": {"note"},
+    "tracking_events": {"note", "rider_name", "rider_phone"},
 }  # fmt: skip
 # A column with such a name says something about a person, in every table.
 ABOUT_A_PERSON = re.compile(

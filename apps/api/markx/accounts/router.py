@@ -980,6 +980,12 @@ def delete_address(address_id: uuid.UUID, principal: CurrentPrincipal, db: Db) -
     return Ok()
 
 
+@router.delete("/me/addresses/{address_id}/map-point", response_model=AddressOut, tags=["me"])
+def take_map_point_away(address_id: uuid.UUID, principal: CurrentPrincipal, db: Db) -> AddressOut:
+    """The address stays, without its point on the map. Orders that were placed keep theirs."""
+    return _address_out(db, service.take_map_point_away(db, principal.user.id, address_id))
+
+
 @router.get("/me/data-requests", response_model=list[DataRequestOut], tags=["me"])
 def list_data_requests(principal: CurrentPrincipal, db: Db) -> list[DataRequestOut]:
     """The person's requests about their data, with what MarkX answered (D-134)."""

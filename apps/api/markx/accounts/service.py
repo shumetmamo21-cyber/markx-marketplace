@@ -1268,5 +1268,14 @@ def get_own_address(db: DbSession, user_id: uuid.UUID, address_id: uuid.UUID) ->
     return address
 
 
+def take_map_point_away(db: DbSession, user_id: uuid.UUID, address_id: uuid.UUID) -> Address:
+    """The buyer takes the point on the map off a saved address (D-164). An order keeps the one it
+    was placed with, as it keeps the rest of its address."""
+    address = get_own_address(db, user_id, address_id)
+    address.latitude = address.longitude = None
+    db.flush()
+    return address
+
+
 def archive_address(db: DbSession, user_id: uuid.UUID, address_id: uuid.UUID) -> None:
     get_own_address(db, user_id, address_id).archived_at = _now()

@@ -2400,9 +2400,11 @@ def _track(
     note: str | None = None,
 ) -> None:
     """Every change to a shipment writes its tracking event (J.10). A link that the rider has
-    works while the parcel is on its way, and ends here with it (D-161)."""
+    works while the parcel is on its way, and ends here with it (D-161). The history keeps with
+    whom it went out each time (D-164)."""
     shipment.status = status.value
-    if status != ShipmentStatus.OUT_FOR_DELIVERY:
+    goes_out = status == ShipmentStatus.OUT_FOR_DELIVERY
+    if not goes_out:
         rider_links.end(db, shipment.id, "over", now=_now())
     db.add(
         TrackingEvent(
@@ -2411,6 +2413,8 @@ def _track(
             note=note,
             source=actor_type.value,
             actor_user_id=actor_user_id,
+            rider_name=shipment.rider_name if goes_out else None,
+            rider_phone=shipment.rider_phone if goes_out else None,
             occurred_at=func.clock_timestamp(),
         )
     )
@@ -2501,10 +2505,15 @@ def seller_dispatch(
     *,
     rider_name: str | None = None,
     rider_phone: str | None = None,
+    same_rider: bool = False,
     now: datetime | None = None,
 ) -> SellerOrder:
-    """The seller's rider leaves with the parcel (S-12)."""
+    """The seller's rider leaves with the parcel (S-12). `same_rider`: whoever it went out with
+    the last time, for the bot, which shows no names (D-164)."""
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
+    if same_rider:
+        parcel = _shipment(db, seller_order)
+        rider_name, rider_phone = parcel.rider_name, parcel.rider_phone
     return _dispatch(
         db, seller_order, actor_type=ActorType.SELLER, actor_user_id=member.user_id,
         rider_name=rider_name, rider_phone=rider_phone, now=now or _now(),
@@ -2653,8 +2662,11 @@ def delivery_failed(
         actor_user_id=actor_user_id, note=reason,
     )  # fmt: skip
     # The message also asks whether they got it after all (D-134).
-    received.ask(db, seller_order, ReceivedCause.FAILED, now=now)
-    _notify_buyer(db, seller_order, _parent(db, seller_order), "order.delivery_failed")
+    by_rider = actor_type == ActorType.RIDER
+    received.ask(db, seller_order, ReceivedCause.FAILED, now=now, by_rider=by_rider)
+    # The buyer reads who said so (D-164).
+    template = "order.delivery_failed_by_rider" if by_rider else "order.delivery_failed"
+    _notify_buyer(db, seller_order, _parent(db, seller_order), template)
     return seller_order
 
 

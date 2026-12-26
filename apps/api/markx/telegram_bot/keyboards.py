@@ -22,9 +22,10 @@ from markx.notifications import staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
-# reason n, r: packed and ready, x: on its way; inbox and checkin take no id.
+# reason n, r: packed and ready, x: on its way, y: on its way with the rider of the last time
+# (D-164); inbox and checkin take no id.
 CALLBACK = re.compile(
-    r"(?P<verb>o|a|d|r|x):(?P<id>[0-9a-f]{32})"
+    r"(?P<verb>o|a|d|r|x|y):(?P<id>[0-9a-f]{32})"
     r"|dr:(?P<reason>[0-9]):(?P<rid>[0-9a-f]{32})"
     r"|(?P<word>inbox|checkin)"
 )
@@ -100,6 +101,10 @@ def ready_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]
 
 def sent_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
     return [_button("btn_sent", language, f"x:{seller_order_id.hex}")]
+
+
+def same_rider_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
+    return [_button("btn_sent_same", language, f"y:{seller_order_id.hex}")]
 
 
 def reason_rows(language: str, seller_order_id: uuid.UUID) -> list[list[dict[str, str]]]:

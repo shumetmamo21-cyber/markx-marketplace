@@ -125,6 +125,45 @@ describe("the browser's API client", () => {
   });
 });
 
+describe("what the client sends", () => {
+  // The server side still calls through `openapi-fetch`; the browser's own small client (D-164) asks
+  // for the same.
+  const asked = [
+    ["GET", "/api/v1/search", { params: { query: { q: "ቴክኖ & co", brand: ["a b", "c"], zone: undefined, page: 2 } } }],
+    ["GET", "/api/v1/me/orders/{order_id}", { params: { path: { order_id: "a/b?c" }, query: { lang: "am" } } }],
+    ["POST", "/api/v1/rider/look", { params: { query: { lang: "en" } }, body: { token: "x", name: "ሀ" } }],
+    ["POST", "/api/v1/auth/sign-out", {}],
+    ["PATCH", "/api/v1/me", { body: { name: null } }],
+    ["DELETE", "/api/v1/me/addresses/{address_id}", { params: { path: { address_id: "a1" } } }],
+    ["GET", "/api/v1/cart", undefined],
+  ] as const;
+  it("is what openapi-fetch sends", async () => {
+    answer(() => json(200, {}));
+    const { default: createClient } = await import("openapi-fetch");
+    const theirs: Request[] = [];
+    const client = createClient({ baseUrl: ORIGIN, credentials: "same-origin", fetch: async (request: Request) => { theirs.push(request); return json(200, {}); } });
+    const ours = createBrowserApi(undefined, ORIGIN);
+    for (const [method, route, given] of asked) {
+      await (client[method] as (route: string, given: unknown) => Promise<unknown>)(route, given);
+      await (ours[method] as (route: string, given: unknown) => Promise<unknown>)(route, given);
+    }
+    const all = async (requests: Request[]) => Promise.all(requests.map(async (one) => [one.method, one.url, one.headers.get("Content-Type"), one.credentials, await one.text()]));
+    expect(await all(seen.map(({ request }) => request))).toEqual(await all(theirs));
+    expect(theirs[0]!.url).toContain("brand=a%20b&brand=c&page=2");
+  });
+  it("gives back an answer without a body, a file and a refusal as they came", async () => {
+    const api = createBrowserApi(undefined, ORIGIN);
+    answer(() => new Response(null, { status: 204 }));
+    expect(await api.POST("/api/v1/auth/sign-out", {})).toMatchObject({ data: undefined });
+    answer(() => new Response("RIFF", { status: 200 }));
+    const file = await api.POST("/api/v1/rider/gate-photo", { body: { token: "x" }, parseAs: "blob" });
+    expect(await (file.data as Blob).text()).toBe("RIFF");
+    answer(() => json(409, apiError("order_move_not_allowed")));
+    const refused = await addToCart(api);
+    expect([refused.data, errorCode(refused.error), refused.response.status]).toEqual([undefined, "order_move_not_allowed", 409]);
+  });
+});
+
 describe("a photo or document upload", () => {
   const form = () => {
     const data = new FormData();

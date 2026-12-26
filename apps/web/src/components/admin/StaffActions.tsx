@@ -10,6 +10,7 @@ import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
 
 import { ProblemNotice } from "../Resilience";
+import { SameRider } from "../SameRider";
 import { button, field, StaffForm } from "./StaffForm";
 
 type T = Pick<Messages, "admin" | "apiErrors">;
@@ -45,7 +46,8 @@ export function ResolveProblemForm({ sellerOrderId, t }: { sellerOrderId: string
   );
 }
 
-export function DispatchForm({ sellerOrderId, t }: { sellerOrderId: string; t: T }) {
+/** `before`: with whom a parcel went out that did not arrive (D-164). */
+export function DispatchForm({ sellerOrderId, before, same, t }: { sellerOrderId: string; before?: { rider_name?: string | null; rider_phone?: string | null }; same?: string; t: T }) {
   const a = t.admin;
   return (
     <StaffForm
@@ -58,6 +60,7 @@ export function DispatchForm({ sellerOrderId, t }: { sellerOrderId: string; t: T
         })
       }
     >
+      {before && same ? <SameRider before={before} words={same} /> : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.riderName}</span><input name="name" className={field} /></label>
         <label className="space-y-1"><span className="block text-sm font-semibold">{a.riderPhone}</span><input name="phone" type="tel" className={field} /></label>

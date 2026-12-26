@@ -540,7 +540,8 @@
     "reason_rider_nobody_there": "The rider: nobody was there",
     "reason_rider_wrong_address": "The rider: the address was wrong",
     "reason_rider_not_wanted": "The rider: the buyer did not want it",
-    "reason_rider_something_else": "The rider: something else happened"
+    "reason_rider_something_else": "The rider: something else happened",
+    "riderThen": "With the rider {who}"
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1326,7 +1327,8 @@
     "owesThen": "Once you have paid, MarkX records the payment and tells you. Then this page opens the application.",
     "owesClosed": "This shop still has a MarkX bill to pay",
     "owesCredit": "MarkX also owes you {amount} for fees it took back. Pay the bill in full all the same; MarkX support arranges with you how you get this amount.",
-    "owesFirst": "You can send this application as soon as the bill below is paid."
+    "owesFirst": "You can send this application as soon as the bill below is paid.",
+    "riderSame": "The same rider as before: {who}"
   },
   "admin": {
     "title": "MarkX staff",
@@ -1942,7 +1944,8 @@
     "typedByShop": "What the shop wrote",
     "payoutTitle": "The account into which the shop is paid",
     "payoutNone": "The shop has not written one.",
-    "navReading": "Amharic to read"
+    "navReading": "Amharic to read",
+    "afterAllShop_failed_rider": "The rider: the delivery did not succeed ({date})."
   },
   "labels": {
     "staffRole": {
@@ -2226,7 +2229,7 @@
       "signInAgain": "Sign in again"
     },
     "gateTitle": "Gate photo",
-    "gateLead": "Optional. Only you, and whoever delivers an order to this address while it is on its way, can see it. Its location data is removed.",
+    "gateLead": "Optional. You can see it, and so can whoever delivers an order to this address, until it is handed over. MarkX’s staff can see it too when they help with the delivery. Its location data is removed.",
     "gateChoose": "Photo of your gate",
     "gateUpload": "Save the gate photo",
     "gateSaved": "Gate photo saved.",
@@ -2267,7 +2270,10 @@
     "addressRemoved": "Address removed.",
     "allRead": "All messages are marked as read.",
     "signedOutEverywhere": "You are signed out on every device.",
-    "requestAnswers": "What MarkX answered"
+    "requestAnswers": "What MarkX answered",
+    "placeThere": "Its place on the map is kept with it.",
+    "placeAway": "Take the place away",
+    "placeGone": "The place is taken away. The address stays."
   },
   "notifications": {
     "unknown": "You have a new message from MarkX.",
@@ -2284,7 +2290,7 @@
     "order_cancelled_not_fulfilled_for_seller": "Order {code} was cancelled because it was not completed in time.",
     "order_out_for_delivery": "Order {code} is on the way.",
     "order_delivered": "Order {code} was delivered.",
-    "order_delivery_failed": "The shop, or its rider, says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
+    "order_delivery_failed": "The shop says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
     "order_returned": "The shop says that order {code} went back to it. Did you get this order? Please say yes or no.",
     "order_completed": "Order {code} is completed. You can rate your purchase.",
     "order_completed_for_seller": "Order {code} is completed.",
@@ -2367,7 +2373,8 @@
     "order_ended_by_staff": "MarkX staff ended order {code}. Read the reason; you can answer it for {days} days.",
     "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days.",
     "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
-    "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do."
+    "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do.",
+    "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -2960,7 +2967,9 @@
     "talkSent": "Sent. The others can read it now.",
     "talkClosed": "MarkX staff have finished with this order, so what you wrote was not added. The page now shows how it stands.",
     "why_on_the_road": "The shop sent it to you some days ago and has not told MarkX what came of it.",
-    "shopSaid_on_the_road": "You sent it out and have not told MarkX what came of it."
+    "shopSaid_on_the_road": "You sent it out and have not told MarkX what came of it.",
+    "why_failed_rider": "The rider told MarkX that the delivery did not succeed.",
+    "shopSaid_failed_rider": "Your rider told MarkX that the delivery did not succeed."
   },
   "telegramOff": {
     "title": "Take this Telegram account off for good",
@@ -3458,7 +3467,9 @@
     "failedTitle": "The shop knows that it did not work.",
     "failedLead": "Call the shop and ask what to do with the goods.",
     "overTitle": "This delivery has ended.",
-    "overLead": "There is nothing more to do here."
+    "overLead": "There is nothing more to do here.",
+    "openMap": "Open the map",
+    "mapName": "Bring it here"
   },
   "riderLink": {
     "title": "The link for the rider",
@@ -3576,5 +3587,16 @@
     "takeBackAsk": "Is this not done after all? Your note then stands only in the record of actions.",
     "leaveIt": "Leave it",
     "formBack": "Not now"
+  },
+  "place": {
+    "now": "Use the place where I am now",
+    "hint": "Press it only when you are where the goods shall go.",
+    "asking": "The phone is looking for the place. Wait until it has it.",
+    "taken": "The place is taken. The shop that delivers and its rider can open it on a map.",
+    "away": "Take the place away",
+    "gone": "The place is taken away.",
+    "failed": "The phone gave no place. Allow it in the phone’s settings and press again, or go on without it.",
+    "inexact": "The phone does not know exactly enough where you are. Go outside and press again, or go on without it.",
+    "without": "Go on without it"
   }
 }

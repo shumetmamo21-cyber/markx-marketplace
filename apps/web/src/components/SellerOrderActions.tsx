@@ -17,6 +17,7 @@ import { langOf } from "@/lib/words-lang";
 import { DoneLine } from "./DoneLine";
 import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
+import { SameRider } from "./SameRider";
 
 type Order = components["schemas"]["SellerOrderOut"];
 type Payment = components["schemas"]["PaymentRecordIn"]["method"];
@@ -204,6 +205,7 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
             void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/dispatch", { ...path, body: { rider_name: name || null, rider_phone: phone || null } }));
           }}
         >
+          {order.status === "delivery_failed" ? <SameRider before={order.shipment} words={s.riderSame} /> : null}
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderName}</span><input name="name" autoFocus maxLength={200} className={FIELD} /></label>
             <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderPhone}</span><input name="phone" type="tel" inputMode="tel" className={FIELD} /></label>

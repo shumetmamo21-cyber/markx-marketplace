@@ -6,6 +6,7 @@ import { StaffPaid } from "@/components/DigitalPayPart";
 import { StaffRiderLink } from "@/components/admin/StaffRiderLink";
 import { StaffReceived } from "@/components/admin/StaffReceived";
 import { FoldTitle } from "@/components/Fold";
+import { RiderThen } from "@/components/RiderThen";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { Note } from "@/components/Note";
 import { ProblemPhotos } from "@/components/ProblemPhotos";
@@ -16,7 +17,7 @@ import { allowed, found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { codeLabel, statusLabel } from "@/lib/labels";
+import { actorWords, codeLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { reasonText } from "@/lib/order-reason";
 import { passOnWords } from "@/lib/rider-words";
@@ -112,7 +113,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 </div>
               ) : null}
               {["ready", "delivery_failed"].includes(part.status) && part.delivery_method !== "shop_collection" ? (
-                <div className="border-t border-line pt-3"><DispatchForm sellerOrderId={part.id} t={text} /></div>
+                <div className="border-t border-line pt-3"><DispatchForm sellerOrderId={part.id} before={part.status === "delivery_failed" ? part.shipment : undefined} same={t.seller.riderSame} t={text} /></div>
               ) : null}
               {part.status === "out_for_delivery" && sends ? (
                 <div className="border-t border-line pt-3"><StaffRiderLink partId={part.id} phone={part.shipment.rider_phone} t={passOnWords(t)} /></div>
@@ -132,7 +133,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                   {part.events.map((event, i) => (
                     <li key={i}>
                       <span className="font-semibold">{statusLabel(t, event.to_status)}</span>
-                      <span className="text-slate"> · {event.actor_type === "rider" ? t.orders.byRider : event.actor_type} · {formatDateTime(event.occurred_at, lang)}</span>
+                      <span className="text-slate"> · {actorWords(t, event.actor_type)} · {formatDateTime(event.occurred_at, lang)}</span>
+                      <RiderThen event={event} t={t.orders} />
                       {event.reason ? <span className="block text-slate">{reasonText(t, event.reason)}</span> : null}
                     </li>
                   ))}

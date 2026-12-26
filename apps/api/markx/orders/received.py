@@ -79,8 +79,13 @@ def latest(db: Session, seller_order_id: uuid.UUID) -> ReceivedQuestion | None:
     )
 
 
-def ask(db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: datetime) -> None:
-    """The caller holds the seller order's lock and tells the buyer."""
+def ask(
+    db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: datetime,
+    by_rider: bool = False,
+) -> None:  # fmt: skip
+    """The caller holds the seller order's lock and tells the buyer. `by_rider`: the rider said
+    that it did not work, on the page of the link, and not the shop (D-164)."""
+    said_by = None if cause != ReceivedCause.FAILED else "rider" if by_rider else "seller"
     before = latest(db, seller_order.id)
     if before is not None:
         if before.answer == ReceivedAnswer.YES and before.decision is None:
@@ -98,24 +103,27 @@ def ask(db: Session, seller_order: SellerOrder, cause: ReceivedCause, *, now: da
             # answered has the whole time again, because they are told again.
             # But "no" said while it was on its way may have meant "not yet".
             if (before.cause, before.answer) == (ReceivedCause.ON_THE_ROAD, ReceivedAnswer.NO):
-                _add(db, seller_order, before.number + 1, cause, now)
+                _add(db, seller_order, before.number + 1, cause, now, said_by)
             elif before.answer is None:
                 before.cause = cause.value
+                before.said_by = said_by
                 before.asked_at = now
                 before.answer_until = now + ANSWER_WITHIN
                 db.flush()
             return
-    _add(db, seller_order, 1 if before is None else before.number + 1, cause, now)
+    _add(db, seller_order, 1 if before is None else before.number + 1, cause, now, said_by)
 
 
 def _add(
-    db: Session, seller_order: SellerOrder, number: int, cause: ReceivedCause, now: datetime
-) -> None:
+    db: Session, seller_order: SellerOrder, number: int, cause: ReceivedCause, now: datetime,
+    said_by: str | None,
+) -> None:  # fmt: skip
     db.add(
         ReceivedQuestion(
             seller_order_id=seller_order.id,
             number=number,
             cause=cause.value,
+            said_by=said_by,
             asked_at=now,
             answer_until=now + ANSWER_WITHIN,
         )
@@ -210,6 +218,7 @@ def views(
             "decision": question.decision,
             "decision_reason": question.decision_reason,
             "decided_at": question.decided_at,
+            "by_rider": question.said_by == "rider",
         }
     return out
 

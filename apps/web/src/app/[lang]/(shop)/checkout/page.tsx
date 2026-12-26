@@ -15,7 +15,7 @@ import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON } from "@/lib/ui";
-import { zonesWithAreas } from "@/lib/zones";
+import { areasToChoose } from "@/lib/zones";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout">) => titled(params, (t) => t.checkout.title);
 
@@ -37,9 +37,9 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
       <NeedsScript words={t.cart.needsScript} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps }}
+        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, place: t.place }}
         addresses={found(addresses)}
-        zones={zonesWithAreas(found(zones))}
+        zones={areasToChoose(found(zones))}
         lite={lite}
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>

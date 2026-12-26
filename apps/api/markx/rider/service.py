@@ -119,7 +119,7 @@ def _view(
             }
             for item in items
         ],
-        # PROVISIONAL (P-161-4): both numbers that the buyer gave; not the point on the map.
+        # Both numbers that the buyer gave (P-161-4), and since D-164 the point on the map.
         "buyer": {
             "name": address.get("recipient_name"), "phone": address.get("phone"),
             "phone2": address.get("phone2"),
@@ -128,6 +128,9 @@ def _view(
         "zone": address.get(f"zone_name_{language}") or address.get(f"zone_name_{other}"),
         "landmark": address.get("landmark"),
         "notes": address.get("driver_notes"),
+        "place": {"latitude": address["latitude"], "longitude": address["longitude"]}
+        if address.get("latitude") is not None and address.get("longitude") is not None
+        else None,
         "has_gate_photo": gate_photos.visible_to_shop(seller_order, order, shipment),
         "paid": seller_order.paid_at is not None,
         "to_pay_santim": 0 if seller_order.paid_at is not None else seller_order.total_santim,
