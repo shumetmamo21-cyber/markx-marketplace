@@ -31,8 +31,13 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
   const [place, setPlace] = useState<Place | null>(null);
   const [asking, setAsking] = useState(false);
   const [area, setArea] = useState("");
-  // Each address that was saved: the next one begins without the point of the one before.
-  const [saved, setSaved] = useState(0);
+  // Each address that was saved, and each change of the area while the phone was looking: what was
+  // asked before is nothing for what stands here now.
+  const [round, setRound] = useState(0);
+  const anew = () => {
+    setAsking(false);
+    setRound((n) => n + 1);
+  };
   return (
     <form
       ref={form}
@@ -71,7 +76,7 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
           element.reset();
           setPlace(null);
           setArea("");
-          setSaved((n) => n + 1);
+          anew();
           if (onSaved) onSaved(data);
           else say?.(c.addressSaved);
           return true;
@@ -96,6 +101,7 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
           onChange={(event) => {
             // Another part of the town is not where the point is.
             if (area) setPlace(null);
+            if (area && asking) anew();
             setArea(event.target.value);
           }}
           className={FIELD}
@@ -114,7 +120,7 @@ export function NewAddress({ lang, t, zones, form, next, onSaved, onClose }: { l
         <span className="block text-sm font-semibold">{c.landmark}</span>
         <input name="landmark" required minLength={3} className={FIELD} />
       </label>
-      <PlaceNow key={saved} words={t.place} place={place} onPlace={setPlace} onAsking={setAsking} />
+      <PlaceNow key={round} words={t.place} off={busy} place={place} onPlace={setPlace} onAsking={setAsking} />
       <label className="space-y-1">
         <span className="block text-sm font-semibold">{c.notes}</span>
         <input name="notes" className={FIELD} />

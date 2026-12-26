@@ -65,8 +65,14 @@ describe("the place where the phone is (D-164)", () => {
     expect(await answer).toEqual({ latitude: 9.012346, longitude: 38.765432 });
     const late = phone();
     const none = askThePhone(on(), late.is);
+    late.refuses(2); // switched off: the twenty seconds begin
     late.refuses(3); // by its own count, which leaves the question out
     expect(await none).toBe("failed");
+    const off = phone();
+    const never = askThePhone(on(), off.is);
+    off.refuses(2);
+    vi.advanceTimersByTime(20_000);
+    expect(await never).toBe("failed");
   });
   it("is not looked for any more once somebody goes on without it", async () => {
     const one = phone();

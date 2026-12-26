@@ -12,8 +12,9 @@ export const backToThePlace = (page: ParentNode) => page.querySelector<HTMLEleme
 
 /** "Use the place where I am now", beside an address that is being typed (D-164). The phone is asked
  * only after the press. Nobody types or reads the numbers, and the point can be taken away again.
- * `onAsking`: while the phone looks, the page does not go on. */
-export function PlaceNow({ words, place, onPlace, onAsking }: { words: Messages["place"]; place: Place | null; onPlace: (place: Place | null) => void; onAsking: (asking: boolean) => void }) {
+ * `onAsking`: while the phone looks, the page does not go on. `off`: while the address is being
+ * saved. A page that draws it anew (`key`) says itself that nothing is looked for any more. */
+export function PlaceNow({ words, place, off = false, onPlace, onAsking }: { words: Messages["place"]; off?: boolean; place: Place | null; onPlace: (place: Place | null) => void; onAsking: (asking: boolean) => void }) {
   const [state, setState] = useState<"asking" | "failed" | "inexact" | null>(null);
   // There was a point, and it is gone: taken away here, or with another area.
   const [had, setHad] = useState(false);
@@ -50,7 +51,7 @@ export function PlaceNow({ words, place, onPlace, onAsking }: { words: Messages[
         <button type="button" onClick={() => { stop.current?.abort(); setState(null); onAsking(false); toHere(); }} className={BUTTON_QUIET}>{words.without}</button>
       ) : (
         <>
-          <button type="button" onClick={() => void ask()} className={BUTTON_QUIET}>{words.now}</button>
+          <button type="button" disabled={off} onClick={() => void ask()} className={BUTTON_QUIET}>{words.now}</button>
           <p className="text-sm text-slate">{words.hint}</p>
           {state ? <p role="alert" className="text-sm font-semibold text-clay">{words[state]}</p> : null}
         </>

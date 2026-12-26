@@ -118,6 +118,11 @@ try {
     await main(buyer).getByRole('button', { name: words.en.checkout.saveAddress }).tap();
     expect(await buyer.evaluate(() => document.activeElement?.getAttribute('data-place')) === 'asking' && (await done(caller(buyer)('GET', '/api/v1/me/addresses'), 'the addresses')).length === 0, 'an address was saved while the phone was still looking');
     await checked(buyer, 'the phone looks for the place');
+    // Another area ends the search, and so does the button.
+    await buyer.selectOption('select[name=area]', { index: 2 });
+    await became(buyer, 'none');
+    await buyer.selectOption('select[name=area]', { index: 1 });
+    await place(buyer).getByRole('button', { name: p.now }).tap();
     await place(buyer).getByRole('button', { name: p.without }).tap();
     await became(buyer, 'none');
     await place(buyer).getByRole('button', { name: p.now }).tap();

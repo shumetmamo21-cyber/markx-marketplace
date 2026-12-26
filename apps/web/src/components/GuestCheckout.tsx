@@ -172,6 +172,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const token = useRef<string | null>(null);
   const phone = useRef<HTMLInputElement>(null);
   const [asking, setAsking] = useState(false);
+  // Each change of the area while the phone was looking: its answer is nothing for the new one.
+  const [round, setRound] = useState(0);
   const [botReset, setBotReset] = useState(0);
   const [placed, setPlaced] = useState<Placed | null>(null);
 
@@ -215,6 +217,10 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   const edit = (field: Exclude<keyof GuestForm, "place">) => (event: { target: { value: string } }) => {
     const value = event.target.value;
     // Another part of the town is not where the point is.
+    if (field === "area" && form.area && asking) {
+      setAsking(false);
+      setRound((n) => n + 1);
+    }
     setForm((current) => ({ ...current, [field]: value, ...(field === "area" && current.area ? { place: null } : {}) }));
     change();
   };
@@ -332,6 +338,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
             <input name="landmark" required minLength={3} value={form.landmark} onChange={edit("landmark")} className={FIELD} />
           </label>
           <PlaceNow
+            key={round}
             words={t.place}
             place={form.place ?? null}
             onPlace={(place) => {

@@ -33,20 +33,25 @@ export function askThePhone(stop: AbortSignal, phone: Geolocation | undefined = 
     };
     const tooLate = () => end(rough ? "inexact" : "failed");
     let late = setTimeout(tooLate, AT_MOST_MS);
+    // The phone has said something, so its owner has answered the question.
+    let began = false;
+    const begins = () => {
+      if (began || over) return;
+      began = true;
+      clearTimeout(late);
+      late = setTimeout(tooLate, PATIENCE_MS);
+    };
     stop.addEventListener("abort", () => end("stopped"), { once: true });
     watch.id = phone.watchPosition(
       ({ coords }) => {
         if (coords.accuracy <= EXACT_ENOUGH_M) return end({ latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) });
-        if (!rough) {
-          clearTimeout(late);
-          late = setTimeout(tooLate, PATIENCE_MS);
-        }
         rough = true;
+        begins();
       },
-      // 1: it may not; 3: its time is over. Anything else may still come right.
+      // 1: it may not; 3: its time is over. Anything else (2: not now) may still come right.
       ({ code }) => {
-        if (code === 1) end("failed");
-        else if (code === 3 && !rough) end("failed");
+        if (code === 1 || (code === 3 && !rough)) end("failed");
+        else begins();
       },
       { enableHighAccuracy: true, timeout: PATIENCE_MS, maximumAge: 0 },
     );
