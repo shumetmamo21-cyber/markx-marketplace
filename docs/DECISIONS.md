@@ -14762,7 +14762,8 @@ with every test and every journey run once more and the main ways walked on the 
 ### 3. Tests
 
 `tests/api/test_d163_the_last_check.py`, four cases in `email-link.test.ts` and one step more in the journey
-`e2e/rider-link.mjs`. They fail on the code before D-163. No existing test was changed.
+`e2e/rider-link.mjs`. Both repairs fail in them on the code before D-163; the cases in which nothing was wrong pass there
+too. No existing test was changed.
 
 **Where:** `orders/service.py` (`_dispatch`); `apps/web`: `components/EmailLinks.tsx`, `lib/email-link.ts`.
 
