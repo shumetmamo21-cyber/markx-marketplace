@@ -43,11 +43,12 @@
   speaks at once, somebody of the staff with two Telegram numbers changes to the right one with one
   press, and staff correct the names of a product's details (D-160); the rider of an order gets a link
   that shows where to bring it, and hands it over with the buyer's code (D-161);
-  the super administrator sees on one page how far MarkX is from real customers (D-162).
+  the super administrator sees on one page how far MarkX is from real customers (D-162);
+  all three were checked together (D-163).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-162 was deployed by the
+version the founder last put there; **none of D-126 to D-163 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -158,6 +159,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of D-160 to D-162 (26 December 2026, D-163)
+
+Branch `claude/inspiring-meitner-ct7ure-part4`, from `main` at `aac6be2`. Two repairs: another link opened in the same tab
+works also on a slow phone, and a parcel that is sent once more goes with whoever is named this time. No migration, one
+PROVISIONAL value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-163.
 
 ## How far MarkX is, on the founder's phone (25 December 2026, D-162)
 

@@ -60,13 +60,13 @@ export function putAway(tab: Tab, kind: EmailLinkKind): void {
   tab.history.replaceState(null, "", `${tab.location.pathname}${tab.location.search}`);
 }
 
-/** Another link was opened in this tab (`to`: the address it led to). On a slow phone
- * Next.js may write its own address back in the moment before the page hears of it, and the
- * link is gone from there (D-163): the browser still says where it led. */
+/** Another link was opened in this tab (`to`: the address it led to). It is kept at once: on
+ * a slow phone Next.js may write its own address back just before or just after the page hears
+ * of it, and the link is gone from there (D-163). The browser still says where it led. */
 export function keepOpened(tab: Tab, kind: EmailLinkKind, to: string): void {
   const at = to.indexOf("#");
   const token = at < 0 ? null : tokenIn(to.slice(at));
-  if (!token || tokenIn(tab.location.hash)) return;
+  if (!token) return;
   try {
     tab.sessionStorage.setItem(KEYS[kind], token);
   } catch {

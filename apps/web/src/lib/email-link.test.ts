@@ -62,14 +62,20 @@ describe("another link opened in the same tab (D-163)", () => {
     expect(emailLink(here, "rider")).toBe(OTHER);
     expect(here.address()).toBe("/en/reset-password");
   });
-  it("changes nothing for an address without a link, or one that still stands there", () => {
+  it("is kept when the address is written back just after the page heard of it", () => {
+    const here = tab(`#${TOKEN}`);
+    putAway(here, "rider");
+    here.location.hash = `#${OTHER}`;
+    keepOpened(here, "rider", `https://markx.invalid/en/reset-password#${OTHER}`);
+    here.history.replaceState(null, "", "/en/reset-password");
+    putAway(here, "rider");
+    expect(emailLink(here, "rider")).toBe(OTHER);
+  });
+  it("changes nothing for an address without a link", () => {
     const here = tab(`#${TOKEN}`);
     putAway(here, "rider");
     for (const to of ["https://markx.invalid/en/rider", "https://markx.invalid/en/rider#main", "https://markx.invalid/en/rider#"]) keepOpened(here, "rider", to);
     expect(emailLink(here, "rider")).toBe(TOKEN);
-    const there = tab(`#${OTHER}`);
-    keepOpened(there, "rider", `https://markx.invalid/en/rider#${TOKEN}`);
-    expect([emailLink(there, "rider"), there.kept.size]).toEqual([OTHER, 0]);
   });
   it("says nothing where the browser keeps nothing", () => {
     const here = tab("", { keeps: false });
