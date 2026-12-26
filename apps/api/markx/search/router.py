@@ -16,7 +16,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy import select
 
 from markx.accounts.deps import (
@@ -32,7 +32,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
-from markx.search import requests, selectors, service
+from markx.search import requests, selectors, service, word_list
 from markx.search.models import SearchSynonym
 from markx.search.schemas import (
     AskedAnsweredOut,
@@ -40,6 +40,10 @@ from markx.search.schemas import (
     AskedCalledIn,
     AskedListOut,
     AskedOpenedOut,
+    MeaningIn,
+    MeaningOut,
+    MeaningsOut,
+    MeaningSwitchIn,
     ProductRequestIn,
     ProductRequestOut,
     ReleaseIn,
@@ -204,6 +208,58 @@ def add_synonym(body: SynonymIn, staff: SearchTuner, request: Request, db: Db) -
 @admin_router.delete("/synonyms/{synonym_id}", response_model=Ok)
 def remove_synonym(synonym_id: uuid.UUID, staff: SearchTuner, request: Request, db: Db) -> Ok:
     service.remove_synonym(db, staff.actor(request), synonym_id)
+    return Ok()
+
+
+# -- the words that mean the same (D-169) ---------------------------------------------------
+
+Code = Annotated[str, Path(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
+
+
+@admin_router.get("/words", response_model=MeaningsOut)
+def list_words(
+    staff: SearchTuner,
+    db: Db,
+    q: Annotated[str, Query(max_length=100)] = "",
+    only: Literal["all", "staff", "off"] = "all",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0, le=5000)] = 0,
+) -> MeaningsOut:
+    """The words that the search takes for the same, with what staff wrote over them."""
+    return MeaningsOut.model_validate(
+        word_list.listed(db, q=q, only=only, limit=limit, offset=offset)
+    )
+
+
+@admin_router.post("/words", response_model=MeaningOut, status_code=201)
+def add_words(body: MeaningIn, staff: SearchTuner, request: Request, db: Db) -> MeaningOut:
+    return MeaningOut.model_validate(
+        word_list.save(db, staff.actor(request), None, **body.model_dump())
+    )
+
+
+@admin_router.put("/words/{code}", response_model=MeaningOut)
+def correct_words(
+    code: Code, body: MeaningIn, staff: SearchTuner, request: Request, db: Db
+) -> MeaningOut:
+    return MeaningOut.model_validate(
+        word_list.save(db, staff.actor(request), code, **body.model_dump())
+    )
+
+
+@admin_router.post("/words/{code}/switch", response_model=MeaningOut)
+def switch_words(
+    code: Code, body: MeaningSwitchIn, staff: SearchTuner, request: Request, db: Db
+) -> MeaningOut:
+    return MeaningOut.model_validate(
+        word_list.switch(db, staff.actor(request), code, is_active=body.is_active)
+    )
+
+
+@admin_router.delete("/words/{code}", response_model=Ok)
+def take_words_back(code: Code, staff: SearchTuner, request: Request, db: Db) -> Ok:
+    """What staff wrote about it goes; what came with MarkX holds again."""
+    word_list.take_back(db, staff.actor(request), code)
     return Ok()
 
 

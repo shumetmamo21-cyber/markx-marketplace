@@ -63,6 +63,8 @@ SHELF_SIZE = 12
 # word_similarity() at or above this counts as a typo-level match. Chosen on
 # the test catalogue; the golden set of real queries (P8) will tune it.
 LETTER_MATCH = 0.45
+# PROVISIONAL (P-169-4): while the rows share out few goods, a row has at least so many.
+SMALLEST_SHELF = 4
 # PROVISIONAL (P-169-3): how many goods that are near a search without a result shows.
 NEAR_SHOWN = 6
 
@@ -501,10 +503,25 @@ def shelves(db: Session, language: str) -> dict[str, Any]:
             SearchDocument.product_id,
         ),
     }
-    cards = {
-        name: _cards(db, list(db.scalars(statement.limit(SHELF_SIZE))), language)
-        for name, statement in rows.items()
-    }
+    few = db.scalar(
+        select(func.count()).select_from(in_stock.limit(len(rows) * SHELF_SIZE).subquery())
+    )
+    cards: dict[str, list[dict[str, Any]]] = {}
+    if few is not None and few < len(rows) * SHELF_SIZE:
+        # While MarkX has few goods each stands in one row only (D-169).
+        each = max(SMALLEST_SHELF, -(-few // len(rows)))
+        shown: list[uuid.UUID] = []
+        for name, statement in rows.items():
+            docs = list(
+                db.scalars(statement.where(SearchDocument.product_id.not_in(shown)).limit(each))
+            )
+            shown += [doc.product_id for doc in docs]
+            cards[name] = _cards(db, docs, language)
+    else:
+        cards = {
+            name: _cards(db, list(db.scalars(statement.limit(SHELF_SIZE))), language)
+            for name, statement in rows.items()
+        }
     return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
 
 
@@ -718,6 +735,9 @@ def search(
         did_you_mean = _cards(db, _alike(db, normalized), language)
         near = _cards(db, _near(db, asked, [card["product_id"] for card in did_you_mean]), language)
 
+    if total == 0 and not normalized and path is not None and not names_only:
+        near = _cards(db, _in_the_neighbourhood(db, path), language)
+
     if log and raw and offset == 0:
         db.add(
             SearchQuery(
@@ -762,6 +782,30 @@ def _alike(db: Session, normalized: str) -> list[SearchDocument]:
             .limit(3)
         )
     )
+
+
+def _in_the_neighbourhood(db: Session, path: str) -> list[SearchDocument]:
+    """For a category without goods (D-169): what can be ordered in the nearest one above it
+    that has some, and else anywhere."""
+    parts = path.split("/")
+    for count in range(len(parts) - 1, -1, -1):
+        statement = _public_documents().where(SearchDocument.in_stock)
+        if count:
+            statement = statement.where(
+                SearchDocument.category_path.startswith("/".join(parts[:count]) + "/")
+            )
+        found = list(
+            db.scalars(
+                statement.order_by(
+                    SearchDocument.popularity.desc(),
+                    SearchDocument.seller_count.desc(),
+                    SearchDocument.product_id,
+                ).limit(NEAR_SHOWN)
+            )
+        )
+        if found:
+            return found
+    return []
 
 
 def _near(db: Session, asked: matching.Plan | None, but: list[uuid.UUID]) -> list[SearchDocument]:

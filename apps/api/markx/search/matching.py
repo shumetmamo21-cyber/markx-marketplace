@@ -17,7 +17,7 @@ the search has no result, and shows it under "goods that are near".
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sqlalchemy import Integer, Text, and_, case, cast, false, func, literal, or_, select, true
@@ -88,6 +88,8 @@ class _Wanted:
     begins: list[str]
     alike: list[str]
     also: list[tuple[str, ...]]
+    # Goods whose name says only the wider word: "=charger".
+    wider: list[str] = field(default_factory=list)
 
     @property
     def codes(self) -> tuple[str, ...]:
@@ -110,7 +112,7 @@ class _Wanted:
 
     def is_there(self) -> Any:
         parts = [part for several in self._parts("").values() for part in several]
-        kinds = _one_of(self.codes) if self.unit.what == GOODS else false()
+        kinds = _one_of([*self.codes, *self.wider]) if self.unit.what == GOODS else false()
         return or_(_meets(parts), kinds)
 
     def how_well(self) -> Any:
@@ -161,8 +163,16 @@ class Plan:
         if not self.head:
             return literal(1, Integer)
         return case(
-            (_one_of(self.head), 2), (SearchDocument.kinds.is_(None), 1), else_=0
-        )  # fmt: skip
+            (_one_of(self.head), 2),
+            (or_(SearchDocument.kinds.is_(None), _one_of(self._perhaps())), 1),
+            else_=0,
+        )
+
+    def _perhaps(self) -> list[str]:
+        """What says less than was asked for: "a charger" for who looks for a laptop's, and
+        what a name may mean."""
+        wider = {code for one in self.head for code in self.words.meanings[one].broader}
+        return [*(f"={code}" for code in wider), *(f"?{code}" for code in self.head)]
 
     def around(self) -> Any:
         """How much of what stands around the goods is there; what says the opposite ("for men")
@@ -316,6 +326,7 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
                 if len(heads) > 1:  # a spoon and a fork: either is an answer
                     one.unit = replace(unit, codes=head)
                     one.same = [*words.same(head), *one.same]
+                one.wider = [f"={code}" for own in head for code in words.meanings[own].broader]
                 must.append(one)
         elif unit.what == BRAND or (unit.what == GOODS and not heads):
             must.append(one)
@@ -324,9 +335,10 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
         elif unit.what in (None, HEAD) and not unit.codes and not _is_number(unit):
             word = unit.words[0]
             is_theirs, alike = theirs.get(word, (True, []))
-            if not heads or is_theirs or unit.also:
+            of_something = word[0] == "የ" or word.startswith("ye")
+            if is_theirs or unit.also or (not heads and not (of_something and len(wanted) > 1)):
                 must.append(one)
-            elif not alike and word[0] != "የ" and not word.startswith("ye"):
+            elif not alike and not of_something:
                 # A brand that nobody sells: the goods are shown, and that it is missing.
                 without.append(word)
     if not must:

@@ -57,9 +57,14 @@ PUBLIC_CACHE = "public, max-age=60"  # blueprint F.1: catalogue pages may be cac
 
 
 @router.get("/categories", response_model=list[CategoryNode])
-def category_tree(db: Db, response: Response, lang: LangQuery = "am") -> list[CategoryNode]:
+def category_tree(
+    db: Db, response: Response, lang: LangQuery = "am", goods_first: bool = False
+) -> list[CategoryNode]:
     response.headers["Cache-Control"] = PUBLIC_CACHE
-    return [CategoryNode.model_validate(n) for n in selectors.category_tree(db, lang)]
+    return [
+        CategoryNode.model_validate(n)
+        for n in selectors.category_tree(db, lang, goods_first=goods_first)
+    ]
 
 
 @router.get("/categories/{slug}", response_model=CategoryDetail)

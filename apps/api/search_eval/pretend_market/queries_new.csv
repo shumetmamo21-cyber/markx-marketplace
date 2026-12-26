@@ -1,0 +1,151 @@
+query,expected,kind,mistake,source
+second hand iphone,n-used-iphone,english,no,made up
+button phone,n-button-phone,english,no,made up
+wireless mouse,n-mouse,english,no,made up
+satelite dish,n-dish,english,yes,made up
+bluetooth speaker,n-bt-speaker,english,no,made up
+type c charger,n-fast-charger,english,no,made up
+samsung phone case,n-phone-cover,english,no,made up
+extension cord,n-extension,english,no,made up
+flower dress,n-flower-dress,english,no,made up
+sock,n-socks,english,no,made up
+red heels,n-red-heels,english,no,made up
+hand bag,n-handbag|n-craft-handbag,english,no,made up
+silver ring,n-silver-ring,english,no,made up
+traditional dress,n-habesha-kemis|n-oromo-dress,english,no,made up
+wardrob,n-wardrobe,english,yes,made up
+refrigirator,n-fridge,english,yes,made up
+pressure cooker,n-pressure-cooker,english,no,made up
+kitchen knife,n-knife-set,english,no,made up
+living room rug,n-carpet,english,no,made up
+body lotion,n-body-lotion,english,no,made up
+hair oil,n-hair-oil,english,no,made up
+human hair wig,n-wig,english,no,made up
+deoderant,n-roll-on,english,yes,made up
+car tires,n-car-tyre|n-pickup-tyre,english,no,made up
+motorcycle helmet,n-moto-helmet,english,no,made up
+kids bike,n-kids-bike,english,no,made up
+injera basket,n-mesob,english,no,made up
+amharic novel,n-novel,english,no,made up
+picture book for children,n-picture-tales,english,no,made up
+camping tent,n-tent-4,english,no,made up
+ethiopia jersey,n-team-shirt,english,no,made up
+dipers,n-diapers,english,yes,made up
+remote control car,n-rc-car,english,no,made up
+white teff,n-teff,english,no,made up
+berbere spice,n-berbere,english,no,made up
+toilet papper,n-toilet-rolls,english,yes,made up
+white paint,n-white-paint,english,no,made up
+grade 12 entrance exam,n-exam-pdf,english,no,made up
+gospel songs,n-mezmur,english,no,made up
+powerbnk,n-powerbank,english,yes,made up
+samsung tv,n-samsung-tv-55,english,no,made up
+jeans for women,n-womens-jeans,english,no,made up
+coffee pot,n-jebena,english,no,made up
+soccer ball,n-ball-5,english,no,made up
+baby bottle,n-milk-bottle,english,no,made up
+leather shoes for men,n-formal-shoes,english,no,made up
+labtop,n-hp-laptop,english,yes,made up
+earfones,n-earbuds,english,yes,made up
+bedsheet,n-bed-sheets,english,no,made up
+hamer,n-hammer,english,yes,made up
+ታብሌት,n-lenovo-tab,amharic,no,made up
+ቴሌቪዝን,n-smart-tv-43|n-samsung-tv-55,amharic,yes,made up
+ሪሲቨር,n-receiver,amharic,no,made up
+ፓወር ባክ,n-powerbank,amharic,yes,made up
+ጂንስ ሱሪ,n-mens-jeans|n-womens-jeans,amharic,no,made up
+የቆዳ ጃኬት,n-leather-jacket,amharic,no,made up
+የተማሪ ጫማ,n-school-shoes,amharic,no,made up
+የጉዞ ሻንጥ,n-suitcase,amharic,yes,made up
+የእጅ ሰዓት,n-steel-watch,amharic,no,made up
+አልጋ,n-double-bed,amharic,no,made up
+ጁስ መፍጫ,n-blender,amharic,no,made up
+ውሃ ማፍያ,n-kettle,amharic,no,made up
+የጋዝ ምድጃ,n-gas-stove,amharic,no,made up
+መጋርጃ,n-curtains,amharic,yes,made up
+አንሶላ,n-bed-sheets,amharic,no,made up
+ሻምፖ,n-shampoo,amharic,no,made up
+የሴት ሽቶ,n-floral-edp,amharic,no,made up
+የመኪና ባትር,n-car-battery,amharic,yes,made up
+ስኩትር,n-electric-scooter,amharic,yes,made up
+የብስክሌት መንፊያ,n-hand-pump,amharic,no,made up
+የኪስ ቦርሳ,n-wallet,amharic,no,made up
+ደብተር,n-exercise-books,amharic,no,made up
+ዳምቤልል,n-dumbbells,amharic,yes,made up
+የህፃን ጋሪ,n-stroller,amharic,no,made up
+የህፃን ልብስ,n-newborn-set,amharic,no,made up
+የምግብ ዘይተ,n-sunflower-oil,amharic,yes,made up
+የልብስ ሳሙና ዱቄት,n-washing-powder,amharic,no,made up
+የሶላር መብራ,n-solar-lamp,amharic,yes,made up
+የአትክልት ውሃ ማጠጫ ጎማ,n-garden-hose,amharic,no,made up
+የምግብ አሰራር,n-cookbook-pdf,amharic,no,made up
+ጊታር መማሪያ,n-guitar-lessons,amharic,no,made up
+ዊንዶውስ 11,n-windows-key,amharic,no,made up
+የድብ አሻንጉሊት,n-teddy,amharic,no,made up
+ሞባይል ስልክ,n-galaxy-a16|n-tecno-spark|n-button-phone|n-used-iphone,amharic,no,made up
+ማተሚያ ማሽን,n-ink-printer,amharic,no,made up
+ፍራሽ,n-foam-mattress,amharic,no,made up
+ፕላስቲክ ወምበር,n-plastic-chair,amharic,no,made up
+እንጀራ ምጣድ,n-injera-mitad,amharic,no,made up
+የቡና ጀበና,n-jebena,amharic,no,made up
+ቢስክሌት,n-mountain-bike|n-kids-bike,amharic,no,made up
+የስፖርት ጫማ,n-white-sneakers|n-pink-runners,amharic,no,made up
+የፀጉር ዘይት,n-hair-oil,amharic,no,made up
+ንፁህ ማር,n-honey,amharic,no,made up
+ካልኩሌትር,n-sci-calculator,amharic,yes,made up
+መፅሀፍ ለልጆች,n-picture-tales,amharic,no,made up
+ሰዓት ለግድግዳ,n-wall-clock,amharic,no,made up
+የጣት ቀለበት,n-silver-ring,amharic,no,made up
+ቴንት,n-tent-4,amharic,no,made up
+ሹራብ ለሴት,n-wool-sweater,amharic,no,made up
+የወንድ ቆዳ ጫማ,n-formal-shoes,amharic,no,made up
+ye temari chama,n-school-shoes,latin_amharic,no,made up
+kenfer kelem,n-lipstick,latin_amharic,no,made up
+gabi,n-gabi,latin_amharic,no,made up
+yetinat terepeza,n-study-desk,latin_amharic,no,made up
+ye oromo bahil libs,n-oromo-dress,latin_amharic,no,made up
+yekoda jaket,n-leather-jacket,latin_amharic,no,made up
+jins suri lewend,n-mens-jeans,latin_amharic,no,made up
+yenchet alga,n-double-bed,latin_amharic,no,made up
+wuha mafya,n-kettle,latin_amharic,no,made up
+yegaz mideja,n-gas-stove,latin_amharic,no,made up
+megarjea,n-curtains,latin_amharic,yes,made up
+ansola,n-bed-sheets,latin_amharic,no,made up
+yeste shito,n-floral-edp,latin_amharic,yes,made up
+yemekina gomma,n-car-tyre|n-pickup-tyre,latin_amharic,no,made up
+yekis bosra,n-wallet,latin_amharic,yes,made up
+debtre,n-exercise-books,latin_amharic,yes,made up
+yehitsan gari,n-stroller,latin_amharic,no,made up
+zeyt lemigib,n-sunflower-oil,latin_amharic,no,made up
+yelibs samuna duket,n-washing-powder,latin_amharic,no,made up
+mebsha dril,n-drill,latin_amharic,no,made up
+solar mebart,n-solar-lamp,latin_amharic,yes,made up
+yatkilt wuha gomma,n-garden-hose,latin_amharic,no,made up
+migib aserar,n-cookbook-pdf,latin_amharic,no,made up
+gitar timihirt,n-guitar-lessons,latin_amharic,no,made up
+yehisab metsihaf 12,n-maths-12,latin_amharic,no,made up
+dib ashangulit,n-teddy,latin_amharic,no,made up
+yesport chama,n-white-sneakers|n-pink-runners,latin_amharic,no,made up
+risivre,n-receiver,latin_amharic,yes,made up
+yeij seat,n-steel-watch,latin_amharic,no,made up
+nigd mejemer pdf,n-business-ebook,latin_amharic,no,made up
+silk charjer,n-fast-charger,latin_amharic,no,made up
+yetetekeme ayfon,n-used-iphone,latin_amharic,no,made up
+yebir kelebet,n-silver-ring,latin_amharic,no,made up
+habesha kemis,n-habesha-kemis,latin_amharic,no,made up
+yesalon sofa,n-corner-sofa,latin_amharic,no,made up
+kumsatni,n-wardrobe,latin_amharic,yes,made up
+firij,n-fridge,latin_amharic,no,made up
+yenjera mitad,n-injera-mitad,latin_amharic,no,made up
+yebuna siin,n-coffee-cups,latin_amharic,yes,made up
+bilwaa,n-knife-set,latin_amharic,yes,made up
+mintaf,n-carpet,latin_amharic,no,made up
+yekum mestawot,n-long-mirror,latin_amharic,no,made up
+yetsegur kibat,n-hair-oil,latin_amharic,no,made up
+mesob,n-mesob,latin_amharic,no,made up
+kemis,n-flower-dress|n-habesha-kemis|n-oromo-dress,latin_amharic,no,made up
+igri kuas,n-ball-5,latin_amharic,yes,made up
+nech tef,n-teff,latin_amharic,no,made up
+berbere 1 kilo,n-berbere,latin_amharic,no,made up
+yewuha tanker,n-water-tank,latin_amharic,no,made up
+yeserg metriya,n-wedding-card,latin_amharic,no,made up

@@ -26,7 +26,7 @@ from collections import defaultdict
 from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
-from itertools import product
+from itertools import pairwise, product
 from pathlib import Path
 
 from markx.core.ethiopic import detect_script, is_ethiopic_char, normalize_text
@@ -377,14 +377,17 @@ class Unit:
         return tuple(root(word) for word in self.words)
 
 
-_OPENS_REST = frozenset({"for", "with", "without", "in", "from", "ባለ", "bale"})
+_OPENS_REST = frozenset({"for", "with", "without", "in", "from", "ባለ", "bale", "ከነ"})
 # "having": what stands before it is said of the goods. የሴቶች ሽቶ የአበባ መዓዛ ያለው is a perfume.
-_HAVING = frozenset({"ያለው", "ያላቸው", "ያላት", "yalew", "yale"})
+_HAVING = frozenset({"ያለው", "ያላቸው", "ያላት", "ያለበት", "ያለባቸው", "ያሉት", "የሚይዝ", "yalew", "yale"})
 # How much of the goods, and not what: a pair of shoes, a box of chocolates.
 _MEASURES_OF = frozenset({"pair", "set", "box", "pack", "packet", "bag", "bottle", "carton", "piece",
                           "jar", "can", "sack", "roll", "bundle", "cup", "tin", "basket"})  # fmt: skip
 # Where a name goes on to something else.
 _PARTS_OF_A_NAME = re.compile(r"[,;:()\[\]|/፣፤፡።•]|\s[-–—]\s")
+_INSIDE = frozenset({"ram", "rom", "ssd", "hdd", "storage", "memory", "ራም"})
+_HOW_MANY = frozenset({"two", "three", "four", "five", "six", "dual", "ሁለት", "ሶስት", "ሦስት", "አራት",
+                       "አምስት", "ስድስት", "hulet", "sost", "arat"})  # fmt: skip
 _COVERS = frozenset({"cover", "covers", "case", "cases", "ከቨር", "ሽፋን", "kever", "shifan"})
 # What stands behind a number: how much, and not what.
 UNITS_OF_MEASURE = frozenset({
@@ -395,6 +398,7 @@ UNITS_OF_MEASURE = frozenset({
     "hours", "ኪሎ", "ኪ", "ግራም", "ግ", "ሊትር", "ሊ", "ሚሊ", "ሜትር", "ሜ", "ሳ", "ሴሜ", "ሳሜ", "ኢንች", "ፍሬ", "ጂቢ", "ጊባ",
     "ቴራ", "ዋት", "ቮልት", "ገጽ", "ዓመት", "አመት", "ወር", "ሰው", "ሰዎች", "ጥቅል", "ጥንድ", "እሽግ", "ፓኬት", "ቁጥር", "ሳይዝ", "ሰዓት",
 })  # fmt: skip
+_MORE_OF_IT = frozenset({"pro", "plus", "max", "ultra", "mini", "lite", "air", "premium", "series"})
 _JOINS = frozenset({"and", "plus", "or", "እና", "ena", "ina"})
 
 
@@ -433,6 +437,8 @@ class Words:
                     latin.add(short[0])
                 if len(key) > 1:
                     self._joined.setdefault("".join(key), key)
+                    if len(key) == 2:
+                        self._tokens.setdefault("".join(key))
                 for word in split(term):
                     self._tokens.setdefault(root(word))
                     self._written.add(word)
@@ -512,10 +518,12 @@ class Words:
         if not ranked:
             return typed
         best = ranked[0][0]
+        # Too short to guess what was meant, but beside another word.
+        alone = not known and len(word) >= (4 if word.isascii() else 3)
         return [
             *typed,
             *(
-                (token, 1 if not known and far <= best + MARGIN and place < 6 else 3)
+                (token, 1 if alone and far <= best + MARGIN and place < 6 else 3)
                 for place, (far, token) in enumerate(ranked[:12])
             ),
         ]
@@ -532,14 +540,29 @@ class Words:
                         codes.setdefault(code)
         return list(codes)[:12]
 
+    def _perhaps(self, name: str, branded: frozenset[str]) -> set[str]:
+        """In Amharic more is said behind the thing: ቀሚስ ... ጥልፍ is a dress with embroidery. A
+        thing that stands bare and apart from the last one may be what it is."""
+        out: set[str] = set()
+        units = self.read(name, as_they_are=branded)
+        for unit, after in pairwise(units):
+            if (
+                unit.what == GOODS
+                and not unit.words[-1].isascii()
+                and unit.words[-1][0] not in "የለከበ"
+                and after.what != GOODS
+            ):
+                out.update(unit.codes)
+        return out
+
     def together_with(self, kinds: set[str], category: Iterable[str]) -> set[str]:
         """What a category says of goods whose name says what they are: a dress among the
         traditional clothes is one of them. A speaker beside the TVs is none."""
-        theirs = self.above(code for code in kinds if not code.startswith("="))
+        theirs = self.above(code for code in kinds if code[0] not in "=?")
         return {
             code
             for one in category
-            if not one.startswith("=") and self._above.get(one, frozenset()) & theirs
+            if one[0] not in "=?" and self._above.get(one, frozenset()) & theirs
             for code in self.above([one])
         }
 
@@ -556,26 +579,38 @@ class Words:
         forms = [
             [(root(word), 0)] if word in as_they_are else self._forms(word, near) for word in words
         ]
-        at = 0
-        while at < len(words):
-            unit = None
-            if at and words[at] in UNITS_OF_MEASURE and words[at - 1][-1].isdigit():
-                units.append(Unit((words[at],), what=FILLER))
-                at += 1
+        # From the end: in both languages the thing itself stands last, so of two ways to cut
+        # "a child's toy car" the one with "toy car" is right.
+        end = len(words)
+        while end > 0:
+            last = words[end - 1]
+            if end > 1 and last in UNITS_OF_MEASURE and words[end - 2][-1].isdigit():
+                units.append(Unit((last,), what=FILLER))
+                end -= 1
                 continue
-            for length in range(min(LONGEST_TERM, len(words) - at), 0, -1):
-                if any(word in as_they_are for word in words[at : at + length]):
+            unit = None
+            for length in range(min(LONGEST_TERM, end), 0, -1):
+                here = words[end - length : end]
+                if any(word in as_they_are for word in here):
                     if length == 1:
-                        unit = Unit((words[at],), also=self._also((words[at],)), is_brand=True)
+                        unit = Unit((last,), also=self._also((last,)), is_brand=True)
                     continue
-                unit = self._unit(tuple(words[at : at + length]), forms[at : at + length])
+                unit = self._unit(tuple(here), forms[end - length : end])
                 if unit is not None:
                     break
-            unit = unit or Unit((words[at],), also=self._also((words[at],)))
+            unit = unit or Unit((last,), also=self._also((last,)))
             units.append(unit)
-            at += len(unit.words)
+            end -= len(unit.words)
+        units.reverse()
+        self._only_how_much(units)
         self._decide(units)
         return units
+
+    def _only_how_much(self, units: list[Unit]) -> None:
+        """HP ProBook, 8GB RAM: how much of it is in the thing."""
+        for before, unit in pairwise(units[1:]):
+            if unit.words[0] in _INSIDE and before.words[-1][:1].isdigit():
+                unit.codes, unit.meant, unit.what = (), (), FILLER
 
     def _names_goods(self, word: str) -> bool:
         return any(self.meanings[code].what == GOODS for code in self._index.get((root(word),), ()))
@@ -662,7 +697,7 @@ class Words:
         if first in self._written and unit.what not in AROUND:
             return False
         if first[0] in "ለከበ":
-            return len(first) >= 3 and root(first) in self._tokens
+            return len(first) >= 3
         return first.startswith("le") and len(first) >= 6 and root(first[2:]) in self._tokens
 
     def _heads(self, units: Sequence[Unit]) -> list[Unit]:
@@ -680,6 +715,10 @@ class Words:
             with_it = words[0][:1] == "ከ" and any("ጋር" in one.words for one in units[number:])
             if before and (unit.opens_rest or with_it):
                 break
+            if before and number + 1 < len(units) and units[number + 1].what == GOODS and (
+                words[0].isdigit() or words[0] in _HOW_MANY
+            ):  # fmt: skip
+                break  # ስልክ ሁለት ሲም: a phone, with two SIM cards
             if words[0] in ("for", "with", "without") and any(
                 one.what in (None, HEAD) for one in units[:number]
             ):
@@ -701,7 +740,8 @@ class Words:
             elif last is not None and (
                 unit.what == HEAD
                 or (unit.what is None and words[0].isascii() and words[0].isalpha()
-                    and len(words[0]) > 2 and last.words[-1].isascii() and not unit.is_brand)
+                    and len(words[0]) > 2 and last.words[-1].isascii() and not unit.is_brand
+                    and words[0] not in _MORE_OF_IT)
             ):  # fmt: skip
                 # Another thing, and not in the list: a TV bracket. In Amharic what stands
                 # behind the goods tells how they are: ወንበር ተሽከርካሪ.
@@ -740,12 +780,15 @@ class Words:
         return heads if all(one.codes for one in heads) else []
 
     def kinds_of(self, name: str, brand: str | None = None) -> tuple[set[str], bool]:
-        """What a thing with this name is ("=shoe") and every broader meaning ("shoe"); and
-        whether the name says it. A name that says something the list does not know gives nothing, and True."""
+        """What a thing with this name is ("=shoe") and every broader meaning ("shoe"), what
+        else it may be ("?shoe"); and whether the name says it. A name that says something the list does not know gives nothing, and True."""
         branded = frozenset(split(brand)) if brand else frozenset()
         for part in _PARTS_OF_A_NAME.split(name):
             heads = self._heads(self.read(part, as_they_are=branded))
             if heads:
                 own = {code for unit in heads for code in unit.codes}
-                return self.above(own) | {f"={code}" for code in own}, True
+                perhaps = {f"?{code}" for code in self.above(self._perhaps(part, branded)) - own}
+                if not own:
+                    return set(), True
+                return self.above(own) | {f"={code}" for code in own} | perhaps, True
         return set(), False

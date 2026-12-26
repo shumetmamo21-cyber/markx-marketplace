@@ -54,8 +54,8 @@ class Typed:
     mistake: bool
 
 
-def goods() -> list[Good]:
-    with (FOLDER / "goods.csv").open(encoding="utf-8", newline="") as file:
+def goods(name: str = "goods.csv") -> list[Good]:
+    with (FOLDER / name).open(encoding="utf-8", newline="") as file:
         return [
             Good(
                 row["slug"], row["category"], row["name_en"].strip(), row["name_am"].strip(),

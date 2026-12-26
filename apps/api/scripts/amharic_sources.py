@@ -9,7 +9,9 @@ Read by two tools: `scripts.amharic_texts`, which writes the list that somebody 
   shape: the English stands in the same place of the same dictionary, or of the other
   branch. A text whose English is not found is a fault, said by `texts_of_code`: write it in
   one of the shapes that the others have;
-* the few words that stand in the web app's own code.
+* the few words that stand in the web app's own code;
+* the words that the search knows (`markx/search/words.tsv`, D-169): one text for each meaning,
+  with every Amharic word for it.
 
 Not here, on purpose: the four rule texts (the founder and the lawyer write them), what only
 whoever runs the server sees (`ARCHITECT`), and lists of words that are compared and never
@@ -39,7 +41,9 @@ ARCHITECT = {
     "markx/ops/telegram_setup.py",
 }  # fmt: skip
 # Words that something is compared with.
-COMPARED = {"markx/rules/service.py", "markx/sellers/names.py"}
+COMPARED = {
+    "markx/rules/service.py", "markx/sellers/names.py", "markx/search/words.py",
+}  # fmt: skip
 # In the web app: the marks of a gap in a rule (compared), and the forms for one ("1 ቀን"),
 # which follow the texts of the guide and change with them, by hand.
 WEB_COMPARED = {"src/lib/rule-text.ts", "src/lib/guide.ts"}
@@ -99,6 +103,8 @@ class Found:
     span: tuple[int, int] = (0, 0)  # of a file of code, in characters
     # What is written for each `{name}` in a file of code.
     names: tuple[tuple[str, str], ...] = ()
+    # The code of a meaning in the search's words.
+    word: str | None = None
     # The spaces around it, which a reader does not see: " እና " between two names.
     around: tuple[str, str] = ("", "")
 
@@ -450,5 +456,21 @@ def _other_language(relative: str, code: str, match: re.Match[str]) -> str:
     return other.group(1)
 
 
+# -- the words that the search knows ---------------------------------------------------------
+
+WORDS_FILE = "markx/search/words.tsv"
+AMHARIC_COLUMN = 5
+
+
+def texts_of_words() -> list[Found]:
+    file = API / WORDS_FILE
+    out = []
+    for line in file.read_text(encoding="utf-8").splitlines()[1:]:
+        _, code, _, _, english, amharic, latin = line.split("\t")
+        if is_amharic(amharic):
+            out.append(Found(amharic, english or latin, file, f"words:{code}", "words", word=code))
+    return out
+
+
 def every_text() -> list[Found]:
-    return texts_of_messages() + texts_of_code() + texts_of_web_code()
+    return texts_of_messages() + texts_of_code() + texts_of_web_code() + texts_of_words()
