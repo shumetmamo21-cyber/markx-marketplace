@@ -191,7 +191,7 @@ with session_scope() as db:
   {
     const { spawnSync } = await import('node:child_process');
     const room = () => spawnSync('uv', ['run', 'python', '-c', 'from sqlalchemy import text\nfrom markx.core.db import session_scope\nwith session_scope() as db: db.execute(text("delete from rate_limit_counters where bucket like \'listing-create%\' or bucket like \'image-upload%\'"))'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
-    const state = await shop.context().storageState(); const end = Date.now() + 20 * 60_000; let tried = 0, missed = 0;
+    const state = await shop.context().storageState(); const end = Date.now() + 20 * 60_000; let tried = 0, missed = 0; const count = {};
     const one = async (who) => {
       const page = await (await browser.newContext({ ...PHONE, storageState: state })).newPage(); let notes = [];
       const about = (u) => /listings/.test(u) || /_next/.test(u);
@@ -210,12 +210,12 @@ with session_scope() as db:
         let got; const answered = new Promise((done) => { got = done; }); const at = `**/api/v1/seller/${id}/listings?lang=am`; notes = []; let status = 0;
         await page.route(at, async (route) => { status = (await route.fetch()).status(); got(); });
         await page.locator('input[name=banned]').check(); await page.getByRole('button', { name: l.publish }).tap(); await answered; notes.push(['GOTO', status]);
-        await page.goto(`${base}/listings/new?like=${made[1]}`); await page.unroute(at);
-        const ok = await page.getByText(say(l.arrivedLate, { title })).waitFor({ timeout: 8000 }).then(() => true, () => false);
-        if (!ok) { missed += 1; console.log('MISSED', n, JSON.stringify(notes), JSON.stringify(await page.evaluate(() => [window.atStart, localStorage.getItem('markx_draft')?.slice(0, 200), document.querySelector('main').innerText.slice(0, 200), document.readyState, Date.now()]))); }
+        await page.goto(`${base}/listings/new?like=${made[1]}`); if (who === 'a') await page.unroute(at);
+        const ok = await page.getByText(say(l.arrivedLate, { title })).waitFor({ timeout: 8000 }).then(() => true, () => false); if (who !== 'a') await page.unroute(at); count[who] = [(count[who]?.[0] ?? 0) + 1, (count[who]?.[1] ?? 0) + (ok ? 0 : 1)];
+        if (!ok) { missed += 1; console.log('MISSED', who, n, JSON.stringify(notes), JSON.stringify(await page.evaluate(() => [window.atStart, localStorage.getItem('markx_draft')?.slice(0, 200), document.querySelector('main').innerText.slice(0, 200), document.readyState, Date.now()]))); }
       }
     };
-    room(); await Promise.all(['a', 'b', 'c'].map(one)); console.log('LOOP', JSON.stringify({ tried, missed })); room();
+    room(); await Promise.all(['a', 'b', 'c'].map(one)); console.log('LOOP', JSON.stringify({ tried, missed, count })); room();
     throw new Error('TEMPORARY: the loop is over');
   }
   await shop.getByRole('link', { name: l.another }).filter({ hasText: NAMES[1] }).tap();
