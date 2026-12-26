@@ -581,6 +581,27 @@ def test_nothing_more_in_telegram_is_nothing_more_by_email_too(
     assert (order.state()["in_telegram"], order.state()["email_to"]) == (True, None)
 
 
+@pytest.mark.parametrize(
+    "word", ["No more emails about order", "This is not mine: I did not order"]
+)
+def test_what_was_ended_in_the_email_after_telegram_stays_ended(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, word: str
+) -> None:
+    order = Kept(bazaar, db)
+    order.by_email()
+    said = order.start()
+    _work()
+    link = _links(_mails(email_on)[0])[f"{word} {order.code}"]
+    stopped = _press(_buttons(said)["Tell me nothing more of it"])
+    ended = _end(link).json()
+    _press(_buttons(stopped)["Tell me again"])
+    assert (order.state()["in_telegram"], order.state()["email_to"]) == (True, None)
+    assert _end(link).json() == ended
+    order.shop("confirm")
+    _work()
+    assert len(_mails(email_on)) == 1
+
+
 def test_goods_that_went_back_are_found_while_markx_still_asks(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
@@ -695,9 +716,14 @@ def test_without_a_part_of_the_days_emails_the_way_by_email_is_not_offered(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
     order = Kept(bazaar, db)
+    order.by_email()
     with session_scope() as session:
         settings_store.set_setting(session, "email.daily_order_news", 0)
-    assert not order.state()["email_offered"]
+    # Nor does the page say that news go to an address, or offer to correct it.
+    state = order.state()
+    assert (state["email_offered"], state["email_to"], state["email_can_change"]) == (
+        False, None, False,
+    )  # fmt: skip
     assert error_code(order.by_email()) == "email_sending_off"
     assert ApiClient().get("/guest-orders/lost").json()["email"] is False
 

@@ -15161,10 +15161,10 @@ deployed.** No migration, no new value, no new question.
 
 | What was found | Now |
 | --- | --- |
-| A guest who keeps an order in Telegram and by email and pressed "Tell me nothing more of it" got the news by email instead | The button ends both, "Tell me again" brings both back; what was ended in the email itself stays ended |
+| A guest who keeps an order in Telegram and by email and pressed "Tell me nothing more of it" got the news by email instead | The button ends both, "Tell me again" brings both back; what was ended in the email itself stays ended, whichever came first |
 | The draft of the privacy notice said that every record of a sent message goes after 90 days; for an order that a guest keeps, that a message was sent stays with the order, without number or address | The draft says so |
 | Goods that went back to the shop counted as the end of the order, while the page still asks "Did you get this order?" | It can be kept and found again until that question is over |
-| With `email.daily_order_news` at 0 the guest was still offered the way by email | It is not offered |
+| With `email.daily_order_news` at 0 the guest was still offered the way by email | It is not offered, and the page names no address |
 | Some sentences in `AGENTS.md`, the API description and comments were older than D-164 and D-167 | Made right |
 
 **A test that disturbed another** (found when every test ran once more): `test_d150_a_download_is_tried_again.py` plays a server
@@ -15172,8 +15172,12 @@ that breaks connections, and its thread stayed after the test. It then took conn
 that one of them failed now and then. The thread ends with its test now. Measured in pairs with the test after it: 7 of 42 runs
 failed before, none of 63 now. Nothing that it checks has changed.
 
-**New tests:** three in `tests/api/test_d167_a_guest_keeps_the_order.py`, and the answer in Help in the journey `keep-order`. They
-fail on the code before. No existing test was changed.
+**New tests:** five in `tests/api/test_d167_a_guest_keeps_the_order.py`, and `tests/db/test_d168_kept_order_contention.py`: the button
+and the daily clean-up, which both lock the two rows of an order. They fail on the code before, or on a clean-up that locks in
+any order. The journey `keep-order` now looks at the answer in Help too.
+
+**Existing test that was changed:** `test_d150_a_download_is_tried_again.py`, as above; it checks one thing more, that its thread
+has ended.
 
 ## Decisions that need the founder
 
