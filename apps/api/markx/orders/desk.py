@@ -50,8 +50,8 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
     collected = Shipment.mode == DeliveryMode.SHOP_COLLECTION
     return {
         "unanswered": and_(
+            # Also when its time is over and the worker has not ended it yet.
             SellerOrder.status == S.PLACED,
-            SellerOrder.response_deadline > now,
             SellerOrder.response_deadline <= nearly,
         ),
         "failed": SellerOrder.status == S.DELIVERY_FAILED,

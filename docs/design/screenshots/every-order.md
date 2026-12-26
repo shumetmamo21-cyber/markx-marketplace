@@ -47,7 +47,7 @@ Each is a message of its own, by day, with a button "Open MX-…" to the order.
 | An order came in | A new order: MX-7K4P9A, from Demo Shop | አዲስ ትዕዛዝ፦ MX-7K4P9A፣ ከDemo Shop |
 | 10 minutes are left | Demo Shop has not answered order MX-7K4P9A. Minutes left: 9 | Demo Shop ለትዕዛዝ MX-7K4P9A ገና አልመለሰም። የቀሩት ደቂቃዎች፦ 9 |
 | The shop said no | Demo Shop said no to order MX-7K4P9A | Demo Shop ትዕዛዝ MX-7K4P9Aን አልተቀበለም |
-| Its time is over | Demo Shop let the time for order MX-7K4P9A pass. The order has ended | Demo Shop ለትዕዛዝ MX-7K4P9A በጊዜው አልመለሰም። ትዕዛዙ አብቅቷል |
+| Its time is over | Demo Shop let the time for order MX-7K4P9A pass. What was ordered from it has ended | Demo Shop ለትዕዛዝ MX-7K4P9A በጊዜው አልመለሰም። ከእሱ የታዘዘው አብቅቷል |
 | It did not work | The delivery of order MX-7K4P9A from Demo Shop did not work | የትዕዛዝ MX-7K4P9A ማድረስ አልተሳካም፤ ሱቁ Demo Shop ነው |
 | Delivered and paid | Order MX-7K4P9A from Demo Shop is delivered and paid: 7 of 50 | ከDemo Shop የታዘዘው MX-7K4P9A ደርሷል፣ ተከፍሏልም፦ ከ50 7ኛው |
 

@@ -1,9 +1,9 @@
 """The words of what MarkX tells its own staff (D-146), in English and Amharic.
 
 What came in just now (`staff.news`), each morning what waits (`staff.waiting`), and what
-happens with the orders (`staff.order`, `staff.orders_at_night`). They say at most a shop's public name, an order's code and numbers:
-never a person, a phone number, an address, or what somebody wrote. `render` refuses
-anything else, as `texts.render_telegram` does.
+happens with the orders (`staff.order`, `staff.orders_at_night`). They say at most a shop's
+public name, an order's code and numbers: never a person, a phone number, an address, or what
+somebody wrote. `render` refuses anything else, as `texts.render_telegram` does.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ TEMPLATES = frozenset({NEWS, WAITING, ORDER, ORDERS_AT_NIGHT})
 # So many lines of news; the rest is a number.
 LINES_AT_MOST = 10
 ORDERS_AT_MOST = 20
+# Telegram takes 4,096 letters in one message.
+ORDERS_LETTERS = 3_400
 SHOPS_AT_MOST = 3
 MAX_NAME = 120
 MAX_COUNT = 1_000_000
@@ -82,8 +84,9 @@ _ORDERS: dict[str, dict[str, str]] = {
         "am": "{shop} ትዕዛዝ {code}ን አልተቀበለም",
     },
     "order_expired": {
-        "en": "{shop} let the time for order {code} pass. The order has ended",
-        "am": "{shop} ለትዕዛዝ {code} በጊዜው አልመለሰም። ትዕዛዙ አብቅቷል",
+        # Another shop may still bring its part of the order.
+        "en": "{shop} let the time for order {code} pass. What was ordered from it has ended",
+        "am": "{shop} ለትዕዛዝ {code} በጊዜው አልመለሰም። ከእሱ የታዘዘው አብቅቷል",
     },
     "order_failed": {
         "en": "The delivery of order {code} from {shop} did not work",
@@ -216,9 +219,14 @@ def lines(template: str, params: Mapping[str, Any], language: str) -> list[str]:
             out.append(_MORE[lang].replace("{n}", str(len(news) - LINES_AT_MOST)))
     elif template in (ORDER, ORDERS_AT_NIGHT):
         orders = list(params.get("orders") or [])
-        out = [order_line(one, lang) for one in orders[:ORDERS_AT_MOST]]
-        if len(orders) > ORDERS_AT_MOST:
-            out.append(_MORE[lang].replace("{n}", str(len(orders) - ORDERS_AT_MOST)))
+        out = []
+        for one in orders[:ORDERS_AT_MOST]:
+            line = order_line(one, lang)
+            if out and sum(map(len, out)) + len(line) > ORDERS_LETTERS:
+                break
+            out.append(line)
+        if len(orders) > len(out):
+            out.append(_MORE[lang].replace("{n}", str(len(orders) - len(out))))
     else:
         out = [list_line(one, lang) for one in params.get("lists") or []]
         if params.get("new"):

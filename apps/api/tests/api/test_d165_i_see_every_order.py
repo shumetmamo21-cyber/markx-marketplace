@@ -201,8 +201,11 @@ def test_what_needs_somebody_stands_first_the_most_urgent_on_top(
     _shop(bazaar, sooner, "confirm")
     _shop(bazaar, failed, "return")
     assert [o["order_code"] for o in _list(bazaar.staff)["orders"]] == [soon["code"], road["code"]]
-    # And the time that has passed is the worker's, not somebody's.
-    _as_it_stands(db, soon, response_deadline=now - timedelta(minutes=1))
+    # One whose time is over stands there until it has ended, also when the worker stands still.
+    _as_it_stands(db, soon, response_deadline=now - timedelta(minutes=30))
+    assert _list(bazaar.staff)["orders"][0]["order_code"] == soon["code"]
+    with session_scope() as side:
+        assert service.expire_unanswered_orders(side) == 1
     assert [o["order_code"] for o in _list(bazaar.staff)["orders"]] == [road["code"]]
 
 
@@ -375,7 +378,7 @@ def test_a_shop_that_does_not_answer_is_told_ten_minutes_before_and_when_it_is_o
     founder.happened()
     founder.work()
     assert founder.read()[before + 1 :] == [
-        f"• Alpha let the time for order {silent['code']} pass. The order has ended"
+        f"• Alpha let the time for order {silent['code']} pass. What was ordered from it has ended"
     ]
 
 
@@ -486,6 +489,67 @@ def test_after_the_goal_only_what_needs_somebody_is_told(
     ]
 
 
+def test_a_number_is_told_once_and_the_goal_stays_reached(
+    founder: Desk, bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An order that is counted may have a problem afterwards."""
+    _forty_nine(monkeypatch, 3)
+
+    def done() -> dict[str, Any]:
+        one = _order(bazaar)
+        _shop(bazaar, one, "confirm", "ready", "dispatch", "handover", "payment")
+        return one
+
+    def problem(one: dict[str, Any]) -> None:
+        answer = one["buyer"].post(
+            f"/me/orders/{one['id']}/seller-orders/{one['part']}/problem",
+            json={"problem_type": "damaged", "description": "The box was open."},
+        )
+        assert answer.status_code == 200, answer.text
+
+    def numbers() -> list[int]:
+        db.rollback()
+        found = db.scalars(select(StaffEvent.number).where(StaffEvent.number.is_not(None)))
+        return sorted(n for n in found if n)
+
+    done()
+    problem(done())
+    done()
+    assert numbers() == [1, 2, 3], "after a problem the next one has the next number"
+    problem(done())  # a fourth: not told, and with it fewer than the goal are left
+    events = select(func.count()).select_from(StaffEvent).where(StaffEvent.kind == "order_came")
+    before = db.scalar(events)
+    done()
+    db.rollback()
+    assert (numbers(), db.scalar(events)) == ([1, 2, 3], before), "the goal stays reached"
+
+
+def test_what_was_left_out_by_day_does_not_come_back_in_the_morning(
+    founder: Desk, bazaar: Bazaar, db: DbSession
+) -> None:
+    order = _order(bazaar)
+    _shop(bazaar, order, "confirm", "ready", "dispatch", "delivery-failed")
+    founder.happened()
+    with session_scope() as side:
+        assert staff_news.tell_of_orders(side, founder.now) == 2
+    _shop(bazaar, order, "dispatch")  # it goes out again before the message does
+    founder.work()
+    assert founder.read() == [f"• A new order: {order['code']}, from Alpha"]
+    _shop(bazaar, order, "delivery-failed")
+    founder.at(19, 0)
+    founder.happened()
+    founder.work()
+    in_markx = select(func.count()).select_from(Notification)
+    in_markx = in_markx.where(Notification.template.like("staff.order%"))
+    before = db.scalar(in_markx)
+    for day in (1, 2):
+        founder.at(8, 0, day=day)
+        founder.work()
+    db.rollback()
+    assert len(founder.read()) == 2, "the second failure once, the first never"
+    assert db.scalar(in_markx) == before, "and nothing inside MarkX that says nothing"
+
+
 def test_it_is_switched_off_and_on_in_settings(
     founder: Desk, bazaar: Bazaar, db: DbSession
 ) -> None:
@@ -511,6 +575,11 @@ def test_it_is_switched_off_and_on_in_settings(
     founder.work()
     assert founder.read() == [f"• A new order: {new['code']}, from Alpha"]
     assert first["code"] not in str(founder.read())
+    # Nor the next morning, or the one after it.
+    for day in (1, 2):
+        founder.at(8, 0, day=day)
+        founder.work()
+    assert founder.read() == [f"• A new order: {new['code']}, from Alpha"]
     # Whoever is not super administrator changes nothing there.
     support = staff_client(db, "0911000302", StaffRole.SUPPORT)
     refused = support.put("/admin/settings/staff.order_news", json={"value": False})
@@ -607,6 +676,9 @@ def test_a_message_about_an_order_can_say_nothing_about_a_person(
     buttons = keyboards.for_notification(staff_texts.ORDERS_AT_NIGHT, many, "am")
     assert buttons is not None
     assert len(buttons["inline_keyboard"]) == 2  # one order, and the list
+    long = {"orders": [{**one, "names": ["ሀ" * 119] * 3}] * 20}
+    assert len(staff_texts.render(staff_texts.ORDERS_AT_NIGHT, long, "en")) < 4_096
+    assert staff_texts.lines(staff_texts.ORDERS_AT_NIGHT, long, "am")[-1].startswith("ሌሎች")
     five = staff_texts.order_line({**one, "names": list("ABCDE")}, "en")
     assert five.endswith("from A, B, C and 2 more")
 

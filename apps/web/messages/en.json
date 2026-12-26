@@ -2375,7 +2375,7 @@
     "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
     "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do.",
     "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
-    "staff_order": "News of an order: see the orders desk.",
+    "staff_order": "News of order {code}: see the orders desk.",
     "staff_orders_at_night": "What happened with orders since the evening: see the orders desk."
   },
   "catalogue": {
@@ -3622,6 +3622,7 @@
     "reason_not_paid": "Handed over {time}, and no payment is written down.",
     "call": "Call the shop",
     "more": "{count} orders need somebody; the most urgent stand here.",
-    "back": "To the list of orders"
+    "back": "To the list of orders",
+    "reason_not_packed": "The shop accepted it {time} and has not packed it."
   }
 }

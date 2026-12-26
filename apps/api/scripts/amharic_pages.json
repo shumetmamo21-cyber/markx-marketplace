@@ -1350,6 +1350,7 @@
   "desk.pieces": ["/admin/orders"],
   "desk.placed": ["/admin/orders"],
   "desk.reason_failed": ["/admin/orders"],
+  "desk.reason_not_packed": ["/admin/orders"],
   "desk.reason_not_paid": ["/admin/orders"],
   "desk.reason_not_sent": ["/admin/orders"],
   "desk.reason_on_the_road": ["/admin/orders"],

@@ -17,7 +17,9 @@ export type Show = (typeof SHOWS)[number];
 function why(row: Row, lang: Locale, w: Messages["desk"]): string | null {
   if (!row.reason) return null;
   const time = { unanswered: row.answer_until, not_sent: row.accepted_at, not_paid: row.handed_over_at, failed: null, on_the_road: null }[row.reason];
-  return fill(w[`reason_${row.reason}`], { time: time ? formatDateTime(time, lang) : "" });
+  // One that its buyer collects is packed, and not sent.
+  const words = row.reason === "not_sent" && row.delivery_method === "shop_collection" ? w.reason_not_packed : w[`reason_${row.reason}`];
+  return fill(words, { time: time ? formatDateTime(time, lang) : "" });
 }
 
 /** The orders desk begins with this (D-165): what needs somebody first, what is on its way, or every

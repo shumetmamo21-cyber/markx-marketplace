@@ -14909,7 +14909,8 @@ account, no paid resource, no money.** Six PROVISIONAL values, P-165-1 to P-165-
   longer true when it goes out is left out.
 - **"staff.order_news" in "Settings"** switches it off and on. What happens while it is off is not told afterwards.
 - An order from two shops is one order. Two that are done at the same moment take their numbers one after the other. One with
-  an open problem counts once staff have decided.
+  an open problem counts once staff have decided. A number is given once, and the goal stays reached once it was told,
+  although an order that is counted may have a problem afterwards.
 
 ### 3. PROVISIONAL values, six
 
@@ -14937,8 +14938,15 @@ None checks less than before. The time that GitHub gives the browser journeys is
 
 `tests/api/test_d165_i_see_every_order.py` and the journey `e2e/every-order.mjs`. They fail on the code before D-165.
 
+**The independent review** found nothing wrong for checkout, money, stock, sign-in or what the list says about a buyer. It
+found, and this part repairs: after a reported problem a number could be told twice, and the news began again after the goal;
+what was left out by day, or before the news were switched off, came back the next morning; "the order has ended" was not true
+of an order from two shops; each checkout counted every order there ever was.
+
 ### 6. What remains
 
+- Under "The delivery did not work" stands that the shop has to act, also when the buyer has said that they got it and staff
+  must decide; that one stands under "Problems" too.
 - Whoever has no Telegram on the staff account hears of single orders nowhere but in the list and in the morning's email.
 - A native speaker's look at the Amharic.
 

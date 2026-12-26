@@ -96,6 +96,13 @@ class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):
         CheckConstraint(
             "(kind = 'order_done') = (number is not null)", name="number_of_a_done_order"
         ),
+        # A number is given once; there are as many as the first goal has (D-165).
+        Index(
+            "uq_staff_events_number",
+            "number",
+            unique=True,
+            postgresql_where=text("number is not null"),
+        ),
         Index("ix_staff_events_created_at", "created_at"),
     )
 

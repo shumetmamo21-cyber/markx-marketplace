@@ -41,16 +41,24 @@ def order_news_on(db: Session) -> bool:
     return settings_store.get_bool(db, "staff.order_news")
 
 
+def _highest_number(db: Session) -> int:
+    return int(db.scalar(select(func.max(StaffEvent.number)).where(StaffEvent.number > 0)) or 0)
+
+
 def note_order(db: Session, kind: StaffEventKind, part: SellerOrder) -> None:
     """What happened with a shop's part of an order. While the founder has it switched off nothing
-    is written, so that nothing old is told when it is switched on again. An order that is delivered
-    and paid gets its number; one of several shops counts once, with the first of them."""
+    is written, so that nothing old is told when it is switched on again.
+
+    An order that is delivered and paid gets its number; one of several shops counts once, with the
+    first of them. A number is never given twice, and the goal stays reached once it is told, although
+    an order that is counted may still be given back or have a problem afterwards."""
     from markx.admin import goals  # it reads the shops and products too
 
     if not order_news_on(db):
         return
-    number = None
+    goal = goals.ORDERS_DELIVERED_AND_PAID
     done = goals.orders_delivered_and_paid()
+    number = None
     if kind == StaffEventKind.ORDER_DONE:
         db.flush()
         if part.paid_at is None or part.status not in _DONE:
@@ -63,10 +71,17 @@ def note_order(db: Session, kind: StaffEventKind, part: SellerOrder) -> None:
         ):
             return
     if kind in UNTIL_THE_GOAL:
-        have = int(db.scalar(select(func.count()).select_from(done.subquery())) or 0)
-        if have - (kind == StaffEventKind.ORDER_DONE) >= goals.ORDERS_DELIVERED_AND_PAID:
+        highest = _highest_number(db)
+        if highest >= goal:
             return
-        number = have if kind == StaffEventKind.ORDER_DONE else None
+        # No more than the goal are counted, however many there are one day.
+        have = int(
+            db.scalar(select(func.count()).select_from(done.limit(goal + 1).subquery())) or 0
+        )
+        if kind == StaffEventKind.ORDER_DONE:
+            number = max(have, highest + 1)
+        if (number or have + 1) > goal:
+            return
     db.add(
         StaffEvent(
             kind=kind.value, seller_id=part.seller_id, seller_order_id=part.id, number=number

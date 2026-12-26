@@ -100,7 +100,8 @@ OPENS: dict[str, StaffCapability] = {
 
 # What happens with an order (D-165). Only the role that sees the first goal hears of it.
 ORDER_KINDS = tuple(kind.value for kind in StaffEventKind if kind.value.startswith("order_"))
-# How far back the message of eight o'clock looks: a night, and a day on which Telegram was away.
+# How far back the message of eight o'clock looks: a night, and a day on which Telegram was away. What
+# is older stands in the list.
 NIGHT_REACHES_BACK = timedelta(days=2)
 
 
@@ -293,31 +294,43 @@ def _hears_of_orders(user: User, staff: StaffMember) -> bool:
 
 
 def _held_back(db: Session, user_id: uuid.UUID, since: datetime, today: date) -> list[uuid.UUID]:
-    """What a message of an earlier day was to tell and certainly did not: Telegram was away until
-    the evening, or the evening came first."""
-    arrived = exists().where(
-        Notification.user_id == user_id,
-        Notification.params["notice_id"].astext == cast(StaffNotice.id, Text),
-        NotificationDelivery.notification_id == Notification.id,
-        NotificationDelivery.channel == DeliveryChannel.TELEGRAM,
-        NotificationDelivery.status.in_(
-            (DeliveryStatus.ACCEPTED, DeliveryStatus.UNKNOWN, DeliveryStatus.SENDING)
-        ),
-    )
-    return list(
-        db.scalars(
-            select(StaffEvent.id)
-            .join(StaffNoticeEvent, StaffNoticeEvent.event_id == StaffEvent.id)
-            .join(StaffNotice, StaffNotice.id == StaffNoticeEvent.notice_id)
-            .where(
-                StaffNoticeEvent.user_id == user_id,
-                StaffEvent.kind.in_(ORDER_KINDS),
-                StaffEvent.created_at >= since,
-                StaffNotice.day < today,
-                ~arrived,
-            )
+    """What a message of an earlier day was to tell and could not: Telegram was away, or the evening
+    came first. What was left out by day, because it was not true any more or the founder had
+    switched it off, is over; so is what may have gone out."""
+    rows = db.execute(
+        select(StaffEvent.id, StaffNotice.day, NotificationDelivery)
+        .join(StaffNoticeEvent, StaffNoticeEvent.event_id == StaffEvent.id)
+        .join(StaffNotice, StaffNotice.id == StaffNoticeEvent.notice_id)
+        .join(
+            Notification,
+            (Notification.user_id == user_id)
+            & (Notification.params["notice_id"].astext == cast(StaffNotice.id, Text)),
         )
-    )
+        .outerjoin(
+            NotificationDelivery,
+            (NotificationDelivery.notification_id == Notification.id)
+            & (NotificationDelivery.channel == DeliveryChannel.TELEGRAM),
+        )
+        .where(
+            StaffNoticeEvent.user_id == user_id,
+            StaffEvent.kind.in_(ORDER_KINDS),
+            StaffEvent.created_at >= since,
+            StaffNotice.day < today,
+            Notification.channel == "in_app",
+        )
+    ).all()
+
+    def stopped(day: date, sent: NotificationDelivery | None) -> bool:
+        if sent is None or sent.status in (DeliveryStatus.RETRYING, DeliveryStatus.UNAVAILABLE):
+            return True
+        ended = sent.completed_at
+        return (
+            sent.status == DeliveryStatus.SKIPPED
+            and ended is not None
+            and (not may_send(ended) or _today(ended) != day)
+        )
+
+    return [event_id for event_id, day, sent in rows if stopped(day, sent)]
 
 
 def tell_of_orders(db: Session, now: datetime) -> int:
@@ -341,22 +354,33 @@ def tell_of_orders(db: Session, now: datetime) -> int:
         held = _held_back(db, user.id, from_then, _today(now))
         night = list(db.scalars(untold.where(StaffEvent.created_at < begins)))
         if held or night:
+            # Written also when none of it is news any more, so that it is over.
             notice = _write(db, user, StaffNoticeKind.ORDERS_AT_NIGHT, now, night)
             db.execute(
                 update(StaffNoticeEvent)
                 .where(StaffNoticeEvent.user_id == user.id, StaffNoticeEvent.event_id.in_(held))
                 .values(notice_id=notice.id)
             )
-            notifications.notify(
-                db, user.id, staff_texts.ORDERS_AT_NIGHT,
-                {"notice_id": str(notice.id), "count": len(held) + len(night)},
-            )  # fmt: skip
-            told += 1
+            db.flush()
+            news = _of_orders(db, notice.id, now)
+            if news:
+                notifications.notify(
+                    db, user.id, staff_texts.ORDERS_AT_NIGHT,
+                    {"notice_id": str(notice.id), "count": len(news)},
+                )  # fmt: skip
+                told += 1
         for event_id in list(db.scalars(untold.where(StaffEvent.created_at >= begins))):
             notice = _write(db, user, StaffNoticeKind.ORDER, now, [event_id])
-            notifications.notify(
-                db, user.id, staff_texts.ORDER, {"notice_id": str(notice.id), "count": 1}
+            code = db.scalar(
+                select(Order.code)
+                .join(SellerOrder, SellerOrder.order_id == Order.id)
+                .join(StaffEvent, StaffEvent.seller_order_id == SellerOrder.id)
+                .where(StaffEvent.id == event_id)
             )
+            notifications.notify(
+                db, user.id, staff_texts.ORDER,
+                {"notice_id": str(notice.id), "count": 1, "order_code": code},
+            )  # fmt: skip
             told += 1
         return told
 

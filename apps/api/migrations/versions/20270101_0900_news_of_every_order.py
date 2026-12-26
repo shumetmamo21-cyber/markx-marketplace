@@ -43,6 +43,13 @@ def upgrade() -> None:
         "staff_events",
         "(kind = 'order_done') = (number is not null)",
     )
+    op.create_index(
+        "uq_staff_events_number",
+        "staff_events",
+        ["number"],
+        unique=True,
+        postgresql_where=sa.text("number is not null"),
+    )
 
 
 def downgrade() -> None:
