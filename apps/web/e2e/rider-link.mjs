@@ -334,6 +334,13 @@ try {
   late();
   await road.waitForTimeout(1_500);
   expect(await ride.locator('[data-rider=open]').count() === 1, 'a late answer about another link took this one away');
+  // On a slow phone Next.js may write the address back in the very moment another link is opened:
+  // that link works all the same (D-163).
+  await road.goto('about:blank');
+  await road.goto(second);
+  await ride.getByText(words.am.apiErrors.rider_link_ended).waitFor();
+  await road.evaluate((hash) => { location.hash = hash; history.replaceState(history.state, '', location.pathname); }, (await now()).split('#')[1]);
+  await ride.locator('[data-rider=open]').waitFor();
   // Five wrong codes, and the way out: staff give the buyer a new one, and the field comes back.
   for (let left = 4; left >= 0; left -= 1) {
     await ride.locator('input[name=code]').fill(String(100000 + left));

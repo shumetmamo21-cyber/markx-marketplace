@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import openapi from "./api/openapi.json";
-import { emailLink, type EmailLinkKind, forgetLink, putAway, type Tab } from "./email-link";
+import { emailLink, type EmailLinkKind, forgetLink, keepOpened, putAway, type Tab } from "./email-link";
 import { confirmWords, emailProblem, forgotWords, registerWords, resetWords, signInWords } from "./email-sign-in";
 import { fill } from "./i18n";
 
@@ -49,6 +49,33 @@ function tab(hash = "", { keeps = true, search = "" } = {}): Tab & { kept: Map<s
     },
   };
 }
+
+describe("another link opened in the same tab (D-163)", () => {
+  it("is kept when the address was written back before the page heard of it", () => {
+    const here = tab(`#${TOKEN}`);
+    putAway(here, "rider");
+    // The browser goes to the new link; the address is written back; then the page is told.
+    here.location.hash = `#${OTHER}`;
+    here.history.replaceState(null, "", "/en/reset-password");
+    expect(emailLink(here, "rider")).toBe(TOKEN);
+    keepOpened(here, "rider", `https://markx.invalid/en/reset-password#${OTHER}`);
+    expect(emailLink(here, "rider")).toBe(OTHER);
+    expect(here.address()).toBe("/en/reset-password");
+  });
+  it("changes nothing for an address without a link, or one that still stands there", () => {
+    const here = tab(`#${TOKEN}`);
+    putAway(here, "rider");
+    for (const to of ["https://markx.invalid/en/rider", "https://markx.invalid/en/rider#main", "https://markx.invalid/en/rider#"]) keepOpened(here, "rider", to);
+    expect(emailLink(here, "rider")).toBe(TOKEN);
+    const there = tab(`#${OTHER}`);
+    keepOpened(there, "rider", `https://markx.invalid/en/rider#${TOKEN}`);
+    expect([emailLink(there, "rider"), there.kept.size]).toEqual([OTHER, 0]);
+  });
+  it("says nothing where the browser keeps nothing", () => {
+    const here = tab("", { keeps: false });
+    expect(() => keepOpened(here, "rider", `https://markx.invalid/en/rider#${OTHER}`)).not.toThrow();
+  });
+});
 
 describe("the link in the address (D-122)", () => {
   it("is read from what stands after the #", () => {
