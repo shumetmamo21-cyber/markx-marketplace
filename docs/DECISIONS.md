@@ -15245,7 +15245,7 @@ than 0.12 seconds on the machine that built this; the test asks for 0.3.
 | `test_d157_the_list_of_the_amharic.py`, `test_d157_somebody_reads_all_the_amharic.py` | The list of texts has one file and one part more |
 | `test_protection.py` | The two new tables are among those that are read for figures |
 | `test_worker.py` | The worker's jobs are one more |
-| The journey `browsing` | A row of the home page may have a single product while there are few; no product stands in two rows |
+| The journey `browsing` | It reads the categories in the order of the home page. A row of the home page may have a single product while there are few; no product stands in two rows |
 | `product-results.test.ts` | The answer of a search has three fields more |
 
 None checks less than before.

@@ -277,7 +277,8 @@ try {
   const shelf = (id) => main.locator(`section[aria-labelledby=${id}]`);
   const [categoriesAt, popularAt] = [await shelf('categories').boundingBox(), await shelf('popular').boundingBox()];
   expect(banner.y < categoriesAt.y && categoriesAt.y < popularAt.y && popularAt.y < 620, `the first products start at ${Math.round(popularAt.y)}px, below a screen of words`);
-  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en')).body;
+  // Those with something to order come first (D-169).
+  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en&goods_first=true')).body;
   const pictured = await shelf('categories').locator('li').evaluateAll((items) => items.map((item) => [item.innerText.trim().replace(/\s+/g, ' '), item.querySelectorAll('svg *').length]));
   expect(JSON.stringify(pictured.map(([name]) => name)) === JSON.stringify(tree.map((c) => c.name)), `the categories: ${JSON.stringify(pictured)}`);
   expect(pictured.every(([, shapes]) => shapes > 1), `a category without a picture: ${JSON.stringify(pictured)}`);
