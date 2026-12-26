@@ -40,6 +40,7 @@ from markx.search.words import (
     near_keys,
     nearest,
     root,
+    skeleton,
 )
 
 MAX_WORDS = 8
@@ -141,6 +142,16 @@ class Plan:
     def is_there(self) -> Any:
         return and_(true(), *(one.is_there() for one in self.must))
 
+    def with_less(self) -> Plan | None:
+        """No goods have every word: those that were asked for, and what of the rest they have.
+        None where the words do not say what is looked for."""
+        kept = [one for one in self.must if set(one.codes) & set(self.head)]
+        rest = [one for one in self.must if one not in kept]
+        if not kept or not rest:
+            return None
+        lacking = [" ".join(one.unit.words) for one in rest]
+        return replace(self, must=kept, may=[*self.may, *rest], without=[*self.without, *lacking])
+
     def is_exactly(self) -> Any:
         """Of two that fit, a camera before a webcam for who looks for a camera."""
         return case((_one_of([f"={code}" for code in self.head]), 1), else_=0)
@@ -215,24 +226,33 @@ def _shop_words(db: Session, typed: Sequence[str]) -> dict[str, tuple[bool, list
     """For each word: whether some product has it, and else which of their words were meant."""
     out: dict[str, tuple[bool, list[str]]] = {}
     for word in typed:
-        rows = db.execute(
-            select(SearchShopWord.word, SearchShopWord.word == word)
-            .where(
-                or_(
-                    SearchShopWord.word == word,
-                    SearchShopWord.near.bool_op("&&")(
-                        cast(literal(near_keys(_bare(word)), ARRAY(Text)), ARRAY(Text))
-                    ),
-                )
-            )
-            .order_by((SearchShopWord.word == word).desc(), SearchShopWord.word)
-            .limit(_COMPARED)
-        ).all()
-        is_theirs = any(root(found) == root(word) for found, _ in rows)
-        out[word] = (
-            is_theirs,
-            [] if is_theirs else [w for w, _ in nearest(word, (r[0] for r in rows))],
+        bare = _bare(word)
+        shares = SearchShopWord.near.bool_op("&&")(
+            cast(literal(near_keys(bare), ARRAY(Text)), ARRAY(Text))
         )
+        # Those with the very same consonants first: many words share two of them.
+        sounds = SearchShopWord.near.bool_op("@>")(
+            cast(literal([skeleton(bare)], ARRAY(Text)), ARRAY(Text))
+        )
+        found = list(
+            db.scalars(
+                select(SearchShopWord.word)
+                .where(or_(SearchShopWord.word.in_({word, root(word)}), shares))
+                .order_by(
+                    SearchShopWord.word.in_({word, root(word)}).desc(), sounds.desc(),
+                    SearchShopWord.word,
+                )
+                .limit(_COMPARED)
+            )
+        )  # fmt: skip
+        is_theirs = any(root(one) == root(word) for one in found)
+        if is_theirs:
+            # The same name in the other letters: ቴክኖ, Tecno.
+            found = [one for one in found if one.isascii() != word.isascii()]
+            alike = [one for one, far in nearest(bare, found) if far <= _SAME_NAME]
+        else:
+            alike = [one for one, _ in nearest(bare, found)]
+        out[word] = (is_theirs, alike)
     return out
 
 
@@ -241,6 +261,7 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
     words = current(db)
     typed = normalized.split(" ")[:MAX_WORDS]
     units = words.read(" ".join(typed), near=True, as_they_are=_brands_among(db, typed))
+    heads = words.heads(units)
     said = [unit for unit in units if unit.what != FILLER and any(len(w) > 1 for w in unit.words)]
     units = said or units
     if not units:
@@ -283,7 +304,6 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
         same += [("".join(one),) for one in same if len(one) == 2]
         wanted.append(_Wanted(unit, same, begins, [root(one) for one in alike], also))
 
-    heads = words.heads(units)
     head = tuple(dict.fromkeys(code for unit in heads for code in unit.codes))
     without: list[str] = []
     must: list[_Wanted] = []
@@ -323,4 +343,11 @@ def _is_number(unit: Unit) -> bool:
     """13, 42, 128gb, 20w: it says which one, and not what."""
     word = unit.words[0]
     rest = word.lstrip("0123456789")
-    return len(unit.words) == 1 and rest != word and (not rest or rest in UNITS_OF_MEASURE)
+    return (
+        len(unit.words) == 1
+        and rest != word
+        and (not rest or rest in UNITS_OF_MEASURE or rest in _NTH)
+    )
+
+
+_NTH = frozenset({"th", "st", "nd", "rd", "gna", "ኛ"})

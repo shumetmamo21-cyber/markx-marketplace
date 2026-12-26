@@ -529,6 +529,7 @@ def search(
     user_id: uuid.UUID | None = None,
     log: bool = True,
     names_only: bool = False,
+    asked: matching.Plan | None = None,
 ) -> dict[str, Any]:
     if zone is None and (sort == "total" or max_delivery_hours is not None):
         # A total to the door and a delivery time exist only for a place
@@ -541,7 +542,8 @@ def search(
     normalized = " ".join(normalize_text(raw).split(" ")[:MAX_WORDS])
 
     statement = _public_documents()
-    asked = matching.plan(db, normalized, typing=names_only) if normalized else None
+    if asked is None and normalized:
+        asked = matching.plan(db, normalized, typing=names_only)
     fits: Any = literal(1, Integer)
     around: Any = literal(0, Integer)
     how_well: Any = literal(0, Integer)
@@ -629,6 +631,16 @@ def search(
         select(func.count(), func.count().filter(counted.c.fits > 0)).select_from(counted)
     ).one()
     if not fitting:
+        less = asked.with_less() if asked is not None else None
+        if less is not None:
+            # No goods have all of it: the ones that were asked for all the same.
+            return search(
+                db, query, language=language, category=category, brand=brand,
+                condition=condition, min_price=min_price, max_price=max_price,
+                min_level=min_level, min_rating=min_rating, in_stock_only=in_stock_only,
+                zone=zone, max_delivery_hours=max_delivery_hours, sort=sort, limit=limit,
+                offset=offset, user_id=user_id, log=log, names_only=names_only, asked=less,
+            )  # fmt: skip
         # Only goods of another kind hold these words: they are near, and no answer (D-169).
         total = 0
 
@@ -712,7 +724,8 @@ def search(
                 query=raw,
                 normalized=normalized,
                 script=detect_script(raw),
-                result_count=total,
+                # What is asked for with a word that no goods have was not found (D-169).
+                result_count=0 if asked is not None and asked.without else total,
                 user_id=user_id,
             )
         )
@@ -731,6 +744,7 @@ def search(
         "results": results,
         "did_you_mean": did_you_mean,
         "near": near,
+        "without": asked.without if asked is not None and total else [],
         "on_cards": facts,
     }
 

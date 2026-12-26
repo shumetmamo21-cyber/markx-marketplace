@@ -143,7 +143,17 @@ def _latin_forms(word: str) -> list[str]:
 def split(text: str) -> list[str]:
     """Normalised words; the lone "s" of "women's" is none."""
     words = normalize_text(text).split(" ") if text else []
-    return [word for word in words if word and word != "s"]
+    out: list[str] = []
+    for word in words:
+        if out and out[-1] in _LOOSE and word[:1].isalpha():
+            # ye goma, የ ቢሮ: "of" that stands by itself belongs to the next word.
+            out[-1] += word
+        elif word and word != "s":
+            out.append(word)
+    return out
+
+
+_LOOSE = frozenset({"ye", "የ"})
 
 
 # -- how a word sounds ---------------------------------------------------------------------
@@ -203,7 +213,7 @@ def near_keys(word: str) -> list[str]:
     """What two words that sound nearly alike have in common: their consonants, or all but one."""
     bare = skeleton(word)
     if len(bare) < 2:
-        return [f"={sound(word)}"]
+        return [f"={bare}"]
     keys = {bare}
     if len(bare) >= 3:
         keys.update(bare[:i] + bare[i + 1 :] for i in range(len(bare)))
@@ -380,7 +390,7 @@ _COVERS = frozenset({"cover", "covers", "case", "cases", "ከቨር", "ሽፋን
 UNITS_OF_MEASURE = frozenset({
     "gb", "tb", "mb", "ml", "l", "kg", "g", "gm", "gram", "grams", "cm", "mm", "m", "w", "watt", "v",
     "volt", "mah", "inch", "inches", "in", "pcs", "pc", "pieces", "piece", "x", "k", "hz", "a", "ah",
-    "litre", "litres", "liter", "liters", "kilo", "kilos", "meter", "meters", "metre", "metres", "years",
+    "litre", "litres", "liter", "liters", "kilo", "kilos", "meter", "meters", "metre", "metres", "years", "kifil", "ክፍል", "class",
     "year", "months", "month", "pages", "page", "sheets", "sheet", "pack", "person", "people", "size",
     "hours", "ኪሎ", "ኪ", "ግራም", "ግ", "ሊትር", "ሊ", "ሚሊ", "ሜትር", "ሜ", "ሳ", "ሴሜ", "ሳሜ", "ኢንች", "ፍሬ", "ጂቢ", "ጊባ",
     "ቴራ", "ዋት", "ቮልት", "ገጽ", "ዓመት", "አመት", "ወር", "ሰው", "ሰዎች", "ጥቅል", "ጥንድ", "እሽግ", "ፓኬት", "ቁጥር", "ሳይዝ", "ሰዓት",
@@ -415,6 +425,12 @@ class Words:
                 if not key or len(key) > LONGEST_TERM:
                     continue
                 self._index.setdefault(key, {}).setdefault(one.code, set()).add(language)
+                if language == LATIN and len(key) > 1 and key[0].startswith("ye"):
+                    # yoga mintaf, as yeyoga mintaf
+                    short = (key[0][2:], *key[1:])
+                    self._index.setdefault(short, {}).setdefault(one.code, set()).add(language)
+                    self._tokens.setdefault(short[0])
+                    latin.add(short[0])
                 if len(key) > 1:
                     self._joined.setdefault("".join(key), key)
                 for word in split(term):
@@ -641,6 +657,8 @@ class Words:
     def _leans_on(self, unit: Unit) -> bool:
         """ለስልክ, ከወይራ ዘይት, lemekina: written together with "for", "from" or "with"."""
         first = unit.words[0]
+        if first.startswith("ከነ") and len(first) >= 5:  # with its box
+            return True
         if first in self._written and unit.what not in AROUND:
             return False
         if first[0] in "ለከበ":
@@ -662,6 +680,10 @@ class Words:
             with_it = words[0][:1] == "ከ" and any("ጋር" in one.words for one in units[number:])
             if before and (unit.opens_rest or with_it):
                 break
+            if words[0] in ("for", "with", "without") and any(
+                one.what in (None, HEAD) for one in units[:number]
+            ):
+                return []  # "shocks for a car": not in the list, and surely no car
             if len(words) == 1 and words[0] in _JOINS:
                 if last is not None:
                     heads.append(last)
@@ -671,6 +693,11 @@ class Words:
                 if words[-1][-1] == "ና" and words[-1] not in self._written:
                     heads.append(last)  # ራኬቶችና ኳሶች: rackets and balls
                     last = None
+            elif last is not None and len(last.words) == 1 and last.words[0][0] == "የ" and (
+                unit.what is None and not unit.words[0].isascii() and words[0][0] not in "የለከበ"
+                and not any(char.isdigit() for char in words[0])
+            ):  # fmt: skip
+                last = Unit(words)  # የክራር ትምህርት: something of a krar
             elif last is not None and (
                 unit.what == HEAD
                 or (unit.what is None and words[0].isascii() and words[0].isalpha()
