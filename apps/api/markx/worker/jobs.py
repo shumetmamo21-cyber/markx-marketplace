@@ -100,6 +100,8 @@ JOBS: tuple[Job, ...] = (
     Job("offers.price_reminders", timedelta(minutes=10), reminders.send_price_reminders),
     # What came in for MarkX's staff, at once by day, and each morning what waits (D-146).
     Job("staff.tell_at_once", timedelta(minutes=1), staff_news.tell_at_once),
+    # Every order, for the super administrator, until the first goal is reached (D-165).
+    Job("staff.tell_of_orders", timedelta(minutes=1), staff_news.tell_of_orders),
     Job("staff.what_waits", timedelta(minutes=5), staff_news.tell_what_waits),
     Job(
         "sellers.activate_due_payout_accounts",

@@ -1710,6 +1710,8 @@ def _write_order(
         )
         db.flush()
         _notify_seller(db, seller_order, order, "order.placed_for_seller")
+        if index == 1:  # one order, also when several shops have a part of it
+            staff_events.note_order(db, StaffEventKind.ORDER_CAME, seller_order)
     return order
 
 
@@ -2110,6 +2112,7 @@ def seller_respond(
             now=now,
         )
         _notify_buyer(db, seller_order, order, "order.seller_declined")
+        staff_events.note_order(db, StaffEventKind.ORDER_DECLINED, seller_order)
         _suggest_next_best(db, seller_order, order)
     return seller_order
 
@@ -2270,6 +2273,7 @@ def expire_unanswered_orders(db: Session, *, now: datetime | None = None) -> int
         _notify_buyer(db, seller_order, order, "order.seller_did_not_answer")
         _suggest_next_best(db, seller_order, order)
         _notify_seller(db, seller_order, order, "order.expired_unanswered")
+        staff_events.note_order(db, StaffEventKind.ORDER_EXPIRED, seller_order)
     return len(due)
 
 
@@ -2327,6 +2331,7 @@ def remind_approaching_deadline(db: Session, *, now: datetime | None = None) -> 
         _notify_seller(
             db, seller_order, _parent(db, seller_order), "order.approaching_response_deadline"
         )
+        staff_events.note_order(db, StaffEventKind.ORDER_UNANSWERED, seller_order)
         reminded += 1
     return reminded
 
@@ -2667,6 +2672,7 @@ def delivery_failed(
     # The buyer reads who said so (D-164).
     template = "order.delivery_failed_by_rider" if by_rider else "order.delivery_failed"
     _notify_buyer(db, seller_order, _parent(db, seller_order), template)
+    staff_events.note_order(db, StaffEventKind.ORDER_FAILED, seller_order)
     return seller_order
 
 
@@ -3054,6 +3060,7 @@ def record_direct_payment(
         after={"method": method, "amount_santim": intent.amount_santim},
     )  # fmt: skip
     _notify_buyer(db, seller_order, _parent(db, seller_order), "order.payment_recorded")
+    staff_events.note_order(db, StaffEventKind.ORDER_DONE, seller_order)
     return seller_order
 
 
@@ -3187,6 +3194,7 @@ def _record_digital_payment(
                "digital_released": [str(item.id) for item in items]},
     )  # fmt: skip
     _notify_buyer(db, seller_order, order, "order.digital_released")
+    staff_events.note_order(db, StaffEventKind.ORDER_DONE, seller_order)
     return seller_order
 
 
@@ -3525,6 +3533,7 @@ def resolve_dispute(
         complete_seller_order(
             db, seller_order, actor_type=ActorType.STAFF, actor_user_id=actor.user_id, now=now
         )
+        staff_events.note_order(db, StaffEventKind.ORDER_DONE, seller_order)  # if it is paid
         # The decision itself, to both sides (D-092): completion alone does
         # not say that staff looked at the problem and decided.
         _notify_buyer(db, seller_order, order, "dispute.decided")

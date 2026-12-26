@@ -2374,7 +2374,9 @@
     "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days.",
     "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
     "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do.",
-    "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no."
+    "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
+    "staff_order": "News of an order: see the orders desk.",
+    "staff_orders_at_night": "What happened with orders since the evening: see the orders desk."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3123,7 +3125,8 @@
     "list_new_staff": "Staff accounts to confirm",
     "list_proposals": "Products to approve",
     "list_reviews": "Reviews",
-    "list_asked_for": "Asked for"
+    "list_asked_for": "Asked for",
+    "list_orders": "Orders that need somebody"
   },
   "staffKeys": {
     "title": "My sign-in",
@@ -3598,5 +3601,27 @@
     "failed": "The phone gave no place. Allow it in the phone’s settings and press again, or go on without it.",
     "inexact": "The phone does not know exactly enough where you are. Go outside and press again, or go on without it.",
     "without": "Go on without it"
+  },
+  "desk": {
+    "which": "Which orders",
+    "needs": "Needs somebody",
+    "on_the_way": "On its way",
+    "all": "All",
+    "none_needs": "No order needs somebody now",
+    "none_needsLead": "A shop that does not answer, a parcel that does not arrive or a payment that is missing stands here.",
+    "none_on_the_way": "No order is on its way now",
+    "none_all": "There is no order yet",
+    "placed": "Ordered {time}",
+    "since": "since {time}",
+    "piece": "1 piece",
+    "pieces": "{count} pieces",
+    "reason_unanswered": "The shop has not answered. Its time ends {time}.",
+    "reason_failed": "The delivery did not work. The shop has to send it again or take it back.",
+    "reason_on_the_road": "It has been on its way for too long, and nobody said what came of it.",
+    "reason_not_sent": "The shop accepted it {time} and has not sent it.",
+    "reason_not_paid": "Handed over {time}, and no payment is written down.",
+    "call": "Call the shop",
+    "more": "{count} orders need somebody; the most urgent stand here.",
+    "back": "To the list of orders"
   }
 }

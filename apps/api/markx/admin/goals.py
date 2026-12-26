@@ -5,9 +5,10 @@ them.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.admin import service
@@ -35,6 +36,18 @@ class FirstGoal:
     orders: Mark
 
 
+def orders_delivered_and_paid() -> Select[uuid.UUID]:
+    """The orders that count for the third number, each once."""
+    return (
+        select(SellerOrder.order_id)
+        .where(
+            SellerOrder.status.in_((SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED)),
+            SellerOrder.paid_at.is_not(None),
+        )
+        .distinct()
+    )
+
+
 def first_goal(db: Session) -> FirstGoal:
     """PROVISIONAL (P-148-2), what counts: a shop that is approved and neither suspended nor
     closed, also one whose orders pause for a bill; a shop's product that a buyer can see
@@ -60,14 +73,7 @@ def first_goal(db: Session) -> FirstGoal:
         .distinct()
     )
     shops = select(Seller.id).where(Seller.status == SellerStatus.ACTIVE)
-    orders = (
-        select(SellerOrder.order_id)
-        .where(
-            SellerOrder.status.in_((SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED)),
-            SellerOrder.paid_at.is_not(None),
-        )
-        .distinct()
-    )
+    orders = orders_delivered_and_paid()
     return FirstGoal(
         shops=Mark(count(shops.subquery()), ACTIVE_SHOPS),
         products=Mark(count(products.subquery()), PRODUCTS_ON_SALE),

@@ -889,11 +889,11 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     # C.4 and D-070: each role its own lists, written out here.
     cases = {"problems", "removals", "data_requests", "shops_to_call", "to_call", "asked_for"}
     assert set(waits("operations")) == cases | {
-        "alerts", "applications", "dispatch", "reports", "reviews",
+        "orders", "alerts", "applications", "dispatch", "reports", "reviews",
     }  # fmt: skip
-    assert set(waits("support")) == cases | {"alerts", "reports", "reviews"}
+    assert set(waits("support")) == cases | {"orders", "alerts", "reports", "reviews"}
     assert set(waits("catalogue")) == {"asked_for", "proposals", "reports", "reviews"}
-    assert set(waits("finance")) == {"alerts", "bills"}
+    assert set(waits("finance")) == {"orders", "alerts", "bills"}
     assert waits("nobody") == {}
     # The page "Problems" has as many as are counted.
     assert len(bazaar.staff.get("/admin/orders/problems").json()) == 1

@@ -989,6 +989,32 @@ _SPECS: tuple[SettingSpec, ...] = (
         1,
         720,
     ),
+    SettingSpec(
+        "orders.not_sent_after_hours",
+        24,
+        "int",
+        "PROVISIONAL (P-165-1, D-165): hours after which an order that its shop accepted and has "
+        'not sent stands under "Needs somebody" on the orders desk.',
+        1,
+        720,
+    ),
+    SettingSpec(
+        "orders.not_paid_after_hours",
+        24,
+        "int",
+        "PROVISIONAL (P-165-2, D-165): hours after the handover after which an order without a "
+        'payment written down stands under "Needs somebody" on the orders desk.',
+        1,
+        720,
+    ),
+    SettingSpec(
+        "staff.order_news",
+        True,
+        "bool",
+        "PROVISIONAL (P-165-4, D-165): the super administrator hears of every order in Telegram "
+        "until the first goal of delivered and paid orders is reached; afterwards only of what "
+        "needs somebody. Off: nothing about single orders.",
+    ),
     # Trust
     SettingSpec(
         "disputes.decision_due_hours",

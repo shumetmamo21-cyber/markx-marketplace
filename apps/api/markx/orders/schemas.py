@@ -613,6 +613,33 @@ class ResolveProblemIn(ApiModel):
     goods_returned: bool = False
 
 
+class DeskOrderOut(ApiModel):
+    """One shop's part of an order in the staff's list (D-165). Nothing about the buyer."""
+
+    seller_order_id: uuid.UUID
+    order_code: str
+    placed_at: datetime
+    store_name: str
+    shop_phone: str
+    pieces: int
+    total_santim: int
+    status: str
+    delivery_method: str
+    since: datetime = Field(description="When it came to where it stands.")
+    reason: Literal["unanswered", "failed", "on_the_road", "not_sent", "not_paid"] | None = Field(
+        description="Why it needs somebody; null when it does not."
+    )
+    answer_until: datetime | None
+    handed_over_at: datetime | None
+    accepted_at: datetime | None
+
+
+class DeskOrdersOut(ApiModel):
+    need_somebody: int
+    more: bool
+    orders: list[DeskOrderOut]
+
+
 class OpenProblemOut(ApiModel):
     seller_order_id: uuid.UUID
     order_code: str

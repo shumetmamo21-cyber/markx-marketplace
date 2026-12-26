@@ -17,6 +17,7 @@ import re
 import uuid
 from typing import Any
 
+from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.notifications import staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
@@ -32,6 +33,8 @@ CALLBACK = re.compile(
 MAX_CALLBACK_BYTES = 64
 # The lists that the staff's morning message leads to one by one: the most urgent.
 LIST_BUTTONS = 6
+# And the message about orders at night, to so many of them.
+ORDER_BUTTONS = 8
 
 # The tracking link as the API issues it (`orders.issue_tracking_link`).
 _TRACKING_PATH = re.compile(
@@ -153,6 +156,17 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             ]
             + [[_link("btn_staff", language, "admin")]]
         )
+    if template in (staff_texts.ORDER, staff_texts.ORDERS_AT_NIGHT):
+        # D-165: to each order it speaks of, on the staff's orders desk.
+        codes = dict.fromkeys(str(one.get("code")) for one in params.get("orders") or [])
+        rows = [
+            [{**_link("btn_staff", language, f"admin/orders?code={code}"),
+              "text": say("btn_order", language, code=code)}]
+            for code in list(codes)[:ORDER_BUTTONS] if is_order_code(code)
+        ]  # fmt: skip
+        if template == staff_texts.ORDERS_AT_NIGHT:
+            rows.append([{**_link("btn_staff", language, "admin/orders?show=all"), "text": say("btn_all_orders", language)}])  # fmt: skip
+        return markup(rows)
     if template == "seller.weekly_report":
         return markup([[checkin_button(language)]])
     if template.startswith("seller.prices_") and seller_id is not None:

@@ -1,0 +1,169 @@
+"""The list of orders at the top of the staff's orders desk (D-165).
+
+A line for each shop's part of an order: which order, when, which shop, how many pieces, how much,
+and where it stands since when. Nothing about the buyer: who it is and where the goods go stands on
+the order's own page, whose reading is written down (D-133).
+
+**What needs somebody,** the most urgent first (`REASONS`): the shop has not answered and its time
+is nearly over; the delivery did not work; on its way for too long; accepted, and not sent for a
+day; handed over, and no payment written down for a day. Where MarkX has a limit for one of these it
+is that limit (D-092, D-099). `ops/waiting.py` counts the same for "Today" and the morning message.
+
+A digital order is none of the last two: its payment comes first, and releases it (D-115). One that
+is packed for its buyer to collect waits for the buyer. A shop that is closed cannot write down a
+payment any more.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
+from sqlalchemy.orm import Session
+
+from markx.core import settings_store
+from markx.delivery.models import DeliveryMode, Shipment
+from markx.orders.deadlines import ADDIS_ABABA
+from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.stalled import entered_current_status, stalled_on_the_road
+from markx.sellers.models import Seller, SellerStatus, Store
+
+Show = Literal["needs", "on_the_way", "all"]
+REASONS = ("unanswered", "failed", "on_the_road", "not_sent", "not_paid")
+# So many of those that need somebody stand on the page at most; the number says how many more.
+NEEDS_AT_MOST = 100
+
+
+def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
+    """Each reason as a condition on `SellerOrder` joined to its `Shipment` and `Seller`."""
+
+    def setting(key: str) -> int:
+        return settings_store.get_int(db, key)
+
+    S = SellerOrderStatus
+    nearly = now + timedelta(minutes=setting("orders.response_reminder_minutes"))
+    unsent = now - timedelta(hours=setting("orders.not_sent_after_hours"))
+    unpaid = now - timedelta(hours=setting("orders.not_paid_after_hours"))
+    today = now.astimezone(ADDIS_ABABA).date()
+    collected = Shipment.mode == DeliveryMode.SHOP_COLLECTION
+    return {
+        "unanswered": and_(
+            SellerOrder.status == S.PLACED,
+            SellerOrder.response_deadline > now,
+            SellerOrder.response_deadline <= nearly,
+        ),
+        "failed": SellerOrder.status == S.DELIVERY_FAILED,
+        "on_the_road": stalled_on_the_road(db, now),
+        "not_sent": and_(
+            or_(
+                SellerOrder.status.in_((S.CONFIRMED, S.PAID)),
+                and_(SellerOrder.status == S.READY, ~collected),
+            ),
+            Shipment.mode != DeliveryMode.DIGITAL,
+            SellerOrder.confirmed_at <= unsent,
+            # Made to order: not before the day that the shop has named is over (D-114).
+            or_(SellerOrder.ready_by.is_(None), SellerOrder.ready_by < today),
+        ),
+        "not_paid": and_(
+            SellerOrder.status.in_((S.DELIVERED, S.COMPLETED)),
+            SellerOrder.paid_at.is_(None),
+            SellerOrder.delivered_at <= unpaid,
+            Seller.status != SellerStatus.CLOSED,
+        ),
+    }
+
+
+def _reason(conditions: dict[str, ColumnElement[bool]]) -> Any:
+    return case(*[(conditions[one], one) for one in REASONS], else_=None)
+
+
+def _waits_since(reason: Any) -> Any:
+    """Since when it waits for somebody: since the handover for a payment, otherwise since the
+    order came to where it stands."""
+    return case((reason == "not_paid", SellerOrder.delivered_at), else_=entered_current_status())
+
+
+def how_many_need_somebody(db: Session, now: datetime) -> tuple[int, datetime | None]:
+    """How many, and since when the oldest does."""
+    conditions = _conditions(db, now)
+    count, since = db.execute(
+        select(func.count(), func.min(_waits_since(_reason(conditions))))
+        .select_from(SellerOrder)
+        .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
+        .join(Seller, Seller.id == SellerOrder.seller_id)
+        .where(or_(*conditions.values()))
+    ).one()
+    return int(count or 0), since
+
+
+def orders(
+    db: Session, *, show: Show, before: uuid.UUID | None, limit: int, now: datetime | None = None
+) -> dict[str, Any]:
+    now = now or datetime.now(UTC)
+    conditions = _conditions(db, now)
+    reason = _reason(conditions)
+    waits_since = _waits_since(reason)
+    pieces = (
+        select(func.sum(OrderItem.quantity))
+        .where(OrderItem.seller_order_id == SellerOrder.id)
+        .scalar_subquery()
+    )
+    query = (
+        select(
+            SellerOrder, Order.code, Store.name, Seller.contact_phone, Shipment.mode,
+            pieces.label("pieces"), entered_current_status().label("since"),
+            reason.label("reason"), waits_since.label("waits_since"),
+        )
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
+        .join(Seller, Seller.id == SellerOrder.seller_id)
+        .join(Store, Store.seller_id == Seller.id)
+    )  # fmt: skip
+    if show == "needs":
+        rank = case(*[(reason == one, at) for at, one in enumerate(REASONS)])
+        # Whose time ends first; then whoever has waited longest.
+        query = query.where(or_(*conditions.values())).order_by(
+            rank,
+            case((reason == "unanswered", SellerOrder.response_deadline)).asc(),
+            waits_since.asc(),
+            SellerOrder.id,
+        )
+        limit = NEEDS_AT_MOST
+    else:
+        # Keys are time-ordered (D-005): the last one of a page is where the next begins.
+        query = query.order_by(SellerOrder.id.desc())
+        if show == "on_the_way":
+            query = query.where(SellerOrder.status == SellerOrderStatus.OUT_FOR_DELIVERY)
+        if before is not None:
+            query = query.where(SellerOrder.id < before)
+    rows = db.execute(query.limit(limit + 1)).all()
+    need, _ = how_many_need_somebody(db, now)
+    return {
+        "need_somebody": need,
+        "more": len(rows) > limit,
+        "orders": [
+            {
+                "seller_order_id": row.SellerOrder.id,
+                "order_code": row.code,
+                "placed_at": row.SellerOrder.created_at,
+                "store_name": row.name,
+                "shop_phone": row.contact_phone,
+                "pieces": int(row.pieces or 0),
+                "total_santim": row.SellerOrder.total_santim,
+                "status": row.SellerOrder.status,
+                "delivery_method": row.mode,
+                "since": row.since or row.SellerOrder.created_at,
+                "reason": row.reason,
+                "answer_until": row.SellerOrder.response_deadline
+                if row.reason == "unanswered"
+                else None,
+                "handed_over_at": row.SellerOrder.delivered_at
+                if row.reason == "not_paid"
+                else None,
+                "accepted_at": row.SellerOrder.confirmed_at if row.reason == "not_sent" else None,
+            }
+            for row in rows[:limit]
+        ],
+    }

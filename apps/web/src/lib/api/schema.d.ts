@@ -1207,6 +1207,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Orders
+         * @description The orders desk begins with this list (D-165): what needs somebody, the most urgent
+         *     first and all of it; what is on its way; or every order, the newest first. A line for each
+         *     shop's part, and nothing about the buyer.
+         */
+        get: operations["staff_orders_api_v1_admin_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/problems": {
         parameters: {
             query?: never;
@@ -7880,6 +7902,62 @@ export interface components {
             method: string;
             /** Promised Hours */
             promised_hours: number | null;
+        };
+        /**
+         * DeskOrderOut
+         * @description One shop's part of an order in the staff's list (D-165). Nothing about the buyer.
+         */
+        DeskOrderOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Answer Until */
+            answer_until: string | null;
+            /** Delivery Method */
+            delivery_method: string;
+            /** Handed Over At */
+            handed_over_at: string | null;
+            /** Order Code */
+            order_code: string;
+            /** Pieces */
+            pieces: number;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            /**
+             * Reason
+             * @description Why it needs somebody; null when it does not.
+             */
+            reason: ("unanswered" | "failed" | "on_the_road" | "not_sent" | "not_paid") | null;
+            /**
+             * Seller Order Id
+             * Format: uuid
+             */
+            seller_order_id: string;
+            /** Shop Phone */
+            shop_phone: string;
+            /**
+             * Since
+             * Format: date-time
+             * @description When it came to where it stands.
+             */
+            since: string;
+            /** Status */
+            status: string;
+            /** Store Name */
+            store_name: string;
+            /** Total Santim */
+            total_santim: number;
+        };
+        /** DeskOrdersOut */
+        DeskOrdersOut: {
+            /** More */
+            more: boolean;
+            /** Need Somebody */
+            need_somebody: number;
+            /** Orders */
+            orders: components["schemas"]["DeskOrderOut"][];
         };
         /** DevSmsOut */
         DevSmsOut: {
@@ -15605,6 +15683,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsStatusOut"];
+                };
+            };
+        };
+    };
+    staff_orders_api_v1_admin_orders_get: {
+        parameters: {
+            query?: {
+                show?: "needs" | "on_the_way" | "all";
+                /** @description The last `seller_order_id` of the page before. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskOrdersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

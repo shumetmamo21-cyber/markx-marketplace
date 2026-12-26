@@ -183,7 +183,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   try {
     await staff.goto(`${BASE}/en/admin`, { waitUntil: 'networkidle' });
     const { waiting, goal } = await today();
-    expect(goal === null && waiting.every((list) => ['alerts', 'bills'].includes(list.key)), `finance is told of ${JSON.stringify(waiting)}`);
+    expect(goal === null && waiting.every((list) => ['orders', 'alerts', 'bills'].includes(list.key)), `finance is told of ${JSON.stringify(waiting)}`);
     if (!waiting.length) await main(staff).getByText(words.en.today.nothing).waitFor();
     expect(await main(staff).locator('section[aria-labelledby=goal]').count() === 0, 'the goal is shown to finance');
     expect(same(await bar.getByRole('link').allInnerTexts(), [m.today, m.bar_orders, m.bar_money, m.more]), 'the bar of finance');

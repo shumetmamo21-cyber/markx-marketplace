@@ -65,6 +65,7 @@ def stalled_on_the_road(db: Session, now: datetime) -> Any:
     promised = (
         select(Shipment.promised_hours)
         .where(Shipment.seller_order_id == SellerOrder.id)
+        .correlate(SellerOrder)  # also where the query has the shipment itself
         .scalar_subquery()
     )
     return and_(

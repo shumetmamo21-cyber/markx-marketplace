@@ -1,7 +1,7 @@
 """The words of what MarkX tells its own staff (D-146), in English and Amharic.
 
-Two messages: what came in just now (`staff.news`), and each morning what waits
-(`staff.waiting`). They say at most a shop's public name, an order's code and numbers:
+What came in just now (`staff.news`), each morning what waits (`staff.waiting`), and what
+happens with the orders (`staff.order`, `staff.orders_at_night`). They say at most a shop's public name, an order's code and numbers:
 never a person, a phone number, an address, or what somebody wrote. `render` refuses
 anything else, as `texts.render_telegram` does.
 """
@@ -17,9 +17,13 @@ from markx.core.codes import is_order_code
 from markx.core.ethiopian import amharic_date
 
 NEWS, WAITING = "staff.news", "staff.waiting"
-TEMPLATES = frozenset({NEWS, WAITING})
+# What happened with one order, and with orders at night (D-165).
+ORDER, ORDERS_AT_NIGHT = "staff.order", "staff.orders_at_night"
+TEMPLATES = frozenset({NEWS, WAITING, ORDER, ORDERS_AT_NIGHT})
 # So many lines of news; the rest is a number.
 LINES_AT_MOST = 10
+ORDERS_AT_MOST = 20
+SHOPS_AT_MOST = 3
 MAX_NAME = 120
 MAX_COUNT = 1_000_000
 
@@ -27,6 +31,7 @@ MAX_COUNT = 1_000_000
 # only a part of a page waits, what that part is.
 LISTS: dict[str, dict[str, str]] = {
     "problems": {"en": "Problems", "am": "ችግሮች"},
+    "orders": {"en": "Orders that need somebody", "am": "ሰው የሚፈልጉ ትዕዛዞች"},
     "alerts": {"en": "Operations", "am": "ኦፕሬሽንስ"},
     "applications": {"en": "Seller applications", "am": "የሻጭ ማመልከቻዎች"},
     "dispatch": {"en": "Dispatch board", "am": "የመላኪያ ሰሌዳ"},
@@ -45,6 +50,11 @@ LISTS: dict[str, dict[str, str]] = {
 _HEAD: dict[str, dict[str, str]] = {
     NEWS: {"en": "MarkX, for the staff:", "am": "ማርክኤክስ፣ ለሰራተኞች፦"},
     WAITING: {"en": "MarkX: what waits for you", "am": "ማርክኤክስ፦ እርስዎን የሚጠብቁ ሥራዎች"},
+    ORDER: {"en": "MarkX, for the staff:", "am": "ማርክኤክስ፣ ለሰራተኞች፦"},
+    ORDERS_AT_NIGHT: {
+        "en": "MarkX: what happened with orders since the evening",
+        "am": "ማርክኤክስ፦ ከምሽት ጀምሮ በትዕዛዞች ላይ የሆነው",
+    },
 }
 _NEWS: dict[str, dict[str, str]] = {
     "shop_applied": {"en": "A shop applied: {name}", "am": "ሱቅ አመልክቷል፦ {name}"},
@@ -61,6 +71,30 @@ _NEWS: dict[str, dict[str, str]] = {
         "am": "የዲጂታል ምርት ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
     },
 }
+_ORDERS: dict[str, dict[str, str]] = {
+    "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ{shop}"},
+    "order_unanswered": {
+        "en": "{shop} has not answered order {code}. Minutes left: {minutes}",
+        "am": "{shop} ለትዕዛዝ {code} ገና አልመለሰም። የቀሩት ደቂቃዎች፦ {minutes}",
+    },
+    "order_declined": {
+        "en": "{shop} said no to order {code}",
+        "am": "{shop} ትዕዛዝ {code}ን አልተቀበለም",
+    },
+    "order_expired": {
+        "en": "{shop} let the time for order {code} pass. The order has ended",
+        "am": "{shop} ለትዕዛዝ {code} በጊዜው አልመለሰም። ትዕዛዙ አብቅቷል",
+    },
+    "order_failed": {
+        "en": "The delivery of order {code} from {shop} did not work",
+        "am": "የትዕዛዝ {code} ማድረስ አልተሳካም፤ ሱቁ {shop} ነው",
+    },
+    "order_done": {
+        "en": "Order {code} from {shop} is delivered and paid: {number} of {of}",
+        "am": "ከ{shop} የታዘዘው {code} ደርሷል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",
+    },
+}
+_AND_MORE = {"en": "{names} and {n} more", "am": "{names} እና ሌሎች {n}"}
 # D-098: nobody decides about a shop, or an order, of their own.
 _OWN = {
     "en": "This is your own: another member of staff must decide.",
@@ -135,6 +169,28 @@ def news_line(one: Mapping[str, Any], language: str) -> str:
     return f"{line}. {_OWN[lang]}" if one.get("own") else line
 
 
+def order_line(one: Mapping[str, Any], language: str) -> str:
+    """One thing that happened with an order (D-165): its code, the shop's public name and numbers."""
+    lang = _lang(language)
+    words = _ORDERS.get(str(one.get("kind")))
+    if words is None:
+        raise Unsafe("a message to staff has no words for that")
+    names = [_name(name) for name in one.get("names") or []]
+    if not names:
+        raise Unsafe("a message about an order names its shop")
+    shop = ", ".join(names[:SHOPS_AT_MOST])
+    if len(names) > SHOPS_AT_MOST:
+        shop = (
+            _AND_MORE[lang].replace("{n}", str(len(names) - SHOPS_AT_MOST)).replace("{names}", shop)
+        )
+    line = words[lang].replace("{code}", _code(one.get("code")))
+    for number in ("minutes", "number", "of"):
+        if f"{{{number}}}" in line:
+            line = line.replace(f"{{{number}}}", _number(one.get(number)))
+    # Last, so nothing in a name is read as a placeholder.
+    return line.replace("{shop}", shop)
+
+
 def list_line(one: Mapping[str, Any], language: str) -> str:
     lang = _lang(language)
     names = LISTS.get(str(one.get("key")))
@@ -158,6 +214,11 @@ def lines(template: str, params: Mapping[str, Any], language: str) -> list[str]:
         out = [news_line(one, lang) for one in news[:LINES_AT_MOST]]
         if len(news) > LINES_AT_MOST:
             out.append(_MORE[lang].replace("{n}", str(len(news) - LINES_AT_MOST)))
+    elif template in (ORDER, ORDERS_AT_NIGHT):
+        orders = list(params.get("orders") or [])
+        out = [order_line(one, lang) for one in orders[:ORDERS_AT_MOST]]
+        if len(orders) > ORDERS_AT_MOST:
+            out.append(_MORE[lang].replace("{n}", str(len(orders) - ORDERS_AT_MOST)))
     else:
         out = [list_line(one, lang) for one in params.get("lists") or []]
         if params.get("new"):

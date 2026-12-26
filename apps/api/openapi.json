@@ -4501,6 +4501,156 @@
         "title": "DeliveryOptionOut",
         "type": "object"
       },
+      "DeskOrderOut": {
+        "additionalProperties": false,
+        "description": "One shop's part of an order in the staff's list (D-165). Nothing about the buyer.",
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "answer_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Until"
+          },
+          "delivery_method": {
+            "title": "Delivery Method",
+            "type": "string"
+          },
+          "handed_over_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed Over At"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unanswered",
+                  "failed",
+                  "on_the_road",
+                  "not_sent",
+                  "not_paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it needs somebody; null when it does not.",
+            "title": "Reason"
+          },
+          "seller_order_id": {
+            "format": "uuid",
+            "title": "Seller Order Id",
+            "type": "string"
+          },
+          "shop_phone": {
+            "title": "Shop Phone",
+            "type": "string"
+          },
+          "since": {
+            "description": "When it came to where it stands.",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "total_santim": {
+            "title": "Total Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seller_order_id",
+          "order_code",
+          "placed_at",
+          "store_name",
+          "shop_phone",
+          "pieces",
+          "total_santim",
+          "status",
+          "delivery_method",
+          "since",
+          "reason",
+          "answer_until",
+          "handed_over_at",
+          "accepted_at"
+        ],
+        "title": "DeskOrderOut",
+        "type": "object"
+      },
+      "DeskOrdersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "need_somebody": {
+            "title": "Need Somebody",
+            "type": "integer"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/DeskOrderOut"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "need_somebody",
+          "more",
+          "orders"
+        ],
+        "title": "DeskOrdersOut",
+        "type": "object"
+      },
       "DevSmsOut": {
         "additionalProperties": false,
         "properties": {
@@ -22310,6 +22460,86 @@
         "summary": "Ops Status",
         "tags": [
           "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/orders": {
+      "get": {
+        "description": "The orders desk begins with this list (D-165): what needs somebody, the most urgent\nfirst and all of it; what is on its way; or every order, the newest first. A line for each\nshop's part, and nothing about the buyer.",
+        "operationId": "staff_orders_api_v1_admin_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "needs",
+              "enum": [
+                "needs",
+                "on_the_way",
+                "all"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last `seller_order_id` of the page before.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last `seller_order_id` of the page before.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskOrdersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Orders",
+        "tags": [
+          "admin: orders"
         ]
       }
     },

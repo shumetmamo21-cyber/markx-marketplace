@@ -5,7 +5,10 @@ import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";
 import { StaffRiderLink } from "@/components/admin/StaffRiderLink";
 import { StaffReceived } from "@/components/admin/StaffReceived";
+import { OrdersList, SHOWS } from "@/components/admin/OrdersList";
 import { FoldTitle } from "@/components/Fold";
+import { Icon } from "@/components/Icon";
+import { PageLink } from "@/components/PageLink";
 import { RiderThen } from "@/components/RiderThen";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { Note } from "@/components/Note";
@@ -24,25 +27,32 @@ import { passOnWords } from "@/lib/rider-words";
 import { staffRules } from "@/lib/rules";
 import { getMe } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
-import { BUTTON, CARD, FIELD, HEADING } from "@/lib/ui";
+import { BACK } from "@/lib/icons";
+import { BUTTON, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
 
+const PART = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/orders">) => staffTitled(params, (t) => t.admin.navOrders);
 
-// The orders desk (P11): any order by its code, every part with its full
+// The orders desk (P11): first the list, what needs somebody before everything (D-165); any order by its code, every part with its full
 // timeline; dispatch, a new handover code, and problem decisions. Staff
 // never see the handover code itself.
 export default async function OrdersDeskPage({ params, searchParams }: PageProps<"/[lang]/admin/orders">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const messages = await getMessages(lang);
-  const raw = (await searchParams).code;
-  const code = (typeof raw === "string" ? raw : "").trim().toUpperCase();
+  const query = await searchParams;
+  const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
+  const code = one(query.code).trim().toUpperCase();
+  // Without a code the page is the list (D-165).
+  const show = SHOWS.find((name) => name === query.show) ?? "needs";
+  const before = PART.test(one(query.before)) ? one(query.before) : undefined;
   const api = await serverApi();
   const t = { ...messages, admin: staffRules(messages.admin, (await api.GET("/api/v1/help", {})).data) };
   const asked = CODE.test(code) ? await api.GET("/api/v1/admin/orders/{code}", { params: { path: { code }, query: { lang } } }) : null;
-  if (asked?.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
+  const list = code ? null : await api.GET("/api/v1/admin/orders", { params: { query: { show, before } } });
+  if ((asked ?? list)?.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   // "No order has that code" only when MarkX says so.
   const order = asked && asked.response.status !== 404 ? found(asked) : undefined;
   // Evidence on each reported problem, for staff who handle cases; for other
@@ -72,6 +82,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
         </label>
         <button type="submit" className={BUTTON}>{a.find}</button>
       </form>
+      {code ? <PageLink href={`/${lang}/admin/orders`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{t.desk.back}</PageLink> : null}
+      {list ? <OrdersList show={show} before={before !== undefined} found={found(list)} lang={lang} t={messages} /> : null}
       {code && !order ? <p role="alert" className="text-clay">{a.notFound}</p> : null}
       {order ? (
         <div className="space-y-4">
