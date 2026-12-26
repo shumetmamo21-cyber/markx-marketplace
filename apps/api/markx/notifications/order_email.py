@@ -51,7 +51,15 @@ from markx.notifications.models import (
 )
 from markx.notifications.order_email_texts import NEW_ORDER, TEMPLATES, TOPIC
 from markx.orders import received
-from markx.orders.models import PaymentClaim, SellerOrder, SellerOrderStatus
+from markx.orders.models import (
+    KeptChannel,
+    KeptNewsStatus,
+    KeptOrder,
+    KeptOrderNews,
+    PaymentClaim,
+    SellerOrder,
+    SellerOrderStatus,
+)
 
 logger = logging.getLogger("markx.notifications.order_email")
 
@@ -350,10 +358,24 @@ def news(db: Session, now: datetime) -> News:
             ),
         ).where(of.channel == CHANNEL.value, of.updated_at > now - email.TOTAL_WINDOW)
     ).one()
+    # And to whoever keeps an order without an account (D-167).
+    to = KeptOrderNews
+    guests = db.execute(
+        select(
+            counted(to.status == KeptNewsStatus.ACCEPTED.value),
+            counted(to.reason == Reason.EMAIL_PART_USED),
+            counted(to.status.in_((KeptNewsStatus.FAILED.value, KeptNewsStatus.UNKNOWN.value))),
+        )
+        .join(KeptOrder, KeptOrder.id == to.kept_order_id)
+        .where(
+            KeptOrder.channel == KeptChannel.EMAIL.value,
+            to.updated_at > now - email.TOTAL_WINDOW,
+        )
+    ).one()
     return News(
-        sent=int(row[0]),
+        sent=int(row[0]) + int(guests[0]),
         limit=email.parts(db).orders,
-        no_room=int(row[1]),
-        not_taken=int(row[2]),
+        no_room=int(row[1]) + int(guests[1]),
+        not_taken=int(row[2]) + int(guests[2]),
         new_orders=int(row[3]),
     )

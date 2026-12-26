@@ -719,7 +719,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     ).first()
     if first_time is None:
         logger.info("telegram update ignored", extra={"outcome": "duplicate"})
-        again = _code_again(db, data) or bot.handle(db, data, replay=True)
+        again = _kept_again(db, data) or _code_again(db, data) or bot.handle(db, data, replay=True)
         return again if again is not None else WebhookReply.nothing()
 
     _heard_from(bot, data)
@@ -759,6 +759,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         return _ignored("not_a_private_chat_with_a_person")
     # Imported here: the sign-in and invitation modules build on this one.
     from markx.accounts import invitations, telegram_sign_in
+    from markx.telegram_bot import kept
 
     if contact:
         # An invitation link this Telegram account opened (F-36, D-121)
@@ -784,7 +785,21 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         return _ignored("not_start")
     payload = match.group(1)
     if payload is None:
-        return WebhookReply.message(chat_id, REPLIES["help"])
+        return WebhookReply.message(
+            chat_id, REPLIES["help"],
+            reply_markup={"inline_keyboard": [[kept.show_button(kept.language_of(sender))]]},
+        )  # fmt: skip
+    if kept.is_mine(payload):
+        # An order without an account is kept in this Telegram (D-167).
+        try:
+            ratelimit.hit(
+                f"telegram:kept:tg:{_telegram_ref(sender_id)}",
+                ATTEMPTS_PER_TELEGRAM_ACCOUNT_PER_HOUR,
+                timedelta(hours=1),
+            )
+        except RateLimited:
+            return _ignored("rate_limited")
+        return kept.start(db, payload, sender_id, kept.language_of(sender))
     sign_in = telegram_sign_in.PAYLOAD.fullmatch(payload)
     if sign_in is not None:
         answer = telegram_sign_in.open_from_telegram(db, sign_in.group(1), sender_id)
@@ -830,6 +845,20 @@ def _heard_from(bot: Any, data: dict[str, Any]) -> None:
             .where(User.bound_telegram_id == who[0], User.telegram_refused_at.is_not(None))
             .values(telegram_refused_at=None)
         )
+
+
+def _kept_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:
+    from markx.telegram_bot import kept
+    from markx.telegram_bot import service as bot
+
+    message = data.get("message")
+    who = bot._sender_and_chat(message, message.get("from")) if isinstance(message, dict) else None
+    text = message.get("text") if isinstance(message, dict) else None
+    match = _START.fullmatch(text) if isinstance(text, str) and len(text) <= 4096 else None
+    if who is None or match is None or match.group(1) is None or not kept.is_mine(match.group(1)):
+        return None
+    assert isinstance(message, dict)
+    return kept.start(db, match.group(1), who[0], kept.language_of(message["from"]), replay=True)
 
 
 def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:

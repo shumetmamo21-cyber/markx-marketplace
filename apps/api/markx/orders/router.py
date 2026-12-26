@@ -4,7 +4,8 @@
                                  or an anonymous visitor
 `/checkout...`                   the priced review step and placing the order
 `/checkout/guest...`             the same for a guest, who gets the secure
-                                 tracking link and nothing more (C-07, D-108)
+                                 tracking link (C-07, D-108), and may keep it
+                                 in Telegram or by email (D-167)
 `/me/orders...`                  the buyer's own orders
 `/seller/{seller_id}/orders...`  one seller's part of orders, scoped by
                                  `require_seller`
@@ -15,12 +16,15 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from sqlalchemy.orm import Session
 
+from markx.accounts import email_links
 from markx.accounts.deps import (
     CurrentPrincipal,
     OptionalPrincipal,
@@ -39,10 +43,11 @@ from markx.accounts.permissions import (
 from markx.audit.service import record_view
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
-from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
+from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
-from markx.orders import aftercare, desk, digital, selectors, service
-from markx.orders.models import Cart
+from markx.core.schemas import Ok
+from markx.orders import aftercare, desk, digital, kept, selectors, service
+from markx.orders.models import Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,
     CancelIn,
@@ -56,6 +61,8 @@ from markx.orders.schemas import (
     DeskOrdersOut,
     DispatchIn,
     DownloadLinkOut,
+    EndOrderEmailsIn,
+    EndOrderEmailsOut,
     GuestCheckoutIn,
     GuestCheckoutTermsOut,
     GuestDetailsIn,
@@ -63,6 +70,10 @@ from markx.orders.schemas import (
     GuestOrderOut,
     GuestQuoteIn,
     HandoverIn,
+    KeepByEmailIn,
+    KeepOut,
+    LostOrderIn,
+    LostOrderWaysOut,
     NotReceivedIn,
     OpenProblemOut,
     OrderCountOut,
@@ -731,6 +742,74 @@ def track_order(
     order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
     response.headers["Cache-Control"] = "no-store"
     return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+
+
+def _guests_order(db: Session, order_id: uuid.UUID, expires: int, signature: str) -> Order:
+    """A guest's order by its own link. A signed-in buyer's link keeps nothing: they have an
+    account."""
+    order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
+    if order.buyer_user_id is not None:
+        raise NotFound("order_not_found", "That order was not found.")
+    return order
+
+
+@router.get("/track/{order_id}/keep", response_model=KeepOut, tags=["orders"])
+def where_a_guest_keeps_the_order(
+    order_id: uuid.UUID,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    response: Response,
+    db: Db,
+) -> KeepOut:
+    """ "Keep your order" (D-167): in Telegram, or by email."""
+    response.headers["Cache-Control"] = "no-store"
+    return KeepOut(**asdict(kept.state(db, _guests_order(db, order_id, expires, signature))))
+
+
+@router.post("/track/{order_id}/keep/email", response_model=KeepOut, tags=["orders"])
+def guest_keeps_the_order_by_email(
+    order_id: uuid.UUID,
+    body: KeepByEmailIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    request: Request,
+    db: Db,
+) -> KeepOut:
+    """The order's link, and what becomes of the order, go to this address. Another address
+    corrects the first one, once."""
+    order = _guests_order(db, order_id, expires, signature)
+    kept.keep_by_email(
+        db, order, raw_email=body.email, language=body.language, ip=client_ip(request)
+    )
+    return KeepOut(**asdict(kept.state(db, order)))
+
+
+@router.get("/guest-orders/lost", response_model=LostOrderWaysOut, tags=["orders"])
+def how_a_guest_finds_an_order_again(db: Db) -> LostOrderWaysOut:
+    return LostOrderWaysOut(telegram_link=kept.bot_link(), email=email_links.offered(db).on)
+
+
+@router.post("/guest-orders/lost", response_model=Ok, status_code=202, tags=["orders"])
+def guest_lost_an_order(body: LostOrderIn, request: Request, db: Db) -> Ok:
+    """The links of the open orders kept at this address go there once more (D-167). The answer is
+    the same whether there is such an order or not."""
+    kept.lost(
+        db, raw_email=body.email, language=body.language, ip=client_ip(request),
+        bot_token=body.bot_token,
+    )  # fmt: skip
+    return Ok()
+
+
+@router.post("/guest-orders/emails", response_model=EndOrderEmailsOut, tags=["orders"])
+def end_the_emails_of_an_order(
+    body: EndOrderEmailsIn, request: Request, db: Db
+) -> EndOrderEmailsOut:
+    """One press in an email about an order without an account: nothing more of it goes to this
+    address (D-167)."""
+    emails, can_undo = kept.end_by_email(
+        db, token=body.token, again=body.again, ip=client_ip(request)
+    )
+    return EndOrderEmailsOut(emails=emails, can_undo=can_undo)
 
 
 @router.post(

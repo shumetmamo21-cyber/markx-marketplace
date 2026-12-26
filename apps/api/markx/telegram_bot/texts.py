@@ -44,6 +44,43 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX could not do that. Open MarkX to see why.",
         "am": "ማርክኤክስ ይህን ማድረግ አልቻለም። ምክንያቱን በማርክኤክስ ይመልከቱ።",
     },
+    # -- an order without an account, kept in this Telegram (D-167) ----------------------
+    "kept_here": {
+        "en": "MarkX: your order {code} is kept in this Telegram. The button opens it, with the "
+        "code for the door once the goods are packed. What becomes of it you hear here. Do not "
+        "pass this message on: whoever has the link can see the order and cancel it.",
+        "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ "
+        "የማስረከቢያ ኮዱም እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው "
+        "ሰው ትዕዛዙን ማየትና መሰረዝ ይችላል።",
+    },
+    "kept_stopped": {
+        "en": "MarkX: you hear nothing more of order {code} here. The button still opens it.",
+        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} ከእንግዲህ እዚህ አይነገርዎትም። ቁልፉ ግን አሁንም ይከፍተዋል።",
+    },
+    "kept_again": {
+        "en": "MarkX: you hear again here what becomes of order {code}.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} የት እንደደረሰ እንደገና እዚህ ይነገርዎታል።",
+    },
+    "kept_too_old": {
+        "en": "MarkX: this link does not work any more. Open the page of your order and press “In "
+        "my Telegram” once more.",
+        "am": "ማርክኤክስ፦ ይህ ሊንክ ከእንግዲህ አይሠራም። የትዕዛዝዎን ገጽ ከፍተው «በቴሌግራሜ ውስጥ»ን እንደገና ይጫኑ።",
+    },
+    "kept_list": {
+        "en": "MarkX: the orders without an account that are kept in this Telegram.",
+        "am": "ማርክኤክስ፦ በዚህ ቴሌግራም ውስጥ የተቀመጡ፣ ያለ መለያ የታዘዙ ትዕዛዞች።",
+    },
+    "kept_none": {
+        "en": "MarkX: no order without an account is kept in this Telegram. To keep one, press “In "
+        "my Telegram” on the page after the order. Did you choose email? Then “I lost my order” on "
+        "MarkX sends you the link again.",
+        "am": "ማርክኤክስ፦ በዚህ ቴሌግራም ውስጥ ያለ መለያ የታዘዘ ትዕዛዝ አልተቀመጠም። ለማስቀመጥ ከትዕዛዙ በኋላ በሚመጣው ገጽ ላይ «በቴሌግራሜ "
+        "ውስጥ»ን ይጫኑ። ኢሜይል መርጠው ነበር? እንግዲያው በማርክኤክስ ላይ «ትዕዛዜ ጠፋብኝ» ሊንኩን እንደገና ይልክልዎታል።",
+    },
+    "btn_kept_open": {"en": "Open order {code}", "am": "ትዕዛዝ {code}ን ክፈት"},
+    "btn_kept_stop": {"en": "Tell me nothing more of it", "am": "ስለእሱ ከእንግዲህ አትንገሩኝ"},
+    "btn_kept_again": {"en": "Tell me again", "am": "እንደገና ንገሩኝ"},
+    "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
     # -- the order inbox (S-07) --------------------------------------------------------
     "inbox_title": {
         "en": "Orders waiting for you:",

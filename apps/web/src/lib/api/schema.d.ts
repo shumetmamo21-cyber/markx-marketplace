@@ -3396,6 +3396,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guest-orders/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End The Emails Of An Order
+         * @description One press in an email about an order without an account: nothing more of it goes to this
+         *     address (D-167).
+         */
+        post: operations["end_the_emails_of_an_order_api_v1_guest_orders_emails_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest-orders/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How A Guest Finds An Order Again */
+        get: operations["how_a_guest_finds_an_order_again_api_v1_guest_orders_lost_get"];
+        put?: never;
+        /**
+         * Guest Lost An Order
+         * @description The links of the open orders kept at this address go there once more (D-167). The answer is
+         *     the same whether there is such an order or not.
+         */
+        post: operations["guest_lost_an_order_api_v1_guest_orders_lost_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/healthz": {
         parameters: {
             query?: never;
@@ -6300,6 +6343,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/track/{order_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where A Guest Keeps The Order
+         * @description "Keep your order" (D-167): in Telegram, or by email.
+         */
+        get: operations["where_a_guest_keeps_the_order_api_v1_track__order_id__keep_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Keeps The Order By Email
+         * @description The order's link, and what becomes of the order, go to this address. Another address
+         *     corrects the first one, once.
+         */
+        post: operations["guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/cancel": {
         parameters: {
             query?: never;
@@ -8394,6 +8478,30 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** EndOrderEmailsIn */
+        EndOrderEmailsIn: {
+            /**
+             * Again
+             * @description Takes “no more emails” back.
+             * @default false
+             */
+            again: boolean;
+            /** Token */
+            token: string;
+        };
+        /** EndOrderEmailsOut */
+        EndOrderEmailsOut: {
+            /**
+             * Can Undo
+             * @description False after “This is not mine”.
+             */
+            can_undo: boolean;
+            /**
+             * Emails
+             * @description Whether emails about this order go to this address now.
+             */
+            emails: boolean;
+        };
         /** FeeReversalIn */
         FeeReversalIn: {
             /** Note */
@@ -8964,6 +9072,55 @@ export interface components {
              */
             next_run_at: string;
         };
+        /** KeepByEmailIn */
+        KeepByEmailIn: {
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "am" | "en";
+        };
+        /**
+         * KeepOut
+         * @description Where the buyer without an account can keep this order, and where it is kept (D-167). Said
+         *     to whoever has the order's own link.
+         */
+        KeepOut: {
+            /**
+             * Email Can Change
+             * @description The address may still be corrected: once for each order.
+             * @default false
+             */
+            email_can_change: boolean;
+            /**
+             * Email Offered
+             * @default false
+             */
+            email_offered: boolean;
+            /**
+             * Email To
+             * @description Where the news go by email, all but a few letters hidden.
+             */
+            email_to?: string | null;
+            /**
+             * In Telegram
+             * @description News of the order go to a Telegram.
+             * @default false
+             */
+            in_telegram: boolean;
+            /**
+             * Open
+             * @description Something can still happen with the order: it can be kept.
+             */
+            open: boolean;
+            /**
+             * Telegram Link
+             * @description Opens MarkX's bot, where “Start” keeps the order in that Telegram. Works for an hour. Null where this server has no bot.
+             */
+            telegram_link?: string | null;
+        };
         /**
          * LaunchFactOut
          * @description What MarkX reads itself (D-162). `yes` is null when it cannot tell.
@@ -9107,6 +9264,34 @@ export interface components {
             title_am?: string | null;
             /** Title En */
             title_en?: string | null;
+        };
+        /** LostOrderIn */
+        LostOrderIn: {
+            /** Bot Token */
+            bot_token?: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "am" | "en";
+        };
+        /**
+         * LostOrderWaysOut
+         * @description How a buyer without an account finds an order again (D-167).
+         */
+        LostOrderWaysOut: {
+            /**
+             * Email
+             * @description MarkX can email the links of an address's open orders.
+             */
+            email: boolean;
+            /**
+             * Telegram Link
+             * @description MarkX's bot, which shows the orders kept in that Telegram.
+             */
+            telegram_link: string | null;
         };
         /** MeOut */
         MeOut: {
@@ -19347,6 +19532,92 @@ export interface operations {
             };
         };
     };
+    end_the_emails_of_an_order_api_v1_guest_orders_emails_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndOrderEmailsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndOrderEmailsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    how_a_guest_finds_an_order_again_api_v1_guest_orders_lost_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostOrderWaysOut"];
+                };
+            };
+        };
+    };
+    guest_lost_an_order_api_v1_guest_orders_lost_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LostOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     healthz_api_v1_healthz_get: {
         parameters: {
             query?: never;
@@ -24674,6 +24945,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    where_a_guest_keeps_the_order_api_v1_track__order_id__keep_get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepByEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
                 };
             };
             /** @description Validation Error */

@@ -223,6 +223,56 @@ class GuestOrderAgainIn(ApiModel):
     idempotency_key: IdempotencyKey
 
 
+class KeepOut(ApiModel):
+    """Where the buyer without an account can keep this order, and where it is kept (D-167). Said
+    to whoever has the order's own link."""
+
+    open: bool = Field(description="Something can still happen with the order: it can be kept.")
+    telegram_link: str | None = Field(
+        default=None,
+        description="Opens MarkX's bot, where “Start” keeps the order in that Telegram. Works for "
+        "an hour. Null where this server has no bot.",
+    )
+    in_telegram: bool = Field(default=False, description="News of the order go to a Telegram.")
+    email_offered: bool = False
+    email_to: str | None = Field(
+        default=None, description="Where the news go by email, all but a few letters hidden."
+    )
+    email_can_change: bool = Field(
+        default=False, description="The address may still be corrected: once for each order."
+    )
+
+
+class KeepByEmailIn(ApiModel):
+    email: str = Field(max_length=320)
+    language: Literal["am", "en"]
+
+
+class LostOrderIn(ApiModel):
+    email: str = Field(max_length=320)
+    language: Literal["am", "en"]
+    bot_token: str | None = Field(default=None, max_length=4096)
+
+
+class LostOrderWaysOut(ApiModel):
+    """How a buyer without an account finds an order again (D-167)."""
+
+    telegram_link: str | None = Field(
+        description="MarkX's bot, which shows the orders kept in that Telegram."
+    )
+    email: bool = Field(description="MarkX can email the links of an address's open orders.")
+
+
+class EndOrderEmailsIn(ApiModel):
+    token: str = Field(max_length=200)
+    again: bool = Field(default=False, description="Takes “no more emails” back.")
+
+
+class EndOrderEmailsOut(ApiModel):
+    emails: bool = Field(description="Whether emails about this order go to this address now.")
+    can_undo: bool = Field(description="False after “This is not mine”.")
+
+
 class GuestOrderOut(ApiModel):
     """All a guest gets (C-07, D-108): the order's code and its secure
     tracking link. Nothing is sent to the guest afterwards, so the link is

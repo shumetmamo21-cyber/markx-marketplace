@@ -58,11 +58,12 @@ from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import Offer
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
+from markx.orders import kept as keeping
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
+from markx.telegram_bot import kept, products, rider_link
 from markx.telegram_bot import keyboards as kb
-from markx.telegram_bot import products, rider_link
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
 logger = logging.getLogger("markx.telegram_bot")
@@ -226,7 +227,11 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
 
         # Not connected (or the account is blocked): how to connect, in both
         # languages, naming no account.
-        return {"method": "sendMessage", "chat_id": chat_id, "text": REPLIES["help"]}
+        button = kept.show_button(kept.language_of(message.get("from")))
+        return {
+            "method": "sendMessage", "chat_id": chat_id, "text": REPLIES["help"],
+            "reply_markup": {"inline_keyboard": [[button]]},
+        }  # fmt: skip
     if not replay and _throttled(sender_id):
         return None
     press = Press(user=user, sender_id=sender_id, chat_id=chat_id)
@@ -240,7 +245,10 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
         return _stock(db, press, args, replay=replay)
     if command == "checkin":
         return _checkin(db, press, replay=replay)
-    return _reply(press, say("help", press.language))
+    # An order without an account that is kept in the same Telegram is one press away; the two
+    # stay apart (D-167).
+    apart = [[kept.show_button(press.language)]] if keeping.kept_here(db, sender_id) else []
+    return _reply(press, say("help", press.language), kb.markup(apart))
 
 
 def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[str, Any] | None:
@@ -252,6 +260,11 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
     assert isinstance(message, dict)
     message_id = _int(message.get("message_id"), 2**31 - 1)
     sender_id, chat_id = who
+    if kept.is_button(data):
+        # An order without an account, kept in this Telegram (D-167): whoever it is.
+        if not replay and _throttled(sender_id):
+            return None
+        return kept.pressed(db, data, sender_id, kept.language_of(callback.get("from")))
     match = kb.CALLBACK.fullmatch(data)
     if match is None:
         return None

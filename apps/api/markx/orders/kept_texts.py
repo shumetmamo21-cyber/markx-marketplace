@@ -1,0 +1,122 @@
+"""What a buyer without an account reads about an order they keep (D-167).
+
+The news are those of a buyer with an account (`order_email_texts`), in the same words. An email
+to a guest holds the order's link, its code and the news, and nothing about the place; and since
+anybody can type somebody else's address, each says that it can be ended with one press, and how.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from markx.core.codes import is_order_code
+from markx.notifications import email_texts, order_email_texts
+from markx.notifications.email import OutgoingEmail
+
+# What can happen with an order that is brought to the door and has no account.
+TEMPLATES = frozenset(
+    {
+        "order.seller_confirmed", "order.seller_declined", "order.seller_did_not_answer",
+        "order.ready_for_collection", "order.out_for_delivery", "order.delivery_failed",
+        "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
+        "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
+        "order.decided_not_delivered",
+    }
+)  # fmt: skip
+
+_KEEP = {
+    "en": (
+        "Your order {code}: keep this email",
+        (
+            "This is the link of your order {code}. With it you see how the order stands, and the "
+            "code for the door once the goods are packed. Until the shop answers you can also "
+            "cancel.",
+        ),
+    ),
+    "am": (
+        "ትዕዛዝዎ {code}፦ ይህን ኢሜይል ያስቀምጡ",
+        (
+            "ይህ የትዕዛዝዎ {code} ሊንክ ነው። በእሱ ትዕዛዙ የት እንደደረሰ፣ ዕቃው ከታሸገ በኋላም የማስረከቢያ ኮዱን ያያሉ። ሱቁ "
+            "እስኪመልስ ድረስ መሰረዝም ይችላሉ።",
+        ),
+    ),
+}
+_YOURS_ALONE = {
+    "en": "Do not pass this email on: whoever has the link can do the same.",
+    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ይህንኑ ማድረግ ይችላል።",
+}
+_WHY = {
+    "en": "You ordered without an account and chose to hear of the order here. MarkX writes until "
+    "the order has ended.",
+    "am": "ያለ መለያ አዝዘው ስለ ትዕዛዙ እዚህ እንዲነገርዎ መርጠዋል። ማርክኤክስ ትዕዛዙ እስኪያበቃ ድረስ ይጽፍልዎታል።",
+}
+_LOST = {
+    "en": (
+        "Your open orders",
+        "Somebody asked for the links of the open orders that are kept at this address. If it was "
+        "not you, there is nothing to do.",
+    ),
+    "am": (
+        "ክፍት ትዕዛዞችዎ",
+        "በዚህ አድራሻ የተቀመጡ ክፍት ትዕዛዞች ሊንኮች እንዲላኩ አንድ ሰው ጠይቋል። እርስዎ ካልሆኑ ምንም ማድረግ አያስፈልግም።",
+    ),
+}
+_OPEN_ONE = {"en": "Open order {code}", "am": "ትዕዛዝ {code}ን ክፈት"}
+_STOP = {
+    "en": "No more emails about order {code}",
+    "am": "ስለ ትዕዛዝ {code} ከእንግዲህ ኢሜይል አልፈልግም",
+}
+_NOT_MINE = {
+    "en": "This is not mine: I did not order {code}",
+    "am": "ይህ የእኔ አይደለም፦ {code}ን አላዘዝኩም",
+}
+
+
+def _with(words: str, code: str) -> str:
+    if not is_order_code(code):
+        raise ValueError("an order's code is needed")
+    return words.replace("{code}", code)
+
+
+def link_email(
+    *, to: str, language: str, code: str, link: str, stop: str, not_mine: str, contact: str,
+    origin: str,
+) -> OutgoingEmail:  # fmt: skip
+    """The first one: the order's link."""
+    subject, lines = _KEEP[language]
+    return email_texts.guest_email(
+        to=to, language=language, subject=_with(subject, code),
+        before=[_with(line, code) for line in lines],
+        buttons=[(order_email_texts.OPEN_ORDER[language], link)],
+        after=[_YOURS_ALONE[language], _WHY[language]],
+        ends=[(_with(_STOP[language], code), stop), (_with(_NOT_MINE[language], code), not_mine)],
+        contact=contact, origin=origin,
+    )  # fmt: skip
+
+
+def news_email(
+    *, to: str, language: str, template: str, code: str, link: str, stop: str, not_mine: str,
+    contact: str, origin: str,
+) -> OutgoingEmail:  # fmt: skip
+    return email_texts.guest_email(
+        to=to, language=language, subject=order_email_texts.subject(template, code, language),
+        before=order_email_texts.lines(template, {"order_code": code}, language),
+        buttons=[(order_email_texts.OPEN_ORDER[language], link)],
+        after=[_YOURS_ALONE[language], _WHY[language]],
+        ends=[(_with(_STOP[language], code), stop), (_with(_NOT_MINE[language], code), not_mine)],
+        contact=contact, origin=origin,
+    )  # fmt: skip
+
+
+def lost_email(
+    *, to: str, language: str, orders: Sequence[tuple[str, str, str]], contact: str, origin: str
+) -> OutgoingEmail:
+    """`orders`: of each its code, its link, and the link that says "This is not mine"."""
+    subject, why = _LOST[language]
+    return email_texts.guest_email(
+        to=to, language=language, subject=subject, before=[why],
+        buttons=[(_with(_OPEN_ONE[language], code), link) for code, link, _ in orders],
+        after=[_YOURS_ALONE[language]],
+        ends=[(_with(_NOT_MINE[language], code), end) for code, _, end in orders],
+        contact=contact, origin=origin,
+    )  # fmt: skip

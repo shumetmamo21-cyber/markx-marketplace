@@ -344,6 +344,16 @@ def _hit_for_address(buckets: list[_Bucket]) -> None:
             raise _address_paused(exc.details) from exc
 
 
+def count_for_a_guest(db: DbSession, what: str, address: str | None, ip: str | None) -> None:
+    """The limits of "Forgot password?" for an email that a buyer without an account asks for
+    (D-167): one network's own, and one inbox's, counted for `what` alone: it takes nothing from
+    the links of an account."""
+    _count_request(db, ip)
+    if address is not None:
+        place = f"email:guest:{what}:{passwords._email_ref(_inbox(address))}"
+        _hit_for_address(_share(db, place, ip))
+
+
 def _part(place: str) -> list[_Bucket]:
     """The part of a share that one network, browser or account may use."""
     return [(place, ASKED_PER_HOUR, _HOUR), (f"{place}:day", ASKED_PER_DAY, _DAY)]
@@ -411,7 +421,7 @@ def _holds_the_inbox(db: DbSession, user: User) -> bool:
     return first == user.id
 
 
-def _refuse_while_none_goes_out(db: DbSession, purpose: EmailPurpose, now: datetime) -> None:
+def refuse_while_none_goes_out(db: DbSession, purpose: EmailPurpose, now: datetime) -> None:
     """The total for 24 hours is used up, or the mail server takes nothing
     from MarkX: said to everyone alike, whatever address they typed, instead
     of a promise nobody keeps."""
@@ -493,7 +503,7 @@ def ask_reset(
         known = None
     if known is None:
         _count_request(db, ip)
-    _refuse_while_none_goes_out(db, EmailPurpose.RESET, now)
+    refuse_while_none_goes_out(db, EmailPurpose.RESET, now)
     if known is not None:
         _refuse_from_a_full_network(db, ip)
     _count_for_address(db, address, ip, known)
@@ -555,7 +565,7 @@ def ask_confirmation(
     if user.email_confirmed_at is not None:
         raise Conflict("email_already_confirmed", "Your email address is already confirmed.")
     now = _now()
-    _refuse_while_none_goes_out(db, EmailPurpose.CONFIRM, now)
+    refuse_while_none_goes_out(db, EmailPurpose.CONFIRM, now)
     _refuse_from_a_full_network(db, ip)
     _count_confirmation(db, user, ip)
     _count_ours(db, ip)
@@ -597,7 +607,7 @@ def ask_correction(
     passwords.prove_current_password(db, user, session, password, now=now)
     address = passwords._parse_new_email(raw_email)
     before = _to_confirm(user)
-    _refuse_while_none_goes_out(db, EmailPurpose.CONFIRM, now)
+    refuse_while_none_goes_out(db, EmailPurpose.CONFIRM, now)
     _refuse_from_a_full_network(db, ip)
     user.new_email, user.new_email_asked_at = (
         (None, None) if address == user.email else (address, now)

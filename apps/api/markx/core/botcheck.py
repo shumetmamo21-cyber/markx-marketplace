@@ -51,6 +51,8 @@ REGISTER_ACTION = "register"
 # The action the "Forgot password?" form's widget declares (D-122): MarkX emails
 # a link when somebody asks for one.
 FORGOT_PASSWORD_ACTION = "forgot_password"  # noqa: S105 (an action's name)
+# "I lost my order" by email, for a buyer without an account (D-167).
+LOST_ORDER_ACTION = "lost_order"
 # Turnstile tokens are at most 2048 characters; anything longer is not one.
 MAX_TOKEN_LENGTH = 2048
 # Cloudflare's answer is a few hundred bytes; never read an unbounded body.

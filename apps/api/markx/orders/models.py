@@ -648,3 +648,118 @@ class OrderMessage(UUIDPrimaryKey, Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class KeptChannel(StrEnum):
+    TELEGRAM = "telegram"
+    EMAIL = "email"
+
+
+class KeptStop(StrEnum):
+    STOPPED = "stopped"  # whoever keeps the order wants to hear nothing more of it
+    NOT_MINE = "not_mine"  # the address belongs to somebody who ordered nothing
+
+
+class KeptOrder(UUIDPrimaryKey, Base):
+    """Where the buyer without an account keeps an order (D-167): in one Telegram account, at one
+    email address, or both. Nobody confirmed either; they belong to this order alone, and to no
+    MarkX account, also where an account has the same Telegram or address. The daily clean-up
+    takes both off once the order has been over for a while (`forgotten_at`)."""
+
+    __tablename__ = "kept_orders"
+    __table_args__ = (
+        in_check("channel", KeptChannel),
+        in_check("stop_reason", KeptStop),
+        in_check("language", LANGUAGES),
+        CheckConstraint(
+            "(telegram_id is not null) = (channel = 'telegram' and forgotten_at is null)",
+            name="telegram_while_kept",
+        ),
+        CheckConstraint(
+            "(email is not null) = (channel = 'email' and forgotten_at is null)"
+            " and (email is null) = (email_ref is null)",
+            name="email_while_kept",
+        ),
+        CheckConstraint(
+            f"email_ref is null or octet_length(email_ref) = {HASH_BYTES}", name="email_ref_length"
+        ),
+        CheckConstraint("(stopped_at is null) = (stop_reason is null)", name="stop_has_a_reason"),
+        UniqueConstraint("order_id", "channel"),
+        Index(
+            "ix_kept_orders_telegram_id",
+            "telegram_id",
+            postgresql_where=text("telegram_id is not null"),
+        ),
+        Index("ix_kept_orders_email", "email", postgresql_where=text("email is not null")),
+        Index(
+            "ix_kept_orders_email_ref", "email_ref", postgresql_where=text("email_ref is not null")
+        ),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False
+    )
+    channel: Mapped[str] = mapped_column(Text, nullable=False)
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    email: Mapped[str | None] = mapped_column(Text)
+    # A keyed hash, for counting how many emails one address gets.
+    email_ref: Mapped[bytes | None] = mapped_column(LargeBinary)
+    language: Mapped[str] = mapped_column(Text, nullable=False)
+    # The address was typed wrongly and corrected: that is possible once.
+    corrected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[str | None] = mapped_column(Text)
+    forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OrderEmailRefusal(Base):
+    """Somebody said "This is not mine" in an email about an order without an account (D-167): for
+    a while nothing of this kind goes to that address, whoever types it. A keyed hash of the
+    address, and when; the daily clean-up takes it away."""
+
+    __tablename__ = "order_email_refusals"
+    __table_args__ = (
+        CheckConstraint(f"octet_length(email_ref) = {HASH_BYTES}", name="email_ref_length"),
+    )
+
+    email_ref: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    refused_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class KeptNewsStatus(StrEnum):
+    PENDING = "pending"  # not tried yet, or certainly not taken and tried again later
+    SENDING = "sending"  # being handed over: one that is found so later may have gone out
+    ACCEPTED = "accepted"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+
+
+class KeptOrderNews(UUIDPrimaryKey, Base):
+    """One message to whoever keeps an order (D-167): its delivery record, written before Telegram
+    or the mail server hears anything, so that nothing goes out twice. Never its words, a number
+    or an address."""
+
+    __tablename__ = "kept_order_news"
+    __table_args__ = (
+        in_check("status", KeptNewsStatus),
+        CheckConstraint("reason is null or length(reason) <= 64", name="reason_length"),
+        CheckConstraint("attempts >= 0", name="attempts_non_negative"),
+        Index("ix_kept_order_news_kept", "kept_order_id", "created_at"),
+        Index("ix_kept_order_news_updated", "updated_at"),
+    )
+
+    kept_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("kept_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    template: Mapped[str] = mapped_column(Text, nullable=False)
+    # Empty for the link of the order itself.
+    seller_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT")
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    reason: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
