@@ -3,8 +3,8 @@
 `search_words`: what MarkX's staff wrote about words that mean the same; the list that goes with
 the program is not in the database. `search_shop_words`: every word of the goods, with
 what it sounds like, so that a word typed with a mistake finds the one that was meant.
-`search_documents.kinds`: what a product is by its name. All three begin empty; the worker fills
-the last two. Nothing that is there changes.
+`search_documents.kinds`: what a product is by its name; `form`: in which form a document is written.
+They begin empty, and the worker fills them. Nothing that is there changes.
 
 Revision ID: 0062
 Revises: 0061
@@ -76,10 +76,11 @@ def upgrade() -> None:
     op.create_index(
         "ix_search_documents_kinds", "search_documents", ["kinds"], postgresql_using="gin"
     )
-    # The documents are written anew at once and not within the hour: until then nothing in
-    # them says what a product is.
-    op.execute(
-        "update scheduled_jobs set next_run_at = now() where name = 'search.rebuild_all'"
+    # Which form a document is written in. Those of before are 0, and the worker of this version
+    # writes them anew within a minute (`search.rebuild_older`).
+    op.add_column(
+        "search_documents",
+        sa.Column("form", sa.SmallInteger(), server_default=sa.text("0"), nullable=False),
     )
 
 

@@ -22,7 +22,7 @@ from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import is_ethiopic_char, normalize_text
 from markx.search.models import SearchDocument, SearchWords
 from markx.search.service import queue_rebuild
-from markx.search.vocabulary import of_staff, together
+from markx.search.vocabulary import lock_the_list, of_staff, together
 from markx.search.words import GOODS, LONGEST_TERM, Meaning, root, shipped, split
 
 LONGEST_WORD = 60
@@ -107,7 +107,9 @@ def save(
     amharic: Sequence[str],
     latin: Sequence[str],
 ) -> dict[str, Any]:
-    """One meaning as staff want it: a correction of one that is there, or a new one."""
+    """One meaning as staff want it: a correction of one that is there, or a new one. A new one
+    has only new words: one that is there already is corrected where it stands."""
+    lock_the_list(db)
     written = _written(db)
     known = together([of_staff(row) for row in written.values()])
     en, am, la = (
@@ -123,16 +125,24 @@ def save(
             raise ValidationFailed(
                 "word_needs_latin", "Write at least one word in Latin letters as well."
             )
-        if code in known:
-            raise Conflict("word_exists", "This word is in the list already: correct it there.")
+        taken = {normalize_text(term) for one in known.values() if one.is_active
+                 for _, term in one.terms()}  # fmt: skip
+        there = next((one for one in (*en, *am, *la) if normalize_text(one) in taken), None)
+        if code in known or there is not None:
+            raise Conflict(
+                "word_exists", "This word is in the list already: correct it there.",
+                details={"word": there or code},
+            )  # fmt: skip
     elif code not in known:
         raise NotFound("word_not_found", "This word is not in the list.")
     if category and db.scalar(select(Category.id).where(Category.slug == category)) is None:
         raise NotFound("category_not_found", "That category was not found.")
-    wider = [one for one in dict.fromkeys(broader) if one != code]
-    if any(one not in known for one in wider):
-        raise NotFound("word_not_found", "This word is not in the list.")
     before = known.get(code)
+    stays = before.broader if before is not None else ()
+    wider = [one for one in dict.fromkeys(broader) if one != code]
+    if any(one not in known and one not in stays for one in wider):
+        raise NotFound("word_not_found", "This word is not in the list.")
+    wider = [one for one in wider if one in known]
     values: dict[str, Any] = {
         "what": what, "category": category, "broader": wider, "english": en, "amharic": am,
         "latin": la, "is_active": True if before is None else before.is_active,
@@ -152,7 +162,8 @@ def _said(one: Meaning | None) -> dict[str, Any]:
         return {}
     return {
         "english": list(one.english), "amharic": list(one.amharic), "latin": list(one.latin),
-        "is_active": one.is_active,
+        "is_active": one.is_active, "what": one.what, "category": one.category,
+        "broader": list(one.broader),
     }  # fmt: skip
 
 
@@ -173,6 +184,7 @@ def _write(db: Session, code: str, values: dict[str, Any]) -> Meaning:
 
 def switch(db: Session, actor: Actor, code: str, *, is_active: bool) -> dict[str, Any]:
     """Switched off, the words of a meaning mean nothing: they are found only where they stand."""
+    lock_the_list(db)
     known = together([of_staff(row) for row in _written(db).values()])
     before = known.get(code)
     if before is None:
@@ -198,6 +210,7 @@ def switch(db: Session, actor: Actor, code: str, *, is_active: bool) -> dict[str
 
 def take_back(db: Session, actor: Actor, code: str) -> None:
     """What staff wrote about it goes; the program's own line, where there is one, holds."""
+    lock_the_list(db)
     row = db.get(SearchWords, code)
     if row is None:
         raise NotFound("word_not_found", "Staff wrote nothing about this word.")

@@ -151,7 +151,7 @@ def split(text: str) -> list[str]:
         if out and out[-1] in _LOOSE and word[:1].isalpha():
             # ye goma, የ ቢሮ: "of" that stands by itself belongs to the next word.
             out[-1] += word
-        elif word and word != "s":
+        elif word and (word != "s" or not out):
             out.append(word)
     return out
 

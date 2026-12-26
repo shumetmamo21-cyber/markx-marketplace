@@ -25,6 +25,7 @@ from sqlalchemy import (
     Text,
     and_,
     case,
+    false,
     func,
     literal,
     or_,
@@ -571,6 +572,8 @@ def search(
     around: Any = literal(0, Integer)
     how_well: Any = literal(0, Integer)
     exactly: Any = literal(0, Integer)
+    if raw and not normalized:
+        statement = statement.where(false())  # nothing but signs: nothing to look for
     if asked is not None:
         statement = statement.where(asked.is_there())
         fits, around, how_well = asked.fits(), asked.around(), asked.how_well()
@@ -655,6 +658,8 @@ def search(
     ).one()
     if not fitting:
         less = asked.with_less() if asked is not None else None
+        if less is not None and asked is not None and _somewhere(db, asked):
+            less = None  # only what was chosen beside the words hides them
         if less is not None:
             # No goods have all of it: the ones that were asked for all the same.
             return search(
@@ -776,6 +781,12 @@ def search(
         "without": asked.without if asked is not None and total else [],
         "on_cards": facts,
     }
+
+
+def _somewhere(db: Session, asked: matching.Plan) -> bool:
+    """Whether goods that fit are here at all, whatever filters were chosen."""
+    fitting = _public_documents().where(asked.is_there(), asked.fits() > 0)
+    return db.scalar(select(fitting.exists())) is True
 
 
 def _alike(db: Session, normalized: str) -> list[SearchDocument]:

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 
 import pytest
 
 from markx.core.ethiopic import is_ethiopic_char, normalize_text
+from markx.search.vocabulary import together
 from markx.search.words import (
     AROUND,
     GOODS,
@@ -160,11 +162,27 @@ def test_a_word_far_away_is_not_guessed() -> None:
 
 
 def test_what_staff_wrote_wins() -> None:
-    from markx.search.vocabulary import together
-
-    ours = Meaning("sandal", GOODS, "shoes", ("shoe",), ("sandals",), ("ነጠላ ጫማ",), ())
+    ours = Meaning("sandal", GOODS, "shoes", ("shoe",), ("sandals",), ("ነጠላ ጫማ", "ሸበጥ"), ())
     both = together([ours])
     assert both["sandal"] is ours
-    # The word belongs to staff's meaning alone now.
-    assert "ነጠላ ጫማ" in shipped()["slipper"].amharic
-    assert "ነጠላ ጫማ" not in both["slipper"].amharic
+    # A word that staff gave to it belongs to it alone now; one that both had stays with both.
+    assert {"ነጠላ ጫማ", "ሸበጥ"} <= set(shipped()["slipper"].amharic)
+    assert "ሸበጥ" not in both["slipper"].amharic
+    assert "ነጠላ ጫማ" in both["slipper"].amharic
+
+
+def test_a_line_that_is_saved_as_it_was_changes_nothing(words: Words) -> None:
+    for one in shipped().values():
+        assert together([one]) == shipped(), one.code
+
+
+def test_a_correction_takes_no_word_of_the_same_root() -> None:
+    """Glasses are for the eyes: whoever adds a word there leaves the glass to drink from."""
+    eyewear = shipped()["eyewear"]
+    more = replace(eyewear, english=(*eyewear.english, "readers"))
+    assert together([more])["drinking-glass"] == shipped()["drinking-glass"]
+
+
+def test_a_lone_s_is_a_word_and_none_beside_another() -> None:
+    assert split("s") == ["s"]
+    assert split("women's shoes") == ["women", "shoes"]

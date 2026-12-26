@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD } from "@/lib/ui";
+import { firstSigns } from "@/lib/words-lang";
 
 /** How far back the list of searches looks. */
 const DAYS = 7;
@@ -20,9 +21,9 @@ export default async function SearchToolsPage({ params, searchParams }: PageProp
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const asked = await searchParams;
-  const q = typeof asked.q === "string" ? asked.q.slice(0, 100) : "";
+  const q = typeof asked.q === "string" ? firstSigns(asked.q, 100) : "";
   const only = asked.only === "staff" || asked.only === "off" ? asked.only : "all";
-  const page = Math.max(1, Math.min(200, Number(asked.page) || 1));
+  const page = Math.max(1, Math.min(200, Math.floor(Number(asked.page)) || 1));
   const t = await getMessages(lang);
   const api = await serverApi();
   const [zero, synonyms, listed, tree] = await Promise.all([

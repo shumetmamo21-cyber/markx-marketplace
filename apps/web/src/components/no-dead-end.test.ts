@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import type { SearchResult } from "@/lib/api/types";
+import { readFilters } from "@/lib/browse";
 import { startNamed } from "@/lib/listing";
+import { firstSigns } from "@/lib/words-lang";
 
 import { several } from "./admin/SearchWords";
 import { NoDeadEnd } from "./NoDeadEnd";
@@ -47,4 +49,10 @@ describe("no dead ends (D-169)", () => {
 it("takes the words of the staff's list however they are parted", () => {
   expect(several("ጫማ፣ ጫማዎች; ሸበጥ፤ ነጠላ ጫማ,\n  sandal ,")).toEqual(["ጫማ", "ጫማዎች", "ሸበጥ", "ነጠላ ጫማ", "sandal"]);
   expect(several(null)).toEqual([]);
+});
+
+it("cuts no sign in two, so that the words can stand in an address", () => {
+  const words = `${"a".repeat(99)}😀b`;
+  expect(encodeURIComponent(firstSigns(words, 100))).toBe(`${"a".repeat(99)}%F0%9F%98%80`);
+  expect(readFilters({ q: words }).q).toBe(firstSigns(words, 100));
 });

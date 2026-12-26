@@ -107,6 +107,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "staff.tell_of_orders": 0,  # nor of single orders (D-165)
         "staff.what_waits": 0,
         "sellers.activate_due_payout_accounts": 0,
+        "search.rebuild_older": 0,  # no document of an earlier version (D-169)
         "search.rebuild_all": 1,  # the one approved product
         "sellers.weekly_report": 0,  # the seller did not exist last week (D-069)
         "reviews.recount_all": 0,  # no review yet (D-066)
@@ -146,6 +147,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "orders.ask_about_the_road": (True, 0),
         "offers.mark_stale": (True, 1),
         "sellers.activate_due_payout_accounts": (True, 1),
+        "search.rebuild_older": (True, 0),
         "search.rebuild_all": (True, 1),
         "sellers.weekly_report": (True, 1),  # its first whole week has ended
         "reviews.recount_all": (True, 0),

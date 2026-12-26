@@ -12,16 +12,20 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
 from markx.amharic import texts
 from markx.audit.models import AuditLog
 from markx.catalog.models import ProductTranslation
+from markx.core.db import session_scope
 from markx.offers.models import Inventory
 from markx.search import selectors, service
 from markx.search.models import SearchDocument, SearchQuery, SearchWords
+from markx.search.vocabulary import lock_the_list
+from markx.worker.jobs import JOBS
 from markx.worker.runner import run_once
 from tests import market
 from tests.conftest import ApiClient, error_code
@@ -160,6 +164,43 @@ def test_a_brand_that_nobody_sells_is_named(shelf: DbSession, db: DbSession) -> 
     assert db.scalars(select(SearchQuery.result_count)).all() == [0]
 
 
+def test_a_filter_that_hides_them_is_no_missing_brand(shelf: DbSession, db: DbSession) -> None:
+    visitor = ApiClient()
+    hidden = visitor.get("/search", params={"q": "samsung phone", "max_price": 100}).json()
+    assert (hidden["total"], hidden["without"]) == (0, [])
+    assert visitor.get("/search", params={"q": "samsung phone"}).json()["total"] == 1
+
+
+def test_nothing_but_signs_finds_nothing(shelf: DbSession) -> None:
+    visitor = ApiClient()
+    for typed in ("s", "'s", "S s", "?!", "😀"):
+        assert visitor.get("/search", params={"q": typed}).json()["results"] == [], typed
+        assert visitor.get("/search/suggest", params={"q": typed}).json() == [], typed
+    # No words at all are every product, as before.
+    assert visitor.get("/search").json()["total"] == 10
+
+
+def test_what_an_earlier_version_wrote_is_written_anew_at_once(
+    shelf: DbSession, db: DbSession
+) -> None:
+    """A search document of before D-169 has the full words only, and no kind."""
+    db.execute(
+        update(SearchDocument).values(
+            tsv=func.to_tsvector("simple", SearchDocument.search_text), kinds=None, form=0
+        )
+    )
+    db.commit()
+    # Found already, by the word as it was typed.
+    assert "mens-shoes" in _slugs(shelf, "shoes")
+    unread = select(func.count()).select_from(SearchDocument).where(SearchDocument.kinds.is_(None))
+    assert db.scalar(unread) == 10
+    assert service.rebuild_older(db) == 10
+    db.commit()
+    assert db.scalar(unread) == 0
+    assert service.rebuild_older(db) == 0
+    assert "search.rebuild_older" in {job.name for job in JOBS}
+
+
 def test_a_category_without_goods_leads_to_what_is_near(shelf: DbSession) -> None:
     visitor = ApiClient()
     bags = visitor.get("/search", params={"category": "bags-and-jewellery"}).json()
@@ -268,6 +309,19 @@ def test_a_change_of_the_list_reads_its_goods_anew(shelf: DbSession, db: DbSessi
     assert "phone-case" in kinds["Phone case, silicone"]
 
 
+def test_two_who_change_the_list_do_it_one_after_the_other(shelf: DbSession, db: DbSession) -> None:
+    """Whoever is second waits until the first is done, so the newest time in the table is that
+    of the last change, and nobody keeps an older list for the newest."""
+    with session_scope() as first:
+        lock_the_list(first)
+        db.execute(text("set local lock_timeout = '200ms'"))
+        with pytest.raises(OperationalError):
+            lock_the_list(db)
+    db.rollback()
+    lock_the_list(db)
+    db.rollback()
+
+
 def test_what_does_not_fit_is_refused(shelf: DbSession, db: DbSession) -> None:
     tuner = staff_client(db, "0911000300", StaffRole.CATALOGUE)
     path = "/admin/search/words"
@@ -277,6 +331,8 @@ def test_what_does_not_fit_is_refused(shelf: DbSession, db: DbSession) -> None:
         ({"amharic": ["ገበርቻ"]}, "word_needs_latin"),
         ({"english": []}, "words_empty"),
         ({"english": ["charger"]}, "word_exists"),
+        # It stands in the list already, among the words for a phone.
+        ({"english": ["mobile"], "amharic": ["ተንቀሳቃሽ"]}, "word_exists"),
         ({"english": ["one two three four five six"]}, "word_too_long"),
         ({"english": ["blorb"], "broader": ["nothing"]}, "word_not_found"),
         ({"english": ["blorb"], "category": "nothing"}, "category_not_found"),

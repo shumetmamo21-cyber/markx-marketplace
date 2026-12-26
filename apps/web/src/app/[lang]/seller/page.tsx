@@ -13,6 +13,7 @@ import { getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
+import { firstSigns } from "@/lib/words-lang";
 
 import { sellerLanding, sellerMenu } from "./[sellerId]/menu";
 
@@ -28,7 +29,7 @@ export default async function SellerEntry({ params, searchParams }: PageProps<"/
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const words = (await searchParams).sell;
-  const sell = typeof words === "string" && words.trim() ? `sell=${encodeURIComponent(words.trim().slice(0, 100))}` : "";
+  const sell = typeof words === "string" && words.trim() ? `sell=${encodeURIComponent(firstSigns(words.trim(), 100))}` : "";
   const me = await getSignedIn();
   if (!me) redirect(`/${lang}/sign-in?next=${sell ? encodeURIComponent(`/${lang}/seller?${sell}`) : `/${lang}/seller`}`);
   const t = await getMessages(lang);

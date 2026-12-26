@@ -11,8 +11,9 @@ from threading import Lock
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from markx.core.ethiopic import normalize_text
 from markx.search.models import SearchSynonym, SearchWords
-from markx.search.words import Meaning, Words, root, shipped, split
+from markx.search.words import Meaning, Words, shipped
 
 _Stamp = tuple[int, datetime | None, int, datetime | None]
 _lock = Lock()
@@ -31,8 +32,13 @@ def _stamp(db: Session) -> _Stamp:
     return row[0], row[1], row[2], row[3]
 
 
-def _key(term: str) -> tuple[str, ...]:
-    return tuple(root(word) for word in split(term))
+# "MXSV": whoever changes the list holds it until the change is there. So the newest time in the
+# table is always that of the last change, and no process keeps an older list for the newest.
+_LIST_LOCK = 0x4D585356
+
+
+def lock_the_list(db: Session) -> None:
+    db.execute(select(func.pg_advisory_xact_lock(_LIST_LOCK)))
 
 
 def of_staff(row: SearchWords) -> Meaning:
@@ -43,14 +49,19 @@ def of_staff(row: SearchWords) -> Meaning:
 
 
 def together(written: Iterable[Meaning]) -> dict[str, Meaning]:
-    """What staff wrote wins: over the line with the same code, and over every other line
-    that has one of their words."""
+    """What staff wrote wins: over the line with the same code, and a word that they gave to a
+    meaning belongs to it alone. A word that MarkX's own line had too stays where it was."""
     by_staff = {one.code: one for one in written}
-    theirs = {_key(term) for one in by_staff.values() if one.is_active
-              for _, term in one.terms()}  # fmt: skip
+    given = {
+        normalize_text(term)
+        for one in by_staff.values()
+        if one.is_active
+        for _, term in one.terms()
+        if normalize_text(term) not in _own_words(one.code)
+    }
 
     def left(terms: tuple[str, ...]) -> tuple[str, ...]:
-        return tuple(term for term in terms if _key(term) not in theirs)
+        return tuple(term for term in terms if normalize_text(term) not in given)
 
     out = dict(by_staff)
     for code, one in shipped().items():
@@ -61,6 +72,11 @@ def together(written: Iterable[Meaning]) -> dict[str, Meaning]:
     return out
 
 
+def _own_words(code: str) -> set[str]:
+    one = shipped().get(code)
+    return {normalize_text(term) for _, term in one.terms()} if one is not None else set()
+
+
 def current(db: Session) -> Words:
     global _kept
     stamp = _stamp(db)
@@ -68,6 +84,8 @@ def current(db: Session) -> Words:
     if kept is not None and kept[0] == stamp:
         return kept[1]
     with _lock:
+        if _kept is not None and _kept[0] == stamp:
+            return _kept[1]
         written = [of_staff(row) for row in db.scalars(select(SearchWords))]
         synonyms = db.execute(
             select(SearchSynonym.term_normalized, SearchSynonym.expansion_normalized)

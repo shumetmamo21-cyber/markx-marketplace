@@ -15162,7 +15162,7 @@ fail on the code before D-167.
 **Asked for by the founder on 26 December 2026** as part 1 of four, "a real market, right from beginning to end". A shop may
 write its goods in one language only; whoever typed the other one often found nothing. Branch `claude/fervent-feynman-bmfby2`,
 from `main` at `e832365`. **Builds on** D-051, D-052, D-057, D-123, D-140, D-157 and D-165. One migration (`0062`: two new
-tables, one new, empty column). **Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL values, P-169-1
+tables, two new columns). **Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL values, P-169-1
 to P-169-5, and no new question.
 
 **The founder accepts the PROVISIONAL values P-164-1 to P-164-3, P-165-1 to P-165-6, P-166-1 to P-166-6 and P-167-1 to P-167-8
@@ -15244,6 +15244,7 @@ than 0.12 seconds on the machine that built this; the test asks for 0.3.
 | `test_search.py` | The word that nobody knows is another one, for MarkX knows ሞባይል now. The test of the index for small mistakes asks the same of the function that uses it today |
 | `test_d157_the_list_of_the_amharic.py`, `test_d157_somebody_reads_all_the_amharic.py` | The list of texts has one file and one part more |
 | `test_protection.py` | The two new tables are among those that are read for figures |
+| `test_worker.py` | The worker's jobs are one more |
 | The journey `browsing` | A row of the home page may have a single product while there are few; no product stands in two rows |
 | `product-results.test.ts` | The answer of a search has three fields more |
 
@@ -15254,7 +15255,11 @@ None checks less than before.
 `tests/unit/test_d169_words.py`, `tests/api/test_d169_a_buyer_finds_it.py`, one in `test_d165_i_see_every_order.py`,
 `components/no-dead-end.test.ts` and the journey `e2e/find-it.mjs`. They fail on the code before D-169.
 
-REVIEW_D169
+**The independent review** ran 1,071 odd searches, 400 combinations of filters and pages, and found no error, no injection and
+nothing about anybody. It found, and this part repairs: until the hourly job, documents of the version before were found only
+in part (they are written anew within a minute now, `search.rebuild_older`); a brand that only a filter hid was called
+missing; one correction by staff could take a word from another line; the search for "s" showed everything; two members of
+staff who saved at the same moment; and an emoji at the end of long words.
 
 ### 10. What remains
 

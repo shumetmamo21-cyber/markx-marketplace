@@ -99,7 +99,7 @@ class _Wanted:
     def _typed(self, where: str) -> list[str]:
         roots = self.unit.roots
         if len(roots) == 1:
-            return [_phrase(roots, where)]
+            return [_phrase(roots, where), _phrase(self.unit.words, where)]
         return [_phrase(roots, where), _any_order(roots, where), _phrase(["".join(roots)], where)]
 
     def _parts(self, where: str) -> dict[int, list[str]]:
@@ -319,7 +319,7 @@ def plan(db: Session, normalized: str, *, typing: bool = False) -> Plan | None:
         begins: list[str] = []
         becomes: list[str] = []
         if len(unit.words) == 1 and (not unit.codes or unit.meant or (typing and is_last)):
-            begins = [unit.words[0]] if len(unit.words[0]) > 1 or typing else []
+            begins = [unit.words[0]] if len(unit.words[0]) > 1 else []
             if typing and not unit.codes and not is_theirs and not alike and is_last:
                 # "charg": what it may become. Nobody has said yet what they look for.
                 becomes = words.begins(unit.words[0])

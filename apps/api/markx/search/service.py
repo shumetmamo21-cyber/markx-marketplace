@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Sequence
+from itertools import batched
 from typing import Any
 
 from sqlalchemy import Text, cast, delete, event, func, inspect, literal, select
@@ -51,11 +52,16 @@ from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.orders.models import OrderItem, SellerOrder, SellerOrderStatus
 from markx.search.models import SearchDocument, SearchShopWord, SearchSynonym
 from markx.search.requests import asker, wish_of
-from markx.search.vocabulary import current
+from markx.search.vocabulary import current, lock_the_list
 from markx.search.words import near_keys, root, split
 from markx.sellers.models import Seller, SellerStatus
 
 TOPIC_REBUILD = "search.rebuild"
+# The form of the documents that this version writes. Whoever changes what stands in one counts it
+# up: `rebuild_older` then writes those of the version before anew, as soon as this one runs.
+FORM = 1
+# So many in one pass of the worker, which has other work too.
+OLDER_AT_ONCE = 500
 
 
 # -- building one document ---------------------------------------------------------
@@ -179,6 +185,7 @@ def rebuild_document(
         "search_text": search_text,
         "tsv": cast(tsv, TSVECTOR),
         "kinds": sorted(kinds) if kinds is not None else None,
+        "form": FORM,
         "skeleton_keys": skeleton_keys(search_text),
         "category_id": category.id,
         "category_path": category.path,
@@ -323,11 +330,12 @@ def _note_words(db: Session, spoken: set[str]) -> None:
     if not new:
         return
     db.execute(select(func.pg_advisory_xact_lock(_WORDS_LOCK)))
-    db.execute(
-        insert(SearchShopWord)
-        .values([{"word": word, "near": near_keys(word)} for word in new])
-        .on_conflict_do_nothing()
-    )
+    for some in batched(new, 5000, strict=False):
+        db.execute(
+            insert(SearchShopWord)
+            .values([{"word": word, "near": near_keys(word)} for word in some])
+            .on_conflict_do_nothing()
+        )
 
 
 def rebuild_all(db: Session) -> int:
@@ -342,6 +350,21 @@ def rebuild_all(db: Session) -> int:
     )
     spoken: set[str] = set()
     for product_id in sorted(ids):
+        rebuild_document(db, product_id, new_words=spoken)
+    _note_words(db, spoken)
+    return len(ids)
+
+
+def rebuild_older(db: Session) -> int:
+    """The documents that an earlier version wrote (D-169): the search reads them only in part."""
+    ids = db.scalars(
+        select(SearchDocument.product_id)
+        .where(SearchDocument.form < FORM)
+        .order_by(SearchDocument.product_id)
+        .limit(OLDER_AT_ONCE)
+    ).all()
+    spoken: set[str] = set()
+    for product_id in ids:
         rebuild_document(db, product_id, new_words=spoken)
     _note_words(db, spoken)
     return len(ids)
@@ -453,7 +476,9 @@ def add_synonym(db: Session, actor: Actor, *, term: str, expansion: str) -> Sear
         raise ValidationFailed("synonym_same", "A word cannot be its own synonym.")
     if db.scalar(select(SearchSynonym.id).where(SearchSynonym.term_normalized == term_normalized)):
         raise Conflict("synonym_exists", "That word already has a synonym.")
+    lock_the_list(db)
     synonym = SearchSynonym(
+        created_at=func.clock_timestamp(),
         term=term.strip(), term_normalized=term_normalized,
         expansion=expansion.strip(), expansion_normalized=expansion_normalized,
     )  # fmt: skip
@@ -467,6 +492,7 @@ def add_synonym(db: Session, actor: Actor, *, term: str, expansion: str) -> Sear
 
 
 def remove_synonym(db: Session, actor: Actor, synonym_id: uuid.UUID) -> None:
+    lock_the_list(db)
     synonym = db.get(SearchSynonym, synonym_id)
     if synonym is None:
         raise NotFound("synonym_not_found", "That synonym was not found.")

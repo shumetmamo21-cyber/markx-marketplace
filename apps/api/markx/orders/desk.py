@@ -161,7 +161,7 @@ def orders(
                 "delivery_method": row.mode,
                 "since": row.since or row.SellerOrder.created_at,
                 "reason": row.reason,
-                "buyer_got_it": row.buyer_got_it and row.reason in ("failed", "on_the_road"),
+                "buyer_got_it": row.buyer_got_it and row.reason == "failed",
                 "answer_until": row.SellerOrder.response_deadline
                 if row.reason == "unanswered"
                 else None,

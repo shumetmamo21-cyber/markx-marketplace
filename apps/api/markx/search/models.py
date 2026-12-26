@@ -67,6 +67,8 @@ class SearchDocument(Base):
     # What it is, by its name or else by its category: codes of `words.py`, with every broader
     # one. None: its name says something that the list does not know (D-169).
     kinds: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # `service.FORM` of the version that wrote it.
+    form: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     category_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     category_path: Mapped[str] = mapped_column(Text, nullable=False)
     brand_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

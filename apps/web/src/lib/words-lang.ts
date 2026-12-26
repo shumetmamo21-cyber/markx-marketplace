@@ -37,3 +37,7 @@ export function corrected(was: { en: string; am: string }, now: { en: string; am
   const other = page === "am" ? "en" : "am";
   return was.en === was.am && !now[other] ? { [page]: now[page] } : now;
 }
+
+/** The first `most` signs of somebody's words, none of them cut in two: an emoji is two halves to
+ * the browser, and one of them alone is no address. */
+export const firstSigns = (words: string, most: number): string => Array.from(words).slice(0, most).join("");
