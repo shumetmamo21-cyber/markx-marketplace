@@ -115,7 +115,7 @@ def pressed(
     if kept is None or order is None:
         return listing(db, telegram_id, language)
     if not replay:
-        keeping.hear(db, kept, on=found.group(1) == "a")
+        keeping.hear_in_telegram(db, kept, on=found.group(1) == "a")
     on = kept.stopped_at is None
     return _message(
         telegram_id,

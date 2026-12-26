@@ -157,7 +157,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // `useOrdering` behind them. The guest types a name, a delivery address and a
 // phone number; the API prices everything, checks every limit and the bot
 // check, and answers with the order's code and its secure tracking link, which
-// is all a guest gets. Nothing is saved in the browser but the cart MarkX
+// the guest may then keep (`KeepOrder.tsx`, D-167). Nothing is saved in the browser but the cart MarkX
 // already keeps and, in this tab, the key of the last order (`guest-order.ts`).
 // `intro`: the page's heading, until the order is placed. `empty`: what the
 // page says while nothing is in the cart.

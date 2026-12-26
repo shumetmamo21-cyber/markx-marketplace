@@ -14,6 +14,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import Session, User
+from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.kept import news as kept_news
@@ -550,6 +551,52 @@ def test_kept_in_both_it_comes_in_telegram_and_by_email_only_when_telegram_says_
     assert _news(db)[-1][:2] == ("order.delivery_failed", "accepted")
 
 
+def test_nothing_more_in_telegram_is_nothing_more_by_email_too(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
+) -> None:
+    """D-168: where an order is kept in both, the button under a message in Telegram ended the
+    news there, and they came by email from then on."""
+    order = Kept(bazaar, db)
+    order.by_email()
+    said = order.start()
+    _work()
+    stopped = _press(_buttons(said)["Tell me nothing more of it"])
+    order.shop("confirm")
+    _work()
+    assert _news(db) == [("kept.link", "accepted", None)]
+    assert len(_mails(email_on)) == 1
+    # "Tell me again" brings back both, and still one message.
+    _press(_buttons(stopped)["Tell me again"])
+    state = order.state()
+    assert (state["in_telegram"], state["email_to"]) == (True, "g•••t@example.com")
+    order.shop("ready", "dispatch")
+    _work()
+    assert len(_mails(email_on)) == 1
+    assert _news(db)[-1] == ("order.out_for_delivery", "accepted", None)
+    # What was ended in the email itself stays ended.
+    links = _links(_mails(email_on)[0])
+    _end(links[f"No more emails about order {order.code}"])
+    _press(_buttons(said)["Tell me nothing more of it"])
+    _press(_buttons(stopped)["Tell me again"])
+    assert (order.state()["in_telegram"], order.state()["email_to"]) == (True, None)
+
+
+def test_goods_that_went_back_are_found_while_markx_still_asks(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
+) -> None:
+    order = Kept(bazaar, db)
+    order.by_email()
+    _work()
+    order.shop("confirm", "ready", "dispatch", "delivery-failed", "return")
+    _work()
+    before = len(_mails(email_on))
+    assert order.state()["open"]  # "Did you get this order?" can still be answered
+    _lost(GUEST)
+    _work()
+    assert len(_mails(email_on)) == before + 1
+    assert not kept.is_open(db, order.order, datetime.now(UTC) + timedelta(days=8))
+
+
 def _sender_of(monkeypatch: pytest.MonkeyPatch) -> Any:
     from markx.worker import outbox
 
@@ -642,6 +689,17 @@ def test_without_email_or_a_bot_nothing_of_it_is_offered(db: DbSession) -> None:
     assert error_code(order.by_email()) == "email_sending_off"
     assert error_code(_lost(GUEST)) == "email_sending_off"
     assert ApiClient().get("/guest-orders/lost").json() == {"telegram_link": None, "email": False}
+
+
+def test_without_a_part_of_the_days_emails_the_way_by_email_is_not_offered(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
+) -> None:
+    order = Kept(bazaar, db)
+    with session_scope() as session:
+        settings_store.set_setting(session, "email.daily_order_news", 0)
+    assert not order.state()["email_offered"]
+    assert error_code(order.by_email()) == "email_sending_off"
+    assert ApiClient().get("/guest-orders/lost").json()["email"] is False
 
 
 # -- what stays, and what goes --------------------------------------------------------------------------------

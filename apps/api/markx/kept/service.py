@@ -118,14 +118,17 @@ def _part_is_open() -> exists:  # type: ignore[valid-type]
 
 
 def is_open(db: Session, order: Order, now: datetime) -> bool:
-    """Whether something can still happen with it, and its link still works."""
-    return now < link_ends(order) and bool(
-        db.scalar(
-            select(
-                exists().where(SellerOrder.order_id == order.id, SellerOrder.status.not_in(OVER))
-            )
-        )
-    )
+    """Whether something can still happen with it, and its link still works: also while MarkX asks
+    "Did you get this order?" about goods that are back in the shop (D-134)."""
+    from markx.orders import received
+
+    if now >= link_ends(order):
+        return False
+    parts = db.scalars(select(SellerOrder).where(SellerOrder.order_id == order.id)).all()
+    if any(part.status not in OVER for part in parts):
+        return True
+    asked = [(received.latest(db, part.id), part.status) for part in parts]
+    return any(one is not None and received.may_answer(one, status, now) for one, status in asked)
 
 
 # -- what a page shows ---------------------------------------------------------------------------
@@ -178,7 +181,7 @@ def state(db: Session, order: Order, *, now: datetime | None = None) -> State:
         open=going,
         telegram_link=_bot(telegram_token(order, now)) if going and telegram_offered() else None,
         in_telegram=_heard(here),
-        email_offered=going and email_links.offered(db).on,
+        email_offered=going and email_offered(db),
         email_to=masked(there.email)
         if there is not None and there.email and _heard(there)
         else None,
@@ -302,11 +305,35 @@ def hear(db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None)
     db.flush()
 
 
+def hear_in_telegram(
+    db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None
+) -> None:
+    """The button under a message in Telegram. "Nothing more" ends the news of this order, also
+    those that would come by email instead (D-168); "again" brings back what it ended."""
+    now = now or _now()
+    there = db.scalar(
+        select(KeptOrder)
+        .where(KeptOrder.order_id == kept.order_id, KeptOrder.channel == KeptChannel.EMAIL.value)
+        .with_for_update()
+    )
+    together = there is not None and (
+        there.stopped_at == kept.stopped_at if on else there.stopped_at is None
+    )
+    hear(db, kept, on=on, now=now)
+    if there is not None and together:
+        hear(db, there, on=on, now=now)
+
+
 # -- email ----------------------------------------------------------------------------------------
 
 
+def email_offered(db: Session) -> bool:
+    """Not where staff give the news of orders no emails at all (P-166-1)."""
+    return email_links.offered(db).on and email.parts(db).orders > 0
+
+
 def _refuse_without_email(db: Session) -> None:
-    if not email_links.offered(db).on:
+    if not email_offered(db):
         raise AppError(
             "email_sending_off", "MarkX does not send email yet. Use another way.", status_code=403
         )

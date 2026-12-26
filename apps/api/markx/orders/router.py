@@ -24,7 +24,6 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 
-from markx.accounts import email_links
 from markx.accounts.deps import (
     CurrentPrincipal,
     OptionalPrincipal,
@@ -382,7 +381,7 @@ def place_guest_order(
 ) -> GuestOrderOut:
     """Place a guest's order: 201 the first time; 200 with the same order
     when the same browser sends the same idempotency key again. The answer
-    is the order's code and its secure tracking link, and nothing more: no
+    is the order's code and its secure tracking link: no
     account is made, found or signed in, whatever the phone number."""
     _refuse_signed_in(principal)
     token = request.cookies.get(CART_COOKIE)
@@ -787,7 +786,7 @@ def guest_keeps_the_order_by_email(
 
 @router.get("/guest-orders/lost", response_model=LostOrderWaysOut, tags=["orders"])
 def how_a_guest_finds_an_order_again(db: Db) -> LostOrderWaysOut:
-    return LostOrderWaysOut(telegram_link=kept.bot_link(), email=email_links.offered(db).on)
+    return LostOrderWaysOut(telegram_link=kept.bot_link(), email=kept.email_offered(db))
 
 
 @router.post("/guest-orders/lost", response_model=Ok, status_code=202, tags=["orders"])

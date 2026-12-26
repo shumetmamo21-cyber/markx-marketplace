@@ -109,9 +109,9 @@ These come from the blueprint (sections M.3, N and Q.1) and from the founder.
 - **A shipment changes only through `_track`** in `markx/orders/service.py`,
   and the handover code is never stored, logged or shown to anyone but the
   buyer: the signed-in buyer's page, and a guest's own tracking link
-  (D-044, D-108). A tracking link does one thing besides showing the order:
-  on a guest's order, it cancels a shop's part before the shop answers
-  (`cancel_by_guest`, D-109). `commit_stock` is called only from
+  (D-044, D-108). Besides showing the order, a tracking link lets a guest
+  keep it in Telegram or by email (D-167), and cancel a shop's part before
+  the shop answers (`cancel_by_guest`, D-109). `commit_stock` is called only from
   `_commit_held_stock`, which completion and a refund without the goods use.
 - **The rider's link** (D-161) opens one parcel while it is on its way. Its token
   is derived, never stored or logged, and comes in the body of a call; `_track`

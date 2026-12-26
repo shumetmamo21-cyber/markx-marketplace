@@ -3193,7 +3193,7 @@ export interface paths {
          * Place Guest Order
          * @description Place a guest's order: 201 the first time; 200 with the same order
          *     when the same browser sends the same idempotency key again. The answer
-         *     is the order's code and its secure tracking link, and nothing more: no
+         *     is the order's code and its secure tracking link: no
          *     account is made, found or signed in, whatever the phone number.
          */
         post: operations["place_guest_order_api_v1_checkout_guest_post"];
