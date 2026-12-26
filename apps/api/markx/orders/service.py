@@ -2476,13 +2476,13 @@ def _dispatch(
     )  # fmt: skip
     if shipment.dispatched_at is None:
         shipment.dispatched_at = now
-    if rider_name is not None:
-        shipment.rider_name = rider_name
-    if rider_phone is not None:
-        try:
-            shipment.rider_phone = normalize_phone(rider_phone)
-        except InvalidPhoneNumber as exc:
-            raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
+    # Whoever goes this time, and nobody of an earlier try: the link is sent to this number
+    # (D-163).
+    shipment.rider_name = rider_name
+    try:
+        shipment.rider_phone = normalize_phone(rider_phone) if rider_phone is not None else None
+    except InvalidPhoneNumber as exc:
+        raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
     shipment.failure_reason = None
     _track(db, shipment, ShipmentStatus.OUT_FOR_DELIVERY, actor_type=actor_type, actor_user_id=actor_user_id)  # fmt: skip
     rider_links.make(

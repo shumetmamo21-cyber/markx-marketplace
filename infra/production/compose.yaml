@@ -155,6 +155,10 @@ services:
       - --no-proxy-headers
       - --no-server-header
       - --timeout-graceful-shutdown=20
+      # D-163: an idle connection is ended by whoever stands in front (nginx after 60
+      # seconds, Node after 5), never by the API: it could do so in the very moment a
+      # press of somebody is sent on it, and that press would end in an error.
+      - --timeout-keep-alive=75
     env_file:
       - ${MARKX_CONFIG_DIR:-/etc/markx}/api.env
     environment: *api-environment

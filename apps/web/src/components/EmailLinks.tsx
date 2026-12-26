@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
 import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { type EmailLinkKind, emailLink, forgetLink, putAway } from "@/lib/email-link";
+import { type EmailLinkKind, emailLink, forgetLink, keepOpened, putAway } from "@/lib/email-link";
 import { type ConfirmWords, emailProblem, type ForgotWords, hintFor, type ResetWords } from "@/lib/email-sign-in";
 import { type ErrorTexts, fill, type Locale } from "@/lib/i18n";
 import { BUTTON_QUIET } from "@/lib/ui";
@@ -72,15 +72,20 @@ export function ForgotForm({ lang, t, minutes, siteKey }: { lang: Locale; t: T<F
   );
 }
 
-function onNewLink(change: () => void) {
-  window.addEventListener("hashchange", change);
-  return () => window.removeEventListener("hashchange", change);
+function onNewLink(kind: EmailLinkKind, change: () => void) {
+  const opened = (event: HashChangeEvent) => {
+    keepOpened(window, kind, event.newURL);
+    change();
+  };
+  window.addEventListener("hashchange", opened);
+  return () => window.removeEventListener("hashchange", opened);
 }
 
 /** The link this page was opened with: undefined until the page runs in the
  * browser (the server never sees it), null when there is none. */
 export function useEmailLink(kind: EmailLinkKind): string | null | undefined {
-  const token = useSyncExternalStore<string | null | undefined>(onNewLink, () => emailLink(window, kind), () => undefined);
+  const listen = useCallback((change: () => void) => onNewLink(kind, change), [kind]);
+  const token = useSyncExternalStore<string | null | undefined>(listen, () => emailLink(window, kind), () => undefined);
   // Every time the page is drawn, not only the first: signing out here makes
   // Next.js write the address the page was opened with back, link and all. And
   // one moment later, since it follows changes of the address only from then on.

@@ -98,6 +98,18 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-160 to D-162 (26 December 2026, D-163)
+
+Branch `claude/inspiring-meitner-ct7ure-part4`, from `main` at `aac6be2`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-163.
+
+**For the founder, in plain words:** a rider who opens a second link in the same place sees the right one, also on a slow
+phone. When a shop sends an order again, it types the rider's name and number again; the rider before is no longer
+written there. **What needs you:** the value P-163-1.
+
+**For the next engineer:** what a page opened with a link must do when another one is opened in its tab stands in
+`keepOpened` (`lib/email-link.ts`); the browser's `hashchange` event is the only sure word on where it led.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000 — How far MarkX is, on the founder's phone (25 December 2026, D-162)
 
 Part 3 of the founder's request of the evening of 25 December 2026. Branch

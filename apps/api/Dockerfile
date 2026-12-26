@@ -119,4 +119,6 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=6 \
 # --timeout-graceful-shutdown: on SIGTERM, requests in flight get 20 seconds
 # to finish before the process exits (the production Compose file allows 30).
 # --no-server-header: responses do not advertise the server software (D-091).
-CMD ["uvicorn", "markx.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-server-header", "--timeout-graceful-shutdown", "20"]
+# --timeout-keep-alive: longer than whoever stands in front keeps an idle connection, so that
+# none is ended here while a press of somebody is on its way on it (D-163).
+CMD ["uvicorn", "markx.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-server-header", "--timeout-graceful-shutdown", "20", "--timeout-keep-alive", "75"]
