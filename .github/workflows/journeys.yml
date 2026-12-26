@@ -615,7 +615,9 @@ jobs:
         run: node e2e/news-by-email.mjs "$RUNNER_TEMP/shots"
       # D-167: a buyer without an account keeps the order in Telegram or by email, hears there
       # what becomes of it, ends that with one press, and finds the order again after closing
-      # everything. The same two stand-ins as in the steps before.
+      # everything. The same two stand-ins as in the steps before. Journeys before this one
+      # cancelled guests' orders from this address, and after three they pause (D-109; tested
+      # in tests/api): this one gets room for its order, and then the real value is back.
       - name: A guest keeps the order and finds it again (Telegram and the mail server played by the journey)
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
@@ -625,8 +627,16 @@ jobs:
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
           MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
-        working-directory: apps/web
-        run: node e2e/keep-order.mjs "$RUNNER_TEMP/shots"
+        run: |
+          cancellations() {
+            (cd apps/api && uv run python -c "from markx.core import settings_store
+          from markx.core.db import session_scope
+          with session_scope() as db:
+              settings_store.set_setting(db, 'orders.cancellations_before_cooldown', $1)")
+          }
+          cancellations 20
+          (cd apps/web && node e2e/keep-order.mjs "$RUNNER_TEMP/shots")
+          cancellations 3
       - name: Email off again
         if: always()
         run: $COMPOSE up -d --wait api
