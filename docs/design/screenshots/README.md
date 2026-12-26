@@ -39,3 +39,4 @@ The names say what a picture shows:
 - [Two Telegram numbers on one phone, and the names of a detail](two-numbers.md): 6 pages
 - [The rider gets a link for one delivery](rider-link.md): 10 pages
 - [Before real customers](before-customers.md): 4 pages
+- [The rider finds the door](the-door.md): 11 pages

@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000 — The rider finds the door, and small things (26 December 2026, D-164)
+
+Part 1 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k`, from `main` at `f2f44c6`. **Nothing
+deployed.** Details: `docs/DECISIONS.md`, D-164.
+
+**For the founder, in plain words:**
+
+1. **A buyer who stands at the door** presses "Use the place where I am now" beside the address. The shop and its rider then
+   have "Open the map".
+2. **A parcel that goes out again:** "Send with a rider", then "The same rider as before", then send.
+3. **What needs you:** the values P-164-1 to P-164-3, and one try on two real phones.
+
+**For the next engineer:** the browser calls the API through its own small client (`lib/api/browser.ts`), typed as
+`openapi-fetch`; whoever needs more of that package there adds it to the small one, and to the test that compares the two. Each
+`import()` in a page costs about 1 KB for its own loader and headers: for less than 2 KB of code it is not worth it.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-160 to D-162 (26 December 2026, D-163)
 
 Branch `claude/inspiring-meitner-ct7ure-part4`, from `main` at `aac6be2`. **Nothing deployed.** Details:

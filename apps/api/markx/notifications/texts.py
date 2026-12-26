@@ -296,7 +296,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "ወይም «አይ» ይበሉ። ቀጥሎ የሚሆነውንም እዚያ ያያሉ።",
     },
     # The rider said so on the page of the link (D-161), and not the shop (D-164).
-    "order.rider_did_not_deliver": {
+    "order.delivery_failed_by_rider": {
         "en": "MarkX: the rider says that the delivery of order {code} did not succeed. Did you get "
         "this order? Please say yes or no on your order page, within {answer_days} days. It also shows what "
         "happens next.",

@@ -341,6 +341,13 @@ jobs:
         working-directory: apps/web
         run: node e2e/rider-link.mjs "$RUNNER_TEMP/shots"
 
+      # D-164: a buyer's and a guest's address with the place where the phone is, taken with a
+      # press; the shop and the rider open the phone's own map; who said that it did not work, and
+      # who the rider was each time. It leaves one returned order of a guest in the demo data.
+      - name: The rider finds the door
+        working-directory: apps/web
+        run: node e2e/the-door.mjs "$RUNNER_TEMP/shots"
+
       # D-114: a demo shop lists an item made to order from its phone (a
       # photo, the words, "made to order" with the days, delivery, and the
       # list of things never sold, confirmed); it is live at once and one
@@ -786,6 +793,11 @@ jobs:
       - name: The rider gets a link for one delivery
         working-directory: apps/web
         run: node e2e/rider-link.mjs "$RUNNER_TEMP/shots"
+
+      # D-164: every phone has its own way to say where it is, and its own map.
+      - name: The rider finds the door
+        working-directory: apps/web
+        run: node e2e/the-door.mjs "$RUNNER_TEMP/shots"
 
       # D-157: the reader may have an iPhone, or a small and slow phone.
       - name: Somebody reads all the Amharic

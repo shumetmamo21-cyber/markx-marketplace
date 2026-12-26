@@ -2665,7 +2665,7 @@ def delivery_failed(
     by_rider = actor_type == ActorType.RIDER
     received.ask(db, seller_order, ReceivedCause.FAILED, now=now, by_rider=by_rider)
     # The buyer reads who said so (D-164).
-    template = "order.rider_did_not_deliver" if by_rider else "order.delivery_failed"
+    template = "order.delivery_failed_by_rider" if by_rider else "order.delivery_failed"
     _notify_buyer(db, seller_order, _parent(db, seller_order), template)
     return seller_order
 

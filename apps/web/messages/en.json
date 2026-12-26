@@ -2374,7 +2374,7 @@
     "order_ended_by_staff_for_seller": "MarkX staff ended order {code}, whose buyer said they had paid. Read the reason; you can answer it for {days} days.",
     "rules_buyers": "MarkX has published version {version} of its terms for buyers. It holds from {day}. Tap to read it. There is nothing you need to do.",
     "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do.",
-    "order_rider_did_not_deliver": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no."
+    "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
