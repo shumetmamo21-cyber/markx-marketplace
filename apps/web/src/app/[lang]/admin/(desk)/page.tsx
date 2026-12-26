@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
+import { PageLink } from "@/components/PageLink";
 import { Rows } from "@/components/Rows";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -9,7 +10,7 @@ import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
-import { CARD, HEADING } from "@/lib/ui";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 import { adminGroups } from "./menu";
 
@@ -56,6 +57,7 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
               </div>
             ))}
           </dl>
+          <PageLink href={`/${lang}/admin/before-customers`} className={LINK}>{t.launch.open}</PageLink>
         </section>
       ) : null}
     </div>

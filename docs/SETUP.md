@@ -768,6 +768,8 @@ MARKX_DEMO_TOTP_SECRET=SECRET node e2e/two-numbers.mjs  # another Telegram accou
                                # test-only Telegram values named at its top
 MARKX_DEMO_TOTP_SECRET=SECRET node e2e/rider-link.mjs  # the shop, its rider with only a
                                # link, the buyer and staff (D-161)
+MARKX_DEMO_TOTP_SECRET=SECRET node e2e/before-customers.mjs  # the twelve marks before
+                               # real customers, and what the founder says (D-162)
 node e2e/main-journeys.mjs     # the main journeys in one file; needs the test-only
                                # Telegram values named at its top, MARKX_BROWSER for
                                # the engine, MARKX_PHONE=small-and-slow for that phone

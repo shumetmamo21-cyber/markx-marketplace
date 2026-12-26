@@ -42,11 +42,12 @@
   come back with a link too (D-158); all four were checked together (D-159); the visit to Google Cloud
   speaks at once, somebody of the staff with two Telegram numbers changes to the right one with one
   press, and staff correct the names of a product's details (D-160); the rider of an order gets a link
-  that shows where to bring it, and hands it over with the buyer's code (D-161).
+  that shows where to bring it, and hands it over with the buyer's code (D-161);
+  the super administrator sees on one page how far MarkX is from real customers (D-162).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-161 was deployed by the
+version the founder last put there; **none of D-126 to D-162 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -157,6 +158,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## How far MarkX is, on the founder's phone (25 December 2026, D-162)
+
+Part 3 of the founder's request of the evening of 25 December 2026, branch
+`claude/inspiring-meitner-ct7ure-part3`, from `main` at `0140e0b`. "Before real customers", linked from the first goal on
+"Today", shows the twelve marks of the blueprint's section 7.1: what MarkX reads itself, what only the founder can say,
+with a note, the name and the day, and the next step of each. One migration (`0057`), four PROVISIONAL values.
+**Nothing was deployed.** Details: `docs/DECISIONS.md`, D-162.
 
 ## The rider gets a link (25 December 2026, D-161)
 

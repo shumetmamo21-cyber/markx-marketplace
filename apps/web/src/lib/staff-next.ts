@@ -3,7 +3,7 @@ import { safeNext } from "./safe-next";
 /** The pages of the staff area by the first word after `/admin/`, but for its sign-in.
  * `staff-next.test.ts` keeps the list in step with the folders of `admin/(desk)`. */
 export const STAFF_PAGES = new Set([
-  "accounts", "amharic", "asked-for", "audit", "bills", "catalog", "dashboard", "data-requests", "delivery", "dispatch", "exports",
+  "accounts", "amharic", "asked-for", "audit", "before-customers", "bills", "catalog", "dashboard", "data-requests", "delivery", "dispatch", "exports",
   "fees", "invitations", "listings", "more", "my-sign-in", "ops", "orders", "pictures", "problems", "products", "reports", "reviews", "rules",
   "search", "sellers", "settings", "setup", "shops-to-call", "staff", "without-sale",
 ]);

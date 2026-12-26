@@ -6829,6 +6829,216 @@
         "title": "JobOut",
         "type": "object"
       },
+      "LaunchFactOut": {
+        "description": "What MarkX reads itself (D-162). `yes` is null when it cannot tell.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "have": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Have"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "yes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yes"
+          }
+        },
+        "required": [
+          "key",
+          "yes",
+          "have",
+          "of",
+          "day",
+          "missing"
+        ],
+        "title": "LaunchFactOut",
+        "type": "object"
+      },
+      "LaunchMarkOut": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchFactOut"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "said": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchSaidOut"
+            },
+            "title": "Said",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "not_done",
+              "not_known"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "state",
+          "facts",
+          "said",
+          "next"
+        ],
+        "title": "LaunchMarkOut",
+        "type": "object"
+      },
+      "LaunchMarksOut": {
+        "description": "The twelve marks of the gate before real customers (the blueprint, 7.1).",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchMarkOut"
+            },
+            "title": "Marks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "done",
+          "marks"
+        ],
+        "title": "LaunchMarksOut",
+        "type": "object"
+      },
+      "LaunchSaidOut": {
+        "description": "What only the founder can say, with the note, the name and the moment, or nothing yet.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "key",
+          "note",
+          "by",
+          "at"
+        ],
+        "title": "LaunchSaidOut",
+        "type": "object"
+      },
+      "LaunchSayIn": {
+        "properties": {
+          "note": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "LaunchSayIn",
+        "type": "object"
+      },
       "LegalOut": {
         "additionalProperties": false,
         "properties": {
@@ -19175,6 +19385,152 @@
           }
         },
         "summary": "Audit Log",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/before-customers": {
+      "get": {
+        "description": "How far MarkX is from real customers (D-162): twelve marks, each from what MarkX reads\nitself and from what only the founder can say.",
+        "operationId": "before_customers_api_v1_admin_before_customers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchMarksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Before Customers",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/before-customers/{item}": {
+      "delete": {
+        "description": "`at`: when what is taken back was said, as the page shows it.",
+        "operationId": "take_back_before_customers_api_v1_admin_before_customers__item__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "enum": [
+                "legal",
+                "lawyer",
+                "secrets",
+                "key",
+                "monitor",
+                "devices",
+                "test_data",
+                "wanted"
+              ],
+              "title": "Item",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "At",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchMarksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Back Before Customers",
+        "tags": [
+          "admin: operations"
+        ]
+      },
+      "put": {
+        "description": "The founder says it, with a short note. What MarkX reads itself has no such address.",
+        "operationId": "say_before_customers_api_v1_admin_before_customers__item__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "enum": [
+                "legal",
+                "lawyer",
+                "secrets",
+                "key",
+                "monitor",
+                "devices",
+                "test_data",
+                "wanted"
+              ],
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchSayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchMarksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Before Customers",
         "tags": [
           "admin: operations"
         ]

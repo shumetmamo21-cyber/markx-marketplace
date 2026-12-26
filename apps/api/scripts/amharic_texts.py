@@ -123,6 +123,7 @@ STAFF_AREA = {
     "/admin/delivery": "admin.navDelivery",
     "/admin/settings": "admin.navSettings",
     "/admin/audit": "admin.navAudit",
+    "/admin/before-customers": "launch.title",
     "/admin/rules": "admin.navRules",
     "/admin/rules/[kind]": "admin.navRules",
     "/admin/rules/[kind]/print": "admin.navRules",

@@ -263,6 +263,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/before-customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Before Customers
+         * @description How far MarkX is from real customers (D-162): twelve marks, each from what MarkX reads
+         *     itself and from what only the founder can say.
+         */
+        get: operations["before_customers_api_v1_admin_before_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/before-customers/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say Before Customers
+         * @description The founder says it, with a short note. What MarkX reads itself has no such address.
+         */
+        put: operations["say_before_customers_api_v1_admin_before_customers__item__put"];
+        post?: never;
+        /**
+         * Take Back Before Customers
+         * @description `at`: when what is taken back was said, as the page shows it.
+         */
+        delete: operations["take_back_before_customers_api_v1_admin_before_customers__item__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/bills": {
         parameters: {
             query?: never;
@@ -8801,6 +8846,69 @@ export interface components {
              */
             next_run_at: string;
         };
+        /**
+         * LaunchFactOut
+         * @description What MarkX reads itself (D-162). `yes` is null when it cannot tell.
+         */
+        LaunchFactOut: {
+            /** Day */
+            day: string | null;
+            /** Have */
+            have: number | null;
+            /** Key */
+            key: string;
+            /** Missing */
+            missing: string[];
+            /** Of */
+            of: number | null;
+            /** Yes */
+            yes: boolean | null;
+        };
+        /** LaunchMarkOut */
+        LaunchMarkOut: {
+            /** Facts */
+            facts: components["schemas"]["LaunchFactOut"][];
+            /** Next */
+            next: string | null;
+            /** Number */
+            number: number;
+            /** Said */
+            said: components["schemas"]["LaunchSaidOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "not_done" | "not_known";
+        };
+        /**
+         * LaunchMarksOut
+         * @description The twelve marks of the gate before real customers (the blueprint, 7.1).
+         */
+        LaunchMarksOut: {
+            /** Done */
+            done: number;
+            /** Marks */
+            marks: components["schemas"]["LaunchMarkOut"][];
+        };
+        /**
+         * LaunchSaidOut
+         * @description What only the founder can say, with the note, the name and the moment, or nothing yet.
+         */
+        LaunchSaidOut: {
+            /** At */
+            at: string | null;
+            /** By */
+            by: string | null;
+            /** Key */
+            key: string;
+            /** Note */
+            note: string | null;
+        };
+        /** LaunchSayIn */
+        LaunchSayIn: {
+            /** Note */
+            note: string;
+        };
         /** LegalOut */
         LegalOut: {
             /** Contact Phone */
@@ -13620,6 +13728,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    before_customers_api_v1_admin_before_customers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchMarksOut"];
+                };
+            };
+        };
+    };
+    say_before_customers_api_v1_admin_before_customers__item__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: "legal" | "lawyer" | "secrets" | "key" | "monitor" | "devices" | "test_data" | "wanted";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchSayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchMarksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_before_customers_api_v1_admin_before_customers__item__delete: {
+        parameters: {
+            query: {
+                at: string;
+            };
+            header?: never;
+            path: {
+                item: "legal" | "lawyer" | "secrets" | "key" | "monitor" | "devices" | "test_data" | "wanted";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchMarksOut"];
                 };
             };
             /** @description Validation Error */

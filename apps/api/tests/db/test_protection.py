@@ -383,6 +383,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "email_links",
         "email_messages",
         "known_browsers",
+        "launch_words",
         "order_messages",
         "otp_challenges",
         "otp_locks",

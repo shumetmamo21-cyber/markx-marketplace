@@ -5,6 +5,7 @@
 `/admin/staff`                   staff accounts and roles (AD-06)    manage_staff_and_settings
 `/admin/dispatch-board`          parts waiting for a rider (AD-05)   intervene_in_orders
 `/admin/today`                   what waits, and the first goal (D-148)  any staff
+`/admin/before-customers`        the twelve marks before real customers (D-162)  manage_staff_and_settings
 `/admin/dashboard`               the business dashboard (AD-14)      find_orders
 `/admin/accounts`                account recovery codes (D-119)      handle_cases
 """
@@ -37,12 +38,15 @@ from markx.accounts.schemas import (
     StaffTelegramRemovalOut,
     TelegramRemovalStopIn,
 )
-from markx.admin import goals, service
+from markx.admin import goals, launch, service
 from markx.admin.schemas import (
     AuditEntryOut,
     BusinessDashboardOut,
     DispatchRowOut,
     FirstGoalOut,
+    LaunchMarkOut,
+    LaunchMarksOut,
+    LaunchSayIn,
     SettingIn,
     SettingOut,
     StaffAccountOut,
@@ -70,6 +74,9 @@ from markx.teams.schemas import (
 router = APIRouter(prefix="/admin", tags=["admin: operations"])
 
 AuditReader = Annotated[Principal, Depends(require_staff(StaffCapability.READ_AUDIT_LOG))]
+LaunchItem = Literal[
+    "legal", "lawyer", "secrets", "key", "monitor", "devices", "test_data", "wanted"
+]
 StaffManager = Annotated[
     Principal, Depends(require_staff(StaffCapability.MANAGE_STAFF_AND_SETTINGS))
 ]
@@ -319,6 +326,39 @@ def today(staff: AnyStaff, db: Db) -> TodayOut:
         if role == StaffRole.SUPER_ADMIN
         else None,
     )
+
+
+def _launch(db: Db) -> LaunchMarksOut:
+    marks = launch.marks(db)
+    return LaunchMarksOut(
+        done=sum(one.state == "done" for one in marks),
+        marks=[LaunchMarkOut.model_validate(asdict(one)) for one in marks],
+    )
+
+
+@router.get("/before-customers", response_model=LaunchMarksOut)
+def before_customers(staff: StaffManager, db: Db) -> LaunchMarksOut:
+    """How far MarkX is from real customers (D-162): twelve marks, each from what MarkX reads
+    itself and from what only the founder can say."""
+    return _launch(db)
+
+
+@router.put("/before-customers/{item}", response_model=LaunchMarksOut)
+def say_before_customers(
+    item: LaunchItem, body: LaunchSayIn, staff: StaffManager, request: Request, db: Db
+) -> LaunchMarksOut:
+    """The founder says it, with a short note. What MarkX reads itself has no such address."""
+    launch.say(db, staff.actor(request), item, body.note)
+    return _launch(db)
+
+
+@router.delete("/before-customers/{item}", response_model=LaunchMarksOut)
+def take_back_before_customers(
+    item: LaunchItem, at: datetime, staff: StaffManager, request: Request, db: Db
+) -> LaunchMarksOut:
+    """`at`: when what is taken back was said, as the page shows it."""
+    launch.take_back(db, staff.actor(request), item, at)
+    return _launch(db)
 
 
 @router.get("/dashboard", response_model=BusinessDashboardOut)

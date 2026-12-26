@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000 — How far MarkX is, on the founder's phone (25 December 2026, D-162)
+
+Part 3 of the founder's request of the evening of 25 December 2026. Branch
+`claude/inspiring-meitner-ct7ure-part3`, from `main` at `0140e0b`. **Nothing deployed: no server, account or paid
+resource.** Details: `docs/DECISIONS.md`, D-162.
+
+**For the founder, in plain words:**
+
+1. **Open "Today"** and press "All twelve marks before real customers".
+2. **What MarkX knows** stands there by itself. Nobody can tick it.
+3. **What only you know,** you say: "Say that it is done", a short note, "It is done". "Take it back" undoes it.
+4. **What needs you:** the values P-162-1 to P-162-4.
+
+**For the next engineer:** a new fact is a line in `markx/admin/launch.py` and its words `fact_…` and `next_…` in both
+languages; `launch.test.ts` says which are missing. A fact gives out yes, no, a number or a day, and never a value.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000 — The rider gets a link (25 December 2026, D-161)
 
 Part 2 of the founder's request of the evening of 25 December 2026. Branch

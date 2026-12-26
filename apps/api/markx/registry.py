@@ -4,6 +4,7 @@ Alembic and the test suite import this; application code imports models directly
 """
 
 from markx.accounts import models as accounts_models
+from markx.admin import models as admin_models
 from markx.amharic import models as amharic_models
 from markx.analytics import models as analytics_models
 from markx.audit import models as audit_models
@@ -26,6 +27,7 @@ from markx.worker import models as worker_models
 
 __all__ = [
     "accounts_models",
+    "admin_models",
     "amharic_models",
     "analytics_models",
     "audit_models",

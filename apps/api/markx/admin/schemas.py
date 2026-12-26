@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from markx.accounts.models import StaffRole
 from markx.teams.schemas import OwnName
@@ -123,6 +123,46 @@ class FirstGoalOut(BaseModel):
     shops: GoalMarkOut
     products: GoalMarkOut
     orders: GoalMarkOut
+
+
+class LaunchFactOut(BaseModel):
+    """What MarkX reads itself (D-162). `yes` is null when it cannot tell."""
+
+    key: str
+    yes: bool | None
+    have: int | None
+    of: int | None
+    day: date | None
+    missing: list[str]
+
+
+class LaunchSaidOut(BaseModel):
+    """What only the founder can say, with the note, the name and the moment, or nothing yet."""
+
+    key: str
+    note: str | None
+    by: str | None
+    at: datetime | None
+
+
+class LaunchMarkOut(BaseModel):
+    number: int
+    state: Literal["done", "not_done", "not_known"]
+    facts: list[LaunchFactOut]
+    said: list[LaunchSaidOut]
+    # What is missing first, by the key of a fact or of something to say; null when it is done.
+    next: str | None
+
+
+class LaunchMarksOut(BaseModel):
+    """The twelve marks of the gate before real customers (the blueprint, 7.1)."""
+
+    done: int
+    marks: list[LaunchMarkOut]
+
+
+class LaunchSayIn(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
 class TodayOut(BaseModel):

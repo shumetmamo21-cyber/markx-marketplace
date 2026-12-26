@@ -33,6 +33,8 @@ import sys
 from datetime import UTC, datetime
 
 from markx.core.config import get_config
+from markx.core.db import session_scope
+from markx.ops import service
 from markx.ops.alerts import TelegramAlertSender, get_alert_sender
 from markx.ops.telegram_setup import BotApi, SetupFailed, api_base
 
@@ -62,6 +64,16 @@ def _deliver(*, text: str, severity: str, state: str, key: str) -> int:
         "alert group exists (F-18; docs/runbooks/backup-and-restore.md, 'Alerts')."
     )
     return EXIT_NOT_DELIVERED
+
+
+def _note_test() -> None:
+    """The page "Before real customers" reads that an alarm arrived (D-162). Only noted when
+    the database is there: the test itself does not need it."""
+    try:
+        with session_scope() as db:
+            service.note_test_alert(db)
+    except Exception as exc:  # the database is down: the alarm arrived all the same
+        _say(f"(not noted in the database: {type(exc).__name__})")
 
 
 def whether_they_arrive() -> str:
@@ -107,11 +119,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "test":
         env = get_config().env
         stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-        return _deliver(
+        rc = _deliver(
             text=f"TEST ALERT from MarkX {env}, {stamp}. If you can read this on your phone, "
             "alerts reach you. Nothing is wrong.",
             severity="warning", state="opened", key="ops.test_alert",
         )  # fmt: skip
+        if rc == 0:
+            _note_test()
+        return rc
     text = args.text if args.state == "opened" else f"Resolved: {args.text}"
     return _deliver(text=text, severity=args.severity, state=args.state, key=args.key)
 

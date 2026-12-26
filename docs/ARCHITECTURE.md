@@ -61,7 +61,8 @@ apps/
                             files, restore, drill, retention (D-094);
                             `python -m markx.backup`
       admin/                audit-log viewer, settings, staff accounts,
-                            dispatch board, business dashboard (D-065)
+                            dispatch board, business dashboard (D-065), the
+                            twelve marks before real customers (D-162)
       reviews/              reviews, replies, moderation, rating totals (D-066)
       reports/              reports on listings, stores, reviews (D-067)
       exports/              CSV exports for an accountant (D-068)

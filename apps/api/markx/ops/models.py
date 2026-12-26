@@ -62,6 +62,8 @@ class OpsAlert(UUIDPrimaryKey, Base):
     )
     occurrences: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When Telegram last took a message about it, for the alert group (D-162).
+    telegram_took_it_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class StaffEventKind(StrEnum):
