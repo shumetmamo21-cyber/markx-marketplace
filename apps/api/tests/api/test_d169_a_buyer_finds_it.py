@@ -171,6 +171,8 @@ def test_a_category_without_goods_leads_to_what_is_near(shelf: DbSession) -> Non
     }
     books = visitor.get("/search", params={"category": "books-and-stationery"}).json()
     assert len(books["near"]) == selectors.NEAR_SHOWN
+    # Nothing among books is near a shoe, and the page does not say so.
+    assert (bags["near_is_elsewhere"], books["near_is_elsewhere"]) == (False, True)
 
 
 def test_categories_with_goods_come_first(shelf: DbSession, db: DbSession) -> None:

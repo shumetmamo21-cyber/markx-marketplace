@@ -155,7 +155,8 @@
     "without": "“{words}” ያለው ዕቃ እዚህ የለም። የሚቀርቡት እነዚህ ናቸው።",
     "requestWords": "ምን ይፈልጋሉ?",
     "sellTitle": "ይህን ይሸጣሉ?",
-    "sellHere": "እዚህ ይሽጡት"
+    "sellHere": "እዚህ ይሽጡት",
+    "elsewhere": "አሁን ማዘዝ የሚችሉት"
   },
   "card": {
     "from": "ከ{price} ጀምሮ",
@@ -3679,6 +3680,7 @@
     "pieces": "{count} ዕቃዎች",
     "reason_unanswered": "ሱቁ ገና አልመለሰም። ጊዜው የሚያበቃው {time} ነው።",
     "reason_failed": "ማድረሱ አልተሳካም። ሱቁ እንደገና መላክ ወይም መመለስ አለበት።",
+    "reason_got_it": "ገዢው ደርሶኛል ይላል፤ ሱቁ ግን አልደረሰም ይላል። መወሰን ያለባቸው የማርክኤክስ ሰራተኞች ናቸው።",
     "reason_on_the_road": "በመንገድ ላይ ብዙ ቆይቷል፤ ምን እንደሆነ ማንም አልገለጸም።",
     "reason_not_sent": "ሱቁ {time} ተቀብሎታል፤ ገና አልላከውም።",
     "reason_not_paid": "{time} ተረክቧል፤ ክፍያው ግን አልተመዘገበም።",

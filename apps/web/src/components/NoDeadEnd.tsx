@@ -22,7 +22,7 @@ export function NoDeadEnd({ words, result, lang, t, lite }: { words: string; res
       ) : null}
       {near.length ? (
         <section aria-labelledby="near" className="space-y-3">
-          <h2 id="near" className={HEADING}>{s.near}</h2>
+          <h2 id="near" className={HEADING}>{result.near_is_elsewhere ? s.elsewhere : s.near}</h2>
           <ProductList cards={near} {...list} />
         </section>
       ) : null}

@@ -155,7 +155,8 @@
     "without": "No product here has “{words}”. These come closest.",
     "requestWords": "What are you looking for?",
     "sellTitle": "Do you sell this?",
-    "sellHere": "Sell it here"
+    "sellHere": "Sell it here",
+    "elsewhere": "What you can order now"
   },
   "card": {
     "from": "from {price}",
@@ -3679,6 +3680,7 @@
     "pieces": "{count} pieces",
     "reason_unanswered": "The shop has not answered. Its time ends {time}.",
     "reason_failed": "The delivery did not work. The shop has to send it again or take it back.",
+    "reason_got_it": "The buyer says they got it, and the shop says otherwise. MarkX staff have to decide.",
     "reason_on_the_road": "It has been on its way for too long, and nobody said what came of it.",
     "reason_not_sent": "The shop accepted it {time} and has not sent it.",
     "reason_not_paid": "Handed over {time}, and no payment is written down.",

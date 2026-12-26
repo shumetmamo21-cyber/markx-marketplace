@@ -731,12 +731,14 @@ def search(
 
     did_you_mean: list[dict[str, Any]] = []
     near: list[dict[str, Any]] = []
+    elsewhere = False
     if total == 0 and normalized and not names_only:
         did_you_mean = _cards(db, _alike(db, normalized), language)
         near = _cards(db, _near(db, asked, [card["product_id"] for card in did_you_mean]), language)
 
     if total == 0 and not normalized and path is not None and not names_only:
-        near = _cards(db, _in_the_neighbourhood(db, path), language)
+        docs_near, elsewhere = _in_the_neighbourhood(db, path)
+        near = _cards(db, docs_near, language)
 
     if log and raw and offset == 0:
         db.add(
@@ -764,6 +766,7 @@ def search(
         "results": results,
         "did_you_mean": did_you_mean,
         "near": near,
+        "near_is_elsewhere": elsewhere,
         "without": asked.without if asked is not None and total else [],
         "on_cards": facts,
     }
@@ -784,9 +787,9 @@ def _alike(db: Session, normalized: str) -> list[SearchDocument]:
     )
 
 
-def _in_the_neighbourhood(db: Session, path: str) -> list[SearchDocument]:
+def _in_the_neighbourhood(db: Session, path: str) -> tuple[list[SearchDocument], bool]:
     """For a category without goods (D-169): what can be ordered in the nearest one above it
-    that has some, and else anywhere."""
+    that has some, and else anywhere (then True)."""
     parts = path.split("/")
     for count in range(len(parts) - 1, -1, -1):
         statement = _public_documents().where(SearchDocument.in_stock)
@@ -804,8 +807,8 @@ def _in_the_neighbourhood(db: Session, path: str) -> list[SearchDocument]:
             )
         )
         if found:
-            return found
-    return []
+            return found, not count
+    return [], False
 
 
 def _near(db: Session, asked: matching.Plan | None, but: list[uuid.UUID]) -> list[SearchDocument]:

@@ -91,6 +91,8 @@ class SearchOut(ApiModel):
     did_you_mean: list[ProductCardOut]
     # Offered when nothing matched: goods of the same or a near kind that can be ordered (D-169).
     near: list[ProductCardOut] = Field(default_factory=list)
+    # Nothing is near: `near` holds what can be ordered now in other categories.
+    near_is_elsewhere: bool = False
     # Words of the search that none of the results has, such as a brand that nobody sells here.
     without: list[str] = Field(default_factory=list)
     # For each card above, in its order: its price, shop and rating (D-123).

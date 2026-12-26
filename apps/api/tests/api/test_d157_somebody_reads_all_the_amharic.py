@@ -68,7 +68,7 @@ def test_the_chapters_go_in_the_order_in_which_people_meet_the_texts(founder: Ap
     chapters = read["chapters"]
     assert [one["number"] for one in chapters] == list(range(1, len(chapters) + 1))
     assert [one["part"] for one in chapters] == sorted(one["part"] for one in chapters)
-    assert {one["part"] for one in chapters} == {1, 2, 3, 4, 5}
+    assert {one["part"] for one in chapters} == {1, 2, 3, 4, 5, 6}
     assert all(11 <= one["minutes"] <= 19 for one in chapters), chapters
     assert read["texts"] == sum(one["texts"] for one in chapters) > 3000
     assert read["read"] == 0

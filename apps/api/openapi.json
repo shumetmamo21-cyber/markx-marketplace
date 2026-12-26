@@ -4529,6 +4529,12 @@
             ],
             "title": "Answer Until"
           },
+          "buyer_got_it": {
+            "default": false,
+            "description": "The buyer has said that they got it: staff have to decide, not the shop.",
+            "title": "Buyer Got It",
+            "type": "boolean"
+          },
           "delivery_method": {
             "title": "Delivery Method",
             "type": "string"
@@ -13844,6 +13850,11 @@
             },
             "title": "Near",
             "type": "array"
+          },
+          "near_is_elsewhere": {
+            "default": false,
+            "title": "Near Is Elsewhere",
+            "type": "boolean"
           },
           "on_cards": {
             "items": {

@@ -8075,6 +8075,12 @@ export interface components {
             accepted_at: string | null;
             /** Answer Until */
             answer_until: string | null;
+            /**
+             * Buyer Got It
+             * @description The buyer has said that they got it: staff have to decide, not the shop.
+             * @default false
+             */
+            buyer_got_it: boolean;
             /** Delivery Method */
             delivery_method: string;
             /** Handed Over At */
@@ -11798,6 +11804,11 @@ export interface components {
             did_you_mean: components["schemas"]["ProductCardOut"][];
             /** Near */
             near?: components["schemas"]["ProductCardOut"][];
+            /**
+             * Near Is Elsewhere
+             * @default false
+             */
+            near_is_elsewhere: boolean;
             /** On Cards */
             on_cards?: components["schemas"]["CardFactsOut"][];
             /** Query */
