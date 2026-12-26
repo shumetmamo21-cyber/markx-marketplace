@@ -104,6 +104,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "offers.mark_stale": 0,
         "offers.price_reminders": 0,  # every price was confirmed just now (D-139)
         "staff.tell_at_once": 0,  # nobody of the staff has Telegram here (D-146)
+        "staff.tell_of_orders": 0,  # nor of single orders (D-165)
         "staff.what_waits": 0,
         "sellers.activate_due_payout_accounts": 0,
         "search.rebuild_all": 1,  # the one approved product
@@ -138,6 +139,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
     assert outcomes == {
         "orders.expire_unanswered": (True, 0),
         "staff.tell_at_once": (True, 0),
+        "staff.tell_of_orders": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),
         "orders.complete_after_problem_window": (True, 0),
         "orders.cancel_overdue_fulfilment": (True, 0),

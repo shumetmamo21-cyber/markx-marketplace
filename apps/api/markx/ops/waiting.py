@@ -40,7 +40,7 @@ from markx.delivery.models import DeliveryMode, Shipment, ShipmentStatus
 from markx.offers import reminders
 from markx.offers.models import Offer
 from markx.ops.models import OpsAlert
-from markx.orders import paying, received
+from markx.orders import desk, paying, received
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     DigitalPayment,
@@ -150,6 +150,12 @@ def _problems(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
     ).subquery()
     own = _mine(user_id, rows.c.seller_id, rows.c.buyer_user_id)
     return _waits(db, select(func.count(), func.min(rows.c.since), func.count().filter(own)))
+
+
+def _orders(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
+    """What stands under "Needs somebody" on the orders desk (D-165)."""
+    count, since = desk.how_many_need_somebody(db, now)
+    return Waits(count, since)
 
 
 def _alerts(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
@@ -307,6 +313,8 @@ def _new_staff(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
 # before what only grows better with an answer.
 LISTS: tuple[StaffList, ...] = (
     StaffList("problems", "problems", (Can.HANDLE_CASES,), _problems),
+    # PROVISIONAL (P-165-3): right after a problem, before everything that waits for no buyer.
+    StaffList("orders", "orders", (Can.FIND_ORDERS,), _orders),
     StaffList("alerts", "ops", (Can.FIND_ORDERS,), _alerts),
     StaffList("applications", "sellers", (Can.REVIEW_SELLERS,), _applications),
     StaffList("dispatch", "dispatch", (Can.INTERVENE_IN_ORDERS,), _dispatch),

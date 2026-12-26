@@ -22,6 +22,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "staff.invitation_confirmed") return { text, href: `/${lang}/admin` };
   // What came in for MarkX's staff, and what waits (D-146): behind their own sign-in.
   if (n.template === "staff.news" || n.template === "staff.waiting") return { text, href: `/${lang}/admin` };
+  // What happens with the orders, for the super administrator (D-165).
+  if (n.template === "staff.order" || n.template === "staff.orders_at_night") return { text, href: `/${lang}/admin/orders${code ? `?code=${code}` : ""}` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };

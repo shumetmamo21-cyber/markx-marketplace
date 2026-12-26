@@ -41,7 +41,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.errors import Conflict, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
-from markx.orders import aftercare, digital, selectors, service
+from markx.orders import aftercare, desk, digital, selectors, service
 from markx.orders.models import Cart
 from markx.orders.schemas import (
     AlternativeOut,
@@ -53,6 +53,7 @@ from markx.orders.schemas import (
     ConfirmIn,
     DecideReceivedIn,
     DeclineIn,
+    DeskOrdersOut,
     DispatchIn,
     DownloadLinkOut,
     GuestCheckoutIn,
@@ -1046,6 +1047,22 @@ def answer_staff_about_an_order(
 
 
 # -- the staff orders desk -----------------------------------------------------------
+
+
+@admin_router.get("", response_model=DeskOrdersOut)
+def staff_orders(
+    staff: OrderFinder,
+    db: Db,
+    show: Literal["needs", "on_the_way", "all"] = "needs",
+    before: Annotated[
+        uuid.UUID | None, Query(description="The last `seller_order_id` of the page before.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> DeskOrdersOut:
+    """The orders desk begins with this list (D-165): what needs somebody, the most urgent
+    first and all of it; what is on its way; or every order, the newest first. A line for each
+    shop's part, and nothing about the buyer."""
+    return DeskOrdersOut.model_validate(desk.orders(db, show=show, before=before, limit=limit))
 
 
 @admin_router.get("/problems", response_model=list[OpenProblemOut])

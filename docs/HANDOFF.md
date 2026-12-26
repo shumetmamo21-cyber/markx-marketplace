@@ -98,6 +98,21 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000 — I see every order (26 December 2026, D-165)
+
+Part 2 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part2`, from `main` at `6b23e1d`.
+**Nothing deployed.** Details: `docs/DECISIONS.md`, D-165.
+
+**For the founder, in plain words:**
+
+1. **"Orders" at the bottom of the staff area** opens the list. What needs somebody stands first; one press calls the shop.
+2. **Your own Telegram** says when an order comes in, when a shop lets its time pass, and "7 of 50". Your staff account must
+   have your Telegram connected. In "Settings", `staff.order_news` switches it off.
+3. **What needs you:** the values P-165-1 to P-165-6.
+
+**For the next engineer:** a new reason why an order needs somebody is a condition in `orders/desk.py`, its name in `REASONS`
+and the words `desk.reason_…`. A new kind of news is noted with `staff_events.note_order` in the transaction of the change.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000 — The rider finds the door, and small things (26 December 2026, D-164)
 
 Part 1 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k`, from `main` at `f2f44c6`. **Nothing

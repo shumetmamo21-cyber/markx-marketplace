@@ -43,7 +43,8 @@ jobs:
   journeys:
     name: Browser journeys and page weight (Compose, demo data, Chromium)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # D-165: the journeys took 38 minutes before the five of D-164 to D-167 came.
+    timeout-minutes: 60
     env:
       # The runner's tools (seed, single worker passes) reach the Compose
       # database on 127.0.0.1:5432 and the Compose MinIO on 127.0.0.1:9000
@@ -347,6 +348,13 @@ jobs:
       - name: The rider finds the door
         working-directory: apps/web
         run: node e2e/the-door.mjs "$RUNNER_TEMP/shots"
+
+      # D-165: the founder on a phone: every order in a list, what needs somebody first, a button
+      # to call the shop, and "Today" with the same number. The journey lets time pass in the
+      # database. It leaves one listing and five orders that have ended in the demo data.
+      - name: Every order on the founder's phone
+        working-directory: apps/web
+        run: node e2e/every-order.mjs "$RUNNER_TEMP/shots"
 
       # D-114: a demo shop lists an item made to order from its phone (a
       # photo, the words, "made to order" with the days, delivery, and the

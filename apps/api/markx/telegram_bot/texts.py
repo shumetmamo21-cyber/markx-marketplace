@@ -118,6 +118,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "am": "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው",
     },
     "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ገጽ ክፈት"},
+    "btn_order": {"en": "Open {code}", "am": "{code}ን ክፈት"},
+    "btn_all_orders": {"en": "All orders", "am": "ሁሉም ትዕዛዞች"},
     "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
     # The decline reasons a button can give (PROVISIONAL P-102-2). Stored on the
     # order in the seller's language, as a reason typed on the website is.

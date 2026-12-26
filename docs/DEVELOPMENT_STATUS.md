@@ -45,11 +45,12 @@
   that shows where to bring it, and hands it over with the buyer's code (D-161);
   the super administrator sees on one page how far MarkX is from real customers (D-162);
   all three were checked together (D-163); an address can carry the place on the map, taken with one press, and
-  the shop and the rider open it in the phone's own map (D-164).
+  the shop and the rider open it in the phone's own map (D-164); staff see every order in a list, what needs somebody first, and the
+  super administrator hears of each one in Telegram until the first goal is reached (D-165).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-164 was deployed by the
+version the founder last put there; **none of D-126 to D-165 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -160,6 +161,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## I see every order (26 December 2026, D-165)
+
+Part 2 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part2`, from `main` at `6b23e1d`. The
+orders desk begins with a list of all orders; what needs somebody stands first, with why and a button to call the shop, and is
+counted on "Today" and in the morning message. Until 50 orders are delivered and paid, the super administrator hears of each
+one in Telegram, by day. One migration (`0059`), six PROVISIONAL values. **Nothing was deployed.** Details:
+`docs/DECISIONS.md`, D-165.
 
 ## The rider finds the door, and small things (26 December 2026, D-164)
 

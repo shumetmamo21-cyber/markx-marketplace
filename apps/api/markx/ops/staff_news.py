@@ -20,6 +20,11 @@ the evening, and until it is sent, what comes in meanwhile joins it.
 again at the moment of sending. Somebody who is no longer staff gets nothing; somebody with
 another role, what that role opens.
 
+**Every order,** for the super administrator (D-165), until the first goal of delivered and paid
+orders is reached; afterwards what needs somebody. A message of its own for each thing that happens,
+in Telegram, by day; what happened at night, and what an outage held back until the evening, comes at
+eight in one message. In "Settings" it is switched off and on.
+
 The messages decide nothing: they have links to the lists, behind the staff sign-in. One
 about a shop or an order of the reader's own says that another must decide (D-098).
 """
@@ -31,11 +36,12 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import exists, insert, select, text, update
+from sqlalchemy import Text, cast, exists, insert, select, text, update
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import StaffMember, User, UserStatus
+from markx.accounts.models import StaffMember, StaffRole, User, UserStatus
 from markx.accounts.permissions import StaffCapability, staff_can
+from markx.admin import goals
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -52,7 +58,7 @@ from markx.notifications.models import (
     Outbox,
 )
 from markx.offers.reminders import may_send
-from markx.ops import waiting
+from markx.ops import staff_events, waiting
 from markx.ops.models import (
     StaffEvent,
     StaffEventKind,
@@ -62,7 +68,7 @@ from markx.ops.models import (
 )
 from markx.orders import paying
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import Order, SellerOrder
+from markx.orders.models import Order, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, Store
 from markx.sellers.selectors import waits_for_review
 from markx.trust.models import CaseStatus, DisputeCase
@@ -90,6 +96,13 @@ OPENS: dict[str, StaffCapability] = {
     StaffEventKind.PROBLEM_REPORTED.value: StaffCapability.HANDLE_CASES,
     StaffEventKind.DIGITAL_HELP.value: StaffCapability.HANDLE_CASES,
 }
+
+
+# What happens with an order (D-165). Only the role that sees the first goal hears of it.
+ORDER_KINDS = tuple(kind.value for kind in StaffEventKind if kind.value.startswith("order_"))
+# How far back the message of eight o'clock looks: a night, and a day on which Telegram was away. What
+# is older stands in the list.
+NIGHT_REACHES_BACK = timedelta(days=2)
 
 
 def _now() -> datetime:
@@ -273,6 +286,146 @@ def tell_at_once(db: Session, now: datetime) -> int:
     return _each(db, "staff.tell_at_once", tell)
 
 
+# -- every order (D-165) --------------------------------------------------------------------------
+
+
+def _hears_of_orders(user: User, staff: StaffMember) -> bool:
+    return staff.role == StaffRole.SUPER_ADMIN and user.telegram_id is not None
+
+
+def _held_back(db: Session, user_id: uuid.UUID, since: datetime, today: date) -> list[uuid.UUID]:
+    """What a message of an earlier day was to tell and could not: Telegram was away, or the evening
+    came first. What was left out by day, because it was not true any more or the founder had
+    switched it off, is over; so is what may have gone out."""
+    rows = db.execute(
+        select(StaffEvent.id, StaffNotice.day, NotificationDelivery)
+        .join(StaffNoticeEvent, StaffNoticeEvent.event_id == StaffEvent.id)
+        .join(StaffNotice, StaffNotice.id == StaffNoticeEvent.notice_id)
+        .join(
+            Notification,
+            (Notification.user_id == user_id)
+            & (Notification.params["notice_id"].astext == cast(StaffNotice.id, Text)),
+        )
+        .outerjoin(
+            NotificationDelivery,
+            (NotificationDelivery.notification_id == Notification.id)
+            & (NotificationDelivery.channel == DeliveryChannel.TELEGRAM),
+        )
+        .where(
+            StaffNoticeEvent.user_id == user_id,
+            StaffEvent.kind.in_(ORDER_KINDS),
+            StaffEvent.created_at >= since,
+            StaffNotice.day < today,
+            Notification.channel == "in_app",
+        )
+    ).all()
+
+    def stopped(day: date, sent: NotificationDelivery | None) -> bool:
+        if sent is None or sent.status in (DeliveryStatus.RETRYING, DeliveryStatus.UNAVAILABLE):
+            return True
+        ended = sent.completed_at
+        return (
+            sent.status == DeliveryStatus.SKIPPED
+            and ended is not None
+            and (not may_send(ended) or _today(ended) != day)
+        )
+
+    return [event_id for event_id, day, sent in rows if stopped(day, sent)]
+
+
+def tell_of_orders(db: Session, now: datetime) -> int:
+    """The scheduled `staff.tell_of_orders` job. Returns how many messages were written."""
+    if not may_send(now) or not staff_events.order_news_on(db):
+        return 0
+    begins = _at(now, DAY_BEGINS)
+    since = begins - NIGHT_REACHES_BACK
+    of_an_order = StaffEvent.kind.in_(ORDER_KINDS)
+    if db.scalar(select(StaffEvent.id).where(of_an_order, StaffEvent.created_at >= since).limit(1)) is None:  # fmt: skip
+        return 0
+
+    def tell(user: User, staff: StaffMember) -> int:
+        if not _hears_of_orders(user, staff):
+            return 0
+        # Nothing from before somebody was here to be told.
+        assert user.telegram_linked_at is not None
+        from_then = max(since, user.telegram_linked_at, staff.created_at)
+        untold = _untold(user.id, list(ORDER_KINDS)).where(StaffEvent.created_at >= from_then)
+        told = 0
+        held = _held_back(db, user.id, from_then, _today(now))
+        night = list(db.scalars(untold.where(StaffEvent.created_at < begins)))
+        if held or night:
+            # Written also when none of it is news any more, so that it is over.
+            notice = _write(db, user, StaffNoticeKind.ORDERS_AT_NIGHT, now, night)
+            db.execute(
+                update(StaffNoticeEvent)
+                .where(StaffNoticeEvent.user_id == user.id, StaffNoticeEvent.event_id.in_(held))
+                .values(notice_id=notice.id)
+            )
+            db.flush()
+            news = _of_orders(db, notice.id, now)
+            if news:
+                notifications.notify(
+                    db, user.id, staff_texts.ORDERS_AT_NIGHT,
+                    {"notice_id": str(notice.id), "count": len(news)},
+                )  # fmt: skip
+                told += 1
+        for event_id in list(db.scalars(untold.where(StaffEvent.created_at >= begins))):
+            notice = _write(db, user, StaffNoticeKind.ORDER, now, [event_id])
+            code = db.scalar(
+                select(Order.code)
+                .join(SellerOrder, SellerOrder.order_id == Order.id)
+                .join(StaffEvent, StaffEvent.seller_order_id == SellerOrder.id)
+                .where(StaffEvent.id == event_id)
+            )
+            notifications.notify(
+                db, user.id, staff_texts.ORDER,
+                {"notice_id": str(notice.id), "count": 1, "order_code": code},
+            )  # fmt: skip
+            told += 1
+        return told
+
+    return _each(db, "staff.tell_of_orders", tell)
+
+
+def _of_orders(db: Session, notice_id: uuid.UUID, now: datetime) -> list[dict[str, Any]]:
+    """What a message about orders says at this moment, in the order in which it happened. A shop
+    that has answered since, and a parcel that goes out again, are no news any more."""
+    rows = db.execute(
+        select(StaffEvent, SellerOrder, Order.code)
+        .join(StaffNoticeEvent, StaffNoticeEvent.event_id == StaffEvent.id)
+        .join(SellerOrder, SellerOrder.id == StaffEvent.seller_order_id)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .where(StaffNoticeEvent.notice_id == notice_id, StaffEvent.kind.in_(ORDER_KINDS))
+        .order_by(StaffEvent.created_at, StaffEvent.id)
+    ).all()
+    out = []
+    for event, part, code in rows:
+        minutes = None
+        if event.kind == StaffEventKind.ORDER_UNANSWERED:
+            if part.status != SellerOrderStatus.PLACED or part.response_deadline <= now:
+                continue
+            minutes = max(1, int((part.response_deadline - now).total_seconds() // 60))
+        if event.kind == StaffEventKind.ORDER_FAILED and (
+            part.status != SellerOrderStatus.DELIVERY_FAILED
+        ):
+            continue
+        # A new order may be from several shops; everything else is about the one of its part.
+        shops = select(Store.name).join(SellerOrder, SellerOrder.seller_id == Store.seller_id)
+        shops = (
+            shops.where(SellerOrder.order_id == part.order_id).order_by(SellerOrder.id)
+            if event.kind == StaffEventKind.ORDER_CAME
+            else shops.where(SellerOrder.id == part.id)
+        )
+        out.append(
+            {
+                "kind": event.kind, "code": code, "minutes": minutes, "number": event.number,
+                "of": goals.ORDERS_DELIVERED_AND_PAID,
+                "names": [staff_texts.plain(name) for name in db.scalars(shops)],
+            }
+        )  # fmt: skip
+    return out
+
+
 def day_has_begun(now: datetime) -> bool:
     """Whether the day's message may go out: from 8:30 to 20:00."""
     return may_send(now) and now >= _at(now, DAILY_AT)
@@ -364,6 +517,13 @@ def _said(db: Session, notice: StaffNotice, now: datetime) -> tuple[str, dict[st
     role = _role_now(db, notice.user_id)
     if role is None:
         return None
+    if notice.kind in (StaffNoticeKind.ORDER, StaffNoticeKind.ORDERS_AT_NIGHT):
+        if role != StaffRole.SUPER_ADMIN or not staff_events.order_news_on(db):
+            return None
+        of_orders = _of_orders(db, notice.id, now)
+        single = notice.kind == StaffNoticeKind.ORDER
+        template = staff_texts.ORDER if single else staff_texts.ORDERS_AT_NIGHT
+        return (template, {"orders": of_orders}) if of_orders else None
     news = _news(db, notice.id, notice.user_id, role)
     if notice.kind == StaffNoticeKind.AT_ONCE:
         return (staff_texts.NEWS, {"news": news}) if news else None

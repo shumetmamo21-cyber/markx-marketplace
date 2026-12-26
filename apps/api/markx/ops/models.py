@@ -73,6 +73,13 @@ class StaffEventKind(StrEnum):
     SHOP_CAME_BACK = "shop_came_back"  # with what was missing
     PROBLEM_REPORTED = "problem_reported"
     DIGITAL_HELP = "digital_help"  # the buyer of a digital product asked MarkX
+    # What happens with an order, for the super administrator (D-165).
+    ORDER_CAME = "order_came"
+    ORDER_UNANSWERED = "order_unanswered"  # its time is nearly over
+    ORDER_DECLINED = "order_declined"
+    ORDER_EXPIRED = "order_expired"
+    ORDER_FAILED = "order_failed"  # the delivery did not work
+    ORDER_DONE = "order_done"  # delivered and paid
 
 
 class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):
@@ -86,6 +93,16 @@ class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):
             "(kind in ('shop_applied', 'shop_came_back')) = (seller_order_id is null)",
             name="order_for_an_order",
         ),
+        CheckConstraint(
+            "(kind = 'order_done') = (number is not null)", name="number_of_a_done_order"
+        ),
+        # A number is given once; there are as many as the first goal has (D-165).
+        Index(
+            "uq_staff_events_number",
+            "number",
+            unique=True,
+            postgresql_where=text("number is not null"),
+        ),
         Index("ix_staff_events_created_at", "created_at"),
     )
 
@@ -96,11 +113,15 @@ class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):
     seller_order_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT")
     )
+    # The how manieth delivered and paid order it was (D-165).
+    number: Mapped[int | None] = mapped_column(Integer)
 
 
 class StaffNoticeKind(StrEnum):
     AT_ONCE = "at_once"
     DAILY = "daily"
+    ORDER = "order"  # one thing that happened with one order (D-165)
+    ORDERS_AT_NIGHT = "orders_at_night"
 
 
 class StaffNotice(UUIDPrimaryKey, CreatedAt, Base):
