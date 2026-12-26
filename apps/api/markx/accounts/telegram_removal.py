@@ -389,6 +389,7 @@ def _as_before(
         user.telegram_id = user.bound_telegram_id
         user.telegram_linked_at = now
         user.telegram_unlinked_at = None
+        user.telegram_refused_at = None
     _end(row, RemovalStatus.CALLED_BACK, now, reason=reason)
     service.end_all_sessions(db, user.id)
     db.flush()

@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
+import { NoNews } from "@/components/NoNews";
 import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { NotLoaded } from "@/components/NotLoaded";
@@ -23,7 +24,7 @@ import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
 import { Naming, ShopWords } from "@/components/ShopWords";
 import { addToCartLabels } from "@/lib/add-to-cart";
-import { found } from "@/lib/api/found";
+import { found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { digitalStage } from "@/lib/digital";
 import { formatDateTime, formatPrice } from "@/lib/format";
@@ -64,8 +65,9 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const [all, lite] = await Promise.all([getMessages(lang), isLite()]);
   const t = withErrors(all, ORDER_ERRORS);
   const api = await serverApi();
-  const [answer, pending] = await Promise.all([
+  const [answer, news, pending] = await Promise.all([
     readOrder(lang, id),
+    tried(api.GET("/api/v1/me/news", {})),
     api.GET("/api/v1/me/reviews/pending", { params: { query: { lang } } }),
   ]);
   if (answer.response.status === 403) return <NotForStaff lang={lang} t={t} />;
@@ -120,7 +122,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         </p>
         <p className="price text-lg">{orderTotalText(order, lang, o)}</p>
       </header>
-      {over ? again : null}
+      {/* Of an order that is over nothing more is told. */}
+      {over ? again : <NoNews news={news.data} who="buyer" lang={lang} t={t} />}
 
       {order.seller_orders.map((part) => {
         // A digital order (D-115): the shop confirms, the buyer pays the shop

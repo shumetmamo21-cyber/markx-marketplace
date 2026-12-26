@@ -451,7 +451,10 @@ def test_a_new_password_by_a_link_or_by_a_staff_code_is_told(
     assert _told(db).count("auth.password_changed") == 2
     # In words of its own, not as a strange sign-in as well.
     assert _told(db).count("auth.new_sign_in") == strange
-    assert ["Your password was changed" in s for s in _subjects(email_on)[before:]] == [True]
+    # They have an order and no Telegram: since D-166 the news of it comes by email too.
+    news, *changed = _subjects(email_on)[before:]
+    assert "was sent to the shop" in news
+    assert ["Your password was changed" in s for s in changed] == [True]
 
 
 def test_a_notice_is_given_up_a_day_after_it_happened(email_on: SmtpStandIn, db: DbSession) -> None:

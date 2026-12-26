@@ -170,6 +170,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     bound_telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     # When the person last disconnected Telegram, so their settings can say so.
     telegram_unlinked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Since when Telegram refuses what MarkX sends to it: the person stopped the
+    # bot, or never pressed Start there. Empty again with the first message it
+    # takes, or the first one that comes from there (D-166).
+    telegram_refused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     name: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="am")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")

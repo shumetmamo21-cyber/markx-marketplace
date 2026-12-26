@@ -20,7 +20,7 @@ export default async function OpsPage({ params }: PageProps<"/[lang]/admin/ops">
   const a = t.admin;
   if (status.response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   if (!status.data) return <p role="alert" className="font-semibold text-clay">{t.apiErrors.unknown}</p>;
-  const { open_alerts: open, jobs, outbox, notices } = status.data;
+  const { open_alerts: open, jobs, outbox, notices, news_by_email: news } = status.data;
   const resolved = (recent.data ?? []).filter((alert) => alert.resolved_at);
   const when = (iso: string) => formatDateTime(iso, lang);
   return (
@@ -50,6 +50,17 @@ export default async function OpsPage({ params }: PageProps<"/[lang]/admin/ops">
           ))}
         </ul>
       </section>
+      {/* News of orders by email (D-166): whoever has no Telegram may have missed one. */}
+      {news ? (
+        <section aria-labelledby="news-by-email" className="space-y-1 rounded-card border border-line bg-white p-4">
+          <h2 id="news-by-email" className="text-lg font-bold">{a.newsMailTitle}</h2>
+          <p className="text-sm text-slate">{a.newsMailLead}</p>
+          <p>{fill(a.newsMailSent, { sent: news.sent, limit: news.limit })}</p>
+          {news.no_room ? <p className="font-bold text-clay">{fill(a.newsMailNoRoom, { count: news.no_room })}</p> : <p>{a.newsMailNoRoomNone}</p>}
+          {news.not_taken ? <p>{fill(a.newsMailNotTaken, { count: news.not_taken })}</p> : null}
+          {news.new_orders ? <p className="font-bold text-clay">{fill(a.newsMailCall, { count: news.new_orders })}</p> : null}
+        </section>
+      ) : null}
       <section className="space-y-2">
         <h2 className="text-lg font-bold">{a.jobsTitle}</h2>
         <ul className="divide-y divide-line rounded-card border border-line bg-white">

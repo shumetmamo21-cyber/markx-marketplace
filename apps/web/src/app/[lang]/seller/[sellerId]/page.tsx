@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { Icon } from "@/components/Icon";
 import { FoldTitle } from "@/components/Fold";
+import { NoNews } from "@/components/NoNews";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
@@ -48,12 +49,14 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   const path = { params: { path: { seller_id: sellerId } } };
   const me = await getMe();
   const membership = me?.sellers.find((m) => m.seller_id === sellerId);
-  const [seller, dashboard, summary, telegram, steps] = await Promise.all([
+  const [seller, dashboard, summary, telegram, news, steps] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}", path),
     tried(api.GET("/api/v1/seller/{seller_id}/dashboard", path)),
     tried(api.GET("/api/v1/seller/{seller_id}/summary", path)),
     // The signed-in person's own connection, never a colleague's (D-093).
     tried(api.GET("/api/v1/me/telegram", {})),
+    // Only whoever may answer orders waits for news of them (D-166).
+    membership?.status === "active" && membership.capabilities.includes("handle_orders") ? tried(api.GET("/api/v1/me/news", {})) : null,
     // Only for whoever may do them (D-147); nothing for a shop that has done them all.
     membership?.status === "active" && membership.capabilities.includes("edit_store") ? tried(api.GET("/api/v1/seller/{seller_id}/first-steps", path)) : null,
   ]);
@@ -99,6 +102,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           {applying && shop.submitted_at ? <p className="text-sm text-slate">{fill(s.submittedOn, { date: formatDateTime(shop.submitted_at, lang) })}</p> : null}
         </header>
       )}
+
+      <NoNews news={news?.data} who="shop" lang={lang} t={t} />
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
 

@@ -3710,6 +3710,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How News Reaches Me
+         * @description Whether MarkX can tell the signed-in person about their orders outside MarkX (D-166).
+         */
+        get: operations["how_news_reaches_me_api_v1_me_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/notifications": {
         parameters: {
             query?: never;
@@ -9332,6 +9352,70 @@ export interface components {
             totp_code: string;
         };
         /**
+         * NewsByEmailOut
+         * @description News of orders by email in the last 24 hours (D-166), to people whom no message in
+         *     Telegram reaches.
+         */
+        NewsByEmailOut: {
+            /**
+             * Limit
+             * @description How many may go out in 24 hours.
+             */
+            limit: number;
+            /**
+             * New Orders
+             * @description Of `no_room` and `not_taken`, a shop's new orders: these shops are to be called.
+             */
+            new_orders: number;
+            /**
+             * No Room
+             * @description Not sent, because that part of the emails was used up. They stand in MarkX.
+             */
+            no_room: number;
+            /**
+             * Not Taken
+             * @description Those the mail server did not take, or not before it was too late, or perhaps not.
+             */
+            not_taken: number;
+            /** Sent */
+            sent: number;
+        };
+        /**
+         * NewsOut
+         * @description How news of an order reaches the signed-in person outside MarkX (D-166), and what they
+         *     can do when it does not. Said only to themselves.
+         */
+        NewsOut: {
+            /**
+             * Bot Link
+             * @description MarkX's bot in Telegram, while `telegram_refuses`.
+             */
+            bot_link?: string | null;
+            /**
+             * By
+             * @description `telegram`: their Telegram takes MarkX's messages. `email`: to their confirmed address, because no message in Telegram reaches them. `none`: they read it only in MarkX.
+             * @enum {string}
+             */
+            by: "telegram" | "email" | "none";
+            /**
+             * Can Connect Telegram
+             * @description No Telegram is connected, and this server can connect one.
+             * @default false
+             */
+            can_connect_telegram: boolean;
+            /**
+             * Email To Do
+             * @description What would let news come by email: confirming the address on the account, or adding one. Null where this server sends no news by email, or the address is confirmed.
+             */
+            email_to_do?: ("confirm" | "add") | null;
+            /**
+             * Telegram Refuses
+             * @description Telegram is connected, but refused the last message: the person stopped the bot, or never pressed Start there.
+             * @default false
+             */
+            telegram_refuses: boolean;
+        };
+        /**
          * NotReceivedIn
          * @description The shop answers one "I have paid": the one it has read (D-132).
          */
@@ -9477,13 +9561,15 @@ export interface components {
         /**
          * OpsStatusOut
          * @description Open alerts (critical first), every scheduled job, the outbox messages
-         *     that are not done, by topic and status, and what this server is set to
+         *     that are not done, by topic and status, what this server is set to
          *     do that staff must always see (D-111): `bot_check_off` while the "are
-         *     you a person" check is switched off.
+         *     you a person" check is switched off; and the news of orders by email, null
+         *     while this server sends no email (D-166).
          */
         OpsStatusOut: {
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+            news_by_email?: components["schemas"]["NewsByEmailOut"] | null;
             /** Notices */
             notices: string[];
             /** Open Alerts */
@@ -19776,6 +19862,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    how_news_reaches_me_api_v1_me_news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
                 };
             };
         };

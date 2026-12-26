@@ -244,6 +244,33 @@ class InvitationLinkOut(ApiModel):
     expires_at: datetime
 
 
+class NewsOut(ApiModel):
+    """How news of an order reaches the signed-in person outside MarkX (D-166), and what they
+    can do when it does not. Said only to themselves."""
+
+    by: Literal["telegram", "email", "none"] = Field(
+        description="`telegram`: their Telegram takes MarkX's messages. `email`: to their "
+        "confirmed address, because no message in Telegram reaches them. `none`: they read it "
+        "only in MarkX."
+    )
+    telegram_refuses: bool = Field(
+        default=False,
+        description="Telegram is connected, but refused the last message: the person stopped the "
+        "bot, or never pressed Start there.",
+    )
+    can_connect_telegram: bool = Field(
+        default=False, description="No Telegram is connected, and this server can connect one."
+    )
+    email_to_do: Literal["confirm", "add"] | None = Field(
+        default=None,
+        description="What would let news come by email: confirming the address on the account, or "
+        "adding one. Null where this server sends no news by email, or the address is confirmed.",
+    )
+    bot_link: str | None = Field(
+        default=None, description="MarkX's bot in Telegram, while `telegram_refuses`."
+    )
+
+
 class TelegramConnectionOut(ApiModel):
     """The signed-in person's own Telegram connection (D-093). Never the
     Telegram id or username; `link` only in the answer that created it."""

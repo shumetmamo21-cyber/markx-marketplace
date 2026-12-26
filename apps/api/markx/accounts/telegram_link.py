@@ -88,6 +88,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core.config import get_config
+from markx.core.db import session_scope
 from markx.core.errors import (
     AppError,
     Conflict,
@@ -457,6 +458,7 @@ def _attach(
             user.bound_telegram_id = telegram_id
             user.telegram_linked_at = now
             user.telegram_unlinked_at = None
+            user.telegram_refused_at = None
             db.flush()
     except IntegrityError:
         # The unique constraint is the last word, should a link ever bypass
@@ -720,6 +722,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         again = _code_again(db, data) or bot.handle(db, data, replay=True)
         return again if again is not None else WebhookReply.nothing()
 
+    _heard_from(bot, data)
     callback = data.get("callback_query")
     if isinstance(callback, dict):
         # F-35's two choices, under the message with the code (D-130).
@@ -809,6 +812,24 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     if code is not None:
         return telegram_codes.message(chat_id, code, REPLIES[outcome])
     return WebhookReply.message(chat_id, REPLIES[outcome])
+
+
+def _heard_from(bot: Any, data: dict[str, Any]) -> None:
+    """Whoever writes to the bot, or presses a button there, takes its messages again (D-166):
+    what Telegram refused before says nothing any more. In a transaction of its own, which
+    ends before the answer to the update locks anything."""
+    told = data.get("callback_query") or data.get("message")
+    if not isinstance(told, dict):
+        return
+    who = bot._sender_and_chat(told.get("message") or told, told.get("from"))
+    if who is None:
+        return
+    with session_scope() as side:
+        side.execute(
+            update(User)
+            .where(User.bound_telegram_id == who[0], User.telegram_refused_at.is_not(None))
+            .values(telegram_refused_at=None)
+        )
 
 
 def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:

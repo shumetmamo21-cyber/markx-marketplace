@@ -18,9 +18,10 @@ from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
 from markx.core.config import get_config
 from markx.core.http import Db
+from markx.notifications import order_email
 from markx.notifications.models import Outbox
 from markx.ops import service
-from markx.ops.schemas import AlertOut, JobOut, OpsStatusOut, OutboxCountOut
+from markx.ops.schemas import AlertOut, JobOut, NewsByEmailOut, OpsStatusOut, OutboxCountOut
 from markx.worker.models import ScheduledJob
 
 public_router = APIRouter(tags=["health"])
@@ -80,6 +81,11 @@ def ops_status(staff: OpsReader, db: Db) -> OpsStatusOut:
         jobs=jobs,
         outbox=outbox,
         notices=server_notices(),
+        news_by_email=(
+            NewsByEmailOut.model_validate(order_email.news(db, datetime.now(UTC)))
+            if get_config().email_on
+            else None
+        ),
     )
 
 

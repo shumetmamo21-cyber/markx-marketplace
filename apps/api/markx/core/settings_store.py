@@ -794,7 +794,9 @@ _SPECS: tuple[SettingSpec, ...] = (
         300,
         "int",
         "PROVISIONAL (P-122-2), to be confirmed before going live: of those emails, how many may "
-        "confirm an email address. The rest stays free for people who forgot their password.",
+        "confirm an email address. The rest stays free for people who forgot their password. "
+        "Always fewer than all of them less the part for news of orders, the notices and a "
+        "part for forgotten passwords (D-166).",
         0,
         399,
     ),
@@ -806,6 +808,16 @@ _SPECS: tuple[SettingSpec, ...] = (
         "tell people that something changed on their account (Telegram connected, a new "
         "password, an email address). The warning about a recovery code made by staff is not "
         "held by this number, only by the total.",
+        0,
+        399,
+    ),
+    SettingSpec(
+        "email.daily_order_news",
+        120,
+        "int",
+        "PROVISIONAL (P-166-1), to be confirmed before going live: of those emails, how many may "
+        "bring news of an order to people whom no message in Telegram reaches; never more than a "
+        "third of all. New accounts leave this part free. 0: no news of orders goes by email.",
         0,
         399,
     ),

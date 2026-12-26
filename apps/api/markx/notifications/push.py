@@ -43,8 +43,10 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.error import URLError
 
 from markx.core.config import get_config
 from markx.notifications import texts
@@ -72,7 +74,8 @@ class PushStatus(StrEnum):
 class PushErrorCode(StrEnum):
     """Provider-independent reasons a push did not go out."""
 
-    INVALID_REQUEST = "invalid_request"  # 400: chat not found, bad text
+    INVALID_REQUEST = "invalid_request"  # 400: bad text, a button Telegram does not take
+    CHAT_NOT_FOUND = "chat_not_found"  # 400: the person never pressed Start in the bot
     RECIPIENT_BLOCKED = "recipient_blocked"  # 403: the person blocked the bot
     AUTH_FAILED = "auth_failed"  # 401, 404: the token is wrong
     RATE_LIMITED = "rate_limited"  # 429
@@ -80,6 +83,8 @@ class PushErrorCode(StrEnum):
     UNEXPECTED_STATUS = "unexpected_status"
     TIMEOUT = "timeout"  # no answer in time: it may have been sent
     CONNECTION_FAILED = "connection_failed"  # refused, DNS, TLS: nothing was sent
+    # It broke after the message was handed over, before the answer: it may have been sent.
+    CONNECTION_LOST = "connection_lost"
     REDIRECT_REFUSED = "redirect_refused"
     MALFORMED_RESPONSE = "malformed_response"  # 2xx but unreadable: it may have been sent
     UNSAFE_TEXT = "unsafe_text"  # the text would carry more than the order code
@@ -91,6 +96,7 @@ RETRYABLE_PUSH_ERRORS = frozenset(
         PushErrorCode.RATE_LIMITED,
         PushErrorCode.PROVIDER_UNAVAILABLE,
         PushErrorCode.CONNECTION_FAILED,
+        PushErrorCode.CONNECTION_LOST,
         PushErrorCode.TIMEOUT,
         PushErrorCode.MALFORMED_RESPONSE,
     }
@@ -197,11 +203,25 @@ def _status_error(status: int) -> PushErrorCode:
     return PushErrorCode.UNEXPECTED_STATUS
 
 
+def _no_chat(status: int, raw: bytes) -> bool:
+    """Telegram's own words for somebody who never pressed Start: "Bad Request: chat not
+    found". Nothing else of the answer is read."""
+    return status == 400 and b"chat not found" in raw[:MAX_RESPONSE_BYTES].lower()
+
+
 def _is_timeout(exc: BaseException) -> bool:
     if isinstance(exc, TimeoutError):
         return True
     reason = getattr(exc, "reason", None)
     return isinstance(reason, TimeoutError)
+
+
+def _lost_after_sending(exc: BaseException) -> bool:
+    """`urllib` wraps whatever goes wrong until the request is written in a `URLError`. An error
+    of the connection that comes bare came while the answer was waited for."""
+    if isinstance(exc, (URLError, ConnectionRefusedError)):
+        return False
+    return isinstance(exc, (OSError, HTTPException))
 
 
 class BotApiPushSender:
@@ -288,9 +308,14 @@ class BotApiPushSender:
                 raise self._fail(
                     PushErrorCode.TIMEOUT, idempotency_key, status=PushStatus.UNKNOWN
                 ) from exc
+            if _lost_after_sending(exc):
+                raise self._fail(
+                    PushErrorCode.CONNECTION_LOST, idempotency_key, status=PushStatus.UNKNOWN
+                ) from exc
             raise self._fail(PushErrorCode.CONNECTION_FAILED, idempotency_key) from exc
         if not 200 <= status < 300:
-            raise self._fail(_status_error(status), idempotency_key, http_status=status)
+            code = PushErrorCode.CHAT_NOT_FOUND if _no_chat(status, raw) else _status_error(status)
+            raise self._fail(code, idempotency_key, http_status=status)
         message_id: str | None = None
         if len(raw) <= MAX_RESPONSE_BYTES:
             try:

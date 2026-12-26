@@ -685,6 +685,7 @@ def _reconnect(db: DbSession, user: User, telegram_id: int, now: datetime) -> No
     user.bound_telegram_id = telegram_id
     user.telegram_linked_at = now
     user.telegram_unlinked_at = None
+    user.telegram_refused_at = None
     db.flush()
     telegram_link._revoke_pending(db, user.id, now)
     audit.record_by(
@@ -874,6 +875,7 @@ def _connect_by_number_as_before_d121(
             user.bound_telegram_id = telegram_id
             user.telegram_linked_at = now
             user.telegram_unlinked_at = None
+            user.telegram_refused_at = None
             db.flush()
     except IntegrityError:
         db.refresh(user)

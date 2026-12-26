@@ -8097,6 +8097,105 @@
         "title": "NewPasswordWithLinkIn",
         "type": "object"
       },
+      "NewsByEmailOut": {
+        "description": "News of orders by email in the last 24 hours (D-166), to people whom no message in\nTelegram reaches.",
+        "properties": {
+          "limit": {
+            "description": "How many may go out in 24 hours.",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "new_orders": {
+            "description": "Of `no_room` and `not_taken`, a shop's new orders: these shops are to be called.",
+            "title": "New Orders",
+            "type": "integer"
+          },
+          "no_room": {
+            "description": "Not sent, because that part of the emails was used up. They stand in MarkX.",
+            "title": "No Room",
+            "type": "integer"
+          },
+          "not_taken": {
+            "description": "Those the mail server did not take, or not before it was too late, or perhaps not.",
+            "title": "Not Taken",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "limit",
+          "no_room",
+          "new_orders",
+          "not_taken"
+        ],
+        "title": "NewsByEmailOut",
+        "type": "object"
+      },
+      "NewsOut": {
+        "additionalProperties": false,
+        "description": "How news of an order reaches the signed-in person outside MarkX (D-166), and what they\ncan do when it does not. Said only to themselves.",
+        "properties": {
+          "bot_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MarkX's bot in Telegram, while `telegram_refuses`.",
+            "title": "Bot Link"
+          },
+          "by": {
+            "description": "`telegram`: their Telegram takes MarkX's messages. `email`: to their confirmed address, because no message in Telegram reaches them. `none`: they read it only in MarkX.",
+            "enum": [
+              "telegram",
+              "email",
+              "none"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "can_connect_telegram": {
+            "default": false,
+            "description": "No Telegram is connected, and this server can connect one.",
+            "title": "Can Connect Telegram",
+            "type": "boolean"
+          },
+          "email_to_do": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirm",
+                  "add"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What would let news come by email: confirming the address on the account, or adding one. Null where this server sends no news by email, or the address is confirmed.",
+            "title": "Email To Do"
+          },
+          "telegram_refuses": {
+            "default": false,
+            "description": "Telegram is connected, but refused the last message: the person stopped the bot, or never pressed Start there.",
+            "title": "Telegram Refuses",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by"
+        ],
+        "title": "NewsOut",
+        "type": "object"
+      },
       "NotReceivedIn": {
         "additionalProperties": false,
         "description": "The shop answers one \"I have paid\": the one it has read (D-132).",
@@ -8415,7 +8514,7 @@
         "type": "object"
       },
       "OpsStatusOut": {
-        "description": "Open alerts (critical first), every scheduled job, the outbox messages\nthat are not done, by topic and status, and what this server is set to\ndo that staff must always see (D-111): `bot_check_off` while the \"are\nyou a person\" check is switched off.",
+        "description": "Open alerts (critical first), every scheduled job, the outbox messages\nthat are not done, by topic and status, what this server is set to\ndo that staff must always see (D-111): `bot_check_off` while the \"are\nyou a person\" check is switched off; and the news of orders by email, null\nwhile this server sends no email (D-166).",
         "properties": {
           "jobs": {
             "items": {
@@ -8423,6 +8522,16 @@
             },
             "title": "Jobs",
             "type": "array"
+          },
+          "news_by_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsByEmailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notices": {
             "items": {
@@ -28707,6 +28816,28 @@
           }
         },
         "summary": "Correct Email",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/news": {
+      "get": {
+        "description": "Whether MarkX can tell the signed-in person about their orders outside MarkX (D-166).",
+        "operationId": "how_news_reaches_me_api_v1_me_news_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "How News Reaches Me",
         "tags": [
           "me"
         ]

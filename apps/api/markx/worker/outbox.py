@@ -41,7 +41,7 @@ from markx.accounts import email_links, telegram_removal
 from markx.core.db import session_scope
 from markx.images import copies
 from markx.images import service as images
-from markx.notifications import delivery, security
+from markx.notifications import delivery, order_email, order_email_texts, security
 from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
 from markx.notifications.service import TOPIC_PUSH
@@ -65,13 +65,14 @@ DEFAULT_BATCH = 100
 # that everything else goes out, the jobs run and the worker shows in time
 # that it is alive (D-122; `runner.HEARTBEAT_STALE_AFTER_SECONDS`).
 EMAIL_SECONDS_PER_PASS = 60.0
-# What talks to the mail server: links (D-122) and notices (D-130).
+# What talks to the mail server: links (D-122), notices (D-130), news of orders (D-166).
 EMAIL_TOPICS = (
     email_links.TOPIC_LINK,
     security.TOPIC_NOTICE,
     telegram_removal.TOPIC_EMAIL,
     reminders.TOPIC_EMAIL,
     staff_news.TOPIC_EMAIL,
+    order_email_texts.TOPIC,
 )
 
 Handler = Callable[[Session, Outbox], None]
@@ -113,6 +114,7 @@ HANDLERS: dict[str, Handler] = {
     security.TOPIC_NOTICE: security.handle,
     reminders.TOPIC_EMAIL: reminders.handle_email,
     staff_news.TOPIC_EMAIL: staff_news.handle_email,
+    order_email_texts.TOPIC: order_email.handle,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
     telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
     rider_link.TOPIC: rider_link.handle,

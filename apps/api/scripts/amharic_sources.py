@@ -55,6 +55,7 @@ MET = {
     "markx/core/money.py": "prices",
     "markx/core/settings_am.py": "settings",
     "markx/notifications/email_texts.py": "email",
+    "markx/notifications/order_email_texts.py": "email",
     "markx/notifications/staff_texts.py": "staffMessage",
     "markx/notifications/texts.py": "telegram",
     "markx/orders/notice.py": "notice",

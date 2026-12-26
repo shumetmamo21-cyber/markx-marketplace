@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
@@ -15,6 +16,7 @@ import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
+import { SHOP_PLACE_HEADER, shopNext } from "@/lib/shop-next";
 import { openShop } from "@/lib/shops";
 import { BUTTON, BUTTON_QUIET, HEADING } from "@/lib/ui";
 
@@ -29,7 +31,8 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
   const me = await getSignedIn();
-  if (!me) redirect(`/${lang}/sign-in?next=/${lang}/seller`);
+  // The button of an email or of a message in Telegram leads on to its order (D-166).
+  if (!me) redirect(`/${lang}/sign-in?next=${encodeURIComponent(shopNext((await headers()).get(SHOP_PLACE_HEADER), lang))}`);
   const t = await getMessages(lang);
   const membership = me.sellers.find((s) => s.seller_id === sellerId);
   if (!membership) {
