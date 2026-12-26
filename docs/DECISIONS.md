@@ -14763,7 +14763,11 @@ with every test and every journey run once more and the main ways walked on the 
 
 `tests/api/test_d163_the_last_check.py`, four cases in `email-link.test.ts` and one step more in the journey
 `e2e/rider-link.mjs`. Both repairs fail in them on the code before D-163; the cases in which nothing was wrong pass there
-too. No existing test was changed.
+too.
+
+One existing test was changed: in `test_d151_staff_change_their_own_keys.py` two tests ask for an authenticator code once
+and use that very code again. Before, each call took the code of its moment, and when the half minute ended between two
+calls the "used" code was a new one. They check the same, and now also across the turn of the half minute.
 
 **Where:** `orders/service.py` (`_dispatch`); `apps/web`: `components/EmailLinks.tsx`, `lib/email-link.ts`.
 

@@ -99,9 +99,12 @@ def _logged(db: DbSession) -> list[tuple[str, Any]]:
     return [(row.action, row.after) for row in rows]
 
 
-def _begin(client: ApiClient, secret: str, password: str = STAFF_PASSWORD) -> Any:
+def _begin(
+    client: ApiClient, secret: str, password: str = STAFF_PASSWORD, used: str | None = None
+) -> Any:
     return client.post(
-        f"{MINE}/authenticator", json={"password": password, "totp_code": code(secret)}
+        f"{MINE}/authenticator",
+        json={"password": password, "totp_code": used or code(secret)},
     )
 
 
@@ -155,20 +158,23 @@ def test_a_new_password_needs_the_old_one_and_a_fresh_code(db: DbSession) -> Non
     assert (same.status_code, error_code(same)) == (422, "staff_password_same")
     db.rollback()
     assert db.scalars(select(StaffMember.failed_logins)).one() == 2
-    assert _password(here, secret).status_code == 200
+    # The very same code, also when the half minute ends between two of these calls.
+    used = code(secret)
+    assert _password(here, secret, totp_code=used).status_code == 200
     # That code is used up, for this and for a new authenticator.
     third = "a-third-staff-password"
-    again = _password(here, secret, password=NEW_PASSWORD, new_password=third)
+    again = _password(here, secret, password=NEW_PASSWORD, new_password=third, totp_code=used)
     assert error_code(again) == "staff_credentials_invalid"
-    assert error_code(_begin(here, secret, NEW_PASSWORD)) == "staff_credentials_invalid"
+    assert error_code(_begin(here, secret, NEW_PASSWORD, used)) == "staff_credentials_invalid"
     assert here.get("/me").status_code == 200  # a wrong try ends nobody's sign-in
 
 
 def test_an_answer_that_was_lost_is_given_again_and_changes_nothing_twice(db: DbSession) -> None:
     here, secret = _staff(db)
-    assert _password(here, secret).status_code == 200
-    assert _password(here, secret).status_code == 200  # the same, sent once more
-    begun = _begin(here, secret, NEW_PASSWORD)
+    used = code(secret)
+    assert _password(here, secret, totp_code=used).status_code == 200
+    assert _password(here, secret, totp_code=used).status_code == 200  # the same, sent once more
+    begun = _begin(here, secret, NEW_PASSWORD, used)
     assert error_code(begun) == "staff_credentials_invalid"
     _later(db)
     new = _begin(here, secret, NEW_PASSWORD).json()["totp_secret"]
