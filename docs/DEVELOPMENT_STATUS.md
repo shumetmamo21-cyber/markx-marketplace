@@ -47,11 +47,12 @@
   all three were checked together (D-163); an address can carry the place on the map, taken with one press, and
   the shop and the rider open it in the phone's own map (D-164); staff see every order in a list, what needs somebody first, and the
   super administrator hears of each one in Telegram until the first goal is reached (D-165); news of an order go by
-  email to whoever has no Telegram (D-166).
+  email to whoever has no Telegram (D-166); a buyer without an account keeps the order in Telegram or by
+  email, hears of it there and finds it again (D-167).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-166 was deployed by the
+version the founder last put there; **none of D-126 to D-167 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -162,6 +163,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A buyer without an account keeps the order (26 December 2026, D-167)
+
+Part 4 of the founder's request of 26 December 2026, which changes the rule C-07. Branch `claude/stoic-einstein-9r6l6k-part4`,
+from `main` at `de4f0bc`. After the order a guest keeps it in Telegram, by email or with what the phone shares with, hears there
+what becomes of it, and ends that with one press. "I lost my order" finds it again. The Telegram number and the address go 30
+days after the order has ended. One migration (`0061`), eight PROVISIONAL values. **Nothing was deployed.** Details:
+`docs/DECISIONS.md`, D-167.
 
 ## News of an order reach whoever has no Telegram (26 December 2026, D-166)
 

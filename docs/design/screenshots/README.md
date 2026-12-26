@@ -42,3 +42,4 @@ The names say what a picture shows:
 - [The rider finds the door](the-door.md): 11 pages
 - [Every order on the founder's phone](every-order.md): 4 pages, and what Telegram says
 - [News of an order by email](news-by-email.md): 3 pages, and every email
+- [A buyer without an account keeps the order](keep-order.md): 6 pages, every email, and what the bot says

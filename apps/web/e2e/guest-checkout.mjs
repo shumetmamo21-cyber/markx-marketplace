@@ -7,7 +7,7 @@
 // A visitor without Telegram orders as a guest, on a 360 px phone: from the
 // sign-in page's "Order as a guest", with a name, an address and a phone
 // number (a new one each run). Delivered to the door, paid at the door; the
-// guest gets the tracking link and nothing more, and the page shows nothing
+// guest gets the tracking link (keeping it: keep-order.mjs, D-167), and the page shows nothing
 // of the demo buyer's account. Until the shop answers, the link offers one
 // action: cancelling (F-28, D-109). The shop accepts, packs and sends the
 // parcel; the cancel is gone, and the guest's link shows the handover code,
@@ -122,7 +122,7 @@ try {
     throw new Error(`the guest order was refused: ${await refusal.first().innerText()}`);
   }
   const code = (await placed.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
-  await guest.getByText('Save this link now.').waitFor();
+  await guest.getByText('Keep your order. Without its link you cannot follow it').waitFor();
   const link = await guest.locator('[data-guest-link]').innerText();
   expect(new RegExp(`^${BASE}/en/track/[0-9a-f-]{36}\\?expires=\\d+&signature=[A-Za-z0-9_-]{43}$`).test(link), `link: ${link}`);
   await checkAccessibility(guest, 'guest checkout, placed (en)');

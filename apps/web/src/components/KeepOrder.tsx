@@ -10,6 +10,7 @@ import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 import { DoneLine } from "./DoneLine";
 import { ProblemNotice } from "./Resilience";
 
+const GOOD = "font-semibold text-highland wrap-anywhere";
 type Keep = components["schemas"]["KeepOut"];
 
 /** The order's own link, taken apart: whoever has it may keep the order. */
@@ -26,6 +27,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [shares, setShares] = useState(false);
+  const [sent, setSent] = useState(false);
   const { id, expires, signature } = link;
   const at = { path: { order_id: id }, query: { expires, signature } };
 
@@ -63,7 +65,8 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
       {keep.in_telegram ? <p role="status" className="font-semibold text-highland">{k.inTelegram}</p> : keep.telegram_link ? <p id="keep-telegram" className="text-sm text-slate">{k.telegramHow}</p> : null}
       {keep.email_to ? (
         <>
-          <DoneLine key={keep.email_to} words={fill(k.emailTo, { address: keep.email_to })} className="font-semibold text-highland wrap-anywhere" />
+          {/* Read out right after it was sent, and not each time the page opens. */}
+          {sent ? <DoneLine key={keep.email_to} words={fill(k.emailTo, { address: keep.email_to })} className={GOOD} /> : <p className={GOOD}>{fill(k.emailTo, { address: keep.email_to })}</p>}
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
         </>
       ) : null}
@@ -83,6 +86,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
               return setProblem({ code, text: apiErrorText(t, code) });
             }
             setTyping(false);
+            setSent(true);
             setKeep(data);
           }}
         >

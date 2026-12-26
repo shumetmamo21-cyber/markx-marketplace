@@ -9,7 +9,7 @@ and a phone number. The founder's rules, each proven here:
 * pay at the door only;
 * the buying limits and the bot check apply, counted per phone number and
   per network address, and a guest always counts as a brand-new buyer;
-* the guest gets the secure tracking link and nothing more;
+* the guest gets the secure tracking link; keeping the order is their own choice (D-167);
 * the shop sees exactly what it sees for a signed-in buyer.
 
 Every test here fails on the code before D-108: the guest routes, settings

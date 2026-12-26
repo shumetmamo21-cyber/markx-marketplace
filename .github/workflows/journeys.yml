@@ -613,6 +613,20 @@ jobs:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         working-directory: apps/web
         run: node e2e/news-by-email.mjs "$RUNNER_TEMP/shots"
+      # D-167: a buyer without an account keeps the order in Telegram or by email, hears there
+      # what becomes of it, ends that with one press, and finds the order again after closing
+      # everything. The same two stand-ins as in the steps before.
+      - name: A guest keeps the order and finds it again (Telegram and the mail server played by the journey)
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        working-directory: apps/web
+        run: node e2e/keep-order.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always()
         run: $COMPOSE up -d --wait api

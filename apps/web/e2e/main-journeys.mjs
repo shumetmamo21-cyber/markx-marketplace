@@ -259,7 +259,7 @@ try {
   await handy(guest, 'guest-checkout');
   await press(button(main(guest), 'Review'));
   await places(guest).waitFor();
-  await follow(guest, places(guest), main(guest).getByText('Save this link now.'), 'placing the guest\'s order');
+  await follow(guest, places(guest), main(guest).getByText('Keep your order. Without its link you cannot follow it'), 'placing the guest\'s order');
   await handy(guest, 'guest-placed');
   await follow(guest, main(guest).getByRole('link', { name: 'Open your order page' }), main(guest).getByText('You ordered as a guest.'), 'the guest\'s order');
   await handy(guest, 'guest-order');

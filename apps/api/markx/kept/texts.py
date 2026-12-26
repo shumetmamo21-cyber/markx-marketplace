@@ -42,13 +42,13 @@ _KEEP = {
     ),
 }
 _YOURS_ALONE = {
-    "en": "Do not pass this email on: whoever has the link can do the same.",
-    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ይህንኑ ማድረግ ይችላል።",
+    "en": "Do not pass this email on: whoever has the link can see the order and cancel it.",
+    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየትና መሰረዝ ይችላል።",
 }
 _WHY = {
-    "en": "You ordered without an account and chose to hear of the order here. MarkX writes until "
-    "the order has ended.",
-    "am": "ያለ መለያ አዝዘው ስለ ትዕዛዙ እዚህ እንዲነገርዎ መርጠዋል። ማርክኤክስ ትዕዛዙ እስኪያበቃ ድረስ ይጽፍልዎታል።",
+    "en": "This address was given for an order without an account. MarkX writes here until the "
+    "order has ended.",
+    "am": "ይህ አድራሻ ያለ መለያ ለታዘዘ ትዕዛዝ ተሰጥቷል። ማርክኤክስ ትዕዛዙ እስኪያበቃ ድረስ እዚህ ይጽፋል።",
 }
 _LOST = {
     "en": (

@@ -468,7 +468,7 @@
     "trackingHint": "Anyone with this link can follow the order, but cannot see your code or your address details.",
     "handoverTitle": "Your handover code",
     "handoverWarning": "Give this code only after you have inspected the goods and they are right. MarkX will never ask you for it.",
-    "guestNote": "You ordered without an account. This link is the way back to your order.",
+    "guestNote": "You ordered as a guest. This link is the way back to your order.",
     "sellerContact": "Shop's phone: {phone}",
     "shopAddress": "Shop: {address}",
     "rider": "Rider: {name} {phone}",

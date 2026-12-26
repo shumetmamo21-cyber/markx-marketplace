@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer without an account keeps the order (26 December 2026, D-167)
+
+Part 4 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part4`, from `main` at `de4f0bc`.
+**Nothing deployed.** Details: `docs/DECISIONS.md`, D-167.
+
+**For the founder, in plain words:**
+
+1. **A guest calls and has lost the order:** "I lost my order" on the sign-in page. It works where they kept it: in their
+   Telegram, or at their address. Whoever kept it nowhere has only the browser's history, and the shop's call.
+2. **Somebody complains about an email that is not theirs:** "This is not mine" in that email ends it with one press.
+3. **What needs you:** the values P-167-1 to P-167-8, and one try of the bot on a real phone.
+
+**For the next engineer:** everything about a kept order is in `markx/kept/`. News for a guest begin in
+`orders.service._notify_buyer`; which ones go is `kept.texts.TEMPLATES`. The link in a message is always `kept.service.link_of`,
+which ends when the first one did.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000 — News of an order reach whoever has no Telegram (26 December 2026, D-166)
 
 Part 3 of the founder's request of 26 December 2026. Branch `claude/stoic-einstein-9r6l6k-part3`, from `main` at `52b5198`.
