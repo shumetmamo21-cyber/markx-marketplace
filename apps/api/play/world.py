@@ -1,0 +1,200 @@
+"""MarkX as it runs in production, on this machine: its own database built from nothing, the
+program behind its calls, the worker, and the pretend Telegram and mail server around them.
+
+SMS is off, as in production (D-101): people come in with Telegram or by email.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import threading
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from play.clock import Clock
+    from play.outside import Mail, Telegram
+
+API = Path(__file__).resolve().parents[1]
+DATABASE = "markx_play"
+BOT = "markx_play_bot"
+WEBHOOK_SECRET = "play-only-webhook-secret-0123456789abcdefghij"  # noqa: S105 (made up)
+MAILBOX = "markx-play@mail.example"
+MAILBOX_PASSWORD = "abcdefghijklmnop"  # noqa: S105 (made up)
+ORIGIN = "http://testserver"
+
+
+def _server(name: str, default: str) -> str:
+    return os.environ.get(f"MARKX_TEST_{name}", default)
+
+
+def _url(role: str) -> str:
+    host, port = _server("PGHOST", "127.0.0.1"), _server("PGPORT", "5432")
+    return f"postgresql+psycopg://{role}:{role}_dev-only@{host}:{port}/{DATABASE}"
+
+
+def _superuser() -> dict[str, str]:
+    return {
+        **os.environ,
+        "PGHOST": _server("PGHOST", "127.0.0.1"), "PGPORT": _server("PGPORT", "5432"),
+        "PGUSER": _server("PGUSER", "postgres"),
+        "PGPASSWORD": _server("PGPASSWORD", "postgres_dev_only"),
+    }  # fmt: skip
+
+
+def _psql(database: str, *sql: str) -> None:
+    for one in sql:
+        done = subprocess.run(  # noqa: S603
+            ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-d", database, "-c", one],  # noqa: S607
+            env=_superuser(), capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr
+
+
+class World:
+    """There is one in a process: MarkX reads its configuration once."""
+
+    clock: Clock
+    telegram: Telegram
+    mail: Mail
+
+    def __init__(self) -> None:
+        from tests.standins.smtp import SmtpStandIn, make_certificate
+
+        self.folder = Path(tempfile.mkdtemp(prefix="markx-play-"))
+        # Before the clock is moved: TLS keeps the real time.
+        certificate, key = make_certificate(self.folder / "mail")
+        self.smtp = SmtpStandIn(MAILBOX, MAILBOX_PASSWORD, certificate, key)
+        port = self.smtp.start()
+        os.environ.update(
+            MARKX_ENV="test",
+            MARKX_DATABASE_URL=_url("markx_app"),
+            MARKX_MIGRATION_DATABASE_URL=_url("markx_migrator"),
+            MARKX_STORAGE_DIR=str(self.folder / "storage"),
+            MARKX_PUBLIC_ORIGIN=ORIGIN,
+            MARKX_LOG_LEVEL="ERROR",
+            MARKX_SMS_PROVIDER="off",
+            MARKX_TELEGRAM_BOT_TOKEN="123456:PLAY-ONLY-not-a-real-token",
+            MARKX_TELEGRAM_PUSH_PROVIDER="bot_api",
+            MARKX_TELEGRAM_LINKING_ENABLED="true",
+            MARKX_TELEGRAM_BOT_USERNAME=BOT,
+            MARKX_TELEGRAM_WEBHOOK_SECRET=WEBHOOK_SECRET,
+            MARKX_EMAIL_ADDRESS=MAILBOX,
+            MARKX_EMAIL_SMTP_SERVER="localhost",
+            MARKX_EMAIL_SMTP_PORT=str(port),
+            MARKX_EMAIL_SMTP_PASSWORD=MAILBOX_PASSWORD,
+            MARKX_EMAIL_TIMEOUT_SECONDS="5",
+            SSL_CERT_FILE=str(certificate),
+        )
+        self._build_the_database()
+        self._open()
+
+    def _build_the_database(self) -> None:
+        from play.clock import IN_THE_DATABASE
+
+        _psql("postgres", f"drop database if exists {DATABASE} with (force)")
+        subprocess.run(  # noqa: S603
+            [str(API.parents[1] / "infra" / "postgres" / "bootstrap.sh"), DATABASE],
+            check=True, env=_superuser(), capture_output=True,
+        )  # fmt: skip
+        _psql(
+            DATABASE,
+            IN_THE_DATABASE,
+            # The play's own `now()` comes before PostgreSQL's.
+            f"alter database {DATABASE} set search_path to public, pg_catalog",
+        )
+        from alembic import command
+        from alembic.config import Config
+
+        config = Config()
+        config.set_main_option("script_location", str(API / "migrations"))
+        command.upgrade(config, "head")
+
+    def _open(self) -> None:
+        from sqlalchemy import create_engine
+
+        from markx import registry  # noqa: F401
+        from play.clock import Clock
+        from play.outside import Mail, Telegram
+
+        # The superuser moves the clock; the program itself cannot.
+        superuser = _superuser()
+        self.engine = create_engine(
+            f"postgresql+psycopg://{superuser['PGUSER']}:{superuser['PGPASSWORD']}"
+            f"@{superuser['PGHOST']}:{superuser['PGPORT']}/{DATABASE}"
+        )
+        self.clock = Clock(self.engine)
+        self.telegram = Telegram(self.clock.now)
+        self.mail = Mail(self.smtp, self.clock.now)
+        self._listen()
+        self.passes = 0
+        self.trouble: list[str] = []
+        # The worker stands still until then.
+        self.still_until: datetime | None = None
+        self.one_pass = threading.Lock()
+
+    def _listen(self) -> None:
+        """Telegram's place, and which news each message is: MarkX's own name for it goes along
+        with its words here, and nowhere else."""
+        from markx.kept import texts as kept_texts
+        from markx.notifications import email_texts, push
+        from play.outside import kind_now
+
+        push.UrllibTransport = lambda: self.telegram  # type: ignore[assignment, misc]
+        real = push.BotApiPushSender.send
+
+        def send(sender: Any, *, template: str, **more: Any) -> Any:
+            token = kind_now.set(template)
+            try:
+                return real(sender, template=template, **more)
+            finally:
+                kind_now.reset(token)
+
+        push.BotApiPushSender.send = send  # type: ignore[method-assign]
+
+        def noting(module: Any, name: str, kind: str | None = None) -> None:
+            made = getattr(module, name)
+
+            def wrapped(*args: Any, **named: Any) -> Any:
+                return self.mail.writes(made(*args, **named), kind or str(named["template"]))
+
+            setattr(module, name, wrapped)
+
+        noting(email_texts, "order_email")
+        noting(kept_texts, "news_email")
+        noting(kept_texts, "link_email", "kept.link")
+        noting(kept_texts, "lost_email", "kept.lost")
+        noting(email_texts, "staff_email", "staff.waiting")
+
+    # -- the worker ----------------------------------------------------------------------------
+
+    def work(self) -> bool:
+        """One pass of the worker, which the play lets run until nothing is due. False while it
+        stands still."""
+        from markx.worker import runner
+
+        now = self.clock.now()
+        if self.still_until is not None:
+            if now < self.still_until:
+                return False
+            self.still_until = None
+        with self.one_pass:
+            report = runner.run_once(outbox_limit=None)
+        self.passes += 1
+        self.trouble += [f"{o.name}: {o.error}" for o in report.jobs if not o.ok]
+        if report.drain_error:
+            self.trouble.append(report.drain_error)
+        if report.outbox.failed:
+            self.trouble.append(f"{report.outbox.failed} messages given up at {now}")
+        self.mail.fetch()
+        return True
+
+    def stand_still(self, span: timedelta) -> None:
+        self.still_until = self.clock.now() + span
+
+    def close(self) -> None:
+        self.clock.stop()
+        self.smtp.stop()

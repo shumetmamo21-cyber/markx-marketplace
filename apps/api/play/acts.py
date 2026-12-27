@@ -1,0 +1,685 @@
+"""What people do with an order: each act over MarkX's own calls, and at once in the book.
+
+After each act the page that comes back must say what the book says.
+"""
+
+from __future__ import annotations
+
+import itertools
+import re
+import secrets
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any
+from urllib.parse import parse_qsl, urlsplit
+
+from play.book import Book, Good, Line, Order, Part, Shop
+from play.clock import day_of
+from play.market import COURIER_FEE, RIDER_FEE, Market, place_of
+from play.outside import Heard
+from play.people import Browser, Person, Refused
+
+FEES = {
+    "seller_rider": RIDER_FEE, "partner_courier": COURIER_FEE, "shop_collection": 0, "digital": 0,
+}  # fmt: skip
+_HANDOVER = re.compile(r"^\d{4,8}$")
+
+
+@dataclass
+class Rider:
+    """Somebody who brings parcels and has no account: a phone and the link."""
+
+    name: str
+    phone: str
+    browser: Browser
+
+
+class Acts:
+    def __init__(self, market: Market) -> None:
+        self.market = market
+        self.book: Book = market.book
+        self.world = market.world
+        self.guard = market.guard
+        self.numbers = itertools.count(1)
+        self.riders = [self._rider(n) for n in range(12)]
+        self.staff_names = (market.founder.name, market.helper.name)
+        for person in market.buyers:
+            self.knows(person)
+        for shop in self.book.shops:
+            self.knows_shop(shop)
+
+    # -- who owns what -------------------------------------------------------------------------
+
+    def knows(self, person: Person) -> None:
+        self.guard.belongs(person.phone, f"the number of {person.name}", [person.name, *self.staff()])  # fmt: skip
+        for word in ("The green gate number", "Ring twice, bell"):
+            self.guard.belongs(
+                f"{word} {person.phone[-5:]}", f"the place of {person.name}",
+                [person.name, *self.staff()],
+            )  # fmt: skip
+        if person.email:
+            self.guard.belongs(person.email, f"the address of {person.name}", [person.name])
+
+    def staff(self) -> tuple[str, str]:
+        return (self.market.founder.name, self.market.helper.name)
+
+    def knows_shop(self, shop: Shop) -> None:
+        people = [one.name for one in shop.people]
+        self.guard.belongs(shop.phone, f"the number of {shop.name}", [*people, *self.staff()])
+        if shop.owner.email:
+            self.guard.belongs(shop.owner.email, f"the address of {shop.owner.name}", people)
+
+    def _rider(self, number: int) -> Rider:
+        name = f"Rider {number + 1:02d}"
+        phone = self.market.a_phone()
+        self.guard.belongs(phone, f"the number of {name}", [name, *self.staff_names_()])
+        return Rider(name, phone, Browser(name, f"198.18.9.{number + 1}", self.guard))
+
+    def staff_names_(self) -> tuple[str, str]:
+        return (self.market.founder.name, self.market.helper.name)
+
+    def _may_know_each_other(self, part: Part) -> None:
+        """Once a shop has accepted, the two have each other's number, and the shop the place."""
+        buyer = part.order.buyer or part.order.guest
+        assert buyer is not None
+        shop = [one.name for one in part.shop.people]
+        self._place_also(buyer, shop)
+        self.guard.now_also(part.shop.phone, [buyer.name])
+
+    def _place_also(self, buyer: Person, names: Sequence[str]) -> None:
+        self.guard.now_also(buyer.phone, names)
+        for word in ("The green gate number", "Ring twice, bell"):
+            self.guard.now_also(f"{word} {buyer.phone[-5:]}", names)
+
+    # -- ordering ------------------------------------------------------------------------------
+
+    def _checks_the_quote(self, quote: Any, wishes: Sequence[tuple[Good, int]], ways: dict[str, str]) -> int:  # fmt: skip
+        goods = sum(good.price * pieces for good, pieces in wishes)
+        bringing = sum(FEES[method] for method in ways.values())
+        assert quote["items_total_santim"] == goods, (quote, goods)
+        assert quote["delivery_total_santim"] == bringing, (quote, bringing)
+        assert quote["grand_total_santim"] == goods + bringing
+        return goods + bringing
+
+    def fills_cart(self, buyer: Person, wishes: Sequence[tuple[Good, int]]) -> None:
+        for good, pieces in wishes:
+            body: dict[str, Any] = {"quantity": pieces}
+            if good.kind == "made":
+                body["note"] = f"Please for {buyer.name}"
+            buyer.browser.put(f"/cart/items/{good.offer_id}", body)
+
+    def _choices(self, ways: dict[str, str]) -> list[dict[str, str]]:
+        return [{"store_slug": slug, "method": method} for slug, method in sorted(ways.items())]
+
+    def order(
+        self, buyer: Person, wishes: Sequence[tuple[Good, int]], methods: dict[str, str] | str, *,
+        pays: str = "cash", key: str | None = None, quoted: int | None = None, cart: bool = True,
+        book: bool = True,
+    ) -> Order:  # fmt: skip
+        """Cart, "Check out", "Place order". Raises `Refused` when MarkX takes none."""
+        slugs = {good.shop.slug for good, _ in wishes}
+        ways = {slug: methods for slug in slugs} if isinstance(methods, str) else methods
+        if cart:
+            self.fills_cart(buyer, wishes)
+        digital = "digital" in ways.values()
+        place = {} if digital else {"address_id": self.market.addresses[buyer.name]}
+        body = {**place, "deliveries": self._choices(ways)}
+        if quoted is None:
+            quoted = self._checks_the_quote(
+                buyer.browser.post("/checkout/quote", body), wishes, ways
+            )
+        made = buyer.browser.post(
+            "/checkout",
+            {
+                **body, "payment_method": "telebirr" if digital else pays,
+                "expected_total_santim": quoted,
+                "idempotency_key": key or secrets.token_urlsafe(18),
+            },
+        )  # fmt: skip
+        order = self._order_of(made, wishes, ways, buyer=buyer)
+        if book:
+            self.book.placed(order)
+        return order
+
+    def _order_of(
+        self, page: Any, wishes: Sequence[tuple[Good, int]], ways: dict[str, str], *,
+        buyer: Person | None = None, guest: Person | None = None, track: str = "",
+    ) -> Order:  # fmt: skip
+        order = Order(
+            page["id"], page["code"], buyer, datetime.fromisoformat(page["created_at"]),
+            guest=guest, track=track,
+        )
+        by_offer = {good.offer_id: (good, pieces) for good, pieces in wishes}
+        for seen in page["seller_orders"]:
+            lines = []
+            for item in seen["items"]:
+                good, pieces = by_offer.pop(item["offer_id"])
+                assert item["quantity"] == pieces, item
+                lines.append(Line(good, pieces, good.price, item.get("buyer_note"), item["id"]))
+            shop = lines[0].good.shop
+            assert seen["store_slug"] == shop.slug
+            part = Part(seen["id"], order, shop, lines, ways[shop.slug], FEES[ways[shop.slug]])
+            order.parts.append(part)
+            self._same(part, seen, "placed")
+        assert not by_offer, "something that was ordered is missing"
+        assert page["grand_total_santim"] == order.total, (page["grand_total_santim"], order.total)
+        return order
+
+    def _same(self, part: Part, seen: Any, status: str | None = None) -> None:
+        assert seen["status"] == (status or part.status), (part.code, seen["status"], part.status, part.way)  # fmt: skip
+        assert seen["total_santim"] == part.total, (part.code, seen["total_santim"], part.total)
+        assert seen["delivery_fee_santim"] == part.delivery, part.code
+
+    def guest(self) -> Person:
+        number = next(self.numbers)
+        name = f"Guest {number:03d}"
+        one = Person(
+            name, "am" if number % 3 else "en", self.world,
+            Browser(name, f"198.19.{100 + number // 250}.{number % 250 + 1}", self.guard),
+            phone=self.market.a_phone(),
+        )  # fmt: skip
+        one.browser.comes_back = None
+        self.knows(one)
+        return one
+
+    def guest_orders(
+        self, guest: Person, wishes: Sequence[tuple[Good, int]], method: str,
+        key: str | None = None,
+    ) -> Order:  # fmt: skip
+        """Without an account: the place is typed, and the order's link is all there is."""
+        self.fills_cart(guest, wishes)
+        ways = {good.shop.slug: method for good, _ in wishes}
+        body = {"guest": place_of(self.market, guest), "deliveries": self._choices(ways)}
+        quoted = self._checks_the_quote(
+            guest.browser.post("/checkout/guest/quote", body), wishes, ways
+        )
+        made = guest.browser.post(
+            "/checkout/guest",
+            {
+                **body, "payment_method": "cash", "expected_total_santim": quoted,
+                "idempotency_key": key or secrets.token_urlsafe(18), "bot_token": "person",
+            },
+            params={"lang": guest.language},
+        )  # fmt: skip
+        track = made["tracking_path"]
+        self.guard.belongs(dict(parse_qsl(urlsplit(track).query))["signature"], f"the link of {made['order_code']}", [guest.name])  # fmt: skip
+        page = guest.browser.do("GET", track)
+        order = self._order_of(page, wishes, ways, guest=guest, track=track)
+        self.book.placed(order)
+        return order
+
+    def on_the_link(self, order: Order, act: str = "", body: Any = None) -> Any:
+        """What a guest reads and does by the order's own link."""
+        assert order.guest is not None
+        path, _, query = order.track.partition("?")
+        return order.guest.browser.do(
+            "POST" if act else "GET", path + act, params=dict(parse_qsl(query)),
+            **({"json": body or {}} if act else {}),
+        )  # fmt: skip
+
+    def keeps_by_email(self, order: Order) -> None:
+        guest = order.guest
+        assert guest is not None
+        guest.email = f"guest{guest.phone[-5:]}@people.example"
+        self.guard.belongs(guest.email, f"the address of {guest.name}", [guest.name])
+        self.on_the_link(order, "/keep/email", {"email": guest.email, "language": guest.language})
+        guest.email_works = True
+        self.book.tell([guest], "kept.link", order.parts[0])
+        order.kept["email"] = self.world.clock.now()
+
+    def keeps_in_telegram(self, order: Order) -> None:
+        guest = order.guest
+        assert guest is not None
+        guest.telegram = 5_000_000 + int(guest.phone[-5:])
+        link = self.on_the_link(order, "")
+        kept = self._keep_state(order)
+        payload = dict(parse_qsl(urlsplit(kept["telegram_link"]).query))["start"]
+        said = guest.says(text=f"/start {payload}")
+        assert order.code in str(said.get("text")), said
+        guest.telegram_works = True
+        order.kept["telegram"] = self.world.clock.now()
+        assert link["code"] == order.code
+
+    def _keep_state(self, order: Order) -> Any:
+        assert order.guest is not None
+        path, _, query = order.track.partition("?")
+        return order.guest.browser.do("GET", f"{path}/keep", params=dict(parse_qsl(query)))
+
+    # -- the shop ------------------------------------------------------------------------------
+
+    def _shop(self, part: Part, step: str, body: Any = None, *, person: Person | None = None) -> Any:  # fmt: skip
+        who = person or part.shop.owner
+        return who.browser.post(f"/seller/{part.shop.id}/orders/{part.id}/{step}", body)
+
+    def _bot(self, part: Part, verb: str, *, again: bool = False) -> dict[str, Any]:
+        """The same by a button in Telegram. `again`: Telegram delivers the press twice."""
+        update = secrets.randbelow(10**9) + 10**9
+        button = next(b for b in self._buttons(part, verb))
+        said = part.shop.owner.presses(button, update_id=update)
+        if again:
+            twice = part.shop.owner.presses(button, update_id=update)
+            assert twice.get("text"), "a press that came twice is answered with how it stands"
+        return said
+
+    def _buttons(self, part: Part, verb: str) -> list[str]:
+        """The buttons that the bot showed this shop, or shows it on "/orders"."""
+        found = [
+            button
+            for heard in self.world.telegram.heard
+            if heard.to == str(part.shop.owner.telegram)
+            for button in heard.buttons
+            if button.startswith(f"{verb}:") and part.id.replace("-", "") in button.replace("-", "")
+        ]
+        if not found:
+            opened = part.shop.owner.presses(f"o:{part.id.replace(chr(45), str())}")
+            rows = (opened.get("reply_markup") or {}).get("inline_keyboard") or []
+            found = [
+                b["callback_data"]
+                for row in rows
+                for b in row
+                if b.get("callback_data", "").startswith(f"{verb}:")
+            ]
+        assert found, (verb, part.code, part.status)
+        return found
+
+    def by_bot(self, part: Part) -> bool:
+        """Whoever has Telegram answers there, most of the time."""
+        return part.shop.owner.telegram_works and int(part.id[-1], 16) % 4 != 0
+
+    def accepts(self, part: Part, *, ready_by: date | None = None, again: bool = False) -> None:
+        if ready_by is None and self.by_bot(part) and not part.digital or again:
+            self._bot(part, "a", again=again)
+        else:
+            body = {"ready_by": ready_by.isoformat()} if ready_by else None
+            self._same(part, self._shop(part, "confirm", body), "confirmed")
+        self._may_know_each_other(part)
+        self.book.confirmed(part, ready_by=ready_by)
+        self.looks(part)
+
+    def declines(self, part: Part) -> None:
+        if self.by_bot(part):
+            asked = self._bot(part, "d")
+            rows = asked["reply_markup"]["inline_keyboard"]
+            part.shop.owner.presses(rows[0][0]["callback_data"])
+        else:
+            self._shop(part, "decline", {"reason": "It is sold out"})
+        self.book.declined(part)
+        self.looks(part)
+
+    def packs(self, part: Part) -> None:
+        if self.by_bot(part):
+            self._bot(part, "r")
+        else:
+            self._shop(part, "ready")
+        self.book.packed(part)
+        self.looks(part)
+        self.code_of(part)
+
+    def code_of(self, part: Part) -> str:
+        """The code for the door, which only the buyer sees."""
+        buyer = part.order.buyer or part.order.guest
+        assert buyer is not None
+        code = str(self.page(part)["handover_code"])
+        assert _HANDOVER.match(code), code
+        self.guard.belongs(code, f"the code of {part.code}", [buyer.name])
+        return code
+
+    def _named(self, part: Part, rider: Rider | None) -> dict[str, str]:
+        if rider is None:
+            return {}
+        buyer = part.order.buyer or part.order.guest
+        assert buyer is not None
+        self.guard.now_also(rider.phone, [buyer.name, *(p.name for p in part.shop.people)])
+        self._place_also(buyer, [rider.name])
+        self.guard.now_also(part.shop.phone, [rider.name])
+        return {"rider_name": rider.name, "rider_phone": rider.phone}
+
+    def sends(self, part: Part, rider: Rider | None = None) -> None:
+        if rider is None and self.by_bot(part):
+            self._bot(part, "x")
+        else:
+            self._shop(part, "dispatch", self._named(part, rider))
+        self.book.sent(part)
+        self.looks(part)
+
+    def sends_same_rider(self, part: Part) -> None:
+        self._bot(part, "y")
+        self.book.sent(part)
+        self.looks(part)
+
+    def staff_send(self, part: Part, rider: Rider) -> None:
+        self.market.helper.browser.post(
+            f"/admin/orders/seller-orders/{part.id}/dispatch", self._named(part, rider)
+        )
+        self.book.sent(part, "staff")
+        self.looks(part)
+
+    def types_code(self, part: Part) -> None:
+        """The shop, at its counter or at the door."""
+        self._shop(part, "handover", {"code": self.code_of(part)})
+        self.book.handed_over(part)
+        self.looks(part)
+
+    def types_wrong_code(self, part: Part) -> str:
+        right = self.code_of(part)
+        wrong = f"{(int(right) + 1) % 10 ** len(right):0{len(right)}d}"
+        try:
+            self._shop(part, "handover", {"code": wrong})
+        except Refused as no:
+            return no.code
+        raise AssertionError("a wrong code was taken")
+
+    def could_not_deliver(self, part: Part) -> None:
+        self._shop(part, "delivery-failed", {"reason": "Nobody opened"})
+        self.book.failed(part)
+        self.looks(part)
+
+    def takes_back(self, part: Part) -> None:
+        self._shop(part, "return", {"reason": "Back on the shelf"})
+        self.book.returned(part)
+        self.looks(part)
+
+    def writes_payment(self, part: Part, method: str = "cash", keys: bool = True) -> None:
+        body: dict[str, Any] = {"method": method}
+        if part.digital:
+            body["digital_keys"] = {
+                line.item_id: self._a_key(part) for line in part.lines if line.good.kind == "key"
+            }
+        self._shop(part, "payment", body)
+        if part.digital:
+            # Its payment is what hands it over.
+            now = self.world.clock.now()
+            part.history.append((now, "ready", "seller"))
+            part.ready_at = now
+            part.status = "delivered"
+            part.delivered_at = now
+            part.history.append((now, "delivered", "seller"))
+            part.says_paid = part.report_waits = False
+        self.book.paid(part, method)
+        self.looks(part)
+
+    def _a_key(self, part: Part) -> str:
+        key = "KEY-" + secrets.token_hex(6).upper()
+        assert part.order.buyer is not None
+        self.guard.belongs(
+            key, f"the licence of {part.code}",
+            [part.order.buyer.name, *(p.name for p in part.shop.people)],
+        )  # fmt: skip
+        return key
+
+    # -- the rider -----------------------------------------------------------------------------
+
+    def link_for_rider(self, part: Part, rider: Rider, *, by_staff: bool = False) -> str:
+        """The link that the shop, or staff, pass on to whoever carries it."""
+        made = (
+            self.market.helper.browser.post(f"/admin/orders/seller-orders/{part.id}/rider-link")
+            if by_staff
+            else part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}/rider-link")
+        )
+        token = made["url"].split("#")[1]
+        self.guard.belongs(
+            token, f"the rider's link of {part.code}",
+            [rider.name, *self.staff(), *(p.name for p in part.shop.people)],
+        )  # fmt: skip
+        return str(token)
+
+    def rider_looks(self, part: Part, rider: Rider, token: str) -> Any:
+        seen = rider.browser.post("/rider/look", {"token": token})
+        delivery = seen["delivery"]
+        assert seen["order_code"] == part.code
+        # What the rider takes at the door is what the book says, to the cent.
+        due = 0 if part.paid_at else part.total
+        assert delivery["to_pay_santim"] == due, (delivery["to_pay_santim"], due)
+        assert sum(i["quantity"] for i in delivery["items"]) == sum(x.pieces for x in part.lines)
+        return seen
+
+    def rider_hands_over(self, part: Part, rider: Rider, token: str) -> None:
+        self.rider_looks(part, rider, token)
+        rider.browser.post(
+            "/rider/handed-over",
+            {"token": token, "code": self.code_of(part), "press": secrets.token_urlsafe(18)},
+        )
+        self.book.handed_over(part, "rider")
+        self.looks(part)
+
+    def rider_could_not(self, part: Part, rider: Rider, token: str) -> None:
+        self.rider_looks(part, rider, token)
+        rider.browser.post("/rider/did-not-work", {"token": token, "reason": "rider_nobody_there"})
+        self.book.failed(part, "rider")
+        self.looks(part)
+
+    # -- the buyer -----------------------------------------------------------------------------
+
+    def page(self, part: Part) -> Any:
+        """The buyer's own page of this part."""
+        order = part.order
+        if order.buyer is not None:
+            seen = order.buyer.browser.get(f"/me/orders/{order.id}")
+        else:
+            seen = self.on_the_link(order)
+        return next(one for one in seen["seller_orders"] if one["id"] == part.id)
+
+    def looks(self, part: Part) -> None:
+        """The buyer's page and the shop's page both say what the book says."""
+        self._same(part, self.page(part))
+        shop = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
+        self._same(part, shop)
+
+    def _buyer(self, part: Part, step: str, body: Any = None) -> Any:
+        buyer = part.order.buyer
+        assert buyer is not None
+        return buyer.browser.post(f"/me/orders/{part.order.id}/seller-orders/{part.id}/{step}", body)  # fmt: skip
+
+    def cancels(self, part: Part) -> None:
+        if part.order.buyer is not None:
+            self._buyer(part, "cancel")
+        else:
+            self.on_the_link(part.order, f"/seller-orders/{part.id}/cancel")
+        self.book.cancelled(part)
+        self.looks(part)
+
+    def is_happy(self, part: Part) -> None:
+        """"I have it, and it is right"."""
+        self._buyer(part, "confirm-received")
+        self.book.completed(part, "buyer")
+        self.looks(part)
+
+    def says_whether_it_came(self, part: Part, came: bool) -> None:
+        if part.order.buyer is not None:
+            self._buyer(part, "received", {"got_it": came})
+        else:
+            self.on_the_link(part.order, f"/seller-orders/{part.id}/received", {"got_it": came})
+        first = came and part.says != "yes"
+        part.says = "yes" if came else "no"
+        if first:
+            self.book.tell_shop(part, "order.received_after_all_for_seller")
+
+    def reports_problem(self, part: Part, kind: str = "damaged") -> None:
+        self._buyer(part, "problem", {"problem_type": kind, "description": "It is not as it should be."})  # fmt: skip
+        self.book.moved(part, "disputed", "buyer")
+        part.problem = True
+        self.book.tell_buyer(part, "order.problem_reported")
+        self.book.tell_shop(part, "order.problem_reported_for_seller", "disputed")
+        self.looks(part)
+
+    def shop_answers_problem(self, part: Part) -> None:
+        self._shop(part, "problem/reply", {"body": "We are sorry. We look at it."})
+        self.book.tell_buyer(part, "order.problem_seller_replied", "disputed")
+
+    def buyer_adds_to_problem(self, part: Part) -> None:
+        self._buyer(part, "problem/messages", {"body": "Here is one thing more."})
+        self.book.tell_shop(part, "order.problem_buyer_added", "disputed")
+
+    def says_paid(self, part: Part, reference: str | None = None) -> None:
+        self._buyer(
+            part, "paid",
+            {"method": "telebirr", "reference": reference or secrets.token_hex(5).upper()},
+        )  # fmt: skip
+        part.says_paid = True
+        self.book.tell_shop(part, "order.digital_paid_for_seller", "confirmed")
+
+    def did_not_get_money(self, part: Part) -> None:
+        seen = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
+        claim = seen["digital_payment"]["claims"][-1]["id"]
+        self._shop(part, "payment-not-received", {"claim_id": claim})
+        self.book.tell_buyer(part, "order.digital_not_received", "confirmed")
+
+    def asks_for_help(self, part: Part) -> None:
+        self._buyer(part, "payment-problem", {"description": "I paid and hear nothing."})
+        part.report_waits = True
+        self.book.tell_buyer(part, "order.problem_reported")
+        self.book.tell_shop(part, "order.digital_problem_for_seller", "confirmed")
+
+    def shop_ends_unpaid(self, part: Part) -> None:
+        self._shop(part, "end-unpaid")
+        self.book.moved(part, "cancelled", "seller")
+        part.says_paid = False
+        self.book.tell_buyer(part, "order.digital_ended_unpaid")
+        self.looks(part)
+
+    def opens_what_was_bought(self, part: Part) -> None:
+        """The file, the link or the key is there, for its buyer alone."""
+        seen = self.page(part)
+        for item, line in zip(seen["items"], part.lines, strict=True):
+            if line.good.kind == "key":
+                assert item["digital_key"].startswith("KEY-"), item
+            else:
+                buyer = part.order.buyer
+                assert buyer is not None
+                link = buyer.browser.post(f"/me/orders/{part.order.id}/items/{item['id']}/download-link")  # fmt: skip
+                assert link["url"], item
+
+    def rates(self, part: Part, product: int, shop: int) -> None:
+        buyer = part.order.buyer
+        assert buyer is not None
+        for line in part.lines:
+            seen = buyer.browser.post(
+                f"/me/orders/{part.order.id}/items/{line.item_id}/review",
+                {"product_rating": product, "seller_rating": shop, "body": ""},
+            )
+            self.book.reviews.append(
+                {
+                    "id": seen["id"], "good": line.good, "shop": part.shop, "product": product,
+                    "seller": shop, "shown": seen["status"] == "published",
+                    "at": self.world.clock.now(), "by": buyer.name,
+                }
+            )  # fmt: skip
+
+    def writes(self, part: Part, who: str) -> None:
+        """The conversation about an order (D-134)."""
+        body = {"body": "Where shall we meet?", "idempotency_key": secrets.token_urlsafe(12)}
+        if who == "staff":
+            self.market.helper.browser.post(f"/admin/orders/seller-orders/{part.id}/conversation", body)  # fmt: skip
+            self.book.tell_buyer(part, "order.talk")
+            self.book.tell_shop(part, "order.talk_for_seller")
+        elif who == "shop":
+            self._shop(part, "conversation", body)
+            self.book.tell_buyer(part, "order.talk")
+        else:
+            if part.order.buyer is not None:
+                self._buyer(part, "conversation", body)
+            else:
+                self.on_the_link(part.order, f"/seller-orders/{part.id}/conversation", body)
+            self.book.tell_shop(part, "order.talk_for_seller")
+
+    # -- MarkX's staff -------------------------------------------------------------------------
+
+    def _staff(self, part: Part, step: str, body: Any = None) -> Any:
+        return self.market.helper.browser.post(f"/admin/orders/seller-orders/{part.id}/{step}", body)  # fmt: skip
+
+    def decides_delivered(self, part: Part, delivered: bool) -> None:
+        self._staff(part, "decide-received", {"delivered": delivered, "reason": "We asked both."})
+        part.decided = "delivered" if delivered else "not_delivered"
+        if delivered and part.status in ("delivery_failed", "out_for_delivery"):
+            now = self.world.clock.now()
+            if part.status == "delivery_failed":
+                part.history.append((now, "out_for_delivery", "staff"))
+            part.status = "delivered"
+            part.delivered_at = now
+            part.history.append((now, "delivered", "staff"))
+        elif delivered:
+            # It stays as the shop called it, and is charged like any other sale.
+            self.book._charge(part, self.world.clock.now())
+        which = "delivered" if delivered else "not_delivered"
+        self.book.tell_buyer(part, f"order.decided_{which}")
+        self.book.tell_shop(part, f"order.decided_{which}_for_seller")
+        self.looks(part)
+
+    def decides_problem(self, part: Part, *, money_back: bool, goods_back: bool = False) -> None:
+        self._staff(
+            part, "resolve-problem",
+            {
+                "decision": "seller_refunded" if money_back else "no_action",
+                "goods_returned": goods_back, "reason": "We looked at what both of you wrote.",
+            },
+        )  # fmt: skip
+        part.problem = False
+        if money_back:
+            self.book.moved(part, "refunded", "staff")
+            (self.book._back_on_the_shelf if goods_back else self.book._gone)(part)
+            self.book.tell_buyer(part, "order.refunded")
+            self.book.tell_shop(part, "order.refunded_for_seller")
+        else:
+            self.book.completed(part, "staff")
+            self.book.tell_buyer(part, "dispute.decided")
+            self.book.tell_shop(part, "dispute.decided_for_seller")
+        self.looks(part)
+
+    def new_code(self, part: Part) -> None:
+        self._staff(part, "reissue-code", {"reason": "Too many wrong codes"})
+        self.book.tell_buyer(part, "order.handover_code_reissued")
+
+    def looks_at_report(self, part: Part) -> None:
+        self._staff(part, "look-at-report")
+        part.report_waits = False
+
+    def ends_reported(self, part: Part) -> None:
+        self._staff(part, "end-reported", {"reason": "Nothing was paid."})
+        self.book.moved(part, "cancelled", "staff")
+        part.says_paid = part.report_waits = False
+        self.book.tell_buyer(part, "order.ended_by_staff")
+        self.book.tell_shop(part, "order.ended_by_staff_for_seller")
+        self.looks(part)
+
+    def takes_fee_back(self, part: Part) -> None:
+        self.market.founder.browser.post(
+            f"/admin/seller-orders/{part.id}/fee-reversal",
+            {"reason": "refunded", "note": "The shop gave the money back later."},
+        )
+        part.fee_back_at = self.world.clock.now()
+
+    # -- prices and pieces ---------------------------------------------------------------------
+
+    def new_price(self, good: Good, price: int) -> None:
+        good.shop.owner.browser.patch(
+            f"/seller/{good.shop.id}/offers/{good.offer_id}", {"price_santim": price}
+        )
+        good.price, good.confirmed_at = price, self.world.clock.now()
+
+    def counts(self, good: Good, on_hand: int) -> None:
+        """The shop counts its shelf and writes the pieces down."""
+        good.shop.owner.browser.put(
+            f"/seller/{good.shop.id}/offers/{good.offer_id}/stock", {"on_hand": on_hand}
+        )
+        good.on_hand = on_hand
+
+    def confirms_prices(self, shop: Shop) -> None:
+        if shop.owner.telegram_works and int(shop.tin) % 2:
+            shop.owner.says(text="/checkin")
+        else:
+            shop.owner.browser.post(f"/seller/{shop.id}/offers/check-in")
+        now = self.world.clock.now()
+        for good in shop.goods:
+            good.confirmed_at = now
+
+    def ready_day(self, part: Part) -> date:
+        days = max(line.good.days for line in part.lines)
+        return day_of(self.world.clock.now()) + timedelta(days=days)
+
+    def heard_by(self, person: Person) -> list[Heard]:
+        return [
+            one
+            for one in [*self.world.telegram.heard, *self.world.mail.heard]
+            if one.to in (str(person.telegram), person.email)
+        ]
