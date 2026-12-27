@@ -16080,7 +16080,7 @@ phone sends the order again.
 | 95 of 100 pages come within | **0.18 seconds** (3.1 before this part, and with more processor) |
 | Orders | 221: none lost, doubled or wrong; no shelf below zero; 43 times the last piece was gone, and MarkX said so |
 | Errors, and people refused | None |
-| People behind one address | 50 look around without a refusal, and so do 150 |
+| People behind one address | 50 look around without a refusal, and so do 175; of 200 the first few are asked to wait a moment |
 
 **What makes the difference,** without a bigger server:
 
