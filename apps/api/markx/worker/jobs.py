@@ -150,19 +150,33 @@ def retry_delay(failures: int) -> timedelta:
     return min(RETRY_BASE * (1 << min(max(failures - 1, 0), 30)), RETRY_MAX)
 
 
-def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
-    # A job seen for the first time is due at once. Its row is created in a
-    # short transaction of its own, and only when it is missing: an insert,
-    # even one that does nothing on conflict, waits for a worker that is
-    # running the job, and a second worker must skip it instead.
+def _due(jobs: Sequence[Job], now: datetime) -> set[str]:
+    """Which of these jobs may be due, asked once for all of them: the worker comes by every few
+    seconds, and most jobs are not. Whether one really is, `_run_if_due` asks with its row held.
+
+    A job seen for the first time is due at once. Its row is created here, and only when it is
+    missing: an insert, even one that does nothing on conflict, waits for a worker that is
+    running the job, and a second worker must skip it instead."""
+    names = [job.name for job in jobs]
     with session_scope() as db:
-        known = db.scalar(select(ScheduledJob.name).where(ScheduledJob.name == job.name))
-        if known is None:
+        known = dict(
             db.execute(
-                insert(ScheduledJob)
-                .values(name=job.name, next_run_at=now)
-                .on_conflict_do_nothing(index_elements=[ScheduledJob.name])
-            )
+                select(ScheduledJob.name, ScheduledJob.next_run_at).where(
+                    ScheduledJob.name.in_(names)
+                )
+            ).all()
+        )
+        for name in names:
+            if name not in known:
+                db.execute(
+                    insert(ScheduledJob)
+                    .values(name=name, next_run_at=now)
+                    .on_conflict_do_nothing(index_elements=[ScheduledJob.name])
+                )
+    return {name for name in names if name not in known or known[name] <= now}
+
+
+def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
     with session_scope() as db:
         row = db.scalar(
             select(ScheduledJob)
@@ -203,7 +217,15 @@ def run_due_jobs(now: datetime | None = None, jobs: Sequence[Job] = JOBS) -> lis
     that another worker holds, is left out."""
     now = now or datetime.now(UTC)
     outcomes: list[JobOutcome] = []
+    try:
+        due = _due(jobs, now)
+    except Exception:
+        # The database went away, say: each job says so itself.
+        logger.exception("could not ask which scheduled jobs are due")
+        due = {job.name for job in jobs}
     for job in jobs:
+        if job.name not in due:
+            continue
         try:
             outcome = _run_if_due(job, now)
         except Exception as exc:

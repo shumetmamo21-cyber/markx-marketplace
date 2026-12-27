@@ -105,6 +105,8 @@ class World:
             IN_THE_DATABASE,
             # The play's own `now()` comes before PostgreSQL's.
             f"alter database {DATABASE} set search_path to public, pg_catalog",
+            # It is thrown away: no write waits for the disk.
+            f"alter database {DATABASE} set synchronous_commit to off",
         )
         from alembic import command
         from alembic.config import Config
