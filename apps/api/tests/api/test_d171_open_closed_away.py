@@ -403,7 +403,10 @@ def test_a_day_of_rest_for_everybody(bazaar: Bazaar, db: DbSession) -> None:
     # What waited already gets the longer time.
     db.rollback()
     part = db.scalars(select(SellerOrder)).one()
-    assert part.response_deadline == _midnight(1) + timedelta(minutes=30)
+    # To the second: some thousandths of one lie between the moment that the order has and the
+    # one from which its time runs, which shows less than half an hour before midnight.
+    later = part.response_deadline - (_midnight(1) + timedelta(minutes=30))
+    assert abs(later) < timedelta(seconds=1)
     said = _alpha(bazaar)["opening"]
     assert (said["state"], said["rest_day_am"], said["rest_day_en"]) == (
         "closed",
