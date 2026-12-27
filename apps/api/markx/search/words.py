@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import re
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -432,6 +433,8 @@ class Words:
     _exact: dict[tuple[str, ...], set[str]] = field(init=False)
     _joined: dict[str, tuple[str, ...]] = field(init=False)
     _tokens: dict[str, None] = field(init=False)
+    # Single words with their place in the list, by the alphabet: for what somebody still types.
+    _single: list[tuple[str, int]] = field(init=False)
     # Words of the list as they are written there, and those that are English alone.
     _written: set[str] = field(init=False)
     _english: set[str] = field(init=False)
@@ -469,6 +472,9 @@ class Words:
                         self._english.add(root(word))
                     elif language == LATIN:
                         latin.add(root(word))
+        self._single = sorted(
+            (key[0], place) for place, key in enumerate(self._index) if len(key) == 1
+        )
         self._english -= latin
         # ለስልክ stands in the list within a longer word, and is still "for a phone".
         self._written -= {
@@ -568,11 +574,16 @@ class Words:
         if len(word) < 3:
             return []
         codes: dict[str, None] = {}
-        for key, found in self._index.items():
-            if len(key) == 1 and key[0].startswith(word):
-                for code in found:
-                    if self.meanings[code].what == GOODS:
-                        codes.setdefault(code)
+        at = bisect_left(self._single, (word, 0))
+        found = []
+        while at < len(self._single) and self._single[at][0].startswith(word):
+            found.append(self._single[at])
+            at += 1
+        # In the order of the list, as they are written there.
+        for one, _ in sorted(found, key=lambda each: each[1]):
+            for code in self._index[(one,)]:
+                if self.meanings[code].what == GOODS:
+                    codes.setdefault(code)
         return list(codes)[:12]
 
     def _perhaps(self, name: str, branded: frozenset[str]) -> set[str]:

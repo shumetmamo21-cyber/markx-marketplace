@@ -108,13 +108,18 @@ fi
 crowd=""
 if [[ "${1:-}" == --crowd ]]; then
   crowd=1
+  # While it is built and deployed it may use both processors; the crowd then finds it as the
+  # live server is (like_e2_small.py), or with so many for good when MARKX_CROWD_CPUS says so.
+  crowd_like="${MARKX_CROWD_CPUS:+for good}"
   export MARKX_CROWD_CPUS="${MARKX_CROWD_CPUS:-2}"
   if [[ "$(docker info --format '{{.CgroupDriver}}')" == systemd ]]; then
     export MARKX_CROWD_CGROUP=markxcrowd.slice
+    crowd_group=/sys/fs/cgroup/markxcrowd.slice
     systemctl set-property --runtime markxcrowd.slice "CPUQuota=$(awk "BEGIN{print $MARKX_CROWD_CPUS * 100}")%"
     systemctl start markxcrowd.slice
   else
     export MARKX_CROWD_CGROUP=/markxcrowd
+    crowd_group=/sys/fs/cgroup/cpu/markxcrowd
     mkdir -p /sys/fs/cgroup/cpu/markxcrowd
     echo 100000 > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_period_us
     awk "BEGIN{printf \"%d\", $MARKX_CROWD_CPUS * 100000}" > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_quota_us

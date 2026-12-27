@@ -168,24 +168,24 @@ class Person:
         self.reads(0, 8)  # they do not all come in the same second
         while not self.crowd.over.is_set():
             self.page("home", f"/{lang}")
-            if not self.reads(3, 9):
+            if not self.reads(*self.crowd.pause):
                 return
             good = self.chance.choice(seed["products"])
             self.page("category", f"/{lang}/c/{good['category']}")
-            if not self.reads(3, 9):
+            if not self.reads(*self.crowd.pause):
                 return
             typed = self.chance.choice(seed["searches"])
             self._types(typed)
             self.page("search", f"/{lang}/search?q={quote(typed)}")
             for _ in range(self.chance.randint(1, 3)):
-                if not self.reads(3, 9):
+                if not self.reads(*self.crowd.pause):
                     return
                 good = self.chance.choice(seed["products"])
                 self.page("product", f"/{lang}/p/{good['slug']}")
-            if not self.reads(3, 9):
+            if not self.reads(*self.crowd.pause):
                 return
             self.page("shop", f"/{lang}/s/{good['shop']}")
-            if not self.reads(3, 9):
+            if not self.reads(*self.crowd.pause):
                 return
 
     def _types(self, words: str) -> None:
@@ -297,7 +297,11 @@ class Person:
 
 
 class Crowd:
-    def __init__(self, seed: dict[str, Any], connect: tuple[str, int], host: str, ca: str) -> None:
+    def __init__(
+        self, seed: dict[str, Any], connect: tuple[str, int], host: str, ca: str,
+        pause: tuple[float, float],
+    ) -> None:  # fmt: skip
+        self.pause = pause
         self.seed, self.connect, self.host = seed, connect, host
         self.tls = ssl.create_default_context(cafile=ca)
         self.seen = Seen()
@@ -373,10 +377,12 @@ def main() -> None:
     parser.add_argument("--order", type=int, default=10)
     parser.add_argument("--minutes", type=float, default=10)
     parser.add_argument("--from-addresses")
+    # How long somebody who looks around stays on a page: between so many seconds and so many.
+    parser.add_argument("--pause", type=float, nargs=2, default=(5, 15))
     chosen = parser.parse_args()
     host, port = chosen.connect.rsplit(":", 1)
     seed = json.loads(Path(chosen.seed).read_text(encoding="utf-8"))
-    crowd = Crowd(seed, (host, int(port)), chosen.host, chosen.ca)
+    crowd = Crowd(seed, (host, int(port)), chosen.host, chosen.ca, tuple(chosen.pause))
     crowd.comes(chosen.look, chosen.order, chosen.minutes, addresses(chosen.from_addresses))
     out = {"summary": summary(crowd.seen, chosen.minutes), "orders": crowd.seen.orders}
     Path(chosen.out).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

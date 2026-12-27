@@ -4,11 +4,12 @@
 # nobody may be refused.
 #
 # The stack is held to what the live server has (an e2-small, D-111): the memory limits that
-# launch.sh writes, two processors, and of these MARKX_CROWD_CPUS together. Google promises that
-# machine half a processor for as long as it is needed, and both for a short while; this measures
-# with MARKX_CROWD_CPUS=${MARKX_CROWD_CPUS:-2}.
+# launch.sh writes, and its processor as Google describes it (like_e2_small.py): two of them for a
+# while, then half of one. MARKX_CROWD_CPUS=1 gives it one for good instead.
 #
-#   MARKX_CROWD_MINUTES (10)  MARKX_CROWD_CPUS (2)  MARKX_CROWD_SECONDS (2: 95 of 100 pages)
+#   MARKX_CROWD_MINUTES (10)   MARKX_CROWD_SECONDS (2: 95 of 100 pages)
+#   MARKX_CROWD_PAUSE ("5 15": who looks around stays so many seconds on a page)
+#   MARKX_CROWD_STAY=1 leaves the stack there for a closer look
 
 crowd_minutes="${MARKX_CROWD_MINUTES:-10}"
 crowd_seconds="${MARKX_CROWD_SECONDS:-2}"
@@ -35,12 +36,17 @@ for n in $(seq 101 160); do ip addr add "$net.$n/32" dev "$bridge" 2>/dev/null |
 crowd_comes() { # name, further arguments
   local name="$1"; shift
   python3 "$api_source/play/crowd/visit.py" --seed "$work/seed.json" --out "$work/$name.json" \
-    --connect "$proxy_ip:8443" --host "$host" --ca "$tls/fullchain.pem" "$@" > "$work/$name.txt" 2>&1
+    --connect "$proxy_ip:8443" --host "$host" --ca "$tls/fullchain.pem" --pause ${MARKX_CROWD_PAUSE:-5 15} "$@" > "$work/$name.txt" 2>&1
 }
 of() { python3 -c "import json,sys; s=json.load(open('$work/$1.json'))['summary']; print($2)"; }
 restarts() { local s; for s in postgres api worker web proxy; do docker inspect "$(compose ps -q "$s")" --format '{{.RestartCount}} {{.State.OOMKilled}}'; done | sort -u; }
 
-echo "== the crowd: 50 look around and 10 order, for $crowd_minutes minutes, with ${MARKX_CROWD_CPUS:-2} processors"
+echo "== the crowd: 50 look around and 10 order, for $crowd_minutes minutes"
+if [[ -z "$crowd_like" ]]; then
+  python3 "$here/like_e2_small.py" "$crowd_group" > "$work/processor.txt" &
+  like=$!
+  disown
+fi
 crowd_comes crowd --look 50 --order 10 --minutes "$crowd_minutes" --from-addresses "$net.101-$net.160" \
   && pass "everybody went home" || { fail "the crowd broke off"; tail -5 "$work/crowd.txt"; }
 cat "$work/crowd.txt"
@@ -53,6 +59,11 @@ docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' | grep 
 crowd_inside -m play.crowd.check < "$work/crowd.json" && pass "no order is lost, doubled or wrong, and no shelf is below zero" \
   || fail "the orders are not as they were placed"
 [[ "$(restarts)" == "0 false" ]] && pass "nothing ran out of memory or started again" || fail "a service started again: $(restarts)"
+
+if [[ -n "${like:-}" ]]; then
+  kill "$like" || fail "the server was not held to its processor to the end"
+  cat "$work/processor.txt"
+fi
 
 echo "== the crowd: fifty people behind one address"
 crowd_comes one --look 50 --order 0 --minutes "${MARKX_CROWD_ONE_MINUTES:-3}"
