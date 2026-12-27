@@ -75,7 +75,19 @@ try {
   /** The code for the door, as the page of the order shows it; none is an empty text. */
   const codeOn = async (page) => (await main(page).innerText()).match(/(?<!\d)\d{6}(?!\d)/)?.[0] ?? '';
 
-  const shop = await open('the shop');
+  // One browser for each shop: while a shop runs out of what is ordered here, the next one sells it.
+  const shops = {};
+  const shopOf = async (store) => {
+    if (!shops[store]) {
+      const shop = await open(`the shop ${store}`);
+      await shop.goto(`${BASE}/en/sign-in?next=/en/cart`);
+      await signIn(shop, SHOPS[store]);
+      await shop.waitForURL(`${BASE}/en/cart`);
+      const own = (await caller(shop)('GET', '/api/v1/me')).body.sellers.find((one) => one.store_slug === store);
+      shops[store] = { asShop: caller(shop), seller: own.seller_id };
+    }
+    return shops[store];
+  };
   /** An order of a guest that went to a wrong address, and is packed. */
   const orderOf = async (lang) => {
     const run = `${randomInt(1e7, 1e8)}`;
@@ -96,13 +108,7 @@ try {
     await region(guest).locator('input[name=email]').fill(wrong);
     await button(region(guest), k.send).tap();
     await region(guest).getByText('w•••', { exact: false }).waitFor();
-    if (!shop.url().startsWith(BASE)) {
-      await shop.goto(`${BASE}/en/sign-in?next=/en/cart`);
-      await signIn(shop, SHOPS[store]);
-      await shop.waitForURL(`${BASE}/en/cart`);
-    }
-    const asShop = caller(shop);
-    const seller = (await asShop('GET', '/api/v1/me')).body.sellers.find((one) => one.store_slug === store).seller_id;
+    const { asShop, seller } = await shopOf(store);
     const id = new URL(own).pathname.split('/').at(-1);
     const part = (await done(asks('GET', `/api/v1/track/${id}${new URL(own).search}`), 'the order')).seller_orders[0].id;
     for (const step of ['confirm', 'ready']) await done(asShop('POST', `/api/v1/seller/${seller}/orders/${part}/${step}`, {}), step);
