@@ -50,11 +50,13 @@
   email to whoever has no Telegram (D-166); a buyer without an account keeps the order in Telegram or by
   email, hears of it there and finds it again (D-167);
   whoever looks for something finds it in English, in Amharic and in Amharic with Latin letters, whichever of them the shop
-  wrote, and no search ends in nothing (D-169).
+  wrote, and no search ends in nothing (D-169);
+  a whole month is played by a check of its own, with a book beside it that works out every sum again, and fifty people look
+  around while ten order (D-170).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-169 was deployed by the
+version the founder last put there; **none of D-126 to D-170 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -166,6 +168,15 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A whole month, played from beginning to end (27 December 2026, D-170)
+
+Part 2 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part2`, from `main` at
+`f8a4d28`. `apps/api/play` plays 30 shops, 500 products, 200 buyers, riders and staff for a month, by a clock that is moved,
+and lays a book of its own beside MarkX at the end of each day: one week with every change of the code, the month whenever `main`
+changes. It found five faults, all repaired. On the rehearsal of the production stack, held to the live server, 95 of 100
+pages come within the two seconds that the founder asked for while 50 people look around and 10 order. No migration, five
+PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-170.
 
 ## A buyer finds it, in any words (26 December 2026, D-169)
 

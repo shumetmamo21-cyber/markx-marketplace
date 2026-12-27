@@ -47,7 +47,7 @@ from sqlalchemy import Engine, create_engine, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from markx import registry  # noqa: E402, F401
-from markx.core.db import Base, get_engine, get_session_factory  # noqa: E402
+from markx.core.db import Base, get_engine, get_session_factory, get_side_engine  # noqa: E402
 from markx.main import app  # noqa: E402
 from markx.notifications.push import dev_push_outbox_path  # noqa: E402
 from markx.notifications.sms import dev_sms_inbox_path, read_dev_sms_inbox  # noqa: E402
@@ -85,6 +85,7 @@ def _database() -> Iterator[None]:
     command.upgrade(alembic_config, "head")
     yield
     get_engine().dispose()
+    get_side_engine().dispose()
 
 
 @pytest.fixture(scope="session")

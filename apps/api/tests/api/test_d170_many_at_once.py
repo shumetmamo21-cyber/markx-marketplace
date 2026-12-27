@@ -3,7 +3,10 @@ may stand behind one address. Every test here fails on the code before D-170."""
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
@@ -11,7 +14,8 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session as DbSession
 
-from markx.core import settings_store
+from markx.core import ratelimit, settings_store
+from markx.core.config import get_config
 from markx.core.db import get_engine
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
@@ -90,3 +94,28 @@ def test_fifty_people_behind_one_address_look_around(bazaar: Bazaar) -> None:
         counted.execute(text("update rate_limit_counters set count = 5000"))
     refused = phone.get("/search", params={"q": "samsung"})
     assert (refused.status_code, error_code(refused)) == (429, "rate_limited")
+
+
+def test_counting_has_connections_of_its_own(
+    bazaar: Bazaar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every request that counts something gets its answer, however many there are."""
+    config = get_config()
+    many = config.db_pool_size + config.db_max_overflow
+    everybody = threading.Barrier(many)
+    count = ratelimit.hit
+
+    def counts_with_the_others(*args: Any, **named: Any) -> int:
+        everybody.wait(timeout=20)
+        return count(*args, **named)
+
+    monkeypatch.setattr(ratelimit, "hit", counts_with_the_others)
+
+    def search(number: int) -> int:
+        phone = ApiClient(ip=f"196.188.121.{number}")
+        return int(phone.get("/search", params={"q": "samsung"}).status_code)
+
+    began = time.monotonic()
+    with ThreadPoolExecutor(many) as pool:
+        assert set(pool.map(search, range(many))) == {200}
+    assert time.monotonic() - began < 15

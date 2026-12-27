@@ -54,13 +54,11 @@ class Timestamps(CreatedAt):
     )
 
 
-@lru_cache
-def get_engine() -> Engine:
-    config = get_config()
+def _engine(pool_size: int, max_overflow: int) -> Engine:
     return create_engine(
-        config.database_url,
-        pool_size=config.db_pool_size,
-        max_overflow=config.db_max_overflow,
+        get_config().database_url,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
         pool_pre_ping=True,
         # A database error leaves out the parameters of its query: they may be
         # someone's address, number or name (D-122). What PostgreSQL itself
@@ -68,6 +66,24 @@ def get_engine() -> Engine:
         hide_parameters=True,
         connect_args={"options": "-c timezone=UTC -c statement_timeout=15000"},
     )
+
+
+@lru_cache
+def get_engine() -> Engine:
+    config = get_config()
+    return _engine(config.db_pool_size, config.db_max_overflow)
+
+
+# So many connections are for what a request writes down beside its own work.
+_BESIDE = 5
+
+
+@lru_cache
+def get_side_engine() -> Engine:
+    """A few connections for what is counted in a transaction of its own while a request has one
+    already (`ratelimit`), apart from those of the requests (D-170). Whoever has one of these asks
+    for no other, so it is soon free."""
+    return _engine(_BESIDE, _BESIDE)
 
 
 @lru_cache

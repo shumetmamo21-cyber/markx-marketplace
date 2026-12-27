@@ -16014,3 +16014,99 @@ deciding, but product pages are shared by every seller."
    decisions, and the founder's time. F-01 above is the same question as O.1
    and is the one that now has a deadline.
 3. **A licence for the code**, if any. None is granted today.
+
+## D-170 A whole month, played from beginning to end (the founder's request of the evening of 26 December 2026, part 2)
+
+**Asked for by the founder on 26 December 2026** as part 2 of four. MarkX has thousands of tests, each for one small piece; nobody
+had played a whole month with many shops, goods and orders and compared every number at the end, and the site had never been
+tried with many people at the same moment. Branch `claude/fervent-feynman-bmfby2-part2`, from `main` at `f8a4d28`, with D-168
+brought in. **Builds on** D-055, D-092, D-108, D-114 to D-117, D-132, D-134, D-139, D-146, D-165 to D-167. No migration.
+**Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL values, P-170-1 to P-170-5.
+
+### 1. The play (`apps/api/play`)
+
+`uv run python -m play --month` (or `--week`). 30 shops, 500 products, 200 buyers with an account and guests, riders, and two
+members of staff use MarkX over the same calls as the pages, with the bot's messages and the links in the emails. The month is
+April 2027, the first after the founding period: the free months of some shops are over, those of others end in it, and some
+have none. It goes on until the bills are paid and a shop that did not pay was paused and has come back.
+
+- **A clock that is moved** for the program and its database alike (`clock.py`). The play has a database of its own, built from
+  nothing. Telegram is played where MarkX would call it, the mailbox by the tests' mail server: nothing leaves the machine.
+- **Every way of an order** is written down at the top of `ways.py`, from the code, and played as a story: 68 of them, for goods
+  that are brought, collected, made to order and digital, for guests, and for what meets. In the month each is played at least
+  three times.
+- **What meets:** two want the last piece; a price changes at the checkout; the shop and staff send at the same moment; the shop says
+  yes while the buyer cancels; a press in Telegram comes twice; a phone sends the same order again; the worker rests for an
+  hour; Telegram, and the mail server, take nothing for twelve hours; people block the bot.
+- **A book of its own** (`book.py`) writes down what everybody did and works out every sum itself. `compare.py` lays it beside
+  MarkX at the end of each day: the pieces and price of every product; what each buyer pays and each shop gets; the fee, the
+  free months, and each line of each bill; "Orders desk", "Today", the first goal; "Performance" and the stars; the
+  four files of "Exports". `news.py` checks that each piece of news was told once, by Telegram or by email, in the person's
+  language, and that what nothing could bring stands on their page. `guard.py` reads everything that anybody sees, and says
+  when a code, a number, a place, a key or a link reaches somebody else.
+- **It is a check of its own in CI:** the week with every change of the code, the month whenever `main` changes. A difference
+  fails it.
+
+### 2. What the play found, and this part repairs
+
+Each has a small test in `tests/api/test_d170_what_the_play_found.py`.
+
+| What was wrong | What a person noticed | Now |
+| --- | --- | --- |
+| The words for something made to order were lost when a buyer signed in at the checkout | The checkout said that the words are missing, after they had been written | They come along (`merge_anonymous_cart`) |
+| "Did you get it?" for a parcel two days on the road was asked again every half hour, as soon as any other order went out | The same message again and again | Once for each time it goes out (`ask_about_the_road`) |
+| News for somebody whom only Telegram reaches was given up after six tries, about a quarter of an hour | After an outage: nothing, ever | Tried on for a day while it is true, by one message at a time (P-170-1); a guest who keeps an order in Telegram alone as well |
+| MarkX's bill, the reminder and the pause went to Telegram alone | A shop with only an address found its new orders paused without a word | By email where Telegram does not reach the shop (P-170-2) |
+| "Today" and the dispatch board called what is made to order late a day after it was accepted | Staff were sent to ask a shop that was on time | Late once the day is over that the shop has named |
+
+### 3. Many at the same moment
+
+`sudo -E infra/production/rehearsal/rehearse.sh --crowd` deploys the production stack and lets the crowd in
+(`crowd.sh`, `apps/api/play/crowd`). It is held to the live server: the memory limits that `launch.sh` writes, and the
+processor of an e2-small as Google describes it (`like_e2_small.py`): two processors for about 60 seconds of full work, then half
+of one. 50 people look around, a page every 5 to 15 seconds, while 10 order, one in four of them with a line so bad that the
+phone sends the order again.
+
+| Ten minutes | |
+| --- | --- |
+| 95 of 100 pages come within | **0.16 seconds** (3.1 before this part, and with more processor) |
+| Orders | 221: none lost, doubled or wrong; no shelf below zero; 43 times the last piece was gone, and MarkX said so |
+| Errors, and people refused | None |
+| People behind one address | 50 look around without a refusal, and so do 150 |
+
+**What makes the difference,** without a bigger server:
+
+- What is the same for everybody (the categories, the rules in the foot, the places, the rows of the home page) is asked once in
+  five seconds and not once for each visitor (`apps/web/src/lib/api/same-for-all.ts`, P-170-4). A product's page, the cart and
+  the checkout ask afresh, as before (D-055).
+- Whoever has no cookie of a session or a cart is not asked for either.
+- A shop's page asked the database 190 questions for 23 products; now 7. The settings are read once for a request. The rules of what
+  buyers may see are built once.
+- What is counted beside a request has a few connections to the database of its own (`get_side_engine`).
+- The front door keeps the web app's own files, whose names change with what is in them, and packs the pages.
+- The web app may use a whole processor, not half (`MARKX_WEB_CPUS`).
+
+**People behind one address.** Phones here often share one. What one address may ask for is measured by the fifty people who share
+it now (P-170-3). The limits for signing in are as they were.
+
+### 4. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-170-1 | Somebody whom only Telegram reaches is tried on for 24 hours, every ten minutes, while the news is true | As long as an email is tried (P-166-3) |
+| P-170-2 | MarkX's bill, its reminder, the pause and the thanks also go by email, in the part of the day's emails for orders | Whoever does not hear of a bill cannot pay it |
+| P-170-3 | One network address: 600 pages of goods and 1,500 suggestions a minute; 40 requests a second, 160 at once | Twice what fifty people were measured to ask for |
+| P-170-4 | What is the same for everybody is kept for five seconds | Nobody notices five seconds, and a busy evening asks once |
+| P-170-5 | In the play two jobs come less often: the hourly look over the whole search, and the watch over the server | They are most of the work and change nothing that the book holds |
+
+### 5. The existing test that was changed
+
+`test_notification_delivery.py`, "a Telegram outage is retried, then given up": the day of P-170-1 is set to nothing there, so that it
+checks the end of the tries as before. Not one of its checks is gone.
+
+### 6. What remains
+
+- **Emails of a day.** Of the 120 emails a day for news of orders, 72 are for other news than a shop's new order (P-166-1,
+  P-166-2). In the play they were used up on the days with about 40 orders, when a third of the people had only an address. What finds
+  no room stands on the person's page in MarkX, and "Operations" says so.
+- **UNKNOWN:** how people really move about the site, and so how many of them the live server carries.

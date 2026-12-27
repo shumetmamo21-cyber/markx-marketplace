@@ -98,6 +98,23 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A whole month, played from beginning to end (27 December 2026, D-170)
+
+Part 2 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part2`, from `main` at
+`f8a4d28`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-170.
+
+**For the founder, in plain words:**
+
+1. **A pretend market of a month runs whenever `main` changes.** When MarkX and the book of the play differ by one cent, one piece or
+   one message, the check is red and says where.
+2. **What needs you:** the values P-170-1 to P-170-5.
+
+**For the next engineer:** `cd apps/api && uv run python -m play --week` (about ten minutes; it makes a database `markx_play` of
+its own, so never two at once on one PostgreSQL). A new rule about orders, money or messages belongs into the book
+(`play/book.py`) and into a story (`play/ways.py`) in the same change, written from the rule and never by calling MarkX. A line
+`MarkX says ..., the book ...` is a fault of one of the two: find out which before you change either. The crowd is
+`sudo -E infra/production/rehearsal/rehearse.sh --crowd`, about twenty-five minutes.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer finds it, in any words (26 December 2026, D-169)
 
 Part 1 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2`, from `main` at
