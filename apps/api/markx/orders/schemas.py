@@ -56,7 +56,7 @@ class ReorderMissingOut(ApiModel):
     variant_label: str
     # The product's page, for another shop's offer; null when it is not shown.
     product_slug: str | None
-    reason: Literal["offer_unavailable", "cart_full"]
+    reason: Literal["offer_unavailable", "cart_full", "shop_takes_no_orders"]
 
 
 class ReorderOut(ApiModel):

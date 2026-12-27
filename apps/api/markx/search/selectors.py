@@ -719,11 +719,22 @@ def search(
         # Only goods of another kind hold these words: they are near, and no answer (D-169).
         total = 0
 
+    # What was asked for, and can be ordered now, stands before what cannot: its shop is away, or it
+    # is sold out (D-171, D-173). Both before what only sounds alike.
+    meant = or_(fits == 2, how_well > matching.ALIKE)
+    now_first = case((and_(meant, in_stock), 2), (meant, 1), else_=0)
     fresh = SearchDocument.freshest_price_at >= _sink_before(db)
     # Without words, the order of the home page's "Popular" (P-123-2).
     relevance = (
         *(
-            (fits.desc(), around.desc(), how_well.desc(), exactly.desc(), in_stock.desc())
+            (
+                fits.desc(),
+                now_first.desc(),
+                around.desc(),
+                how_well.desc(),
+                exactly.desc(),
+                in_stock.desc(),
+            )
             if normalized
             else (
                 in_stock.desc(),

@@ -522,6 +522,7 @@
     "reorderDone": "In your cart at today's prices: {count}.",
     "reorderPriceChanged": "{title}: now {now} (you paid {paid})",
     "reorderUnavailable": "{title} is no longer sold by this shop.",
+    "reorderNotNow": "{title}: this shop takes no orders now.",
     "reorderCartFull": "{title} did not fit: your cart is full.",
     "reorderOtherShops": "See other shops",
     "reorderGoToCart": "Go to the cart",

@@ -19,7 +19,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, and_, delete, func, or_, select, update
+from sqlalchemy import Select, and_, delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -116,6 +116,8 @@ def mine(db: Session, user: User, product: Product) -> list[dict[str, Any]]:
     return [
         {
             **_out(question, name, slug),
+            # Taken down, it is gone from every page; that it is, whoever asked reads here.
+            **({"answer": None} if question.taken_down_at is not None else {}),
             "only_for_me": question.only_for_me,
             "taken_down": question.taken_down_at is not None,
         }
@@ -378,7 +380,7 @@ def answer(
     record_by(
         db, actor, "question.answer" if first else "question.answer_changed", "seller", seller.id,
         before=None if first else {"answer": before},
-        after={"question": str(question.id), "answer": said},
+        after={"answer": said},
     )  # fmt: skip
     return question
 
@@ -400,14 +402,19 @@ def question_of(db: Session, question_id: uuid.UUID) -> tuple[ProductQuestion, S
 
 def waits_too_long(db: Session, now: datetime) -> Any:
     """On `ProductQuestion` and `Seller`: no answer for longer than `questions.waits_after_hours`
-    of the days on which the shop is open. While a shop is away for days that it said, and before
-    it came back, nothing counts."""
+    of the days on which the shop is open. While a shop is away for days that it said, before it
+    came back, and before staff let it sell again, nothing counts; nor does a question about a
+    product that nobody sees any more."""
     hours = settings_store.get_int(db, "questions.waits_after_hours")
     return and_(
         waiting(),
         Seller.status == SellerStatus.ACTIVE,
         or_(Seller.away_since.is_(None), Seller.away_by == opening.BY_MARKX),
-        func.greatest(ProductQuestion.created_at, Seller.returned_at)
+        exists().where(
+            Product.id == ProductQuestion.product_id,
+            or_(visibility.shown_to_buyers(), Product.merged_into_id.is_not(None)),
+        ),
+        func.greatest(ProductQuestion.created_at, Seller.returned_at, Seller.reinstated_at)
         < opening.hours_ago(db, now, hours, Seller.id),
     )
 

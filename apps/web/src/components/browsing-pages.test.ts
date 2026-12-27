@@ -187,6 +187,12 @@ describe("the ways on", () => {
   it("clear the filters and keep the words", async () => {
     expect(from(await draw(SearchPage, "", { q: "tecno", stock: "1" }), "filters-title").split("</form>")[1]).toMatch(/href="\/en\/search\?q=tecno"[^>]*>Clear filters/);
   });
+  it("stand on a shop's page in its own words until it has said its hours", async () => {
+    const shop = answers["/api/v1/catalog/stores/{slug}"] as object;
+    const drawn = async (more: object) => { answers["/api/v1/catalog/stores/{slug}"] = { ...shop, working_hours: "Monday to Friday, by hand", ...more }; return draw(ShopPage, "a"); };
+    expect(await drawn({ hours_said: false })).toContain("Monday to Friday, by hand");
+    expect(await drawn({ hours_said: true })).not.toContain("Monday to Friday, by hand");
+  });
   it("open from a shop's page the version whose price stands there", async () => {
     expect(await draw(ShopPage, "a")).toContain('href="/en/p/tecno?variant=v2"');
   });

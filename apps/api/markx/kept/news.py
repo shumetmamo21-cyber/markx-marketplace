@@ -243,7 +243,8 @@ def _message(
         **_around(db),
     }  # fmt: skip
     if news.template == keeping.LINK:
-        return kept_texts.link_email(**common)
+        closed = keeping.when_it_answers(db, order, language, datetime.now(UTC))
+        return kept_texts.link_email(closed=closed, **common)
     return kept_texts.news_email(template=news.template, **common)
 
 

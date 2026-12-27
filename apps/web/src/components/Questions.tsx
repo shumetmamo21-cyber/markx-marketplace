@@ -24,7 +24,7 @@ function One({ one, lang, t, children }: { one: Asked; lang: Locale; t: Messages
           <PageLink href={`/${lang}/s/${one.store_slug}`} className="inline-flex min-h-12 items-center text-sm font-bold wrap-anywhere hover:underline">{one.store_name}</PageLink>
           <p lang={langOf(one.answer, lang)} className="whitespace-pre-line wrap-anywhere">{one.answer}</p>
         </div>
-      ) : <p className="text-sm text-slate"><span className="font-semibold wrap-anywhere">{one.store_name}</span> · {t.questions.waits}</p>}
+      ) : <p className="text-sm text-slate"><span className="font-semibold wrap-anywhere">{one.store_name}</span>{"taken_down" in one && one.taken_down ? null : <> · {t.questions.waits}</>}</p>}
       <p className="text-sm text-slate">{fill(t.questions.asked, { ago: timeAgo(one.asked_at, lang) })}</p>
       {children}
     </li>

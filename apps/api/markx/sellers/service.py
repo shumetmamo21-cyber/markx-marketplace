@@ -1146,7 +1146,7 @@ def reinstate_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason:
         raise Conflict("seller_not_suspended", "Only a suspended seller can be reinstated.")
     before = _seller_snapshot(seller)
     seller.status = SellerStatus.ACTIVE
-    seller.suspended_at = None
+    seller.suspended_at, seller.reinstated_at = None, datetime.now(UTC)
     db.flush()
     copies.queue_for_shop(db, seller.id)
     record_by(

@@ -2360,6 +2360,7 @@
   "orders.reorderFailed": ["/orders/[id]"],
   "orders.reorderGoToCart": ["/orders/[id]"],
   "orders.reorderLead": ["/orders/[id]"],
+  "orders.reorderNotNow": ["/orders/[id]"],
   "orders.reorderOtherShops": ["/orders/[id]"],
   "orders.reorderPriceChanged": ["/orders/[id]"],
   "orders.reorderUnavailable": ["/orders/[id]"],

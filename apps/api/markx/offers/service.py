@@ -758,7 +758,7 @@ def mark_stale_offers(db: Session, *, now: datetime | None = None) -> int:
             .where(
                 Offer.status == OfferStatus.ACTIVE,
                 Offer.price_confirmed_at < cutoff,
-                reminders.may_be_hidden(now, limit),
+                reminders.may_be_hidden(db, now, limit),
             )
             .order_by(Offer.id)
             .with_for_update(key_share=True, skip_locked=True)

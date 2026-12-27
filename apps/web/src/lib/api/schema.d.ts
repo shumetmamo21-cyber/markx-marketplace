@@ -11819,7 +11819,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "offer_unavailable" | "cart_full";
+            reason: "offer_unavailable" | "cart_full" | "shop_takes_no_orders";
             /** Title */
             title: string;
             /** Title Lang */

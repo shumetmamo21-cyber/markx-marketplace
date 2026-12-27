@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -84,9 +85,9 @@ def start(
     if done is None:
         return _message(telegram_id, say("kept_too_old", language), None)
     kept, order = done
-    return _message(
-        telegram_id, say("kept_here", kept.language, code=order.code), buttons(kept, order)
-    )
+    closed = keeping.when_it_answers(db, order, kept.language, datetime.now(UTC))
+    text = say("kept_here", kept.language, code=order.code) + (f"\n{closed}" if closed else "")
+    return _message(telegram_id, text, buttons(kept, order))
 
 
 def listing(db: Session, telegram_id: int, language: str) -> dict[str, Any]:

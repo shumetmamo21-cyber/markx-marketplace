@@ -153,6 +153,8 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     back_on: Mapped[date | None] = mapped_column(Date)
     away_by: Mapped[str | None] = mapped_column(Text)
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When staff let it sell again after a suspension (D-173): what waited meanwhile does not count.
+    reinstated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # No order is taken before this moment: it is away, or closed for longer than an order may
     # wait. For lists and the search, which cannot work it out; the checkout asks the hours.
     orders_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

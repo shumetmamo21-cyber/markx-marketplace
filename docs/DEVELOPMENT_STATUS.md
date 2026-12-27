@@ -56,7 +56,8 @@
   every shop says its hours and when it is away, the time to answer runs only while it is open, and a buyer reads it before
   ordering; the founder enters days of rest for everybody (D-171);
   a buyer asks a shop before buying, through MarkX, and everybody reads the answer on the product's page (D-172);
-  when a guest corrects the address of an order, the link that went to the wrong one ends, and the order gets a new code (D-174).
+  when a guest corrects the address of an order, the link that went to the wrong one ends, and the order gets a new code (D-174);
+  all five were checked together (D-173).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -172,6 +173,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of all five parts (27 December 2026, D-173)
+
+Branch `claude/fervent-feynman-bmfby2-last-check`, from `main` at `72522a5`. Somebody new read everything since `e832365` as one change; every
+test, every journey and the whole month ran once more, and the main ways were walked on the pages in both languages. Eight small things where one
+part meets another were repaired. One migration (`0066`), one PROVISIONAL value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-173.
 
 ## A wrong address: the link that went there ends (27 December 2026, D-174)
 

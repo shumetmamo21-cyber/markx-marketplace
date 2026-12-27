@@ -57,6 +57,7 @@ from markx.notifications import email
 from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose
 from markx.notifications.push import get_push_sender
+from markx.notifications.texts import closed_now
 from markx.orders.models import (
     KeptChannel,
     KeptOrder,
@@ -68,6 +69,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.sellers import opening
 
 TOPIC_TELEGRAM = "guest.telegram"
 TOPIC_EMAIL = "email.guest"
@@ -122,6 +124,21 @@ def link_of(kept: KeptOrder, order: Order, language: str) -> str:
     return (
         f"{get_config().public_origin.rstrip('/')}/{language}/{link.path.removeprefix('/api/v1/')}"
     )
+
+
+def when_it_answers(db: Session, order: Order, language: str, now: datetime) -> str | None:
+    """While a shop that has not answered yet is closed: when it opens and answers, in the words of
+    the message to a buyer with an account (D-171)."""
+    shops = db.scalars(
+        select(SellerOrder.seller_id).where(
+            SellerOrder.order_id == order.id, SellerOrder.status == SellerOrderStatus.PLACED
+        )
+    ).all()
+    said = opening.openings(db, shops, now).values()
+    opens = [one.opens_at for one in said if one is not None and one.opens_at is not None]
+    if not opens:
+        return None
+    return closed_now({"opens_at": max(opens).isoformat(), "one_shop": len(shops) == 1}, language)
 
 
 def _hold(db: Session, order_id: uuid.UUID) -> tuple[list[SellerOrder], dict[str, KeptOrder]]:

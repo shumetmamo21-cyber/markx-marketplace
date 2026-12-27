@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of all five parts (27 December 2026, D-173)
+
+Branch `claude/fervent-feynman-bmfby2-last-check`, from `main` at `72522a5`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-173.
+
+**For the founder, in plain words:** eight small things where the new parts meet are repaired. What needs you: the value P-173-1.
+
+**For the next engineer:** next task: waiting for the founder's choice. Whether goods stay on sale while a shop is away is asked of
+`reminders._shop_is_there`; from when a question counts as waiting, of `questions.service.waits_too_long`; until when a parcel was promised, of
+`Hours.after`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A wrong address: the link that went there ends (27 December 2026, D-174)
 
 Part 5 of the founder's request, from the message of 27 December 2026. Branch `claude/fervent-feynman-bmfby2-part5`, from `main` at

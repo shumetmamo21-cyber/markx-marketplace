@@ -213,9 +213,11 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "seller.away_unanswered": {
         "en": "MarkX: your last {count} orders passed without an answer, so MarkX has your shop as "
         "away now. Buyers see your goods and cannot order them. Are you there? One press on the "
-        "button below, and they can order again at once.",
+        "button below, and they can order again at once. Was it a day of rest? Say your hours, and "
+        "no order passes while you are closed.",
         "am": "ማርክኤክስ፦ የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች "
-        "ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ወዲያውኑ እንደገና ማዘዝ ይችላሉ።",
+        "ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ወዲያውኑ እንደገና ማዘዝ ይችላሉ። "
+        "የእረፍት ቀን ነበር? የሥራ ሰዓትዎን ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።",
     },
     "seller.back_open": {
         "en": "MarkX: welcome back. Your shop takes orders again. Are your prices and stock still "
@@ -753,7 +755,7 @@ CLOSED_NOW: dict[str, tuple[str, str]] = {
 }
 
 
-def _closed_now(params: Mapping[str, Any], lang: str) -> str:
+def closed_now(params: Mapping[str, Any], lang: str) -> str:
     try:
         opens = datetime.fromisoformat(str(params["opens_at"]))
     except ValueError:
@@ -832,7 +834,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             raise UnsafeText(f"text for {template!r} needs one short line for the shop's name")
         words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
     if template == "order.placed" and params.get("opens_at") is not None:
-        words += "\n" + _closed_now(params, lang)
+        words += "\n" + closed_now(params, lang)
     names = params.get(PRODUCTS_PARAM)
     if names is not None:
         if not template.startswith("order.") or not params.get("seller_order_id"):
