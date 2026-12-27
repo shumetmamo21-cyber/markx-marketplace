@@ -15,7 +15,7 @@ import { BUTTON, BUTTON_QUIET, CARD, CHOICE, HEADING } from "@/lib/ui";
 import { AmountLine, WithAmount } from "./AmountLine";
 import { MadeToOrderLine } from "./MadeToOrder";
 import { Note } from "./Note";
-import { OpeningLine } from "./OpeningLine";
+import { OpeningLate } from "./OpeningLate";
 import { OrderNotice } from "./OrderNotice";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
@@ -282,7 +282,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
       {quote.groups.map((group) => (
         <div key={group.store_slug} className="space-y-1 border-t border-line pt-3">
           <p className="font-semibold">{group.store_name}</p>
-          <OpeningLine opening={group.opening} lang={lang} t={t.opening} />
+          <OpeningLate opening={group.opening} lang={lang} t={t.opening} />
           <ul className="text-sm">
             {group.items.map((item) => (
               <li key={item.offer_id} className="wrap-anywhere">

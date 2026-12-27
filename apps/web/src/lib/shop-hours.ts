@@ -1,5 +1,5 @@
 import { ADDIS_OFFSET_MS } from "./ethiopian";
-import { addisDay, formatClockTime, formatDayName } from "./format";
+import { addisDay, formatClockTime, formatDayName } from "./day-words";
 import type { components } from "./api/schema";
 import { fill, type Locale, type Messages } from "./i18n";
 

@@ -1,8 +1,10 @@
 // Formatting that every screen shares (blueprint I.3, I.7). Money arrives
 // from the API in whole santim and is never computed here.
 import { WEEKDAYS_AM, addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
+import { addisDay } from "./day-words";
 import type { Locale } from "./i18n";
 
+export { addisDay, formatClockTime, formatDayName } from "./day-words";
 export { formatPrice } from "./price";
 
 /** How many: "1,234" in both languages, like the prices. */
@@ -81,32 +83,9 @@ export function formatShare(share: number): string {
   return `${Math.round(Math.min(Math.max(share, 0), 1) * 100)}%`;
 }
 
-/** The calendar day in Addis Ababa as YYYY-MM-DD, for date fields. */
-export function addisDay(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
-
 /** An average rating from the API (1 to 5, two places) to one place, "4.5". */
 export function formatRating(average: number): string {
   return (Math.round(average * 10) / 10).toFixed(1);
-}
-
-/** The time of a moment in Addis Ababa: "8:30"; in Amharic on the Ethiopian clock, "ጥዋት 2:30". */
-export function formatClockTime(iso: string, locale: Locale): string {
-  const { hour, minute } = addisParts(iso);
-  return locale === "am" ? ethiopianClockText(hour, minute) : `${hour}:${String(minute).padStart(2, "0")}`;
-}
-
-/** A calendar day (YYYY-MM-DD) with its weekday and without the year: "Tuesday, 5 January"; in
- * Amharic the Ethiopian day with the Gregorian one, "ማክሰኞ፣ 27 ታኅሣሥ (5/1)". */
-export function formatDayName(day: string, locale: Locale): string {
-  const match = ISO_DAY.exec(day);
-  if (!match) return day;
-  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const noon = new Date(Date.UTC(year, month - 1, date, 12));
-  if (locale !== "am") return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(noon).replace(/^(\w+) /, "$1, ");
-  const words = ethiopianDateText(toEthiopian(year, month, date)).split(" ").slice(0, 2).join(" ");
-  return `${WEEKDAYS_AM[(noon.getUTCDay() + 6) % 7]}፣ ${words} (${date}/${month})`;
 }
 
 /** The names of the week's days, Monday first. */

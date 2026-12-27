@@ -52,11 +52,13 @@
   whoever looks for something finds it in English, in Amharic and in Amharic with Latin letters, whichever of them the shop
   wrote, and no search ends in nothing (D-169);
   a whole month is played by a check of its own, with a book beside it that works out every sum again, and fifty people look
-  around while ten order (D-170).
+  around while ten order (D-170);
+  every shop says its hours and when it is away, the time to answer runs only while it is open, and a buyer reads it before
+  ordering; the founder enters days of rest for everybody (D-171).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-170 was deployed by the
+version the founder last put there; **none of D-126 to D-171 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -168,6 +170,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Open, closed, away (27 December 2026, D-171)
+
+Part 3 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part3`, from `main` at
+`a4bfa47`. A shop says for each day of the week when it is open, and with one press that it is away until a day; the time to answer,
+and what MarkX counts against a shop, runs only while it is open. Buyers read "Open now" or when it opens and answers, before they
+order. Days of rest for everybody are entered in "Settings"; none is. A shop that lets three orders in a row pass is away until it says
+that it is back. One migration (`0063`), five PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-171.
 
 ## A whole month, played from beginning to end (27 December 2026, D-170)
 
