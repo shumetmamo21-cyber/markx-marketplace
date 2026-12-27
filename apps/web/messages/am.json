@@ -3781,7 +3781,9 @@
     "onDay": "{day} {time}",
     "notNow": "አሁን ማዘዝ አይቻልም",
     "cardAgain": "እንደገና ማዘዝ የሚቻለው {when}",
-    "cardAway": "ሱቁ አሁን የለም"
+    "cardAway": "ሱቁ አሁን የለም",
+    "tomorrowAll": "ነገ",
+    "onDayAll": "{day}"
   },
   "hours": {
     "title": "የሥራ ሰዓት",

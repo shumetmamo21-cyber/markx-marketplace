@@ -175,6 +175,8 @@ def test_every_result_says_whose_price_it_is_and_how_it_is_rated(shelf: Shelf) -
         # Alpha's costs 18,500, and its 256 GB 21,000: "from".
         "prices_differ": True,
         "price_is_fresh": True,
+        "takes_orders": True,  # its shop is not away (D-171)
+        "orders_from": None,
         "store_slug": "beta",
         "store_name": "Beta",
         "store_level": 2,

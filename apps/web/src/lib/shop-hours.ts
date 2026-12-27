@@ -1,3 +1,4 @@
+import { ADDIS_OFFSET_MS } from "./ethiopian";
 import { addisDay, formatClockTime, formatDayName } from "./format";
 import type { components } from "./api/schema";
 import { fill, type Locale, type Messages } from "./i18n";
@@ -8,14 +9,16 @@ export type OpeningWords = Messages["opening"];
 const DAY_MS = 86_400_000;
 
 /** A moment that is still to come, as somebody says it: "today at 14:00", "tomorrow at 8:30",
- * "on Monday, 28 December at 8:30"; in Amharic with the Ethiopian day and clock. */
+ * "on Monday, 28 December at 8:30"; in Amharic with the Ethiopian day and clock. When a day
+ * begins, only the day is said. */
 export function sayWhen(iso: string, lang: Locale, t: OpeningWords, now: Date = new Date()): string {
   const at = new Date(iso);
   const time = formatClockTime(iso, lang);
   const day = addisDay(at);
+  const begins = (at.getTime() + ADDIS_OFFSET_MS) % DAY_MS === 0;
   if (day === addisDay(now)) return fill(t.today, { time });
-  if (day === addisDay(new Date(now.getTime() + DAY_MS))) return fill(t.tomorrow, { time });
-  return fill(t.onDay, { day: formatDayName(day, lang), time });
+  if (day === addisDay(new Date(now.getTime() + DAY_MS))) return begins ? t.tomorrowAll : fill(t.tomorrow, { time });
+  return fill(begins ? t.onDayAll : t.onDay, { day: formatDayName(day, lang), time });
 }
 
 /** What a buyer reads of a shop's hours before ordering, and on the order's own page while it

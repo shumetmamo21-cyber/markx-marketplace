@@ -80,6 +80,8 @@ def moment_in_words(moment: datetime, language: str) -> str:
     """The day and the time in Addis Ababa: "Monday, 28 December at 8:30", and in Amharic on the
     Ethiopian clock."""
     local = moment.astimezone(_ADDIS_ABABA)
+    if local.hour == local.minute == 0:  # when a day begins, only the day is said
+        return day_in_words(local.date(), language)
     if language == "en":
         return f"{day_in_words(local.date(), language)} at {local.hour}:{local.minute:02}"
     return f"{day_in_words(local.date(), language)} {amharic_clock(local.hour, local.minute)}"

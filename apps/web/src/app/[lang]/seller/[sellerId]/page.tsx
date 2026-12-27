@@ -104,6 +104,15 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         </header>
       )}
 
+      {/* Away: buyers cannot order, so it stands above the work (D-171). */}
+      {active && summary.data?.opening?.state === "away" ? (
+        <Note tone="problem" strong as="section" aria-labelledby="away" className="space-y-3">
+          <h2 id="away" className={HEADING}>{t.hours.awayTitle}</h2>
+          <p>{summary.data.away_by === "markx" || !summary.data.opening.back_on ? t.hours.awayByMarkxNow : fill(t.hours.awayNow, { day: formatDayName(summary.data.opening.back_on, lang) })}</p>
+          {shop.capabilities.includes("edit_store") ? <BackButton sellerId={sellerId} t={{ hours: t.hours, apiErrors: t.apiErrors }} /> : null}
+        </Note>
+      ) : null}
+
       <NoNews news={news?.data} who="shop" lang={lang} t={t} />
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
@@ -115,15 +124,6 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
-      ) : null}
-
-      {/* Away: buyers cannot order, so it stands above the work (D-171). */}
-      {active && summary.data?.opening?.state === "away" ? (
-        <Note tone="problem" strong as="section" aria-labelledby="away" className="space-y-3">
-          <h2 id="away" className={HEADING}>{t.hours.awayTitle}</h2>
-          <p>{summary.data.away_by === "markx" || !summary.data.opening.back_on ? t.hours.awayByMarkxNow : fill(t.hours.awayNow, { day: formatDayName(summary.data.opening.back_on, lang) })}</p>
-          {shop.capabilities.includes("edit_store") ? <BackButton sellerId={sellerId} t={{ hours: t.hours, apiErrors: t.apiErrors }} /> : null}
-        </Note>
       ) : null}
 
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}

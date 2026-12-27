@@ -22,7 +22,7 @@ from markx.orders import service as orders
 from markx.orders.models import SellerOrder
 from markx.sellers import opening
 from markx.sellers.hours import ADDIS_ABABA
-from markx.sellers.models import Seller, Store
+from markx.sellers.models import Seller
 from markx.worker import outbox
 from markx.worker.runner import run_once
 from tests import telegram_play as tg
@@ -92,14 +92,12 @@ def test_a_new_shop_begins_with_monday_to_saturday(bazaar: Bazaar, db: DbSession
     # Its own hours are still to be said: that is one of its first steps, and its own words stand.
     assert page["said"] is False
     steps = {one["key"]: one["done"] for one in bazaar.a.get(f"/seller/{bazaar.a_id}/first-steps").json()}  # fmt: skip
-    assert steps["shop"] is False
+    assert steps["hours"] is False
     shown = ApiClient().get("/catalog/stores/alpha").json()
     assert (shown["week_hours"][6], shown["hours_said"]) == (None, False)
     _say(bazaar.a, bazaar.a_id, [usual] * 7)
-    db.execute(update(Store).where(Store.slug == "alpha").values(logo_key="stores/x/logo-y"))
-    db.commit()
     steps = {one["key"]: one["done"] for one in bazaar.a.get(f"/seller/{bazaar.a_id}/first-steps").json()}  # fmt: skip
-    assert steps["shop"] is True
+    assert steps["hours"] is True
     # The founder may let new shops begin with Sunday.
     settings_store.set_setting(db, "sellers.new_shop_open_on_sunday", True)
     db.commit()
@@ -166,10 +164,12 @@ def test_the_time_to_answer_runs_only_while_the_shop_is_open(bazaar: Bazaar, db:
     from markx.notifications.texts import render_telegram
 
     opens = _midnight(1)
-    assert f"It opens on {opens:%A}, {opens.day} {opens:%B} at 0:00 and answers then." in (
+    assert f"It opens on {opens:%A}, {opens.day} {opens:%B} and answers then." in (
         render_telegram("order.placed", said.params, "en")
     )
-    assert "በሌሊት 6:00 ይከፈታል" in render_telegram("order.placed", said.params, "am")
+    later = {**said.params, "opens_at": "2027-01-04T05:30:00+00:00"}
+    amharic = render_telegram("order.placed", later, "am")
+    assert "ሰኞ፣ 26 ታኅሣሥ (4/1) ጥዋት 2:30 ይከፈታል፤ ያኔ ይመልሳል።" in amharic
     # Nobody is reminded and nothing passes before that; and it answers when it likes.
     now = datetime.now(UTC)
     assert orders.remind_approaching_deadline(db, now=now) == 0

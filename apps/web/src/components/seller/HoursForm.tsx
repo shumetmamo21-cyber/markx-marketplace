@@ -40,7 +40,7 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
     return !error;
   });
   const time = (at: number, name: "from" | "to" | "pauseFrom" | "pauseTo", label: string) => (
-    <label className="min-w-0 flex-1 basis-28 space-y-1">
+    <label className="min-w-0 flex-1 basis-32 space-y-1">
       <span className="block text-sm">{label}</span>
       <input type="time" required value={days[at]![name] === "24:00" ? "23:59" : days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
     </label>
@@ -57,9 +57,9 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
       <ul className="divide-y divide-line">
         {days.map((day, at) => (
           <li key={names[at]}>
-            <fieldset className="space-y-2 py-3" data-day={at}>
+            <fieldset className="min-w-0 space-y-2 py-3" data-day={at}>
               <legend className="sr-only">{names[at]}</legend>
-              <label className="flex min-h-12 items-center gap-3">
+              <label className="flex min-h-12 flex-wrap items-center gap-x-3">
                 <input type="checkbox" checked={day.open} onChange={(event) => change(at, { open: event.target.checked })} className="h-5 w-5 shrink-0" />
                 <span aria-hidden="true" className="font-semibold">{names[at]}</span>
                 <span className={day.open ? "text-sm text-highland" : "text-sm text-slate"}>{day.open ? h.open : h.closedDay}</span>

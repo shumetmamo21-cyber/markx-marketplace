@@ -3781,7 +3781,9 @@
     "onDay": "on {day} at {time}",
     "notNow": "Not to be ordered now",
     "cardAgain": "To be ordered again {when}",
-    "cardAway": "The shop is away now"
+    "cardAway": "The shop is away now",
+    "tomorrowAll": "tomorrow",
+    "onDayAll": "on {day}"
   },
   "hours": {
     "title": "Opening hours",
@@ -3828,7 +3830,7 @@
     "none": "No day of rest is entered.",
     "day": "Day",
     "nameEn": "Name in English, for example Christmas",
-    "nameAm": "Name in Amharic, for example ገና",
+    "nameAm": "Name in Amharic",
     "add": "Enter the day",
     "remove": "Take it back"
   }

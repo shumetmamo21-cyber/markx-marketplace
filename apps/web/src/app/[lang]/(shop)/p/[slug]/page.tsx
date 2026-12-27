@@ -75,7 +75,7 @@ function OfferShop({ offer, lang, t }: OfferProps) {
 
 /** When the shop answers, before anybody orders (D-171). */
 function OfferOpening({ offer, lang, t }: OfferProps) {
-  return <OpeningLine opening={offer.opening} lang={lang} t={t.opening} />;
+  return <OpeningLine opening={offer.opening} lang={lang} t={t.opening} className="pb-1" />;
 }
 
 /** On what terms: the same facts for every offer. */

@@ -77,24 +77,14 @@ _PARTS_OF_THE_DAY = (
 )  # fmt: skip
 
 
-def _calendar() -> dict[str, str]:
-    """The words of `core/ethiopian.py` with their English."""
-    from markx.core import ethiopian
-
-    return {
-        **dict(zip(ethiopian.MONTHS_AM, (f"{one} (a month)" for one in _MONTHS), strict=True)),
-        **dict(zip((words for _, words in ethiopian.DAY_PARTS), _PARTS_OF_THE_DAY, strict=True)),
-        **dict(
-            zip(
-                ethiopian.WEEKDAYS_AM,
-                (f"{one} (a day of the week)" for one in _WEEKDAYS),
-                strict=True,
-            )
-        ),
-    }
+# What each list of words in `core/ethiopian.py` says, in its order.
+_CALENDAR = {
+    "MONTHS_AM": tuple(f"{one} (a month)" for one in _MONTHS),
+    "DAY_PARTS": _PARTS_OF_THE_DAY,
+    "WEEKDAYS_AM": tuple(f"{one} (a day of the week)" for one in _WEEKDAYS),
+}
 
 
-_CALENDAR = _calendar()
 # In the web app's own code: the English of a file's texts, one after the other.
 WEB_WORDS: dict[str, tuple[str, ...]] = {
     "src/lib/ethiopian.ts": (
@@ -387,7 +377,15 @@ def _of_module(relative: str) -> list[Found]:
         elif relative == "markx/core/ethiopian.py":
             holder = module.up[node]
             assert isinstance(holder, ast.Tuple)
-            english = _CALENDAR[str(node.value) if isinstance(node, ast.Constant) else ""]
+            assert isinstance(holder, ast.Tuple)
+            one: ast.expr = node
+            if not isinstance(module.up[holder], ast.Assign):  # beside the hour it begins at
+                one, holder = holder, module.up[holder]
+            named = module.up[holder]
+            assert isinstance(holder, ast.Tuple)
+            assert isinstance(named, ast.Assign)
+            assert isinstance(named.targets[0], ast.Name)
+            english = _CALENDAR[named.targets[0].id][holder.elts.index(one)]
         else:
             other = _said(_english_of(module, node))
             if other is None:

@@ -284,21 +284,25 @@ def test_each_first_step_is_ticked_by_itself_and_the_box_goes_when_all_are_done(
     bazaar: Bazaar, db: DbSession, telegram: None
 ) -> None:
     shop, shop_id = make_seller(bazaar.staff, "0911000071", tin="0000000071", trade_name="New shop")
-    todo = {"product": False, "shop": False, "telegram": False, "sign": False}
+    todo = {"product": False, "shop": False, "hours": False, "telegram": False, "sign": False}
     assert _steps(shop, shop_id) == todo
     # A product: also one still waiting for its photo to be made ready.
     listing = create_listing(shop, shop_id, amharic(bazaar.catalog["electronics"]))
     assert listing.status_code == 201, listing.text
     assert _steps(shop, shop_id) == todo | {"product": True}
-    # The shop's picture alone, or its hours alone, is not the whole step.
+    # Its hours in words of its own are no hours that count, and no picture (D-171).
     hours = shop.patch(f"/seller/{shop_id}/store", json={"working_hours": "Mon to Sat, 9 to 18"})
     assert hours.status_code == 200, hours.text
-    assert _steps(shop, shop_id)["shop"] is False
+    assert _steps(shop, shop_id) == todo | {"product": True}
     logo = shop.post(
         f"/seller/{shop_id}/store/logo", files={"file": ("l.png", image_bytes(), "image/png")}
     )
     assert logo.status_code == 200, logo.text
     assert _steps(shop, shop_id) == todo | {"product": True, "shop": True}
+    day = {"open": "09:00", "close": "18:00"}
+    said = shop.put(f"/seller/{shop_id}/hours", json={"week": [day] * 6 + [None]})
+    assert said.status_code == 200, said.text
+    assert _steps(shop, shop_id) == todo | {"product": True, "shop": True, "hours": True}
     # Somebody who answers its orders has Telegram; not only whoever reads the page.
     helper, _ = bazaar.buyer()
     who = uuid.UUID(helper.get("/me").json()["id"])
@@ -322,7 +326,7 @@ def test_each_first_step_is_ticked_by_itself_and_the_box_goes_when_all_are_done(
 
 def test_the_shop_closes_the_box_itself_and_only_its_own(bazaar: Bazaar, db: DbSession) -> None:
     # Where a server has no Telegram there is nothing to connect.
-    assert set(_steps(bazaar.a, bazaar.a_id)) == {"product", "shop", "sign"}
+    assert set(_steps(bazaar.a, bazaar.a_id)) == {"product", "shop", "hours", "sign"}
     path = f"/seller/{bazaar.a_id}/first-steps"
     assert bazaar.b.post(path, json={"what": "closed"}).status_code in (403, 404)
     assert bazaar.b.get(path).status_code in (403, 404)

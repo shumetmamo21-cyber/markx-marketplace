@@ -35,5 +35,8 @@ describe("what is said of a shop's hours", () => {
     // Eleven at night on Sunday in Addis Ababa: half past eight in the morning is tomorrow.
     expect(sayWhen("2027-01-04T05:30:00Z", "en", en.opening, new Date("2027-01-03T20:00:00Z"))).toBe("tomorrow at 8:30");
     expect(sayWhen("2027-01-04T05:30:00Z", "en", en.opening, new Date("2027-01-03T21:30:00Z"))).toBe("today at 8:30");
+    // When a day begins, only the day is said.
+    expect(sayWhen("2027-01-03T21:00:00Z", "en", en.opening, SUNDAY)).toBe("tomorrow");
+    expect(sayWhen("2027-01-07T21:00:00Z", "am", am.opening, SUNDAY)).toBe("ዓርብ፣ 30 ታኅሣሥ (8/1)");
   });
 });

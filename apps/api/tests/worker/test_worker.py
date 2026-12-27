@@ -97,6 +97,8 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
     report = run_once(now)
     assert {o.name: o.result for o in report.jobs} == {
         "orders.expire_unanswered": 0,
+        "sellers.send_away": 0,  # no shop let orders pass (D-171)
+        "sellers.hours": 0,
         "orders.remind_approaching_deadline": 0,  # no order (D-092)
         "orders.complete_after_problem_window": 0,
         "orders.cancel_overdue_fulfilment": 0,
@@ -141,6 +143,8 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "orders.expire_unanswered": (True, 0),
         "staff.tell_at_once": (True, 0),
         "staff.tell_of_orders": (True, 0),
+        "sellers.send_away": (True, 0),
+        "sellers.hours": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),
         "orders.complete_after_problem_window": (True, 0),
         "orders.cancel_overdue_fulfilment": (True, 0),
