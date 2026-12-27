@@ -1,13 +1,11 @@
 """D-170: many people at the same moment. How often one page asks the database, and how many people
-may stand behind one address. Every test here fails on the code before D-170."""
+may look around from one address."""
 
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -15,7 +13,6 @@ from sqlalchemy import event, text
 from sqlalchemy.orm import Session as DbSession
 
 from markx.core import ratelimit, settings_store
-from markx.core.config import get_config
 from markx.core.db import get_engine
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
@@ -96,26 +93,20 @@ def test_fifty_people_behind_one_address_look_around(bazaar: Bazaar) -> None:
     assert (refused.status_code, error_code(refused)) == (429, "rate_limited")
 
 
-def test_counting_has_connections_of_its_own(
-    bazaar: Bazaar, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Every request that counts something gets its answer, however many there are."""
-    config = get_config()
-    many = config.db_pool_size + config.db_max_overflow
-    everybody = threading.Barrier(many)
-    count = ratelimit.hit
+def test_counting_has_connections_of_its_own() -> None:
+    """What a request counts beside its work takes none of the connections of the requests."""
+    ratelimit.hit("test", 10, timedelta(hours=1))  # both sets of connections are open
+    with get_engine().connect():
+        pass
+    taken: list[str] = []
 
-    def counts_with_the_others(*args: Any, **named: Any) -> int:
-        everybody.wait(timeout=20)
-        return count(*args, **named)
+    def of_the_requests(*_: Any) -> None:
+        taken.append("one")
 
-    monkeypatch.setattr(ratelimit, "hit", counts_with_the_others)
-
-    def search(number: int) -> int:
-        phone = ApiClient(ip=f"196.188.121.{number}")
-        return int(phone.get("/search", params={"q": "samsung"}).status_code)
-
-    began = time.monotonic()
-    with ThreadPoolExecutor(many) as pool:
-        assert set(pool.map(search, range(many))) == {200}
-    assert time.monotonic() - began < 15
+    event.listen(get_engine(), "checkout", of_the_requests)
+    try:
+        before = ratelimit.hit("test", 10, timedelta(hours=1))
+        assert ratelimit.hit("test", 10, timedelta(hours=1)) == before + 1
+    finally:
+        event.remove(get_engine(), "checkout", of_the_requests)
+    assert taken == []

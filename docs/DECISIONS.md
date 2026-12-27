@@ -16046,6 +16046,9 @@ have none. It goes on until the bills are paid and a shop that did not pay was p
   when a code, a number, a place, a key or a link reaches somebody else.
 - **It is a check of its own in CI:** the week with every change of the code, the month whenever `main` changes. A difference
   fails it.
+- **The month, as it was played last:** 30 shops, 500 products, 200 buyers with an account and 52 guests, 481 orders, 4,344 passes
+  of the worker. Beside each other were laid 17,500 numbers of pieces, 6,945 looks at an order, 2,315 fees, 88 bills, 175 files
+  and 4,380 pieces of news. The book and MarkX say the same.
 
 ### 2. What the play found, and this part repairs
 
@@ -16055,9 +16058,14 @@ Each has a small test in `tests/api/test_d170_what_the_play_found.py`.
 | --- | --- | --- |
 | The words for something made to order were lost when a buyer signed in at the checkout | The checkout said that the words are missing, after they had been written | They come along (`merge_anonymous_cart`) |
 | "Did you get it?" for a parcel two days on the road was asked again every half hour, as soon as any other order went out | The same message again and again | Once for each time it goes out (`ask_about_the_road`) |
-| News for somebody whom only Telegram reaches was given up after six tries, about a quarter of an hour | After an outage: nothing, ever | Tried on for a day while it is true, by one message at a time (P-170-1); a guest who keeps an order in Telegram alone as well |
+| News for somebody whom only Telegram reaches was given up after six tries, about a quarter of an hour | After an outage: nothing, ever | Tried on for a day while it is true, by one message at a time (P-170-1); a guest who keeps an order in Telegram alone as well. A call that nobody takes in time counts as not gone out |
 | MarkX's bill, the reminder and the pause went to Telegram alone | A shop with only an address found its new orders paused without a word | By email where Telegram does not reach the shop (P-170-2) |
 | "Today" and the dispatch board called what is made to order late a day after it was accepted | Staff were sent to ask a shop that was on time | Late once the day is over that the shop has named |
+
+**The independent review** found no fault with money, stock or privacy. It found, and this part repairs: the play excused a
+message that it should have missed, did not look inside links, and left out what "Operations" warns of; of late news some was no
+longer true; a message whose first answer was lost could come once more hours later; a message about prices was tried without
+an end; and what waits for Telegram was reported as a broken worker.
 
 ### 3. Many at the same moment
 
@@ -16102,12 +16110,13 @@ it now (P-170-3). The limits for signing in are as they were.
 ### 5. The existing tests that were changed
 
 `test_notification_delivery.py`, "a Telegram outage is retried, then given up": the day of P-170-1 is set to nothing there, so that it
-checks the end of the tries as before. `lib/session.test.ts`: the visitor in it has a session's cookie, and a second test says
+checks the end of the tries as before, and the list of Telegram's failures has one more. `lib/session.test.ts`: the visitor in it has a session's cookie, and a second test says
 what happens without one. Not one check is gone. Pictures: `docs/design/screenshots/whole-month.md`.
 
 ### 6. What remains
 
 - **Emails of a day.** Of the 120 emails a day for news of orders, 72 are for other news than a shop's new order (P-166-1,
-  P-166-2). In the play they were used up on the days with about 40 orders, when a third of the people had only an address. What finds
-  no room stands on the person's page in MarkX, and "Operations" says so.
-- **UNKNOWN:** how people really move about the site, and so how many of them the live server carries.
+  P-166-2). An early form of the play, with about 40 orders a day and a third of the people with only an address, used them up; the
+  play as it is now, with 16 a day, does not. What finds no room stands on the person's page in MarkX, and "Operations" says so.
+- **UNKNOWN:** how people really move about the site, and so how many of them the live server carries; and how it is behind one
+  address when all the lines are slow, for the crowd here has a fast one.
