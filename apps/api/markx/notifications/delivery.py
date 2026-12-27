@@ -98,7 +98,14 @@ from markx.notifications.push import (
 from markx.offers import reminders
 from markx.ops import staff_news
 from markx.orders import digital
-from markx.orders.models import OrderItem, SellerOrder
+from markx.orders.models import (
+    KeptChannel,
+    KeptNewsStatus,
+    KeptOrder,
+    KeptOrderNews,
+    OrderItem,
+    SellerOrder,
+)
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.telegram_bot import keyboards, products
 
@@ -411,23 +418,36 @@ def _still_true(db: Session, notification: Notification, before: NotificationDel
     return still_true(db, notification.template, dict(notification.params or {}), _now())
 
 
-def _telegram_is_away(db: Session, before: NotificationDelivery) -> bool:
+def telegram_is_away(db: Session) -> bool:
     """While Telegram is away for long, one message at a time finds out whether it is back, and the
-    others wait for it: each try may keep the worker for seconds."""
-    if before.attempts < MAX_DELIVERY_ATTEMPTS:
-        return False
-    last = db.execute(
-        select(NotificationDelivery.reason, NotificationDelivery.updated_at)
+    others wait for it, those to guests too: each try may keep the worker for seconds."""
+    since = _now() - staff_news.TRY_AGAIN_EVERY
+    accounts = db.execute(
+        select(NotificationDelivery.updated_at, NotificationDelivery.reason)
         .where(
             NotificationDelivery.channel == DeliveryChannel.TELEGRAM.value,
             NotificationDelivery.status.in_(
                 (DeliveryStatus.ACCEPTED.value, DeliveryStatus.RETRYING.value)
             ),
-            NotificationDelivery.updated_at > _now() - staff_news.TRY_AGAIN_EVERY,
+            NotificationDelivery.updated_at > since,
         )
         .order_by(NotificationDelivery.updated_at.desc())
         .limit(1)
     ).first()
+    guests = db.execute(
+        select(KeptOrderNews.updated_at, KeptOrderNews.reason)
+        .join(KeptOrder, KeptOrder.id == KeptOrderNews.kept_order_id)
+        .where(
+            KeptOrder.channel == KeptChannel.TELEGRAM.value,
+            KeptOrderNews.attempts > 0,
+            KeptOrderNews.status.in_((KeptNewsStatus.ACCEPTED.value, KeptNewsStatus.PENDING.value)),
+            KeptOrderNews.updated_at > since,
+        )
+        .order_by(KeptOrderNews.updated_at.desc())
+        .limit(1)
+    ).first()
+    last = max((one for one in (accounts, guests) if one is not None), default=None,
+               key=lambda one: one.updated_at)  # fmt: skip
     return last is not None and last.reason in RETRYABLE_PUSH_ERRORS
 
 
@@ -589,7 +609,7 @@ def _telegram(
         _record(notification, channel, status=DeliveryStatus.FAILED, reason=existing.reason)
         _log(notification, channel, DeliveryStatus.FAILED.value, existing.reason)
         return
-    if existing is not None and _telegram_is_away(db, existing):
+    if existing is not None and existing.attempts >= MAX_DELIVERY_ATTEMPTS and telegram_is_away(db):
         notifications.enqueue(
             db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
         )

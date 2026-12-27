@@ -173,12 +173,8 @@ def _hours_go_by(db: DbSession, hours: float) -> None:
         db.execute(text("update outbox set run_after = run_after - interval '10 minutes'"))
         for table in ("notifications", "kept_order_news"):
             db.execute(text(f"update {table} set created_at = created_at - interval '10 minutes'"))
-        db.execute(
-            text(
-                "update notification_deliveries set created_at = created_at - interval "
-                "'10 minutes', updated_at = updated_at - interval '10 minutes'"
-            )
-        )
+        for table in ("notification_deliveries", "kept_order_news"):
+            db.execute(text(f"update {table} set updated_at = updated_at - interval '10 minutes'"))
         db.commit()
         assert outbox.drain(limit=None).failed == 0
 
@@ -267,10 +263,16 @@ def test_a_guest_who_keeps_the_order_in_telegram_alone_hears_of_it_too(
     kept = Kept(bazaar, db)
     kept.start()
     kept.shop("confirm")
+    Sent(bazaar, db)
+    _set(db, "0911555001", telegram_id=7_001)
     outbox.drain(limit=None)
     _hours_go_by(db, 3)
     db.rollback()
     assert set(db.scalars(select(KeptOrderNews.status))) == {"pending"}
+    # Only one message at a time finds out whether Telegram is back, of accounts and guests.
+    before = telegram.calls
+    _hours_go_by(db, 1)
+    assert telegram.calls - before <= 7
     telegram.away = False
     _hours_go_by(db, 0.5)
     assert [t for person, t in telegram.got if person == TG] == ["order.seller_confirmed"]

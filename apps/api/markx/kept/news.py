@@ -25,7 +25,7 @@ from markx.kept import service as keeping
 from markx.kept import texts as kept_texts
 from markx.notifications import email, order_email
 from markx.notifications import service as notifications
-from markx.notifications.delivery import Reason
+from markx.notifications.delivery import Reason, telegram_is_away
 from markx.notifications.models import EmailPurpose, EmailRecord, EmailStatus, Outbox
 from markx.notifications.push import (
     RETRYABLE_PUSH_ERRORS,
@@ -162,6 +162,13 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         _by_email_instead(db, news, order)
         return
     assert kept.telegram_id is not None
+    if (
+        news.attempts >= TELEGRAM_TRIES
+        and not _kept_by_email(db, order)
+        and telegram_is_away(db)
+        and _again(db, row, news, datetime.now(UTC) + TRY_ON_EVERY)
+    ):
+        return
     with session_scope() as side:
         tries = _claim(side, news, kept)
     if tries is None:
