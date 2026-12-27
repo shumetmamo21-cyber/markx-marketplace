@@ -334,7 +334,17 @@ def test_the_link_ends_also_while_no_email_goes_out(
     assert order.by_email(WRONG).status_code == 200
     _go()
     wrong = _mail_link(mail_server, WRONG)
-    monkeypatch.setattr(email, "has_room", lambda *_: False)
-    assert error_code(another.by_email("first@example.com")) == "email_unavailable_now"
-    assert order.by_email(RIGHT).status_code == 200
-    assert _page(order, wrong).status_code == 404
+    with monkeypatch.context() as no_room:
+        no_room.setattr(email, "has_room", lambda *_: False)
+        no_room.setattr(email, "reserve", lambda *_, **__: next(iter(email.NoRoom)))
+        assert error_code(another.by_email("first@example.com")) == "email_unavailable_now"
+        assert order.by_email(RIGHT).status_code == 200
+        assert _page(order, wrong).status_code == 404
+        _go()
+    assert _mails(mail_server, RIGHT) == []
+    # As soon as there is room again, the link comes.
+    db.rollback()
+    db.execute(text("update outbox set run_after = now() where status = 'pending'"))
+    db.commit()
+    _go()
+    assert _page(order, _mail_link(mail_server, RIGHT)).status_code == 200

@@ -279,7 +279,12 @@ def handle_email(db: Session, row: Outbox) -> None:
             user_id=None, now=now,
         )  # fmt: skip
         if isinstance(record, email.NoRoom):
-            _note(news.id, KeptNewsStatus.SKIPPED, Reason.EMAIL_PART_USED, side=side)
+            # The link was promised on the page: it waits until there is room again. News do not.
+            waits = news.template == keeping.LINK and _again(
+                db, row, news, now + timedelta(hours=1)
+            )
+            status = KeptNewsStatus.PENDING if waits else KeptNewsStatus.SKIPPED
+            _note(news.id, status, Reason.EMAIL_PART_USED, side=side)
             return
         record_id = record.id
     try:

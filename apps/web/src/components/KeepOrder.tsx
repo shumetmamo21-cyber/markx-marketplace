@@ -82,7 +82,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
         </>
       ) : null}
-      {keep.telegram_by_email ? <p>{k.telegramByEmail}</p> : null}
+      {keep.telegram_by_email && keep.email_can_change ? <p>{k.telegramByEmail}</p> : null}
       <div role="status" className="space-y-3 empty:hidden">
         {corrected ? <p>{k.corrected}</p> : null}
         {keep.new_codes ? <p className="font-bold">{k.newCode}</p> : null}
