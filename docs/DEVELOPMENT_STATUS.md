@@ -54,11 +54,12 @@
   a whole month is played by a check of its own, with a book beside it that works out every sum again, and fifty people look
   around while ten order (D-170);
   every shop says its hours and when it is away, the time to answer runs only while it is open, and a buyer reads it before
-  ordering; the founder enters days of rest for everybody (D-171).
+  ordering; the founder enters days of rest for everybody (D-171);
+  a buyer asks a shop before buying, through MarkX, and everybody reads the answer on the product's page (D-172).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-171 was deployed by the
+version the founder last put there; **none of D-126 to D-172 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -170,6 +171,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Ask the shop before buying (27 December 2026, D-172)
+
+Part 4 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part4`, from `main` at
+`2b6a779`. "Ask the shop" stands on the page of a product; the shop answers in Telegram by replying, or in the Seller centre, and sees
+neither a name nor a number. Question and answer stand on the product's page without a name. Numbers, websites and names in a messenger are
+not taken. A question that waits for too long stands in "Shops to call". Who asked is forgotten after 90 days. One migration (`0064`),
+seven PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-172.
 
 ## Open, closed, away (27 December 2026, D-171)
 

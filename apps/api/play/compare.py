@@ -13,11 +13,14 @@ import statistics
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from play.book import OVER, Part, Shop
 from play.clock import ADDIS, at, day_of
 from play.stage import Stage
+
+if TYPE_CHECKING:
+    from play.questions import Questions
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
@@ -29,6 +32,7 @@ class Compare:
         self.stage, self.book, self.market = stage, stage.book, stage.market
         self.acts = stage.acts
         self.differs: list[str] = []
+        self.questions: Questions | None = None
         self.checked: Counter[str] = Counter()
         # Up to which day the two were laid side by side.
         self.compared = day_of(stage.world.clock.now())
@@ -56,6 +60,8 @@ class Compare:
             self.shop(shop, (7, 30) if everything else (7,))
         self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
         self.ratings(since)
+        if self.questions is not None:
+            self.questions.look(self)
         self.leaks()
         self.compared = day_of(self.now)
 
@@ -252,6 +258,8 @@ class Compare:
 
     def _to_call(self, shop: Shop) -> bool:
         """Something of it is hidden for its old price, or will be within three days."""
+        if self.questions is not None and shop.name in self.questions.shops_that_wait():
+            return True  # a question waits for too long (D-172)
         if shop.away_since is not None:
             return shop.back_on is None  # it let orders pass; one that is away is left alone
         if shop.paused:

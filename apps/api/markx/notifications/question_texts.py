@@ -33,8 +33,14 @@ TEXTS: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     WAITS: {
-        "en": ("The shop has not answered your question about “{product}” yet. MarkX sees that.",),
-        "am": ("ሱቁ ስለ «{product}» ለጠየቁት ገና አልመለሰም። ማርክኤክስ ይህን ያያል።",),
+        "en": (
+            "The shop has not answered your question about “{product}” yet. MarkX sees that.",
+            "You: “{words}”",
+        ),
+        "am": (
+            "ሱቁ ስለ «{product}» ለጠየቁት ገና አልመለሰም። ማርክኤክስ ይህን ያያል።",
+            "እርስዎ፦ «{words}»",
+        ),
     },
 }
 HOW = {

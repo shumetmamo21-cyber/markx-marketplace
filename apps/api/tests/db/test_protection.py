@@ -336,6 +336,7 @@ READ_FOR_FIGURES = frozenset(
         "problem_photos",
         "product_aliases",
         "product_images",
+        "product_questions",
         "product_requests",
         "product_wishes",
         "product_translations",
@@ -438,6 +439,11 @@ HIDDEN_COLUMNS = {
     },
     "payment_attempts": {"provider_reference", "raw_result"},
     "problem_photos": {"file_key"},
+    # Who asked, what was written, and why staff took it down (D-172).
+    "product_questions": {
+        "asker_user_id", "body", "answer", "answered_by_user_id", "taken_down_by_user_id",
+        "taken_down_reason", "idempotency_key",
+    },
     "product_requests": {"contact_phone", "note", "answer_note", "asker_hash", "query"},
     "rate_limit_counters": {"bucket"},
     "kept_orders": {"telegram_id", "email", "email_ref"},

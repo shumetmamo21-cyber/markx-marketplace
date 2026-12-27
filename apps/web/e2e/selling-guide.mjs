@@ -24,7 +24,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked] = process.argv.slice(2);
 const draws = asked === 'draw';
 const shots = draws ? undefined : asked;
-const STEPS = ['open', 'product', 'price', 'answer', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
+const STEPS = ['open', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
 const LANGS = ['en', 'am'];
 const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
 const run = `${randomInt(1e5, 1e6)}`;
@@ -88,6 +88,9 @@ try {
       await customer.context().close();
       return part;
     };
+    // A buyer asks before ordering (D-172).
+    const asks = await done(asBuyer('GET', `/api/v1/catalog/stores/bole-phone-house/offers?lang=en`), 'what the shop sells');
+    await done(asBuyer('POST', `/api/v1/catalog/products/${asks[0].product_slug}/questions`, { store_slug: 'bole-phone-house', question: 'የዚህ ሳጥን ገና ተዘግቷል? Is its box still closed?', idempotency_key: `guide-${run}` }), 'the question');
     const waiting = await orderAt([]);
     const accepted = await orderAt(['confirm']);
     const onTheWay = await orderAt(['confirm', 'ready', 'dispatch']);
@@ -100,6 +103,7 @@ try {
       product: [shop, `${base}/listings/new`, (page) => main(page).locator('form fieldset').nth(1), 70],
       price: [shop, `${base}/offers`, (page) => main(page).locator('input').first(), 210],
       answer: [shop, `${base}/orders/${waiting}`, (page, t) => button(page, t.seller.confirm), 420],
+      questions: [shop, `${base}/questions`, (page) => main(page).locator('[data-question]').first(), 90],
       pack: [shop, `${base}/orders/${accepted}`, (page, t) => button(page, t.seller.markReady), 330],
       code: [shop, `${base}/orders/${onTheWay}`, (page, t) => button(page, t.seller.handover), 330],
       pay: [shop, `${base}/orders/${delivered}`, (page, t) => button(page, t.seller.recordPayment), 330],

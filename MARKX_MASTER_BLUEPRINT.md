@@ -1245,7 +1245,7 @@ Where the sources disagreed on a stage, the choice and its reason are in Appendi
   - A case log with the problem type, evidence from both sides, delivery proof, the decision and the outcome (AD-09). The seller answers with evidence (S-16).
   - A report link on every listing, review and store (C-30), feeding a staff queue (AD-16).
   - A help centre in both languages, reply templates, a Telegram support bot with prepared answers, and published support hours.
-  - Buyers contact sellers through a tracked Telegram or phone link. There is no in-app chat in Release 1.
+  - Buyers ask a seller through MarkX, on the page of the product; the shop's number appears after it has accepted the order (the founder, 26 December 2026, D-172; before: a tracked Telegram or phone link). There is no in-app chat in Release 1.
 - **Business rules.** A decision is due within 48 hours [A], follows a written decision guide and carries a written reason. In Release 1 MarkX records the outcome and moves no money. In Release 2 a case freezes Protected funds until staff decide on a refund, a partial refund or release. MarkX never asks anyone for a code.
 - **Depends on.** D.11 and D.14.
 - **Phase.** The case log in Release 1. Money outcomes and guided returns in Release 2. AI support automation is Advanced (section E).

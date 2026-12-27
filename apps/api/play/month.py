@@ -18,6 +18,7 @@ from play.hours import ComeAndGo, says_its_hours
 from play.market import bring_goods, comes_new, open_market, opens_today
 from play.news import Told
 from play.people import refused
+from play.questions import Questions
 from play.stage import Stage
 from play.world import World
 
@@ -180,6 +181,9 @@ class Play:
         self._trouble()
         self.come_and_go = ComeAndGo(self.stage)
         self.come_and_go.write_into_the_calendar(self.plan.first_day, self.plan.last_day)
+        self.questions = Questions(self.stage)
+        self.questions.write_into_the_calendar(self.plan.first_day, self.plan.last_day)
+        self.compare.questions = self.questions
         self._say(f"{begun} stories are written into the calendar")
         day, number = self.plan.first_day, 0
         while day <= self.plan.last_day:
@@ -361,6 +365,7 @@ class Play:
             f"{len(self.world.telegram.heard)} times and by email {len(self.world.mail.heard)} times;"
             f" on the page only: {dict(self.told.excused)}.",
             f"Hours: {'; '.join(self.come_and_go.said)}.",
+            f"Questions: {self.questions.told()}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

@@ -1872,8 +1872,8 @@
     "withoutSaleHow": "Returned: {returned} · Never marked: {unmarked}",
     "withoutSaleNone": "No shop accepted an order in these days.",
     "navToCall": "Shops to call",
-    "toCallTitle": "Shops to call: orders without an answer, or products off sale",
-    "toCallLead": "A shop that let several orders in a row pass without an answer stands first: it is away until it says that it is back. After it the shops whose products are off sale because nobody confirmed the price for {days} days, or will be within {soon} days: one press in the Seller centre or in Telegram puts all of them back on sale. Only the shop can do either, never staff. That you opened this list is written down.",
+    "toCallTitle": "Shops to call: no answer, or products off sale",
+    "toCallLead": "A shop that let several orders in a row pass without an answer stands first: it is away until it says that it is back. After it the shops whose products are off sale because nobody confirmed the price for {days} days, or will be within {soon} days: one press in the Seller centre or in Telegram puts all of them back on sale. Then the shops that let a buyer's question wait for too long. Only the shop can do any of it, never staff. That you opened this list is written down.",
     "toCallNone": "No shop let orders pass without an answer, and none has products that are off sale for old prices or will be within {soon} days.",
     "toCallHidden": "{count} off sale since {date}",
     "toCallSoon": "{count} will be off sale from {date}",
@@ -3884,7 +3884,7 @@
     "asked": "Asked {ago}",
     "more": "More questions",
     "shopTitle": "Questions",
-    "shopLead": "Buyers ask before they order. Your answer goes to the buyer, and stands on the product's page for everybody unless they chose “only for me”. You see neither a name nor a number; they see your number after you accept their order.",
+    "shopLead": "Buyers ask before they order. Your answer goes to the buyer, and stands on the product's page for everybody unless they chose “Only I read the answer”. You see neither a name nor a number; they see your number after you accept their order.",
     "shopWaiting": "Waiting for your answer",
     "shopWaitingNone": "No question waits for you.",
     "shopAnswered": "Answered",
@@ -3914,6 +3914,6 @@
     "takeDownReason": "Why? Only staff read this.",
     "putBack": "Put it back",
     "takenDown": "Taken down on {date}: {reason}",
-    "toCall": "{count} questions wait for an answer, the first since {date}."
+    "toCall": "Questions without an answer: {count}, the first since {date}."
   }
 }
