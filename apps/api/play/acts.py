@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from play.book import Book, Good, Line, Order, Part, Shop
 from play.clock import day_of
+from play.guard import PLACES
 from play.market import COURIER_FEE, RIDER_FEE, Market, place_of
 from play.outside import Heard
 from play.people import Browser, Person, Refused
@@ -55,7 +56,7 @@ class Acts:
 
     def knows(self, person: Person) -> None:
         self.guard.belongs(person.phone, f"the number of {person.name}", [person.name, *self.staff()])  # fmt: skip
-        for word in ("The green gate number", "Ring twice, bell"):
+        for word in PLACES:
             self.guard.belongs(
                 f"{word} {person.phone[-5:]}", f"the place of {person.name}",
                 [person.name, *self.staff()],
@@ -523,7 +524,7 @@ class Acts:
         self._buyer(part, "problem", {"problem_type": kind, "description": "It is not as it should be."})  # fmt: skip
         self.book.moved(part, "disputed", "buyer")
         part.problem = True
-        self.book.tell_buyer(part, "order.problem_reported")
+        self.book.tell_buyer(part, "order.problem_reported", "disputed")
         self.book.tell_shop(part, "order.problem_reported_for_seller", "disputed")
         self.looks(part)
 
@@ -554,7 +555,7 @@ class Acts:
     def asks_for_help(self, part: Part) -> None:
         self._buyer(part, "payment-problem", {"description": "I paid and hear nothing."})
         part.report_waits = True
-        self.book.tell_buyer(part, "order.problem_reported")
+        self.book.tell_buyer(part, "order.problem_reported", "confirmed")
         self.book.tell_shop(part, "order.digital_problem_for_seller", "confirmed")
 
     def shop_ends_unpaid(self, part: Part) -> None:
@@ -662,7 +663,9 @@ class Acts:
 
     def new_code(self, part: Part) -> None:
         self._staff(part, "reissue-code", {"reason": "Too many wrong codes"})
-        self.book.tell_buyer(part, "order.handover_code_reissued")
+        self.book.tell_buyer(
+            part, "order.handover_code_reissued", "ready", "out_for_delivery", "delivery_failed"
+        )
 
     def looks_at_report(self, part: Part) -> None:
         self._staff(part, "look-at-report")

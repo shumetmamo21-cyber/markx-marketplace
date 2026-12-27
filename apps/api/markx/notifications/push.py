@@ -210,10 +210,9 @@ def _no_chat(status: int, raw: bytes) -> bool:
 
 
 def _is_timeout(exc: BaseException) -> bool:
-    if isinstance(exc, TimeoutError):
-        return True
-    reason = getattr(exc, "reason", None)
-    return isinstance(reason, TimeoutError)
+    """No answer came in time to a message that was handed over. One that is wrapped in a
+    `URLError` came before that, while nobody took the call: nothing went out (D-170)."""
+    return isinstance(exc, TimeoutError)
 
 
 def _lost_after_sending(exc: BaseException) -> bool:

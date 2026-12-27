@@ -660,6 +660,32 @@ def test_only_a_message_that_certainly_did_not_go_out_is_tried_again(
     assert len(calls) == tries
 
 
+def test_a_message_that_telegram_never_takes_is_given_up_after_a_day(
+    bazaar: Bazaar, db: DbSession, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-170: it is tried on when Telegram is away for hours, and not for ever."""
+    _telegram(db, A_PHONE, 7106)
+
+    class Away:
+        provider = "stand-in"
+
+        def send(self, **_: Any) -> None:
+            raise PushSendError(PushErrorCode.CONNECTION_FAILED)
+
+    monkeypatch.setattr("markx.worker.outbox.get_push_sender", Away)
+    _hourly(clock.day(11))
+    db.execute(update(Notification).values(created_at=clock.now))
+    db.commit()
+    began = clock.now
+    stood: dict[int, str] = {}
+    while clock.now < began + timedelta(hours=40):
+        _drain(clock.now)
+        stood[(clock.now - began) // timedelta(hours=1)] = _deliveries(db)[-1][0]
+        clock.now += timedelta(minutes=15)
+    assert stood[6] == "retrying"
+    assert stood[39] == "failed"
+
+
 def test_a_member_who_has_left_gets_no_message(bazaar: Bazaar, db: DbSession, clock: Clock) -> None:
     user = _telegram(db, A_PHONE, 7106)
     _hourly(clock.day(11))

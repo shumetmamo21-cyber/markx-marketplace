@@ -621,8 +621,8 @@ certificate; **Real world** with a real certificate):
   `tests/deployment/test_proxy_upload_routes.py` fails when an upload
   route of the API is in neither, and the rehearsal sends 5 and 25 MB to
   some of them, and also 60 and 70 MB to the papers' own.
-- Edge limits per address: 20 requests a second (burst 80) everywhere, 60
-  a minute (burst 30) under `/api/v1/auth/`, 64 connections. Generous on
+- Edge limits per address: 40 requests a second (burst 160) everywhere (D-170), 60
+  a minute (burst 30) under `/api/v1/auth/`, 192 at the same moment (D-133). Generous on
   purpose: many Ethiopian mobile users share one carrier address; the API's
   own limits are the precise ones. **Real world**: tune with measurements.
 - `X-Forwarded-For` is **set** to the address the proxy saw, never appended,
@@ -630,7 +630,7 @@ certificate; **Real world** with a real certificate):
   the frontend network; the web server passes the same single address on
   to the API for its own calls (`apps/web/src/lib/api/forwarded.ts`).
   Before D-091 every page's server-side search counted as one visitor, the
-  web container, against the search limit (120 a minute for the whole site).
+  web container, against one search limit.
 - Access log: JSON, paths only (no query string, cookie, user agent or
   referrer), with the request id the API also logs.
 - No WebSocket is used today; the upgrade headers are passed to the web app

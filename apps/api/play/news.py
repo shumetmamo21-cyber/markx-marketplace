@@ -26,7 +26,24 @@ PATIENCE = timedelta(minutes=75)
 SIX_TRIES = timedelta(minutes=30)
 # The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
 ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
-FOR_ONE_PERSON, FOR_ONE_ORDER = 15, 5
+# The news of an order that goes by email where Telegram does not reach somebody (D-166). The rest
+# stands on the page of the order.
+ALSO_BY_EMAIL = frozenset(
+    {
+        "order.placed_for_seller", "order.approaching_response_deadline",
+        "order.cancelled_by_buyer", "order.problem_reported_for_seller",
+        "order.digital_problem_for_seller", "order.digital_paid_for_seller",
+        "order.problem_buyer_added", "order.talk_for_seller", "order.rider_handed_over_for_seller",
+        "order.rider_did_not_deliver_for_seller", "order.placed", "order.seller_confirmed",
+        "order.digital_confirmed", "order.digital_released", "order.seller_declined",
+        "order.seller_did_not_answer", "order.ready_for_collection", "order.out_for_delivery",
+        "order.delivery_failed", "order.delivery_failed_by_rider", "order.returned",
+        "order.did_you_get_it", "order.cancelled_not_fulfilled", "order.digital_not_received",
+        "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
+        "dispute.decided", "order.refunded", "order.decided_delivered",
+        "order.decided_not_delivered", "order.ended_by_staff",
+    }
+)  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices")
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
@@ -122,6 +139,12 @@ class Told:
             fits[0].got.append(heard.by)
         self.open = [one for one in self.open if not one.got and not self._settled(one)]
 
+    def ends(self) -> None:
+        """At the very end nothing waits any more, but what happened in the last hour or two."""
+        long_ago = self.compare.now - 2 * PATIENCE
+        waits = [f"{one.kind} of {one.code} to {one.to.name}" for one in self.open if one.at < long_ago]  # fmt: skip
+        self.compare._same("news: what still waits at the end", waits, [])
+
     def _wrong(self, what: str) -> None:
         self.compare.differs.append(f"{day_of(self.compare.now)} news: {what}")
 
@@ -157,7 +180,9 @@ class Told:
         """What nothing outside could bring is read in MarkX itself."""
         page = news.to.browser.get("/me/notifications")
         here = any(
-            one["template"] == news.kind and one["params"].get("order_code", news.code) == news.code
+            one["template"] == news.kind
+            and one["params"].get("order_code", news.code) == news.code
+            and datetime.fromisoformat(one["created_at"]) >= news.at - timedelta(minutes=1)
             for one in page
         )
         self.compare._same(f"the page of news: {news.to.name}, {news.kind} {news.code}", here, True)
@@ -180,12 +205,10 @@ class Told:
         )  # fmt: skip
 
     def _ways(self, news: News) -> tuple[bool, bool]:
-        from markx.notifications.order_email_texts import TEMPLATES
-
         person = news.to
         telegram = person.telegram_works
         email = person.email_works and (
-            news.kind in TEMPLATES or news.kind.startswith(("kept.", "bill.", "seller.prices"))
+            news.kind in ALSO_BY_EMAIL or news.kind.startswith(("kept.", "bill.", "seller.prices"))
         )
         return telegram, email
 
@@ -213,12 +236,19 @@ class Told:
             return "it was over before it could be told"
         if self.compare.now < open_at + PATIENCE:
             return "wait"
-        if not telegram or late:
-            before = [first for when, first in self.order_emails if when > open_at - timedelta(days=1)]  # fmt: skip
-            limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
-            if len(before) >= limit:
-                return "the day's share of emails was used up"
+        if email and (not telegram or late) and self._no_email_left(news, open_at):
+            return "the day's share of emails was used up"
         return None
+
+    def _no_email_left(self, news: News, tried: datetime) -> bool:
+        """Whether the 24 hours before one of the moments when it was to go out had their share."""
+        limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
+        went = sorted(when for when, _ in self.order_emails)
+        moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
+        return any(
+            sum(moment - timedelta(days=1) < when <= moment for when in went) >= limit
+            for moment in moments
+        )
 
     # -- the founder, who follows every order ------------------------------------------------------
 

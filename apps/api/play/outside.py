@@ -58,8 +58,10 @@ class Telegram:
         self, url: str, headers: dict[str, str], body: bytes, timeout: float
     ) -> tuple[int, bytes]:
         if self.away:
+            # An outage has two faces: nobody takes the call, or the call is turned down.
             self.refused += 1
-            raise URLError(ConnectionRefusedError("Telegram is away"))
+            why = TimeoutError if self.refused % 2 else ConnectionRefusedError
+            raise URLError(why("Telegram is away"))
         message: dict[str, Any] = json.loads(body)
         chat = int(message["chat_id"])
         if chat in self.refuse:

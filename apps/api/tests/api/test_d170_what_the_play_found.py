@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import User
 from markx.billing.models import SellerBill
 from markx.notifications.models import Notification, NotificationDelivery
-from markx.notifications.push import PushErrorCode, PushSendError
+from markx.notifications.push import PushErrorCode, PushSendError, PushStatus
+from markx.ops import checks
 from markx.orders import service
 from markx.orders.models import KeptOrderNews, SellerOrder
 from markx.worker import outbox
@@ -143,9 +144,14 @@ class _Telegram:
     away = True
     calls = 0
     got: ClassVar[list[tuple[int, str]]] = []
+    # Of this news the first answer is lost: it may have gone out.
+    lost: ClassVar[list[str]] = []
 
     def send(self, *, telegram_id: int, template: str, **_: Any) -> None:
         type(self).calls += 1
+        if template in self.lost:
+            self.lost.remove(template)
+            raise PushSendError(PushErrorCode.TIMEOUT, status=PushStatus.UNKNOWN)
         if self.away:
             raise PushSendError(PushErrorCode.CONNECTION_FAILED)
         self.got.append((telegram_id, template))
@@ -155,7 +161,7 @@ class _Telegram:
 def telegram(monkeypatch: pytest.MonkeyPatch) -> type[_Telegram]:
     from markx.kept import news
 
-    _Telegram.away, _Telegram.calls, _Telegram.got = True, 0, []
+    _Telegram.away, _Telegram.calls, _Telegram.got, _Telegram.lost = True, 0, [], []
     for module in (outbox, news):
         monkeypatch.setattr(module, "get_push_sender", _Telegram)
     return _Telegram
@@ -195,8 +201,8 @@ def test_whoever_has_only_telegram_hears_of_it_when_telegram_is_back(
     telegram.away = False
     _hours_go_by(db, 1)
     told = [template for person, template in telegram.got if person == 7_001]
-    assert {"order.ready", "order.delivered"} <= set(told)
-    assert "order.out_for_delivery" not in told
+    assert "order.delivered" in told
+    assert not {"order.ready", "order.out_for_delivery"} & set(told)
     assert len(told) == len(set(told))
     _hours_go_by(db, 1)
     assert [template for person, template in telegram.got if person == 7_001] == told
@@ -215,7 +221,8 @@ def test_after_a_day_it_is_given_up_and_says_so(
             select(NotificationDelivery.status, NotificationDelivery.reason)
             .join(Notification, Notification.id == NotificationDelivery.notification_id)
             .where(
-                NotificationDelivery.channel == "telegram", Notification.template == "order.ready"
+                NotificationDelivery.channel == "telegram",
+                Notification.template == "order.out_for_delivery",
             )
         ).all()
         return [(status, reason) for status, reason in rows]
@@ -224,6 +231,34 @@ def test_after_a_day_it_is_given_up_and_says_so(
     assert stands() == [("retrying", "connection_failed")]
     _hours_go_by(db, 5)
     assert stands() == [("failed", "connection_failed")]
+
+
+def test_what_may_have_gone_out_is_not_told_once_more_hours_later(
+    bazaar: Bazaar, db: DbSession, telegram: type[_Telegram]
+) -> None:
+    telegram.lost = ["order.out_for_delivery"]
+    Sent(bazaar, db)
+    _set(db, "0911555001", telegram_id=7_001)
+    outbox.drain(limit=None)
+    _hours_go_by(db, 5)
+    assert telegram.lost == []
+    telegram.away = False
+    _hours_go_by(db, 1)
+    assert "order.out_for_delivery" not in [t for person, t in telegram.got if person == 7_001]
+
+
+def test_what_waits_for_telegram_is_no_broken_worker(
+    bazaar: Bazaar, db: DbSession, telegram: type[_Telegram]
+) -> None:
+    Sent(bazaar, db)
+    _set(db, "0911555001", telegram_id=7_001)
+    outbox.drain(limit=None)
+    _hours_go_by(db, 5)
+    waits = select(NotificationDelivery.status).where(NotificationDelivery.status == "retrying")
+    assert db.scalars(waits).all()
+    assert checks.stale_notification_deliveries(db, datetime.now(UTC)) == []
+    # One that stands like this long after its day is a fault all the same.
+    assert checks.stale_notification_deliveries(db, datetime.now(UTC) + timedelta(days=2))
 
 
 def test_a_guest_who_keeps_the_order_in_telegram_alone_hears_of_it_too(

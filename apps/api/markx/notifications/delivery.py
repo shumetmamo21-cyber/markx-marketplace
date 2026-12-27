@@ -48,7 +48,8 @@ delivery is `failed` and the row completes. **The price reminders (D-139) and wh
 MarkX's staff are told (D-146) are the exception:** one repeated is a nuisance, and the
 Seller centre and the staff area say the same all the time, so they are at-most-once like
 SMS, go out by day only, and say what is true when they are sent. Those to staff are also
-tried on until the evening when Telegram certainly did not take them. Nothing personal is
+tried on until the evening when Telegram certainly did not take them, and those about prices
+for a day, as any news. Nothing personal is
 ever written to a log or an error: ids, channels and codes only.
 """
 
@@ -389,12 +390,14 @@ def _goes_by_email(notification: Notification, user: User) -> bool:
 
 def _only_telegram(notification: Notification, user: User, perhaps_sent: bool) -> bool:
     """Whether to go on trying although the first tries are used up: this news reaches the person
-    in no other way, it certainly has not gone out, and it is less than a day old."""
+    in no other way, it certainly has not gone out at any of them, and it is less than a day old."""
     return (
-        not perhaps_sent
-        and not _goes_by_email(notification, user)
-        and _now() - notification.created_at < TRY_ON_FOR
+        not perhaps_sent and not _goes_by_email(notification, user) and not _a_day_old(notification)
     )
+
+
+def _a_day_old(notification: Notification) -> bool:
+    return _now() - notification.created_at >= TRY_ON_FOR
 
 
 def _still_true(db: Session, notification: Notification, before: NotificationDelivery) -> bool:
@@ -575,6 +578,17 @@ def _telegram(
     if existing is not None and not _still_true(db, notification, existing):
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
         return
+    if (
+        existing is not None
+        and perhaps is None
+        and existing.attempts >= MAX_DELIVERY_ATTEMPTS
+        and about is not staff_news
+        and _a_day_old(notification)
+    ):
+        # It waited for its turn until its day was over.
+        _record(notification, channel, status=DeliveryStatus.FAILED, reason=existing.reason)
+        _log(notification, channel, DeliveryStatus.FAILED.value, existing.reason)
+        return
     if existing is not None and _telegram_is_away(db, existing):
         notifications.enqueue(
             db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
@@ -625,7 +639,10 @@ def _telegram(
                 reason=perhaps or exc.code.value,
             )  # fmt: skip
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
-        if again and (about is not None or _only_telegram(notification, user, ambiguous)):
+        if again and (
+            about is staff_news
+            or _only_telegram(notification, user, ambiguous or perhaps is not None)
+        ):
             # An outage of a few minutes must not cost MarkX's staff their one message of
             # the day (D-146), nor one of half a day somebody who has nothing but Telegram
             # the news of an order (D-170): on with it in a row of its own, which begins when

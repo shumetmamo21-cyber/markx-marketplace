@@ -19,6 +19,8 @@ from play.clock import ADDIS, at, day_of
 from play.stage import Stage
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
+# What "Operations" has to say in a month in which Telegram and the mail server were away.
+EXPECTED: frozenset[str] = frozenset()
 GOAL = {"shops": 30, "products": 500, "orders": 50}
 
 
@@ -28,6 +30,7 @@ class Compare:
         self.acts = stage.acts
         self.differs: list[str] = []
         self.checked: Counter[str] = Counter()
+        self.alerts: Counter[str] = Counter()
         # Up to which day the two were laid side by side.
         self.compared = day_of(stage.world.clock.now())
 
@@ -193,6 +196,9 @@ class Compare:
             self._same(f"today: {key}", waiting.get(key, 0), count)
         others = {key: n for key, n in waiting.items() if key not in mine and key != "alerts"}
         self._same("today: nothing else waits", others, {})
+        for alert in self.market.founder.browser.get("/admin/ops/status")["open_alerts"]:
+            self.alerts[alert["key"]] += 1
+            self._same(f"alerts: {alert['key']} ({alert['summary']})", alert["key"] in EXPECTED, True)  # fmt: skip
         goal = page["goal"]
         done = {
             part.order.id

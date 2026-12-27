@@ -61,6 +61,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.orders.status import AWAITING_HANDOVER
 
 logger = logging.getLogger("markx.notifications.order_email")
 
@@ -104,6 +105,15 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.problem_seller_replied": frozenset({_S.DISPUTED}),
     "order.problem_buyer_added": frozenset({_S.DISPUTED}),
 }
+# The same for news that only Telegram brings, and may bring late (D-170). What is not named here
+# has happened once and for all, and stays true.
+_WHILE_IN_TELEGRAM: dict[str, frozenset[str]] = {
+    "order.ready": frozenset({_S.READY}),
+    "order.handover_code_reissued": AWAITING_HANDOVER,
+    "order.next_best_offer": frozenset({_S.DECLINED, _S.EXPIRED}),
+    # A digital order stays confirmed while its buyer waits for help.
+    "order.problem_reported": frozenset({_S.DISPUTED, _S.CONFIRMED}),
+}
 _TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
 
@@ -119,7 +129,7 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     if template in BILLS:
         return _bill_still(db, template, params)
     part_id = _uuid(params.get("seller_order_id"))
-    statuses = _WHILE.get(template)
+    statuses = _WHILE.get(template) or _WHILE_IN_TELEGRAM.get(template)
     if part_id is None:
         # The order as a whole, just placed: of use while no shop has answered.
         order_id = _uuid(params.get("order_id"))

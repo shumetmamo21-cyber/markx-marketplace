@@ -10,8 +10,13 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Iterator
 from typing import Any
+from urllib.parse import unquote
 
-_WORDS = re.compile(r"[^\s\"'<>(),;]+")
+# As words are written, and as they stand in a link or behind a colon.
+_WORDS = (re.compile(r"[^\s\"'<>(),;]+"), re.compile(r"[^\s\"'<>(),;:/?&=#፦።፣«»“”]+"))
+# The places of the play, wherever in a text they stand (`acts.Acts.knows`).
+PLACES = ("The green gate number", "Ring twice, bell")
+_PLACES = re.compile(rf"(?:{'|'.join(PLACES)}) \d+")
 
 
 class Guard:
@@ -35,12 +40,19 @@ class Guard:
     def saw(self, who: str, where: str, seen: Any) -> None:
         self.read += 1
         for text in _texts(seen):
-            found = [text] if text in self._belongs else []
-            found += [word for word in _WORDS.findall(text) if word.strip(".:፦።") in self._belongs]
-            for one in found:
-                what, people = self._belongs[one if one in self._belongs else one.strip(".:፦።")]
+            for one in _parts(text) & self._belongs.keys():
+                what, people = self._belongs[one]
                 if who not in people:
                     self.leaks.append(f"{who} got {what} ({one}) in {where}")
+
+
+def _parts(text: str) -> set[str]:
+    """Everything in a text that could be somebody's."""
+    plain = unquote(text)
+    found = {text, *_PLACES.findall(plain)}
+    for words in _WORDS:
+        found.update(word.strip(".:፦።") for word in words.findall(plain))
+    return found
 
 
 def _digits(secret: str) -> str:

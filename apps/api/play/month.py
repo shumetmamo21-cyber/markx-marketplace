@@ -159,6 +159,7 @@ class Play:
             assert number < 90, self.stage.unfinished
         self.compare.day(everything=True)
         self.told.founder()
+        self.told.ends()
         self._ends()
 
     def _a_day(self, day: date) -> None:

@@ -61,6 +61,7 @@ server {
     # The browser's own secret decides what it learns (D-101).
     location = /api/v1/auth/telegram/sign-in/check {
         limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_waits burst=80 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 

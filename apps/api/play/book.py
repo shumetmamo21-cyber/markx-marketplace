@@ -380,7 +380,7 @@ class Book:
                 and self.can_be_ordered(good)
             ]
             if others:
-                self.tell_buyer(part, "order.next_best_offer")
+                self.tell_buyer(part, "order.next_best_offer", "declined", "expired")
 
     def cancelled(self, part: Part) -> None:
         self.moved(part, "cancelled", "buyer")
@@ -391,7 +391,7 @@ class Book:
         if part.method == "shop_collection":
             self.tell_buyer(part, "order.ready_for_collection", "ready")
         else:
-            self.tell_buyer(part, "order.ready")
+            self.tell_buyer(part, "order.ready", "ready")
 
     def sent(self, part: Part, by: str = "seller") -> None:
         self.moved(part, "out_for_delivery", by)
