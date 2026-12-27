@@ -15079,7 +15079,7 @@ On the page after the order, loaded only once it is placed, and on the order's o
 - **"In my Telegram"** opens MarkX's bot. After "Start" the bot sends the order's link. It asks for no number and makes no
   account. The address of that button holds which order, until when, and a signature; nothing is stored before "Start".
 - **"By email":** the guest types an address. One address for one order; it can be corrected once, and the first one then gets
-  nothing more, also not what was still waiting.
+  nothing more, also not what was still waiting. (Since D-174 its link ends too.)
 - **"Send it to myself"** uses what the phone itself shares with, where it has that. "Copy the link" stays.
 
 A link that is sent again ends when the first one did: 60 days after the order was placed.
@@ -16298,3 +16298,62 @@ Pictures: `docs/design/screenshots/ask-the-shop.md`.
 
 - **UNKNOWN:** how many questions shops will get, and whether 24 hours are the right time.
 - Whoever asked a shop that is suspended or closed afterwards is not told that no answer will come.
+
+## D-174 A wrong address: the link that went there ends (the founder's message of 27 December 2026, part 5)
+
+**Decided by the founder on 27 December 2026.** Branch `claude/fervent-feynman-bmfby2-part5`, from `main` at `88eed0d`. **Builds on** D-108,
+D-109 and D-167, whose words on the page for correcting an address it replaces. One migration (`0065`, which only adds). **Nothing
+deployed; no account, no paid resource, no money.** Three PROVISIONAL values, P-174-1 to P-174-3. (D-173 is the number of the last check
+of all five parts, which comes after this one.)
+
+### 1. What ends, and what goes on
+
+- **A link in an email is of a kind of its own.** It says which version it is of, and `kept_orders.link_version` says which version works.
+  When the guest corrects the address, or somebody presses "This is not mine", the next version begins, and every link in the emails before
+  it opens nothing from that moment on: not the page, and none of what the page can do.
+- **Every other link of the guest goes on:** the page that is open, the link that was copied or shared, and the one in Telegram.
+- A Telegram in which the order was kept from the page behind such a link belongs to it, and ends with it. The guest's own page says that
+  there is one, and offers a Telegram that stays. One that was chosen on the guest's own page is changed only from there.
+- **What is under way at that moment is refused too:** a call that waited is asked for its link once more before it does anything.
+- The address can be corrected also while MarkX can send no email: the first link ends then, and the email comes later.
+- "No more emails" ends no link: whoever presses it says that they do not want the emails, not that the order is somebody else's.
+
+### 2. The code for the door
+
+A part that waits to be handed over gets a new code when a link ends. The page of the order shows it, and says that it is a new one;
+whoever keeps the order in Telegram is told. A page that stood open shows the new code as soon as it is looked at again. The shop and the rider need nothing: they type what the buyer tells them. Wrong tries that were
+counted stay counted. The audit log says that it happened, and not where the emails went.
+
+### 3. What the page says
+
+Before the address is corrected, which link will end and which go on; afterwards that it is so. It no longer tells the guest to cancel
+and order again. The page behind "This is not mine" says that the link in the email does not work any more.
+
+### 4. PROVISIONAL values, three
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-174-1 | The address is corrected on the guest's own page, not on one that was opened from an email | Whoever has that email got it at this address |
+| P-174-2 | An order that is kept in the guest's Telegram is not moved to another one from a page that was opened from an email | The same |
+| P-174-3 | The code is a new one whenever a link ends while the goods wait to be handed over, also when nobody can say whether the email was read | The careful way |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `tests/api/test_d167_a_guest_keeps_the_order.py` | Two tests that compare the whole answer have its two new fields |
+| `tests/api/test_d166_news_reach_whoever_has_no_telegram.py` | The reminder of an order goes out while a shop is open (D-171): this test passed by day and failed after eight in the evening. Its shop is open day and night now |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d174_a_wrong_address.py` and the journey `e2e/wrong-address.mjs`. **The play of D-170** has the scene "a guest typed a
+wrong address, and corrects it": the owner of the other mailbox opens the order, sometimes says that it is not theirs, and is then
+left with a link that opens nothing. Pictures: `docs/design/screenshots/wrong-address.md`.
+
+### 7. What remains
+
+- **UNKNOWN:** how often an address is typed wrongly.
+- **An email that went out before this version is on the server** has a link of the kind that the guest has too, which cannot end alone. Such
+  links end by themselves 60 days after the order.

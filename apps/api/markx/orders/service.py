@@ -99,6 +99,8 @@ from markx.orders.models import (
     ActorType,
     Cart,
     CartItem,
+    KeptChannel,
+    KeptOrder,
     Order,
     OrderItem,
     OrderStatusEvent,
@@ -2269,6 +2271,7 @@ def cancel_by_guest(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
+    refuse_an_ended_link(db, order_id, signature)  # it may have ended while this call waited
     if seller_order.status not in GUEST_MAY_CANCEL_FROM:
         raise refused
     _refuse_if_paid(seller_order, "order_paid_contact_support")
@@ -3383,6 +3386,27 @@ def staff_reissue_handover_code(
     return seller_order
 
 
+def new_codes_for_a_guest(db: Session, parts: Sequence[SellerOrder]) -> list[SellerOrder]:
+    """The link that a wrong address got has ended, and could show the code for the door: each part
+    that waits for it gets a new one (D-174). The caller holds the parts. The wrong tries that were
+    counted stay counted: this opens no lock that staff should look at."""
+    renewed = []
+    for part in parts:
+        if part.status not in AWAITING_HANDOVER:
+            continue
+        shipment = _shipment(db, part)
+        before = shipment.code_version
+        shipment.code_version += 1
+        audit.record_by(
+            db, Actor.system(), "shipment.reissue_handover_code", "shipment", shipment.id,
+            before={"code_version": before},
+            after={"code_version": shipment.code_version, "reason": "guest_link_ended"},
+        )  # fmt: skip
+        renewed.append(part)
+    db.flush()
+    return renewed
+
+
 # -- problems on a delivered order (D.17, G.6, G.7: open_dispute, resolve_dispute) ----------
 
 
@@ -3645,13 +3669,66 @@ def _tracking_signature(order_id: uuid.UUID, expires: int) -> str:
     return sign("order-tracking-link", str(order_id), str(expires), length=43)
 
 
-def issue_tracking_link(order: Order, *, now: datetime | None = None) -> TrackingLink:
+# The link in an email about a guest's order is of a kind of its own (D-174): it names the version
+# that it is of, and ends when a corrected address or "This is not mine" begins the next one.
+_BY_MAIL = re.compile(r"m(\d{1,6})-[A-Za-z0-9_-]{43}")
+
+
+def _mail_signature(order_id: uuid.UUID, expires: int, version: int) -> str:
+    said = sign("order-mail-link", str(order_id), str(expires), str(version), length=43)
+    return f"m{version}-{said}"
+
+
+def mail_version(signature: str) -> int | None:
+    """Which version of an email's link this is; None for every other link of the order."""
+    found = _BY_MAIL.fullmatch(signature)
+    return int(found.group(1)) if found is not None else None
+
+
+def _signature_holds(db: Session, order_id: uuid.UUID, expires: int, signature: str) -> bool:
+    version = mail_version(signature)
+    if version is None:
+        return constant_time_equal(signature, _tracking_signature(order_id, expires))
+    if not constant_time_equal(signature, _mail_signature(order_id, expires, version)):
+        return False
+    return _mail_version_now(db, order_id) == version
+
+
+def _mail_version_now(db: Session, order_id: uuid.UUID) -> int | None:
+    return db.scalar(
+        select(KeptOrder.link_version).where(
+            KeptOrder.order_id == order_id, KeptOrder.channel == KeptChannel.EMAIL.value
+        )
+    )
+
+
+def _link_invalid() -> NotFound:
+    return NotFound("tracking_link_invalid", "This link is not valid any more.")
+
+
+def refuse_an_ended_link(db: Session, order_id: uuid.UUID, signature: str) -> None:
+    """Once more, after a wait or right before an answer goes out: whoever ends the links holds
+    every part of the order (D-174), so while one is held here, none can end."""
+    version = mail_version(signature)
+    if version is not None and _mail_version_now(db, order_id) != version:
+        raise _link_invalid()
+
+
+def issue_tracking_link(
+    order: Order, *, now: datetime | None = None, mail: int | None = None
+) -> TrackingLink:
     """A link to the buyer's order page that needs no sign-in. It cannot be
     guessed (a 256-bit signature over the order id and its expiry), it shows
-    only what the buyer needs, and it never shows the handover code."""
+    only what the buyer needs, and it never shows the handover code. `mail`: the version of a link
+    that goes into an email."""
     expires = int((now or _now()).timestamp()) + TRACKING_LINK_SECONDS
+    signature = (
+        _tracking_signature(order.id, expires)
+        if mail is None
+        else _mail_signature(order.id, expires, mail)
+    )
     return TrackingLink(
-        path=f"/api/v1/track/{order.id}?expires={expires}&signature={_tracking_signature(order.id, expires)}",
+        path=f"/api/v1/track/{order.id}?expires={expires}&signature={signature}",
         expires_at=datetime.fromtimestamp(expires, UTC),
     )
 
@@ -3660,14 +3737,13 @@ def open_tracking_link(
     db: Session, order_id: uuid.UUID, *, expires: int, signature: str, now: datetime | None = None
 ) -> Order:
     """The order behind a tracking link, or "not found" for a link that is
-    forged, expired or for an order that does not exist: one answer for all."""
-    invalid = NotFound("tracking_link_invalid", "This link is not valid any more.")
+    forged, expired, ended (D-174) or for an order that does not exist: one answer for all."""
     moment = int((now or _now()).timestamp())
-    if not constant_time_equal(signature, _tracking_signature(order_id, expires)):
-        raise invalid
+    if not _signature_holds(db, order_id, expires, signature):
+        raise _link_invalid()
     if expires < moment or expires > moment + TRACKING_LINK_SECONDS:
-        raise invalid
+        raise _link_invalid()
     order = db.get(Order, order_id)
     if order is None:
-        raise invalid
+        raise _link_invalid()
     return order

@@ -635,8 +635,8 @@ jobs:
       # what becomes of it, ends that with one press, and finds the order again after closing
       # everything. The same two stand-ins as in the steps before. Journeys before this one
       # cancelled guests' orders from this address, and after three they pause (D-109; tested
-      # in tests/api): this one gets room for its order, and then the real value is back.
-      - name: A guest keeps the order and finds it again (Telegram and the mail server played by the journey)
+      # in tests/api): these two get room for their orders, and then the real value is back.
+      - name: A guest keeps the order, finds it again, and corrects a wrong address (Telegram and the mail server played by the journey)
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -654,6 +654,9 @@ jobs:
           }
           cancellations 20
           (cd apps/web && node e2e/keep-order.mjs "$RUNNER_TEMP/shots")
+          # D-174: a guest typed a wrong address. The link that went there ends at once, every
+          # other goes on, and the code for the door is a new one.
+          (cd apps/web && node e2e/wrong-address.mjs "$RUNNER_TEMP/shots")
           cancellations 3
       - name: Email off again
         if: always()

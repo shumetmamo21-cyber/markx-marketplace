@@ -6708,7 +6708,8 @@ export interface paths {
         /**
          * Guest Keeps The Order By Email
          * @description The order's link, and what becomes of the order, go to this address. Another address
-         *     corrects the first one, once.
+         *     corrects the first one, once; then every link that the first one got ends at once, and a code
+         *     for the door that could be seen with it becomes a new one (`new_code`, D-174).
          */
         post: operations["guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post"];
         delete?: never;
@@ -9530,10 +9531,22 @@ export interface components {
              */
             in_telegram: boolean;
             /**
+             * New Codes
+             * @description A link that went to a wrong address has ended: so often has a code for the door that this order shows now become a new one. 0: it is the first one.
+             * @default 0
+             */
+            new_codes: number;
+            /**
              * Open
              * @description Something can still happen with the order: it can be kept.
              */
             open: boolean;
+            /**
+             * Telegram By Email
+             * @description News of the order go to a Telegram that came from the link in an email: it ends with that link. The guest can still choose one that stays.
+             * @default false
+             */
+            telegram_by_email: boolean;
             /**
              * Telegram Link
              * @description Opens MarkX's bot, where “Start” keeps the order in that Telegram. Works for an hour. Null where this server has no bot.

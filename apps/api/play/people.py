@@ -83,7 +83,10 @@ class Browser:
         self.calls += 1
         answer = self.http.request(method, path, headers=headers, **more)
         # A page never shows an error of the server.
-        assert answer.status_code < 500, (method, path, answer.status_code, answer.text[:500])
+        no_email_now = answer.status_code == 503 and "email_unavailable_now" in answer.text
+        assert answer.status_code < 500 or no_email_now, (
+            method, path, answer.status_code, answer.text[:500],
+        )  # fmt: skip
         return answer
 
     def do(self, method: str, path: str, **more: Any) -> Any:

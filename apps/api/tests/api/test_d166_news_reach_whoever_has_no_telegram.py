@@ -404,13 +404,18 @@ def test_news_that_is_no_longer_of_use_is_not_sent(
 def test_the_shop_is_reminded_while_it_can_still_answer(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
+    # MarkX's hours, for a shop that has said none: none means day and night. A shop that is closed
+    # now is reminded when it opens (D-171), and this runs at any hour.
+    for hour in ("orders.business_open_hour", "orders.business_close_hour"):
+        settings_store.set_setting(db, hour, 9)
+    db.commit()
     order = _with_addresses(db, bazaar)
     _work()
     now = datetime.now(UTC)
     _as_it_stands(
         db, order, response_deadline=now + timedelta(minutes=4), created_at=now - timedelta(hours=1)
     )
-    service.remind_approaching_deadline(db)
+    assert service.remind_approaching_deadline(db) == 1
     db.commit()
     _work()
     assert _mails(email_on, SHOP)[1:] == [

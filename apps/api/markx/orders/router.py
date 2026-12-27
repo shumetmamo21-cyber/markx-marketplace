@@ -741,7 +741,10 @@ def track_order(
     is (C-07, D-108); never on a signed-in buyer's."""
     order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
     response.headers["Cache-Control"] = "no-store"
-    return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+    page = OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+    # What was read may be newer than the look at the link, and then hold the new code (D-174).
+    service.refuse_an_ended_link(db, order_id, signature)
+    return page
 
 
 def _guests_order(db: Session, order_id: uuid.UUID, expires: int, signature: str) -> Order:
@@ -763,7 +766,8 @@ def where_a_guest_keeps_the_order(
 ) -> KeepOut:
     """ "Keep your order" (D-167): in Telegram, or by email."""
     response.headers["Cache-Control"] = "no-store"
-    return KeepOut(**asdict(kept.state(db, _guests_order(db, order_id, expires, signature))))
+    order = _guests_order(db, order_id, expires, signature)
+    return KeepOut(**asdict(kept.state(db, order, by_mail=service.mail_version(signature))))
 
 
 @router.post("/track/{order_id}/keep/email", response_model=KeepOut, tags=["orders"])
@@ -776,12 +780,15 @@ def guest_keeps_the_order_by_email(
     db: Db,
 ) -> KeepOut:
     """The order's link, and what becomes of the order, go to this address. Another address
-    corrects the first one, once."""
+    corrects the first one, once; then every link that the first one got ends at once, and a code
+    for the door that could be seen with it becomes a new one (`new_code`, D-174)."""
     order = _guests_order(db, order_id, expires, signature)
+    by_mail = service.mail_version(signature)
     kept.keep_by_email(
-        db, order, raw_email=body.email, language=body.language, ip=client_ip(request)
-    )
-    return KeepOut(**asdict(kept.state(db, order)))
+        db, order, raw_email=body.email, language=body.language, ip=client_ip(request),
+        by_mail=by_mail,
+    )  # fmt: skip
+    return KeepOut(**asdict(kept.state(db, order, by_mail=by_mail)))
 
 
 @router.get("/guest-orders/lost", response_model=LostOrderWaysOut, tags=["orders"])

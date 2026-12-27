@@ -68,6 +68,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "my Telegram” once more.",
         "am": "ማርክኤክስ፦ ይህ ሊንክ ከእንግዲህ አይሠራም። የትዕዛዝዎን ገጽ ከፍተው «በቴሌግራሜ ውስጥ»ን እንደገና ይጫኑ።",
     },
+    "kept_elsewhere": {
+        "en": "MarkX: this order is kept in another Telegram already. Whoever ordered can change "
+        "that, on the page where they placed the order.",
+        "am": "ማርክኤክስ፦ ይህ ትዕዛዝ አስቀድሞ በሌላ ቴሌግራም ውስጥ ተቀምጧል። ይህን መቀየር የሚችለው ያዘዘው ሰው ነው፤ ትዕዛዙን ባዘዘበት ገጽ ላይ።",
+    },
     "kept_list": {
         "en": "MarkX: the orders without an account that are kept in this Telegram.",
         "am": "ማርክኤክስ፦ በዚህ ቴሌግራም ውስጥ የተቀመጡ፣ ያለ መለያ የታዘዙ ትዕዛዞች።",

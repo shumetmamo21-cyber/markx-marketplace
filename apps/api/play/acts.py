@@ -8,7 +8,7 @@ from __future__ import annotations
 import itertools
 import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -20,7 +20,7 @@ from play.clock import day_of
 from play.guard import PLACES
 from play.market import COURIER_FEE, RIDER_FEE, Market, place_of
 from play.outside import Heard
-from play.people import Browser, Person, Refused
+from play.people import Browser, Person, Refused, refused
 
 FEES = {
     "seller_rider": RIDER_FEE, "partner_courier": COURIER_FEE, "shop_collection": 0, "digital": 0,
@@ -225,15 +225,84 @@ class Acts:
             **({"json": body or {}} if act else {}),
         )  # fmt: skip
 
+    def _address_is_taken(self, order: Order, address: str, language: str) -> bool:
+        """Not while the mail server is away and MarkX knows it: the page says so, and the guest has
+        the link."""
+        try:
+            self.on_the_link(order, "/keep/email", {"email": address, "language": language})
+        except Refused as no:
+            lately = self.world.clock.now() - timedelta(hours=3)
+            letters = [there for when, _, there in self.world.passed if when > lately]
+            if no.code == "email_unavailable_now" and (self.world.mail.away or not all(letters)):
+                return False
+            raise
+        return True
+
     def keeps_by_email(self, order: Order) -> None:
         guest = order.guest
         assert guest is not None
         guest.email = f"guest{guest.phone[-5:]}@people.example"
         self.guard.belongs(guest.email, f"the address of {guest.name}", [guest.name])
-        self.on_the_link(order, "/keep/email", {"email": guest.email, "language": guest.language})
+        if not self._address_is_taken(order, guest.email, guest.language):
+            return
         guest.email_works = True
         self.book.tell([guest], "kept.link", order.parts[0])
         order.kept["email"] = self.world.clock.now()
+
+    def types_a_wrong_address(self, order: Order) -> bool:
+        """Somebody else has this mailbox, and gets the link and the news of the order (D-174)."""
+        guest = order.guest
+        assert guest is not None
+        stranger = self.guest()
+        stranger.language, stranger.email = (
+            guest.language,
+            f"wrong{guest.phone[-5:]}@people.example",
+        )
+        self.guard.belongs(
+            stranger.email, f"the address of {stranger.name}", [stranger.name, guest.name]
+        )
+        if not self._address_is_taken(order, stranger.email, guest.language):
+            return False
+        order.stranger = stranger
+        stranger.email_works = order.astray = True
+        self.book.tell([stranger], "kept.link", order.parts[0])
+        order.kept["email"] = self.world.clock.now()
+        return True
+
+    def opens_the_letter(self, order: Order) -> tuple[Callable[[], Any], Callable[[], Any]] | None:
+        """What the wrong mailbox's owner can do with the last letter: open the order, and say "This
+        is not mine". They see the order now, with the code for the door. None: no letter came yet."""
+        stranger, part = order.stranger, order.parts[0]
+        assert stranger is not None
+        letters = [one for one in self.world.mail.heard if one.to == stranger.email]
+        if not letters:
+            return None
+        link = urlsplit(next(one for one in letters[-1].links if "/track/" in one))
+        token = next(one.split("#")[1] for one in letters[-1].links if "#n." in one)
+        path = f"/track/{link.path.rsplit('/', 1)[1]}"
+
+        def opens() -> Any:
+            return stranger.browser.do("GET", path, params=dict(parse_qsl(link.query)))
+
+        def not_mine() -> Any:
+            return stranger.browser.post("/guest-orders/emails", {"token": token})
+
+        old = self.code_of(part)
+        for shown in (old, part.shop.phone):  # until the link ends, and nothing of the place
+            self.guard.now_also(shown, [stranger.name])
+        assert opens()["seller_orders"][0]["handover_code"] == old
+        return opens, not_mine
+
+    def link_has_ended(self, order: Order, opens: Callable[[], Any], old: str) -> None:
+        """The letter opens nothing any more; the guest's own link does, with a new code."""
+        refused(opens, "tracking_link_invalid")
+        assert self.code_of(order.parts[0]) != old, "the code is still the old one"
+
+    def corrects_address(self, order: Order) -> None:
+        """Also while no email goes out: the first link ends now, and the email comes later."""
+        self.book.address_was_wrong(order)
+        self.keeps_by_email(order)
+        assert "email" in order.kept, "the address was not corrected"
 
     def keeps_in_telegram(self, order: Order) -> None:
         guest = order.guest

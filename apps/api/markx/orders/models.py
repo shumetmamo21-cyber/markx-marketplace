@@ -688,6 +688,9 @@ class KeptOrder(UUIDPrimaryKey, Base):
             f"email_ref is null or octet_length(email_ref) = {HASH_BYTES}", name="email_ref_length"
         ),
         CheckConstraint("(stopped_at is null) = (stop_reason is null)", name="stop_has_a_reason"),
+        CheckConstraint(
+            "by_mail_version is null or channel = 'telegram'", name="by_mail_only_in_telegram"
+        ),
         UniqueConstraint("order_id", "channel"),
         Index(
             "ix_kept_orders_telegram_id",
@@ -715,6 +718,11 @@ class KeptOrder(UUIDPrimaryKey, Base):
     stop_reason: Mapped[str | None] = mapped_column(Text)
     forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # By email: which links in the emails of this order work. A corrected address, or "This is not
+    # mine", begins the next version, and every earlier link has ended (D-174).
+    link_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # In Telegram: kept there from the page behind such a link. It ends with that link.
+    by_mail_version: Mapped[int | None] = mapped_column(Integer)
 
 
 class OrderEmailRefusal(Base):

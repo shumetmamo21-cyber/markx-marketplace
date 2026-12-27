@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A wrong address: the link that went there ends (27 December 2026, D-174)
+
+Part 5 of the founder's request, from the message of 27 December 2026. Branch `claude/fervent-feynman-bmfby2-part5`, from `main` at
+`88eed0d`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-174.
+
+**For the founder, in plain words:**
+
+1. A guest who corrects the address of an order need not cancel it any more: the link in the first email ends by itself.
+2. If the goods are packed already, the code for the door becomes a new one, and the guest's page says so. The shop has nothing to do.
+3. **What needs you:** the values P-174-1 to P-174-3.
+
+**For the next engineer:** a link that goes into an email about a guest's order is made with `kept.service.link_of(kept, …)` or
+`issue_tracking_link(order, mail=version)`, never with the plain one: only that kind can end. `kept_orders.link_version` is the version that
+works. `kept.service._end_the_links` ends them, and is called with the parts of the order and then its `kept_orders` rows locked, in that
+order (`_hold`).
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Ask the shop before buying (27 December 2026, D-172)
 
 Part 4 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part4`, from `main` at

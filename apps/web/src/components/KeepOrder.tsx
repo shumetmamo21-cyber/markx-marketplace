@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -28,8 +29,18 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
   const [said, setSaid] = useState<string | null>(null);
   const [shares, setShares] = useState(false);
   const [sent, setSent] = useState(false);
+  const [corrected, setCorrected] = useState(false);
+  const router = useRouter();
+  const codes = useRef(0);
   const { id, expires, signature } = link;
   const at = { path: { order_id: id }, query: { expires, signature } };
+
+  // Another code for the door than the page above was made with (D-174): it is read again.
+  const shows = useCallback((data: Keep) => {
+    setKeep(data);
+    if (data.new_codes > codes.current) router.refresh();
+    codes.current = data.new_codes;
+  }, [router]);
 
   useEffect(() => {
     let here = true;
@@ -37,7 +48,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
       if (document.visibilityState !== "visible") return;
       void browserApi.GET("/api/v1/track/{order_id}/keep", { params: { path: { order_id: id }, query: { expires, signature } } }).then(({ data }) => {
         if (!here || !data) return;
-        setKeep(data);
+        shows(data);
         setShares(typeof navigator.share === "function");
       });
     };
@@ -48,11 +59,11 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
       here = false;
       document.removeEventListener("visibilitychange", read);
     };
-  }, [id, expires, signature]);
+  }, [id, expires, signature, shows]);
 
   if (!keep?.open) return null;
   const address = `${window.location.origin}${link.href}`;
-  const goesTo = keep.email_to ? fill(keep.in_telegram ? k.emailToBoth : k.emailTo, { address: keep.email_to }) : "";
+  const goesTo = keep.email_to ? fill(keep.in_telegram || keep.telegram_by_email ? k.emailToBoth : k.emailTo, { address: keep.email_to }) : "";
   return (
     <div role="region" aria-labelledby="keep-order" className="space-y-3 border-t border-line pt-3" data-keep-order="">
       <h2 id="keep-order" className={HEADING}>{k.title}</h2>
@@ -71,6 +82,11 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
         </>
       ) : null}
+      {keep.telegram_by_email && keep.email_can_change ? <p>{k.telegramByEmail}</p> : null}
+      <div role="status" className="space-y-3 empty:hidden">
+        {corrected ? <p>{k.corrected}</p> : null}
+        {keep.new_codes ? <p className="font-bold">{k.newCode}</p> : null}
+      </div>
       {typing ? (
         <form
           method="post"
@@ -88,14 +104,16 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
             }
             setTyping(false);
             setSent(true);
-            setKeep(data);
+            // Not where the same address was typed again: then the first link goes on (D-174).
+            setCorrected(keep.email_can_change && !data.email_can_change);
+            shows(data);
           }}
         >
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{k.address}</span>
-            <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} className={FIELD} />
+            <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} aria-describedby={keep.email_can_change ? "keep-first" : undefined} className={FIELD} />
           </label>
-          {keep.email_can_change ? <p className="text-sm">{k.first}</p> : null}
+          {keep.email_can_change ? <p id="keep-first" className="text-sm">{k.first}</p> : null}
           {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
           <button type="submit" disabled={busy} className={BUTTON}>{busy ? k.sending : k.send}</button>
         </form>

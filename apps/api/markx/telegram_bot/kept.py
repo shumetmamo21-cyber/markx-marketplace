@@ -26,10 +26,10 @@ _PRESSED = re.compile(r"k([sa]):([0-9a-f]{32})")
 SHOWN = 20
 
 
-def _open(order: Order, language: str) -> dict[str, str]:
+def _open(kept: KeptOrder, order: Order, language: str) -> dict[str, str]:
     return {
         "text": say("btn_kept_open", language, code=order.code),
-        "url": keeping.link_of(order, language),
+        "url": keeping.link_of(kept, order, language),
     }
 
 
@@ -42,7 +42,7 @@ def buttons(kept: KeptOrder, order: Order) -> dict[str, Any] | None:
     key, letter = ("btn_kept_stop", "s") if on else ("btn_kept_again", "a")
     return keyboards.markup(
         [
-            [_open(order, language)],
+            [_open(kept, order, language)],
             [{"text": say(key, language), "callback_data": f"k{letter}:{kept.id.hex}"}],
             [show_button(language)],
         ]
@@ -73,11 +73,14 @@ def start(
     more, because it did not get the answer: the same answer, and nothing changes."""
     if payload == keeping.SHOW_KEPT:
         return listing(db, telegram_id, language)
-    done = (
-        keeping.kept_already(db, payload, telegram_id)
-        if replay
-        else keeping.keep_in_telegram(db, payload, telegram_id)
-    )
+    try:
+        done = (
+            keeping.kept_already(db, payload, telegram_id)
+            if replay
+            else keeping.keep_in_telegram(db, payload, telegram_id)
+        )
+    except keeping.KeptElsewhere:
+        return _message(telegram_id, say("kept_elsewhere", language), None)
     if done is None:
         return _message(telegram_id, say("kept_too_old", language), None)
     kept, order = done
@@ -87,13 +90,13 @@ def start(
 
 
 def listing(db: Session, telegram_id: int, language: str) -> dict[str, Any]:
-    orders: Sequence[Order] = keeping.kept_here(db, telegram_id)[:SHOWN]
-    if not orders:
+    here: Sequence[tuple[KeptOrder, Order]] = keeping.kept_here(db, telegram_id)[:SHOWN]
+    if not here:
         return _message(telegram_id, say("kept_none", language), None)
-    language = orders[0].language
+    language = here[0][1].language
     return _message(
         telegram_id, say("kept_list", language),
-        keyboards.markup([[_open(order, language)] for order in orders]),
+        keyboards.markup([[_open(kept, order, language)] for kept, order in here]),
     )  # fmt: skip
 
 

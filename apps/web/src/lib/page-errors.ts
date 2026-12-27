@@ -161,7 +161,7 @@ export const KEEP_ERRORS = [
   "email_requests_paused",
   "email_sending_off",
   "email_unavailable_now",
-  "kept_email_corrected",
+  "kept_email_corrected", "kept_email_from_an_email",
   "kept_order_over",
   "network_unavailable",
   "order_not_found",
