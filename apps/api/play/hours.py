@@ -91,7 +91,7 @@ class ComeAndGo:
         goes = first + DAY * max(1, days * 3 // 10)
         for shop, day, away, back in (
             (by_web, goes, 2 if week else 5, None),
-            (by_bot, goes + DAY, 4 if week else 9, 2),
+            (by_bot, goes + DAY, 4 if week else 14, 2),
         ):
             # Nobody begins something with it that it could not end.
             self.stage.at_moment(at(day, "06:31"), partial(self.stage.resting.add, shop.name))
