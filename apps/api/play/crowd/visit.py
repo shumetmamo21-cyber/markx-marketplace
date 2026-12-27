@@ -275,7 +275,7 @@ class Person:
                     1,
                     {str(status): 1},
                 )  # fmt: skip
-            )
+            )  # fmt: skip
             if status >= 400:
                 try:
                     code = json.loads(data)["error"]["code"]

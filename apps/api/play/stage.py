@@ -92,6 +92,8 @@ class Stage:
                 trouble.add_note(f"in the way: {name}, at {when.astimezone(ADDIS)}")
                 raise
             else:
+                # Of an order from two shops the second part may have waited long enough already.
+                until = max(until, self.world.clock.now() + timedelta(seconds=5))
                 heapq.heappush(self._waiting, (until, next(self._count), name, story))
             self.world.deliver()
             for part in self.book.parts[before:]:

@@ -150,6 +150,10 @@ refuse() { # description, command... (must fail)
 
 cleanup() {
   local status=$?
+  if [[ -n "$crowd" && -n "${MARKX_CROWD_STAY:-}" ]]; then
+    echo "the stack stays up (MARKX_CROWD_STAY); its settings are in $work"
+    return
+  fi
   if [[ $status -ne 0 || $failed -ne 0 ]]; then
     echo "---- container states and the last log lines, for the failure above"
     compose ps -a 2>/dev/null || true

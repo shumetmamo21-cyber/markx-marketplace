@@ -127,7 +127,8 @@ class Told:
 
     def _language(self, person: Person, heard: Heard) -> None:
         if heard.kind.startswith(("order.", "dispute.", "staff.", "seller.", "bill.", "kept.")):
-            first = heard.text.split("\n")[0]
+            # Some emails are in both languages: the person's own comes first.
+            first = heard.text.split("\n")[0].split(" / ")[0]
             amharic = bool(AMHARIC.search(first.split("“")[0].split("«")[0]))
             if amharic != (person.language == "am"):
                 self._wrong(f"{person.name} reads {person.language}, and got: {first[:80]}")

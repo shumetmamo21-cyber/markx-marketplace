@@ -276,6 +276,12 @@ class Book:
                 )
             )  # fmt: skip
 
+    def over(self, part: Part, *kinds: str) -> None:
+        """Somebody did what this news asked for: whoever has not heard it needs it no more."""
+        for one in self.news:
+            if one.part is part and one.kind in kinds and one.until is None:
+                one.until = self.now()
+
     def tell_buyer(self, part: Part, kind: str, *only_while: str) -> None:
         if part.order.buyer is not None:
             self.tell([part.order.buyer], kind, part, only_while=only_while)

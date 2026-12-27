@@ -152,7 +152,9 @@ class Person:
         )  # fmt: skip
         assert answer.status_code == 200, answer.text
         said = dict(answer.json() or {})
-        self.browser.guard.saw(self.browser.owner, "the bot's answer", said)
+        # The six digits for signing in are for whoever reads them here, and nobody's secret else.
+        words = _CODE.sub("", str(said.get("text", "")))
+        self.browser.guard.saw(self.browser.owner, "the bot's answer", {**said, "text": words})
         return said
 
     def _sender(self) -> dict[str, Any]:

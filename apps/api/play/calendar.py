@@ -39,7 +39,7 @@ class Plan:
 
 
 MONTH = Plan(
-    date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=20, buyers=200, products=500, seed=170
+    date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=16, buyers=200, products=500, seed=170
 )
 WEEK = Plan(
     date(2027, 4, 24), date(2027, 4, 30), each_way=1, a_day=14, buyers=80, products=160, seed=170

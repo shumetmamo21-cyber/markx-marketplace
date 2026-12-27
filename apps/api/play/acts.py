@@ -415,6 +415,7 @@ class Acts:
             part.history.append((now, "delivered", "seller"))
             part.says_paid = part.report_waits = False
         self.book.paid(part, method)
+        self.book.over(part, "order.rider_handed_over_for_seller", "order.digital_paid_for_seller")
         self.looks(part)
 
     def _a_key(self, part: Part) -> str:
@@ -512,6 +513,7 @@ class Acts:
             self._buyer(part, "received", {"got_it": came})
         else:
             self.on_the_link(part.order, f"/seller-orders/{part.id}/received", {"got_it": came})
+        self.book.over(part, "order.did_you_get_it")
         first = came and part.says != "yes"
         part.says = "yes" if came else "no"
         if first:
@@ -539,12 +541,14 @@ class Acts:
             {"method": "telebirr", "reference": reference or secrets.token_hex(5).upper()},
         )  # fmt: skip
         part.says_paid = True
+        self.book.over(part, "order.digital_confirmed", "order.digital_not_received")
         self.book.tell_shop(part, "order.digital_paid_for_seller", "confirmed")
 
     def did_not_get_money(self, part: Part) -> None:
         seen = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
         claim = seen["digital_payment"]["claims"][-1]["id"]
         self._shop(part, "payment-not-received", {"claim_id": claim})
+        self.book.over(part, "order.digital_paid_for_seller")
         self.book.tell_buyer(part, "order.digital_not_received", "confirmed")
 
     def asks_for_help(self, part: Part) -> None:

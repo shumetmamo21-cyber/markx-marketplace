@@ -18,6 +18,7 @@ from markx.accounts.models import Address, SessionKind, SignInMethod, User
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.delivery.models import DeliveryArea, DeliveryRate, DeliveryZone
+from markx.search import service as search
 from markx.sellers.models import Seller, Store
 from tests import market
 
@@ -102,7 +103,7 @@ def fill() -> dict[str, Any]:
         ]
         chance.shuffle(people)
     with session_scope() as db:
-        market.service.rebuild_all(db)
+        search.rebuild_all(db)
     return {
         "people": people, "products": products, "scarce": SCARCE,
         "searches": [one.query for one in market.searches()][:200],
