@@ -14,13 +14,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import event, func, select, text, update
 from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
-from markx.core.db import session_scope
+from markx.core.db import get_engine, session_scope
 from markx.notifications import service as notifications
 from markx.notifications.models import Notification, Outbox
 from markx.notifications.push import read_dev_push_outbox
@@ -728,3 +728,23 @@ def test_the_worker_connects_as_the_application_role() -> None:
     which cannot rewrite history (blueprint C.2 "System", F.3)."""
     with session_scope() as session:
         assert session.execute(text("select current_user")).scalar_one() == "markx_app"
+
+
+def test_a_pass_asks_once_which_jobs_are_due(db: Session) -> None:
+    """The worker comes by every few seconds: twenty jobs that are not due cost what one costs."""
+    jobs = [
+        scheduled.Job(f"test.quiet_{number}", timedelta(hours=1), lambda *_: 1)
+        for number in range(20)
+    ]
+    assert len(scheduled.run_due_jobs(T0, jobs)) == 20
+    asked: list[str] = []
+
+    def note(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        asked.append(statement)
+
+    event.listen(get_engine(), "before_cursor_execute", note)
+    try:
+        assert scheduled.run_due_jobs(T0 + timedelta(minutes=1), jobs) == []
+    finally:
+        event.remove(get_engine(), "before_cursor_execute", note)
+    assert len(asked) == 1
