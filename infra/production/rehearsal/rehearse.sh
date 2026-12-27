@@ -548,7 +548,9 @@ done
 psql_markx() { compose exec -T postgres psql -U postgres -d markx -tAc "$1"; }
 psql_markx "delete from rate_limit_counters where bucket like 'search:%'" >/dev/null
 https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/api/v1/search?q=rehearsal&lang=en"
-https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/en"
+# The search page asks for each visitor; the home page's rows are the same for everybody and
+# may come from the last five seconds (D-170).
+https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/en/search?q=rehearsal"
 buckets="$(psql_markx "select bucket || '=' || sum(count) from rate_limit_counters where bucket like 'search:ip:%' group by bucket order by bucket")"
 subnet_prefix="172.30.10."
 if [[ -n "$buckets" ]] && ! grep -q '6.6.6.6' <<<"$buckets" && ! grep -q "$subnet_prefix" <<<"$buckets" \

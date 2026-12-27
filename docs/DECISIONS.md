@@ -16111,7 +16111,8 @@ it now (P-170-3). The limits for signing in are as they were.
 
 `test_notification_delivery.py`, "a Telegram outage is retried, then given up": the day of P-170-1 is set to nothing there, so that it
 checks the end of the tries as before, and the list of Telegram's failures has one more. `lib/session.test.ts`: the visitor in it has a session's cookie, and a second test says
-what happens without one. `test_d125_tests_in_parts.py`: the list of what "CI result" waits for has the play too. Not one check is
+what happens without one. `test_d125_tests_in_parts.py`: the list of what "CI result" waits for has the play too. The
+rehearsal: the page whose own question counts the visitor is the search page, for the rows of the home page are asked once for everybody. Not one check is
 gone. Pictures: `docs/design/screenshots/whole-month.md`.
 
 ### 6. What remains
