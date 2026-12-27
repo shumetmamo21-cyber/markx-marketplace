@@ -319,22 +319,6 @@ def test_a_typo_match_is_answered_by_the_trigram_index(shelf: Shelf, db: DbSessi
     assert db.scalars(select(SearchDocument.product_id).where(far)).all() == []
 
 
-@pytest.fixture
-def frozen_minute(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hold the rate-limit clock still, so a test never straddles the edge of
-    a one-minute window."""
-    from markx.core import ratelimit
-
-    moment = datetime(2026, 11, 17, 10, 30, 15, tzinfo=UTC)
-
-    class Frozen(datetime):
-        @classmethod
-        def now(cls, tz: Any = None) -> Frozen:  # type: ignore[override]
-            return cls.fromtimestamp(moment.timestamp(), tz)
-
-    monkeypatch.setattr(ratelimit, "datetime", Frozen)
-
-
 @pytest.mark.usefixtures("frozen_minute")
 def test_search_is_throttled_per_network_address(shelf: Shelf, db: DbSession) -> None:
     """D-059 (blueprint H.2, "throttles on search"). Past the limit a search is

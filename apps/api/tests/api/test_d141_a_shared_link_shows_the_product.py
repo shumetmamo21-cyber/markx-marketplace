@@ -147,6 +147,7 @@ def test_a_picture_of_any_shape_stands_whole_on_the_card() -> None:
     assert Image.open(io.BytesIO(cards.draw(out.getvalue()))).getpixel((600, 315)) == (255,) * 3
 
 
+@pytest.mark.usefixtures("frozen_minute")
 def test_nobody_keeps_the_server_drawing(bazaar: Bazaar, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("markx.images.router.CARDS_PER_MINUTE", 2)
     guest = ApiClient(ip="198.51.100.141")

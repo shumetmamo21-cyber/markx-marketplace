@@ -16392,7 +16392,10 @@ guard what held already, fail on the code before.
 Changed for the new rules: two tests in `test_d171_open_closed_away.py` say the shop's hours first; `test_d172_ask_the_shop.py` and the play look
 that an answer that was taken down is gone. None checks less than before. The shop's own words for its hours, which stand on its page until it has
 said them, have a test again. **At every hour:** `main` failed once after the merge, in one test of D-171 that ran in the last half hour of a day
-and asked for a moment to the millionth of a second; it asks for the second now. Pictures: `docs/design/screenshots/where-parts-meet.md`.
+and asked for a moment to the millionth of a second; it asks for the second now. All API tests then ran with a moved clock, in the last
+half hour before midnight in Addis Ababa and in the first after it. 17 of them cannot run so, because they read the real clock of files, shell
+scripts and certificates; all others pass. Two tests that count requests within a minute now hold that minute still, as those in `test_search.py`
+do: one of them failed when the minute turned in between. Pictures: `docs/design/screenshots/where-parts-meet.md`.
 
 ### 4. What remains
 
