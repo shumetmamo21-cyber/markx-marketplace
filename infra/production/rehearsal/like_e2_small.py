@@ -51,7 +51,9 @@ class Group:
             group.write_text(str(quota))
         for service, own in self.services.items():
             if service.exists():
-                (service / "cpu.cfs_quota_us").write_text(str(min(own, quota) if own > 0 else quota))
+                (service / "cpu.cfs_quota_us").write_text(
+                    str(min(own, quota) if own > 0 else quota)
+                )
         if less:
             group.write_text(str(quota))
 
