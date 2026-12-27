@@ -720,7 +720,8 @@ def search(
         total = 0
 
     # What was asked for, and can be ordered now, stands before what cannot: its shop is away, or it
-    # is sold out (D-171, D-173). Both before what only sounds alike.
+    # is sold out (D-171, D-173). Both before what only sounds alike, and neither before goods that
+    # have more of what was typed: "for women", or the 13 of an iPhone.
     meant = or_(fits == 2, how_well > matching.ALIKE)
     now_first = case((and_(meant, in_stock), 2), (meant, 1), else_=0)
     fresh = SearchDocument.freshest_price_at >= _sink_before(db)
@@ -729,8 +730,8 @@ def search(
         *(
             (
                 fits.desc(),
-                now_first.desc(),
                 around.desc(),
+                now_first.desc(),
                 how_well.desc(),
                 exactly.desc(),
                 in_stock.desc(),

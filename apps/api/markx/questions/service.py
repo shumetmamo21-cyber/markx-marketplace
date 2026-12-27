@@ -21,7 +21,7 @@ from typing import Any
 
 from sqlalchemy import Select, and_, delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.models import User
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
@@ -406,13 +406,18 @@ def waits_too_long(db: Session, now: datetime) -> Any:
     came back, and before staff let it sell again, nothing counts; nor does a question about a
     product that nobody sees any more."""
     hours = settings_store.get_int(db, "questions.waits_after_hours")
+    became = aliased(Product)
+    shown_now = select(Product.id).where(visibility.shown_to_buyers())
     return and_(
         waiting(),
         Seller.status == SellerStatus.ACTIVE,
         or_(Seller.away_since.is_(None), Seller.away_by == opening.BY_MARKX),
         exists().where(
             Product.id == ProductQuestion.product_id,
-            or_(visibility.shown_to_buyers(), Product.merged_into_id.is_not(None)),
+            or_(
+                visibility.shown_to_buyers(),
+                exists().where(became.id == Product.merged_into_id, became.id.in_(shown_now)),
+            ),
         ),
         func.greatest(ProductQuestion.created_at, Seller.returned_at, Seller.reinstated_at)
         < opening.hours_ago(db, now, hours, Seller.id),

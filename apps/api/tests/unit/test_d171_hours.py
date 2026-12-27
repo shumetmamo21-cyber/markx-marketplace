@@ -152,3 +152,19 @@ def test_a_shop_that_is_open_for_a_moment_in_the_week_still_sells() -> None:
     short = Hours(read_week([{"open": "09:00", "close": "09:10"}, *[None] * 6]), own=True)
     assert short.takes_orders_from(at("2027-01-11", "09:05"), THREE_DAYS, WINDOW) is None
     assert short.takes_orders_from(at("2027-01-12", "09:00"), THREE_DAYS, WINDOW) == at("2027-01-15", "09:00")  # fmt: skip
+
+
+def test_the_moment_until_which_a_parcel_was_promised() -> None:
+    """D-173: `after`, beside a sum that goes minute by minute and leaves out the closed days."""
+    chance = random.Random(173)  # noqa: S311
+    shop = Hours(read_week(WEEK), own=True, rest={CHRISTMAS})
+    for _ in range(300):
+        start = datetime(2027, 1, 1, tzinfo=UTC) + timedelta(minutes=chance.randrange(20 * 1440))
+        hours = chance.randint(1, 60)
+        moment, counted = start, 0
+        while counted < hours * 60:
+            here = moment.astimezone(ADDIS_ABABA)
+            counted += WEEK[here.weekday()] is not None and here.date() != CHRISTMAS
+            moment += timedelta(minutes=1)
+        assert shop.after(start, hours) == moment
+        assert not shop.ago(moment - timedelta(minutes=1), hours) > start

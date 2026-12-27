@@ -1,5 +1,5 @@
-"""D-173: what the last check of D-169 to D-174 found where one part meets another. Every test here
-fails before D-173."""
+"""D-173: what the last check of D-169 to D-174 found where one part meets another. All here fails
+before D-173, but the case that goods stay for the first 30 days."""
 
 from __future__ import annotations
 
@@ -69,12 +69,22 @@ def test_goods_of_a_shop_that_markx_has_as_away_do_not_stay_for_ever(
 def test_one_day_without_an_answer_is_a_day_of_rest_perhaps(bazaar: Bazaar, db: DbSession) -> None:
     _pass(bazaar, db, 4)
     assert _alpha(bazaar)["takes_orders"] is True
-    # Two days of it are more than that.
+    # Nor when one was placed on the evening before: its answer was due on that same day.
     last = db.scalars(select(SellerOrder.created_at).order_by(SellerOrder.created_at)).all()[-1]
     db.execute(
         update(SellerOrder)
         .where(SellerOrder.created_at < last)
         .values(created_at=SellerOrder.created_at - timedelta(days=1))
+    )
+    db.commit()
+    opening.send_away(db, datetime.now(UTC))
+    db.commit()
+    assert _alpha(bazaar)["takes_orders"] is True
+    # Two days of it are more than that.
+    db.execute(
+        update(SellerOrder)
+        .where(SellerOrder.created_at < last)
+        .values(response_deadline=SellerOrder.response_deadline - timedelta(days=1))
     )
     db.commit()
     opening.send_away(db, datetime.now(UTC))
@@ -119,6 +129,25 @@ def test_with_words_too_what_can_be_ordered_stands_first(bazaar: Bazaar) -> None
     assert _away(bazaar, 5).status_code == 200
     outbox.drain(limit=None)
     assert found()[:2] == [same, own]
+
+
+@pytest.mark.parametrize(
+    ("typed", "right", "other"),
+    [("shoes for women", "Shoes for women", "Shoes for men"), ("iphone 13", "iPhone 13", "iPhone 11")],
+)  # fmt: skip
+def test_but_never_before_goods_that_have_more_of_what_was_typed(
+    bazaar: Bazaar, typed: str, right: str, other: str
+) -> None:
+    black = {"attribute_values": {"storage": "128gb", "colour": "black"}}
+    slugs = []
+    for name, shop, shop_id in ((right, bazaar.a, bazaar.a_id), (other, bazaar.b, bazaar.b_id)):
+        made = make_product(bazaar.staff, bazaar.catalog, name_en=name, model=name, variants=[black])  # fmt: skip
+        make_offer(shop, shop_id, made["variants"][0]["id"], price_santim=90_000)
+        slugs.append(made["slug"])
+    assert _away(bazaar, 5).status_code == 200
+    outbox.drain(limit=None)
+    page = ApiClient().get("/search", params={"q": typed}).json()["results"]
+    assert [one["slug"] for one in page][:2] == slugs
 
 
 # -- questions --------------------------------------------------------------------------------------

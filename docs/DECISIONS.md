@@ -16367,10 +16367,11 @@ migration (`0066`, which only adds). **Nothing deployed.** One PROVISIONAL value
 - **Old prices of a shop that MarkX has as away.** Its goods stay to be seen for 30 days, as long as a shop itself can say that it is away;
   after that they go off sale as those of any other shop.
 - **Three orders in a row without an answer, of a shop that has never said its hours.** One day of them may have been its day of rest: MarkX has
-  it as away only when they lie on more than one day. The message now says how that is avoided: by saying the hours.
+  it as away only when their answers were due on more than one day. The message now says how that is avoided: by saying the hours.
 - **"Order again" while a shop is away** says that it takes no orders now, and not that it has stopped selling the product.
-- **In a search with words too,** what can be ordered now stands before what cannot. Both stand before what only sounds alike. The four sets
-  of searches of D-169 find exactly as much as before.
+- **In a search with words too,** what can be ordered now stands before what cannot, among goods that have as much of what was typed: "iPhone 13" stays
+  before "iPhone 11". Both stand before what only sounds alike. The four sets of searches of D-169 find exactly as much as before (everything
+  in that market is in stock).
 - **A question about a product that nobody sees any more** waits for nobody: neither is the shop called for it nor is the buyer told to look.
 - **After a suspension** the time to answer a question begins anew.
 - **A question that staff took down** shows its answer to nobody, also not to whoever asked.
@@ -16382,11 +16383,12 @@ migration (`0066`, which only adds). **Nothing deployed.** One PROVISIONAL value
 
 | Id | Value | Why |
 | --- | --- | --- |
-| P-173-1 | A shop that has never said its hours is away for unanswered orders only when they lie on two days at least | Nobody knows on which day it rests |
+| P-173-1 | A shop that has never said its hours is away for unanswered orders only when their answers were due on two days at least | Nobody knows on which day it rests |
 
 ### 3. Tests
 
-`tests/api/test_d173_where_the_parts_meet.py`, one test of the shop's page and one of the web app's memory. All fail on the code before.
+`tests/api/test_d173_where_the_parts_meet.py`, one test of the shop's page and one of the web app's memory. All but two, which
+guard what held already, fail on the code before.
 Changed for the new rules: two tests in `test_d171_open_closed_away.py` say the shop's hours first; `test_d172_ask_the_shop.py` and the play look
 that an answer that was taken down is gone. None checks less than before. The shop's own words for its hours, which stand on its page until it has
 said them, have a test again. Pictures: `docs/design/screenshots/where-parts-meet.md`.

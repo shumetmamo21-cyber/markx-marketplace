@@ -420,10 +420,10 @@ def _after_unanswered(db: Session, seller_id: uuid.UUID, in_a_row: int, now: dat
 
 def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
     """Whether the last orders of this shop, so many of them, all passed without an answer. Of a
-    shop that has never said its hours nobody knows on which day it rests: one day of orders
-    without an answer is not enough there (PROVISIONAL P-173-1)."""
+    shop that has never said its hours nobody knows on which day it rests: orders whose
+    answers were all due on one day are not enough there (PROVISIONAL P-173-1)."""
     last = db.execute(
-        select(SellerOrder.status, SellerOrder.created_at)
+        select(SellerOrder.status, SellerOrder.response_deadline)
         .where(
             SellerOrder.seller_id == seller.id,
             # What its buyer cancelled before an answer says nothing.
@@ -440,7 +440,7 @@ def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
     if len(last) < in_a_row or any(one.status != SellerOrderStatus.EXPIRED for one in last):
         return False
     says = db.scalar(select(Store.week_hours.is_not(None)).where(Store.seller_id == seller.id))
-    return bool(says) or in_a_row == 1 or len({_today(one.created_at) for one in last}) > 1
+    return bool(says) or in_a_row == 1 or len({_today(one.response_deadline) for one in last}) > 1
 
 
 def refresh(db: Session, now: datetime) -> int:
