@@ -98,7 +98,7 @@ the checks actually printed.
 
 ---
 
-# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer finds it, in any words (26 December 2026, D-169)
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer finds it, in any words (26 December 2026, D-169)
 
 Part 1 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2`, from `main` at
 `e832365`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-169.
@@ -113,6 +113,15 @@ Part 1 of the founder's request of the evening of 26 December 2026. Branch `clau
 **For the next engineer:** a wrong result begins with `Words.read` (how the words were cut), `Words.kinds_of` (what the product
 is) and `matching.plan` (what must be there). New words go into `words.tsv`; then run `scripts.amharic_texts`. A change of the
 rules is measured on all four sets of `tests/api/test_d169_a_buyer_finds_it.py`, and best on goods that nobody has seen.
+
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-164 to D-167 (26 December 2026, D-168)
+
+The four parts of the founder's request of 26 December 2026, read once more as one change. Branch
+`claude/stoic-einstein-9r6l6k-part5`, from `main` at `e832365`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-168.
+
+**For the next engineer:** the button under a message in Telegram goes through `kept.service.hear_in_telegram`, which also ends or
+brings back the news by email of the same order; the page behind an email changes that address alone. Whether an order can still
+be kept or found again is `kept.service.is_open`.
 
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A buyer without an account keeps the order (26 December 2026, D-167)
 
@@ -219,7 +228,7 @@ resource.** Details: `docs/DECISIONS.md`, D-161.
 2. **The rider** opens it: where to go, whom to call, what to be paid. At the door the buyer says the six digits, and the
    rider types them there.
 3. **Nobody has to type the code in the shop any more,** but it still can.
-4. **What needs you:** the values P-161-1 to P-161-4, and one try on two real phones.
+4. **What needs you:** one try on two real phones. (The values P-161-1 to P-161-4 are answered in D-164.)
 
 **For the next engineer:** a new way for a parcel to end goes through `_track`, which ends the link. What the rider may
 be refused is in `RIDER_ERRORS` (`lib/rider-words.ts`), held to the API by a test; the rider's code has a folder of its own

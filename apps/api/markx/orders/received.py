@@ -131,7 +131,8 @@ def _add(
     db.flush()
 
 
-def _may_answer(question: ReceivedQuestion, status: str, now: datetime) -> bool:
+def may_answer(question: ReceivedQuestion, status: str, now: datetime) -> bool:
+    """Whether the buyer can still say if they got it, also once the goods are back in the shop."""
     return question.decision is None and _stands(question, status) and now < question.answer_until
 
 
@@ -139,7 +140,7 @@ def answer(db: Session, seller_order: SellerOrder, *, got_it: bool, now: datetim
     """The buyer's word. Returns whether the shop is to be told: of the first
     "yes", and not again when it was corrected in between."""
     question = latest(db, seller_order.id)
-    if question is None or not _may_answer(question, seller_order.status, now):
+    if question is None or not may_answer(question, seller_order.status, now):
         raise Conflict(
             "received_question_closed", "This question cannot be answered here any more."
         )
@@ -211,7 +212,7 @@ def views(
             "cause": question.cause,
             "asked_at": question.asked_at,
             "answer_until": question.answer_until,
-            "can_answer": _may_answer(question, status, now),
+            "can_answer": may_answer(question, status, now),
             "answer": question.answer,
             "answered_at": question.answered_at,
             "waits_for_staff": question.answer == ReceivedAnswer.YES and question.decision is None,

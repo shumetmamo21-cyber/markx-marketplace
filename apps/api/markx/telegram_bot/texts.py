@@ -54,8 +54,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ሰው ትዕዛዙን ማየትና መሰረዝ ይችላል።",
     },
     "kept_stopped": {
-        "en": "MarkX: you hear nothing more of order {code} here. The button still opens it.",
-        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} ከእንግዲህ እዚህ አይነገርዎትም። ቁልፉ ግን አሁንም ይከፍተዋል።",
+        "en": "MarkX: you hear nothing more of order {code}. The button still opens it.",
+        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} ከእንግዲህ አይነገርዎትም። ቁልፉ ግን አሁንም ይከፍተዋል።",
     },
     "kept_again": {
         "en": "MarkX: you hear again here what becomes of order {code}.",
